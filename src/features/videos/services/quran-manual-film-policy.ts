@@ -51,6 +51,33 @@ export const MANUAL_QURAN_PATH_UNAVAILABLE_AR =
   "فأي اختيار آية يُنتج فيلم السورة كاملة، وهو الفيلم نفسه الذي يصوّره العامل. " +
   "يعود الخيار عندما تتوفر تلاوة آية بآية برخصة موثّقة.";
 
+export type QuranDraftStepState = {
+  /** The sentence above the picker, or null when this is not a quran request. */
+  notice: string | null;
+  /** True when the studio keeps the quran step open, so a saved request can still be read. */
+  pickerVisible: boolean;
+  /** True when pressing send is refused, with `notice` as the reason. */
+  submitRefused: boolean;
+};
+
+/**
+ * What the quran step does with a request that already exists.
+ *
+ * The category is closed for new work, but rows saved before it closed still open in the studio, and those
+ * rows are not all the same shape: one saved before 12 December can carry a per-ayah source id
+ * (`quran:1:3`) and a verses.quran.com audio URL, and one saved after can carry `quran:1:1` with the bundled
+ * scheme. The step must not care which: it opens, it says why the path is closed, and it refuses at send.
+ *
+ * The decision lives here rather than in the component so it can be tested with a pre-change draft, which is
+ * the one case the panel measurement cannot reach - no account has a saved quran draft to open.
+ */
+export function quranDraftStepState(input: { category: string | null | undefined }): QuranDraftStepState {
+  if (String(input.category ?? "").trim() !== "quran") {
+    return { notice: null, pickerVisible: false, submitRefused: false };
+  }
+  return { notice: MANUAL_QURAN_PATH_UNAVAILABLE_AR, pickerVisible: true, submitRefused: true };
+}
+
 /**
  * What the studio says beside a quran draft saved before the path closed, or null when there is nothing to
  * say.

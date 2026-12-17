@@ -30,7 +30,7 @@ import {
   type VideoAudioDefaultCategory,
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
-import { manualQuranFilmNotice, MANUAL_QURAN_PATH_UNAVAILABLE_AR } from "@/features/videos/services/quran-manual-film-policy";
+import { manualQuranFilmNotice, quranDraftStepState, MANUAL_QURAN_PATH_UNAVAILABLE_AR } from "@/features/videos/services/quran-manual-film-policy";
 import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
@@ -140,6 +140,14 @@ const CATEGORIES: Array<{
     badge: "كتابة حرة",
   },
 ];
+
+/**
+ * The category the studio opens on. It has to be one that can actually be sent: opening on a closed
+ * category made the disabled card render as the chosen one, gold border and gold icon, because the chosen
+ * card and the closed card were the same card.
+ */
+const DEFAULT_CATEGORY: Category =
+  CATEGORIES.find(item => !item.unavailable)?.id ?? "other";
 
 /**
  * Type marks are drawn, not typed: the ornamental Arabic glyphs that read as an
@@ -295,7 +303,7 @@ export default function AdminVideoStudioClient({
   theme?: "dark" | "light";
 }) {
   const [step, setStep] = useState<StepId>("type");
-  const [category, setCategory] = useState<Category>("quran");
+  const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   const [format, setFormat] = useState<Format>("vertical");
   const [hookStyle, setHookStyle] = useState<HookStyle>("balanced");
   const [hookLine, setHookLine] = useState("");
@@ -566,6 +574,9 @@ export default function AdminVideoStudioClient({
     [selectedAudience]
   );
   const selectedCategory = CATEGORIES.find(item => item.id === category) ?? CATEGORIES[0];
+  // The closed category can still be the loaded one, when a request saved before the close is opened. The
+  // step, the sentence and the refusal all read this, so a draft cannot disagree with the card.
+  const quranDraft = quranDraftStepState({ category });
   const selectedTemplate = compatibleTemplates.find(
     template => template.versionId === templateVersionId
   );
@@ -935,14 +946,11 @@ export default function AdminVideoStudioClient({
     setMessage(null);
     setWarning(null);
     // The API refuses every manual quran film, and the studio must not walk an operator to a submit button
-    // that can only come back with a 422. Same sentence as the category card, from the same constant.
-    //
-    // This return narrows `category` to everything except quran for the rest of the function, so the four
-    // quran branches that used to live below it (the source-required message, the refusal to replace the
-    // ayah recitation with an unrelated recording, the quran_reciter voice profile, and the success message
-    // naming the ayah) are unreachable and were removed with it rather than left as dead code. Restore all
-    // four, in the same order, when the quran path reopens; they are in this file's history.
-    if (category === "quran") return setError(MANUAL_QURAN_PATH_UNAVAILABLE_AR);
+    // that can only come back with a 422. Same sentence as the category card, from the same constant, and the
+    // decision comes from quranDraftStepState rather than an inline comparison: an inline `return` narrows
+    // `category` for the rest of this function and turns every later quran branch into dead code the
+    // compiler rejects as TS2367.
+    if (quranDraft.submitRefused) return setError(quranDraft.notice ?? MANUAL_QURAN_PATH_UNAVAILABLE_AR);
     if (title.trim().length < 3) return setError("اكتب عنوانًا واضحًا للفيديو.");
     if (description.trim().length < 5) return setError("أضف وصفًا موجزًا للفيديو.");
     if (isLocked && !sourceId)
@@ -1259,8 +1267,13 @@ export default function AdminVideoStudioClient({
               </div>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {CATEGORIES.map(item => {
-                  const active = category === item.id;
                   const blocked = Boolean(item.unavailable);
+                  // A closed card is never drawn as the chosen one. Gold border, gold icon and the accent
+                  // wash are what the selected card looks like, so a closed card that keeps them reads as
+                  // picked at a glance and the badge has to fight the border. Muted border, sunk icon and
+                  // faint glyph instead - the same tokens the panel's other disabled controls use - while
+                  // the badge and the reason keep their full strength, because they are the whole message.
+                  const active = !blocked && category === item.id;
                   return (
                     <button
                       key={item.id}
@@ -1275,7 +1288,7 @@ export default function AdminVideoStudioClient({
                       style={{
                         borderColor: active ? "var(--s-accent)" : "var(--s-line)",
                         background: active ? "var(--s-accent-soft)" : "transparent",
-                        opacity: blocked ? 0.72 : 1,
+                        opacity: blocked ? 0.9 : 1,
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -1284,7 +1297,11 @@ export default function AdminVideoStudioClient({
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-base"
                           style={{
                             background: active ? "var(--s-accent)" : "var(--s-panel-sunk)",
-                            color: active ? "var(--s-accent-ink)" : "var(--s-accent-strong)",
+                            color: active
+                              ? "var(--s-accent-ink)"
+                              : blocked
+                                ? "var(--s-ink-faint)"
+                                : "var(--s-accent-strong)",
                           }}
                         >
                           <TypeGlyph id={item.id} />
@@ -1328,7 +1345,7 @@ export default function AdminVideoStudioClient({
                 </span>
               </div>
 
-              {category === "quran" && (
+              {quranDraft.pickerVisible && (
                 <div className="space-y-3">
                   {/* Reachable only from a draft saved before the category closed. The reason sits above
                       everything else so the operator reads why before touching a picker that cannot end in
@@ -1337,7 +1354,7 @@ export default function AdminVideoStudioClient({
                     role="status"
                     className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
                   >
-                    {MANUAL_QURAN_PATH_UNAVAILABLE_AR}
+                    {quranDraft.notice}
                   </p>
                   <div>
                     <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>

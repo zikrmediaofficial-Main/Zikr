@@ -4,6 +4,7 @@ import { BUNDLED_QURAN_SURAH_IDS } from "../../src/features/videos/services/bund
 import {
   manualQuranFilmNotice,
   manualQuranFilmRefusal,
+  quranDraftStepState,
   MANUAL_QURAN_PATH_UNAVAILABLE_AR,
 } from "../../src/features/videos/services/quran-manual-film-policy";
 
@@ -81,8 +82,45 @@ assert.match(
 assert.match(route, /if \(refusal\) \{\s*\n\s*return NextResponse\.json\(\s*\n\s*\{ error: refusal \},\s*\n\s*\{ status: 422/, "the refusal is a 422 with the reason as the error");
 
 const studio = readFileSync("src/features/admin/video-studio/components/admin-video-studio-client.tsx", "utf8");
-assert.match(studio, /import \{ manualQuranFilmNotice, MANUAL_QURAN_PATH_UNAVAILABLE_AR \}/, "the studio imports the notice and the reason");
+assert.match(studio, /import \{ manualQuranFilmNotice, quranDraftStepState, MANUAL_QURAN_PATH_UNAVAILABLE_AR \}/, "the studio imports the notice, the step state and the reason");
 assert.match(studio, /manualQuranFilmNotice\(quranSelection\)/, "and renders the notice for a draft's selection");
+
+// The case the panel measurement cannot reach: a request saved before the category closed. No account has one
+// to open, so the shape is seeded here instead - a per-ayah source id and a verses.quran.com audio URL, both
+// of which the resolver can no longer produce, which is what makes it a pre-change draft.
+const preChangeDraft = {
+  id: "3d0f9b1e-0000-4000-8000-000000000001",
+  status: "pending",
+  category: "quran",
+  sourceId: "quran:1:3",
+  content: {
+    surahId: 1,
+    ayahNumber: 3,
+    audioUrl: "https://verses.quran.com/Alafasy/mp3/001003.mp3",
+    audioSource: "quran-ayah-cdn",
+    sourceType: "quran",
+  },
+};
+const draftStep = quranDraftStepState({ category: preChangeDraft.category });
+assert.equal(draftStep.pickerVisible, true, "the quran step still opens for a pre-change draft, so the request can be read");
+assert.equal(draftStep.notice, MANUAL_QURAN_PATH_UNAVAILABLE_AR, "with the sentence sitting above the picker");
+assert.equal(draftStep.submitRefused, true, "and send refused, rather than a 422 after a filled form");
+// The id the API would resolve for that draft is quran:1:1 - the resolver ignores the picked ayah - and the
+// guard refuses it. This is the same refusal, reached from the saved row rather than from a fresh pick.
+assert.ok(manualQuranFilmRefusal({ surahId: 1, ayahNumber: 1 }), "re-submitting the pre-change draft is refused at the API too");
+// A draft saved after the close has a different shape and must land in exactly the same place.
+assert.deepEqual(
+  quranDraftStepState({ category: "quran" }),
+  { notice: MANUAL_QURAN_PATH_UNAVAILABLE_AR, pickerVisible: true, submitRefused: true },
+  "a post-change quran draft is treated the same as a pre-change one",
+);
+// Every other category, and every empty shape a row can carry, is untouched by any of it.
+for (const other of ["hadith", "dua", "adhkar", "story", "other", "", "  ", null, undefined]) {
+  const state = quranDraftStepState({ category: other });
+  assert.equal(state.pickerVisible, false, `category ${String(other)} must not open the quran step`);
+  assert.equal(state.notice, null, `category ${String(other)} must carry no quran sentence`);
+  assert.equal(state.submitRefused, false, `category ${String(other)} must not be refused by this rule`);
+}
 
 // The category is closed rather than deleted: the card keeps the reason where the button was, and the step
 // that a saved draft still opens says the same thing before the operator touches a picker.
@@ -94,12 +132,12 @@ assert.match(studio, /blocked \? "غير متاح الآن" : item.badge/, "the 
 assert.match(studio, /blocked \? item.unavailable : item.description/, "and the reason replaces the description in place");
 assert.match(
   studio,
-  /if \(category === "quran"\) return setError\(MANUAL_QURAN_PATH_UNAVAILABLE_AR\);/,
+  /if \(quranDraft\.submitRefused\) return setError\(quranDraft\.notice \?\? MANUAL_QURAN_PATH_UNAVAILABLE_AR\);/,
   "the studio refuses before sending, with the same sentence the API returns",
 );
-// That refusal returns, so TypeScript narrows `category` to everything except quran for the rest of the
-// function. A second `category === "quran"` below it is dead code and the compiler rejects it as TS2367,
-// which is how four quran branches came out of createRequest when this guard landed. One comparison only.
+// The refusal is decided by a function, not an inline comparison. An inline `return` narrows `category` for
+// the rest of createRequest and turns every later quran branch into dead code the compiler rejects as
+// TS2367 - which is how four quran branches came out of this function when the guard first landed.
 const createRequestStart = studio.indexOf("async function createRequest()");
 const createRequestBody = studio.slice(
   createRequestStart,
@@ -108,9 +146,19 @@ const createRequestBody = studio.slice(
 assert.ok(createRequestStart > 0, "createRequest is still where the studio submits from");
 assert.equal(
   (createRequestBody.match(/category === "quran"/g) ?? []).length,
-  1,
-  "createRequest compares category to quran once, at the top; anything below it is unreachable",
+  0,
+  "createRequest never compares category to quran inline, so nothing in it is narrowed or dead",
 );
 assert.match(studio, /^type Category = "quran" \| "hadith" \| "story" \| "dua" \| "adhkar" \| "other";$/m, "quran stays in the union: the disabled card is rendered from it");
+
+// A closed card must not be drawn as the chosen one: the gold border and gold icon are what selection looks
+// like, so a closed card keeping them reads as picked at a glance and the badge has to fight the border.
+assert.match(studio, /const active = !blocked && category === item.id;/, "a closed card is never styled as the chosen one");
+assert.match(studio, /blocked\s*\n\s*\? "var\(--s-ink-faint\)"/, "its glyph takes the faint ink the panel's other disabled controls use");
+assert.match(studio, /opacity: blocked \? 0\.9 : 1,/, "the card recedes without dimming the badge or the reason");
+// And the studio must not open on the closed category, or the first thing an operator sees is a dead step.
+assert.match(studio, /const DEFAULT_CATEGORY: Category =\s*\n\s*CATEGORIES\.find\(item => !item\.unavailable\)\?\.id \?\? "other";/, "the default category is one that can be sent");
+assert.match(studio, /useState<Category>\(DEFAULT_CATEGORY\)/, "and the studio opens on it");
+assert.match(studio, /const quranDraft = quranDraftStepState\(\{ category \}\);/, "one value drives the step, the sentence and the refusal");
 
 console.log("quran manual film policy: the manual quran category is closed with its reason in place, ayah 1 of the twelve the worker owns is refused at the API, and every other surah stays open");
