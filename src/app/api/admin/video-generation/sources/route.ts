@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/features/admin/services/admin";
-import { listVideoSources, resolveQuranSourceDetail, resolveVideoSource } from "@/features/videos/services/video-sources";
+import { listVideoSources } from "@/features/videos/services/video-sources";
+import { quranAyahFilmVerdict } from "@/features/videos/services/quran-ayah-film-gate";
 import { listCuratedVideoSources } from "@/features/videos/data/curated-content";
 import { isKidsVideoSource } from "@/features/videos/services/video-audience-visibility";
 import { dropEditorialAdhkarSources } from "@/features/videos/services/adhkar-source-eligibility";
@@ -25,18 +26,21 @@ export async function GET(request: NextRequest) {
     if (category === "quran") {
       const surahId = Number(params.get("surahId"));
       const ayahNumber = Number(params.get("ayahNumber"));
-      if (!Number.isInteger(surahId) || !Number.isInteger(ayahNumber)) {
-        return NextResponse.json({ error: "أدخل رقم السورة والآية لتحميل النص من المصحف المعتمد." }, { status: 400 });
-      }
-      // The verse and the audio are different facts, and the page has to be able to say which one failed.
-      const detail = await resolveQuranSourceDetail(surahId, ayahNumber);
-      if (!detail.ok) {
+      // One gate, shared with the create path. It used to be a source lookup that answered every refusal
+      // with null, and this route turned all of them into "the verse is not in the store" - a false
+      // sentence for the 82 of the composer's 86 picks whose surah simply has no recording. The verdict
+      // carries the reason and the status, so the page can say what is actually wrong.
+      const verdict = await quranAyahFilmVerdict({ surahId, ayahNumber });
+      if (!verdict.filmable) {
         return NextResponse.json(
-          { error: detail.failure.message, reason: detail.failure.reason },
-          { status: 404 },
+          { error: verdict.reasonAr, code: verdict.code },
+          { status: verdict.httpStatus, headers: { "Cache-Control": "no-store" } },
         );
       }
-      return NextResponse.json({ source: detail.source }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json(
+        { source: verdict.source },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
 
     const curated = listCuratedVideoSources(category as "hadith" | "story" | "dua" | "adhkar" | "other");

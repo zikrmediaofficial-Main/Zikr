@@ -8,7 +8,7 @@ import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit"
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
 import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
-import { manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
+import { quranAyahFilmVerdict } from "@/features/videos/services/quran-ayah-film-gate";
 import { ADHKAR_EDITORIAL_BRIEFS } from "@/features/videos/data/adhkar-editorial-briefs";
 import { resolveComparableSourceText } from "@/features/videos/services/video-source-text-gate";
 import { resolveVideoSource } from "@/features/videos/services/video-sources";
@@ -188,20 +188,28 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      // Ayah 1 of a bundled surah is the id the resolver reports for every ayah of that surah, and the film it
-      // builds is the whole surah from the licensed recording the worker already films. On 2026-12-17
-      // thirty-six quran films were completed, thirty of them on ayah 1, and the only ayah carrying two films
-      // was al-Fatiha 1:1; each was valid on its own, so no gate caught them. The rule and its reasoning live
-      // in quran-manual-film-policy.ts, and every surah outside the twelve stays open.
+      // One gate, shared with the lookup the page calls (/api/admin/video-generation/sources). The two rules
+      // that used to sit on either side of this path were inverted: the lookup could only resolve a surah with
+      // a bundled recording, and the rule here refused exactly those as duplicates while leaving the other
+      // hundred and two open. Nothing could be made, and the page blamed the verse. This route now asks the
+      // same function the lookup asks, so a verse the page resolves is a verse this route accepts, and every
+      // refusal carries the sentence and the status that are actually true.
       if (category === "quran") {
         const reference = /^quran:(\d+):(\d+)$/.exec(source.id);
-        const refusal = reference
-          ? manualQuranFilmRefusal({ surahId: Number(reference[1]), ayahNumber: Number(reference[2]) })
-          : null;
-        if (refusal) {
+        if (!reference) {
           return NextResponse.json(
-            { error: refusal },
-            { status: 422, headers: { "Cache-Control": "no-store" } },
+            { error: "معرّف الآية غير صالح: الصيغة المطلوبة quran:رقم السورة:رقم الآية." },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+        const verdict = await quranAyahFilmVerdict({
+          surahId: Number(reference[1]),
+          ayahNumber: Number(reference[2]),
+        });
+        if (!verdict.filmable) {
+          return NextResponse.json(
+            { error: verdict.reasonAr, code: verdict.code },
+            { status: verdict.httpStatus, headers: { "Cache-Control": "no-store" } },
           );
         }
       }

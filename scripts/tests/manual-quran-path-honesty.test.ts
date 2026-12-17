@@ -22,10 +22,11 @@ import {
 } from "../../src/features/videos/data/curated-quran-collections";
 import { bundledQuranAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { QURAN_AYAH_TIMINGS } from "../../src/features/videos/services/quran-ayah-windows";
-import { quranSourceFailure } from "../../src/features/videos/services/video-sources";
 import {
+  QURAN_AYAH_FILM_REFUSALS,
   manualQuranFilmRefusal,
-  MANUAL_QURAN_PATH_UNAVAILABLE_AR,
+  quranRecordingRefusal,
+  quranReferenceRefusal,
 } from "../../src/features/videos/services/quran-manual-film-policy";
 
 // ---- 1. the offered list contains nothing that cannot resolve ----
@@ -56,7 +57,7 @@ for (const group of QURAN_COLLECTION_GROUPS) {
 const sources = readFileSync("src/features/videos/services/video-sources.ts", "utf8");
 assert.match(
   sources,
-  /const timing = timings\?\.find\(\(entry\) => entry\.ayahNumber === ayahNumber\);/,
+  /const timing = QURAN_AYAH_TIMINGS\.get\(surahId\)\?\.find\(\(entry\) => entry\.ayahNumber === ayahNumber\);/,
   "the resolver looks the verse up in the measured timings",
 );
 assert.match(sources, /audioStartMs: timing\.startMs,/, "and reports the measured start");
@@ -68,19 +69,35 @@ assert.doesNotMatch(
   "the collapse of every pick to ayah 1 is gone",
 );
 
-// ---- 3. the two refusals are different sentences, and neither blames the verse ----
-const noTimings = quranSourceFailure({ surahId: 1, ayahNumber: 1, hasRow: true, text: "بسم الله", hasTimings: false });
-assert.equal(noTimings?.reason, "no-timings", "a stored verse in an unmeasured chapter is a timing failure");
-assert.match(String(noTimings?.message), /غير مقيسة/, "and says the boundaries are unmeasured");
+// ---- 3. the refusals are different sentences, and only one blames the verse ----
+const noTimings = quranRecordingRefusal({ surahId: 1, ayahNumber: 1 });
+assert.equal(noTimings, "surah_timings_not_measured", "a stored verse in an unmeasured chapter is a timing failure");
+assert.match(
+  QURAN_AYAH_FILM_REFUSALS.surah_timings_not_measured.reasonAr,
+  /غير مقيسة/,
+  "and says the boundaries are unmeasured",
+);
 
-const noAudio = quranSourceFailure({ surahId: 2, ayahNumber: 1, hasRow: true, text: "الم", hasTimings: false });
-assert.equal(noAudio?.reason, "no-audio", "a chapter with no recording is an audio failure");
-assert.match(String(noAudio?.message), /بلا تلاوة محفوظة/, "and says the recording is missing");
+const noAudio = quranRecordingRefusal({ surahId: 2, ayahNumber: 1 });
+assert.equal(noAudio, "surah_has_no_recitation", "a chapter with no recording is an audio failure");
+assert.match(
+  QURAN_AYAH_FILM_REFUSALS.surah_has_no_recitation.reasonAr,
+  /بلا تلاوة محفوظة/,
+  "and says the recording is missing",
+);
 
-const missing = quranSourceFailure({ surahId: 94, ayahNumber: 99, hasRow: false, text: null, hasTimings: true });
-assert.equal(missing?.reason, "missing-verse", "a verse that is genuinely absent says so");
-assert.notEqual(noTimings?.message, missing?.message, "the audio reason is not the missing-verse reason");
-assert.notEqual(noAudio?.message, missing?.message, "and neither is the no-recording reason");
+const missing = quranReferenceRefusal({ surahId: 94, ayahNumber: 99, hasVerse: false });
+assert.equal(missing, "verse_missing", "a verse that is genuinely absent says so");
+assert.doesNotMatch(
+  QURAN_AYAH_FILM_REFUSALS.surah_timings_not_measured.reasonAr,
+  /غير موجودة/,
+  "the timing sentence never says the verse is not there",
+);
+assert.doesNotMatch(
+  QURAN_AYAH_FILM_REFUSALS.surah_has_no_recitation.reasonAr,
+  /غير موجودة/,
+  "and neither does the no-recording sentence",
+);
 
 // ---- 4. the policy refuses what cannot be cut, and only that ----
 for (const pick of offered) {
@@ -92,7 +109,7 @@ for (const pick of offered) {
 }
 assert.equal(
   manualQuranFilmRefusal({ surahId: 1, ayahNumber: 1 }),
-  MANUAL_QURAN_PATH_UNAVAILABLE_AR,
+  QURAN_AYAH_FILM_REFUSALS.surah_timings_not_measured.reasonAr,
   "a bundled chapter with no measured boundaries is refused with the timing sentence",
 );
 assert.match(
@@ -107,7 +124,11 @@ const route = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
 assert.match(route, /quranWindow: \{ fromAyah: source\.window\.fromAyah, toAyah: source\.window\.toAyah \}/, "the route writes the window");
 assert.match(route, /audioStartMs: source\.audioStartMs \?\? null,/, "and the measured start the render cuts at");
 assert.match(route, /audioEndMs: source\.audioEndMs \?\? null,/, "and the measured end");
-assert.match(route, /import \{ manualQuranFilmRefusal \}/, "and refuses with the shared rule");
+assert.match(
+  route,
+  /import \{ quranAyahFilmVerdict \} from "@\/features\/videos\/services\/quran-ayah-film-gate";/,
+  "and refuses with the one gate the lookup also calls",
+);
 
 // ---- 6. every consumer of the list inherits the filter ----
 const pickerSource = readFileSync("src/features/admin/video-studio/components/quran-verse-picker.tsx", "utf8");
