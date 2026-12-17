@@ -373,7 +373,12 @@ export default function SavedVideosPanel({
                     <span className="whitespace-nowrap">{categoryLabel}</span>
                     {verseLabel && <span className="whitespace-nowrap">· {verseLabel}</span>}
                     {row.template_version && (
-                      <span className="whitespace-nowrap">· قالب {row.template_version}</span>
+                      // A template version is one long unbreakable token (قالب manuscript-library@1+renderer:2026-11-21-...).
+                      // With whitespace-nowrap it pushed the whole page 25px wider than a 390px phone, so the
+                      // studio scrolled sideways. It wraps now, and only where it has to.
+                      <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
+                        · قالب {row.template_version}
+                      </span>
                     )}
                     {row.created_at && (
                       <span className="whitespace-nowrap">· {formatWhen(row.created_at)}</span>

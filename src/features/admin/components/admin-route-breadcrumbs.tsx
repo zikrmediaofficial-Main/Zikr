@@ -31,23 +31,23 @@ export function AdminRouteBreadcrumbs({ groups }: { groups: AdminNavGroup[] }) {
     <nav
       aria-label="مسار التنقل الإداري"
       dir="rtl"
-      className="flex flex-wrap items-center gap-2 border-b border-brand-gold/8 px-4 py-3 text-xs text-brand-cream/45 sm:px-6 lg:px-8"
+      className="flex flex-wrap items-center gap-2 border-b border-brand-gold/8 px-4 py-3 text-xs text-ink-faint sm:px-6 lg:px-8"
     >
-      <Link href="/admin" className="transition hover:text-brand-gold">لوحة الإدارة</Link>
+      <Link href="/admin" className="transition hover:text-ink">لوحة الإدارة</Link>
       {showGroup ? (
         <>
           <span aria-hidden="true">/</span>
-          <span className="text-brand-cream/55">{match.group.group}</span>
+          <span className="text-ink-soft">{match.group.group}</span>
         </>
       ) : null}
       {showParent ? (
         <>
           <span aria-hidden="true">/</span>
-          <Link href={parentItem!.href} className="transition hover:text-brand-gold">{parentItem!.label}</Link>
+          <Link href={parentItem!.href} className="transition hover:text-ink">{parentItem!.label}</Link>
         </>
       ) : null}
       <span aria-hidden="true">/</span>
-      <span className="font-medium text-brand-cream/75" aria-current="page">{currentLabel}</span>
+      <span className="font-medium text-ink" aria-current="page">{currentLabel}</span>
     </nav>
   );
 }
