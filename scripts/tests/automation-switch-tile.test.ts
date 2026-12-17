@@ -44,6 +44,9 @@ assert.equal(missing.state, "unset");
 assert.equal(garbage.state, "unset");
 assert.equal(unreadable.state, "unreadable");
 
+// A fault and a deliberate switch-off must never print the same word: one is a decision, the other is
+// something to fix. This is asserted before the words themselves so that breaking it names the rule.
+assert.notEqual(missing.valueAr, off.valueAr, "a fault and a deliberate switch-off must not print the same word");
 // A missing row stops the worker by policy, so the value slot must say stopped rather than "not set":
 // the fact a person acts on is that nothing is generating, not that a setting is untidy.
 assert.equal(missing.valueAr, "متوقف");
