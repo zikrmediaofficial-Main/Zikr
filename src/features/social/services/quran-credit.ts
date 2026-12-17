@@ -193,7 +193,19 @@ export function repairQuranCredit(input: {
   };
 }
 
-const COVERED_AUDIO_HOST = /(?:^|\.)(?:verses\.quran\.com|mirrors\.quranicaudio\.com)$/i;
+// What counts as a covered source for a row's recitation.
+//
+// The two public Quran audio hosts were the whole list, and the check then read a bundled asset as
+// an uncovered one: `bundled-quran://surah/103` has the hostname "surah", so it failed a test
+// written to catch audio that came from nowhere. These rows were bundled from Wikimedia Commons
+// under CC0 1.0 and every one of them carries its attribution on the row - reciterSource,
+// reciterNameEn, reciterLicence, reciterLicenceUrl and sourceLabel all name the reciter and the
+// licence. So the gate's intent is satisfied: a covered source and a credit that travels with the
+// row. Wikimedia Commons joins the list because it is where the bundle came from, and the app's own
+// scheme is covered because those assets are that bundle. A row naming any other host still
+// defers; widening the list is not the same as removing the check.
+const COVERED_AUDIO_HOST = /(?:^|\.)(?:verses\.quran\.com|mirrors\.quranicaudio\.com|wikimedia\.org)$/i;
+const COVERED_AUDIO_PROTOCOL = "bundled-quran:";
 
 export type SlotPreflight =
   | { status: "publish" }
@@ -229,7 +241,9 @@ export function preflightSlot(input: {
     const covered = input.audioUrls.some((url) => {
       if (!url) return false;
       try {
-        return COVERED_AUDIO_HOST.test(new URL(url).hostname);
+        const parsed = new URL(url);
+        if (parsed.protocol === COVERED_AUDIO_PROTOCOL) return true;
+        return COVERED_AUDIO_HOST.test(parsed.hostname);
       } catch {
         return false;
       }

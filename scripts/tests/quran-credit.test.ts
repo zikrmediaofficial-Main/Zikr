@@ -180,6 +180,32 @@ assert.equal(
   "defer",
   "quran audio on an uncovered host defers the slot rather than spending it on a render that must be redone",
 );
+const uncoveredAudio = preflightSlot({ contentType: "quran_video", audioUrls: ["https://cdn.example.com/x.mp3"] });
+assert.equal(
+  uncoveredAudio.status === "defer" ? uncoveredAudio.kind : "published",
+  "audio_needs_refetch",
+  "an uncovered host still defers for the audio reason: widening the covered list must not turn this into a pass",
+);
+assert.deepEqual(
+  preflightSlot({ contentType: "quran_video", audioUrls: ["bundled-quran://surah/103"] }),
+  { status: "publish" },
+  "a bundled asset publishes: it was bundled from Wikimedia Commons under CC0 and the row carries the reciter and the licence",
+);
+assert.deepEqual(
+  preflightSlot({ contentType: "quran_video", audioUrls: ["https://upload.wikimedia.org/wikipedia/commons/1/1f/Example.ogg"] }),
+  { status: "publish" },
+  "and so does the Wikimedia Commons host the bundle was fetched from",
+);
+assert.deepEqual(
+  preflightSlot({ contentType: "quran_video", audioUrls: ["bundled-quran://surah/103", "https://cdn.example.com/x.mp3"] }),
+  { status: "publish" },
+  "one covered source among the row's audio is enough: the credit can be built from it",
+);
+assert.equal(
+  preflightSlot({ contentType: "quran_video", audioUrls: ["https://notwikimedia.org/x.mp3"] }).status,
+  "defer",
+  "a host that merely ends in the same letters as a covered one is still uncovered",
+);
 assert.deepEqual(
   preflightSlot({ contentType: "quran_video", audioUrls: [null] }),
   { status: "publish" },
