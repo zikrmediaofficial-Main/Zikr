@@ -20,6 +20,10 @@ export default async function VideoFactoryQaPage() {
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           كل طلب يمر بفحص مصدر، تطابق نص، وجود فيديو وصوت، دقة وترميز، مدة منطقية ومستوى صوت مقبول قبل اعتباره مكتملًا.
         </p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Link href="/admin/video/templates" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">القوالب وإصدارات الإخراج</Link>
+          <Link href="/admin/video/performance" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">أداء الافتتاحيات</Link>
+        </div>
       </header>
 
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
