@@ -8,6 +8,7 @@ import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit"
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
 import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
+import { manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
 import { ADHKAR_EDITORIAL_BRIEFS } from "@/features/videos/data/adhkar-editorial-briefs";
 import { resolveComparableSourceText } from "@/features/videos/services/video-source-text-gate";
 import { resolveVideoSource } from "@/features/videos/services/video-sources";
@@ -186,6 +187,23 @@ export async function POST(request: NextRequest) {
           },
           { status: 422 }
         );
+      }
+      // Ayah 1 of a bundled surah is the id the resolver reports for every ayah of that surah, and the film it
+      // builds is the whole surah from the licensed recording the worker already films. On 2026-12-17
+      // thirty-six quran films were completed, thirty of them on ayah 1, and the only ayah carrying two films
+      // was al-Fatiha 1:1; each was valid on its own, so no gate caught them. The rule and its reasoning live
+      // in quran-manual-film-policy.ts, and every surah outside the twelve stays open.
+      if (category === "quran") {
+        const reference = /^quran:(\d+):(\d+)$/.exec(source.id);
+        const refusal = reference
+          ? manualQuranFilmRefusal({ surahId: Number(reference[1]), ayahNumber: Number(reference[2]) })
+          : null;
+        if (refusal) {
+          return NextResponse.json(
+            { error: refusal },
+            { status: 422, headers: { "Cache-Control": "no-store" } },
+          );
+        }
       }
       // The seed resolves a corpus-backed adhkar entry to the dhikr itself and refuses an editorial
       // brief before a row exists (dropEditorialAdhkarSources, assertAdhkarCardText). This route is
