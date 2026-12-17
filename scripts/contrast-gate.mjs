@@ -265,8 +265,15 @@ console.log(`[contrast-gate] ${rows.length} pages compared against production`);
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
   const judged = verdictByPath.get(row.path);
-  const mark = baselineGap.includes(row.path)
-    ? "gap"
+  // A page the reference never measured is not a delta. "0 -> 48" reads as a regression from a
+  // clean page, and that 0 is what an empty baseline says, not what production measured: on
+  // 2026-12-17 four admin pages were printed as WORSE on their first sighting ever, which is a
+  // verdict the comparison could not have reached. NEW says what it is.
+  const firstSighting = row.beforeElements < 5 && row.afterBelow > 0;
+  const mark = firstSighting
+    ? "NEW"
+    : baselineGap.includes(row.path)
+      ? "gap"
     : judged === "within-tolerance"
       ? "tolerated"
       : judged === "contested"
@@ -276,7 +283,11 @@ for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && 
           : delta < 0
             ? "better"
             : "same";
-  console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
+  console.log(
+    firstSighting
+      ? `  ${mark.padEnd(6)} ${row.path}: never measured before -> ${row.afterBelow} below 4.5:1 (${row.afterElements} elements)`
+      : `  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`,
+  );
 }
 if (baselineGap.length) {
   console.log(`[contrast-gate] baseline gap, reported and not failed: ${baselineGap.join(", ")}`);
@@ -323,9 +334,18 @@ if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
 }
 
 if (regressions.length) {
-  console.error(`[contrast-gate] FAILED: ${regressions.length} page(s) worse than production`);
+  // The same distinction as the row table: a page the reference never measured is a first
+  // sighting, and calling it "worse than production" claims a comparison that never happened.
+  const firstSightings = regressions.filter((item) => item.reason?.startsWith("absent from the reference"));
+  const worse = regressions.length - firstSightings.length;
+  const parts = [worse ? `${worse} page(s) worse than production` : "", firstSightings.length ? `${firstSightings.length} page(s) never measured before` : ""].filter(Boolean);
+  console.error(`[contrast-gate] FAILED: ${parts.join(", ")}`);
   for (const item of regressions) {
-    console.error(`  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`);
+    console.error(
+      firstSightings.includes(item)
+        ? `  NEW    ${item.path}: never measured before, ${item.below} below the floor`
+        : `  WORSE  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`,
+    );
   }
   process.exit(1);
 }

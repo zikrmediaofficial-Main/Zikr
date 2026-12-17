@@ -1970,7 +1970,11 @@ jobs:
   # with the sweep duration and the deploy rate in hand, not by taste.
   baseline:
     needs: [freshness, deploy]
-    if: needs.freshness.outputs.stale != 'true'
+    # always(): a deploy that fails its contrast net is exactly when a fresh baseline is worth
+    # having, and the old condition skipped this job whenever the deploy was red. The admin
+    # baseline stayed empty for that reason, so every admin sweep compared against nothing and
+    # reported its first sighting as a regression (deploy #6, 2026-12-17).
+    if: always() && needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     # One capture at a time. A manual dispatch of contrast-nightly.yml measures the same site, and
     # two sweeps at once would both load the host and race to write the newest artifact.
