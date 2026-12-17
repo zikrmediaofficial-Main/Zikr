@@ -3083,9 +3083,64 @@ function contentAudioKind(request: GeneratedRequest, audioUrl: string) {
   return "arabic_tts_narration";
 }
 
-export async function validateSourceContent(request: GeneratedRequest) {
+/**
+ * Bring a request's text up to date with the curated source it names.
+ *
+ * A request is written once and stores the text it was written with. When an editor later
+ * corrects the source - which is exactly what happened on 2026-12-17, when several adhkar
+ * entries were rewritten - the stored text no longer matches the published source, the
+ * narration gate refuses the render, and the request sits at three attempts with no retry
+ * path that can ever pass. A retry replays the stored content, so it fails identically.
+ *
+ * This re-reads the source before the gate runs. It only touches requests that name a curated
+ * entry, and only when the text actually differs, and it says so in the log: a silent rewrite
+ * of what a request says would be worse than the failure it fixes.
+ */
+export function refreshRequestTextFromCuratedSource(
+  request: GeneratedRequest,
+  options: { onlyWhenBlank?: boolean } = {},
+): boolean {
   const content = request.content || {};
-  const text = contentText(request);
+  if (options.onlyWhenBlank) {
+    // contentText falls back to the description, so a request whose text fields are blank still
+    // reads as having text. Ask the stored fields directly: blank means the source must supply it.
+    const storedFields = ["textAr", "text", "script", "prompt", "narration"]
+      .map((key) => content[key])
+      .filter((value): value is string => typeof value === "string" && Boolean(value.trim()));
+    if (storedFields.length > 0) return false;
+  }
+  const id =
+    typeof content.curatedSourceId === "string" && content.curatedSourceId.trim()
+      ? content.curatedSourceId.trim()
+      : typeof content.sourceId === "string"
+        ? content.sourceId.trim()
+        : "";
+  if (!id) return false;
+  const curated = resolveCuratedVideoSource(id);
+  if (!curated) return false;
+  const current = resolveComparableSourceText(curated);
+  if (!current) return false;
+  const stored = contentText(request);
+  if (stored === current) return false;
+  request.content = { ...content, textAr: current, text: current };
+  console.log(
+    "[template-video] Refreshed the request text from its curated source:",
+    id,
+    `stored ${stored.length} character(s), source ${current.length}`,
+  );
+  return true;
+}
+
+export async function validateSourceContent(request: GeneratedRequest) {
+  let content = request.content || {};
+  let text = contentText(request);
+  if (refreshRequestTextFromCuratedSource(request, { onlyWhenBlank: true })) {
+    // A curated entry that carries its text through a corpus pointer was written into the request
+    // as empty, so the request reads as textless even though its source has text. Resolve it here
+    // instead of refusing a request whose source is fine.
+    content = request.content || {};
+    text = contentText(request);
+  }
   if (!text) throw new Error("Template video requires text/script/narration content.");
   if (content.workflow === "hady-program") {
     const episode = content.hadyEpisode as HadyEpisode | undefined;
@@ -3224,8 +3279,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
       } : { sourceType: request.category }),
       sourceUrl: source.sourceUrl,
       sourceLabel: source.sourceLabel,
-      textAr: source.text,
-      text: source.text,
+      // The entry's own `text` is empty for every corpus-backed adhkar row - the dhikr lives
+      // behind the corpus pointer - so writing it built requests with no text at all, and the
+      // render then refused them for being textless. The request carries the resolved dhikr.
+      textAr: resolveComparableSourceText(source) ?? source.text,
+      text: resolveComparableSourceText(source) ?? source.text,
       ...(source.grade ? { gradeAr: source.grade } : {}),
       ...(source.audioUrl ? { audioUrl: source.audioUrl } : {}),
     };
@@ -3413,6 +3471,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     isProphetStoryRequest ||
     request.content?.workflow === "promo-campaign";
   const maxDurationSeconds = isHadyProgram ? 135 : isLaylProgram ? 120 : MAX_AUTO_VIDEO_SECONDS;
+  // Before the gate, not after it: a source corrected since the request was written would
+  // otherwise fail the narration comparison forever, and a retry replays the stored text.
+  refreshRequestTextFromCuratedSource(request);
   await validateSourceContent(request);
   throwIfVideoLeaseAborted(signal);
   const boundTemplate = await bindTemplateVersion(request);
