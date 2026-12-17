@@ -16,6 +16,7 @@ import {
 import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
 import { battlesScreen, historyDetailScreen } from "./views-history.js";
 import { mushafScreen } from "./views-mushaf.js";
+import { tiyarScreen } from "./views-tiyar.js";
 import { searchScreen } from "./views-search.js";
 import { kidsScreen, gameAboutScreen, memoryScreen, quizScreen, puzzleScreen, wuduScreen, cleanupScreen, missionsScreen } from "./views-kids.js";
 import { isStored, objectUrl, storedSize } from "./audio-store.js";
@@ -41,6 +42,7 @@ const SCREENS = {
   prophets: prophetsScreen,
   prophet: prophetScreen,
   battles: battlesScreen,
+  tiyar: tiyarScreen,
   mushaf: mushafScreen,
   search: searchScreen,
   kids: kidsScreen,
