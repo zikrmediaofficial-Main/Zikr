@@ -4,6 +4,7 @@ import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { markTiming, startRouteTiming, withServerTiming } from "@/lib/observability/route-timing";
 import { getServerEnv } from "@/lib/env";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
@@ -257,9 +258,10 @@ async function dispatchQueuedSocialWorker() {
 }
 
 export async function GET() {
-  const auth = await requireAdminApi("social.manage");
+  const timing = startRouteTiming();
+  const auth = await requireAdminApi("social.manage", timing);
   if (!auth.ok)
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    return withServerTiming(NextResponse.json({ error: auth.error }, { status: auth.status }), timing);
 
   try {
     const publishAfter = new Date(process.env.SOCIAL_PUBLISH_AFTER ?? "2026-11-06T20:00:00Z");
@@ -272,6 +274,7 @@ export async function GET() {
         "&select=id,content_type,content_id,title,video_url,target_platforms,status,scheduled_at,published_at,error_message,created_at,metadata&order=created_at.desc&limit=200"
     );
     const queueRows = fetchedItems ?? [];
+    markTiming(timing, "queue");
     // Insights live in a private table so queue cleanup cannot erase analytics history.
     const insightsSince = encodeURIComponent(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
     const insightRows = await supabaseServerAdminRequest<SocialPostInsightRow[]>(
@@ -418,7 +421,8 @@ export async function GET() {
     // Deleting a published video needs youtube.force-ssl in the stored grant.
     // The panel offers the delete only when the grant proves it.
     const youtubeDeleteReady = await readStoredYouTubeDeleteScope();
-    return NextResponse.json(
+    markTiming(timing, "handler");
+    return withServerTiming(NextResponse.json(
       {
         items: rows,
         counts,
@@ -464,7 +468,7 @@ export async function GET() {
         },
       },
       { headers: { "Cache-Control": "private, no-store" } }
-    );
+    ), timing);
   } catch (error) {
     console.error("[api/admin/social] GET:", error);
     return NextResponse.json(

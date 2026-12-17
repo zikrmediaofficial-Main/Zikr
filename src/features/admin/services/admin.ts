@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { markTiming, timeStep, type RouteTiming } from '@/lib/observability/route-timing';
 import {
   hasAdminPermission,
   type AdminPermission,
@@ -30,13 +31,13 @@ export type AdminAccess =
   | { status: 'anonymous' }
   | { status: 'unavailable'; reason: AdminRoleUnresolvedReason };
 
-export async function getAdminAccess(): Promise<AdminAccess> {
+export async function getAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
   let supabase: Awaited<ReturnType<typeof createClient>>;
   let user: { id: string; email?: string } | null = null;
 
   try {
-    supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
+    supabase = await timeStep(timing, 'createClient', async () => createClient());
+    const { data } = await timeStep(timing, 'getUser', async () => supabase.auth.getUser());
     user = data?.user ?? null;
   } catch (error) {
     console.error('[admin] auth lookup failed; access cannot be resolved:', error);
@@ -45,7 +46,7 @@ export async function getAdminAccess(): Promise<AdminAccess> {
 
   if (!user) return { status: 'anonymous' };
 
-  const { data: profile, error: profileError } = await supabase
+  const { data: profile, error: profileError } = await timeStep(timing, 'profile', async () => supabase
     .from('profiles')
     .select('id, display_name, role')
     .eq('id', user.id)
@@ -61,7 +62,7 @@ export async function getAdminAccess(): Promise<AdminAccess> {
     return { status: 'unavailable', reason: 'profile_lookup_failed' };
   }
 
-  const { data: assignment, error: assignmentError } = await supabase
+  const { data: assignment, error: assignmentError } = await timeStep(timing, 'assignment', async () => supabase
     .from('admin_role_assignments')
     .select('role')
     .eq('user_id', user.id)
@@ -153,11 +154,11 @@ export async function requireAdmin() {
   return requireAdminPermission('admin.access');
 }
 
-export async function requireAdminPermissionApi(permission: AdminPermission): Promise<
+export async function requireAdminPermissionApi(permission: AdminPermission, timing?: RouteTiming): Promise<
   | { ok: true; profile: AdminProfile }
   | { ok: false; status: 401 | 403 | 503; error: string }
 > {
-  const access = await getAdminAccess();
+  const access = await getAdminAccess(timing);
   if (access.status === 'unavailable') {
     console.error('[admin] API access could not be resolved:', access.reason);
     return { ok: false, status: 503, error: 'admin_access_unavailable' };
@@ -174,6 +175,6 @@ export async function requireAdminPermissionApi(permission: AdminPermission): Pr
  * Existing routes keep `admin.access`; hardened routes can request the
  * narrowest permission required by the endpoint.
  */
-export async function requireAdminApi(permission: AdminPermission = 'admin.access') {
-  return requireAdminPermissionApi(permission);
+export async function requireAdminApi(permission: AdminPermission = 'admin.access', timing?: RouteTiming) {
+  return requireAdminPermissionApi(permission, timing);
 }
