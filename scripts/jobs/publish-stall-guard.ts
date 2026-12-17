@@ -25,7 +25,7 @@ import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 
-type QueueRow = { id: string; title: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
+type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
 type FailedRow = { id: string; title?: string | null; status?: string | null; updated_at?: string | null; metadata?: unknown };
 
