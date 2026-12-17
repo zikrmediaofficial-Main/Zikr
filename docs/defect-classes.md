@@ -59,3 +59,24 @@ merge race - and `area/site` as #812, with the same content in all three places.
 re-keyed in the same move: 17 entries before, 17 after, the same files, values and judgements,
 with an occurrence number so a second identical offender in one file is still a second entry.
 The line stays in the failure message, where it helps.
+
+## Reading a run, not a snapshot
+
+The Actions API answers with run objects that can be hours out of date. `updated_at` is the tell:
+if it is older than the moment you asked, you are holding a snapshot, not the run's state, and
+anything you conclude from `status` is about the past. Re-read before saying a run is hung, and
+prefer the job's own `started_at`/`completed_at` and the step timings over the run's status.
+
+Two reports on 2026-12-17 were wrong for exactly this reason, both corrected before anyone acted
+on them:
+
+- A deploy run read `in_progress` at 08:24 while its deploy job had finished success at 06:26:12
+  and the whole run at 06:27:03. The snapshot it was read from carried `updated_at` 06:00:10.
+- A standalone load check was reported as hung for two hours with its 30-minute job timeout
+  unenforced. It had been cancelled at 06:28:51, 104 seconds after it started.
+
+Two habits come out of it. A run in progress with a completed job underneath is usually a second
+job, not a hang - the deploy workflow's own baseline job finishes minutes after its deploy job.
+And a check that was cancelled leaves no verdict, which looks the same as a check that never ran:
+when a run's conclusion is `cancelled`, say so, because "no verdict" is a fact worth reporting on
+its own.
