@@ -58,6 +58,14 @@ function main() {
   assert.ok(a !== null);
   assert.equal(pickSequence(store, "kids", "video-1"), null);
 
+  // The render picks from this store by topic, and a topic with no sequence keeps the old background path
+  // rather than falling back to a flat plate. Both are asserted against the worker's own source, because
+  // the wiring is the part that turns "the films use it" from a claim into a fact.
+  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  assert.match(worker, /pickSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id\)/, "the render picks a sequence for the request's topic");
+  assert.match(worker, /background sequence \$\{backgroundSequence\.id\} for \$\{request\.id\}: \$\{backgroundSequence\.plateIds\.join\(", "\)\}/, "and logs which sequence and which plates it used");
+  assert.match(worker, /: aiVideoPath \|\| \(\s*storyboard\s*\?/, "a topic with no sequence keeps the existing background path");
+
   console.log(`background-store: ${store.plates.length} plates, ${store.sequences.length} sequences, coverage ${coverage.map((entry) => `${entry.topic}:${entry.sequences}`).join(" ")}`);
 }
 

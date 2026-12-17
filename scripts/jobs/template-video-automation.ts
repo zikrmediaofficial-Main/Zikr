@@ -68,6 +68,7 @@ import {
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
 import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
+import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
@@ -1116,6 +1117,65 @@ async function renderBackground(temp: string, scene: AiVideoPlan["scene"], width
   return output;
 }
 
+
+/**
+ * The background store, read once per process.
+ *
+ * It is a file rather than a table because it has to be reviewable: every plate in it carries its measured
+ * motion score and the licence line its provenance supports, and a plate that does not move is refused by
+ * the rule rather than by whoever happens to look.
+ */
+let backgroundStoreCache: BackgroundStore | null = null;
+function loadBackgroundStore(): BackgroundStore {
+  if (backgroundStoreCache) return backgroundStoreCache;
+  const raw = readFileSync(path.join(process.cwd(), "src/features/videos/data/background-store.json"), "utf8");
+  backgroundStoreCache = JSON.parse(raw) as BackgroundStore;
+  return backgroundStoreCache;
+}
+
+/** The store's topic for a request: the category, except that a kids audience wins. */
+function backgroundTopicFor(request: GeneratedRequest): string {
+  if (request.content?.audience === "kids") return "kids";
+  return String(request.category ?? "general");
+}
+
+/**
+ * The background of a full-frame film: three or four plates crossfading, so the drift has something to
+ * travel across for the whole film instead of running out of picture after ten seconds.
+ *
+ * The plates are joined with a one-second crossfade each and the result is looped by the caller's own
+ * `-stream_loop -1`, so the film's length does not have to match the sequence's.
+ */
+async function renderSequenceBackground(
+  temp: string,
+  platePaths: readonly string[],
+  width: number,
+  height: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (platePaths.length < 2) throw new Error("A background sequence needs at least two plates.");
+  const perPlate = 8;
+  const fade = 1;
+  const args: string[] = ["-y", "-loglevel", "error"];
+  for (const platePath of platePaths) {
+    args.push("-loop", "1", "-t", String(perPlate), "-i", platePath);
+  }
+  const chain: string[] = [];
+  platePaths.forEach((_, index) => {
+    chain.push(`[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30[v${index}]`);
+  });
+  let last = "v0";
+  for (let index = 1; index < platePaths.length; index += 1) {
+    const offset = index * (perPlate - fade);
+    chain.push(`[${last}][v${index}]xfade=transition=fade:duration=${fade}:offset=${offset}[x${index}]`);
+    last = `x${index}`;
+  }
+  chain.push(`[${last}]format=yuv420p[out]`);
+  const output = path.join(temp, "sequence-background.mp4");
+  args.push("-filter_complex", chain.join(";"), "-map", "[out]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", output);
+  await execFileAsync("ffmpeg", args, { maxBuffer: 32 * 1024 * 1024, signal });
+  return output;
+}
 
 async function renderStoryboardBackground(
   temp: string,
@@ -4184,11 +4244,34 @@ const assPath = temp + "/captions.ass";
           String(request.content?.aiProvider ?? "unknown") + ").",
       );
     }
-    const backgroundPath = aiVideoPath || (
-      storyboard
-        ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
-        : await renderBackground(temp, scene, width, height, request.content, signal)
-    );
+    // The full-frame look draws its picture from the background store. A topic with no usable sequence
+    // keeps the existing background path rather than falling back to a flat plate: a film that looks like
+    // today is better than a film that looks still.
+    const backgroundSequence: BackgroundSequence | null = fullFrameLook().enabled
+      ? pickSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id)
+      : null;
+    if (backgroundSequence) {
+      console.log(
+        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
+      );
+    }
+    const backgroundPath = backgroundSequence
+      ? await renderSequenceBackground(
+          temp,
+          backgroundSequence.plateIds.map((id) => {
+            const plate = loadBackgroundStore().plates.find((candidate) => candidate.id === id);
+            if (!plate) throw new Error("Background sequence names a plate the store does not hold: " + id);
+            return path.join(process.cwd(), plate.path);
+          }),
+          width,
+          height,
+          signal,
+        )
+      : aiVideoPath || (
+          storyboard
+            ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
+            : await renderBackground(temp, scene, width, height, request.content, signal)
+        );
     // Record the background the render actually drew, so the publish gate reviews
     // the shipped asset instead of a stale template pin.
     const renderedBackgroundKey = aiVideoPath
@@ -4202,7 +4285,7 @@ const assPath = temp + "/captions.ass";
     });
     // With the picture filling the frame there is nowhere to hide a flat background, so the look renders
     // the scene plate through the same storyboard path the programmes use instead of a plain fill.
-    const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
+    const animatedBackground = Boolean(backgroundSequence) || (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
     throwIfVideoLeaseAborted(signal);
     // The studio can send a per-video look without pinning a template version, so the
     // override is read from the request itself and wins over the template's own block.
