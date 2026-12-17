@@ -2026,6 +2026,7 @@ export class RamlScene {
     // the car arrives, and it is gone once the car is on top of it.
     group.userData.fade = {
       point,
+      kind,
       ring: ring.material as THREE.MeshBasicMaterial,
       beam: beam.material as THREE.MeshBasicMaterial,
       ringOpacity: 0.85,
@@ -2100,14 +2101,19 @@ export class RamlScene {
     const FAR = 25;
     for (const marker of [this.passengerMarker, this.destinationMarker]) {
       const fade = marker?.userData?.fade as
-        | { point: { x: number; z: number }; ring: THREE.MeshBasicMaterial; beam: THREE.MeshBasicMaterial; ringOpacity: number; beamOpacity: number }
+        | { point: { x: number; z: number }; kind: string; ring: THREE.MeshBasicMaterial; beam: THREE.MeshBasicMaterial; ringOpacity: number; beamOpacity: number }
         | undefined;
       if (!marker || !fade) continue;
       const distance = Math.hypot(this.state.x - fade.point.x, this.state.z - fade.point.z);
       const t = Math.max(0, Math.min(1, (distance - NEAR) / (FAR - NEAR)));
-      fade.ring.opacity = fade.ringOpacity * t;
       fade.beam.opacity = fade.beamOpacity * t;
-      marker.visible = t > 0.001;
+      // The pickup ring stays whole while the passenger is waiting: the pickup
+      // radius is 16 m, so a ring that is gone by 25 m would vanish while the
+      // player is still inside it - the one moment the cue has to be there.
+      // The beam still fades, because that is the part that fills the view.
+      // The destination mark fades as a whole: arriving is what clears it.
+      fade.ring.opacity = fade.kind === "passenger" ? fade.ringOpacity : fade.ringOpacity * t;
+      marker.visible = fade.kind === "passenger" || t > 0.001;
     }
   }
 
