@@ -47,6 +47,7 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
@@ -1486,6 +1487,10 @@ export function makeAss(
   openingSeed = "",
   hookStyle: VideoHookStyle = "balanced",
   hookLine?: string,
+  // The row, for the one thing the composition cannot know: the ayahs of a quran film, so its
+  // pages break between verses. Optional, because every other category has no ayah list and a
+  // quran row seeded before this carries none either.
+  request?: { id?: string; content?: Record<string, unknown> | null },
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1506,10 +1511,28 @@ export function makeAss(
   const sourceOutline = composition.sourceCardStyle === "standard" ? 8 : 1;
   const sourceOutlineColour = composition.sourceCardStyle === "standard" ? "&H7007110E" : "&H00101513";
   const sourceShadow = composition.sourceCardStyle === "standard" ? 0 : 1;
+  // A quran film breaks its pages between ayahs, so no verse is cut in two. The ayahs travel on the row; a
+  // row that carries none (every other category, and any quran row seeded before this) falls back to the
+  // word-count paginator, which is what it always did.
+  const rowAyahs = Array.isArray(request?.content?.quranAyahs)
+    ? (request.content.quranAyahs as Array<{ ayahNumber?: unknown; text?: unknown }>)
+        .map((ayah) => ({ ayahNumber: Number(ayah.ayahNumber) || 0, text: typeof ayah.text === "string" ? ayah.text : "" }))
+        .filter((ayah) => ayah.text.trim().length > 0)
+    : [];
+  const ayahPagePlan = rowAyahs.length
+    ? planAyahPages(rowAyahs, { lineChars: composition.lineChars, linesPerPage: composition.linesPerPage })
+    : null;
+  if (ayahPagePlan?.splitAyahs.length) {
+    // Not fatal, and not silent: an ayah too long for a page is drawn across two, and the row says so.
+    console.warn(
+      `[template-video] ${request?.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request?.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
+    );
+  }
   const captionTrack = buildVerifiedVideoCaptionTrack({
     approvedText: text,
     audioDurationSeconds: audioDuration,
     composition,
+    pages: ayahPagePlan?.pages,
   });
   const textPages = captionTrack.pages;
   // The last page holds until the video ends. The panel is the verse's backdrop, not an end
@@ -1655,23 +1678,41 @@ async function nextBundledQuranSurah(): Promise<number | null> {
   }
 }
 
-/** The name, ayah count and card text for one bundled surah. */
+/**
+ * The name, ayah count, card text and the surah's own words for one bundled surah.
+ *
+ * `bodyText` is what the film draws. The card text (name and range) was the whole of it from 2026-12-15,
+ * when a verse drawn with detached marks was refused and the body was removed rather than fixed; the mark
+ * gate now seats marks and measures every render, so the words come back. `ayahs` travels with the row so
+ * the render can break pages between verses instead of counting words.
+ */
 async function bundledQuranSurahContent(
   surahId: number,
-): Promise<{ surahName: string; ayahCount: number; cardText: string } | null> {
+): Promise<{
+  surahName: string;
+  ayahCount: number;
+  cardText: string;
+  bodyText: string;
+  ayahs: Array<{ ayahNumber: number; text: string }>;
+} | null> {
   if (!bundledQuranAudioUrl(surahId)) return null;
   const surahName = await getSurahName(surahId);
   const rows = await supabaseServerAdminRequest<QuranRow[]>(
     `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${surahId}&order=ayah_number.asc&limit=300`,
   );
-  const texts = (rows ?? [])
-    .map((row) => (row.text_uthmani || row.text_ar || "").replace(/\s+/gu, " ").trim())
-    .filter(Boolean);
-  const ayahCount = texts.length || bundledQuranAyahCount(surahId) || 0;
+  const ayahs = (rows ?? [])
+    .map((row) => ({
+      ayahNumber: Number(row.ayah_number) || 0,
+      text: (row.text_uthmani || row.text_ar || "").replace(/\s+/gu, " ").trim(),
+    }))
+    .filter((ayah) => ayah.text.length > 0);
+  const ayahCount = ayahs.length || bundledQuranAyahCount(surahId) || 0;
   return {
     surahName,
     ayahCount,
     cardText: bundledQuranCardText({ surahNameAr: surahName, ayahCount }),
+    bodyText: quranFilmBodyText(ayahs),
+    ayahs,
   };
 }
 
@@ -2397,7 +2438,9 @@ export async function seedAutomatedVideoRequests(
           reciterLicenceUrl: BUNDLED_QURAN_RECITER.licenceUrl,
           surahId,
           ayahNumber: 1,
-          textAr: surahContent.cardText,
+          textAr: surahContent.bodyText,
+          // The verses travel with the row so the render breaks pages between them, not on a word count.
+          quranAyahs: surahContent.ayahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
           automationKey: key,
@@ -3957,6 +4000,7 @@ const assPath = temp + "/captions.ass";
           ? request.content.hookStyle
           : "balanced",
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
+        request,
       ),
       "utf8",
     );
