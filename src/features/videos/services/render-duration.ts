@@ -7,6 +7,13 @@
  */
 export const MAX_AUTO_VIDEO_SECONDS = 60;
 
+/**
+ * A story carries a whole arc, so it gets its own ceiling. Al-Qasas alone runs from the river to the
+ * sea, and cutting it to fit the short-format cap drops the verse people remember. Vertical video
+ * runs to three minutes as a Short, so 90 seconds is not a format problem. Quran and adhkar keep 60.
+ */
+export const STORY_AUTO_VIDEO_SECONDS = 90;
+
 export function resolveRenderDuration(
   audioDuration: number,
   targetVideoSeconds: number = 18,
