@@ -5,8 +5,15 @@ name: screen-clip-library-text
 # The negative burned-in text screen exists to catch someone else's lettering inside footage we
 # licensed. On our own clay art it answers yes to texture: on 2026-12-16 it rejected three correct
 # renders, and a scan of all 29 approved clips flagged 9 with no lettering in any frame. So the screen
-# runs here, where ffmpeg exists, and writes the verdict on the clip. Selection asks for
-# verdict=clean, which means a newly approved clip waits one cycle rather than rejecting a render.
+# runs here, in a job that installs ffmpeg for itself, and writes the verdict on the clip. Selection
+# asks for verdict=clean, which means a newly approved clip waits one cycle rather than rejecting a
+# render.
+#
+# It said "runs here, where ffmpeg exists" until 2026-12-17, when the first scheduled fire answered
+# `ffmpeg: command not found` and exited 127: ubuntu-latest does not ship ffmpeg, so the job had
+# never been able to do the one thing it exists for. Installing it is a step now, and the step that
+# uses it prints the version first so a run that cannot find it says so in the log rather than
+# half-way through a screening.
 #
 # It reports every run, including one that screened nothing, because a job that stops running quietly
 # is the failure this repository keeps meeting.
@@ -38,6 +45,12 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -1
       - name: Refuse to run without the service key
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
