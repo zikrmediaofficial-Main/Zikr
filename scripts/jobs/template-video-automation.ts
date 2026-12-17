@@ -67,6 +67,12 @@ import {
   type QuranWindow,
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import {
+  autoApprovalContentPatch,
+  decideFromRender,
+  factsFromRenderContent,
+  videoAutoApprovalEnabled,
+} from "../../src/features/videos/services/video-auto-approval-wiring";
 import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
@@ -6694,7 +6700,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           ? "passed"
           : "blocked"
         : null;
-      const qaApproval = createAutomatedVideoQaApproval({
+      // Who decides that this film may publish. Off (the default), nothing here changes and the QA checklist
+      // decides as before. On, the predicate decides from measurements, and a refusal fails the film here with
+      // the gate and the number that failed it - it does not go to a queue that only a person could empty.
+      const autoApproval = videoAutoApprovalEnabled()
+        ? decideFromRender(
+            factsFromRenderContent({
+              title: request.title,
+              description: request.description ?? "",
+              content: request.content,
+              renderDurationMs: rendered.renderDurationMs,
+            }),
+          )
+        : null;
+      const qaApproval = autoApproval && !autoApproval.approved ? null : createAutomatedVideoQaApproval({
         snapshot: {
           category: request.category,
           sourceHash: rendered.sourceHash,
@@ -6732,6 +6751,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? {
             ...request.content,
             ...qaApproval,
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             // Kids suitability is a website taxonomy, not a platform restriction.
             // Every generated ZIKR video is distributed to the general social audience.
             platformAudience: "general",
@@ -6745,6 +6765,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         : {
             ...request.content,
             ...(isKidsVideo ? { kidsVideoQaStatus: "blocked" } : {}),
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             approvalStatus: "qa_failed",
             approvalReviewerId: null,
             approvalReviewedAt: null,

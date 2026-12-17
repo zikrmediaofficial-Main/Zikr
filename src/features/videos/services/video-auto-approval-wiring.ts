@@ -1,0 +1,184 @@
+/**
+ * Who decides that a finished film may publish.
+ *
+ * It used to be a person. A request was written with `approvalStatus: "awaiting_automated_review"`, the render
+ * set it to `awaiting_human_review`, an admin screen listed those rows, and the publisher refused anything that
+ * was not `approved`. Films sat in that queue and never published, and the queue was the only thing that could
+ * release them.
+ *
+ * The owner's instruction is that nothing may wait for him. So the decision moves to `evaluateAutoApproval`,
+ * which is a pure function over measurements: every verse matches the mushaf, the recording is in the rights
+ * register, the copy survives every platform's cut, and the picture is long enough, bright enough and moving
+ * enough. This module is the adapter between a finished render and that function, and it is where the two
+ * conventions meet: a measurement that was never taken refuses exactly like a measurement that failed, because
+ * "we did not look" is not evidence that a film is safe to publish.
+ *
+ * The switch `VIDEO_AUTO_APPROVAL` is off by default. Off, this module changes nothing and the old behaviour
+ * stands. On, the predicate is the writer of `approvalStatus`, and the human queue is no longer a waiting room:
+ * a row that lands there is decided by the same function, approved or failed with the gate that refused it.
+ */
+import {
+  evaluateAutoApproval,
+  type AutoApprovalDecision,
+  type AutoApprovalInput,
+} from "./video-auto-approval";
+
+const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
+
+/** Whether the predicate, rather than a person, decides that a film may publish. */
+export function videoAutoApprovalEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const raw = env.VIDEO_AUTO_APPROVAL;
+  if (raw === undefined) return false;
+  return !OFF_VALUES.has(raw.trim().toLowerCase());
+}
+
+/**
+ * Each platform's own ceiling for the caption it accepts, plus our own ceiling for the first line.
+ *
+ * These are the platforms' published limits, not a number recalled from memory: the "560-character cut" that
+ * appeared in an earlier brief could not be found anywhere in the tree, and a gate against a figure nobody can
+ * point at is not a gate.
+ */
+export const AUTO_APPROVAL_PLATFORM_LIMITS: readonly { platform: string; limit: number }[] = [
+  { platform: "youtube", limit: 5000 },
+  { platform: "instagram", limit: 2200 },
+  { platform: "tiktok", limit: 2200 },
+  { platform: "facebook", limit: 63206 },
+];
+
+/** A film's facts as the render left them. A null measurement was not taken. */
+export type RenderFacts = {
+  verses: AutoApprovalInput["verses"];
+  audio: { sourceId: unknown; urls: readonly unknown[] };
+  copy: { title: string; description: string; credit: string };
+  media: { seconds: number | null; firstFrameLuma: number | null; motionShare: number | null };
+  platforms?: readonly { platform: string; limit: number }[];
+};
+
+const NOT_MEASURED = "not measured at render completion";
+
+/**
+ * The decision for one finished film.
+ *
+ * A measurement that is null is replaced by a value that cannot pass its own gate, so the refusal names the
+ * gate and says it was not measured rather than inventing a number. That keeps the one rule the predicate was
+ * built around: not measured refuses exactly like mismatch.
+ */
+export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
+  const { seconds, firstFrameLuma, motionShare } = facts.media;
+  const media = {
+    seconds: seconds ?? -1,
+    firstFrameLuma: firstFrameLuma ?? -1,
+    motionShare: motionShare ?? -1,
+  };
+  const decision = evaluateAutoApproval({
+    verses: facts.verses,
+    audio: facts.audio,
+    copy: { ...facts.copy, platforms: facts.platforms ?? AUTO_APPROVAL_PLATFORM_LIMITS },
+    media,
+  });
+  if (decision.approved) return decision;
+  // Say which of the four media numbers was never taken, so the report is actionable rather than "media".
+  if (decision.gate === "media") {
+    const missing = [
+      seconds === null ? "duration" : null,
+      firstFrameLuma === null ? "first frame luminance" : null,
+      motionShare === null ? "motion share" : null,
+    ].filter(Boolean);
+    if (missing.length) {
+      return {
+        ...decision,
+        reason: `media: ${missing.join(", ")} ${NOT_MEASURED}`,
+      };
+    }
+  }
+  return decision;
+}
+
+/**
+ * A finished request's facts, as the render left them.
+ *
+ * The verse check is the one the card gate writes; when a request carries none, the state is `not_measured`
+ * rather than a hopeful `match`, because a category that never had its verses compared to the mushaf has not
+ * earned the gate. The picture measurements come from the technical QA snapshot when the harness wrote them and
+ * are null when it did not, so the refusal can name the number that was never taken.
+ */
+export function factsFromRenderContent(input: {
+  title: string;
+  description: string;
+  content: Record<string, unknown>;
+  renderDurationMs: number;
+}): RenderFacts {
+  const content = input.content;
+  const verseCheck = content.autoApprovalVerseCheck && typeof content.autoApprovalVerseCheck === "object"
+    ? (content.autoApprovalVerseCheck as Record<string, unknown>)
+    : {};
+  const state = verseCheck.state === "match" || verseCheck.state === "mismatch" ? verseCheck.state : "not_measured";
+  const qa = content.videoTechnicalQa && typeof content.videoTechnicalQa === "object"
+    ? (content.videoTechnicalQa as Record<string, unknown>)
+    : {};
+  const measurements = qa.measurements && typeof qa.measurements === "object"
+    ? (qa.measurements as Record<string, unknown>)
+    : qa;
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const seconds = input.renderDurationMs > 0 ? Number((input.renderDurationMs / 1000).toFixed(3)) : null;
+  return {
+    verses: {
+      state,
+      detail:
+        typeof verseCheck.detail === "string" && verseCheck.detail.trim()
+          ? verseCheck.detail
+          : "no verse check is recorded on this request",
+    },
+    audio: {
+      sourceId: typeof content.reciterSource === "string" ? content.reciterSource : content.audioSourceId,
+      urls: [content.audioUrl],
+    },
+    copy: {
+      title: input.title,
+      description: input.description,
+      credit: typeof content.sourceLabel === "string" ? content.sourceLabel : "",
+    },
+    media: {
+      seconds,
+      firstFrameLuma: number(measurements.firstFrameLuma),
+      motionShare: number(measurements.motionShare),
+    },
+  };
+}
+
+/**
+ * What to write onto the request for a decision.
+ *
+ * Approved, the film carries the record the predicate produced and the id of the engine that approved it, so
+ * "approved" always has an author and a measurement behind it. Refused, it carries the gate and the reason and
+ * leaves the approval fields empty - the film fails, it does not wait.
+ */
+export function autoApprovalContentPatch(decision: AutoApprovalDecision, reviewedAt: string): Record<string, unknown> {
+  if (decision.approved) {
+    return {
+      approvalStatus: "approved",
+      approvalReviewerId: "system:zikr-video-factory",
+      approvalReviewedAt: reviewedAt,
+      autoApproval: decision.record,
+    };
+  }
+  return {
+    approvalStatus: "qa_failed",
+    approvalReviewerId: null,
+    approvalReviewedAt: null,
+    autoApproval: decision.record,
+    autoApprovalRefusal: { gate: decision.gate, reason: decision.reason },
+  };
+}
+
+/**
+ * Whether a request's current approval state is one the predicate decides.
+ *
+ * The human queue's states are the ones it decides: `awaiting_human_review` and `awaiting_automated_review` are
+ * two names for "nobody has decided yet". A film already `approved` or already `qa_failed` is not re-decided
+ * here, because re-deciding a published film is how a replacement gets made by accident.
+ */
+export function isUndecidedApprovalStatus(value: unknown): boolean {
+  return value === "awaiting_human_review" || value === "awaiting_automated_review";
+}
