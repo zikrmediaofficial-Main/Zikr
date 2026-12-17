@@ -245,6 +245,27 @@ export async function resolveVideoSource(
   return null;
 }
 
+/**
+ * Whether a hadith row carries a matn of its own, or only points at the previous hadith.
+ *
+ * The picker below asks that a hadith's text be non-empty, at most 360 characters, and graded. It
+ * never asked whether the text says anything: a collector's follow-up row - "and he narrated it to
+ * us with this chain", "the like of it", "similar to it" - is short, graded, published, and has no
+ * matn at all. Its matn is the hadith before it. A card drawn from one of those is an empty card
+ * with a chain on it, and on 2026-12-17 that is exactly what request 293dd491 rendered from
+ * 23acf44d before P08 refused it: "وَحَدَّثَنَاهُ أَبُو كُرَيْبٍ، حَدَّثَنَا ابْنُ نُمَيْرٍ، حَدَّثَنَا
+ * هِشَامٌ، بِهَذَا الإِسْنَادِ."
+ *
+ * Measured 2026-12-17: 970 of the 12,097 rows that pass the picker's filters are cross-references
+ * like this, and 20 of the 53 rows the picker actually offers today (newest 200 published, graded).
+ * A rule that offers a chain-only row a third of the time produces empty cards steadily, not once.
+ */
+export function hadithTextCarriesMatn(textAr: string): boolean {
+  const plain = String(textAr ?? "").replace(/[\u064B-\u0652]/gu, "").trim();
+  if (!plain) return false;
+  return !/(بهذا الإسناد|بهذا الاسناد|بإسناده|باسناده|بمثله|نحوه|وعنه|بنحوه)/u.test(plain);
+}
+
 export async function listVideoSources(
   category: string
 ): Promise<VideoSource[]> {
@@ -276,7 +297,9 @@ export async function listVideoSources(
         row =>
           clean(row.text_ar).length > 0 &&
           row.text_ar.length <= 360 &&
-          clean(row.grade_ar).length > 0
+          clean(row.grade_ar).length > 0 &&
+          // A cross-reference to the previous hadith has no matn to draw on a card.
+          hadithTextCarriesMatn(row.text_ar)
       )
       .filter(
         row =>
