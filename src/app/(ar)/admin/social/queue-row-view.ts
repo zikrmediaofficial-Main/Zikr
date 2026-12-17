@@ -13,6 +13,9 @@ export const STATUS_ORDER: readonly Status[] = [
   "published",
   "partial",
   "failed",
+  // Last, because it is the state that needs no action: the row cannot publish and is kept for the record.
+  // It is shown rather than hidden so a quiet queue can name the rows that are not waiting.
+  "retired",
 ];
 
 export const QA_CHECK_LABELS: Record<string, string> = {
@@ -71,6 +74,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   published: "نُشر",
   partial: "نشر جزئي",
   failed: "فشل",
+  retired: "مسحوب — وسائط مفقودة",
 };
 export const STATUS_CLASSES: Record<Status, string> = {
   queued: "border-sky-500/25 bg-sky-500/10 text-sky-300",
@@ -78,6 +82,7 @@ export const STATUS_CLASSES: Record<Status, string> = {
   published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
   partial: "border-yellow-500/25 bg-yellow-500/10 text-yellow-300",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",
+  retired: "border-slate-500/25 bg-slate-500/10 text-slate-300",
 };
 
 export function facebookReelsDeferredUntil(item: QueueItem): string | null {
