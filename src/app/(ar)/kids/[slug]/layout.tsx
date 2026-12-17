@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { unstable_noStore as noStore } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { pageMetadata } from '@/lib/site';
 import { getKidsContentBySlug } from '@/features/kids/services/kids-content';
@@ -33,12 +32,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       path: `/kids/${slug}`,
     });
   }
-  // A content slug is read from the database on every visit, and the build prerenders the
-  // registry games in this same route. Without this the render is treated as static and the
-  // read below throws "Page changed from static to dynamic at runtime", which is what turned
-  // 50-60% of /kids/* requests into a 21-byte 500 from 15 Dec 23:00Z.
-  noStore();
-  const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
+  // This route prerenders the registry games, so a content slug is rendered on demand inside
+  // a static generation context. A no-store read there does not make the render dynamic - it
+  // throws "Page changed from static to dynamic at runtime" (DYNAMIC_SERVER_USAGE), which is
+  // what answered /kids/<content-slug> with the error boundary on 2026-12-17. The read is
+  // cacheable instead, so the context stays valid and the deploy and the cache tags carry a
+  // change. noStore() was the bailout, not the cure: it is the dynamic API being called inside
+  // a static context.
+  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
   if (!item) {
     return {
       ...pageMetadata({
@@ -69,12 +70,10 @@ export default async function KidsSlugLayout({
 }) {
   const { slug } = await params;
   if (registryGame(slug)) return <>{children}</>;
-  // Same reason as generateMetadata: the content read must not run inside a static render.
-  noStore();
-  // Cacheable, because this layout renders inside a static context (the route has
-  // generateStaticParams for the registry games) and a no-store read there throws instead of
-  // reading. Sixty seconds is the cost of keeping the 404 below; the client withdraws an
-  // unpublished page after paint in any case.
+  // Same reason as generateMetadata: this renders inside a static context (the route has
+  // generateStaticParams for the registry games), so the read is cacheable and there is no
+  // noStore() here - that call was the DYNAMIC_SERVER_USAGE bailout itself. The client
+  // withdraws an unpublished page after paint in any case.
   const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
   if (!item) notFound();
   return <>{children}</>;
