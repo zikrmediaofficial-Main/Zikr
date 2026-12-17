@@ -248,10 +248,14 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
                 <Clock3 size={17} /> أداء القوالب البصرية
               </h2>
               <p className="mt-1 text-xs leading-5 text-brand-cream/45">
-                متوسط زمن الرندر المسجل في Supabase لكل scene · آخر ١٠٠٠ طلب
+                {data.templateTotalsSource === "exact"
+                  ? "أعداد الطلبات من كل السجلات · متوسطات الرندر من آخر ١٠٠٠ طلب"
+                  : "متوسط زمن الرندر المسجل في Supabase لكل scene · آخر ١٠٠٠ طلب"}
               </p>
             </div>
-            <Badge variant="outline" className="border-emerald-400/20 text-emerald-200/80">قياس فعلي</Badge>
+            <Badge variant="outline" className="border-emerald-400/20 text-emerald-200/80">
+              {data.templateTotalsSource === "exact" ? "إجمالي كامل" : "قياس فعلي · عينة"}
+            </Badge>
           </div>
           {!data.templatePerformanceAvailable ? (
             <p className="p-8 text-center text-sm leading-7 text-amber-100/70">تعذر تحميل قياسات القوالب حالياً. ستبقى البيانات غير مؤكدة بدلاً من عرض أرقام تقديرية.</p>
@@ -277,7 +281,11 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-brand-gold">إيقاع الزيارات</h2>
-              <p className="mt-1 text-xs text-brand-cream/45">آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} حسب UTC · {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} · حتى 500 سجل</p>
+              <p className="mt-1 text-xs text-brand-cream/45">
+                آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} حسب UTC ·{" "}
+                {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} ·{" "}
+                {data.activitySource === "exact" ? "عدّ دقيق لكل فترة" : "من آخر ٥٠٠ سجل — حد أدنى"}
+              </p>
             </div>
             <Badge variant="outline" className="border-brand-gold/20">أسبوعي</Badge>
           </div>
