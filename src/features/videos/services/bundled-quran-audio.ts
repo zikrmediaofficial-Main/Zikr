@@ -66,6 +66,28 @@ export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [104] as const;
 /** The surah ids the quran category may film today, in mushaf order. */
 export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.map((surah) => surah.surahId);
 
+/**
+ * Chapters held for the promo library only.
+ *
+ * The films may not use these: a film recites the whole chapter, and every one of them runs
+ * past MAX_AUTO_VIDEO_SECONDS, so resolveRenderDuration would refuse the render. They are in
+ * the same store because the promos cut a twenty-second bed out of the same CC0 recording,
+ * and one store means one provenance. Adding one of these to BUNDLED_QURAN_SURAH_IDS would
+ * give the worker a surah that refuses at render time - the test below is what catches it.
+ *
+ * Al-Ahzab, Az-Zumar and Ar-Rahman are not vendored: their chapter files are 78.9, 66.5 and
+ * 27.3 MB against a repository size gate of 34 MB. Their beds were cut from the same Commons
+ * files and the manifest records the file URL for each.
+ */
+export const PROMO_ONLY_QURAN_AUDIO: readonly { surahId: number; file: string; style: string }[] = [
+  { surahId: 96, file: "audio/quran/096-mujawwad.mp3", style: "Mujawwad" },
+  { surahId: 97, file: "audio/quran/097-mujawwad.mp3", style: "Mujawwad" },
+];
+
+export function promoOnlyQuranFile(surahId: number): string | null {
+  return PROMO_ONLY_QURAN_AUDIO.find((entry) => entry.surahId === surahId)?.file ?? null;
+}
+
 const BY_SURAH = new Map(BUNDLED_QURAN_AUDIO.map((surah) => [surah.surahId, surah]));
 
 /**
