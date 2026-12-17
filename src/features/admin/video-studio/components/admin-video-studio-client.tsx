@@ -30,6 +30,7 @@ import {
   type VideoAudioDefaultCategory,
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
+import { manualQuranFilmNotice, MANUAL_QURAN_PATH_UNAVAILABLE_AR } from "@/features/videos/services/quran-manual-film-policy";
 import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
@@ -94,12 +95,19 @@ const CATEGORIES: Array<{
   title: string;
   description: string;
   badge: string;
+  /** Set when the manual path cannot make this kind of film at all; the card stays and explains. */
+  unavailable?: string;
 }> = [
   {
     id: "quran",
     title: "فيديو قرآن",
     description: "آية بالنص العثماني وتلاوتها من سجل المصحف.",
     badge: "تلاوة موثقة",
+    // Closed, not deleted. The manual path never made an ayah film: the licensed recitation is whole
+    // surahs with no ayah timings, so every pick produced the whole-surah film the worker already makes,
+    // while the screen said "الآية المختارة الآن" and linked to quran.com/1/3. The card keeps the reason
+    // where the button was, because a missing button teaches nobody and gets rebuilt.
+    unavailable: MANUAL_QURAN_PATH_UNAVAILABLE_AR,
   },
   {
     id: "hadith",
@@ -926,6 +934,9 @@ export default function AdminVideoStudioClient({
     setError(null);
     setMessage(null);
     setWarning(null);
+    // The API refuses every manual quran film, and the studio must not walk an operator to a submit button
+    // that can only come back with a 422. Same sentence as the category card, from the same constant.
+    if (category === "quran") return setError(MANUAL_QURAN_PATH_UNAVAILABLE_AR);
     if (title.trim().length < 3) return setError("اكتب عنوانًا واضحًا للفيديو.");
     if (description.trim().length < 5) return setError("أضف وصفًا موجزًا للفيديو.");
     if (isLocked && !sourceId)
@@ -1251,16 +1262,22 @@ export default function AdminVideoStudioClient({
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {CATEGORIES.map(item => {
                   const active = category === item.id;
+                  const blocked = Boolean(item.unavailable);
                   return (
                     <button
                       key={item.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setCategory(item.id)}
-                      className="flex flex-col rounded-xl border p-3 text-right transition"
+                      aria-disabled={blocked}
+                      disabled={blocked}
+                      onClick={() => {
+                        if (!blocked) setCategory(item.id);
+                      }}
+                      className="flex flex-col rounded-xl border p-3 text-right transition disabled:cursor-not-allowed"
                       style={{
                         borderColor: active ? "var(--s-accent)" : "var(--s-line)",
                         background: active ? "var(--s-accent-soft)" : "transparent",
+                        opacity: blocked ? 0.72 : 1,
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -1278,14 +1295,14 @@ export default function AdminVideoStudioClient({
                           className="rounded-full border px-2 py-0.5 text-[10px]"
                           style={{ borderColor: "var(--s-line)", color: "var(--s-ink-faint)" }}
                         >
-                          {item.badge}
+                          {blocked ? "غير متاح الآن" : item.badge}
                         </span>
                       </span>
                       <span className="mt-2 text-sm font-bold" style={{ color: "var(--s-ink)" }}>
                         {item.title}
                       </span>
                       <span className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
-                        {item.description}
+                        {blocked ? item.unavailable : item.description}
                       </span>
                     </button>
                   );
@@ -1315,6 +1332,15 @@ export default function AdminVideoStudioClient({
 
               {category === "quran" && (
                 <div className="space-y-3">
+                  {/* Reachable only from a draft saved before the category closed. The reason sits above
+                      everything else so the operator reads why before touching a picker that cannot end in
+                      a film. */}
+                  <p
+                    role="status"
+                    className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                  >
+                    {MANUAL_QURAN_PATH_UNAVAILABLE_AR}
+                  </p>
                   <div>
                     <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
                       اختر الآية من مجموعة جاهزة
@@ -1352,6 +1378,18 @@ export default function AdminVideoStudioClient({
                       </p>
                     </div>
                   )}
+
+                  {quranSelection && manualQuranFilmNotice(quranSelection) ? (
+                    // Said before the form is filled, not after it is submitted: an ayah the worker already
+                    // films will be refused, and an operator should know that while choosing rather than
+                    // after writing a title. The rule and its reasoning are in quran-manual-film-policy.ts.
+                    <p
+                      role="status"
+                      className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                    >
+                      {manualQuranFilmNotice(quranSelection)}
+                    </p>
+                  ) : null}
 
                   <div className="rounded-xl border" style={{ borderColor: "var(--s-line)" }}>
                     <button
