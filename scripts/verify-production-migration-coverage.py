@@ -60,17 +60,33 @@ def local_versions() -> "dict[str, list[str]]":
 
 
 def applied_versions() -> "set[str]":
+    """Production's recorded versions, or a refusal that says the question was not answered.
+
+    A query that fails is not an empty history. The two used to arrive here as the same thing -
+    an empty set, and therefore every migration "missing" - so a Management API outage read as
+    a database that had never been migrated. This raises instead, and the caller says which.
+    """
     result = subprocess.run(
         [
             sys.executable,
             "scripts/supabase-management-sql.py",
             "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version",
         ],
-        check=True,
         capture_output=True,
         text=True,
     )
-    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    if result.returncode != 0:
+        raise RuntimeError(
+            "could not read supabase_migrations.schema_migrations, so nothing was compared: "
+            + (result.stderr or result.stdout or "no output").strip()[:500]
+        )
+    versions = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    if not versions:
+        raise RuntimeError(
+            "supabase_migrations.schema_migrations came back empty; production has applied migrations, "
+            "so this is a failed read rather than a database with no history"
+        )
+    return versions
 
 
 def main() -> int:
@@ -86,7 +102,11 @@ def main() -> int:
     if not local:
         print(f"::error title=No local migrations::No {MIGRATIONS} files were found to verify.", file=sys.stderr)
         return 1
-    applied = applied_versions()
+    try:
+        applied = applied_versions()
+    except RuntimeError as error:
+        print(f"::error title=Migration coverage could not be measured::{error}", file=sys.stderr)
+        return 1
     missing = [version for version in local if version not in applied]
     if missing:
         print(
@@ -96,7 +116,10 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"PASS: production records all {len(local)} migrations this release ships ({scope}).")
+    print(
+        f"PASS: production records all {len(local)} migrations this release ships ({scope}); "
+        f"{len(applied)} versions are recorded in production, checked {__import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}."
+    )
     return 0
 
 
