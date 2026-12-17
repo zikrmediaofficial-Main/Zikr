@@ -46,6 +46,8 @@ export class FacebookReelsInsightsApiError extends Error {
   }
 }
 
+export type FacebookReelsInsightFailureReason = { code: string; message: string; count: number };
+
 export type FacebookReelsInsightsSyncResult = {
   configured: boolean;
   reason?: "not_connected" | "permission_missing" | "connection_unavailable";
@@ -53,6 +55,8 @@ export type FacebookReelsInsightsSyncResult = {
   fetched: number;
   updated: number;
   failed: number;
+  /** The most common causes behind `failed`, biggest first, at most three. */
+  failureReasons?: FacebookReelsInsightFailureReason[];
 };
 
 export const FACEBOOK_REELS_INSIGHT_METRICS = [
@@ -415,6 +419,10 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
   let fetched = 0;
   let updated = 0;
   let failed = 0;
+  // Why each item failed, counted by cause. The run fails on any provider failure, and a
+  // failure that says only "details are in the log" makes every reader open a log to learn
+  // the same one thing seventeen times. The cause is the part that gets fixed.
+  const failureReasons = new Map<string, { code: string; message: string; count: number }>();
 
   for (let index = 0; index < candidates.length; index += 4) {
     const group = candidates.slice(index, index + 4);
@@ -448,6 +456,12 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
           providerError?.subcode ? "subcode=" + providerError.subcode : "",
           providerError?.type ? "type=" + providerError.type : "",
         );
+        const code = providerError?.code !== undefined ? String(providerError.code) : "unknown";
+        const message = (error instanceof Error ? error.message : "Unknown Meta insights error").slice(0, 160);
+        const key = code + "|" + message;
+        const tally = failureReasons.get(key) ?? { code, message, count: 0 };
+        tally.count += 1;
+        failureReasons.set(key, tally);
         return { candidate, metrics: {}, error: true };
       }
     }));
@@ -490,7 +504,16 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
   }
 
   await writeSocialInsightsScanCursor("facebook_reels", nextCursor);
-  return { configured: true, candidates: candidates.length, fetched, updated, failed };
+  return {
+    configured: true,
+    candidates: candidates.length,
+    fetched,
+    updated,
+    failed,
+    // The three most common causes, biggest first: enough to say what broke without
+    // turning the summary into a log.
+    failureReasons: [...failureReasons.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+  };
 }
 
 export type FacebookPageAudienceSnapshot = {

@@ -1,4 +1,5 @@
 import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
+import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -539,7 +540,14 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
   }, null, 2));
 
   if (insightsFailed > 0) {
-    throw new Error(`Social insights sync completed with ${insightsFailed} provider failure(s); details are recorded in the worker log.`);
+    // The cause goes in the sentence. The run used to say the details were in the worker log,
+    // which meant every reader of a red run opened the log to learn the same one thing
+    // seventeen times - on 2026-12-17, seventeen copies of "(#12) singular statuses API is
+    // deprecated". The count is the size of the problem; the cause is the thing to fix.
+    const causes = describeInsightFailures(insights);
+    throw new RunVerdictError(
+      `Social insights sync completed with ${insightsFailed} provider failure(s)${causes ? `: ${causes}` : ""}.`,
+    );
   }
 
   const outcome = evaluateBackgroundJobOutcome({
@@ -564,6 +572,9 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
 }
 
 main().catch(error => {
-  console.error("[background-jobs] Run failed:", error);
+  // A verdict gets its sentence; anything else keeps its stack, because there the stack is
+  // the only thing that says where it broke.
+  const isVerdict = error instanceof RunVerdictError || error instanceof RunFailedAfterFinishingError;
+  console.error("[background-jobs] Run failed:", isVerdict ? error.message : error);
   process.exit(1);
 });
