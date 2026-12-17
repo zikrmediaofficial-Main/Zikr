@@ -108,7 +108,30 @@ function cairoDateKey(value: Date): string {
 }
 
 /** One publish time, in Cairo wall-clock hours and minutes, as video_publish_slots stores it. */
-export type VideoPublishSlot = { hour: number; minute: number };
+export type VideoPublishSlot = {
+  hour: number;
+  minute: number;
+  /**
+   * The weekdays this slot runs on, 0 = Sunday. Omitted means every day.
+   *
+   * The schedule can hold a slot that belongs to one day: the Friday programme publishes at 11:30, 13:30
+   * and 16:00, and those are not times a Tuesday film may take. Without this field the reservation would
+   * offer them on every day and the control centre would label a Tuesday publish with a Friday slot.
+   */
+  daysOfWeek?: readonly number[];
+};
+
+/** Whether a slot runs on this weekday (0 = Sunday). A slot with no day list runs every day. */
+function slotAppliesOnDay(slot: VideoPublishSlot, weekday: number): boolean {
+  const days = slot.daysOfWeek;
+  if (!days || days.length === 0) return true;
+  return days.includes(weekday);
+}
+
+/** The weekday of a Cairo calendar date, without a date library. */
+function weekdayOfDate(year: number, month: number, day: number): number {
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
 
 function nearestSlotIndex(value: Date, slots: readonly VideoPublishSlot[]): number | null {
   const parts = zonedParts(value);
@@ -187,6 +210,7 @@ export function resolveNextVideoPublishAt(input: {
     ].join("-");
     for (let slotIndex = 0; slotIndex < input.slots.length; slotIndex += 1) {
       const slot = input.slots[slotIndex];
+      if (!slotAppliesOnDay(slot, weekdayOfDate(localDate.year, localDate.month, localDate.day))) continue;
       const instant = cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
       if (instant.getTime() < earliest) continue;
       const slotKey = dayKey + ":" + slotIndex;
@@ -225,6 +249,12 @@ export function canReserveVideoPublishAt(input: {
   const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
   const dayKey = cairoDateKey(scheduled);
   const candidateSlot = nearestSlotIndex(scheduled, input.slots);
+  // A time that lands on a slot belonging to another day is not this row's slot, however free it is. The
+  // Friday programme's 16:00 is a real publish time and a wrong one for a Tuesday.
+  if (candidateSlot !== null) {
+    const parts = zonedParts(scheduled);
+    if (!slotAppliesOnDay(input.slots[candidateSlot], weekdayOfDate(parts.year, parts.month, parts.day))) return false;
+  }
   const dailyCounts = new Map<string, number>();
   const occupiedPlatforms = new Set<string>();
   for (const row of input.rows) {
