@@ -312,3 +312,37 @@ export function shouldRebalanceDueVideoRow(scheduledAt: string | null | undefine
   if (due > now.getTime()) return false;
   return now.getTime() - due > VIDEO_SLOT_CLAIM_GRACE_MS;
 }
+
+/**
+ * The first publish moment the schedule holds after `now`.
+ *
+ * This exists for rows that decline: a declined row used to be moved six hours forward from the
+ * moment of the decline, which produces times like 09:01 and 22:47 Cairo that no slot contains.
+ * A row moved to the next slot keeps the schedule honest, and the weekday filter travels with the
+ * slot so a Friday programme hour is never offered on a Tuesday.
+ *
+ * Returns null when the schedule is empty or holds nothing inside the search window; the caller
+ * decides what that means rather than receiving a guessed time.
+ */
+export function nextPublishSlotAfter(input: {
+  now: Date;
+  slots: readonly VideoPublishSlot[];
+  searchDays?: number;
+}): string | null {
+  const now = input.now;
+  const slots = input.slots;
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || slots.length === 0) return null;
+  const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 8)));
+  for (let dayOffset = 0; dayOffset < searchDays; dayOffset += 1) {
+    const localDate = localDateParts(now, dayOffset);
+    const weekday = weekdayOfDate(localDate.year, localDate.month, localDate.day);
+    const instants = slots
+      .filter((slot) => slotAppliesOnDay(slot, weekday))
+      .map((slot) => cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute }))
+      .sort((left, right) => left.getTime() - right.getTime());
+    for (const instant of instants) {
+      if (instant.getTime() > now.getTime()) return instant.toISOString();
+    }
+  }
+  return null;
+}
