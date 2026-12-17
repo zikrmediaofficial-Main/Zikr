@@ -1,6 +1,6 @@
 {
- "migrationCount": 604,
- "latestMigration": "20261217190000_companions_one_category_vocabulary",
+ "migrationCount": 609,
+ "latestMigration": "20261217220000_content_cache_version",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -222,6 +222,13 @@
   {
    "table": "content_auto_publish_audit",
    "createdIn": "20261202080000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "content_cache_version",
+   "createdIn": "20261217220000",
    "rls": true,
    "policies": 1,
    "dropped": false

@@ -99,3 +99,21 @@ assert.deepEqual(dedupe(["/a", "/a", "/b", "", "c", null]), ["/a", "/b"]);
 }
 
 console.log("refresh-published-pages: one row retires the cache, and the pages that changed are warmed once");
+
+// ── A published video resolves its pages, and the listing is one of them ─────
+//
+// The failure this holds is silence. On 2026-12-17 the refresh ran, bumped the version and warmed
+// 0 of 0 pages for a published film: the map had no entry for `videos`, so the row resolved no
+// route and nothing complained. A test that only checked the bump would have passed that night.
+// So this asserts the warm list is not empty, that it carries the listing, and that it carries the
+// item's own pages - the three things the stale page needed.
+{
+  const videoPaths = pathsForRow(byTable, "videos", { slug: "zikr-36f8a418" });
+  assert.ok(videoPaths.length > 0, "a published video must resolve at least one page to warm");
+  assert.deepEqual(
+    videoPaths,
+    ["/videos", "/en/videos", "/videos/zikr-36f8a418", "/en/videos/zikr-36f8a418"],
+    "the listing is what was stale, so it is warmed first, then the item's own two pages",
+  );
+  assert.deepEqual(pathsForRow(byTable, "videos", {}), [], "a video row with no slug warms nothing rather than the listing alone");
+}
