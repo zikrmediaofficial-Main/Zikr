@@ -71,7 +71,11 @@ export default async function KidsSlugLayout({
   if (registryGame(slug)) return <>{children}</>;
   // Same reason as generateMetadata: the content read must not run inside a static render.
   noStore();
-  const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
+  // Cacheable, because this layout renders inside a static context (the route has
+  // generateStaticParams for the registry games) and a no-store read there throws instead of
+  // reading. Sixty seconds is the cost of keeping the 404 below; the client withdraws an
+  // unpublished page after paint in any case.
+  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
   if (!item) notFound();
   return <>{children}</>;
 }
