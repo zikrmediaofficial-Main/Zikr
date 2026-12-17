@@ -1569,7 +1569,11 @@ jobs:
       # admin Worker no workers.dev hostname at all: it binds /admin and /api/admin on this zone,
       # and every other hostname answers 404 for those paths. The smoke token is the same bypass
       # the post-deploy smoke sends, because the runner is what Bot Fight Mode challenges.
+      # The id is what the rollback reads. Without it an admin contrast failure could not
+      # trigger a rollback, which is how deploy #6 on 2026-12-17 left a build with 61 unreadable
+      # admin elements serving: the sweep failed, the rollback was skipped, and nothing said so.
       - name: Contrast sweep on the admin surface
+        id: admin_contrast
         if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1644,7 +1648,12 @@ jobs:
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
       - name: Roll back when the deploy fails its health check or its contrast net
-        if: failure() && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure')
+        # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
+        # failed deploy, and under the old `failure() && (...)` shape a failed deploy that tripped
+        # neither check left a bad build serving while the condition read as false. Requiring the
+        # deploy to have succeeded removes that, and stops the condition depending on steps it
+        # never names: an unrelated failing step no longer decides whether a rollback happens.
+        if: always() && steps.deploy.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
