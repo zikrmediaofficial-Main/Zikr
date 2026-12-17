@@ -53,8 +53,13 @@ assert.equal(nextCairoDayStart("nonsense"), null);
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.match(
   worker,
-  /const clash = dayKey \? conflictingQuranRow\(await quranQueueRowsForDay\(dayKey, signal\), surahId, dayKey\) : null;/,
-  "the enqueue path asks the rule which surah already publishes that day",
+  /const clash = dayKey\s*\?\s*conflictingQuranWindowRow\(await quranQueueRowsForDay\(dayKey, signal\), \{ surahId, window \}, dayKey\)/,
+  "the enqueue path asks the rule which passage already publishes that day",
+);
+assert.match(
+  worker,
+  /const window = quranWindowFromContent\(request\.content, bundledQuranAyahCount\);/,
+  "and it asks with the window the film covers, not only with its surah",
 );
 assert.match(
   worker,

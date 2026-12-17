@@ -59,7 +59,13 @@ import { textScreenForRender } from "../../src/features/videos/services/clip-lib
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
-import { cairoDayKey, conflictingQuranRow, nextCairoDayStart, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import {
+  quranNextUnfilmedWindow,
+  quranWindowFromContent,
+  quranWindowId,
+  type QuranWindow,
+} from "../../src/features/videos/services/quran-window-identity";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -1656,27 +1662,46 @@ async function getSurahName(surahId: number) {
  * that still needs a film rather than one that is finished.
  */
 async function nextBundledQuranSurah(): Promise<number | null> {
+  const window = await nextBundledQuranWindow();
+  return window?.surahId ?? null;
+}
+
+/**
+ * The next passage to film, as a window rather than a chapter.
+ *
+ * This used to answer "which chapter", and it decided by looking for the id `quran:N:1`. That id is only
+ * ever written by the whole-chapter path, so the moment one chapter is filmed in parts the inventory stops
+ * seeing it and re-films a chapter that is already out. The inventory now reads what each finished film
+ * actually covers and answers with the ayahs that are still unfilmed, which is the same answer for every
+ * row written before windows existed - those rows are whole chapters, and they read as whole chapters.
+ */
+async function nextBundledQuranWindow(): Promise<QuranWindow | null> {
   const FILM_PAGE = 2000;
   try {
     const rows = await supabaseServerAdminRequest<
-      Array<{ status?: string | null; video_url?: string | null; content?: { sourceId?: unknown } | null }>
+      Array<{ status?: string | null; video_url?: string | null; content?: Record<string, unknown> | null }>
     >(`/rest/v1/video_generation_requests?category=eq.quran&select=content,status,video_url&limit=${FILM_PAGE}`);
     if ((rows ?? []).length >= FILM_PAGE) {
       console.warn("[video-worker] quran film inventory hit its page limit; not guessing which bundled surahs are unfilmed.");
       return null;
     }
-    const filmed = new Set<string>();
+    const filmed: QuranWindow[] = [];
     for (const row of rows ?? []) {
       const completed = String(row.status ?? "") === "completed";
       const hasFile = typeof row.video_url === "string" && row.video_url.trim().length > 0;
       if (!completed || !hasFile) continue;
-      const sourceId = row.content?.sourceId;
-      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
+      const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+      if (window) filmed.push(window);
     }
-    for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
-      if (!filmed.has(`quran:${surahId}:1`)) return surahId;
-    }
-    return null;
+    // One window at a time, the widest the splitter will accept without the operator's acceptance. The
+    // planner and the alignment gate decide what the recording can really be cut into; this only says
+    // which ayahs are not filmed yet.
+    return quranNextUnfilmedWindow({
+      surahIds: BUNDLED_QURAN_SURAH_IDS,
+      ayahCountOf: bundledQuranAyahCount,
+      filmed,
+      maxAyahsPerWindow: 2,
+    });
   } catch (error) {
     console.warn("[video-worker] bundled quran inventory unavailable:", error instanceof Error ? error.message : error);
     return null;
@@ -5306,14 +5331,20 @@ async function quranQueueRowsForDay(dayKey: string, signal?: AbortSignal): Promi
     signal ? { signal } : undefined,
   );
   const surahById = new Map<string, number>();
+  const windowById = new Map<string, QuranWindow>();
   for (const row of requests ?? []) {
     const surah = Number(row.content?.surahId);
     if (Number.isInteger(surah) && surah > 0) surahById.set(row.id, surah);
+    // A row that names its ayahs is matched by its passage, not only by its surah: two windows of one
+    // chapter are two films, and the day rule has to see which one it is looking at.
+    const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+    if (window) windowById.set(row.id, window);
   }
   return sameDay.map((row) => ({
     id: row.id,
     scheduled_at: row.scheduled_at,
     surahId: row.content_id ? surahById.get(row.content_id) ?? null : null,
+    window: row.content_id ? windowById.get(row.content_id) ?? null : null,
   }));
 }
 
@@ -5621,13 +5652,16 @@ export async function queueSocialItems(
     const surahId = request.category === "quran" ? quranSurahIdOf(request) : null;
     if (surahId !== null) {
       const dayKey = cairoDayKey(scheduledAt);
-      const clash = dayKey ? conflictingQuranRow(await quranQueueRowsForDay(dayKey, signal), surahId, dayKey) : null;
+      const window = quranWindowFromContent(request.content, bundledQuranAyahCount);
+      const clash = dayKey
+        ? conflictingQuranWindowRow(await quranQueueRowsForDay(dayKey, signal), { surahId, window }, dayKey)
+        : null;
       if (clash && dayKey) {
         const nextDay = nextCairoDayStart(dayKey);
         if (nextDay) {
           const moved = await reserveScheduledAt(targets, undefined, nextDay);
           console.info(
-            `[template-video] surah ${surahId} already publishes on ${dayKey} (queue row ${clash}); ${request.id} moves to ${moved} rather than publishing twice in one Cairo day.`,
+            `[template-video] ${describeQuranDayClash(clash)} (queue row ${clash.rowId}); ${window ? quranWindowId(window) : `surah ${surahId}`} (${request.id}) moves to ${moved} rather than publishing twice in one Cairo day.`,
           );
           scheduledAt = moved;
         }

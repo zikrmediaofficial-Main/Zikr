@@ -1,3 +1,5 @@
+import type { QuranWindow } from "../../videos/services/quran-window-identity";
+import { quranWindowId, quranWindowsOverlap } from "../../videos/services/quran-window-identity";
 import { cairoWallClockToUtc } from "./video-publishing-schedule";
 
 /**
@@ -30,11 +32,21 @@ export function cairoDayKey(value: string | Date | null | undefined): string | n
   return year && month && day ? `${year}-${month}-${day}` : null;
 }
 
-/** A queue row as far as this rule needs it: its id, when it publishes, and which surah it films. */
+/** A queue row as far as this rule needs it: its id, when it publishes, and which passage it films. */
 export type QuranQueueRow = {
   id: string;
   scheduled_at: string | null;
   surahId: number | null;
+  /** The ayahs the row covers, when the row says. Absent on rows written before windows existed. */
+  window?: QuranWindow | null;
+};
+
+export type QuranDayClash = {
+  rowId: string;
+  /** Which rule caught it: the same passage, or the same surah in a different part. */
+  reason: "same-window" | "same-surah";
+  /** The window the row that already holds the day covers, when it says. */
+  window: QuranWindow | null;
 };
 
 /**
@@ -76,4 +88,50 @@ export function nextCairoDayStart(dayKey: string): string | null {
     hour: 0,
     minute: 0,
   }).toISOString();
+}
+
+/**
+ * The row that already holds this Cairo day against a film of this passage, or null.
+ *
+ * The unit is now the window, because a chapter can be filmed in parts: two windows of surah 105 are two
+ * different films, and the rule has to be able to say which one it is looking at. What it refuses has not
+ * changed. The same passage twice in a day is the obvious clash. A *different* window of the same surah on
+ * the same day is still refused, and it is refused on purpose: the day's two slots are two different
+ * passages of the channel, not the morning and evening halves of one chapter. The reason is reported
+ * separately so a log line, or the owner reading the control centre, can see which of the two fired.
+ */
+export function conflictingQuranWindowRow(
+  rows: readonly QuranQueueRow[],
+  target: { surahId: number; window: QuranWindow | null },
+  dayKey: string,
+): QuranDayClash | null {
+  if (!Number.isInteger(target.surahId) || target.surahId <= 0) return null;
+  let sameSurah: QuranDayClash | null = null;
+  for (const row of rows) {
+    if (cairoDayKey(row.scheduled_at) !== dayKey) continue;
+    const rowWindow = row.window ?? null;
+    if (target.window && rowWindow && quranWindowsOverlap(target.window, rowWindow)) {
+      return { rowId: row.id, reason: "same-window", window: rowWindow };
+    }
+    const sameSurahRow = row.surahId === target.surahId || rowWindow?.surahId === target.surahId;
+    if (sameSurahRow && !sameSurah) {
+      sameSurah = { rowId: row.id, reason: "same-surah", window: rowWindow };
+    }
+  }
+  return sameSurah;
+}
+
+/** The windows already queued for one Cairo day, for a log line or a coverage report. */
+export function quranDayWindows(rows: readonly QuranQueueRow[], dayKey: string): QuranWindow[] {
+  return rows
+    .filter((row) => cairoDayKey(row.scheduled_at) === dayKey && row.window)
+    .map((row) => row.window as QuranWindow);
+}
+
+/** A clash as one sentence, naming the window so the log says which passage it was. */
+export function describeQuranDayClash(clash: QuranDayClash): string {
+  const window = clash.window ? quranWindowId(clash.window) : "an unstated passage";
+  return clash.reason === "same-window"
+    ? `${window} already publishes that day`
+    : `surah ${clash.window?.surahId ?? ""} already publishes that day as ${window}`;
 }
