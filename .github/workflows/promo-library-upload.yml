@@ -41,6 +41,16 @@ on:
         options:
           - "false"
           - "true"
+      source_url:
+        description: Optional. Fetch this mp4 into the runner and upload it from there, for a film that lives outside the repository
+        required: false
+        default: ""
+        type: string
+      only:
+        description: Optional. Upload only the film whose slug matches this, instead of the whole directory
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -65,6 +75,39 @@ jobs:
         with:
           node-version: 22
 
+      # A master rendered on a sandbox cannot reach a runner: attachments between lanes cap at
+      # 20 MB and there is no shared disk. So a film that lives elsewhere is fetched here, into the
+      # same directory shape the uploader already reads, and nothing about the upload changes.
+      - name: Fetch the film named by source_url
+        if: inputs.source_url != ''
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          ONLY: ${{ inputs.only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$ONLY" ]; then
+            echo "::error::source_url needs a slug in 'only', because the file name is what becomes the film's identity and an empty one would land under a made-up name."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/promos"
+          target="$RUNNER_TEMP/promos/$ONLY.mp4"
+          code=$(curl -sSL -m 900 -o "$target" -w '%{http_code}' "$SOURCE_URL")
+          if [ "$code" != "200" ]; then
+            echo "::error::the source_url did not return 200 (HTTP $code), so there is nothing to upload."
+            exit 1
+          fi
+          size=$(wc -c < "$target")
+          echo "fetched $ONLY.mp4: $size bytes from source_url" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -lt 100000 ]; then
+            echo "::error::the fetched file is $size bytes, which is not a video. A 404 page saved with a .mp4 name is the failure this refuses."
+            exit 1
+          fi
+          if ! head -c 12 "$target" | grep -qa "ftyp"; then
+            echo "::error::the fetched file does not start with an mp4 ftyp box, so it is not an mp4 whatever its name says."
+            exit 1
+          fi
+
       - name: Upload
         env:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
@@ -75,10 +118,21 @@ jobs:
           SOURCE_DIR: ${{ inputs.source_dir }}
           DRY_RUN: ${{ inputs.dry_run }}
           ROWS_ONLY: ${{ inputs.rows_only }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          ONLY: ${{ inputs.only }}
+          FETCHED_DIR: ${{ runner.temp }}/promos
         shell: bash
         run: |
           set -uo pipefail
-          args=(--source-dir "$SOURCE_DIR")
+          if [ -n "$SOURCE_URL" ]; then
+            # The fetched file is the input; the manifest and the request rows are still written by
+            # the same script, and cloudinary_ready is still set by the media audit that probes the
+            # asset, not by this step.
+            args=(--source-dir "$FETCHED_DIR" --only "$ONLY")
+          else
+            args=(--source-dir "$SOURCE_DIR")
+          fi
+          if [ -n "$ONLY" ] && [ -z "$SOURCE_URL" ]; then args+=(--only "$ONLY"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ "$ROWS_ONLY" = "true" ]; then
             # The repair path: the films are on Cloudinary and the rows are missing. The script
