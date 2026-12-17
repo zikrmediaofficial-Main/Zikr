@@ -356,6 +356,8 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
       pageViews: { ok: viewsRes.ok, count: viewsRes.rows.length },
       auditEvents: { ok: auditRes.ok, count: auditRes.rows.length },
       videoRequests: { ok: templateRes.ok, count: templateRes.rows.length },
+      // The samples still supply the shape; the totals come from the aggregates when they answered.
+      exact: { pageViews: Boolean(exactBuckets), videoRequests: Boolean(exactScenes) },
     }),
     truncated: {
       pageViews: viewsRes.ok && isTruncated(viewsRes.rows.length, ANALYTICS_ROW_LIMITS.pageViews),

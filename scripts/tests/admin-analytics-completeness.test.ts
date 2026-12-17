@@ -99,3 +99,33 @@ assert.match(svc, /activitySource: exactBuckets \? "exact" : "sample"/, "the pay
 assert.match(svc, /templateTotalsSource: exactScenes \? "exact" : "sample"/, "the payload must say whether the scene totals are exact or a sample");
 assert.match(dashboard, /data\.activitySource === "exact"/, "the bars must say which one they are");
 assert.match(dashboard, /data\.templateTotalsSource === "exact"/, "the template table must say which one it is");
+
+// Found on the live page after #843 deployed, 17 Dec 08:49 UTC: the tile read
+// «الإجمالي الدقيق للفترة 1,370» while the warning above it still said the
+// dashboard visits were a floor because the query hit its row limit. The sample
+// still feeds the chart's shape, so it is still truncated - but its total is no
+// longer what the page shows, and a warning beside an exact number is the page
+// contradicting itself.
+const fullSample = { ok: true, count: ANALYTICS_ROW_LIMITS.pageViews };
+assert.deepEqual(
+  partialSources({ pageViews: fullSample, auditEvents: none, videoRequests: { ok: true, count: 1000 }, exact: { pageViews: true, videoRequests: true } }),
+  [],
+  "an exact total must not be called a floor because its sample was truncated",
+);
+assert.deepEqual(
+  partialSources({ pageViews: fullSample, auditEvents: { ok: true, count: ANALYTICS_ROW_LIMITS.auditEvents }, videoRequests: none, exact: { pageViews: true } }),
+  ["نشاط الإدارة"],
+  "sources still read from a sample must still warn, exactness elsewhere does not silence them",
+);
+assert.deepEqual(
+  partialSources({ pageViews: fullSample, auditEvents: none, videoRequests: { ok: true, count: 1000 }, exact: { pageViews: true } }),
+  ["أداء القوالب البصرية"],
+  "page views exact but template counts sampled: only the sampled one warns",
+);
+const analyticsService = readFileSync("src/features/admin/services/analytics.ts", "utf8");
+assert.match(
+  analyticsService,
+  /exact:\s*\{\s*pageViews:\s*Boolean\(exactBuckets\),\s*videoRequests:\s*Boolean\(exactScenes\)\s*\}/,
+  "the service must pass both exact flags into partialSources, or the stale warning comes back",
+);
+console.log("Analytics partial-source exactness contracts passed.");
