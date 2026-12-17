@@ -55,6 +55,19 @@ function finishedAt(run) {
 export function decideDeploy({ published, deploys = [], previousRun = null }) {
   const active = deploys.find(run => ACTIVE_STATUSES.includes(run.status));
   if (active) {
+    // A queued deploy has not started its build, so the rows this run published are read when it
+    // builds and it carries them. A deploy already building is the dangerous case: its build may
+    // have read the database before this publish landed, and then nothing carries the content. The
+    // queue item is already claimed and published, so the next tick reports published=0 and skips
+    // as "still current" - the content sits stale until somebody deploys by hand, and the publisher
+    // reports success the whole time. That silence is the defect; name it and fail.
+    if (published > 0 && active.status === "in_progress") {
+      return {
+        action: "alarm-inflight",
+        reason: `published ${published} item${published === 1 ? "" : "s"} while deploy run ${active.id} was already building; that build may have read the database before this publish, so those pages are not live until a deploy that includes them succeeds`,
+        run: active,
+      };
+    }
     return {
       action: "skip",
       reason: `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
@@ -169,6 +182,15 @@ export async function main() {
   const decision = decideDeploy({ published, deploys: deployRuns.workflow_runs ?? [], previousRun });
   console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
 
+  if (decision.action === "alarm-inflight") {
+    appendSummary(
+      `### Published during a running deploy\n\n${decision.reason}\n\nDeploy run: ${decision.run.html_url ?? `run ${decision.run.id}`}\nNothing retries this automatically: confirm that deploy includes the published rows, or dispatch another one.`,
+    );
+    console.error(`::error::${decision.reason}`);
+    process.exitCode = 1;
+    return;
+  }
+
   if (decision.action === "alarm") {
     const heading = decision.alreadyReported ? "Deploy still needs a human" : "Deploy needs a human";
     appendSummary(
@@ -191,21 +213,39 @@ export async function main() {
     return;
   }
 
+  const newestBefore = deployRuns.workflow_runs?.[0]?.id ?? null;
+
   await github(`/repos/${repo}/actions/workflows/${deployWorkflow}/dispatches`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ref: branch }),
   });
 
-  // Best effort: name the run we just started so the summary is clickable.
+  // The dispatch request succeeding is not a deploy. This used to be best effort for the link
+  // only: a POST that GitHub accepted while no run started (workflow disabled, permissions
+  // changed) left the publisher green and the pages stale. Read the run list back and require a
+  // new run to be there, so the failure is loud on the run that caused it.
   let url = "";
+  let started = false;
   try {
     const after = await github(
       `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
     ).then(response => response.json());
-    url = after.workflow_runs?.[0]?.html_url ?? "";
-  } catch {
-    // The dispatch already succeeded; a missing link is not a failure.
+    const newest = after.workflow_runs?.[0];
+    started = Boolean(newest) && String(newest.id) !== String(newestBefore ?? "");
+    url = started ? (newest.html_url ?? "") : "";
+  } catch (error) {
+    console.error(`::error::dispatched ${deployWorkflow} on ${branch} but could not read the run list back: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (!started) {
+    console.error(
+      `::error::dispatched ${deployWorkflow} on ${branch} after publishing ${published} item${published === 1 ? "" : "s"}, but no new run appeared; the published content is not live`,
+    );
+    appendSummary(`### Rebuild did not start\n\n${decision.reason}\nThe dispatch request was accepted but no new deploy run appeared. Published content is not live.`);
+    process.exitCode = 1;
+    return;
   }
   console.log(`[rebuild-after-publish] dispatched ${deployWorkflow} on ${branch}${url ? ` (${url})` : ""}`);
   appendSummary(`### Rebuild dispatched\n\n${decision.reason}\n${url ? `Deploy run: ${url}` : ""}`);
