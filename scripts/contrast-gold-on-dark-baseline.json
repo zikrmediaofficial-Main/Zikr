@@ -162,7 +162,6 @@
   "src/features/admin/components/site-audio-manager.tsx|span|rounded-full border border-brand-gold/15 px-3 py-1 text-xs text-brand-gold",
   "src/features/admin/video-requests/components/admin-video-requests-client.tsx|h2|text-xl font-bold text-brand-gold",
   "src/features/admin/video-requests/components/admin-video-requests-client.tsx|h3|font-semibold text-brand-gold",
-  "src/features/admin/video-requests/components/admin-video-requests-client.tsx|h3|text-lg font-bold text-brand-gold",
   "src/features/admin/video-sources/components/source-logo.tsx|span|text-xl font-bold text-brand-gold",
   "src/features/admin/video-studio/components/advanced-video-generators.tsx|a|mt-2 inline-block text-brand-gold underline",
   "src/features/admin/video-studio/components/advanced-video-generators.tsx|a|text-brand-gold underline",
