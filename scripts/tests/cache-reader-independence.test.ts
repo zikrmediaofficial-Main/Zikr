@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { CACHEABLE_DETAIL_ROOTS, CACHEABLE_HUBS } from "../../src/lib/worker-cache-policy.ts";
+import { CACHEABLE_DETAIL_ROOTS, CACHEABLE_HUBS } from "../../src/lib/worker-cache-policy";
 
 /**
  * What counts as reading the session, precisely.
