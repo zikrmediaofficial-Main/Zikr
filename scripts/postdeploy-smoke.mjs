@@ -47,7 +47,16 @@ const PUBLIC_ROUTES = [
   "/about",
   "/en",
   "/en/mushaf/2",
+  // A database-backed detail route, because the rest of this list is pages that need no row.
+  // /kids/zikr-kids-07 answered 200 with the app's error boundary for a day on 2026-12-17
+  // (DYNAMIC_SERVER_USAGE) and every check in this file passed: none of the nine routes above
+  // reads a row, and a 200 from an error boundary is still a 200.
+  "/kids/zikr-kids-07",
 ];
+
+// An error boundary is not a page. It answers 200 with the app shell, so a status check calls
+// it healthy; these are the strings the boundary itself renders.
+const ERROR_BOUNDARY_SENTINELS = ["حدث خطأ ما", "Error ID:", "Something went wrong"];
 
 const SIGNED_IN_ROUTES = [
   "/",
@@ -93,12 +102,13 @@ const EXPECTED_REDIRECTS = { "/quran/2": "/mushaf/2" };
 for (const route of PUBLIC_ROUTES) {
   const expectedRedirect = EXPECTED_REDIRECTS[route];
   let lastStatus = 0;
+  let lastBody = "";
   let lastLocation = "";
   let lastMitigation = "";
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       const res = await fetch(BASE + route, { redirect: "manual" });
-      await res.arrayBuffer();
+      lastBody = await res.text();
       lastStatus = res.status;
       lastLocation = res.headers.get("location") ?? "";
       lastMitigation = res.headers.get("cf-mitigated") ?? "";
@@ -129,6 +139,13 @@ for (const route of PUBLIC_ROUTES) {
       ok(`${route} redirects to ${expectedRedirect} and that page answers 200`);
     }
     continue;
+  }
+  if (lastStatus === 200) {
+    const sentinel = ERROR_BOUNDARY_SENTINELS.find((text) => lastBody.includes(text));
+    if (sentinel) {
+      fail(`${route} answered 200 but rendered the app's error boundary ("${sentinel}") instead of the page`);
+      continue;
+    }
   }
   if (lastStatus !== 200) {
     const hint =
