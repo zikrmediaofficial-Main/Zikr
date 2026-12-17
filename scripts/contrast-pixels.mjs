@@ -248,12 +248,12 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
     reasons.push(`${entry.path} measured clean in the baseline and could not be read now`);
   }
 
-  // The fraction alone collapses to zero on a small sweep: the admin surface asks for 8 pages, and
-  // floor(8 * 0.1) is 0, so one unread page failed the run while the console line beside it said
-  // "not fatal on its own". A gate that says two things about the same page cannot be reasoned
-  // with, and a tolerance of zero on an 8-page sweep is not a tolerance. One page is always
-  // tolerated, and the tenth still binds on a sweep big enough to have ten.
-  const limit = Math.max(1, Math.floor(asked.length * tolerance));
+  // A page that cannot be measured fails the sweep. The fraction is the tolerance for a big sweep -
+  // ten percent - and on a small one it collapses to zero, which is the right direction: the admin
+  // surface asks for 8 pages and floor(8 * 0.1) is 0, so one unread page fails. A floor of one was
+  // tried and removed on 2026-12-17: it let a page through unlooked at, which is the same defect as
+  // an instrument reporting a pass it never measured.
+  const limit = Math.floor(asked.length * tolerance);
   if (unread.length > limit) {
     reasons.push(`${unread.length} of ${asked.length} pages could not be read, above the ${limit}-page tolerance`);
   }
