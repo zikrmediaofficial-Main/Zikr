@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
+import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -232,7 +233,27 @@ function noteFetchCacheProbe(path: string, init?: RestRequestInit) {
   });
 }
 
+/**
+ * The build-scoped memo sits here, at the one choke point every server read passes through,
+ * because the per-item cost is a property of the request shape rather than of any one service.
+ * A prerendered detail page reads one row by slug, and the same row is read again by the layout,
+ * by the page and by metadata, once per locale. Outside a production build this wrapper is a
+ * pass-through and every request behaves exactly as it did before.
+ */
 async function restRequest<T>(
+  path: string,
+  init?: RestRequestInit,
+  apiKey?: string
+): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method === "GET" && isPerItemRead(path)) {
+    const scope = apiKey ? "service" : "anon";
+    return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
+  }
+  return restRequestUncached<T>(path, init, apiKey);
+}
+
+async function restRequestUncached<T>(
   path: string,
   init?: RestRequestInit,
   apiKey?: string
