@@ -1482,6 +1482,10 @@ export function makeAss(
   openingSeed = "",
   hookStyle: VideoHookStyle = "balanced",
   hookLine?: string,
+  // The row, for the one thing the composition cannot know: the ayahs of a quran film, so its
+  // pages break between verses. Optional, because every other category has no ayah list and a
+  // quran row seeded before this carries none either.
+  request?: { id?: string; content?: Record<string, unknown> | null },
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1505,7 +1509,7 @@ export function makeAss(
   // A quran film breaks its pages between ayahs, so no verse is cut in two. The ayahs travel on the row; a
   // row that carries none (every other category, and any quran row seeded before this) falls back to the
   // word-count paginator, which is what it always did.
-  const rowAyahs = Array.isArray(request.content?.quranAyahs)
+  const rowAyahs = Array.isArray(request?.content?.quranAyahs)
     ? (request.content.quranAyahs as Array<{ ayahNumber?: unknown; text?: unknown }>)
         .map((ayah) => ({ ayahNumber: Number(ayah.ayahNumber) || 0, text: typeof ayah.text === "string" ? ayah.text : "" }))
         .filter((ayah) => ayah.text.trim().length > 0)
@@ -1516,7 +1520,7 @@ export function makeAss(
   if (ayahPagePlan?.splitAyahs.length) {
     // Not fatal, and not silent: an ayah too long for a page is drawn across two, and the row says so.
     console.warn(
-      `[template-video] ${request.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
+      `[template-video] ${request?.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request?.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
     );
   }
   const captionTrack = buildVerifiedVideoCaptionTrack({
@@ -3991,6 +3995,7 @@ const assPath = temp + "/captions.ass";
           ? request.content.hookStyle
           : "balanced",
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
+        request,
       ),
       "utf8",
     );
