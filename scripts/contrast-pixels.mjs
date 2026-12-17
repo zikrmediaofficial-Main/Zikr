@@ -13,6 +13,15 @@
  * in the same box; the contrast is the WCAG ratio between them.
  */
 
+// The least share of a box a colour must cover to be treated as the surface behind the text.
+//
+// Not a quarter: on 2026-12-15 the /en/prophets-style card was genuinely a 15% surface under a
+// 70% glyph blend, and a quarter-floor would refuse that real reading. The rounded button on
+// /en/hadith on 2026-12-17 recorded 3%, which is a corner, not a surface. Ten percent separates
+// the two cases this instrument has actually seen, and the number is written down here so the
+// next person can move it with the evidence in front of them.
+export const SURFACE_COVERAGE_FLOOR = 0.1;
+
 export const linear = (value) => {
   const c = value / 255;
   return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -101,7 +110,15 @@ export const measureBox = (png, box, ink = null) => {
   }
   if (!fg) return null;
   const coverage = bgCount / total;
-  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5, colors: counts };
+  // A colour that covers a sliver of the box is not the surface the element sits on. On
+  // 2026-12-17 the /en/hadith "Go to search" button - cream on a deep green fill with a 12px
+  // radius - was reported as cream on rgb(228,225,218) at 1.14:1, with a coverage of 0.03: the
+  // sweep had picked the light card visible through the rounded corners, because the dominant
+  // colour was glyph-contaminated and the fallback took the most common colour far from the ink,
+  // which was that sliver. The button measures 7.95:1. So a chosen surface under a quarter of
+  // the box is refused rather than turned into a failure: it is not a reading about a surface.
+  const lowCoverage = coverage < SURFACE_COVERAGE_FLOOR;
+  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, lowCoverage, straddles: coverage < 0.5, colors: counts };
 };
 
 /**
@@ -175,7 +192,7 @@ export const measureElement = (png, box, color) => {
   const pixel = measureBox(png, box, declaredInk);
   if (!pixel) return null;
   if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
-    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
+    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, lowCoverage: pixel.lowCoverage, straddles: pixel.straddles };
   }
   const ink = composite(color, pixel.bg);
   const presence = inkPresence(pixel.colors, ink);
@@ -187,6 +204,7 @@ export const measureElement = (png, box, color) => {
     ratio: contrastRatio(ink, pixel.bg),
     pixelRatio: pixel.ratio,
     coverage: pixel.coverage,
+    lowCoverage: pixel.lowCoverage,
     straddles: pixel.straddles,
     // `verified` is not "the ratio is good". It is "the ink and the surface describe the same
     // element". A measurement that cannot say that is not a pass and not a failure.
