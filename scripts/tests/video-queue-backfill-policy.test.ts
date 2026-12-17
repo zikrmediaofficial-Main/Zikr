@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { backfillRefusalReason, isBackfillQueueable } from "../../src/features/social/services/video-queue-backfill-policy";
+import { backfillRefusalReason, duplicateQueueRefusal, isBackfillQueueable } from "../../src/features/social/services/video-queue-backfill-policy";
 
 const approved = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -50,4 +50,32 @@ assert.match(
 assert.match(String(slotTypeMismatch("quran", "2026-12-18T04:30:00Z")), /belongs in 08:00 or 20:00/, "and the other way round");
 assert.equal(slotTypeMismatch("story", "2026-12-18T06:00:00Z"), null, "a category with no rule is not constrained");
 
-console.log("video queue backfill policy: the slot a film belongs in is enforced, not assumed");
+// Summer: Cairo is UTC+03:00, so the same 06:30 slot is 03:30Z. A flat +2h read every summer slot an
+// hour late and refused it, which would have rejected every morning adhkar film from April to October.
+assert.equal(slotTypeMismatch("adhkar", "2026-07-15T03:30:00Z"), null, "06:30 Cairo in summer is 03:30Z and is an adhkar slot");
+assert.equal(slotTypeMismatch("quran", "2026-07-15T05:00:00Z"), null, "08:00 Cairo in summer is 05:00Z and is a quran slot");
+assert.match(
+  String(slotTypeMismatch("adhkar", "2026-07-15T04:30:00Z")),
+  /and 07:30 is not one of them/,
+  "in summer 04:30Z reads as 07:30 Cairo, which is not an adhkar slot",
+);
+
+// A film that already has a queue row must not get a second one, in any status.
+assert.equal(duplicateQueueRefusal([]), null, "a request with no queue row is queueable");
+for (const status of ["queued", "processing", "partial", "published", "failed"]) {
+  const refusal = duplicateQueueRefusal([{ id: "row-1", status }]);
+  assert.match(String(refusal), /already has a queue row/, `a ${status} row refuses a second one`);
+  assert.match(String(refusal), new RegExp(status), "the refusal names the status it found");
+}
+assert.match(
+  String(duplicateQueueRefusal([{ id: "row-1", status: "published" }, { id: "row-2", status: "queued" }])),
+  /and 1 more/,
+  "the refusal says how many other rows exist rather than implying there is only one",
+);
+assert.match(
+  String(duplicateQueueRefusal([{ id: "row-1", status: null }])),
+  /status unknown/,
+  "a row with no status still refuses, and says so instead of printing null",
+);
+
+console.log("video queue backfill policy: the slot a film belongs in is enforced, and a film already queued is refused");

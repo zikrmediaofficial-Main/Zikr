@@ -15,7 +15,7 @@
  * Without --apply it prints what it would do and writes nothing.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { backfillRefusalReason, slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
+import { backfillRefusalReason, duplicateQueueRefusal, slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
 import { queueSocialItems, type GeneratedRequest } from "./template-video-automation";
 
 type Row = GeneratedRequest & { id: string; video_url: string | null; status: string; content: Record<string, unknown> };
@@ -43,6 +43,20 @@ async function loadRequest(id: string): Promise<Row | null> {
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
+/**
+ * Every queue row that already points at this film.
+ *
+ * Read by content_id rather than by the automation key, because the automation key is a property of the
+ * run that wrote the row and content_id is a property of the film. limit=5 so the refusal can say "and N
+ * more" instead of implying there is only ever one.
+ */
+async function existingQueueRows(contentId: string): Promise<Array<{ id: string; status: string | null }>> {
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; status: string | null }>>(
+    `/rest/v1/social_publish_queue?content_id=eq.${encodeURIComponent(contentId)}&select=id,status&limit=5`,
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
 async function main() {
   const { ids, scheduledAt, apply } = readArgs(process.argv.slice(2));
   let queued = 0;
@@ -52,6 +66,11 @@ async function main() {
     if (!row) { refused.push({ id, reason: "no such request" }); continue; }
     const reason = backfillRefusalReason(row);
     if (reason) { refused.push({ id, reason }); continue; }
+    // Before the slot rule and before anything is written: a film that already has a row must not get a
+    // second one. This is checked in dry-run too, because a dry run that says "would queue" about a film
+    // that is already published is the report lying.
+    const duplicate = duplicateQueueRefusal(await existingQueueRows(row.id));
+    if (duplicate) { refused.push({ id, reason: duplicate }); continue; }
     if (scheduledAt) {
       const mismatch = slotTypeMismatch(row.category, scheduledAt);
       if (mismatch) { refused.push({ id, reason: mismatch }); continue; }

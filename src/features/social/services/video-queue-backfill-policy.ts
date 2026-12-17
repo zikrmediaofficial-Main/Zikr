@@ -34,6 +34,29 @@ export function isBackfillQueueable(candidate: BackfillCandidate): boolean {
   return backfillRefusalReason(candidate) === null;
 }
 
+/** One queue row that already points at a film. Only the fields the refusal names are read. */
+export type ExistingQueueRow = { id: string; status: string | null };
+
+/**
+ * A request that already has a queue row must not get a second one.
+ *
+ * The enqueue path dedupes on `automation_key`, and that is not the same key as the film: a request
+ * whose automation_key was edited, or whose first row was written under a different key, has a row the
+ * automation key no longer names, and the enqueue path would then write a second one. `content_id` is
+ * the identity of the film, so it is the identity this guard uses.
+ *
+ * Every status refuses, deliberately. A published row means the film is already out, a queued or
+ * processing row means it is about to be, and a failed one is a row a person has to look at rather than
+ * a reason to make a second. In all four cases a second row is the same film twice on the channel,
+ * which is the one mistake this queue exists to prevent.
+ */
+export function duplicateQueueRefusal(existing: readonly ExistingQueueRow[]): string | null {
+  const row = existing[0];
+  if (!row) return null;
+  const others = existing.length > 1 ? `, and ${existing.length - 1} more` : "";
+  return `the request already has a queue row (${row.id}, status ${row.status ?? "unknown"}${others}), so a second row would publish the same film twice`;
+}
+
 /**
  * Which slot a content type belongs in, in Cairo wall-clock minutes from midnight.
  *
@@ -47,14 +70,34 @@ export const SLOT_MINUTES_BY_CATEGORY: Record<string, readonly number[]> = {
   quran: [480, 1200], // 08:00 and 20:00 Cairo
 };
 
-const CAIRO_OFFSET_MINUTES = 120; // Cairo is UTC+2 in winter; the schedule table is the authority
+const CAIRO_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Cairo",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * The Cairo wall-clock minute of an instant.
+ *
+ * This was a flat +120 minutes, with a comment saying Cairo is UTC+2 in winter. Egypt observes daylight
+ * saving again, so from the last Friday of April to the last Thursday of October Cairo is UTC+3 and every
+ * correctly scheduled summer slot read an hour late, which refused it: the guard would have rejected
+ * every 06:30 adhkar film all summer with a message naming the right rule and the wrong clock. The
+ * timezone database is the authority, so the minute is read from it rather than from a constant.
+ */
+function cairoMinuteOfDay(at: Date): number {
+  const parts = Object.fromEntries(CAIRO_CLOCK.formatToParts(at).map((part) => [part.type, part.value]));
+  // Some engines answer "24" at midnight when hourCycle is h23.
+  return (Number(parts.hour) % 24) * 60 + Number(parts.minute);
+}
 
 export function slotTypeMismatch(category: string, scheduledAtIso: string): string | null {
   const allowed = SLOT_MINUTES_BY_CATEGORY[category];
   if (!allowed) return null; // categories with no rule are not constrained by this
   const at = new Date(scheduledAtIso);
   if (Number.isNaN(at.getTime())) return `scheduled_at is not a date: ${scheduledAtIso}`;
-  const cairoMinutes = (at.getUTCHours() * 60 + at.getUTCMinutes() + CAIRO_OFFSET_MINUTES) % (24 * 60);
+  const cairoMinutes = cairoMinuteOfDay(at);
   if (allowed.includes(cairoMinutes)) return null;
   const hh = String(Math.floor(cairoMinutes / 60)).padStart(2, "0");
   const mm = String(cairoMinutes % 60).padStart(2, "0");
