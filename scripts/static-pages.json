@@ -55,7 +55,7 @@
       "table": "prophets",
       "route": "/en/prophets/{slug}",
       "key": "slug",
-      "probe": "name_ar"
+      "probe": "name_en"
     }
   ],
   "excluded": {
