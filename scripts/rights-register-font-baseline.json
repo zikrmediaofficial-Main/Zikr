@@ -1,0 +1,4 @@
+{
+  "note": "Licence files under public/fonts that have no row in content/rights-register.json, with the reason. The list may only shrink: a path here that gains a row, or that stops existing, fails the build.",
+  "unlisted": []
+}

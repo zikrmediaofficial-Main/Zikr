@@ -406,6 +406,9 @@
       "path": "/en/library/shelf/:shelf"
     },
     {
+      "path": "/en/licences"
+    },
+    {
       "path": "/en/mushaf"
     },
     {
@@ -617,6 +620,9 @@
     },
     {
       "path": "/library/shelf/:shelf"
+    },
+    {
+      "path": "/licences"
     },
     {
       "path": "/mushaf"

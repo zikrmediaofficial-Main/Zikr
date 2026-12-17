@@ -6,7 +6,7 @@
   "scripts": {
     "build:image-variants": "node scripts/build-image-variants.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/bake-article-catalogue.mjs && node scripts/build-content-bundles.mjs && node scripts/build-tiyar-feed.mjs --check && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs && node scripts/verify-section-type-labels.mjs",
+    "prebuild": "node scripts/bake-article-catalogue.mjs && node scripts/build-content-bundles.mjs && node scripts/build-tiyar-feed.mjs --check && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/build-rights-register.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs && node scripts/verify-section-type-labels.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
@@ -146,7 +146,6 @@
     "content:relations:dry": "tsx scripts/link-related-content.ts --dry-run",
     "workflows:check": "node scripts/verify-workflow-yaml.mjs",
     "deploy:steps:check": "node scripts/verify-deploy-step-presence.mjs",
-
     "articles:catalogue": "node scripts/bake-article-catalogue.mjs"
   },
   "dependencies": {
@@ -203,8 +202,6 @@
     "autoprefixer": "^10.7.1",
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.0",
-    "playwright": "^1.49.1",
-    "pngjs": "^7.0.0",
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "sharp": "^0.35.6",
