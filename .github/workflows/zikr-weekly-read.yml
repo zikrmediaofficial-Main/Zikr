@@ -1,0 +1,70 @@
+name: ZIKR weekly read
+
+# The channel's weekly numbers, one run a week, committed so the week-on-week
+# deltas are real rather than re-derived from memory.
+#
+# The read is public-page first: subscribers, films, lifetime views and the
+# films published in the last 14 days need no credential. Average view duration,
+# percentage viewed and subscriber gains need the stored YouTube credential to
+# carry yt-analytics.readonly; until it does, line 3 of the read says NO DATA and
+# names the reason, and this workflow still succeeds on lines 1 and 2.
+#
+# A run that measured nothing must be red, not green: the step after the read
+# refuses to commit when the read reports NO DATA.
+
+on:
+  schedule:
+    # Sundays 08:00 UTC = 10:00 Cairo.
+    - cron: "0 8 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zikr-weekly-read
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Weekly read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read
+        env:
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          set -o pipefail
+          python3 scripts/weekly-read/weekly_read.py | tee read.txt
+          cat read.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Refuse to record a read that measured nothing
+        run: |
+          if grep -q "NO DATA: the channel's public pages" read.txt; then
+            echo "::error::the weekly read could not read the channel; nothing committed"
+            exit 1
+          fi
+
+      - name: Commit the ledger and this week's read
+        run: |
+          git config user.name "zikr-weekly-read"
+          git config user.email "actions@users.noreply.github.com"
+          git add scripts/weekly-read/ledger.json read.txt
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git commit -m "chore(weekly-read): $(date -u +%Y-%m-%d)"
+          git push
