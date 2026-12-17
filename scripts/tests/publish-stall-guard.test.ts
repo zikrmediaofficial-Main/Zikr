@@ -75,7 +75,10 @@ const deferringQueue = [
   deferredRow("q3", "2026-12-10T19:47:22.476Z"),
 ];
 assert.equal(evaluateStall({ ...base, lastPublishedAt: 0, queued: deferringQueue }).lateRows.length, 0);
-assert.equal(evaluateStall({ ...base, lastPublishedAt: 0, queued: deferringQueue }).kind, "nothing_due");
+// A queue that is being declined names the decline. This used to read nothing_due, which points the
+// reader upstream at the producer; the rows exist and the publisher is refusing them, so the specific
+// kind is the one that sends somebody to the right place.
+assert.equal(evaluateStall({ ...base, lastPublishedAt: 0, queued: deferringQueue }).kind, "publisher_declining");
 assert.equal(countDeferredQueuedRows(deferringQueue), 3);
 assert.equal(earliestQueuedScheduledAt(deferringQueue), "2026-12-10T19:47:14.279Z");
 

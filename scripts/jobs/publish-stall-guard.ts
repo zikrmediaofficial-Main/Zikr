@@ -33,7 +33,10 @@ type FailedRow = { id: string; title?: string | null; status?: string | null; up
 export type StallInput = {
   // scheduled_at is nullable in the table: a queued row may carry no scheduled time at all, and
   // such a row is never overdue here. That is one reason an empty lateRows cannot be read as health.
-  queued: Array<{ id: string; scheduled_at: string | null; title?: string | null }>;
+  // metadata travels with the row so the rule can see a deferral history: a declined row keeps its
+  // place in the queue and moves its time forward, which is why it is invisible to a rule that only
+  // reads scheduled_at.
+  queued: Array<{ id: string; scheduled_at: string | null; title?: string | null; metadata?: unknown }>;
   now: number;
   graceMinutes: number;
   silenceHours: number;
@@ -61,7 +64,21 @@ export type StallInput = {
  * reported nothing due every hour. Read deferredQueuedRows and earliestQueuedScheduledAt beside
  * lateRows, and read a move in earliestQueuedScheduledAt between two checks as the signature.
  */
-export type StallKind = "publisher_stuck" | "nothing_due" | "healthy";
+export type StallKind = "publisher_stuck" | "publisher_declining" | "nothing_due" | "healthy";
+
+/**
+ * How long a queue may go without publishing anything while rows are being declined before that is
+ * a stall. Six hours is exactly how far a declined row is pushed, so six hours with a decline in the
+ * queue and nothing published is one full deferral cycle that produced nothing.
+ */
+export const DEFERRAL_SILENCE_HOURS = 6;
+
+/** True when the publisher has declined this row at least once and pushed it forward. */
+function carriesDeferral(row: { metadata?: unknown }): boolean {
+  const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as { deferredSlots?: unknown }) : null;
+  const slots = metadata?.deferredSlots;
+  return Array.isArray(slots) && slots.length > 0;
+}
 
 /**
  * The earliest scheduled_at among queued rows, or null when no queued row carries a scheduled time.
@@ -114,14 +131,32 @@ export function evaluateStall(input: StallInput) {
   // run - so only rows due inside the grace window count. A row an hour out is still waiting; a row two days
   // out is the scheduler's business, and counting it made a quiet channel look busy for the wrong reason.
   const waitingRows = input.queued.filter((row) => {
+    // A declined row is waiting by definition: the publisher pushed its time forward, so reading the
+    // new time would say it is scheduled ahead and nothing is holding the channel. It is holding it.
+    if (carriesDeferral(row)) return true;
     const at = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
     // No readable time is nothing holding it back, so it counts.
     if (!Number.isFinite(at)) return true;
     return at <= input.now + input.graceMinutes * 60_000;
   });
   const silentQueue = waitingRows.length > 0 && silenceMs > input.silenceHours * 3_600_000;
-  const kind: StallKind = lateRows.length > 0 ? "publisher_stuck" : silentQueue ? "nothing_due" : "healthy";
-  return { lateRows, waitingRows, silenceMs, stalled: lateRows.length > 0 || silentQueue, kind };
+  const deferredRows = input.queued.filter((row) => carriesDeferral(row));
+  const decliningQueue = deferredRows.length > 0 && silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000;
+  const kind: StallKind = lateRows.length > 0
+    ? "publisher_stuck"
+    : decliningQueue
+      ? "publisher_declining"
+      : silentQueue
+        ? "nothing_due"
+        : "healthy";
+  return {
+    lateRows,
+    waitingRows,
+    deferredRows,
+    silenceMs,
+    stalled: lateRows.length > 0 || silentQueue || decliningQueue,
+    kind,
+  };
 }
 
 export type AuthFailure = { rowId: string; platform: string; error: string };
@@ -419,6 +454,9 @@ async function main() {
   let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
   const kindLine = kind === "publisher_stuck"
     ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
+    : kind === "publisher_declining"
+      ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
+        + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The slots are being declined, not published."
     : kind === "nothing_due"
       ? "nothing due - no row is past due, so the publisher was right to publish nothing. "
         + (retired.length > 0
