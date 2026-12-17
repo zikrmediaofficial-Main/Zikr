@@ -51,7 +51,14 @@ function readString(value: unknown): string | null {
 }
 
 function readNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  // The shelf reads these out of a JSON column, so they arrive as text; an integer string is the
+  // same number and treating it as absent made a shelf read "0 episodes" beside eight of them.
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 export function toEpisode(request: EpisodeRequest): EpisodeRow | null {

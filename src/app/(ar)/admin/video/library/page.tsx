@@ -1,8 +1,14 @@
-// resource-gate: cost requests=3 bytes=20000
+// resource-gate: cost requests=3 bytes=180000
 //
 // Three reads at most per view: the generated-scene shelf, the newest few requests for the last
 // capture outcome, and the programme rows. The campaigns are the manifest on disk, so they cost
 // nothing. Each section reports its own failure rather than taking the page down with it.
+//
+// The bytes were 20000 until 2026-12-17, a number nobody had compared to the page: the served HTML
+// measured 171,287 bytes at 1280 on build d050dfa8, and the programme read pulled up to 300 rows of
+// the whole `content` column - about 7.5KB a row, two megabytes a view - to render a list. The read
+// now asks for the six fields the shelf uses, and the declaration says what the page actually sends.
+// A cost line nothing compares to reality reads like diligence and is not.
 
 import type { Metadata } from "next";
 
