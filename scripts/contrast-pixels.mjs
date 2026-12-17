@@ -196,7 +196,7 @@ export const composite = (fg, bg) => {
  * The pure pixel ratio is kept beside it as a second opinion, and reported when the two
  * disagree.
  */
-export const measureElement = (png, box, color) => {
+export const measureElement = (png, box, color, opacity = 1) => {
   const declaredInk = Array.isArray(color) && color.length >= 3 && color.every((value) => typeof value === "number")
     ? color.slice(0, 3)
     : null;
@@ -205,7 +205,33 @@ export const measureElement = (png, box, color) => {
   if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
     return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, lowCoverage: pixel.lowCoverage, straddles: pixel.straddles };
   }
-  const ink = composite(color, pixel.bg);
+  // The computed colour is the ink the element declares, not the ink the page paints. An ancestor
+  // with `opacity` fades the whole subtree, and a computed colour does not carry that: a disabled
+  // button at 0.72 painting cream over a dark card declares cream and paints cream at 72%. Measured
+  // on 2026-12-17, that is exactly what refused five elements on the video studio - the ink-presence
+  // check was right to refuse, because the box did not contain the ink it declared.
+  //
+  // So the declared ink is faded by the element's own opacity times every ancestor's, before the
+  // presence check. The rule that refuses an ink the box does not contain is unchanged and stays
+  // where it is: this only changes which ink is declared.
+  const flat = composite(color, pixel.bg);
+  const fade = Number.isFinite(opacity) && opacity >= 0 && opacity < 1 ? opacity : 1;
+  const ink = fade === 1 ? flat : [
+    Math.round(flat[0] * fade + pixel.bg[0] * (1 - fade)),
+    Math.round(flat[1] * fade + pixel.bg[1] * (1 - fade)),
+    Math.round(flat[2] * fade + pixel.bg[2] * (1 - fade)),
+  ];
+  // A folded ink that lands on its own surface is not a faint reading, it is the absence of one:
+  // there is no text to measure, and a ratio between two nearly identical colours says nothing
+  // about legibility. It is refused rather than passed or failed, so the fade cannot be a route to
+  // a green sweep.
+  const inkToSurface = Math.sqrt(
+    (ink[0] - pixel.bg[0]) ** 2 + (ink[1] - pixel.bg[1]) ** 2 + (ink[2] - pixel.bg[2]) ** 2,
+  );
+  // Only a fade can make the ink land on its own surface. At full opacity an ink equal to the
+  // surface is a real 1:1 element and must be reported as below the floor, not turned into an
+  // unverified one - refusing it would be a way for the worst possible colour to escape the count.
+  const degenerate = fade < 1 && inkToSurface <= INK_PRESENCE_TOLERANCE;
   const presence = inkPresence(pixel.colors, ink);
   return {
     bg: pixel.bg,
@@ -219,8 +245,12 @@ export const measureElement = (png, box, color) => {
     straddles: pixel.straddles,
     // `verified` is not "the ratio is good". It is "the ink and the surface describe the same
     // element". A measurement that cannot say that is not a pass and not a failure.
-    verified: presence ? presence.present : null,
+    verified: degenerate ? false : presence ? presence.present : null,
     inkDistance: presence ? presence.nearest : null,
+    // Named separately from `verified` so the artifact can say why: an ink that composites onto its
+    // own surface is a different failure from an ink the box does not contain.
+    degenerate,
+    opacity: fade,
   };
 };
 
