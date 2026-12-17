@@ -33,6 +33,7 @@ import { listVideoSources, resolveVideoSource } from "../../src/features/videos/
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
+import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
@@ -3422,7 +3423,11 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   // The card body is not the narration. For adhkar the headline is the dhikr and the card carries
   // the count and the reference, so the middle of the video adds something instead of repeating
   // the top. Everything else draws the narration itself.
-  const text = request.category === "adhkar"
+  // A hadith row is the whole report, isnad included, and the card used to draw the chain before it
+  // reached the hadith. The card draws the matn; the row keeps its text.
+  const text = request.category === "hadith"
+    ? hadithCardText(contentText(request), String(request.id ?? request.title ?? "hadith request"))
+    : request.category === "adhkar"
     ? adhkarCardCaption({
       count: Number(request.content?.countAr ?? request.content?.count ?? 1),
       reference: typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "",
