@@ -356,7 +356,11 @@ export function generateYoutubeMetadata(request: VideoGenerationRequest) {
   const qualityNote = 'محتوى تعليمي موثق بإيقاع واضح وترجمة نصية سهلة القراءة.';
   const subject = request.title.replace(/\s+/g, ' ').trim();
   const hook = pickTitleHook(request.category, request.id);
-  const title = fitTitle(subject ? `${subject} | ${hook}` : hook, 100);
+  // A row whose title is already specific and complete can opt out of the hook: with a
+  // subject that carries its own separator, appending the hook produced a three-segment
+  // title that reads like a search result rather than an episode.
+  const hookSuppressed = content.titleHook === false;
+  const title = fitTitle(subject ? (hookSuppressed ? subject : `${subject} | ${hook}`) : hook, 100);
   const seo = resolveSeoTerms(request.category, content.audience);
   // YouTube only shows the first three hashtags above the title, so the description
   // carries exactly those and keeps the rest out of the visible row.
@@ -372,7 +376,11 @@ export function generateYoutubeMetadata(request: VideoGenerationRequest) {
 }
 
 export function generateFacebookMetadata(request: VideoGenerationRequest) {
-  return { title: `${pickTitleHook(request.category, request.id)} | ${request.title}`.slice(0, 150), description: sourceSocialCaption(request) };
+  const content = contentObject(request);
+  const hook = pickTitleHook(request.category, request.id);
+  // Same opt-out as YouTube, so one flag on the row means the same thing on both platforms.
+  const title = content.titleHook === false ? request.title : `${hook} | ${request.title}`;
+  return { title: title.slice(0, 150), description: sourceSocialCaption(request) };
 }
 
 export async function generateQuranVideo(

@@ -8,8 +8,12 @@ assert.ok(start >= 0, "generateYoutubeMetadata must exist");
 const fn = service.slice(start, service.indexOf("export function generateFacebookMetadata", start));
 
 assert.ok(
-  fn.includes("fitTitle(subject ? `${subject} | ${hook}` : hook, 100)"),
+  fn.includes("fitTitle(subject ? (hookSuppressed ? subject : `${subject} | ${hook}`) : hook, 100)"),
   "the subject must lead the title so the searched phrase stays visible",
+);
+assert.ok(
+  fn.includes("const hookSuppressed = content.titleHook === false"),
+  "a row whose title is complete on its own must be able to opt out of the hook",
 );
 assert.ok(
   !fn.includes("fitTitle(`${pickTitleHook(request.category, request.id)} | ${request.title}`, 100)"),
