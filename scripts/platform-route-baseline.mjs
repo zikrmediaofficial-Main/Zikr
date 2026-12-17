@@ -8,6 +8,7 @@
 // The two added are /about/founder and its English mirror, the founder page inside the
 // platform section.
 // The two added are /layl, the Layl programme page, and its English mirror.
+// The two added are /licences, the sources and licences page, and its English mirror.
 // Both route discovery and project-integrity checks import this single source of truth.
 // The taxonomy moves consolidate two page entries; the founder pages remain.
 
@@ -27,7 +28,7 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
-export const EXPECTED_PLATFORM_PAGES = 251;
+export const EXPECTED_PLATFORM_PAGES = 253;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

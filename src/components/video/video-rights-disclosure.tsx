@@ -73,6 +73,15 @@ export function VideoRightsDisclosure({
         >
           {VIDEO_RIGHTS_POLICY_LABEL}
         </Link>
+        {" · "}
+        <Link
+          href="/licences#recitation-audio"
+          className={`underline decoration-brand-gold/40 underline-offset-4 hover:decoration-brand-gold ${
+            isLight ? "text-[#8a6828]" : "text-brand-gold"
+          }`}
+        >
+          سجل التلاوة والتراخيص
+        </Link>
         .
       </p>
     </Card>

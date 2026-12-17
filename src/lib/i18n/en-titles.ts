@@ -12,6 +12,12 @@
 export type EnglishTitle = { title: string; description?: string };
 
 export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
+  // The licences page declares its metadata in Arabic, so its English mirror inherits the
+  // Arabic title unless it is named here. The test caught this before the page shipped.
+  "/licences": {
+    title: "Sources and licences",
+    description: "Every source the site uses: what it is, where it came from, the rights position on record, and what its licence covers.",
+  },
   "/onboarding": {
     title: "Getting started",
     description: "Four short steps after sign-up: prayer times, reminders, and the sections you want to see.",
