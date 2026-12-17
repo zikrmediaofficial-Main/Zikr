@@ -549,8 +549,19 @@ for (const target of SWEEP_TARGETS) {
     // ratio is a number about two different places on the page. It is not a pass and it is not
     // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
     // this is the shape that rolled back a good deploy: the correct ink against the page paper.
-    if (sample.verified === false) {
-      unverified.push({ idx: box.idx, text: meta.text, section: meta.section, ink: sample.ink, bg: sample.bg, inkDistance: sample.inkDistance });
+    if (sample.verified === false || sample.lowCoverage) {
+      // Two ways a box is not a reading: the ink the browser declared is not in it, or the colour
+      // it did find is a sliver rather than the surface (the rounded-button case, 2026-12-17).
+      unverified.push({
+        idx: box.idx,
+        text: meta.text,
+        section: meta.section,
+        ink: sample.ink,
+        bg: sample.bg,
+        inkDistance: sample.inkDistance,
+        coverage: Number(sample.coverage.toFixed(2)),
+        why: sample.lowCoverage ? "the colour it measured covers a sliver of the box, not the surface" : "the box did not contain the ink it was measured with",
+      });
       return false;
     }
     seen.add(box.idx);
@@ -709,7 +720,7 @@ for (const target of SWEEP_TARGETS) {
     console.log(`[contrast] ${path}: ${stamped.hidden.length} element(s) not measured (hidden) - inside a closed details, [hidden] or aria-hidden, named in the artifact`);
   }
   if (unverified.length > 0) {
-    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, named in the artifact`);
+    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, or did not carry one surface, named in the artifact`);
   }
   if (axeBelow !== null && axeBelow !== agreed.length) {
     console.log(`[contrast] ${path}: the two methods disagree (both-agree ${agreed.length}, axe ${axeBelow}); this page needs a human look`);
