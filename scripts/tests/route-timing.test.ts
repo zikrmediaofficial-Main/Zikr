@@ -77,20 +77,21 @@ console.log("route timing: 5 groups of assertions passed");
 //    still tells us the middleware's share on the ones that survive - and a
 //    request with no session says so instead of implying a session read it never did.
 {
-  const fake = () => ({ headers: new Headers() }) as unknown as Response & { headers: Headers };
-  const timed = stampTiming(fake() as never, performance.now() - 12, [["client", 1.5], ["session", 9.25]], false);
+  const fake = () => ({ headers: new Headers() });
+  const marks: Array<[string, number]> = [["client", 1.5], ["session", 9.25]];
+  const timed = stampTiming(fake(), performance.now() - 12, marks, false);
   const header = timed.headers.get("Server-Timing")!;
   assert.ok(header, "the middleware must stamp a Server-Timing header");
-  const names = header.split(", ").map((part) => part.split(";")[0]);
+  const names = header.split(", ").map((part: string) => part.split(";")[0]);
   assert.deepEqual(names, ["client", "session", "mw", "nosession"]);
   for (const part of header.split(", ")) {
     assert.match(part, /^[a-z]+;dur=\d+(\.\d+)?$/i, `invalid Server-Timing segment: ${part}`);
   }
-  const withSession = stampTiming(fake() as never, performance.now() - 4, [["session", 2]], true);
+  const withSession = stampTiming(fake(), performance.now() - 4, [["session", 2]] as Array<[string, number]>, true);
   assert.equal(withSession.headers.get("Server-Timing")!.includes("nosession"), false);
   // A response whose headers refuse writes must not turn into a failed request.
   const locked = { get headers(): Headers { throw new Error("immutable"); } };
-  assert.doesNotThrow(() => stampTiming(locked as never, performance.now(), [], true));
+  assert.doesNotThrow(() => stampTiming(locked as unknown as { headers: Headers }, performance.now(), [], true));
   // Wiring: the middleware must actually call it, or the public measurement is a
   // header nobody sets. Scoped to the middleware source, not to the whole tree.
   const proxy = readFileSync(resolve(process.cwd(), "src/proxy.ts"), "utf8");
