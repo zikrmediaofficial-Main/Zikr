@@ -802,7 +802,16 @@ if (fixtureMisses.length > 0) {
 }
 if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {
-  console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
+  // One verdict, stated once. The page list and the consequence are printed together, and the
+  // consequence is read from the same verdict that decides the exit code, so this line cannot
+  // say "not fatal" about a page the run is failing on.
+  const overLimit = finalVerdict.reasons.some((reason) => reason.includes("could not be read, above the"));
+  const named = unmeasured.map((entry) => entry.path).join(", ");
+  console.warn(
+    overLimit
+      ? `[contrast] unmeasured and fatal this run: ${named} (${unmeasured.length} of ${SWEEP_TARGETS.length} pages asked for, above the ${finalVerdict.limit}-page tolerance)`
+      : `[contrast] unmeasured, recorded, and tolerated this run: ${named} (${unmeasured.length} of ${SWEEP_TARGETS.length} pages asked for, within the ${finalVerdict.limit}-page tolerance)`,
+  );
 }
 if (problems.length > 0) {
   // Two verdicts, because they are two different things. "unmeasured" means the host refused
