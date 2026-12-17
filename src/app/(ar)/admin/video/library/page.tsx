@@ -112,7 +112,7 @@ export default async function VideoLibraryPage() {
           ثلاثة أشياء، ثلاثة أماكن: أفلام الحملات، والخلفيات المولدة المحفوظة، وحلقات البرامج — كل برنامج
           في مكانه. كل قسم يقول حالته: ما فيه، أو لماذا هو فارغ.
         </p>
-        <div className="flex flex-wrap gap-3 pt-2 text-xs text-brand-cream/50">
+        <div className="flex flex-wrap gap-3 pt-2 text-xs text-ink-faint">
           <span>الحملات: {campaignCount} ({readyCampaigns} جاهز)</span>
           <span>·</span>
           <span>الخلفيات المولدة: {sceneCount}</span>

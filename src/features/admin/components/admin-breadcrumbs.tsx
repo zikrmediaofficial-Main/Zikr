@@ -6,8 +6,8 @@ export function AdminBreadcrumbs({ current, parentHref = "/admin" }: { current: 
   return (
     <nav aria-label="مسار التنقل الإداري" dir="rtl" className="mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
       <Link href="/admin" className="transition hover:text-ink">لوحة الإدارة</Link>
-      {parent && parent.basePath !== "/admin" ? <><span aria-hidden="true">/</span><Link href={parent.basePath} className="transition hover:text-ink">{parent.label}</Link></> : null}
-      <span aria-hidden="true">/</span>
+      {parent && parent.basePath !== "/admin" ? <><span aria-hidden="true" className="text-ink">/</span><Link href={parent.basePath} className="transition hover:text-ink">{parent.label}</Link></> : null}
+      <span aria-hidden="true" className="text-ink">/</span>
       <span className="text-ink" aria-current="page">{current}</span>
     </nav>
   );
