@@ -174,3 +174,29 @@ is the same defect with the words swapped.
 
 The rule that comes out of it: **a status must be read from the thing it is a status of, and a
 failure to read is its own state** - «غير معروف» with a reason, never «مفتوح», «مقفول», or «متاح».
+
+## Class 17, recorded 17 December: a mechanism that was remembered but never existed
+
+`metadata.publicationHold` was recorded in a note as a control on video publishing, with a specific
+case attached: a hold placed on a film on 15 December that was ignored, and the film published on
+17 December. It nearly became a code change - a publisher reading the key and refusing.
+
+The key does not exist. Not in the repository, in any spelling; not on the film's row, which carries
+about forty metadata keys and no hold among them; not on any row in `videos`,
+`video_automation_runs` or `content_agent_queue`. What actually controls a video publish is
+`scripts/jobs/content-publishing.ts` line 283 and the validator above it: the queue claim, a
+Cloudinary URL under `/video/upload/`, factory ownership, media state, a playable URL, audience
+eligibility, kids QA, and the approval fingerprint against the generation request. No hold, ever.
+
+The mirror of Class 15. There, a mechanism existed and nothing called it. Here, nothing existed and
+a note said it did. Both end the same way: a control that is believed to be there and is not, and
+work built on the belief.
+
+What lets this one survive is that a note naming a mechanism reads like evidence. It has a key, a
+date, a case. Nobody re-derives it, because re-deriving a control costs a query and believing it
+costs nothing - until the day someone builds on it, which is the day the cost arrives. The check is
+the same one Class 15 asks for, pointed the other way: before building on a mechanism, name where
+it is written and where it is read. If either answer is "a note", it is not a mechanism.
+
+The general form: **a claim about the system that has never been checked against the system.** The
+fix is not scepticism, it is one query - and the rule that a note is a lead, not a source.
