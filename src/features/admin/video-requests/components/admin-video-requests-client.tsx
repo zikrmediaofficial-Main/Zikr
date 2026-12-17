@@ -367,6 +367,8 @@ function hasProjectVideoCopyForUi(request: VideoGenerationRequest): boolean {
 type AdminVideoRequestsClientProps = {
   canManageKids: boolean;
   canDelete?: boolean;
+  /** Resolved on the server from video.manage. The queue is readable without it; its decisions are not. */
+  canManage?: boolean;
   reviewOnly?: boolean;
   /**
    * The queue is one list with filters, not a list per route: /review opens this
@@ -376,7 +378,7 @@ type AdminVideoRequestsClientProps = {
   initialFilter?: QueueFilter;
 };
 
-export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, reviewOnly = false, initialFilter }: AdminVideoRequestsClientProps) {
+export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, canManage = false, reviewOnly = false, initialFilter }: AdminVideoRequestsClientProps) {
   const [requests, setRequests] = useState<VideoGenerationRequest[]>([]);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState<number | null>(null);
@@ -892,7 +894,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
             <span className="text-xs text-brand-cream/45">المحدد للمراجعة: {selectedReviewVisibleCount}</span>
             <Button
               variant="primary"
-              disabled={!selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
+              disabled={!canManage || !selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
               onClick={() => void approveSelectedForPublishing()}
             >
               مراجعة واعتماد المحدد ({selectedReviewVisibleCount})
@@ -1026,13 +1028,13 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" disabled={busyId === request.id} onClick={() => void openDetails(request.id)}>التفاصيل</Button>
-                  {request.status === "completed" && request.video_url && !isContentApproved(request.content) &&
+                  {canManage && request.status === "completed" && request.video_url && !isContentApproved(request.content) &&
                     isGeneralAudienceVideoRequest(request.content) && (
                       <Button variant="primary" disabled={busyId === request.id} onClick={() => void openDetails(request.id)}>
                         مراجعة واعتماد الفيديو العام
                       </Button>
                     )}
-                  {request.status === "failed" && (() => {
+                  {canManage && request.status === "failed" && (() => {
                     const retryAudience = resolveVideoRequestAudience(request.content);
                     const canRetry = retryAudience.ok && (retryAudience.audience !== "kids" || canManageKids);
                     return canRetry ? <Button variant="primary" disabled={busyId === request.id} onClick={() => void retry(request.id)}>{busyId === request.id ? "جاري التنفيذ…" : "إعادة المحاولة"}</Button> : null;
