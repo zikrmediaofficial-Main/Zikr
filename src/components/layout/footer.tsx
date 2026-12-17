@@ -84,6 +84,7 @@ const supportLinks: FooterLink[] = [
 const legalLinks: FooterLink[] = [
   { href: "/privacy", ar: "سياسة الخصوصية", en: "Privacy policy" },
   { href: "/editorial-policy", ar: "المصادر ومعايير التحرير", en: "Sources & editorial policy" },
+  { href: "/licences", ar: "المصادر والتراخيص", en: "Sources & licences" },
   { href: "/terms", ar: "الشروط والأحكام", en: "Terms and conditions" },
   { href: "/data-deletion", ar: "حذف البيانات", en: "Data deletion" },
 ];
