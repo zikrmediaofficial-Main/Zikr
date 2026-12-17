@@ -118,7 +118,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
           {switches.map((item) => {
             const state = outcome[item.key] ?? { kind: "idle" as const };
             return (
-              <div key={item.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 on-dark p-5">
+              <div key={item.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 surface-light p-5">
                 <p className="text-xs text-ink-faint">{item.labelAr}</p>
                 <p className="mt-1 text-sm text-brand-cream/70">
                   الحالي: {item.value === true ? "مفتوح" : item.value === false ? "مقفول" : "غير مضبوط"}
@@ -159,7 +159,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
               const state = slotOutcome[slot.id] ?? { kind: "idle" as const };
               const minutes = slotMinute[slot.id] ?? String(slot.minuteOfDay);
               return (
-                <div key={slot.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 on-dark p-5">
+                <div key={slot.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 surface-light p-5">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="text-xl font-bold" dir="ltr">{slot.timeLabel}</p>
                     <span className="rounded-full border border-current/30 px-2.5 py-1 text-xs">
@@ -234,7 +234,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
             })}
           </div>
         ) : (
-          <div className="rounded-2xl border border-brand-gold/15 bg-black/15 on-dark p-5">
+          <div className="rounded-2xl border border-brand-gold/15 bg-black/15 surface-light p-5">
             <p className="text-sm font-bold text-brand-cream/80">لا يمكن التحرير بعد</p>
             <p className="mt-2 text-sm leading-7 text-brand-cream/60">{slots.noteAr}</p>
           </div>
@@ -243,7 +243,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">استبدال ملف فيديو</h2>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 on-dark p-5">
+        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 surface-light p-5">
           <p className="text-xs leading-6 text-brand-cream/60">
             الاستبدال يسحب مراجعة الملف القديم ويسجّل الملفين والسبب. الصف يخرج بلا مراجعة ولا يُنشر حتى تُراجع
             النسخة الجديدة.

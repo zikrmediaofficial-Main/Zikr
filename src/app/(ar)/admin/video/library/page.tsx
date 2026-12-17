@@ -133,7 +133,7 @@ export default async function VideoLibraryPage() {
         {library.campaigns.state === "ok" ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {library.campaigns.value.map((film) => (
-              <article key={film.slug} className="on-dark rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+              <article key={film.slug} className="surface-light rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-bold text-brand-cream">{film.titleAr}</h3>
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${campaignState(film).tone}`}>
@@ -184,7 +184,7 @@ export default async function VideoLibraryPage() {
         {library.scenes.state === "ok" ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {library.scenes.value.map((scene) => (
-              <article key={scene.id} className="on-dark rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+              <article key={scene.id} className="surface-light rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
                 <h3 className="font-bold text-brand-cream">{scene.title || "مشهد مولّد"}</h3>
                 <p className="mt-1 text-[11px] text-ink-faint">
                   {[scene.topic, scene.mood, scene.theme].filter(Boolean).join(" · ") || "بلا وسوم"}
@@ -213,7 +213,7 @@ export default async function VideoLibraryPage() {
         {library.programmes.state === "ok" ? (
           <div className="grid gap-3 md:grid-cols-2">
             {library.programmes.value.map((shelf) => (
-              <article key={shelf.key} className="on-dark rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+              <article key={shelf.key} className="surface-light rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="font-bold text-brand-gold">{shelf.labelAr}</h3>
                   <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
