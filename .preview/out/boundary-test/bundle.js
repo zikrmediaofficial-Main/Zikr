@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../integ2/node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/cjs/scheduler.development.js
+// node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS({
-  "../integ2/node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
+  "node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/cjs/scheduler.development.js"(exports) {
     "use strict";
     (function() {
       function performWorkUntilDeadline() {
@@ -287,9 +287,9 @@ var require_scheduler_development = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/index.js
+// node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/index.js
 var require_scheduler = __commonJS({
-  "../integ2/node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/index.js"(exports, module) {
+  "node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -299,9 +299,9 @@ var require_scheduler = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react.development.js
+// node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS({
-  "../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react.development.js"(exports, module) {
+  "node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react.development.js"(exports, module) {
     "use strict";
     (function() {
       function defineDeprecationWarning(methodName, info) {
@@ -1296,9 +1296,9 @@ var require_react_development = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/index.js
+// node_modules/.pnpm/react@19.3.1/node_modules/react/index.js
 var require_react = __commonJS({
-  "../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/index.js"(exports, module) {
+  "node_modules/.pnpm/react@19.3.1/node_modules/react/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -1308,9 +1308,9 @@ var require_react = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom.development.js
+// node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS({
-  "../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
+  "node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom.development.js"(exports) {
     "use strict";
     (function() {
       function noop() {
@@ -1563,9 +1563,9 @@ var require_react_dom_development = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/index.js
+// node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/index.js
 var require_react_dom = __commonJS({
-  "../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/index.js"(exports, module) {
+  "node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/index.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -1576,9 +1576,9 @@ var require_react_dom = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js
+// node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS({
-  "../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
+  "node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js"(exports) {
     "use strict";
     (function() {
       function findHook(fiber, id) {
@@ -23537,9 +23537,9 @@ var require_react_dom_client_development = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/client.js
+// node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/client.js
 var require_client = __commonJS({
-  "../integ2/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/client.js"(exports, module) {
+  "node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/client.js"(exports, module) {
     "use strict";
     if (false) {
       checkDCE();
@@ -23550,9 +23550,9 @@ var require_client = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react-jsx-runtime.development.js
+// node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS({
-  "../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
+  "node_modules/.pnpm/react@19.3.1/node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
     "use strict";
     (function() {
       function getComponentNameFromType(type) {
@@ -23821,9 +23821,9 @@ var require_react_jsx_runtime_development = __commonJS({
   }
 });
 
-// ../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/jsx-runtime.js
+// node_modules/.pnpm/react@19.3.1/node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS({
-  "../integ2/node_modules/.pnpm/react@19.3.1/node_modules/react/jsx-runtime.js"(exports, module) {
+  "node_modules/.pnpm/react@19.3.1/node_modules/react/jsx-runtime.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -23885,7 +23885,7 @@ var AdminPanelBoundary = class extends import_react.Component {
 // src/components/ui/card.tsx
 var React = __toESM(require_react());
 
-// ../integ2/node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
+// node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
 function r(e) {
   var t, f, n = "";
   if ("string" == typeof e || "number" == typeof e) n += e;
@@ -23900,7 +23900,7 @@ function clsx() {
   return n;
 }
 
-// ../integ2/node_modules/.pnpm/tailwind-merge@3.7.3/node_modules/tailwind-merge/dist/bundle-mjs.mjs
+// node_modules/.pnpm/tailwind-merge@3.7.3/node_modules/tailwind-merge/dist/bundle-mjs.mjs
 var concatArrays = (array1, array2) => {
   const combinedArray = new Array(array1.length + array2.length);
   for (let i = 0; i < array1.length; i++) {
@@ -27596,7 +27596,10 @@ var STATUS_ORDER = [
   "processing",
   "published",
   "partial",
-  "failed"
+  "failed",
+  // Last, because it is the state that needs no action: the row cannot publish and is kept for the record.
+  // It is shown rather than hidden so a quiet queue can name the rows that are not waiting.
+  "retired"
 ];
 var QA_CHECK_LABELS = {
   sourceVerified: "\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0645\u0635\u062F\u0631",
@@ -27629,14 +27632,16 @@ var STATUS_LABELS = {
   processing: "\u0642\u064A\u062F \u0627\u0644\u0645\u0639\u0627\u0644\u062C\u0629",
   published: "\u0646\u064F\u0634\u0631",
   partial: "\u0646\u0634\u0631 \u062C\u0632\u0626\u064A",
-  failed: "\u0641\u0634\u0644"
+  failed: "\u0641\u0634\u0644",
+  retired: "\u0645\u0633\u062D\u0648\u0628 \u2014 \u0648\u0633\u0627\u0626\u0637 \u0645\u0641\u0642\u0648\u062F\u0629"
 };
 var STATUS_CLASSES = {
   queued: "border-sky-500/25 bg-sky-500/10 text-sky-300",
   processing: "border-amber-500/25 bg-amber-500/10 text-amber-300",
   published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
   partial: "border-yellow-500/25 bg-yellow-500/10 text-yellow-300",
-  failed: "border-red-500/25 bg-red-500/10 text-red-300"
+  failed: "border-red-500/25 bg-red-500/10 text-red-300",
+  retired: "border-slate-500/25 bg-slate-500/10 text-slate-300"
 };
 function facebookReelsDeferredUntil(item) {
   const metadata = item.metadata ?? {};
