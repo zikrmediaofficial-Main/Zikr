@@ -156,7 +156,10 @@ export async function proxy(request: NextRequest) {
       "x-zikr-request-class",
       classifyRequest({ pathname, search: request.nextUrl.search, headers: request.headers }),
     );
-    return copyResponseCookies(response, stampTiming(forwarded, startedAt, marks, true));
+    // Stamped in place: stampTiming returns the response it was given, so the
+    // replacement this hands back is still the one carrying the refreshed cookies.
+    stampTiming(forwarded, startedAt, marks, true);
+    return copyResponseCookies(response, forwarded);
   }
 
   // Return the same `response` so Set-Cookie headers are forwarded
