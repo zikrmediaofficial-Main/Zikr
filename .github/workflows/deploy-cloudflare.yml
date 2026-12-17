@@ -1975,6 +1975,60 @@ jobs:
           retention-days: 7
           include-hidden-files: true
 
+      # Measured on 2026-12-17: 44 of 243 public routes answered Cloudflare 1102, and every 200
+      # carried cf-cache-status: HIT while every failure carried no cache header at all. The
+      # failing set is the set that has to render cold, so warming the cache after the deploy is
+      # what keeps a reader from being the first one through.
+      #
+      # Concurrency is 4 because this must not compete with readers for the same CPU budget: at
+      # ~1 s per cold render, four in flight fills a few hundred routes in about a minute while
+      # adding four renders at a time to a worker whose limit is already being hit one at a time.
+      # Eight would double that pressure to save thirty seconds.
+      #
+      # It runs last in the job on purpose: a build that fails its contrast net is rolled back
+      # above, and warming a rolled-back build would fill the cache with the wrong pages.
+      # The app tree gives families - about sixty routes. The detail pages are the bulk of the
+      # site and they are exactly the ones a reader arrives on from search, so the list is widened
+      # from the build's own prerender manifest when there is one. Each route is warmed once; the
+      # script still makes its own decision about whether a page cached.
+      - name: Warm the public cache
+        if: success()
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          if [ -f .next/prerender-manifest.json ]; then
+            node -e '
+              const m = require("./.next/prerender-manifest.json");
+              const skip = /^(\/admin|\/api|\/auth|\/en\/admin)(\/|$)/;
+              const routes = Object.keys(m.routes ?? {}).filter((p) => !skip.test(p));
+              require("fs").writeFileSync("/tmp/public-routes.txt", routes.join("\n") + "\n");
+              console.log(`[warm] ${routes.length} routes from the prerender manifest`);
+            '
+          fi
+          node scripts/ci/warm-public-routes.mjs \
+            --base "${SITE_URL:-https://zikrmediaofficial.dpdns.org}" \
+            --from-app-dir \
+            $([ -s /tmp/public-routes.txt ] && echo "--routes-file /tmp/public-routes.txt") \
+            --concurrency 4 \
+            --attempts 3 \
+            --gap-ms 500 \
+            --json /tmp/warm-public-routes.json | tee /tmp/warm-public-routes.txt
+
+      # The before-and-after is the point of the step above. A warming run that says "warmed 243
+      # routes" without saying how many answered, and which ones never did, is the same silence
+      # the 1102 hunt spent a day on.
+      - name: Keep the warming report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: warm-public-routes
+          path: |
+            /tmp/warm-public-routes.txt
+            /tmp/warm-public-routes.json
+          if-no-files-found: warn
+          retention-days: 14
+
   # The contrast baseline the deploy net compares against, captured from the build that just
   # shipped.
   #
