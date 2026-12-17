@@ -138,7 +138,7 @@ export function resolveFacebookReelVideoIdFromPagePostsPayload(
 
 let pagePostVideoIndexCache: {
   pageId: string;
-  promise: Promise<Map<string, string>>;
+  promise: Promise<Map<string, string | null>>;
 } | null = null;
 
 async function loadFacebookPagePostVideoIndex(
@@ -211,8 +211,9 @@ async function resolveFacebookReelVideoIdFromPost(
       promise: loadFacebookPagePostVideoIndex(pageId, pageAccessToken),
     };
   }
+  const cache = pagePostVideoIndexCache;
   try {
-    const index = await pagePostVideoIndexCache.promise;
+    const index = await cache.promise;
     const normalizedId = postId.trim().split("_").pop() ?? postId.trim();
     const key = index.has(postId.trim()) ? postId.trim() : index.has(normalizedId) ? normalizedId : null;
     if (key === null) return { videoId: null, reason: "not-in-page-post-window" as const };
