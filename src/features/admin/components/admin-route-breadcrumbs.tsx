@@ -36,17 +36,17 @@ export function AdminRouteBreadcrumbs({ groups }: { groups: AdminNavGroup[] }) {
       <Link href="/admin" className="transition hover:text-ink">لوحة الإدارة</Link>
       {showGroup ? (
         <>
-          <span aria-hidden="true">/</span>
+          <span aria-hidden="true" className="text-ink">/</span>
           <span className="text-ink-soft">{match.group.group}</span>
         </>
       ) : null}
       {showParent ? (
         <>
-          <span aria-hidden="true">/</span>
+          <span aria-hidden="true" className="text-ink">/</span>
           <Link href={parentItem!.href} className="transition hover:text-ink">{parentItem!.label}</Link>
         </>
       ) : null}
-      <span aria-hidden="true">/</span>
+      <span aria-hidden="true" className="text-ink">/</span>
       <span className="font-medium text-ink" aria-current="page">{currentLabel}</span>
     </nav>
   );
