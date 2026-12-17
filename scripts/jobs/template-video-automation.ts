@@ -47,6 +47,7 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
@@ -2436,6 +2437,11 @@ export async function seedAutomatedVideoRequests(
           reciterSource: writableQuranReciterSource(reciter),
           reciterLicence: BUNDLED_QURAN_RECITER.licence,
           reciterLicenceUrl: BUNDLED_QURAN_RECITER.licenceUrl,
+          // The declaration the recitation gate reads at publish. The bundled set is one source's set,
+          // and the register says which: naming it here is what lets the gate check the source and the
+          // chapter band instead of holding the film for declaring nothing.
+          recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID,
+          recitationChapters: [surahId],
           surahId,
           ayahNumber: 1,
           textAr: surahContent.bodyText,

@@ -28,7 +28,7 @@ import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
-import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
+import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -157,7 +157,9 @@ async function markQueueItem(
 }
 
 async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): Promise<boolean> {
-  if (item.content_type !== "clay_video") return true;
+  // isFilmContentType, not a literal: the quran films are ours to assemble too, and the literal made
+  // every one of them skip this gate by construction.
+  if (!isFilmContentType(item.content_type)) return true;
   const content = request?.content;
   const verdict = await checkFilmRecitation({
     contentType: item.content_type,
