@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const link = fs.readFileSync('/tmp/action-link2.txt','utf8').trim();
+const b = await chromium.launch({ headless: true });
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+const p = await ctx.newPage();
+p.on('response', r => { if (r.url().includes('/auth/v1/verify') || r.url().includes('/auth/callback')) console.log('RESP', r.status(), r.url().slice(0,110)); });
+await p.goto(link, { waitUntil: 'domcontentloaded', timeout: 60000 });
+console.log('url1', p.url().slice(0,140));
+await p.waitForTimeout(5000);
+console.log('cookies', (await ctx.cookies()).map(c=>c.name+'='+c.value.length).join(','));
+await p.goto('https://zikrmediaofficial.dpdns.org/admin', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await p.waitForTimeout(4000);
+console.log('admin status page url', p.url().slice(0,120), 'title', await p.title());
+console.log('cookies2', (await ctx.cookies()).map(c=>c.name+'='+c.value.length).join(','));
+console.log('body', (await p.evaluate(()=>document.body.innerText)).slice(0,200).replace(/\s+/g,' '));
+await b.close();

@@ -1545,12 +1545,12 @@ jobs:
       - name: Mint the admin sweep's session
         if: ${{ !cancelled() }}
         env:
-          # HELD AS A NOTICE UNTIL AN ACCOUNT THAT CAN OPEN THE PANEL EXISTS. The commit that adds
-          # that account sets this to "true" and flips the same missing session from a notice to a
-          # failed deploy: from then on, an unmeasured panel fails the run instead of being reported.
-          # Until then a permanent red for a known, accepted reason would only teach people to
-          # ignore red, which is the disease this pipeline spent a day catching.
-          ADMIN_SWEEP_REQUIRED: "false"
+          # REQUIRED FROM HERE ON. An account that opens the panel now exists and is supplied as
+          # ADMIN_SWEEP_EMAIL / ADMIN_SWEEP_PASSWORD, so a deploy that cannot measure the admin
+          # surface fails instead of reporting a notice. That is the point: the notice was held only
+          # while no such account existed, and a permanent red for a known accepted reason teaches
+          # people to ignore red, which is the disease this pipeline spent a day catching.
+          ADMIN_SWEEP_REQUIRED: "true"
           ADMIN_SWEEP_EMAIL: ${{ secrets.ADMIN_SWEEP_EMAIL }}
           ADMIN_SWEEP_PASSWORD: ${{ secrets.ADMIN_SWEEP_PASSWORD }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
@@ -1574,15 +1574,24 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          ADMIN_SWEEP_REQUIRED: ${{ secrets.ADMIN_SWEEP_EMAIL != '' && 'true' || 'false' }}
         run: |
           set -euo pipefail
           base="https://zikrmediaofficial.dpdns.org"
-          # Every branch below that is not a measurement is a NOTICE, and it says so in capitals,
-          # because none of them is a pass. The day an account that can open the panel exists, this
-          # step stops noticing and starts failing: see ADMIN_SWEEP_REQUIRED on the mint step above.
-          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
-            echo "::notice::ADMIN SURFACE UNMEASURED. The admin contrast sweep has no session cookie, so no admin page was measured on this deploy. This is not a pass. The one thing that fixes it is an account that can open the panel, supplied as ADMIN_SWEEP_EMAIL and ADMIN_SWEEP_PASSWORD."
+          # Every branch below that is not a measurement says so in capitals, because none of them is
+          # a pass. While the requirement is off they are notices; with ADMIN_SWEEP_REQUIRED on they
+          # fail the deploy. The flag used to be a comment promising this and nothing implemented it:
+          # the sweep never read the flag, so an unmeasured panel could only ever be a notice.
+          unmeasured() {
+            if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ]; then
+              echo "::error::ADMIN SURFACE UNMEASURED. $1"
+              exit 1
+            fi
+            echo "::notice::ADMIN SURFACE UNMEASURED. $1"
             exit 0
+          }
+          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
+            unmeasured "The admin contrast sweep has no session cookie, so no admin page was measured on this deploy. This is not a pass. The one thing that fixes it is an account that can open the panel, supplied as ADMIN_SWEEP_EMAIL and ADMIN_SWEEP_PASSWORD."
           fi
           # The cookie says an account signed in. It does not say that account is an admin: a user
           # account is redirected to the login page, and eight login pages are not the panel. Ask
@@ -1595,14 +1604,11 @@ jobs:
           case "$probe" in
             200) ;;
             301|302|303|307|308)
-              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep's session does not open ${base}/admin: the route answered ${probe}, a redirect to sign in. The account behind ADMIN_SWEEP_EMAIL or SMOKE_TEST_EMAIL is not an admin. This is the missing account, not a colour result, and it is not a pass."
-              exit 0 ;;
+              unmeasured "The sweep's session does not open ${base}/admin: the route answered ${probe}, a redirect to sign in. The account behind ADMIN_SWEEP_EMAIL or SMOKE_TEST_EMAIL is not an admin. This is the missing account, not a colour result, and it is not a pass." ;;
             403|429|503)
-              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep could not reach ${base}/admin: the edge answered ${probe} to the runner. That is the bot rule refusing the checker rather than the panel refusing a person, and it is not a pass."
-              exit 0 ;;
+              unmeasured "The sweep could not reach ${base}/admin: the edge answered ${probe} to the runner. That is the bot rule refusing the checker rather than the panel refusing a person, and it is not a pass." ;;
             *)
-              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep could not reach ${base}/admin: answered ${probe}. Not a pass."
-              exit 0 ;;
+              unmeasured "The sweep could not reach ${base}/admin: answered ${probe}. Not a pass." ;;
           esac
           admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
           SWEEP_BASE_URL="$base" \

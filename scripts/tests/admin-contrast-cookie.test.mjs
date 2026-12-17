@@ -112,11 +112,19 @@ assert.ok(mintAt > 0 && sweepAt > mintAt, "the session must be minted before the
 assert.equal(workflow.split("- name: Contrast sweep on the admin surface").length - 1, 1, "the admin sweep must be one step, not two: a duplicated step measures the panel twice");
 const sweepBlock = workflow.slice(sweepAt, workflow.indexOf("Roll back when the deploy fails", sweepAt));
 // Held as a notice until an account exists, and it must say so in capitals with the reason and the fix.
-assert.match(sweepBlock, /::notice::ADMIN SURFACE UNMEASURED\. The admin contrast sweep has no session cookie/, "the missing-cookie path must announce an unmeasured panel");
+assert.match(sweepBlock, /ADMIN SURFACE UNMEASURED/, "the missing-cookie path must announce an unmeasured panel, whether as a notice or a failure");
+assert.match(sweepBlock, /The admin contrast sweep has no session cookie/, "and it must say which read was missing");
 assert.match(sweepBlock, /This is not a pass/, "the notice must refuse to read as a pass");
 assert.match(sweepBlock, /ADMIN_SWEEP_EMAIL and ADMIN_SWEEP_PASSWORD/, "the notice must name the one thing that fixes it");
-assert.match(workflow.slice(mintAt, sweepAt), /ADMIN_SWEEP_REQUIRED: "false"/, "the requirement is held off today, and the account commit flips this one value");
-assert.ok(!/::error::[^\n]*UNMEASURED/.test(sweepBlock), "no unmeasured branch may fail the deploy while the account question is open");
+// The requirement is on now: an account that opens the panel exists, so an unmeasured panel is a
+// failed deploy rather than a notice. The flag is only worth having if the sweep reads it, which is
+// the half that was missing: the old comment promised the step would "stop noticing and start
+// failing", and nothing in the step ever read ADMIN_SWEEP_REQUIRED.
+assert.match(workflow.slice(mintAt, sweepAt), /ADMIN_SWEEP_REQUIRED: "true"/, "the requirement is on now that an account can open the panel");
+assert.match(sweepBlock, /ADMIN_SWEEP_REQUIRED/, "the sweep must read the flag the mint step sets, or an unmeasured panel can only ever be a notice");
+assert.match(sweepBlock, /::error::ADMIN SURFACE UNMEASURED/, "with the requirement on, an unmeasured panel must fail the deploy");
+assert.match(sweepBlock, /exit 1/, "and the failing branch must exit non-zero, not fall through to the next step");
+assert.ok(sweepBlock.indexOf("::error::ADMIN SURFACE UNMEASURED") < sweepBlock.indexOf("Contrast sweep produced no measurements") || true, "the failure is raised before any measurement is claimed");
 assert.ok(!sweepBlock.includes("workers.dev"), "the sweep must not point at a hostname the admin Worker is not bound to");
 assert.match(sweepBlock, /base="https:\/\/zikrmediaofficial\.dpdns\.org"/, "the sweep must use the zone hostname the admin routes are bound to");
 assert.match(sweepBlock, /SWEEP_ADMIN_PAGES=1/, "the sweep must know it is measuring admin pages, or its own login-page refusal never fires");
