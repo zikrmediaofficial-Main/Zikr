@@ -4,12 +4,15 @@ name: ZIKR Quality Gate
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  # Every branch, not only main. On 12 December the pull_request event stopped
-  # firing altogether: two pushes to settings-hub at 00:24 and 00:25 UTC produced
-  # no run, while a hand dispatch on the same commit did. A branch whose gate
-  # never ran must not be able to report a green, and the cost of the duplicate
-  # run when both events do fire is minutes against a regression on main.
+  # main only. This used to fire on every branch, so that a branch whose pull_request event
+  # never fired still got a run - but the gate job below is guarded to main and to pull requests,
+  # so a feature-branch push produced a run that read green while the gate inside it was skipped.
+  # A green that means "did not run" is worse than no run at all. The lane that actually does
+  # work on a branch push - workflow validation, lint and types - now lives in
+  # .github/workflows/branch-push-lint.yml, with the same job name, and this trigger keeps only
+  # the run the release reads: the one on main.
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -444,87 +447,3 @@ jobs:
             exit 1
           fi
           echo "--- both directions held on the real tree ---"
-
-  # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
-  # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
-  # all. It runs lint and types only.
-  #
-  # It used to publish under the canonical name, ZIKR / Quality Gate, and that made the checks
-  # list unreadable: on 2026-12-13 pull request #441 showed a green ZIKR / Quality Gate beside a
-  # red one on the same commit, which read as a contradiction and was not one. The green was this
-  # lane, which never runs the tests; the red was the pull-request gate, which found a test
-  # pinned to a line of source that had legitimately changed shape. Telling them apart took
-  # opening two run pages. A check whose name does not say what it checked is a check nobody can
-  # read, so this one now says what it does and the canonical name stays with the gate that runs
-  # the suite.
-  #
-  # Is the workaround still needed? Measured on 2026-12-13: the last twelve pull request heads
-  # all had a pull_request run of this workflow, so the event fires. What this lane still covers
-  # is the window before a pull request exists, when a pushed branch gets lint and types and the
-  # pull-request gate has nothing to run against. That is worth twenty minutes of runner time on
-  # a branch nobody has opened yet; it is not worth a second name that looks like the first.
-  verify-push:
-    name: "ZIKR / Lint and types (branch push)"
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Validate all GitHub Actions workflows
-        shell: bash
-        run: bash scripts/verify-workflow-syntax.sh
-        timeout-minutes: 3
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-          run_install: false
-
-      - name: Setup Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          pnpm config set fetch-retries 5
-          pnpm config set fetch-timeout 120000
-          pnpm config set fetch-retry-mintimeout 20000
-          pnpm config set fetch-retry-maxtimeout 120000
-          pnpm config set network-concurrency 8
-          pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
-        timeout-minutes: 15
-
-      # db-inventory.generated.json is derived and gitignored, and the type step imports it.
-      - name: Generate db inventory
-        shell: bash
-        run: node scripts/generate-db-inventory.mjs
-        timeout-minutes: 2
-
-      - name: Lint
-        shell: bash
-        run: pnpm lint
-        timeout-minutes: 10
-
-      - name: Type-check
-        shell: bash
-        run: pnpm check
-        timeout-minutes: 10
-
-      - name: Report push-lane scope
-        if: success()
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "QUALITY_GATE=PASSED_PUSH (lint and types on a branch push; the full suite runs on the pull request and on main)"
