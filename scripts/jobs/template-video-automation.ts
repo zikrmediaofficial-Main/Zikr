@@ -70,6 +70,7 @@ import {
 } from "../../src/features/videos/data/promotional-video-campaign";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
+import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
 import { SHOW_TOPIC_BACKGROUNDS, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
 import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
 import {
@@ -2866,6 +2867,47 @@ export async function seedAutomatedVideoRequests(
     `[video-worker] Seeding decision: cairoDay=${day} target=${dailyTarget} alreadyToday=${dailyQuota.reservedCount} ` +
       `allowed=${allowed} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
   );
+  // A run that creates nothing must not read as healthy. When a slot is still ahead today and no row
+  // is prepared for it, that is the fact that let 18:00 and 20:00 go by on 2026-12-17 with every run
+  // green: the run said created=0 and nothing else, and the slot was simply empty. Name the slots, and
+  // record the skip against each one so the control centre's card carries the reason instead of
+  // reading ناقص with no explanation.
+  if (created === 0) {
+    try {
+      const [preparedRows, scheduleSlots] = await Promise.all([
+        supabaseServerAdminRequest<Array<{ scheduled_at: string | null }>>(
+          "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial,processing,published)" +
+            `&scheduled_at=gte.${encodeURIComponent(quotaWindow.startIso)}&scheduled_at=lt.${encodeURIComponent(quotaWindow.nextStartIso)}` +
+            "&select=scheduled_at&limit=200",
+        ),
+        loadVideoPublishSlots().catch(() => []),
+      ]);
+      const emptySlots = unpreparedSlotsAheadToday({ now, slots: scheduleSlots, rows: preparedRows ?? [] });
+      if (emptySlots.length) {
+        console.warn(
+          `[video-worker] created=0 while ${emptySlots.length} slot(s) are still ahead today and unprepared: ` +
+            emptySlots.map((slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`).join(", ") +
+            ". Each of them is recorded against its slot for the control centre.",
+        );
+        for (const slot of emptySlots) {
+          const stamp = await publishSlotStampFor(slot.hour * 60 + slot.minute);
+          await recordBranchSkip({
+            branch: "schedule",
+            automationKey: `unprepared-slot:${cairoDateKeyFor(now)}:${slot.hour}:${slot.minute}`,
+            reasonAr:
+              "انتهت جولة التوليد دون إنشاء أي فيلم، وهذه الفتحة ما زالت أمامنا اليوم ولم يُجهَّز لها صف. السبب مسجَّل هنا بدل أن تمرّ الفتحة فارغة دون أن يعرفها أحد.",
+            refusedIds: [],
+            publishSlotId: stamp.publish_slot_id ?? null,
+          });
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "[video-worker] Could not report the slots this run left unprepared:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
   return created;
 }
 export function contentText(request: GeneratedRequest) {
