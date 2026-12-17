@@ -20,7 +20,7 @@
  * change, this file changes with them, and that is the point: the pair is a decision, recorded.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Which role a call runs as decides the limit. PostgREST sets the role from the key:
@@ -107,14 +107,23 @@ const offenderKeys = new Set(offenders.map((finding) => finding.key));
 const added = offenders.filter((finding) => !known.has(finding.key));
 const fixed = baseline.filter((key) => !offenderKeys.has(key));
 
-if (fixed.length > 0) {
-  console.log(`  ${fixed.length} recorded offender(s) no longer offend — remove them from ${BASELINE_PATH}:`);
-  for (const line of fixed.slice(0, 10)) console.log(`    ${line}`);
-}
+// The ratchet fails closed in both directions. A new offender is red, and a recorded offender
+// that has stopped offending is red too, because a baseline entry nobody removes becomes a
+// permanent exemption. The entry leaves in the change that fixed it, alongside that fix - never
+// on its own, deleted to turn this green.
+const summary = `app-timeouts ratchet: ${offenders.length} recorded of ${checked} timeout(s) scanned, ${fixed.length} fixed since the baseline`;
+console.log(summary);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+
 assert.deepEqual(
   added,
   [],
   `a new app timeout above the layer that enforces one is decoration:\n${added.map((finding) => finding.message).join("\n")}`,
+);
+assert.equal(
+  fixed.length,
+  0,
+  `${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:\n${fixed.join("\n")}`,
 );
 
 console.log(
