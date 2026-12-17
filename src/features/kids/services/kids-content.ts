@@ -99,11 +99,12 @@ type KidsReadCache = { cacheable?: boolean };
  * A route with generateStaticParams renders inside a static context, and a no-store read
  * there is a bailout error rather than a read - that is what turned every Arabic kids
  * content slug into a 500 from 2026-12-15 23:00Z. The 404 guard in the layout still needs
- * the row, so the layout asks for a cacheable read: sixty seconds of staleness on a page
- * whose client already withdraws itself after paint when the row says it is unpublished.
+ * the row, so the layout asks for a cacheable read. It carries no time-based revalidate:
+ * on this deployment that would make the route ISR and put every view on a Worker
+ * invocation, so the deploy and the cache tags carry the change instead.
  */
 function cacheInit(cache?: KidsReadCache) {
-  return cache?.cacheable ? { cache: "force-cache" as const, next: { revalidate: 60 } } : {};
+  return cache?.cacheable ? { cache: "force-cache" as const } : {};
 }
 
 async function getDatabaseKidsContentBySlug(slug: string, cache?: KidsReadCache): Promise<{
