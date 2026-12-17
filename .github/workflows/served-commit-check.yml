@@ -1,0 +1,34 @@
+name: ZIKR Served Commit Check
+
+# The surface that was missing on 2026-12-17: nothing compared what production serves against
+# what main holds, so "merged" was read as "shipped" for hours while ten commits sat unshipped.
+# This states the difference on a schedule and fails when it is real, including when the answer
+# cannot be read at all - a quota page or a 5xx is not a match.
+on:
+  schedule:
+    - cron: "27,57 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: served-commit-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Production serves main's tip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Compare the served commit with main
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
+        run: node scripts/check-served-commit.mjs
