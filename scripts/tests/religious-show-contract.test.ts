@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { HADY_SHOW, SEASON_ONE } from "../../src/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
-import { estimateEpisodeSeconds, validateHadyEpisode, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
-import { HADY_EPISODES, HADY_REVIEW } from "../../src/features/videos/data/hady-episodes";
+import { estimateEpisodeSeconds, hadyScriptSha256, validateHadyEpisode, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
+import { HADY_EPISODE_REVIEWS, HADY_EPISODES } from "../../src/features/videos/data/hady-episodes";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 import { getVideoVoiceProfile } from "../../src/features/videos/services/voice-profiles";
 
@@ -86,7 +86,7 @@ function fixture(): HadyEpisode {
     review: { status: "draft" },
   };
 }
-const clone = (episode: HadyEpisode, edit: (draft: { segments: { id: string; text: string; quotes?: unknown; sourceRefs?: unknown }[]; background: string; review: { status: string; reviewer?: string; reviewedAt?: string } }) => void) => {
+const clone = (episode: HadyEpisode, edit: (draft: { segments: { id: string; text: string; quotes?: unknown; sourceRefs?: unknown }[]; background: string; review: { status: string; reviewer?: string; reviewedAt?: string; shown?: { scriptSha256: string; artifact: string; sourceId: string } } }) => void) => {
   const draft = JSON.parse(JSON.stringify(episode));
   edit(draft);
   return draft as HadyEpisode;
@@ -102,17 +102,48 @@ assert.equal(good.ok, true, good.errors.join(" | "));
 assert.ok(good.estimatedSeconds >= HADY_SHOW.episode.minSeconds && good.estimatedSeconds <= HADY_SHOW.episode.maxSeconds, `estimate ${good.estimatedSeconds}s`);
 assert.equal(estimateEpisodeSeconds(fixture()), good.estimatedSeconds);
 assert.equal(validateHadyEpisodeForProduction(fixture(), templates).ok, false, "draft structural QA must not release Hady for rendering");
+const approvedShown = (segments: readonly { text: string }[], sourceId: string) => ({
+  scriptSha256: hadyScriptSha256(segments as Parameters<typeof hadyScriptSha256>[0]),
+  artifact: "religious-show-contract test",
+  sourceId,
+});
 const humanReviewedHady = clone(fixture(), (draft) => {
-  draft.review = { status: "approved", reviewer: "editor-1", reviewedAt: "2026-11-24T12:00:00.000Z" };
+  draft.review = {
+    status: "approved",
+    reviewer: "editor-1",
+    reviewedAt: "2026-11-24T12:00:00.000Z",
+    shown: approvedShown(draft.segments, "21:83-84"),
+  };
 });
 assert.equal(validateHadyEpisodeForProduction(humanReviewedHady, templates).ok, true,
   validateHadyEpisodeForProduction(humanReviewedHady, templates).errors.join(" | "));
 assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
-  draft.review = { status: "approved", reviewer: "system:zikr-video-factory", reviewedAt: "2026-11-24T12:00:00.000Z" };
+  draft.review = {
+    status: "approved", reviewer: "system:zikr-video-factory", reviewedAt: "2026-11-24T12:00:00.000Z",
+    shown: approvedShown(draft.segments, "21:83-84"),
+  };
 }), templates).ok, false, "automated QA cannot impersonate the Hady human reviewer");
 assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
   draft.segments[2]!.sourceRefs = [{ kind: "quran", reference: "different:reference", verified: true }];
 }), templates).ok, false, "a different verified source cannot authorize the episode quote");
+
+// An approval names the text it approved. Without that, one recorded approval silently covers
+// whatever the episode says later, which is how a reviewer ends up attesting to scripts they never saw.
+assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
+  draft.review = { status: "approved", reviewer: "editor-1", reviewedAt: "2026-11-24T12:00:00.000Z" };
+}), templates).ok, false, "an approval with no record of what was shown is not an approval");
+assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
+  draft.review.shown = { ...draft.review.shown!, scriptSha256: "0".repeat(64) };
+}), templates).ok, false, "an approval whose digest does not match the script covers nothing");
+assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
+  draft.segments[4]!.text = draft.segments[4]!.text.replace("و", "و ");
+}), templates).ok, false, "editing the script after approval voids the approval rather than inheriting it");
+assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
+  draft.review.shown = { ...draft.review.shown!, sourceId: "2:255" };
+}), templates).ok, false, "an approval must name the source it covers, and it must be this episode's source");
+assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
+  draft.review.shown = { ...draft.review.shown!, artifact: "  " };
+}), templates).ok, false, "an approval must name what the reviewer was shown");
 
 fails(clone(fixture(), (d) => d.segments.reverse()), /exactly hook/);
 fails(clone(fixture(), (d) => { d.background = "not-a-background"; }), /Unknown background/);
@@ -140,13 +171,24 @@ for (const item of HADY_EPISODES) {
     segments: (["hook", "advice", "story", "reflection", "closing"] as const).map((id, index) => ({
       id, text: item[id], ...(index === 2 ? { sourceRefs: [{ kind: item.sourceKind, reference: item.sourceId, verified: true }] } : {}),
     })),
-    review: { status: "approved", reviewer: "contract-test-reviewer", reviewedAt: "2026-11-26T12:00:00.000Z" },
+    review: {
+      status: "approved",
+      reviewer: "contract-test-reviewer",
+      reviewedAt: "2026-11-26T12:00:00.000Z",
+      shown: {
+        scriptSha256: hadyScriptSha256((["hook", "advice", "story", "reflection", "closing"] as const).map((id) => ({ id, text: item[id] }))),
+        artifact: "religious-show-contract test",
+        sourceId: item.sourceId,
+      },
+    },
   } as unknown as HadyEpisode;
   const result = validateHadyEpisodeForProduction(scripted, templates);
   assert.equal(result.ok, true, `week ${item.week}: ${result.errors.join(" | ")}`);
 }
 // Seeding is gated on a recorded human review, and advances only on Thursdays after a completed episode.
-assert.ok(HADY_REVIEW === null || (HADY_REVIEW.reviewer.trim() && !HADY_REVIEW.reviewer.startsWith("system:")));
+// One approval covers one week, and nothing is approved by default.
+assert.equal(HADY_EPISODE_REVIEWS.length, 0, "no episode is approved until a human records one");
+assert.ok(HADY_EPISODE_REVIEWS.every((entry) => entry.reviewer.trim() && !entry.reviewer.startsWith("system:")));
 const thursday = new Date("2026-12-03T09:00:00.000Z");
 assert.equal(resolveNextScheduledHadyEpisode(new Date("2026-12-02T09:00:00.000Z"), null), null);
 assert.equal(resolveNextScheduledHadyEpisode(thursday, null)?.week, 1);

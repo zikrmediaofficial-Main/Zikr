@@ -72,7 +72,7 @@ import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "..
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
 import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
 import { SHOW_TOPIC_BACKGROUNDS, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
-import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
+import { hadyEpisodeSourceId, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
@@ -150,7 +150,8 @@ import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVid
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
-import { HADY_REVIEW } from "../../src/features/videos/data/hady-episodes";
+import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
+import { resolveHadyEpisodeReview } from "../../src/features/videos/services/hady-episode-review";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -1968,13 +1969,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-/**
- * Weekly "دقيقتين مع هادي" episode. It seeds only on Thursdays (UTC), only after the previous episode
- * completed, and only when a human reviewer has been recorded in HADY_REVIEW. Without that record
- * nothing is created, so an unreviewed religious script can never reach the renderer.
- */
 async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
-  if (!HADY_REVIEW || !HADY_REVIEW.reviewer.trim() || !Number.isFinite(Date.parse(HADY_REVIEW.reviewedAt))) return 0;
   if (now.getUTCDay() !== 4) return 0;
   const week = isoWeekKey(now);
   if (!week) return 0;
@@ -2001,17 +1996,23 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   }
   const background = backgroundForTheme(episode.theme);
   const ids = ["hook", "advice", "story", "reflection", "closing"] as const;
-  const review = { status: "approved" as const, reviewer: HADY_REVIEW.reviewer, reviewedAt: HADY_REVIEW.reviewedAt };
+  const segments = ids.map((id, index) => ({
+    id,
+    text: episode[id],
+    ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
+  }));
+  const approval = resolveHadyEpisodeReview(HADY_EPISODE_REVIEWS, episode.week, segments, hadyEpisodeSourceId(segments));
+  if (!approval.approved) {
+    console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
+    return 0;
+  }
+  const review = approval.review;
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,
     theme: episode.theme,
     background,
-    segments: ids.map((id, index) => ({
-      id,
-      text: episode[id],
-      ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
-    })),
+    segments,
     review,
   } as HadyEpisode;
   const known = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));

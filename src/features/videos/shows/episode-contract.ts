@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import { evaluateArabicNarrationText } from "../services/narration-quality";
 import { countEgyptianMarkers, hasFormalOnlyParticles } from "./egyptian-register";
@@ -30,7 +32,13 @@ export type HadyEpisode = {
   theme: string;
   background: string;
   segments: readonly EpisodeSegment[];
-  review: { status: "draft" | "approved"; reviewer?: string; reviewedAt?: string };
+  review: {
+    status: "draft" | "approved";
+    reviewer?: string;
+    reviewedAt?: string;
+    /** What the reviewer was shown. An approval without this is an approval of nothing in particular. */
+    shown?: { scriptSha256: string; artifact: string; sourceId: string };
+  };
 };
 
 export type EpisodeValidation = { ok: boolean; errors: string[]; warnings: string[]; estimatedSeconds: number; wordCount: number };
@@ -121,6 +129,23 @@ export function validateHadyEpisode(episode: HadyEpisode, knownBackgrounds: Read
   return { ok: errors.length === 0, errors, warnings, estimatedSeconds, wordCount };
 }
 
+/**
+ * The digest an approval is recorded against: the episode's script text exactly as it will be read,
+ * segments joined in render order. Editing the script changes the digest, and the recorded approval
+ * then no longer covers what would be rendered.
+ */
+export function hadyScriptSha256(segments: readonly EpisodeSegment[]): string {
+  return createHash("sha256").update(segments.map((segment) => segment.text).join("\n\n"), "utf8").digest("hex");
+}
+
+/** The source the episode recites, taken from the segment that carries it. */
+export function hadyEpisodeSourceId(segments: readonly EpisodeSegment[]): string {
+  for (const segment of segments) {
+    for (const source of segment.sourceRefs ?? []) return source.reference;
+  }
+  return "";
+}
+
 /** Structural QA is automatic, but a religious episode is not production-ready without a recorded human source review. */
 export function validateHadyEpisodeForProduction(
   episode: HadyEpisode,
@@ -134,6 +159,22 @@ export function validateHadyEpisodeForProduction(
   }
   if (!episode.review.reviewedAt || !Number.isFinite(Date.parse(episode.review.reviewedAt))) {
     errors.push("A valid human review timestamp is required before rendering.");
+  }
+  // An approval names the text it approved. Without the digest, an approval recorded for one script
+  // silently covers whatever that episode says later, which is how one reviewer ends up attesting to
+  // eight scripts they never saw.
+  const shown = episode.review.shown;
+  if (!shown || typeof shown.scriptSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(shown.scriptSha256)) {
+    errors.push("Production approval must record a digest of the script the reviewer was shown.");
+  } else if (shown.scriptSha256.toLowerCase() !== hadyScriptSha256(episode.segments)) {
+    errors.push("The script has changed since it was approved; the recorded approval does not cover this text.");
+  }
+  if (!shown || !shown.artifact?.trim()) {
+    errors.push("Production approval must name what the reviewer was shown.");
+  }
+  const sourceId = hadyEpisodeSourceId(episode.segments);
+  if (!shown || !shown.sourceId?.trim() || shown.sourceId !== sourceId) {
+    errors.push("Production approval must record the source reference it covers, and it must be this episode's source.");
   }
   for (const segment of episode.segments) {
     for (const quote of segment.quotes ?? []) {

@@ -17,7 +17,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { videoAreaAccess } from "@/features/admin/video-control/video-area-access";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
-import { HADY_EPISODES, HADY_REVIEW } from "@/features/videos/data/hady-episodes";
+import { HADY_EPISODE_REVIEWS, HADY_EPISODES } from "@/features/videos/data/hady-episodes";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
 import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
@@ -249,9 +249,9 @@ export default async function VideoLibraryPage() {
                         الحلقة التالية: الأسبوع {nextEpisode.week} — {nextEpisode.titleAr} ({remaining} متبقية)
                       </p>
                       <p className="text-[11px] leading-6 text-amber-200/70">
-                        {HADY_REVIEW
-                          ? "مراجعة مسجّلة باسم " + HADY_REVIEW.reviewer + " — العامل يجدول الحلقة الخميس تلقائيًا، فلا حاجة لزر توليد."
-                          : "مكتوبة في القائمة وغير مراجعة: HADY_REVIEW غير مسجّل، فلا توليد من هنا — لا يُرسل نص ديني إلى المُصيّر قبل مراجعة بشرية باسم صاحبها."}
+                        {HADY_EPISODE_REVIEWS.length > 0
+                          ? "مراجعات مسجّلة: " + HADY_EPISODE_REVIEWS.map((entry) => "الأسبوع " + entry.week + " باسم " + entry.reviewer).join("، ") + " — العامل يجدول الحلقة الخميس تلقائيًا بعد موافقتها، فلا حاجة لزر توليد."
+                          : "مكتوبة في القائمة وغير مراجعة: لا يوجد سجل مراجعة لأي أسبوع، فلا توليد من هنا — لا يُرسل نص ديني إلى المُصيّر قبل مراجعة بشرية باسم صاحبها، حلقة بحلقة."}
                       </p>
                       <a href="/admin/video/studio?panel=hady" className="text-[11px] text-brand-gold hover:underline">
                         فتح لوحة هادي — مسار المراجعة اليدوي
