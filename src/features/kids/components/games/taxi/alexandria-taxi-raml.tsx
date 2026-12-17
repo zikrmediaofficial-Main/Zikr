@@ -28,6 +28,8 @@ type Hud = {
   destination: string;
   /** Radians to turn, positive is right: the arrow's angle on screen. */
   bearing: number;
+  cruise: number | null;
+  speed: number;
   distance: number;
   delivered: number;
   district: string;
@@ -35,6 +37,8 @@ type Hud = {
 
 const EMPTY: Hud = {
   bearing: 0,
+  cruise: null,
+  speed: 0,
   money: 0,
   target: 8,
   fuel: 100,
@@ -142,6 +146,10 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
         // real scene and read its numbers rather than trusting a frame.
         if (process.env.NODE_ENV !== "production") {
           (window as unknown as { __ramlScene?: RamlScene }).__ramlScene = scene;
+          // The atlas itself, so the drawing can be looked at without a
+          // building in front of it.
+          (window as unknown as { __ramlAtlas?: () => string }).__ramlAtlas = () =>
+            (sceneModule.facadeAtlas().image as HTMLCanvasElement).toDataURL("image/png");
         }
         scene.start();
       } catch (cause) {
@@ -309,17 +317,36 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
                   <span className="text-[10px] leading-none">{isEnglish ? "right" : "يمين"}</span>
                 </button>
               </div>
-              <button
-                type="button"
-                aria-label={isEnglish ? "Accelerate" : "تسريع"}
-                className="grid h-[76px] w-[76px] place-items-center rounded-full border text-[13px] font-bold"
-                style={{ backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }}
-                onPointerDown={() => setInput({ throttle: 1 })}
-                onPointerUp={() => setInput({ throttle: 0 })}
-                onPointerLeave={() => setInput({ throttle: 0 })}
-              >
-                {isEnglish ? "GO" : "امشي"}
-              </button>
+              <div className="flex items-end gap-2">
+                <button
+                  type="button"
+                  aria-label={isEnglish ? "Brake" : "فرامل"}
+                  className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border text-[11px] font-bold"
+                  style={{ backgroundColor: "#7a1f1f", borderColor: "#fdf3d7", color: "#ffe9e2" }}
+                  onPointerDown={() => setInput({ brake: 1 })}
+                  onPointerUp={() => setInput({ brake: 0 })}
+                  onPointerLeave={() => setInput({ brake: 0 })}
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 4 L18 4 L18 20 L6 20 Z" fill="none" stroke="#ffe9e2" strokeWidth="2.5" strokeLinejoin="round" />
+                  </svg>
+                  {isEnglish ? "brake" : "فرامل"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={isEnglish ? "Accelerate" : "تسريع"}
+                  className="grid h-[76px] w-[76px] place-items-center gap-0.5 rounded-full border text-[12px] font-bold"
+                  style={{ backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }}
+                  onPointerDown={() => setInput({ throttle: 1 })}
+                  onPointerUp={() => setInput({ throttle: 0 })}
+                  onPointerLeave={() => setInput({ throttle: 0 })}
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 20 L6 4 L18 20 L18 4" fill="none" stroke="#1b1c1e" strokeWidth="2.5" strokeLinejoin="round" />
+                  </svg>
+                  {isEnglish ? "gas" : "بنزين"}
+                </button>
+              </div>
             </div>
 
             {hud.damage > 0 && (
@@ -365,6 +392,22 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
                 </div>
               </div>
             )}
+
+            <button
+              type="button"
+              aria-pressed={hud.cruise !== null}
+              className="absolute bottom-[104px] right-3 rounded-xl border px-3 py-1.5 text-[11px] font-bold"
+              style={
+                hud.cruise !== null
+                  ? { backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }
+                  : { backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }
+              }
+              onClick={() => sceneRef.current?.setCruise(hud.cruise === null ? Math.max(6, Math.round(hud.speed)) : null)}
+            >
+              {hud.cruise !== null
+                ? `${isEnglish ? "cruise" : "مثبت"} ${num(hud.cruise)}`
+                : isEnglish ? "cruise" : "مثبت سرعة"}
+            </button>
 
             {toast && (
               <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto w-fit rounded-full bg-brand-emerald/90 px-4 py-2 text-sm text-white">

@@ -797,7 +797,13 @@ function signBoard(shop: Shop, board: string, ink: string) {
 }
 
 /** The palette each of the four Raml frontages uses, read off its own board. */
-const SHOP_INK: Record<string, { board: string; ink: string; awning: string }> = {
+/**
+ * Board ink: the board colour, the lettering colour, and the awning colour when
+ * the shop has one. Trade boards have no awning, the four photographed shops do.
+ */
+export type BoardInk = { board: string; ink: string; awning?: string };
+
+const SHOP_INK: Record<string, BoardInk> = {
   "جاد فرع محطة الرمل": { board: "#b81f28", ink: "#f7e9c4", awning: "#b81f28" },
   "ماكدونالدز محطة الرمل": { board: "#b01f24", ink: "#f6c33c", awning: "#b01f24" },
   "كبدة الفلاح محطة الرمل": { board: "#f2efe6", ink: "#a51f24", awning: "#a51f24" },
@@ -818,7 +824,7 @@ const TRADE_SHOP: Shop = {
   evidence: "",
 };
 
-const TRADE_INK = [
+const TRADE_INK: BoardInk[] = [
   { board: "#f2c14e", ink: "#2a2118" },
   { board: "#2f6f52", ink: "#f2efe2" },
   { board: "#2f5f8c", ink: "#f2efe2" },
@@ -1563,3 +1569,183 @@ export function buildRooftops(
   return group;
 }
 
+
+/* --------------------------------------------------------------- people --- */
+
+/**
+ * A person, at about 450 triangles.
+ *
+ * The first walker was 248 triangles of boxes with a sphere for a head: legs,
+ * a rectangular torso and arms at the sides. At ten metres that is not a person,
+ * it is a marker. This one keeps the same cheap vocabulary - prisms and boxes,
+ * no skeleton, no texture - but gives it the things the eye actually uses to
+ * recognise a human at that distance: a torso that narrows at the waist and
+ * widens at the shoulders, a neck, a head with a jaw and hair rather than a
+ * ball, arms bent slightly forward, and feet.
+ */
+export function realWalkerGeometry(look: number) {
+  const shirts = [0x2f6f8f, 0xd8d2c4, 0x8f5f4a, 0x4a6f52, 0xb8b0a0, 0x6a5a7a];
+  const trousers = [0x2b3038, 0x3d4350, 0x6b6255, 0x23272e];
+  const skins = [0xd8b08a, 0xb98a63, 0xe0bd9a, 0x8f6544];
+  const shirt = shirts[look % shirts.length];
+  const trouser = trousers[look % trousers.length];
+  const skin = skins[look % skins.length];
+
+  // A torso that is narrower at the waist than at the shoulders, as a 6-sided
+  // prism: cheap, and it gives a silhouette that is not a rectangle.
+  const torso = new THREE.CylinderGeometry(0.23, 0.17, 0.62, 6, 1);
+  const hip = new THREE.CylinderGeometry(0.17, 0.19, 0.2, 6, 1);
+  const head = new THREE.SphereGeometry(0.115, 8, 6);
+  const hair = new THREE.SphereGeometry(0.118, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const hand = new THREE.SphereGeometry(0.05, 6, 4);
+  const foot = new THREE.BoxGeometry(0.11, 0.07, 0.26);
+  const leg = new THREE.BoxGeometry(0.14, 0.72, 0.16);
+  const arm = new THREE.BoxGeometry(0.1, 0.46, 0.12);
+  const shoulder = new THREE.BoxGeometry(0.44, 0.1, 0.22);
+
+  const at = (x: number, y: number, z: number, rotation?: [number, number, number]) => {
+    const matrix = new THREE.Matrix4();
+    matrix.makeTranslation(x, y, z);
+    if (rotation) matrix.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotation)));
+    return matrix;
+  };
+
+  const swing = look % 2 === 0 ? 1 : -1;
+  return mergeParts([
+    // legs and feet, one slightly ahead of the other so the pose is a step
+    { geometry: leg, color: trouser, matrix: at(-0.1, 0.36, 0.04 * swing) },
+    { geometry: leg, color: trouser, matrix: at(0.1, 0.36, -0.04 * swing) },
+    { geometry: foot, color: 0x1e2124, matrix: at(-0.1, 0.035, 0.09 * swing) },
+    { geometry: foot, color: 0x1e2124, matrix: at(0.1, 0.035, -0.09 * swing) },
+    // hips, torso, shoulders
+    { geometry: hip, color: trouser, matrix: at(0, 0.78, 0) },
+    { geometry: torso, color: shirt, matrix: at(0, 1.14, 0) },
+    { geometry: shoulder, color: shirt, matrix: at(0, 1.44, 0) },
+    // arms, elbows slightly forward
+    { geometry: arm, color: shirt, matrix: at(-0.25, 1.2, 0.02, [0.18, 0, 0]) },
+    { geometry: arm, color: shirt, matrix: at(0.25, 1.2, 0.02, [0.18, 0, 0]) },
+    { geometry: hand, color: skin, matrix: at(-0.25, 0.96, 0.06) },
+    { geometry: hand, color: skin, matrix: at(0.25, 0.96, 0.06) },
+    // neck, head, hair
+    { geometry: new THREE.CylinderGeometry(0.055, 0.06, 0.08, 6), color: skin, matrix: at(0, 1.52, 0) },
+    { geometry: head, color: skin, matrix: at(0, 1.62, 0.01) },
+    { geometry: hair, color: 0x1d1a17, matrix: at(0, 1.64, 0) },
+  ]);
+}
+
+/**
+ * The sea edge.
+ *
+ * Alexandria is read by its water before anything else: a Corniche that is only
+ * a wide road is an arterial anywhere. The edge comes from the map's own
+ * coastline ways, so the wall bends where the real wall bends.
+ *
+ * OSM draws a coastline with land on the left and water on the right, so the
+ * seaward normal is the right-hand normal of the way's direction.
+ */
+export type CoastLine = Array<[number, number]>;
+
+const SEA_LEVEL = -0.01;
+const COPING_HEIGHT = 0.42;
+const COPING_WIDTH = 0.55;
+
+export function seaAndQuay(coast: CoastLine[], beaches: CoastLine[] = []) {
+  const group = new THREE.Group();
+  group.name = "sea";
+
+  const seaMaterial = new THREE.MeshStandardMaterial({
+    color: 0x2b5f70,
+    roughness: 0.18,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  const stoneMaterial = new THREE.MeshStandardMaterial({
+    color: 0xbcb3a1,
+    roughness: 0.92,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const sandMaterial = new THREE.MeshStandardMaterial({
+    color: 0xd6c5a2,
+    roughness: 1.0,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+
+  const sea: number[] = [];
+  const stone: number[] = [];
+  const sand: number[] = [];
+  const FAR = 2400;
+
+  const push = (into: number[], a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    into.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
+
+  for (const line of coast) {
+    if (line.length < 2) continue;
+    const points = line.map(([x, z]) => new THREE.Vector2(x, z));
+    // One seaward point per coastline point, from the average of the two
+    // adjacent segment normals so a bend does not tear the water.
+    const seaward: THREE.Vector2[] = points.map((point, index) => {
+      const before = points[Math.max(0, index - 1)];
+      const after = points[Math.min(points.length - 1, index + 1)];
+      const direction = after.clone().sub(before);
+      if (direction.lengthSq() < 1e-6) direction.set(0, 1);
+      direction.normalize();
+      // right-hand normal of (dx, dz) with +z north is (dz, -dx)
+      return new THREE.Vector2(point.x + direction.y * FAR, point.y - direction.x * FAR);
+    });
+
+    for (let index = 1; index < points.length; index += 1) {
+      const p0 = points[index - 1];
+      const p1 = points[index];
+      const q0 = seaward[index - 1];
+      const q1 = seaward[index];
+      const at = (point: THREE.Vector2, y: number) => new THREE.Vector3(point.x, y, point.y);
+      // Water: the strip from the coast out to the horizon.
+      push(sea, at(p0, SEA_LEVEL), at(p1, SEA_LEVEL), at(q1, SEA_LEVEL));
+      push(sea, at(p0, SEA_LEVEL), at(q1, SEA_LEVEL), at(q0, SEA_LEVEL));
+      // The wall's sea face and its coping, so the edge reads as built stone.
+      push(stone, at(p0, SEA_LEVEL), at(p1, SEA_LEVEL), at(p1, COPING_HEIGHT));
+      push(stone, at(p0, SEA_LEVEL), at(p1, COPING_HEIGHT), at(p0, COPING_HEIGHT));
+      const n0 = new THREE.Vector2(p0.x, p0.y).addScaledVector(
+        new THREE.Vector2(p1.y - p0.y, p0.x - p1.x).normalize(),
+        -COPING_WIDTH,
+      );
+      const n1 = new THREE.Vector2(p1.x, p1.y).addScaledVector(
+        new THREE.Vector2(p1.y - p0.y, p0.x - p1.x).normalize(),
+        -COPING_WIDTH,
+      );
+      push(stone, at(p0, COPING_HEIGHT), at(p1, COPING_HEIGHT), at(n1, COPING_HEIGHT));
+      push(stone, at(p0, COPING_HEIGHT), at(n1, COPING_HEIGHT), at(n0, COPING_HEIGHT));
+    }
+  }
+
+  // Beaches sit on the water side of the wall where the map has them.
+  for (const line of beaches) {
+    if (line.length < 3) continue;
+    const ring = line.map(([x, z]) => new THREE.Vector3(x, SEA_LEVEL + 0.02, z));
+    for (let index = 1; index < ring.length - 1; index += 1) {
+      push(sand, ring[0], ring[index], ring[index + 1]);
+    }
+  }
+
+  const mesh = (vertices: number[], material: THREE.Material, name: string) => {
+    if (!vertices.length) return null;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.computeVertexNormals();
+    const built = new THREE.Mesh(geometry, material);
+    built.name = name;
+    built.receiveShadow = true;
+    return built;
+  };
+
+  const water = mesh(sea, seaMaterial, "sea-water");
+  if (water) group.add(water);
+  const quay = mesh(stone, stoneMaterial, "sea-quay");
+  if (quay) group.add(quay);
+  const beach = mesh(sand, sandMaterial, "sea-beach");
+  if (beach) group.add(beach);
+  return group;
+}

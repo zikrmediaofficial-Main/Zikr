@@ -18,10 +18,14 @@ import {
   realPavements,
   realRoads,
   realTrafficCarGeometries,
+  realWalkerGeometry,
+  seaAndQuay,
   skyDomeReal,
+  type CoastLine,
   type Shop,
 } from "./raml-real";
 import shopData from "./shops.json";
+import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
 import buildingData from "./buildings.json";
 import {
   dayTarget,
@@ -1109,6 +1113,11 @@ export class RamlScene {
   private hits = 0;
   private blocked = false;
   private cruise: number | null = null;
+  private placesCache: Place[] | null = null;
+  /** The built-in placeholder fare; off when another lane owns the fares. */
+  private autoFares = true;
+  private passengerMarker: THREE.Object3D | null = null;
+  private destinationMarker: THREE.Object3D | null = null;
 
   constructor(options: {
     canvas: HTMLCanvasElement;
@@ -1192,6 +1201,10 @@ export class RamlScene {
       // that a car's shadow on it had nothing to darken.
       color: 0xd6d6d6,
     });
+    const coast = (options.chunk as { coast?: CoastLine[]; beaches?: CoastLine[] });
+    if (coast.coast?.length) {
+      this.scene.add(seaAndQuay(coast.coast, coast.beaches ?? []));
+    }
     this.scene.add(realRoads(options.chunk.roads, roadMaterial));
     const pavement = pavementSurface();
     const pavementMaterial = new THREE.MeshStandardMaterial({
@@ -1657,7 +1670,7 @@ export class RamlScene {
       const members = this.walkerActors.filter((actor) => actor.look === look);
       if (!members.length) continue;
       const mesh = new THREE.InstancedMesh(
-        walkerGeometry(look),
+        realWalkerGeometry(look),
         new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 }),
         members.length,
       );
@@ -1731,8 +1744,13 @@ export class RamlScene {
     return delta;
   }
 
-  /** Put the car somewhere on purpose. Used by the collision tests. */
-  place(next: Partial<DriveState>) {
+  /**
+   * Put the car somewhere on purpose. Used by the collision tests.
+   *
+   * Named placeCar, not place: place(id) below is the gameplay lookup, and two
+   * methods with one name made the whole file fail to type-check.
+   */
+  placeCar(next: Partial<DriveState>) {
     this.state = { ...this.state, speed: 0, ...next };
     this.applyCamera();
   }
@@ -1815,6 +1833,192 @@ export class RamlScene {
     return { total: rows.reduce((sum, row) => sum + row.triangles, 0), top: rows.slice(0, 12) };
   }
 
+  /* ------------------------------------------------------- gameplay api -- */
+  /* The surface another lane builds missions against. Nothing here reads the */
+  /* scene's geometry: a place is a name and a position, a route is points on */
+  /* real carriageways, and a marker is drawn when the scene is told to.      */
+
+  /** Every place a fare can start or end at. Built once, then cached. */
+  places(): Place[] {
+    if (!this.placesCache) {
+      this.placesCache = buildPlaces(this.chunk, (shopData as { shops: Array<{ name_ar: string; district: string; address: string | null }> }).shops);
+    }
+    return this.placesCache;
+  }
+
+  /**
+   * The place id for an Arabic name, or null.
+   *
+   * For a lane that holds its own names: this is the one mapping it needs, done
+   * here against the same list place() reads, instead of string-matching names
+   * against ids somewhere else and breaking when a name gains a space.
+   */
+  placeIdFor(nameAr: string): string | null {
+    const wanted = nameAr.trim();
+    if (!wanted) return null;
+    const exact = this.places().find((place) => place.nameAr === wanted);
+    if (exact) return exact.id;
+    const loose = this.places().find((place) => place.nameAr.trim() === wanted || place.id.endsWith(`:${wanted}`));
+    return loose?.id ?? null;
+  }
+
+  /** One place by id, or null. */
+  place(id: string): Place | null {
+    return this.places().find((place) => place.id === id) ?? null;
+  }
+
+  /** The road route between two place ids, or null if either is unknown. */
+  route(fromId: string, toId: string): Route | null {
+    const from = this.place(fromId);
+    const to = this.place(toId);
+    if (!from || !to) return null;
+    return routeBetween(this.chunk, from, to);
+  }
+
+  /** Mark where a passenger is waiting. Replaces any previous passenger mark. */
+  setPassenger(placeId: string) {
+    this.passengerMarker = this.marker(placeId, 0xf2c14e, "passenger", this.passengerMarker);
+    return this.passengerMarker !== null;
+  }
+
+  /** Mark a destination. Replaces any previous destination mark. */
+  setDestination(placeId: string) {
+    this.destinationMarker = this.marker(placeId, 0x4fc3d9, "destination", this.destinationMarker);
+    return this.destinationMarker !== null;
+  }
+
+  /** Remove both marks. */
+  clearMarkers() {
+    for (const marker of [this.passengerMarker, this.destinationMarker]) {
+      if (!marker) continue;
+      this.scene.remove(marker);
+      marker.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          (mesh.material as THREE.Material).dispose();
+        }
+      });
+    }
+    this.passengerMarker = null;
+    this.destinationMarker = null;
+  }
+
+  /**
+   * A world position for a place id, or null.
+   *
+   * The id space is this file's own: the ids buildPlaces() makes, e.g.
+   * "landmark:شتيجنبرجر سيسيل الإسكندرية", "shop:جاد فرع محطة الرمل",
+   * "corner:شارع سيزوستريس|شارع كنيسه الاقباط". Another lane that keeps its own
+   * list has to map its ids onto these, or read positions with worldPosition()
+   * and drive the markers with the position forms below.
+   */
+  worldPosition(placeId: string): { x: number; z: number } | null {
+    const place = this.place(placeId);
+    return place ? { x: place.x, z: place.z } : null;
+  }
+
+  /** Mark a passenger at a raw position rather than at a place id. */
+  setPassengerAt(point: { x: number; z: number }) {
+    this.passengerMarker = this.markerAt(point, 0xf2c14e, "passenger", this.passengerMarker);
+    return this.passengerMarker !== null;
+  }
+
+  /** Mark a destination at a raw position rather than at a place id. */
+  setDestinationAt(point: { x: number; z: number }) {
+    this.destinationMarker = this.markerAt(point, 0x4fc3d9, "destination", this.destinationMarker);
+    return this.destinationMarker !== null;
+  }
+
+  /**
+   * The road route between two raw positions.
+   *
+   * The metres are measured along the road graph - the same Dijkstra that
+   * route() uses - not the straight line between the points. A fare priced from
+   * a straight line is priced short: 300 m as the crow flies is 450 m of
+   * driving on this grid, and the driver is the one who pays for the difference.
+   */
+  routeBetweenPoints(from: { x: number; z: number }, to: { x: number; z: number }): Route | null {
+    const place = (point: { x: number; z: number }, id: string): Place => ({
+      id,
+      nameAr: "",
+      kind: "corner",
+      x: point.x,
+      z: point.z,
+      heading: 0,
+      street: "",
+    });
+    return routeBetween(this.chunk, place(from, "point:from"), place(to, "point:to"));
+  }
+
+  /**
+   * Put an object in the scene and get back the function that takes it out
+   * again. The remove function disposes the geometries and materials it finds,
+   * so a marker created and dropped every fare does not leak.
+   */
+  mount(object: THREE.Object3D): () => void {
+    this.scene.add(object);
+    let mounted = true;
+    return () => {
+      if (!mounted) return;
+      mounted = false;
+      this.scene.remove(object);
+      object.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+        else material.dispose();
+      });
+    };
+  }
+
+  /**
+   * Turn the built-in placeholder fare on or off. Off is for a lane that runs
+   * its own fares: the scene's own destination picker then never starts behind
+   * it and never calls onArrived for a fare nobody asked for.
+   */
+  setAutoFares(enabled: boolean) {
+    this.autoFares = enabled;
+    if (!enabled) this.destination = null;
+  }
+
+  private marker(placeId: string, colour: number, kind: string, previous: THREE.Object3D | null) {
+    const place = this.place(placeId);
+    if (!place) return previous;
+    return this.markerAt(place, colour, kind, previous);
+  }
+
+  private markerAt(point: { x: number; z: number }, colour: number, kind: string, previous: THREE.Object3D | null) {
+    if (previous) {
+      this.scene.remove(previous);
+      previous.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          (mesh.material as THREE.Material).dispose();
+        }
+      });
+    }
+    const group = new THREE.Group();
+    group.name = `marker:${kind}:${Math.round(point.x)},${Math.round(point.z)}`;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.5, 2.1, 24),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(point.x, 0.3, point.z);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 7, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    beam.position.set(point.x, 3.5, point.z);
+    group.add(ring, beam);
+    this.scene.add(group);
+    return group;
+  }
+
   /** What the frame cost: draw calls and triangles, read off the renderer. */
   cost() {
     return {
@@ -1864,6 +2068,7 @@ export class RamlScene {
   }
 
   private pickDestination() {
+    if (!this.autoFares) return;
     const options = this.destinations.filter((candidate) => metresBetween(candidate, this.state) > 60);
     this.destination = options[Math.floor(Math.random() * options.length)] ?? this.destinations[0] ?? null;
   }
