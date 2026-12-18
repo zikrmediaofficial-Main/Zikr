@@ -47,6 +47,7 @@ jobs:
     env:
       SITE: https://zikrmediaofficial.dpdns.org
       ISSUE_PREFIX: "SITE DOWN:"
+      ZIKR_PROOF_ONLY_UNREAD_NAME: "1"
     steps:
       # The decision is a tested module, not inline bash, so this job has to have the repository.
       # Without a checkout the import of scripts/site-health-decision.mjs fails with
