@@ -7,7 +7,8 @@
  * evidence, and that a row with no evidence is counted as unnamed rather than as a success.
  */
 import assert from "node:assert/strict";
-import { reciterCodeForRow } from "../jobs/repair-quran-credit-descriptions";
+import { audioUrlsForRow, reciterCodeForRow } from "../jobs/repair-quran-credit-descriptions";
+import { repairQuranCredit } from "../../src/features/social/services/quran-credit";
 
 // 1. What the row declares wins.
 assert.equal(reciterCodeForRow({ metadata: { reciter: "Alafasy" } }, { reciterAudioCode: "Ayyoub" }), "Alafasy");
@@ -35,5 +36,30 @@ assert.equal(reciterCodeForRow({ metadata: null }, { audioUrl: "https://example.
 
 // 5. An empty declared string is not evidence.
 assert.equal(reciterCodeForRow({ metadata: { reciter: "   " } }, { audioUrl: "https://verses.quran.com/Alafasy/mp3/002012.mp3" }), "Alafasy");
+
+// 6. The recitation credit is decided by AUDIO PROVENANCE, not by a name field. A bundled chapter
+// owes the CC0 attribution, and it must not be credited to Quran Foundation just because the row
+// carries no reciter name.
+const bundledProvenance = audioUrlsForRow({ metadata: { audioUrl: "bundled-quran://surah/103" } }, null);
+assert.deepEqual(bundledProvenance, ["bundled-quran://surah/103"]);
+const bundledRepair = repairQuranCredit({
+  caption: "سورة العصر\n\nالنص والتلاوة: Quran data provided by Quran Foundation",
+  audioUrls: bundledProvenance,
+});
+assert.equal(bundledRepair.status, "repaired");
+assert.match(bundledRepair.caption, /CC0/);
+assert.doesNotMatch(bundledRepair.caption, /Quran data provided by Quran Foundation/);
+
+// 7. A Quran Foundation recording keeps its recitation credit, which was never the false half.
+const foundationRepair = repairQuranCredit({
+  caption: "سورة العصر",
+  audioUrls: ["https://verses.quran.com/Alafasy/mp3/002012.mp3"],
+});
+assert.equal(foundationRepair.status, "repaired");
+assert.doesNotMatch(foundationRepair.caption, /CC0/);
+
+// 8. Provenance that cannot be resolved is refused, and the reason says so rather than guessing.
+const unresolved = repairQuranCredit({ caption: "سورة العصر", audioUrls: ["https://example.invalid/other.mp3"] });
+assert.notEqual(unresolved.status, "repaired");
 
 console.log("repair-quran-credit-reciter: all cases pass");

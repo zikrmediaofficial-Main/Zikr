@@ -17,11 +17,9 @@
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
-import { quranReciterArabicNameForCode } from "../../src/features/videos/services/quran-reciter";
-import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
+import { reciterCodeFromAudioUrl, repairQuranCredit } from "../../src/features/social/services/quran-credit";
 import { quranTextCreditAr } from "../../src/features/social/services/quran-text-credit";
-import { BUNDLED_QURAN_RECITER, bundledQuranCaptionCredit } from "../../src/features/videos/services/bundled-quran-audio";
-import { QURAN_CREDIT_TERMS_URL, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
+import { BUNDLED_QURAN_RECITER } from "../../src/features/videos/services/bundled-quran-audio";
 
 
 type QueueRow = {
@@ -41,10 +39,17 @@ type Summary = {
   alreadyCompliant: number;
   wouldUpdate: number;
   updated: number;
-  /** Rows this run would write a credit for that names the reciter. */
-  namedCount: number;
-  /** Rows it would write a credit for that names nobody, because no field can supply a name. */
-  unnamedCount: number;
+  /** Rows whose audio is the bundled CC0 set: the block carries the bundled attribution. */
+  bundledCount: number;
+  /** Rows whose audio is a Quran Foundation recording: its recitation credit stands as it is. */
+  foundationCount: number;
+  /**
+   * Rows that record no audio provenance at all. Their text credit is still replaced, because the text
+   * is Tanzil's on every quran film, and their recitation credit is left exactly as it stands.
+   */
+  textOnly: Array<{ id: string; reason: string }>;
+  /** Rows refused outright: the audio itself names something the credit cannot honestly describe. */
+  refused: Array<{ id: string; reason: string }>;
   /** Carries the old false text credit («النص والتلاوة: Quran data provided by Quran Foundation»). */
   carriesFoundationTextCredit: number;
   /** Carries no text credit at all and no false one either: a state nobody has described. */
@@ -75,6 +80,30 @@ export function reciterCodeForRow(
   return reciterCodeFromAudioUrl(audioUrl);
 }
 
+/**
+ * Every audio URL the row can offer as provenance. The queue row's own metadata is read first
+ * because it is written at publish time; the generation request's content is where the fetch
+ * recorded the file it downloaded.
+ */
+export function audioUrlsForRow(
+  row: Pick<QueueRow, "metadata">,
+  content: Record<string, unknown> | null | undefined,
+): string[] {
+  const candidates: unknown[] = [
+    row.metadata?.audioUrl,
+    content?.audioUrl,
+    content?.contentAudioUrl,
+    content?.reciterAudioUrl,
+  ];
+  const listed = content?.audioUrls;
+  if (Array.isArray(listed)) candidates.push(...listed);
+  const urls: string[] = [];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) urls.push(candidate.trim());
+  }
+  return urls;
+}
+
 const LIST_BATCH_SIZE = 50;
 
 function boundedNumber(name: string, fallback: number, min: number, max: number) {
@@ -94,48 +123,8 @@ function remoteYouTubeId(row: QueueRow): string | null {
   return typeof remoteId === "string" && remoteId.trim() ? remoteId.trim() : null;
 }
 
-/**
- * The block this job appends.
- *
- * The recitation credit depends on whose recording the film plays. A bundled CC0 chapter owes the
- * reciter's own line, not the Quran Foundation one - crediting a party that supplied nothing is the same
- * defect as crediting the text to the wrong party, and a repair that wrote it would put a second false
- * attribution on a video while fixing the first.
- */
-export function quranCreditBlock(reciterCode: string | null): string {
-  const bundled = reciterCode === BUNDLED_QURAN_RECITER.code;
-  const recitation = bundled
-    ? bundledQuranCaptionCredit()
-    : verseCaptionCredit(quranReciterArabicNameForCode(reciterCode));
-  return [recitation, "Terms: " + QURAN_CREDIT_TERMS_URL].join("\n");
-}
-
-/**
- * A description needs repair when it does not credit the TEXT, which is the obligation that was missing.
- * Keying this on the Quran Foundation sentence made every bundled film look unrepaired, so a run would
- * have appended a block to all of them and credited their recitation to a party that supplied nothing.
- */
 export function descriptionNeedsCredit(description: string | null | undefined): boolean {
   return !(description ?? "").includes(quranTextCreditAr());
-}
-
-/**
- * Lines that are a credit or a source citation rather than the video's own words. They are removed before
- * the correct block is written, because this job appends: appending to a description that already carries
- * «النص والتلاوة: Quran data provided by Quran Foundation» would leave the false text attribution in place
- * and add a true one under it, and the video would still credit the text to the wrong party.
- */
-const CREDIT_LINE = /^(?:النص والتلاوة|التلاوة|النص من|النص القرآني|النص|تلاوة|المصدر|القارئ|Terms)\s*[:：]/u;
-
-export function withQuranCredit(description: string | null | undefined, reciterCode: string | null): string {
-  const kept = (description ?? "")
-    .split("\n")
-    .filter((line) => !CREDIT_LINE.test(line.trim()))
-    .join("\n")
-    .trimEnd();
-  const block = quranCreditBlock(reciterCode);
-  const combined = kept ? kept + "\n\n" + block : block;
-  return combined.slice(0, 5000);
 }
 
 async function youtubeAccessToken(): Promise<string> {
@@ -218,8 +207,10 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
     alreadyCompliant: 0,
     wouldUpdate: 0,
     updated: 0,
-    namedCount: 0,
-    unnamedCount: 0,
+    bundledCount: 0,
+    foundationCount: 0,
+    textOnly: [],
+    refused: [],
     carriesFoundationTextCredit: 0,
     carriesNeitherCredit: 0,
     unreadable: [],
@@ -282,11 +273,39 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
       // What the live description carries today, so a run reports the states rather than only the total.
       if (/النص والتلاوة\s*[:：]/u.test(description)) summary.carriesFoundationTextCredit += 1;
       else if (!/Tanzil/u.test(description)) summary.carriesNeitherCredit += 1;
-      const reciter = reciterCodeForRow(row, row.content_id ? generationByContentId.get(row.content_id) : null);
-      if (reciter) summary.namedCount += 1;
-      else summary.unnamedCount += 1;
+      // The recitation credit is decided from the row's AUDIO PROVENANCE, never from a name field.
+      // A missing name is not a missing fact: the row records where its audio came from, and that is
+      // what says whether the recording is the bundled CC0 set or a Quran Foundation one. The block is
+      // composed and then re-checked by repairQuranCredit, the rule the pipeline itself uses, so this
+      // job carries no copy of the bundled name and cannot credit a reciter who is not on the file.
+      const content = row.content_id ? generationByContentId.get(row.content_id) ?? null : null;
+      const audioUrls = audioUrlsForRow(row, content);
+      const metadataReciter = typeof row.metadata?.reciter === "string" ? row.metadata.reciter : null;
+      const reciter = reciterCodeForRow(row, content);
+      const outcome = repairQuranCredit({ caption: description, audioUrls, metadataReciter });
+      if (outcome.status === "escalate") {
+        summary.refused.push({ id: row.id, reason: outcome.reason });
+        continue;
+      }
+      if (!reciter) {
+        summary.textOnly.push({
+          id: row.id,
+          reason:
+            (outcome.status === "ok" ? outcome.unverified : undefined) ??
+            "the row records no audio URL, so only the text credit is replaced",
+        });
+      } else if (reciter === BUNDLED_QURAN_RECITER.code) {
+        summary.bundledCount += 1;
+      } else {
+        summary.foundationCount += 1;
+      }
+      const next = outcome.caption;
+      if (next === description) {
+        summary.wouldUpdate -= 1;
+        summary.alreadyCompliant += 1;
+        continue;
+      }
       if (!options.apply) continue;
-      const next = withQuranCredit(description, reciter);
       try {
         await updateDescription(accessToken, video, next);
         summary.updated += 1;
