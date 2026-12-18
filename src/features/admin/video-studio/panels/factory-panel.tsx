@@ -1,5 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { saveAdminSettingAction } from "@/app/(ar)/admin/system-actions";
+import { saveVideoAutomationSettingAction } from "@/app/(ar)/admin/system-actions";
 import { getAdminSettings } from "@/features/admin/services/platform";
 import {
   ADMIN_SETTING_REGISTRY,
@@ -16,6 +16,11 @@ import {
  * had no way to tell that the numbers beside them were settings at all. This panel is that
  * registry, filtered to the video category, mounted where the films are made - one store, one
  * save action, two views.
+ *
+ * The save action is saveVideoAutomationSettingAction and not saveAdminSettingAction: the general
+ * action refuses the video category by name («إعداد الإدارة غير معروف أو غير مسموح به في هذا النموذج»),
+ * so a panel posting to it renders every control and throws on every press. That was this panel's
+ * first version, and the proof press is what found it.
  *
  * The publish times are deliberately not editable here yet: the slots tables are not applied in
  * production (the slots route says so itself), so a form would save a value that no scheduler
@@ -53,7 +58,7 @@ export default async function FactoryPanel() {
             return (
               <form
                 key={setting.key}
-                action={saveAdminSettingAction}
+                action={saveVideoAutomationSettingAction}
                 className="rounded-xl border border-brand-gold/15 bg-brand-emeraldDeep/20 p-3"
               >
                 <input type="hidden" name="key" value={setting.key} />
@@ -83,10 +88,20 @@ export default async function FactoryPanel() {
             );
           }
           const typed = setting as IntegerAdminSettingDefinition;
+          // A stored integer can arrive as a string, and the first version of this panel rendered
+          // those blank: render_p90_seconds, repair_delay_minutes and lead_margin_minutes showed
+          // empty inputs on production while /admin/automation showed 78, 11 and 10 for the same
+          // keys. Blank is not "unset" - it is a control that will write nothing or a wrong default.
+          const numeric =
+            typeof current === "number" && Number.isSafeInteger(current)
+              ? current
+              : typeof current === "string" && /^-?\d+$/.test(current.trim())
+                ? Number(current.trim())
+                : typed.formFallback;
           return (
             <form
               key={setting.key}
-              action={saveAdminSettingAction}
+              action={saveVideoAutomationSettingAction}
               className="rounded-xl border border-brand-gold/15 bg-brand-emeraldDeep/20 p-3"
             >
               <input type="hidden" name="key" value={setting.key} />
@@ -95,7 +110,9 @@ export default async function FactoryPanel() {
                 <input
                   name="value"
                   inputMode="numeric"
-                  defaultValue={typeof current === "number" ? String(current) : ""}
+                  defaultValue={numeric}
+                  min={typed.minimum}
+                  max={typed.maximum}
                   className={fieldClass}
                 />
                 <span className="mt-1 block text-[11px] leading-5 text-brand-cream/40">
