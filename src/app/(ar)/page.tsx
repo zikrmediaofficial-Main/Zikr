@@ -3,6 +3,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import Image from 'next/image';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { Container } from '@/components/ui/container';
+import { SectionHeader, SECTION_EYEBROW } from '@/components/ui/section-header';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
 import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
@@ -241,7 +242,7 @@ export default async function HomePage() {
         <Container className="relative z-10 pb-8 pt-8 sm:pb-10 sm:pt-12 lg:pb-0 lg:pt-10">
           <div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 items-end gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-6" dir={dir}>
             <div className="w-full min-w-0 text-center lg:text-right">
-            <p className="text-xs font-semibold tracking-[0.22em] text-[#74551a]">
+            <p className={SECTION_EYEBROW}>
               {t(locale, "page.page.zikr-platform")}
             </p>
             <div
@@ -344,13 +345,14 @@ export default async function HomePage() {
         >
           <Container>
             <div dir={dir}>
-              <div data-section-pose-slot className="flex items-center gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
-                {t(locale, "page.page.daily-reflection")}
-              </p>
-              <h2 id="today-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
-                {t(locale, "home.today")}
-              </h2>
+              <div data-section-pose-slot>
+                <SectionHeader
+                  eyebrow={t(locale, "page.page.daily-reflection")}
+                  title={t(locale, "home.today")}
+                  id="today-heading"
+                  spacing="tight"
+                  dir={dir}
+                />
               </div>
             </div>
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-start">
@@ -387,19 +389,18 @@ export default async function HomePage() {
           hidden={!showQuickStart || visibleGroups.length === 0}
         >
           <Container>
-            <div className="mb-5 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
-                  {t(locale, "page.page.the-seven-sections")}
-                </p>
-                <h2 id="quick-start-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
-                  {t(locale, "page.page.seven-sections-each-with-its-own-path")}
-                </h2>
-              </div>
-              <Link href="/sections" className="shrink-0 text-sm text-[#74551a] hover:text-brand-gold">
-                {t(locale, "page.page.all-sections")}
-              </Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.the-seven-sections")}
+              title={t(locale, "page.page.seven-sections-each-with-its-own-path")}
+              id="quick-start-heading"
+              spacing="tight"
+              dir={dir}
+              action={
+                <Link href="/sections" className="text-sm text-[#74551a] hover:text-brand-gold">
+                  {t(locale, "page.page.all-sections")}
+                </Link>
+              }
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {visibleGroups.map((group) => {
@@ -451,19 +452,17 @@ export default async function HomePage() {
           hidden={!showGuidedPaths || visibleGuidedPaths.length === 0}
         >
           <Container>
-            <div className="flex items-end justify-between gap-4" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
-                  {t(locale, "page.page.guided-starts")}
-                </p>
-                <h2 id="guided-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
-                  {t(locale, "page.page.choose-the-next-step-that-fits-you")}
-                </h2>
-              </div>
-              <Link href="/platform" className="text-sm text-[#74551a] transition hover:text-brand-gold">
-                {t(locale, "page.page.how-zikr-works")}
-              </Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.guided-starts")}
+              title={t(locale, "page.page.choose-the-next-step-that-fits-you")}
+              id="guided-heading"
+              dir={dir}
+              action={
+                <Link href="/platform" className="text-sm text-[#74551a] transition hover:text-brand-gold">
+                  {t(locale, "page.page.how-zikr-works")}
+                </Link>
+              }
+            />
 
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               {visibleGuidedPaths.map(path => (
@@ -502,19 +501,18 @@ export default async function HomePage() {
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
         >
           <Container>
-            <div className="flex items-end justify-between gap-4" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#cbb98a]">
-                  {t(locale, "page.page.editorial-library")}
-                </p>
-                <h2 id="editorial-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
-                  {t(locale, "page.page.new-material-to-read-and-revisit")}
-                </h2>
-              </div>
-              <Link href="/library" className="text-sm text-[#cbb98a] hover:text-brand-gold">
-                {t(locale, "page.page.open-library")}
-              </Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.editorial-library")}
+              title={t(locale, "page.page.new-material-to-read-and-revisit")}
+              id="editorial-heading"
+              tone="dark"
+              dir={dir}
+              action={
+                <Link href="/library" className="text-sm text-[#cbb98a] hover:text-brand-gold">
+                  {t(locale, "page.page.open-library")}
+                </Link>
+              }
+            />
 
             {showEditorialLibrary ? (
             <div className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3" dir={dir}>
@@ -545,14 +543,19 @@ export default async function HomePage() {
         {/* 6. Seasons, kept but compressed to one row. */}
         <section className="border-b border-brand-gold/10 px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="seasons-heading">
           <Container>
-            <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">{t(locale, "page.page.seasons")}</p>
-                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#3d4a45]">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
-              </div>
-              <Link href="/sections#seasons" className="text-sm text-[#74551a] hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.seasons")}
+              title={t(locale, "page.page.ramadan-and-the-islamic-occasions")}
+              subtitle={t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}
+              id="seasons-heading"
+              spacing="tight"
+              dir={dir}
+              action={
+                <Link href="/sections#seasons" className="text-sm text-[#74551a] hover:text-brand-gold">
+                  {t(locale, "page.page.all-sections")}
+                </Link>
+              }
+            />
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
                 { href: '/ramadan', icon: 'MoonStar', ar: 'رمضان', en: 'Ramadan', textAr: 'العشر الأواخر وليلة القدر وعيد الفطر بمواعيدها.', textEn: 'The last ten nights, Laylat al-Qadr and Eid al-Fitr with their dates.' },
@@ -585,14 +588,18 @@ export default async function HomePage() {
           hidden={!showJourneys || destinations.length === 0}
         >
           <Container>
-            <div className="flex flex-wrap items-end justify-between gap-3" dir={dir}>
-              <h2 id="destinations-heading" className="text-lg font-bold text-brand-gold">
-                {t(locale, "home.destinations")}
-              </h2>
-              <Link href="/sections" className="text-sm text-[#74551a] hover:text-brand-gold">
-                {t(locale, "page.page.all-sections")}
-              </Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.destinations")}
+              title={t(locale, "home.destinations")}
+              id="destinations-heading"
+              spacing="tight"
+              dir={dir}
+              action={
+                <Link href="/sections" className="text-sm text-[#74551a] hover:text-brand-gold">
+                  {t(locale, "page.page.all-sections")}
+                </Link>
+              }
+            />
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" dir={dir}>
               {destinations.map((item) => {
                 const ItemIcon = resolveIcon(item.icon);
@@ -624,14 +631,13 @@ export default async function HomePage() {
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}
         >
           <Container>
-            <div dir={dir}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
-                {t(locale, "page.page.daily-tools")}
-              </p>
-              <h2 id="tools-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
-                {t(locale, "page.page.useful-utilities-without-clutter")}
-              </h2>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.daily-tools")}
+              title={t(locale, "page.page.useful-utilities-without-clutter")}
+              id="tools-heading"
+              spacing="tight"
+              dir={dir}
+            />
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
               {visibleDailyTools.map(tool => (
                 <Link
@@ -682,22 +688,19 @@ export default async function HomePage() {
           hidden={!isSectionVisible('/videos')}
         >
           <Container>
-            <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#cbb98a]">
-                  {t(locale, "page.page.stay-connected")}
-                </p>
-                <h2 id="social-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
-                  {t(locale, "page.page.follow-zikr-beyond-the-website")}
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#c8c0af]">
-                  {t(locale, "page.page.choose-an-official-channel-or-open-the-med")}
-                </p>
-              </div>
-              <Link href="/videos" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-[#e6d7b3] transition hover:bg-brand-gold/10">
-                {t(locale, "page.page.open-media-hub")}
-              </Link>
-            </div>
+            <SectionHeader
+              eyebrow={t(locale, "page.page.stay-connected")}
+              title={t(locale, "page.page.follow-zikr-beyond-the-website")}
+              subtitle={t(locale, "page.page.choose-an-official-channel-or-open-the-med")}
+              id="social-heading"
+              tone="dark"
+              dir={dir}
+              action={
+                <Link href="/videos" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-[#e6d7b3] transition hover:bg-brand-gold/10">
+                  {t(locale, "page.page.open-media-hub")}
+                </Link>
+              }
+            />
             <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {socialChannels.map((channel) => (
                 <a

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
@@ -112,18 +111,6 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   const instagramUrl = safeExternalUrl(socialLinks?.instagramUrl);
   const xUrl = safeExternalUrl(socialLinks?.xUrl ?? socialLinks?.twitterUrl);
 
-  // Open from lg up, closed on a phone. The first paint is closed, which is the
-  // mobile-first answer; a desktop visitor sees it open once hydration runs.
-  const [groupsOpen, setGroupsOpen] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(min-width: 1024px)");
-    const apply = () => setGroupsOpen(query.matches);
-    apply();
-    query.addEventListener("change", apply);
-    return () => query.removeEventListener("change", apply);
-  }, []);
-
   const copy = isEnglish
     ? {
         description:
@@ -193,32 +180,31 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
           {copy.description}
         </p>
 
-        <button
-          type="button"
-          onClick={() => setGroupsOpen((open) => !open)}
-          aria-expanded={groupsOpen}
-          aria-controls="footer-groups"
-          className="mt-6 flex w-full items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold lg:hidden"
-        >
-          <span>{copy.groupsToggle}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className={"h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none " + (groupsOpen ? "rotate-180" : "")}
-          />
-        </button>
+        {/* A details element, not a React toggle. Below lg the four columns used to sit
+            behind a button whose open state was component state, so a reader without
+            JavaScript got a control that did nothing and no sourcing statement at all -
+            the same class of fault as the header skeleton. Open by default, so the links
+            are in the served document and visible at every width; the summary is the
+            phone affordance and hides from lg up, where the columns are always shown. */}
+        <details open className="group mt-6 lg:mt-8">
+          <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold [&::-webkit-details-marker]:hidden lg:hidden">
+            <span>{copy.groupsToggle}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            />
+          </summary>
 
-        <div
-          id="footer-groups"
-          className={
-            "grid-cols-2 items-start gap-x-6 gap-y-7 lg:mt-8 lg:grid-cols-4 lg:gap-x-8 " +
-            (groupsOpen ? "mt-5 grid" : "hidden lg:grid")
-          }
-        >
-          <FooterColumn title={copy.sections} links={visibleSectionLinks} isEnglish={isEnglish} />
-          <FooterColumn title={copy.tools} links={visibleToolLinks} isEnglish={isEnglish} />
-          <FooterColumn title={copy.support} links={visibleSupportLinks} isEnglish={isEnglish} />
-          <FooterColumn title={copy.legal} links={legalLinks} isEnglish={isEnglish} />
-        </div>
+          <div
+            id="footer-groups"
+            className="mt-5 grid grid-cols-2 items-start gap-x-6 gap-y-7 lg:mt-0 lg:grid-cols-4 lg:gap-x-8"
+          >
+            <FooterColumn title={copy.sections} links={visibleSectionLinks} isEnglish={isEnglish} />
+            <FooterColumn title={copy.tools} links={visibleToolLinks} isEnglish={isEnglish} />
+            <FooterColumn title={copy.support} links={visibleSupportLinks} isEnglish={isEnglish} />
+            <FooterColumn title={copy.legal} links={legalLinks} isEnglish={isEnglish} />
+          </div>
+        </details>
 
         <section
           className="mt-8 flex flex-col gap-3 rounded-2xl border border-brand-gold/20 bg-brand-emerald/20 p-4 sm:flex-row sm:items-center sm:justify-between lg:mt-10 lg:p-5"
