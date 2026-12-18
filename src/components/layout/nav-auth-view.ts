@@ -20,21 +20,20 @@
  */
 export type NavAuthResolution = "pending" | "signed-in" | "signed-out" | "unresolved";
 
-export type NavAuthView = "sign-in" | "account";
+export type NavAuthView = "skeleton" | "sign-in" | "account";
 
 export function navAuthView({
   user,
+  resolution,
 }: {
   user: { id: string } | null | undefined;
-  /** Kept in the signature so every caller passes it and the type stays one shape. */
   resolution: NavAuthResolution;
 }): NavAuthView {
   // A known user is an account, whatever the resolution flag says: the session arrived.
   if (user) return "account";
-  // Every unresolved state answers with the sign-in control. A placeholder is a promise that
-  // something is coming, and this one was measured never resolving on the English routes while
-  // being the only animation on the page - so the slot it held was a lie about the page being
-  // busy. A signed-out reader is the overwhelming majority and the control is the only way in.
+  // Only a live wait gets a skeleton. Once the bound has fired, "unknown" is answered as
+  // signed-out rather than held open.
+  if (resolution === "pending") return "skeleton";
   return "sign-in";
 }
 

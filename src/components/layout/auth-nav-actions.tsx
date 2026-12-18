@@ -20,10 +20,8 @@ export function AuthNavActions() {
   const { isEnglish } = useLanguage();
   const pathname = usePathname() ?? '/';
   const { user, isAdmin, resolution, signOut } = useAuthState();
-  // There is no skeleton. On 2026-12-14 the English header held a pulsing placeholder and no
-  // sign-in control at all, and on the homepage it was the only keyframe animation in the whole
-  // document: a page that looked busy while nothing was happening. The control renders now and
-  // the provider swaps it for the account when a session arrives.
+  // The unknown state is bounded: after the bound it renders the sign-in control, because a
+  // skeleton that never resolves is a dead end (measured on the English routes, 2026-12-14).
   const view = navAuthView({ user, resolution });
   // One place builds the sign-in URL for every entry point, so the nav and the mobile
   // drawer cannot send an English reader somewhere different from the profile page.
@@ -31,6 +29,17 @@ export function AuthNavActions() {
   // on an English page the sign-in link must stay English even if the pathname the router
   // reports is the un-prefixed one.
   const loginHref = loginHrefFor(pathname, isEnglish ? 'en' : 'ar');
+
+  if (view === "skeleton") {
+    // A live wait: hold the slot instead of showing a "sign in" label that would be wrong for
+    // a signed-in visitor. Only a live wait gets this - see nav-auth-view.ts.
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-9 w-20 animate-pulse rounded-md bg-brand-gold/10"
+      />
+    );
+  }
 
   // The sign-in control is on every page, so a prefetched link costs a Worker invocation for
   // every signed-out reader who never opens the form. It is reached by a click, so it is not
