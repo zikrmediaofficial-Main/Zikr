@@ -209,8 +209,37 @@ if (longformBlocks.length < 20) {
 }
 warn('This source check cannot verify AdSense approval, site review, live ad serving, Funding Choices/CMP configuration, Search Console status, or account-level policy findings. Confirm these in the publisher accounts before reapplying.');
 
-if (!/article:\s*1800/.test(read('src/lib/content-quality.ts'))) {
-  fail('Article indexing threshold in src/lib/content-quality.ts must not be lowered below 1800 characters.');
+// The requirement is a substantial corpus, not a constant in a source file. Asserting the string
+// `article: 1800` would pass on a site with that constant and no articles, and it failed on
+// 2026-12-18 on a site whose substantial corpus was untouched - because the constant now answers a
+// different question (whether a body exists at all) than this guard asks (whether the pages a
+// reviewer lands on are substantial). So count the pages.
+{
+  const quality = read('src/lib/content-quality.ts');
+  const threshold = Number(quality.match(/SUBSTANTIAL_ARTICLE_CHARS\s*=\s*(\d+)/)?.[1] ?? 0);
+  if (!threshold || threshold < 1800) {
+    fail(`SUBSTANTIAL_ARTICLE_CHARS in src/lib/content-quality.ts must be declared and at least 1800 (found ${threshold || 'nothing'}).`);
+  }
+  const articlesDir = 'content/articles';
+  let substantial = 0;
+  let examined = 0;
+  if (existsSync(articlesDir)) {
+    for (const file of readdirSync(articlesDir)) {
+      if (!file.endsWith('.json')) continue;
+      examined += 1;
+      try {
+        const row = JSON.parse(readFileSync(`${articlesDir}/${file}`, 'utf8'));
+        const body = String(row.content_en ?? '').replace(/\s+/g, ' ').trim();
+        if (body.length >= threshold) substantial += 1;
+      } catch {
+        fail(`content/articles/${file} is not valid JSON, so the substantial corpus cannot be counted.`);
+      }
+    }
+  }
+  if (substantial < 20) {
+    fail(`Only ${substantial} of ${examined} article files carry a substantial English body (>= ${threshold} characters); the AdSense review needs a substantial corpus.`);
+  }
+  console.log(`substantial English articles: ${substantial} of ${examined} (>= ${threshold} characters)`);
 }
 
 if (failures.length) {

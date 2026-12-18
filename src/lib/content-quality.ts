@@ -19,6 +19,16 @@ export const PUBLIC_CONTENT_THRESHOLDS = {
 } as const;
 
 /**
+ * What counts as SUBSTANTIAL, which is a different question from whether a body exists.
+ *
+ * The AdSense readiness guard needs this number: a reviewer landing on a page of 400 characters
+ * sees a thin page. Keeping it here, named for what it is, stops the two questions being answered
+ * by one constant - which is how `article: 1800` came to be both a length rule and a proxy for
+ * "has English".
+ */
+export const SUBSTANTIAL_ARTICLE_CHARS = 1800;
+
+/**
  * The one-line placeholders that were shipped as `content_en` on 21 files.
  *
  * A placeholder is not a short article: it is a sentence that says the article is not written. It
