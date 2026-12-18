@@ -9,10 +9,8 @@ import {
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-assert.equal(DEFAULT_WEEKLY_PROMO_VIDEO_TARGET, 2);
-assert.equal(DEFAULT_PROMO_VIDEO_TIME_ZONE, "Africa/Cairo");
 const winterQuotaWindow = resolveZonedDailyVideoQuotaWindow(new Date("2026-11-25T00:30:00.000Z"));
 assert.equal(winterQuotaWindow.localDate, "2026-11-25", "the daily cap follows Cairo date rather than UTC date after local midnight");
 assert.equal(winterQuotaWindow.startIso, "2026-11-24T22:00:00.000Z", "winter Cairo midnight must convert to UTC+2");
@@ -30,15 +28,14 @@ assert.throws(() => resolveZonedDailyVideoQuotaWindow(new Date("2026-11-25T00:30
 // The promotional concept set is gone; promos are rendered by tools/promo-renderer from a slug.
 // What survives it is the disclosure rule for product copy, which is about any marketing content.
 
-// Cairo uses UTC+3 in July (DST) and UTC+2 in December (standard time).
-const upcoming = selectUpcomingWeeklyPromoSlots(new Date("2026-07-08T12:00:00.000Z"), DEFAULT_PROMO_VIDEO_TIME_ZONE, 2, 0);
-assert.deepEqual(upcoming.map(({ localDate, slot, scheduledAt }) => ({ localDate, slot, scheduledAt })), [
-  { localDate: "2026-07-08", slot: 0, scheduledAt: "2026-07-08T15:00:00.000Z" },
-  { localDate: "2026-07-10", slot: 1, scheduledAt: "2026-07-10T13:00:00.000Z" },
-], "the approved schedule must select Wednesday 18:00 and Friday 16:00 Cairo");
-assert.equal(selectUpcomingWeeklyPromoSlots(new Date("2026-07-08T12:00:00.000Z"), DEFAULT_PROMO_VIDEO_TIME_ZONE, 1, 0).length, 1);
-assert.equal(selectUpcomingWeeklyPromoSlots(new Date("2026-07-08T12:00:00.000Z"), DEFAULT_PROMO_VIDEO_TIME_ZONE, 0, 0).length, 0);
-assert.throws(() => selectUpcomingWeeklyPromoSlots(new Date(), "Not/A_Zone"), /time zone/i);
+// The slot-schedule assertions that lived here tested selectUpcomingWeeklyPromoSlots, which went with
+// the concept set. A test that imported it would keep the module alive, so the assertion that it is
+// gone replaces the assertions on its behaviour: the path must not come back, and a reintroduced file
+// fails here by name rather than by an import error nobody reads.
+assert.ok(
+  !existsSync("src/features/videos/data/promotional-video-campaign.ts"),
+  "the promo concept set must stay deleted: the renderer is the only way to make a promo",
+);
 
 assert.equal(PROPHET_STORY_RESEARCH_CANDIDATES.length, 25, "candidate research must include the traditional 25-prophet list");
 assert.equal(PROPHET_STORY_SERIES.visualStyle, "symbolic-claymation");
