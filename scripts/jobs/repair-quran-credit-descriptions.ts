@@ -19,9 +19,10 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { quranReciterArabicNameForCode } from "../../src/features/videos/services/quran-reciter";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
+import { quranTextCreditAr } from "../../src/features/social/services/quran-text-credit";
+import { BUNDLED_QURAN_RECITER, bundledQuranCaptionCredit } from "../../src/features/videos/services/bundled-quran-audio";
 import { QURAN_CREDIT_TERMS_URL, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 
-const REQUIRED_SENTENCE = "Quran data provided by Quran Foundation";
 
 type QueueRow = {
   id: string;
@@ -89,15 +90,29 @@ function remoteYouTubeId(row: QueueRow): string | null {
   return typeof remoteId === "string" && remoteId.trim() ? remoteId.trim() : null;
 }
 
-/** The block this job appends. The sentence is prescribed verbatim; the reciter is separate. */
+/**
+ * The block this job appends.
+ *
+ * The recitation credit depends on whose recording the film plays. A bundled CC0 chapter owes the
+ * reciter's own line, not the Quran Foundation one - crediting a party that supplied nothing is the same
+ * defect as crediting the text to the wrong party, and a repair that wrote it would put a second false
+ * attribution on a video while fixing the first.
+ */
 export function quranCreditBlock(reciterCode: string | null): string {
-  const reciter = quranReciterArabicNameForCode(reciterCode);
-  const lines = [verseCaptionCredit(reciter), "Terms: " + QURAN_CREDIT_TERMS_URL];
-  return lines.join("\n");
+  const bundled = reciterCode === BUNDLED_QURAN_RECITER.code;
+  const recitation = bundled
+    ? bundledQuranCaptionCredit()
+    : verseCaptionCredit(quranReciterArabicNameForCode(reciterCode));
+  return [recitation, "Terms: " + QURAN_CREDIT_TERMS_URL].join("\n");
 }
 
+/**
+ * A description needs repair when it does not credit the TEXT, which is the obligation that was missing.
+ * Keying this on the Quran Foundation sentence made every bundled film look unrepaired, so a run would
+ * have appended a block to all of them and credited their recitation to a party that supplied nothing.
+ */
 export function descriptionNeedsCredit(description: string | null | undefined): boolean {
-  return !(description ?? "").includes(REQUIRED_SENTENCE);
+  return !(description ?? "").includes(quranTextCreditAr());
 }
 
 export function withQuranCredit(description: string | null | undefined, reciterCode: string | null): string {
