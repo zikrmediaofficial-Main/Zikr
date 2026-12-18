@@ -1,3 +1,4 @@
+import { bundledQuranCardText } from "../../src/features/videos/services/bundled-quran-audio";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
@@ -25,5 +26,20 @@ assert.equal(quranSpanLabel(range, "الرعد"), "الرعد ١٥-١٧", "and a
 // A machine reference keeps Latin digits: this is the id a row and a URL carry, not prose.
 assert.equal(`quran:${single.surahId}:${single.fromAyah}`, "quran:13:15", "a source id is a machine reference and keeps Latin digits");
 
+
+// The real string that published on 2026-12-18: «سورة الماعون — الآيات ١-7». The whole-chapter card text
+// was written as a literal ١ followed by the raw count, so a range came out half converted - one
+// Arabic-Indic number and one Latin one in the same phrase, on a live video. #942 fixed the standalone
+// case everywhere it looked and missed the range for exactly that reason.
+const muhammadCard = bundledQuranCardText({ surahNameAr: "الماعون", ayahCount: 7 });
+assert.ok(!/[0-9]/u.test(muhammadCard), `a card text naming a range carries no Latin digit: ${muhammadCard}`);
+assert.ok(muhammadCard.includes(toArabicIndic(1) + "-" + toArabicIndic(7)), `and both ends are Arabic-Indic: ${muhammadCard}`);
+const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const wholeChapterCard = workerSource.match(/الآيات \$\{toArabicIndic\(1\)\}-\$\{toArabicIndic\(/u);
+assert.ok(wholeChapterCard, "the worker's whole-chapter card text formats both ends through the one formatter");
+assert.ok(
+  !/الآيات ١-\$\{/u.test(workerSource),
+  "and no card text writes a literal Arabic-Indic digit in front of a raw number any more",
+);
 
 console.log("arabic-numerals: ok");

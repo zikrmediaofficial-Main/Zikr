@@ -18,6 +18,7 @@
  */
 
 import { quranTextCreditAr } from "@/features/social/services/quran-text-credit";
+import { toArabicIndic } from "@/features/videos/services/arabic-numerals";
 
 export const BUNDLED_QURAN_RECITER = {
   code: "AaqibAzeez",
@@ -198,8 +199,12 @@ export function bundledQuranCardText(input: {
   surahNameAr: string;
   ayahCount: number;
 }): string {
+  // Both ends of the range go through the one formatter. This used to write a literal ١ and then
+  // `toLocaleString("ar-EG")` for the other end, which produced «الآيات ١-7» on a published film: the
+  // first number Arabic-Indic, the second Latin, in the same phrase. #942 fixed exactly this shape
+  // everywhere it looked, and missed the range because it formatted a standalone number.
   const last = Math.max(1, input.ayahCount);
-  return `سورة ${input.surahNameAr}، الآيات ١-${last.toLocaleString("ar-EG")}`;
+  return `سورة ${input.surahNameAr}، الآيات ${toArabicIndic(1)}-${toArabicIndic(last)}`;
 }
 
 /**
