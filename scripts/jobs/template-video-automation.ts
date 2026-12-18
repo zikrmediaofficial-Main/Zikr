@@ -11,6 +11,7 @@ import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
+import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -7567,7 +7568,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? String((request.content.ai as { scene?: unknown }).scene)
         : deterministicScene(request);
       const attempts = (request.generation_attempts ?? 0) + 1;
-      const terminalStatus = attempts >= engineConfig().maxRetries ? "failed" : "retry_wait";
+      // A content gap is not a transient failure. Retrying a row that has no published
+      // source costs three renders and then says «فاشل» about something a person can fix
+      // in a minute, so it is recorded terminally, in its own state, with the reason in
+      // the panel's own words instead of under a retry count.
+      const verdict = classifyRequestRejection(message, { title: request.title });
+      const terminalStatus = verdict.status ?? (attempts >= engineConfig().maxRetries ? "failed" : "retry_wait");
       try {
         await patchProcessingRequestWithLease({
           status: terminalStatus,
@@ -7576,7 +7582,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           generation_attempts: attempts,
           next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
           last_attempt_at: new Date().toISOString(),
-          error_message: "Template generation failed",
+          error_message: verdict.summary ?? "Template generation failed",
           error_details: message.slice(0, 2000),
         });
         failed += 1;
