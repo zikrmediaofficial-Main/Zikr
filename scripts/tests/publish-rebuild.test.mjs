@@ -37,29 +37,62 @@ assert.equal(
   "published content and a clean deploy history means rebuild",
 );
 
-// This assertion used to read "skip". It was corrected on 2026-12-17: skipping a publish that
-// happened while a build was already running is the silent-failure shape. The build may have read
-// the database before the publish, the queue item is already claimed so the next tick reports
-// published=0 and calls the site current, and the publisher stays green while the page is stale.
-// A deploy is still never stacked - the alarm dispatches nothing - but the run now says so.
-const running = [{ id: 9, status: "in_progress", conclusion: null }, ...clean];
+// The test used to be "is a deploy running at all", and on 2026-12-18 that question cost a film its
+// place on /videos: a deploy of an OLDER commit was building when the catalog row published, the
+// rebuild was refused, and nothing ever dispatched one. The question that matters is TIME: a deploy
+// carries a publish only if it STARTED after the publish was written. "Same commit, so it is covered"
+// is also wrong - a same-commit deploy that started before the row existed read a database without it.
+const SHA = "a".repeat(40);
+const PUBLISHED_AT = "2026-12-18T06:21:59Z";
+const BEFORE = "2026-12-18T06:10:00Z";
+const AFTER = "2026-12-18T06:25:00Z";
+const buildingBefore = [{ id: 9, status: "in_progress", conclusion: null, head_sha: SHA, created_at: BEFORE }, ...clean];
+const buildingAfter = [{ id: 9, status: "in_progress", conclusion: null, head_sha: SHA, created_at: AFTER }, ...clean];
+
 assert.equal(
-  decideDeploy({ published: 3, deploys: running }).action,
-  "alarm-inflight",
-  "a publish during a running build is loud, not a silent skip",
+  decideDeploy({ published: 3, deploys: buildingBefore, publishedAt: PUBLISHED_AT }).action,
+  "dispatch",
+  "a deploy that started BEFORE the publish cannot carry it, even on the same commit",
 );
-assert.match(decideDeploy({ published: 3, deploys: running }).reason, /already building/);
 assert.equal(
-  decideDeploy({ published: 0, deploys: running }).action,
+  decideDeploy({ published: 3, deploys: buildingBefore, publishedAt: PUBLISHED_AT }).behindInflight,
+  true,
+  "and the summary says it was dispatched behind a running deploy rather than instead of one",
+);
+assert.equal(
+  decideDeploy({ published: 3, deploys: buildingAfter, publishedAt: PUBLISHED_AT }).action,
+  "skip",
+  "a deploy that started AFTER the publish reads the database with the row in it",
+);
+assert.match(
+  decideDeploy({ published: 3, deploys: buildingAfter, publishedAt: PUBLISHED_AT }).reason,
+  /after the publish/,
+  "and the skip names the time it trusted, so the decision can be checked",
+);
+assert.equal(
+  decideDeploy({ published: 3, deploys: [{ id: 9, status: "in_progress", conclusion: null }, ...clean], publishedAt: PUBLISHED_AT }).action,
+  "dispatch",
+  "a running deploy with no readable timestamps cannot prove coverage, so the rebuild is dispatched",
+);
+assert.equal(
+  decideDeploy({ published: 0, deploys: buildingAfter, publishedAt: PUBLISHED_AT }).action,
   "skip",
   "a quiet tick during a running deploy is still a skip",
 );
 
-const queued = [{ id: 8, status: "queued", conclusion: null }, ...clean];
+// A queued deploy has not read the database yet, so it carries the publish - but the same time test
+// applies, and this pair is the one that matters for the queued case.
+const queuedAfter = [{ id: 8, status: "queued", conclusion: null, created_at: AFTER }, ...clean];
+const queuedBefore = [{ id: 8, status: "queued", conclusion: null, created_at: BEFORE }, ...clean];
 assert.equal(
-  decideDeploy({ published: 3, deploys: queued }).action,
+  decideDeploy({ published: 3, deploys: queuedAfter, publishedAt: PUBLISHED_AT }).action,
   "skip",
-  "a queued deploy is not doubled either",
+  "a deploy queued after the publish is not doubled",
+);
+assert.equal(
+  decideDeploy({ published: 3, deploys: queuedBefore, publishedAt: PUBLISHED_AT }).action,
+  "dispatch",
+  "a deploy queued before the publish is not trusted to carry it",
 );
 
 // A failed deploy: loud the first time, never retried, never repeated every tick.

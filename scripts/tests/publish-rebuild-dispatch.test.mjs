@@ -106,26 +106,30 @@ assert.equal(sent.length, 1, "published content must dispatch exactly one deploy
 assert.match(sent[0].href, /deploy-cloudflare\.yml\/dispatches$/);
 assert.deepEqual(JSON.parse(sent[0].body), { ref: "main" }, "the deploy is dispatched on main");
 
-// 3. A deploy already running when something published: never stacked, and never silent.
-//
-// This case used to assert a clean skip. A skip here is the silent failure: the build may have
-// read the database before the publish, the item is already claimed so the next tick reports
-// published=0, and the page stays stale with a green publisher. It still dispatches nothing.
+// 3. A deploy already running when something published: the question is TIME, not commit and not
+// status. On 2026-12-18 the old answer ("a deploy is running, do not stack") left a published film off
+// /videos for hours because that deploy started before the row was written. GitHub queues a dispatch
+// behind the running deploy, so dispatching is safe; skipping is what loses the publish.
+const PUBLISHED_AT = "2026-12-18T06:21:59Z";
+process.env.PUBLISH_COMPLETED_AT = PUBLISHED_AT;
 writeLog(3);
-calls = stubGithub({ deployRuns: [{ id: 9, status: "in_progress", conclusion: null }, ...clean] });
+calls = stubGithub({ deployRuns: [{ id: 9, status: "in_progress", conclusion: null, head_sha: "a".repeat(40), created_at: "2026-12-18T06:10:00Z" }, ...clean] });
 {
-  const before = process.exitCode;
-  process.exitCode = undefined;
-  const { errors, logs } = await quietConsole(() => main());
-  assert.equal(dispatches(calls).length, 0, "a running deploy is never stacked");
-  assert.equal(process.exitCode, 1, "publishing during a running build is loud");
-  assert.ok(
-    errors.some((line) => line.startsWith("::error::published 3 items while deploy run 9")),
-    "the alarm names the run it could not join",
-  );
-  assert.ok(logs.some((line) => line.includes("action=alarm-inflight")), "the decision is logged");
-  process.exitCode = before;
+  const { logs } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 1, "a deploy that started before the publish cannot carry it, so a rebuild is dispatched");
+  assert.ok(logs.some((line) => line.includes("action=dispatch")), "the decision is logged");
 }
+
+// 3a. A deploy that started AFTER the publish reads the database with the row in it, so no second
+// build is queued - and the skip names the run and time it trusted.
+writeLog(3);
+calls = stubGithub({ deployRuns: [{ id: 9, status: "in_progress", conclusion: null, head_sha: "a".repeat(40), created_at: "2026-12-18T06:25:00Z" }, ...clean] });
+{
+  const { logs } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 0, "a deploy created after the publish carries it, so nothing is stacked");
+  assert.ok(logs.some((line) => line.includes("action=skip")), "the decision is logged");
+}
+delete process.env.PUBLISH_COMPLETED_AT;
 
 // 3b. The dispatch is accepted but no run appears: that is not a deploy, and it must be loud.
 writeLog(3);

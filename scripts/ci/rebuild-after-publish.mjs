@@ -62,26 +62,40 @@ function finishedAt(run) {
  * `previousRun` is the publisher's own previous run, so a failure that was already
  * reported is not reported again.
  */
-export function decideDeploy({ published, deploys = [], previousRun = null }) {
+export function decideDeploy({ published, deploys = [], previousRun = null, currentSha = null, publishedAt = null }) {
   const active = deploys.find(run => ACTIVE_STATUSES.includes(run.status));
   if (active) {
-    // A queued deploy has not started its build, so the rows this run published are read when it
-    // builds and it carries them. A deploy already building is the dangerous case: its build may
-    // have read the database before this publish landed, and then nothing carries the content. The
-    // queue item is already claimed and published, so the next tick reports published=0 and skips
-    // as "still current" - the content sits stale until somebody deploys by hand, and the publisher
-    // reports success the whole time. That silence is the defect; name it and fail.
-    if (published > 0 && active.status === "in_progress") {
+    // The test is TIME, not commit and not status. A deploy carries a publish only if it started after
+    // the publish was written: a build that began before the row existed read a database without it and
+    // will ship a prerender that does not contain it, whatever commit it is building.
+    //
+    // Both wrong answers cost something real on 2026-12-18. "A deploy is running, do not stack" skipped
+    // a publish behind a deploy of an older commit, and the film stayed off /videos for hours. "Same
+    // commit, so it is covered" would have skipped a deploy that started before the row was written and
+    // shipped a build without it - the failure the 2026-12-17 note described.
+    const startedAt = active.created_at ? new Date(active.created_at) : null;
+    const publishedTime = publishedAt ? new Date(publishedAt) : null;
+    const covers = Boolean(
+      startedAt && publishedTime &&
+      Number.isFinite(startedAt.getTime()) && Number.isFinite(publishedTime.getTime()) &&
+      startedAt.getTime() > publishedTime.getTime(),
+    );
+    if (published > 0 && !covers) {
       return {
-        action: "alarm-inflight",
-        reason: `published ${published} item${published === 1 ? "" : "s"} while deploy run ${active.id} was already building; that build may have read the database before this publish, so those pages are not live until a deploy that includes them succeeds`,
+        action: "dispatch",
+        reason: `deploy run ${active.id} (${active.status}${active.head_sha ? ", " + String(active.head_sha).slice(0, 8) : ""}) was created at ${active.created_at ?? "an unknown time"}, which is not after the publish at ${publishedTime ? publishedTime.toISOString() : "an unknown time"}; it cannot carry this publish, so a rebuild is dispatched behind it`,
         run: active,
+        behindInflight: true,
       };
     }
     return {
       action: "skip",
-      reason: `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
+      reason: covers
+        ? `deploy run ${active.id} was created at ${startedAt.toISOString()}, after the publish at ${publishedTime.toISOString()}, so it reads the database with this publish in it`
+        : `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
       run: active,
+      covered: covers,
+      trustedRun: covers ? active : null,
     };
   }
 
@@ -189,17 +203,16 @@ export async function main() {
     previousRun = null;
   }
 
-  const decision = decideDeploy({ published, deploys: deployRuns.workflow_runs ?? [], previousRun });
+  const decision = decideDeploy({
+    published,
+    deploys: deployRuns.workflow_runs ?? [],
+    previousRun,
+    currentSha: process.env.GITHUB_SHA ?? null,
+    // This step runs after the site publish, so "now" is at or after the moment the rows were written.
+    // A deploy created after it necessarily read a database that contained them.
+    publishedAt: process.env.PUBLISH_COMPLETED_AT || new Date().toISOString(),
+  });
   console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
-
-  if (decision.action === "alarm-inflight") {
-    appendSummary(
-      `### Published during a running deploy\n\n${decision.reason}\n\nDeploy run: ${decision.run.html_url ?? `run ${decision.run.id}`}\nNothing retries this automatically: confirm that deploy includes the published rows, or dispatch another one.`,
-    );
-    console.error(`::error::${decision.reason}`);
-    process.exitCode = 1;
-    return;
-  }
 
   if (decision.action === "alarm") {
     const heading = decision.alreadyReported ? "Deploy still needs a human" : "Deploy needs a human";
@@ -215,7 +228,16 @@ export async function main() {
 
   if (decision.action === "skip") {
     appendSummary(`### No rebuild\n\n${decision.reason}`);
+    if (decision.covered) {
+      appendSummary(`Deploy run ${decision.run.html_url ?? `run ${decision.run.id}`} carries this publish; no rebuild was needed.`);
+    }
     return;
+  }
+
+  if (decision.behindInflight) {
+    appendSummary(
+      `### Rebuild dispatched behind a running deploy\n\n${decision.reason}\n\nDeploy run: ${decision.run.html_url ?? `run ${decision.run.id}`}`,
+    );
   }
 
   if (process.env.DRY_RUN === "1") {
