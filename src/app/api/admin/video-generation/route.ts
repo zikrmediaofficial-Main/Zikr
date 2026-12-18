@@ -13,28 +13,40 @@ export const dynamic = 'force-dynamic';
 
 const VIDEO_REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAdminApi('video.manage');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // The newest 500 rows, six columns, not the whole row.
+  //
+  // This used to ask for every column including `content` - the generation payload - for 500 rows,
+  // and the Layl panel polls it every fifteen seconds while its queue has work, which is exactly
+  // when the factory is busy. 240 polls an hour of 500 full rows per open tab, to read six fields.
+  // The select list is the whole win and it is one line; `category` and `content` are in it because
+  // the audience filter below reads both, and a narrower list that dropped them would have shown a
+  // kids request to an admin who cannot see kids.
+  const select = 'id,title,status,video_url,error_message,created_at,updated_at,category,content';
+  // A poll that cannot know what changed has to fetch everything. `since` is the change marker: a
+  // caller that has a previous answer sends the newest updated_at it saw and gets only newer rows.
+  // Nothing sends it yet, so behaviour is unchanged - but the route can answer the question now,
+  // and the queue form will ask it rather than repeating the constant cost.
+  const since = new URL(request.url).searchParams.get('since');
+  const sinceFilter = since && /^\d{4}-\d{2}-\d{2}T/.test(since)
+    ? `&updated_at=gt.${encodeURIComponent(since)}`
+    : '';
 
   try {
     const rows = await supabaseServerAdminRequest<Array<{
       id: string;
       title: string;
-      description: string | null;
-      category: string;
+      category: string | null;
       status: string;
-      youtube_id: string | null;
-      facebook_id: string | null;
       video_url: string | null;
-      heygen_video_id: string | null;
-      heygen_status: string | null;
       error_message: string | null;
-      error_details: string | null;
       created_at: string;
       updated_at: string;
       content: unknown;
-    }>>('/rest/v1/video_generation_requests?order=created_at.desc&limit=500');
+    }>>(`/rest/v1/video_generation_requests?select=${select}&order=created_at.desc&limit=500${sinceFilter}`);
 
     const kidsAuth = await requireAdminApi("kids.manage");
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
@@ -43,7 +55,13 @@ export async function GET() {
     for (const row of items) {
       if (row.status in counts) counts[row.status as keyof typeof counts] += 1;
     }
-    return NextResponse.json({ items, counts }, { headers: { 'Cache-Control': 'no-store' } });
+    // The revision is the newest updated_at in this answer, which is what a caller sends back as
+    // `since`. Derived from the rows already read, so the marker costs no extra query.
+    const revision = items.reduce<string | null>(
+      (newest, row) => (newest === null || row.updated_at > newest ? row.updated_at : newest),
+      null,
+    );
+    return NextResponse.json({ items, counts, revision }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[api/admin/video-generation] GET:', error);
     return NextResponse.json({ error: 'تعذر تحميل عمليات توليد الفيديو.' }, { status: 500 });
