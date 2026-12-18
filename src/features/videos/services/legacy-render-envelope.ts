@@ -11,6 +11,7 @@
  * constant, so nothing can ask for an arbitrary envelope.
  */
 import type { ExcludedBand } from "./video-text-artifact-detection";
+import { MEDIA_MAX_DURATION_SECONDS, MEDIA_MAX_LONG_FORM_SECONDS } from "./video-frame-diversity";
 
 /** A recorded caption band may never reach above this line, or it stops being a caption band. */
 const LOWEST_ALLOWED_BAND_TOP = 0.5;
@@ -43,14 +44,41 @@ export function captionBandFromContent(content: unknown): ExcludedBand[] | undef
 const LONG_FORM_TEMPLATE_PREFIXES = ["claymation-manual-", "prophet-story-longform-"];
 
 /**
- * Whether a stored render is a long-form film. Only these are measured against the long-form
- * duration limit; everything else keeps the 135-second envelope.
+ * The length class a stored render declares about itself.
+ *
+ * `longForm` is a declaration, and it has to be read as one: absent is not "short". It was read as
+ * a boolean for months, so a row that said nothing was measured against the 135-second template
+ * envelope - a 200-second episode failing a limit nobody had applied to it, and a 421-second film
+ * failing for the right verdict with the wrong reason. Unknown is a third answer, and it is
+ * measured against the STRICTER envelope: a row that does not say it is long-form does not get the
+ * long-form allowance. Declaring the class is the row's job; guessing it was ours.
  */
-export function isLongFormRender(row: {
+export type RenderLengthClass = "short" | "long" | "unknown";
+
+export function renderLengthClass(row: {
   template_version?: string | null;
   content?: Record<string, unknown> | null;
-}): boolean {
-  if (row.content?.longForm === true) return true;
+}): RenderLengthClass {
+  const declared = row.content?.longForm;
+  if (declared === true) return "long";
+  if (declared === false) return "short";
   const version = typeof row.template_version === "string" ? row.template_version.trim().toLowerCase() : "";
-  return LONG_FORM_TEMPLATE_PREFIXES.some((prefix) => version.startsWith(prefix));
+  if (LONG_FORM_TEMPLATE_PREFIXES.some((prefix) => version.startsWith(prefix))) return "long";
+  return "unknown";
+}
+
+/**
+ * The duration envelope a stored render is measured with, and the class it came from. Unknown is
+ * not skipped and not widened: it is measured, against the ordinary envelope, and the snapshot
+ * records that the class was never declared so a reader can tell the two apart.
+ */
+export function envelopeForRender(row: {
+  template_version?: string | null;
+  content?: Record<string, unknown> | null;
+}): { maxDurationSeconds: number; lengthClass: RenderLengthClass } {
+  const lengthClass = renderLengthClass(row);
+  return {
+    maxDurationSeconds: lengthClass === "long" ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+    lengthClass,
+  };
 }
