@@ -3,6 +3,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   BUNDLED_QURAN_RECITER,
   bundledQuranAudioUrl,
+  bundledQuranCardText,
 } from "@/features/videos/services/bundled-quran-audio";
 import {
   QURAN_AYAH_TIMINGS,
@@ -242,6 +243,48 @@ async function quranSource(
     cardText,
   };
 }
+/**
+ * The source for a whole-chapter quran film, which needs no ayah boundary.
+ *
+ * A window film cuts the recording at two measured numbers, so it cannot be made without them. A
+ * whole-chapter film plays the chapter and names no window: the boundary is not a fact it uses. Until
+ * this existed, resolveVideoSource answered `quran:62:1` for such a film through the ayah path, which
+ * returns null when the chapter has no measured timings - so every chapter outside the fourteen that
+ * have them was unfilmable as a quran film for a reason that had nothing to do with whether it can be
+ * filmed. The exemption is explicit here rather than a fallback in the caller, so the rule is readable.
+ */
+export async function resolveQuranChapterSource(surahId: number): Promise<VideoSource | null> {
+  if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114) return null;
+  const bundledAudioUrl = bundledQuranAudioUrl(surahId);
+  if (!bundledAudioUrl) return null;
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc&limit=300`
+  );
+  const ayahs = (rows ?? [])
+    .map((row) => ({ ayahNumber: Number(row.ayah_number) || 0, text: clean(row.text_uthmani || row.text_ar) }))
+    .filter((ayah) => ayah.text.length > 0);
+  if (!ayahs.length) return null;
+  const nameRows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
+    `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
+  );
+  const surahName = nameRows?.[0]?.name_ar || `السورة ${surahId}`;
+  const cardText = bundledQuranCardText({ surahNameAr: surahName, ayahCount: ayahs.length });
+  return {
+    id: `quran:${surahId}:1`,
+    category: "quran",
+    title: cardText,
+    text: ayahs.map((ayah) => ayah.text).join(" "),
+    sourceLabel:
+      `القرآن الكريم — سورة ${surahName} كاملة — تلاوة ${BUNDLED_QURAN_RECITER.nameAr} ` +
+      `(${BUNDLED_QURAN_RECITER.licence})`,
+    sourceUrl: `${QURAN_BASE}/${surahId}`,
+    audioUrl: bundledAudioUrl,
+    surahId,
+    ayahNumber: 1,
+    cardText,
+  };
+}
+
 async function hadithSource(
   id: string,
   category: "hadith" | "adhkar" = "hadith"

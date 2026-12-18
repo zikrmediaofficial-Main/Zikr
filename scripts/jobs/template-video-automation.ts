@@ -29,7 +29,7 @@ import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/ser
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
-import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
+import { listVideoSources, resolveQuranChapterSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
@@ -3607,8 +3607,34 @@ export async function validateSourceContent(request: GeneratedRequest) {
       if (Number.isInteger(surahId) && Number.isInteger(ayahNumber)) sourceId = `quran:${surahId}:${ayahNumber}`;
     }
     if (!sourceId) throw new Error(`${request.category} video rejected: a selected, published source is required.`);
-    const source = (await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId);
-    if (!source || source.category !== request.category) throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
+    // A whole-chapter quran film plays the chapter and names no window, so it does not need a measured
+    // ayah boundary; a window film does, because it cuts the recording at one. Until this exemption
+    // existed, every chapter outside the fourteen with timings was unfilmable for a reason that had
+    // nothing to do with whether it could be filmed - the Friday surah, 62, among them. The rule lives
+    // in resolveQuranChapterSource so it reads as a rule rather than as an absence.
+    const wholeChapterQuran = request.category === "quran" &&
+      !content.quranWindow &&
+      typeof content.audioStartMs !== "number" &&
+      Number.isInteger(Number(content.surahId));
+    const source = wholeChapterQuran
+      ? await resolveQuranChapterSource(Number(content.surahId))
+      : ((await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId));
+    if (!source || source.category !== request.category) {
+      // Name the cause. This message used to list four possibilities and be true of none of them: the
+      // Friday film was refused because chapter 62 has no measured timings, and the refusal said the
+      // source was missing or ungraded. A refusal that lists possibilities costs an hour every time it
+      // fires.
+      if (request.category === "quran") {
+        const detail = await resolveQuranSourceDetail(Number(content.surahId), Number(content.ayahNumber) || 1);
+        throw new Error(
+          "quran video rejected: " +
+            (detail.ok
+              ? "the chapter resolves but the film's own text does not match it"
+              : `${detail.failure.message} (${detail.failure.reason})`),
+        );
+      }
+      throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
+    }
     // The comparison target comes from resolveComparableSourceText, which resolves a corpus-backed
     // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
     // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
