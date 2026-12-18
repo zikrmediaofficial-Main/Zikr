@@ -1397,5 +1397,12 @@
     ],
     "width": 640,
     "height": 640
+  },
+  "/video/shows/layl/kids-cream-640.png": {
+    "widths": [
+      320
+    ],
+    "width": 640,
+    "height": 640
   }
 }
