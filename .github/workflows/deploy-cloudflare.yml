@@ -232,7 +232,11 @@ jobs:
       group: zikr-production-mutation
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Twenty minutes: the normal case is a build, two uploads and a warm that now selects a handful of
+    # routes in zero seconds. On 2026-12-18 this job sat for thirty minutes looking like progress, and
+    # a ceiling of forty let it. A step that waits is worse than a step that fails, because it reads
+    # as work being done.
+    timeout-minutes: 20
     # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
     # record step below uploads one. Everything else in this job talks to Cloudflare with its
     # own token, so nothing here needs write access to the repository.
