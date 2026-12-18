@@ -272,7 +272,11 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
       {
         method: "POST",
         body: JSON.stringify({ p_query: query, p_limit: 40 }),
-        timeoutMs: 12_000,
+        // 5 seconds, to match the function's own statement_timeout (20261218190000). A client timeout
+        // longer than the server's is not a timeout, it is a way of guaranteeing the reader sees an
+        // error: the call was measured at 13.58 s against a 12 s limit on 2026-12-18, so whether it
+        // failed or limped through depended on the day.
+        timeoutMs: 5_000,
         retries: 0,
         cache: "no-store",
       },

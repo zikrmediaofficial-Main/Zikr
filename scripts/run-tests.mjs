@@ -53,7 +53,17 @@ const RUNNERS = {
  * An entry without a reason is not allowed: the point is that skipping is a decision someone
  * made, not a file everyone forgot.
  */
-export const SKIP = {};
+export const SKIP = {
+  // This one needs the production database, and the suite must be able to run when the database is
+  // not answering: on 2026-12-18 Supabase's origin stopped accepting connections and this file
+  // turned every pull request red for a reason that was about Supabase rather than about the change,
+  // which froze the merge of the fix for the build's own database dependency. It runs in
+  // quality-gate.yml's "Live database" job instead: same file, same assertion, its own check, and
+  // that check is not one of the two main requires, so a red there is visible without stopping a
+  // merge. Moving it back into the suite is one line here.
+  "english-body-mirrors.test.mjs":
+    "needs the production database; runs in .github/workflows/quality-gate.yml (job live-database, check \"ZIKR / Live database\"), which reports without blocking merge",
+};
 
 /** Commands that are part of the suite but are not a test file. */
 const CHECKS = [

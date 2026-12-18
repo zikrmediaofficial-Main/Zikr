@@ -39,6 +39,11 @@ jobs:
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # A gate build never reads the database for the article catalogue. It serves the committed
+      # catalogue and the 30-day age rule is what keeps that honest; the refresh workflow is the
+      # only reader. On 2026-12-18 the gate was reading ~1,200 PostgREST pages per build, twice per
+      # run, ~370 runs a day, and the project ran out of the free tier's disk IO burst budget.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
@@ -122,16 +127,18 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
         timeout-minutes: 15
 
-      - name: Verify content bundles match their sources
+      # The bundles are generated, not authored: the Worker cannot walk the repository, so the build
+      # writes them and the runtime reads what the build wrote. This step used to also compare the
+      # freshly generated files against a committed copy and fail when they differed, which made every
+      # content PR carry a regenerated generated file. Two content PRs touching unrelated articles then
+      # conflicted on article-files.json, and the conflict was resolved by regenerating the file rather
+      # than by anything a reviewer could read. The comparison tested a copy against itself, so it goes;
+      # the generation stays, because the tests below and the build both need the file to exist.
+      - name: Generate the content bundles
         shell: bash
         run: |
           set -euo pipefail
           node scripts/build-content-bundles.mjs
-          if ! git diff --quiet -- public/content-bundles; then
-            echo "::error::public/content-bundles is stale. Run: node scripts/build-content-bundles.mjs and commit the result."
-            git --no-pager diff --stat -- public/content-bundles
-            exit 1
-          fi
         timeout-minutes: 5
 
       # These two guards read source only and ran exclusively in the deploy job until
@@ -384,6 +391,30 @@ jobs:
   # the pull request instead. The deploy step keeps its check as the last line rather than being
   # the first one to notice. It runs beside the suite rather than inside it, because it needs a
   # production build and the pull-request suite does not do one.
+  live-database:
+    # The one file in scripts/tests that reads the production database, and the reason the rest of
+    # the suite no longer has to. On 2026-12-18 Supabase's origin stopped accepting connections and
+    # returned zero bytes for over an hour; this test went red on every pull request for a reason
+    # that was about Supabase, not about the change, and it froze the merge of the fix for the
+    # build's own database dependency. The check is still real and still red when the two copies of
+    # an English body disagree - it is simply not one of the two checks main requires, so a database
+    # outage costs the evidence and not the ability to ship. A snapshot was the other option and it
+    # is worse: it only compares drift when somebody refreshes the snapshot.
+    name: "ZIKR / Live database (needs the database; reports, does not block merge)"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The seed and the mirror carry the same English body
+        run: node scripts/tests/english-body-mirrors.test.mjs
+
   static-pages:
     name: "ZIKR / Static pages match the build"
     # Pull requests only, deliberately. On a push to main this job built a second full copy of a
@@ -404,6 +435,9 @@ jobs:
       ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # Same as the gate job: a build serves the committed catalogue, and the refresh workflow is
+      # the only thing that reads the database for it.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback

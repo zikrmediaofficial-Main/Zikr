@@ -88,22 +88,46 @@ jobs:
               cat /tmp/result.json
               exit 1
             fi
+            # Record the migration in the ledger in the same run, because a statement that ran
+            # without a row is how 20261218160000 came to be applied twice and recorded never:
+            # this endpoint runs arbitrary SQL and does not touch schema_migrations by itself.
+            version=$(basename "$file" | sed -E 's/^([0-9]+)_.*/\1/')
+            name=$(basename "$file" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+            record=$(jq -n --arg q "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name') on conflict (version) do nothing returning version, name" '{query:$q}' \
+              | curl -s --max-time 60 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+                "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-)
+            echo "ledger row for $version: $record"
           done
-          echo "migrations applied inside one transaction each"
+          echo "migrations applied inside one transaction each, each recorded in schema_migrations"
 
-      - name: Assert the indexes the database actually holds
+      - name: Assert every index these files create, by definition rather than by name
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
-          out=$(jq -n --arg q "select indexname from pg_indexes where schemaname='public' and indexname in ('hadiths_book_published_id_idx','hadiths_book_sort_number_idx','hadiths_published_number_idx') order by 1" '{query:$q}' \
-            | curl -s --max-time 30 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+          # A name check cannot fail: `create index if not exists` succeeds whenever the name is
+          # taken, so a 201 proves a statement ran, not that the right index exists. On 2026-12-18
+          # this step was green about three indexes from earlier migrations while the file it had
+          # just applied was never looked at. So: read the index names out of the files that were
+          # applied, and assert each one exists, is valid and is ready.
+          names=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' $MIGRATIONS \
+            | sed -E 's/create (unique )?index (if not exists )?//' | sort -u)
+          echo "indexes these files create: $names"
+          test -n "$names" || { echo "ASSERT FAILED: no index names found in the applied files"; exit 1; }
+          in_list=$(printf "'%s'," $names | sed 's/,$//')
+          out=$(jq -n --arg q "select c.relname, i.indisvalid, i.indisready from pg_index i join pg_class c on c.oid=i.indexrelid where c.relname in ($in_list) order by 1" '{query:$q}' \
+            | curl -s --max-time 60 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
               "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-)
-          echo "pg_indexes says: $out"
-          echo "$out" | grep -q 'hadiths_book_published_id_idx' || { echo "ASSERT FAILED: hadiths_book_published_id_idx missing"; exit 1; }
-          echo "$out" | grep -q 'hadiths_book_sort_number_idx' || { echo "ASSERT FAILED: hadiths_book_sort_number_idx missing"; exit 1; }
-          echo "$out" | grep -q 'hadiths_published_number_idx' || { echo "ASSERT FAILED: hadiths_published_number_idx missing"; exit 1; }
+          echo "pg_index says: $out"
+          for name in $names; do
+            echo "$out" | grep -q "\"$name\"" || { echo "ASSERT FAILED: $name does not exist"; exit 1; }
+          done
+          # valid and ready, not merely present: an index can exist, carry the right name and be
+          # unusable after a failed concurrent build, and every one of those answers "present".
+          if echo "$out" | grep -q '"indisvalid": false'; then echo "ASSERT FAILED: an index is not valid"; exit 1; fi
+          if echo "$out" | grep -q '"indisready": false'; then echo "ASSERT FAILED: an index is not ready"; exit 1; fi
+          echo "every index these files create exists, is valid and is ready"
 
       - name: Explain the book-page statement after the change
         shell: bash
