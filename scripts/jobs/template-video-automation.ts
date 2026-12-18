@@ -272,6 +272,13 @@ let aiAttemptsUsed = 0;
  * than written as null, so the column keeps meaning "made for a slot".
  */
 const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
+/**
+ * A Facebook Reel stops at 90 seconds. A film longer than this still publishes to the Page, as an
+ * ordinary video: the surface changes, the publication does not. It is a constant here because it is
+ * a fact about the destination, and the routing reads the film's own duration against it.
+ */
+const FACEBOOK_REEL_MAX_SECONDS = 90;
+
 const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -5722,7 +5729,18 @@ export async function queueSocialItems(
     facebookSkipReason = "owner decision: template renders are not sent to Facebook";
     console.info(`[template-video] Facebook skipped for ${request.id}: template renders are not sent to Facebook (owner decision).`);
   } else if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
-    targets.push(content.videoFormat === "horizontal" ? "facebook" : "facebook_reels");
+    // A Reel stops at 90 seconds; a longer film still reaches the same Page, as an ordinary video.
+    // The surface is chosen from the film's own length rather than from the slot or the programme, so
+    // one rule covers every category: a two-minute recitation is not a Reel, and it is not dropped
+    // either. request.duration is the rendered length, written back by the render, not the target.
+    const filmSeconds = Number(request.duration);
+    const longerThanAReel = Number.isFinite(filmSeconds) && filmSeconds > FACEBOOK_REEL_MAX_SECONDS;
+    if (longerThanAReel) {
+      console.info(
+        `[template-video] ${request.id} is ${filmSeconds}s, longer than a Reel's ${FACEBOOK_REEL_MAX_SECONDS}s ceiling: publishing to Facebook as an ordinary video, not facebook_reels.`,
+      );
+    }
+    targets.push(content.videoFormat === "horizontal" || longerThanAReel ? "facebook" : "facebook_reels");
   } else {
     facebookSkipReason = "no enabled Facebook Page credential is stored, so the row carries YouTube only until the channel is configured";
   }
