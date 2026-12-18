@@ -1,3 +1,4 @@
+import { GoogleTagManager } from "@/components/layout/google-tag-manager";
 import { ROUTE_FALLBACK_GUARD_SHA256 } from "@/lib/route-fallback-guard-hash";
 import type { Metadata, Viewport } from "next";
 import { adsenseAccountMetaForDeployment } from "@/lib/ads/adsense-meta";
@@ -98,6 +99,11 @@ export async function buildRootMetadata(locale: Locale): Promise<Metadata> {
     other: adsenseOther,
     verification: {
       google: [
+        // The owner's Search Console property. Added as a THIRD tag rather than replacing the two
+        // below: they may still be verifying something, and removing someone else's verification to
+        // add this one is a trade nobody asked for. Google accepts several tags on one page and
+        // picks the one that matches the property being verified.
+        "y_beuagoJs-7DdOETm2J_4dz0I0WYhG5UBjgELzynTY",
         "wq9nowZwnBPIzL-Er-1I1Va4CMv-RQ4QqtEsIbdO8fs",
         "Of0DQJPyryp-UqLB2Xdr5bDSkQbm_rU7bjbL6l8uGCs",
       ],
@@ -220,6 +226,7 @@ export async function RootDocument({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
         <OfflineNavigationGuard />
+        <GoogleTagManager />
         <SiteShell locale={locale}>{children}</SiteShell>
         <NativeCapacitorBridgeLoader />
         <SettingsSync />
