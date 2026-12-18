@@ -1,0 +1,33 @@
+name: Deploy Drift Watch
+
+# Production trailing main is invisible unless something looks. site-health reads the served commit
+# and reports it; this acts on it. The push trigger stays off - the owner's switch - so the deploy is
+# dispatched, exactly as the publisher dispatches it after a publish.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deploy-drift
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Compare the served commit with main and dispatch when they differ
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/ci/deploy-drift-watch.mjs
