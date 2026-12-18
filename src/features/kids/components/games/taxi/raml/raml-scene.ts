@@ -37,8 +37,14 @@ import {
 } from "@/lib/games/taxi-loop";
 import {
   DRIVE,
+  CAR_CONTACT_SLOW,
+  PINCH_SECONDS,
   PINCH_SPEED,
+  SHOVE_INTERVAL_MS,
+  WALKER_CONTACT_SLOW,
   contactTakesSpeed,
+  escapeFrom,
+  shouldShovePinned,
   destinations,
   driveInto,
   footprints,
@@ -1166,6 +1172,8 @@ export class RamlScene {
   private deepest = 0;
   /** When the taxi first dropped to walking pace or below, so a traffic car cannot hold it there. */
   private pinnedSince: number | null = null;
+  /** When the car was last shoved out of a pinch, so it creeps rather than jumps. */
+  private lastShoveAt = 0;
   private readonly callbacks: RamlCallbacks;
   private readonly chunk: RamlChunk;
   private readonly destinations: Destination[];
@@ -1434,6 +1442,12 @@ export class RamlScene {
     } else {
       this.pinnedSince = null;
     }
+    // A pinned taxi is not shoved out of the way by the thing touching it: the
+    // push, not the speed cut, is what held it against traffic. Measured on the
+    // live build after the speed fix: 13 carHits, speed 0, and the car moved one
+    // metre in forty-five seconds with the throttle held - the actor's body push
+    // was cancelling every step the drive made.
+    const pinnedFrame = this.pinnedSince !== null && (pinnedNow - this.pinnedSince) / 1000 >= PINCH_SECONDS;
 
     for (const actor of this.carActors) {
       const point = roadPointAt(actor.road, actor.distance);
@@ -1451,10 +1465,11 @@ export class RamlScene {
       const touched = hit(bodies, (nxOut, nzOut, depth) => {
         // The push happens every frame - that is what keeps the bodies apart -
         // but the knock is billed once per contact, not sixty times a second.
-        pushOut(nxOut, nzOut, depth + 0.02);
+        // When the taxi is pinned the push moves the OTHER car instead.
+        if (!pinnedFrame) pushOut(nxOut, nzOut, depth + 0.02);
         // Away from the lane it was in: the other driver swerves toward the
         // kerb on its own side rather than stopping in the road.
-        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 0.55;
+        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * (pinnedFrame ? 2.2 : 0.55);
         // The other driver leaning on the horn belongs here; this scene has no
         // audio attached yet, so the honk waits for that rather than being faked.
         this.honkedAt = performance.now();
@@ -1469,7 +1484,7 @@ export class RamlScene {
           this.pendingDamage += cost;
           const pinned = this.pinnedSince === null ? 0 : (now - this.pinnedSince) / 1000;
           if (contactTakesSpeed(this.state.speed, pinned)) {
-            this.state = { ...this.state, speed: this.state.speed * 0.3 };
+            this.state = { ...this.state, speed: this.state.speed * CAR_CONTACT_SLOW };
           } else {
             // Pinned: the player keeps the damage but not the immobility. The
             // other car goes round instead of holding the taxi against the wall.
@@ -1487,17 +1502,25 @@ export class RamlScene {
       const cz = point.z + nz * (actor.offset + (actor.swerve ?? 0));
       if (Math.hypot(cx - this.state.x, cz - this.state.z) > 10) continue;
       const touched = hit([{ x: cx, z: cz, r: 0.42 }], (nxOut, nzOut, depth) => {
-        pushOut(nxOut, nzOut, depth + 0.02);
+        if (!pinnedFrame) pushOut(nxOut, nzOut, depth + 0.02);
         // A person steps back onto the pavement rather than being shoved along
         // the road: the swerve is outward, away from the centre-line.
-        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 0.9;
+        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * (pinnedFrame ? 2.5 : 0.9);
       });
       if (touched) {
         const now = performance.now();
         if (now - (actor.lastHitAt ?? 0) > 500) {
           actor.lastHitAt = now;
           this.personHits += 1;
-          this.state = { ...this.state, speed: this.state.speed * 0.55 };
+          const pinned = this.pinnedSince === null ? 0 : (now - this.pinnedSince) / 1000;
+          if (contactTakesSpeed(this.state.speed, pinned)) {
+            this.state = { ...this.state, speed: this.state.speed * WALKER_CONTACT_SLOW };
+          } else {
+            // Pinned: the player keeps the damage, but a person may not hold a
+            // taxi still. The walker steps much further aside than the 0.9 m it
+            // takes when the taxi is moving.
+            actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 2.5;
+          }
         }
       }
     }
@@ -2315,6 +2338,20 @@ export class RamlScene {
       this.blocked = false;
     }
     this.state = step.state;
+    // A car that has been at walking pace for a second with the throttle down is
+    // not stuck on a wall: a wall refuses the step, and that case is handled
+    // above. It is stuck on something the geometry cannot see - a pedestrian in
+    // front of it - so it is shoved out along the free line that gets farthest
+    // from the buildings. "Free" was the wrong question; "moving" is the right one.
+    const pinnedSeconds = this.pinnedSince === null ? 0 : (performance.now() - this.pinnedSince) / 1000;
+    if (shouldShovePinned(pinnedSeconds, input.throttle, performance.now() - this.lastShoveAt)) {
+      const out = escapeFrom(this.state, { shapes: this.shapes, barriers: this.barriers, radius: 1.5 });
+      if (out) {
+        this.state = { ...out, speed: this.state.speed };
+        this.lastShoveAt = performance.now();
+        this.pinnedSince = null;
+      }
+    }
     this.seconds += dt;
 
     this.legMetres += Math.hypot(this.state.x - this.lastX, this.state.z - this.lastZ);

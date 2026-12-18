@@ -122,3 +122,37 @@ test("the escape picks the way out, not the first free step", () => {
   assert.ok(there > here, `the step gets farther from the walls: ${here.toFixed(2)} -> ${there.toFixed(2)}`);
   assert.ok(out!.x > inside.x, "and it is east, toward the open end, not back into the U");
 });
+
+test("a car that starts inside a footprint gets out", () => {
+  // driveInto refuses every step that would put the car in a building, so this
+  // should not happen in play - but a spawn, a teleport or a bad chunk can put one
+  // there, and then a 0.3 m nudge is still inside the walls. Measured before the
+  // fix: a car at the centroid of a footprint never left it in 20 seconds.
+  const centroidOf = (polygon: Array<[number, number]>) => {
+    let x = 0;
+    let z = 0;
+    for (const [px, pz] of polygon) { x += px; z += pz; }
+    return { x: x / polygon.length, z: z / polygon.length };
+  };
+  let start: DriveState | null = null;
+  for (const shape of wall.shapes) {
+    const centre = centroidOf(shape.p);
+    if (hitsBuilding(centre.x, centre.z, wall.shapes, wall.radius)) { start = { ...centre, heading: 2.111, speed: 0 }; break; }
+  }
+  assert.ok(start, "the map has a footprint to start inside of");
+  let state = start!;
+  let escapedAt = -1;
+  for (let frame = 0; frame < 120; frame += 1) {
+    state = driveInto(state, { throttle: 1, brake: 0, steer: 0, reverse: 0 }, 1 / 60, false, wall).state;
+    if (!hitsBuilding(state.x, state.z, wall.shapes, wall.radius)) { escapedAt = frame; break; }
+  }
+  assert.ok(escapedAt >= 0, `the car left the building, at frame ${escapedAt}`);
+  assert.equal(hitsBuilding(state.x, state.z, wall.shapes, wall.radius), false, "and it is standing somewhere legal");
+});
+
+test("the ordinary pocket still gets a nudge, not a teleport", () => {
+  const out = escapeFrom(TRAPPED, wall);
+  assert.ok(out, "there is a way out of the measured pocket");
+  const moved = Math.hypot(out!.x - TRAPPED.x, out!.z - TRAPPED.z);
+  assert.ok(moved <= ESCAPE_STEP + 1e-6, `a car in a gap moves one nudge (${moved.toFixed(2)} m), not a jump`);
+});
