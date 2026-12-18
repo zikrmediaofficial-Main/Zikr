@@ -39,6 +39,11 @@ jobs:
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # A gate build never reads the database for the article catalogue. It serves the committed
+      # catalogue and the 30-day age rule is what keeps that honest; the refresh workflow is the
+      # only reader. On 2026-12-18 the gate was reading ~1,200 PostgREST pages per build, twice per
+      # run, ~370 runs a day, and the project ran out of the free tier's disk IO burst budget.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
@@ -430,6 +435,9 @@ jobs:
       ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # Same as the gate job: a build serves the committed catalogue, and the refresh workflow is
+      # the only thing that reads the database for it.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback

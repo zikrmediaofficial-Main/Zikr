@@ -38,6 +38,20 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const report = process.argv.includes("--report");
 const strict = process.env.ARTICLE_CATALOGUE_STRICT === "1";
+/**
+ * Who is allowed to read the database for this catalogue.
+ *
+ * "committed" (the default) serves content/article-catalogue.json and never opens a connection: a
+ * pull request, a static-pages build and a deploy all take this path, so none of them spends the
+ * database's disk IO on a build. "live" is the refresh, and it is the only thing that reads the
+ * rows; it runs on its own schedule and opens a pull request with what it found.
+ *
+ * On 18 December the project ran out of its free-tier disk IO burst budget and stopped answering
+ * authenticated reads. The gate was reading roughly 1,200 PostgREST pages per build, twice per run,
+ * about 370 runs a day - the gate had spent the allowance it then died of. This switch is the fix:
+ * the volume leaves CI, and the age rule below is what stops a catalogue nobody refreshed.
+ */
+const source = process.env.ARTICLE_CATALOGUE_SOURCE === "live" ? "live" : "committed";
 const publishedState = process.env.ARTICLE_CATALOGUE_PUBLISHED_STATE === "database" ? "database" : "file";
 const URL_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
 
@@ -159,6 +173,13 @@ async function request(query, prefer) {
   // than a fresh bake and better than no build; the age check below still decides whether that
   // committed catalogue is too old to serve.
   if (!refused) {
+    if (source === "live") {
+      // The refresh is the only reader, so it has nothing to fall back to: a refresh that served
+      // the committed catalogue would report success while the snapshot it was supposed to update
+      // stayed exactly as old as it was. It fails, loudly, and the age rule keeps counting.
+      console.error("[article-catalogue] REFRESH FAILED: the database did not answer, and a refresh has nothing to fall back to. The committed catalogue is unchanged.");
+      process.exit(1);
+    }
     keepCommittedCatalogue("THE DATABASE DID NOT ANSWER");
     process.exit(0);
   }
@@ -192,8 +213,12 @@ async function databaseCount(filter) {
   return Number(total);
 }
 
-if (!URL_BASE || !KEY) {
-  keepCommittedCatalogue();
+if (!URL_BASE || !KEY || source === "committed") {
+  keepCommittedCatalogue(
+    source === "committed" && URL_BASE && KEY
+      ? "BUILD READS THE COMMITTED CATALOGUE"
+      : "NO DATABASE CONFIGURATION",
+  );
   // The committed catalogue records the same disagreement, so a build that serves it checks it
   // too: regenerating the catalogue without updating the baseline fails here, not in a deploy.
   let committedHidden = [];

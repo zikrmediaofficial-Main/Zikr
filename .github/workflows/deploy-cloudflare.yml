@@ -452,7 +452,7 @@ jobs:
           # the step that compares the generated catalogue against the database's own counts and
           # fails the deploy when they differ. ARTICLE_CATALOGUE_PUBLISHED_STATE=database here is
           # the flip; unset, the row's published state is measured but the files still decide.
-          ARTICLE_CATALOGUE_STRICT=1 node scripts/bake-article-catalogue.mjs
+          ARTICLE_CATALOGUE_STRICT=1 ARTICLE_CATALOGUE_SOURCE=committed node scripts/bake-article-catalogue.mjs
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report.txt"
 
