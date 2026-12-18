@@ -92,6 +92,21 @@ function refusal(record) {
   return null;
 }
 
+const blocked = [];
+for (const record of records) {
+  const reason = refusal(record);
+  if (reason) blocked.push({ route: record.route, width: record.width, reason });
+}
+
+if (blocked.length) {
+  for (const item of blocked) console.error(`[contrast:capture] REFUSED ${item.route} @${item.width}: ${item.reason}`);
+  console.error(
+    `[contrast:capture] stopping: ${blocked.length} of ${records.length} captures are not the panel. ` +
+      "Nothing was written to the baseline. Check that the panel is serving before capturing again.",
+  );
+  process.exit(1);
+}
+
 // Every admin route the app actually has must be in this capture, or the sweep is an allowlist
 // that quietly shrinks in coverage every time someone adds a page. On 2026-12-18 the baseline held
 // 57 pages against 66 admin routes: nine had never been measured, and they were the newest
@@ -126,21 +141,6 @@ if (uncovered.length) {
   console.error(
     `[contrast:capture] stopping: ${uncovered.length} admin route(s) exist that this capture does not cover. ` +
       "Add them to the capture rather than letting the sweep report a clean subset.",
-  );
-  process.exit(1);
-}
-
-const blocked = [];
-for (const record of records) {
-  const reason = refusal(record);
-  if (reason) blocked.push({ route: record.route, width: record.width, reason });
-}
-
-if (blocked.length) {
-  for (const item of blocked) console.error(`[contrast:capture] REFUSED ${item.route} @${item.width}: ${item.reason}`);
-  console.error(
-    `[contrast:capture] stopping: ${blocked.length} of ${records.length} captures are not the panel. ` +
-      "Nothing was written to the baseline. Check that the panel is serving before capturing again.",
   );
   process.exit(1);
 }
