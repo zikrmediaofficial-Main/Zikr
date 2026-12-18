@@ -57,18 +57,14 @@ import { repairPublishedDescription, linkOriginsIn } from "../../src/features/so
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
-<<<<<<< HEAD
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
 import {
   TRUE_PEAK_CEILING_DBFS,
   TRUE_PEAK_MEASUREMENT_MARGIN_DB,
   exceedsTruePeakCeiling,
   parseLoudnormTruePeakDbfs,
 } from "../../src/features/videos/services/video-audio-peak";
-=======
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
-import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
->>>>>>> origin/main
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
