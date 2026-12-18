@@ -218,6 +218,14 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
         timeout-minutes: 3
 
+      # A workflow that does not parse cannot run at all, and a broken workflow is invisible until
+      # something needs it. The Quality Gate has run this on every pull request; the gate that
+      # ships to production had not. Declared as a shared step in scripts/verify-shared-gate-steps.mjs.
+      - name: Validate all GitHub Actions workflows
+        shell: bash
+        run: bash scripts/verify-workflow-syntax.sh
+        timeout-minutes: 5
+
       # The suite reads public/content-bundles/article-files.json, which is generated rather than
       # committed since #1088. The Quality Gate has this step and this job did not, so on
       # 2026-12-18 the deploy gate failed on a file that a fresh checkout no longer contains
@@ -443,6 +451,12 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # The thousand hadith detail pages are baked here and nowhere else. The project logs
+          # showed 748,703 reads of `hadiths` in 24 hours - one per prerendered page per build -
+          # because every gate and mirror build baked them too, roughly a thousand rows for every
+          # pull request. This build still bakes them, so production is unchanged; a build without
+          # this flag renders the route on demand and the pages still answer.
+          HADITH_PRERENDER: "1"
           # Prerendered routes read the database the same way the Worker does. Without
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
@@ -1913,7 +1927,24 @@ jobs:
           # Same reason as the load check: postdeploy-smoke.mjs sends this header when the
           # variable is present, and the block rule matches the browser it drives.
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          # Screenshots go somewhere the next step can upload. On 2026-12-18 this smoke failed on
+          # the no-script drawer and wrote the one image that explained it to the runner's /tmp,
+          # which the runner took with it: the failure had to be reproduced by hand to be
+          # understood. Evidence that dies with the runner cannot be read twice.
+          SMOKE_SHOT_DIR: ${{ runner.temp }}/smoke
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
+
+      # The smoke's evidence, kept whether it passed or failed. A red deploy whose only image was
+      # on a deleted runner is a red deploy nobody can diagnose; the run id and the step name are in
+      # the artifact name so the image for a given failure is findable from the run page.
+      - name: Keep the smoke's screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postdeploy-smoke-${{ github.run_id }}-${{ github.job }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 7
+          if-no-files-found: ignore
 
       # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
       # array for every query in both languages, and nothing in this pipeline noticed. A commit

@@ -31,10 +31,10 @@ assert.deepEqual(
   [...CACHEABLE_HUBS].sort(),
   [
     "/companions", "/dua", "/duas", "/en/companions", "/en/dua", "/en/duas",
-    "/en/hadith", "/en/library", "/en/prophets", "/en/videos",
-    "/hadith", "/library", "/prophets", "/videos",
+    "/en/hadith", "/en/library", "/en/prophets", "/en/quran", "/en/videos",
+    "/hadith", "/library", "/prophets", "/quran", "/videos",
   ],
-  "the hub set must be exactly these fourteen, in both trees",
+  "the hub set must be exactly these sixteen, in both trees",
 );
 
 assert.deepEqual(
@@ -46,6 +46,7 @@ assert.deepEqual(
     ["/companions/", 1, null], ["/en/companions/", 1, null],
     ["/prophets/", 1, null], ["/en/prophets/", 1, null],
     ["/library/", 2, null], ["/en/library/", 2, null],
+    ["/mushaf/", 1, null], ["/en/mushaf/", 1, null],
     ["/duas/", 1, null], ["/en/duas/", 1, null],
     ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
   ],
@@ -57,6 +58,13 @@ assert.deepEqual(
   ["story-", "game-", "quiz-", "activity-", "zikr-kids-", "memorize-"],
   "the kids cache admits these six content families and nothing else",
 );
+
+// The Qur'an tree, and the depth that is deliberately refused: /mushaf/2 is a surah and is served
+// (measured 200 on the live site), /mushaf/2/255 is not a route this app answers (measured 404).
+assert.equal(cacheablePublicPath("/mushaf/2"), true, "a surah page is public content and is cached");
+assert.equal(cacheablePublicPath("/en/mushaf/2"), true, "the English surah page is cached too");
+assert.equal(cacheablePublicPath("/mushaf/2/255"), false, "a path this app does not serve stays out of the cache");
+assert.equal(cacheablePublicPath("/mushaf/2/"), true, "a trailing slash normalises to the surah page");
 
 // Every hub is admitted, and the trailing-slash form of it is admitted too.
 for (const hub of CACHEABLE_HUBS) {

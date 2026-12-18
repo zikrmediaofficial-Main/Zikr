@@ -81,12 +81,37 @@ jobs:
         run: |
           set -uo pipefail
           git show HEAD:content/article-catalogue.json > /tmp/before.json 2>/dev/null || echo '{"articles":{}}' > /tmp/before.json
-          if git diff --quiet -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json; then
-            echo "the committed catalogue already matches the rows; nothing to open"
+          # A byte diff is not the question. The bake stamps generatedAt on every run, so the files
+          # always differ and a `git diff --quiet` test always says changed - which means the branch
+          # below that says "the committed catalogue already matches the rows" could never be
+          # reached, and a nightly pull request would open on an empty change forever.
+          #
+          # So compare what the artefact says, not the bytes it was written in: each JSON file with
+          # generatedAt removed. The timestamp stays in the artefact, because the build's 30-day age
+          # rule measures it; it just does not count as a change.
+          normalise() {
+            jq -S 'del(.generatedAt)' "$1" 2>/dev/null || cat "$1"
+          }
+          changed_files=""
+          for f in content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json; do
+            before="<absent>"
+            if git cat-file -e "HEAD:$f" 2>/dev/null; then
+              git show "HEAD:$f" > /tmp/head-file.json 2>/dev/null && before=$(normalise /tmp/head-file.json)
+            fi
+            after="<absent>"
+            if [ -f "$f" ]; then after=$(normalise "$f"); fi
+            if [ "$before" != "$after" ]; then
+              echo "changed by content: $f"
+              changed_files="$changed_files $f"
+            fi
+          done
+          if [ -z "$changed_files" ]; then
+            echo "the committed catalogue already matches the rows; nothing to open (generatedAt moved, nothing else did)"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "files changed by content:$changed_files"
           git --no-pager diff --stat -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json
           # Which rows, and how many. A refresh whose pull request says only "the rows changed" makes
           # a reviewer go and find out; the point of opening it is to say.
@@ -120,7 +145,11 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Not secrets.GITHUB_TOKEN: this repository has can_approve_pull_request_reviews off, so a
+          # pull request opened with the workflow token is refused - "GitHub Actions is not permitted
+          # to create or approve pull requests". The GH_TOKEN secret is a token that can. The push
+          # still uses the checkout's credentials, which do have contents: write.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
           set -euo pipefail
           branch="automation/article-catalogue-refresh"
@@ -133,9 +162,28 @@ jobs:
           git push --force origin "$branch"
           number=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
-            gh pr create --base main --head "$branch" \
+            # If the pull request cannot be opened, say so where a person will read it and leave the
+            # run green: the rows changed, the branch is pushed, and a human opens the pull request.
+            # A nightly red because a bot is not allowed to open a pull request is noise, and noise
+            # is how the one red that matters gets ignored.
+            if ! out=$(gh pr create --base main --head "$branch" \
               --title "chore(content): refresh the article catalogue from the rows" \
-              --body-file /tmp/pr-body.md
+              --body-file /tmp/pr-body.md 2>&1); then
+              echo "::warning::the rows changed and the branch $branch is pushed, but the pull request could not be opened: $out"
+              echo "A human must open it: https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch"
+              {
+                echo "### The rows changed; the pull request could not be opened"
+                echo
+                echo '```'
+                echo "$out"
+                echo '```'
+                echo
+                echo "Open it by hand: https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch"
+                echo
+                cat /tmp/pr-body.md
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
           else
             gh pr comment "$number" --body-file /tmp/pr-body.md
             echo "updated the open pull request #$number"

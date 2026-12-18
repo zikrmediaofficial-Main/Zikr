@@ -109,12 +109,34 @@ function sourceSocialCaption(request: VideoGenerationRequest) {
   return baseCaption;
 }
 
+/**
+ * Opt-in overrides for a caller whose row is not a template render.
+ *
+ * The default is the studio's row: status 'pending', the renderer's template version, and the
+ * source and content hashes derived from the text. A handmade film is not that - it is already
+ * cut, and a template version or a source hash on it would be read downstream as a measurement
+ * nobody made. So each of these is opt-in and every one of them defaults to today's behaviour.
+ */
+export type VideoGenerationRequestWriteOptions = {
+  status?: string;
+  videoUrl?: string | null;
+  provider?: string | null;
+  /** False: write the content exactly as given, with no template version and no derived hashes. */
+  deriveMeasurements?: boolean;
+  /**
+   * The request function to write through. Callers that take one as an argument - so their rules
+   * can be tested without a database - pass it here instead of the shared admin client.
+   */
+  request?: <T>(path: string, init?: RequestInit) => Promise<T | null>;
+};
+
 /** Create a durable video-generation request for the canonical template worker. */
 export async function createVideoGenerationRequest(data: {
   title: string;
   description: string;
   category: string;
   content: string | Record<string, unknown>;
+  options?: VideoGenerationRequestWriteOptions;
 }): Promise<VideoGenerationRequest | null> {
   try {
     let content: Record<string, unknown> = {};
@@ -162,17 +184,23 @@ export async function createVideoGenerationRequest(data: {
       style,
     });
 
-    content = {
-      ...content,
-      renderer: typeof content.renderer === 'string' ? content.renderer : 'template',
-      // Kids suitability is tracked separately; YouTube distribution remains general.
-      publicDistributionAudience: "general",
-      templateVersion,
-      sourceHash: sourceHashValue,
-      contentHash: contentHashValue,
-    };
+    const options = data.options ?? {};
+    const deriveMeasurements = options.deriveMeasurements !== false;
+    const request = options.request ?? supabaseServerAdminRequest;
 
-    const result = await supabaseServerAdminRequest<VideoGenerationRequest[]>(
+    if (deriveMeasurements) {
+      content = {
+        ...content,
+        renderer: typeof content.renderer === 'string' ? content.renderer : 'template',
+        // Kids suitability is tracked separately; YouTube distribution remains general.
+        publicDistributionAudience: "general",
+        templateVersion,
+        sourceHash: sourceHashValue,
+        contentHash: contentHashValue,
+      };
+    }
+
+    const result = await request<VideoGenerationRequest[]>(
       '/rest/v1/video_generation_requests',
       {
         method: 'POST',
@@ -182,10 +210,20 @@ export async function createVideoGenerationRequest(data: {
           description: data.description.trim(),
           category,
           content,
-          source_hash: sourceHashValue,
-          content_hash: contentHashValue,
-          template_version: templateVersion,
-          status: 'pending',
+          // The measurements are written only when this row is a template render. A caller that
+          // opts out keeps exactly what it wrote - its status, its video_url, its provider - and
+          // no hash or template version is invented for a film no template produced. Every other
+          // caller gets them, because deriveMeasurements defaults to true.
+          ...(deriveMeasurements
+            ? {
+                source_hash: sourceHashValue,
+                content_hash: contentHashValue,
+                template_version: templateVersion,
+              }
+            : {}),
+          ...(options.videoUrl ? { video_url: options.videoUrl } : {}),
+          ...(options.provider ? { provider: options.provider } : {}),
+          status: options.status ?? 'pending',
           error_message: null,
           error_details: null,
           updated_at: new Date().toISOString(),
