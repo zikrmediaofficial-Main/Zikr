@@ -46,9 +46,10 @@ place is not left outside every film.
 
 ## What the checks cannot do
 
-- The letter match is tolerant, so it tolerates a small real error. That is safe only because the CARD text is
-  checked exactly against `public/quran/mushaf-hafs.json` by the auto-approval verse gate; the fuzziness here is
-  bounded by that exact check.
+- The letter match is tolerant, so it tolerates a small real error. **That is safe only because the CARD text is
+  checked exactly against `public/quran/mushaf-hafs.json` by the auto-approval verse gate: a fuzzy matcher decides
+  where a boundary falls, an exact check decides what is written on the card.** Anyone later who loosens the card
+  check to make something pass would be removing the thing that makes the fuzzy boundary check acceptable.
 - A wrong boundary that lands on a word identical at both ends of a join cannot be seen from the words alone.
 - The per-word coverage percentage is not a score and must not be read as one.
 - Nothing here listens to the audio. A boundary that the transcript agrees with is not proof that the reciter
