@@ -135,6 +135,6 @@ jobs:
           }
           # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
           # endpoint serves one unified table and every source is a source_name filter.
-          run "columns" "select name from system.columns where table = 'logs' order by name limit 200"
-          run "shape" "select timestamp, event_message from logs limit 1"
-          run "count" "select count(*) as n from logs"
+          run "user agent" "select arrayElement(splitByString(' | ', event_message), -1) as ua, count(*) as n from logs group by ua order by n desc limit 20"
+          run "path without query" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs group by path order by n desc limit 10"
+          run "hadith walks" "select count(*) as n from logs where event_message like '%hadith_number=eq.%'"
