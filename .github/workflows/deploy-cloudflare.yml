@@ -210,6 +210,24 @@ jobs:
         run: node scripts/ensure-ffmpeg.mjs
         timeout-minutes: 5
 
+      # The bundles are generated, not authored: the Worker cannot walk the repository, so the build
+      # writes them and the runtime reads what the build wrote. The Quality Gate has had this step all
+      # along; this job never did, and until 2026-12-18 it did not matter because the generated file was
+      # also committed. #1088 stopped committing it - correctly, since a committed copy of a generated
+      # file made every content pull request conflict - and the next deploy from a clean checkout failed
+      # its gate with "ENOENT: no such file or directory, open 'public/content-bundles/article-files.json'"
+      # at scripts/tests/article-english-body.test.ts. The gate refused to report success without
+      # deploying, which is the guard working; the missing step is what it was missing.
+      #
+      # This is a step rather than a test that generates its own input: a test that manufactures the
+      # fixture when it is absent goes green even when the generator itself is broken.
+      - name: Generate the content bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-content-bundles.mjs
+        timeout-minutes: 5
+
       - name: Install ripgrep
         # build-scoped-cache.test.ts scans the source with rg, deliberately: a hand-rolled walker over
         # the tree would be slower and would quietly scan less. The runner image does not carry it, so
