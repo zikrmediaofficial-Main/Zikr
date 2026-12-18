@@ -33,15 +33,18 @@ export function isValidPage(page: number): boolean {
  * generated file instead of being read per request.
  */
 async function mushafBundle(): Promise<{ pages: Record<string, unknown>; index: unknown; reciters: unknown }> {
-  // Excluded from the Worker's traced files (next.config.ts): every caller is a `force-static`
-  // route with `dynamicParams = false`, so this import runs during the prerender only. If a route
-  // ever reaches it at request time, say so in words instead of failing with a missing module.
+  // Read from disk at build time rather than imported, because a JSON import is inlined into the
+  // Worker's module graph whether or not the file is traced: the deploy measured 35.41 MB against a
+  // 34 MB budget with this 1.6 MB file inside handler.mjs. Every caller is a `force-static` route
+  // with `dynamicParams = false`, so the read only ever happens in Node during the prerender.
   try {
-    const { default: bundle } = await import("../../../content/mushaf/bundle.json");
-    return bundle as { pages: Record<string, unknown>; index: unknown; reciters: unknown };
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const path = join(process.cwd(), "content/mushaf/bundle.json");
+    return JSON.parse(readFileSync(path, "utf8")) as { pages: Record<string, unknown>; index: unknown; reciters: unknown };
   } catch (error) {
     throw new Error(
-      "mushaf data is prerender-only and is not in the Worker bundle: the route that called readMushaf* must be force-static with dynamicParams = false, or the data has to be served as a static asset",
+      "mushaf data is prerender-only and is read from disk at build time: the route that called readMushaf* must be force-static with dynamicParams = false",
       { cause: error },
     );
   }
