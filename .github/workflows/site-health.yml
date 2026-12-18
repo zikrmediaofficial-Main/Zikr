@@ -250,6 +250,20 @@ jobs:
           echo "::error::Site health check: ${{ steps.probe.outputs.verdict }} (worker ${{ steps.probe.outputs.worker_code }}, root ${{ steps.probe.outputs.root_code }}) - ${{ steps.decision.outputs.reason }}"
           exit 1
 
+      # Production trailing main is a state this job is already in the best position to see: it holds
+      # the served commit and it runs every fifteen minutes. Reporting it and leaving it is half a
+      # mechanism, so the dispatch lives here rather than in a second scheduled job reading the same
+      # endpoint for the same fact - two watchers would leave the next person guessing which one owns
+      # production. The guards are in the script: never stack on a deploy already queued or running,
+      # never retry a failed one from here, and always log what it saw and what it did.
+      - name: Deploy when production is behind main
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/ci/deploy-drift-watch.mjs
+
       - name: Note a filtered probe without failing
         if: steps.probe.outputs.verdict == 'edge_challenge'
         run: echo "::warning::The site answered with an edge challenge to this runner. That is a filter on the runner, not evidence about the site, so it does not fail the check."

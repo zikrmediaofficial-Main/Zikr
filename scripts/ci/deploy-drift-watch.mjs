@@ -12,6 +12,10 @@
  * It uses the dispatch rather than a push because the push trigger is deliberately off and that
  * switch belongs to the owner.
  *
+ * It runs as a step of site-health.yml rather than in a scheduled job of its own: that job already
+ * holds the served commit and already runs every fifteen minutes, and a second watcher reading the
+ * same endpoint for the same fact would leave the next person guessing which one owns production.
+ *
  * Three guards, for the same reasons the publisher's rebuild has them:
  *   1. Never stack: if a deploy run is queued or running, do nothing - it may already be carrying
  *      this.
