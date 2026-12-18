@@ -11,17 +11,24 @@ import { cardAss, ensureScrim, scrimChain, splitBasmala } from "./per-ayah-card"
 const OUT = "/downloads/per-ayah-proof";
 mkdirSync(OUT, { recursive: true });
 
-const report = execFileSync("npx", ["--yes", "tsx@4.23.15", "scripts/quran-ayah-timings-report.ts", "/tmp/dumps-local", "public/audio/quran", "--emit"], {
-  cwd: "/downloads/zikr",
-  encoding: "utf8",
-  maxBuffer: 1 << 26,
-});
-const block = /\[106, \[([\s\S]*?)\n  \]\],/.exec(report)![1];
-const timings = [...block.matchAll(/ayahNumber: (\d+), startMs: (\d+), endMs: (\d+)/g)].map((m) => ({
-  ayahNumber: Number(m[1]),
-  startMs: Number(m[2]),
-  endMs: Number(m[3]),
-}));
+// The timings come from the report, unless a corrected file is given: the boundary check names a boundary that is
+// one word late, and the repair is a file of its own rather than an edit to the planner.
+const override = process.argv[2];
+const timings = override
+  ? (JSON.parse(readFileSync(override, "utf8")) as Array<{ ayahNumber: number; startMs: number; endMs: number }>)
+  : (() => {
+      const report = execFileSync("npx", ["--yes", "tsx@4.23.15", "scripts/quran-ayah-timings-report.ts", "/tmp/dumps-local", "public/audio/quran", "--emit"], {
+        cwd: "/downloads/zikr",
+        encoding: "utf8",
+        maxBuffer: 1 << 26,
+      });
+      const block = /\[106, \[([\s\S]*?)\n  \]\],/.exec(report)![1];
+      return [...block.matchAll(/ayahNumber: (\d+), startMs: (\d+), endMs: (\d+)/g)].map((m) => ({
+        ayahNumber: Number(m[1]),
+        startMs: Number(m[2]),
+        endMs: Number(m[3]),
+      }));
+    })();
 console.log("106 timings:", timings.map((t) => `${t.ayahNumber}:${(t.startMs / 1000).toFixed(2)}-${(t.endMs / 1000).toFixed(2)}`).join("  "));
 
 const mushaf = JSON.parse(readFileSync("/downloads/zikr/public/quran/mushaf-hafs.json", "utf8")) as Array<{
