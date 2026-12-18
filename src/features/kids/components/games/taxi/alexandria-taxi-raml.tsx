@@ -7,6 +7,7 @@ import type { WorldHud } from "@/features/kids/components/games/world-game-stage
 import { KidsGameHeader, KidsGameStage } from "@/features/kids/components/games/kids-game-kit";
 import type { RamlScene } from "@/features/kids/components/games/taxi/raml/raml-scene";
 import type { RamlChunk } from "@/features/kids/components/games/taxi/raml/raml-drive";
+import { attachDebugHook } from "@/features/kids/components/games/taxi/raml/raml-debug";
 import { RamlShiftRunner } from "@/features/kids/components/games/taxi/raml/raml-shift-runner";
 import { RamlPauseMenu, RamlShiftHud } from "@/features/kids/components/games/taxi/raml/raml-shift-hud";
 import type { ShiftReport, ShiftView } from "@/features/kids/components/games/taxi/raml/passengers";
@@ -102,6 +103,9 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
           },
         });
         sceneRef.current = scene;
+        // Measurement surface for the deployed build (?debug=1): the scene's own
+        // numbers on the page. Without the flag this returns immediately.
+        attachDebugHook(scene, window.location.search);
         // The shift owns the fares now, so the scene keeps its destinations empty
         // and pays nothing by itself.
         scene.setAutoFares(false);
