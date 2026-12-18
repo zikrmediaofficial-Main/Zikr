@@ -53,7 +53,14 @@ function walk(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
-const FILES = [...walk("src"), ...walk("scripts")];
+// Root-level scripts too: the ad-hoc builders that produce request objects live at the
+// repository root (build-yunus-rows.ts and its siblings), which is exactly where a new
+// writer would be least likely to be noticed.
+const FILES = [
+  ...walk("src"),
+  ...walk("scripts"),
+  ...readdirSync(".").filter((entry) => /\.(ts|mjs|js)$/.test(entry)),
+];
 
 const found = new Map<string, number>();
 for (const file of FILES) {
