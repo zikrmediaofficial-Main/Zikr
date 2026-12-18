@@ -316,6 +316,17 @@ export async function searchPage(
     searchIndexedContent(cleanQuery),
     searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
   ]);
+  if (indexed !== null && indexed.failed) {
+    // The index did not answer, and the expensive thing to do here is what this function used to
+    // do: fan out to hadith, duas, prophets, companions, stories, articles, scholars and the
+    // content library IN ONE REQUEST. A request that is already in trouble then costs several
+    // times what a healthy one costs, and the Worker dies of CPU - which is the 1102 that readers
+    // were seeing. A failure path must never be more expensive than the success path, so this one
+    // returns nothing and says so.
+    console.error("[search] The index did not answer; returning an empty result rather than the repository-wide fallback.");
+    return { results: [], capped: false, unavailable: true };
+  }
+
   if (indexed !== null) {
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
@@ -344,17 +355,6 @@ export async function searchPage(
       results: normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40),
       capped: indexed.capped,
     };
-  }
-
-  if (indexed?.failed) {
-    // The index did not answer, and the expensive thing to do here is what this function used to
-    // do: fan out to hadith, duas, prophets, companions, stories, articles, scholars and the
-    // content library IN ONE REQUEST. A request that is already in trouble then costs several
-    // times what a healthy one costs, and the Worker dies of CPU - which is the 1102 that readers
-    // were seeing. A failure path must never be more expensive than the success path, so this one
-    // returns nothing and says so.
-    console.error("[search] The index did not answer; returning an empty result rather than the repository-wide fallback.");
-    return { results: [], capped: false, unavailable: true };
   }
 
   // No index configured: a build that answers from the repository. The corpus path reads whole
