@@ -751,11 +751,26 @@ for (const target of SWEEP_TARGETS) {
   // disagreement is a page worth a human look rather than a number to argue about.
   let axeBelow = null;
   let axeIncomplete = null;
+  let axeNodes = [];
   let axeError = null;
   try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
     const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+    // Named, not counted. A count of four is a finding nobody can examine: the run that reported it
+    // is the only place those four ever existed, so the person who asked for the verdict cannot get
+    // one. Each node carries the selector, the text, the colours axe resolved and its ratio.
+    const describeAxeNode = (node, verdict) => ({
+      verdict,
+      selector: Array.isArray(node.target) ? node.target.join(" ") : String(node.target ?? ""),
+      text: String(node.html ?? "").replace(/\s+/g, " ").slice(0, 160),
+      failureSummary: String(node.failureSummary ?? "").replace(/\s+/g, " ").slice(0, 240),
+      ...(node.any?.[0]?.data ? { axeData: node.any[0].data } : {}),
+    });
+    axeNodes = [
+      ...axe.violations.flatMap((violation) => violation.nodes.map((node) => describeAxeNode(node, "below"))),
+      ...axe.incomplete.flatMap((item) => item.nodes.map((node) => describeAxeNode(node, "incomplete"))),
+    ];
     axeBelow = axe.violations.flatMap((violation) => violation.nodes).length;
     axeIncomplete = axe.incomplete.flatMap((item) => item.nodes).length;
   } catch (error) {
@@ -791,11 +806,21 @@ for (const target of SWEEP_TARGETS) {
     emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),
     axeBelow,
     axeIncomplete,
+    axeNodes,
     axeError,
   });
   console.log(
     `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below by both methods — normal text below ${FLOOR}:1: ${belowNormal}, large text below ${LARGE_FLOOR}:1: ${belowLarge} (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
   );
+  // Four lines per page that has any, rather than a count nobody can examine.
+  for (const node of axeNodes) {
+    const data = node.axeData ?? {};
+    console.log(
+      `    axe ${node.verdict}: ${node.selector} — "${node.text}"` +
+        (data.contrastRatio ? ` ratio ${data.contrastRatio}:1 (fg ${data.fgColor} bg ${data.bgColor}, ${data.fontSize} ${data.fontWeight})` : "") +
+        (node.failureSummary ? ` | ${node.failureSummary}` : ""),
+    );
+  }
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
   }
