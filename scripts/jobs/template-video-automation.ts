@@ -49,6 +49,7 @@ import { resolveAutomatedVideoMode } from "../../src/features/videos/services/vi
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
+import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
@@ -3669,6 +3670,25 @@ export async function validateSourceContent(request: GeneratedRequest) {
     // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
     // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
     if (!narrationMatchesSourceText(text, resolveComparableSourceText(source))) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // The same register the publish side reads, read here too and for the same reason: a render is work
+    // and a published film is a claim. #719 put the check on the way out and it held ten rows on
+    // 2026-12-18; this puts it on the way in, so a film whose audio we cannot name and show a licence for
+    // costs a refused request instead of a wasted render. It reads the repo's own register file - this
+    // runs in Node on a GitHub Actions runner, so there is no deploy-time copy and no cache to drift.
+    const recitationSourceId = typeof content.recitationSourceId === "string" ? content.recitationSourceId : null;
+    const playedAudio = [content.audioUrl, source.audioUrl]
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    // Only a film that PLAYS a recitation is in the register's scope, and that is the same test the
+    // publish side uses: a declared recitation source, or the bundled recording. A dua or a hadith is a
+    // TTS narration and has no register entry to check - the first version of this gate sent
+    // "editorial-friday-dua-mercy" to a register that lists recitations, and refused a Friday dua for
+    // having no licence on audio it does not use.
+    const playsRecitation = Boolean(recitationSourceId) ||
+      playedAudio.some((url) => url.startsWith("bundled-quran://"));
+    if (playsRecitation) {
+      const rights = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: playedAudio });
+      if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
+    }
     const isCanonicalKidsSeriesSource =
       source.category === "story" &&
       "audience" in source &&
