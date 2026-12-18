@@ -46,6 +46,15 @@ const SOURCE_LOCKED_CATEGORIES = new Set<string>([
   "adhkar",
 ]);
 
+/** How a refusal names the kind of video it is refusing, in the admin's own words. */
+const SOURCE_LOCKED_CATEGORY_LABELS: Record<string, string> = {
+  quran: "قرآن",
+  hadith: "حديث",
+  dua: "دعاء",
+  adhkar: "أذكار",
+  story: "قصة",
+};
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
@@ -166,8 +175,15 @@ export async function POST(request: NextRequest) {
       const sourceId =
         typeof body.sourceId === "string" ? body.sourceId.trim() : "";
       if (!sourceId) {
+        // Refuse at submission, and say which request and what is missing. The worker
+        // rejects the same request three times and lands it as «فاشل» hours later with
+        // "a selected, published source is required", which reads as a system fault and
+        // buries the real information: this story has no published source yet.
         return NextResponse.json(
-          { error: "اختر نصًا منشورًا من مكتبة المصادر قبل إنشاء الفيديو." },
+          {
+            error: `لم يُرسل طلب «${title}» إلى الطابور: فيديو ${SOURCE_LOCKED_CATEGORY_LABELS[category] ?? category} يحتاج مصدرًا منشورًا محددًا. اختر النص من مكتبة المصادر ثم أعد الإرسال.`,
+            code: "source_required",
+          },
           { status: 400 }
         );
       }
@@ -177,8 +193,8 @@ export async function POST(request: NextRequest) {
       if (!source || source.category !== category) {
         return NextResponse.json(
           {
-            error:
-              "المصدر غير موجود أو غير منشور أو لا يحتوي على مرجع موثوق. حدّث قائمة المصادر واختر مصدرًا آخر.",
+            error: `لم يُرسل طلب «${title}» إلى الطابور: المصدر المحدد غير موجود أو غير منشور أو لا يحمل مرجعًا موثوقًا. حدّث قائمة المصادر واختر مصدرًا آخر.`,
+            code: "source_unpublished",
           },
           { status: 422 }
         );
