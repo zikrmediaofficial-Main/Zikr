@@ -196,6 +196,35 @@ assert.ok(
   "a challenged response must be named as such in the smoke failure, so the next reader is not sent hunting for an app bug",
 );
 
+// The sign-in control must be in the served document and painted where a visitor can press it.
+// Two ways this check could pass while proving nothing, both measured on 2026-12-18: an assertion
+// on getClientRects().length passes the drawer's own auth link while it is laid out off-canvas
+// inside a closed <details> (x = -50 on /en), and a challenge page carries no link at all, so a
+// refused read has to be reported as a refused read rather than as a missing control.
+assert.ok(
+  postdeploySmoke.includes("rect.left >= 0 && rect.right <= window.innerWidth"),
+  "the no-script sign-in check must require the control inside the viewport, not merely client rects",
+);
+assert.ok(
+  postdeploySmoke.includes("served HTML could not be read"),
+  "a refused read of the served HTML must fail as a refused read, never as a page missing the sign-in link",
+);
+assert.ok(
+  postdeploySmoke.includes('href="${href}') && postdeploySmoke.includes('{ route: "/en", href: "/en/auth/login" }'),
+  "both locales must be checked, and the link must be found by its href rather than by its label",
+);
+assert.ok(
+  postdeploySmoke.includes("Emulation.setScriptExecutionDisabled"),
+  "the sign-in check must run with script disabled: a hydrated page proves nothing about a visitor without JavaScript",
+);
+// And the smoke must measure the commit the site serves, not the branch it was dispatched from: a
+// green run on a commit nobody is running says nothing about visitors.
+assert.ok(
+  postdeploySmoke.includes("/api/health") &&
+    postdeploySmoke.includes("every check below would measure code nobody is running"),
+  "the smoke must refuse to check a commit other than the one this run deployed",
+);
+
 // The load check told the same lie: it reported "zero 5xx, passed" while every one of
 // its 700 burst requests was a 403 challenge page, so the burst never reached the Worker.
 const loadCheck = readFileSync("scripts/load-check.mjs", "utf8");

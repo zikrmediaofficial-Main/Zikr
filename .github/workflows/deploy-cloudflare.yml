@@ -244,11 +244,17 @@ jobs:
       group: zikr-production-mutation
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # Twenty minutes: the normal case is a build, two uploads and a warm that now selects a handful of
-    # routes in zero seconds. On 2026-12-18 this job sat for thirty minutes looking like progress, and
-    # a ceiling of forty let it. A step that waits is worse than a step that fails, because it reads
-    # as work being done.
-    timeout-minutes: 20
+    # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
+    # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
+    # 51s, the contrast sweeps 9m53s, then the load check's ~10m burst and the smoke. That is about
+    # thirty minutes of ordinary work, so a twenty-minute ceiling fired on healthy runs: three
+    # consecutive deploys (50320473025, 50327269578, 50335750019) each ran 20.2 to 20.3 minutes,
+    # deployed both workers, and were cancelled in the reporting half - the smoke never ran once.
+    # The ceiling exists to stop a step that waits from reading as progress, so it has to sit above
+    # the real job or it cancels the job instead of the hang. Thirty-five is a stopgap, not the
+    # shape: the sweeps and the load check belong in their own job, where a ten-minute measurement
+    # cannot starve the deploy of its own reporting.
+    timeout-minutes: 35
     # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
     # record step below uploads one. Everything else in this job talks to Cloudflare with its
     # own token, so nothing here needs write access to the repository.
