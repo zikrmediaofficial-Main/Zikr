@@ -21,7 +21,7 @@
  *   CHROME_BIN               defaults to google-chrome
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
@@ -348,7 +348,14 @@ try {
     acceptLanguage: "ar,en;q=0.9",
   });
 
-  const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
+  // Where the screenshots go. A temp directory is right on a runner only while the job is alive:
+  // on 2026-12-18 this smoke failed on the no-script drawer, wrote the one image that explained it
+  // to /tmp, and the runner took it away. The failure could not be diagnosed from the run, only by
+  // reproducing it by hand. So the directory is settable, and the workflow points it at a path it
+  // uploads with `if: always()`.
+  const shotDir = process.env.SMOKE_SHOT_DIR;
+  if (shotDir) mkdirSync(shotDir, { recursive: true });
+  const shots = shotDir ?? mkdtempSync(join(tmpdir(), "zikr-smoke-"));
 
   // The sign-in control has to be in the document the server sends, not behind hydration: the
   // served HTML holds no read of the session, so it must carry the answer that is right for most
@@ -593,12 +600,17 @@ try {
       const drawer = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(function(){
-          var dialog = document.querySelector('[role="dialog"]');
+          // Scoped to the drawer by id. `[role="dialog"]` answers with whichever dialog is first
+          // in the document, so a failure in this block could be reported against an element that
+          // is not the drawer at all - and on 2026-12-18 the failure message could not be told
+          // apart from that case.
+          var dialog = document.getElementById('mobile-navigation-dialog');
           var text = dialog ? dialog.innerText : '';
-          // The drawer is a <details> now, so its markup is always in the DOM and hidden until the
-          // summary is pressed. Presence alone would pass without the menu ever opening, so the
-          // check is on what a person sees: the panel must have layout boxes.
-          var visible = !!dialog && dialog.getClientRects().length > 0;
+          // The drawer is a <details> now, so its markup is always in the DOM, laid out off-canvas
+          // while closed. Layout boxes therefore prove nothing - the closed drawer has them - so
+          // the check is on where the panel actually sits: inside the viewport means open.
+          var rect = dialog ? dialog.getBoundingClientRect() : null;
+          var visible = !!rect && rect.right > 0 && rect.left < window.innerWidth && rect.width > 0;
           return {
             found: visible,
             signIn: /تسجيل الدخول|Sign in/.test(text),
@@ -628,25 +640,56 @@ try {
       //
       // Script is disabled for one navigation through this same CDP session. The press has to be a
       // real input event, not a DOM .click(), because with script disabled nothing in the page can
-      // run - so the summary's coordinates are taken first, then the mouse is dispatched at them.
-      // The state is read back after script is re-enabled, because reading it is itself script; the
-      // screenshot is taken while script is still off, so the evidence does not depend on that read.
-      const summaryBox = await cdp.send("Runtime.evaluate", {
-        returnByValue: true,
-        expression: `(function(){
-          var summary = document.querySelector('summary[aria-haspopup="dialog"]');
-          if (!summary) return null;
-          var rect = summary.getBoundingClientRect();
-          return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
-        })()`,
-      });
-      const summaryAt = summaryBox.result.value;
-      if (!summaryAt) {
-        fail("the mobile drawer has no summary[aria-haspopup=dialog]: the menu cannot open before hydration");
-      } else {
+      // run - so the summary is located and its coordinates are taken in the document that will be
+      // pressed, then the mouse is dispatched at them.
+      //
+      // MEASURE IN THE DOCUMENT YOU PRESS. On 2026-12-18 this block took the summary's coordinates
+      // from the hydrated page and pressed them into the script-disabled one. The two headers are
+      // not the same width: the served header carries the sign-in link, and the hydrated one
+      // replaces it with the account controls. The hamburger therefore sits at a different x in
+      // each, the press landed beside it, `details.open` stayed false, and the deploy went red with
+      // a message about a drawer that was never pressed. Nothing was wrong with the drawer.
+      //
+      // Reading geometry needs script, so execution is enabled for the read only. Enabling it does
+      // not re-render the document that is already laid out and does not re-run the page's own
+      // scripts; it is disabled again before the press, and the screenshot is still taken with
+      // script off so the evidence does not depend on the read.
+      const summaryAt = await (async () => {
         await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
         await cdp.send("Page.navigate", { url: `${BASE}/` });
         await sleep(2500);
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: false });
+        const box = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(function(){
+            var summary = document.querySelector('summary[aria-haspopup="dialog"]');
+            if (!summary) return null;
+            var rect = summary.getBoundingClientRect();
+            var x = Math.round(rect.x + rect.width / 2);
+            var y = Math.round(rect.y + rect.height / 2);
+            var hit = document.elementFromPoint(x, y);
+            // What the press will actually reach. A press that lands on something else is the
+            // failure this measurement exists to catch, so it is named here rather than left to
+            // look like a drawer that does not open.
+            var reaches = !!hit && (hit === summary || summary.contains(hit) || (hit.closest && hit.closest('summary') === summary));
+            return {
+              x: x, y: y, reachesSummary: reaches,
+              hitTag: hit ? hit.tagName : null,
+              hitText: hit ? (hit.textContent || '').trim().slice(0, 40) : null,
+              width: Math.round(rect.width), height: Math.round(rect.height),
+            };
+          })()`,
+        });
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+        return box.result.value;
+      })();
+      if (!summaryAt) {
+        fail("the mobile drawer has no summary[aria-haspopup=dialog] in the served document: the menu cannot open before hydration");
+      } else if (!summaryAt.reachesSummary) {
+        fail(
+          `the menu summary is covered in the served document: a press at its centre (${summaryAt.x},${summaryAt.y}, ${summaryAt.width}x${summaryAt.height}) reaches <${String(summaryAt.hitTag).toLowerCase()}> "${summaryAt.hitText}" instead`,
+        );
+      } else {
         for (const type of ["mousePressed", "mouseReleased"]) {
           await cdp.send("Input.dispatchMouseEvent", {
             type,
@@ -664,18 +707,23 @@ try {
         const noScriptState = await cdp.send("Runtime.evaluate", {
           returnByValue: true,
           expression: `(function(){
-            var details = document.querySelector('details');
-            var dialog = document.querySelector('[role="dialog"]');
+            var summary = document.querySelector('summary[aria-haspopup="dialog"]');
+            var details = summary ? summary.closest('details') : document.querySelector('details');
+            var dialog = document.getElementById('mobile-navigation-dialog');
+            var rect = dialog ? dialog.getBoundingClientRect() : null;
             return {
               open: !!(details && details.open),
-              visible: !!dialog && dialog.getClientRects().length > 0,
+              // The closed drawer is laid out off-canvas, so boxes exist either way; inside the
+              // viewport is what a person sees.
+              visible: !!rect && rect.width > 0 && rect.right > 0 && rect.left < window.innerWidth,
+              left: rect ? Math.round(rect.left) : null,
             };
           })()`,
         });
         const noScript = noScriptState.result.value;
         if (!noScript.open || !noScript.visible) {
           fail(
-            `with script disabled the drawer did not open (details.open=${noScript.open}, visible=${noScript.visible}); screenshot ${noScriptPath}`,
+            `with script disabled the drawer did not open (details.open=${noScript.open}, drawer left=${noScript.left}, visible=${noScript.visible}); screenshot ${noScriptPath}`,
           );
         } else {
           ok(`drawer opens with script disabled: ${noScriptPath}`);
