@@ -136,6 +136,56 @@ jobs:
           echo "--- route request counts ---"
           jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.clientRequestPath) count=\(.count)"' /tmp/routecpu-out.json
 
+      - name: Cache Reserve - what it stores, what it serves, what it costs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -uo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          echo "window $since .. $until"
+
+          # Cache Reserve is backed by R2, so its storage is the bucket's size and its serving is the
+          # zone's cache-reserve dataset. Both are probed by name and both print the API's own answer:
+          # a dataset this plan does not serve answers with an errors array, and an errors array that
+          # is swallowed reads exactly like a zero.
+          probe() {
+            local label="$1" body="$2"
+            local code
+            code=$(curl -sS -o /tmp/cr-$label.json -w '%{http_code}' -X POST https://api.cloudflare.com/client/v4/graphql \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data-binary "$body")
+            echo "--- $label: http $code"
+            if jq -e '.errors != null and (.errors | length) > 0' /tmp/cr-$label.json >/dev/null 2>&1; then
+              echo "    refused: $(jq -r '.errors[0].message' /tmp/cr-$label.json)"
+            else
+              jq -c '.data' /tmp/cr-$label.json 2>/dev/null | head -c 2000
+              echo
+            fi
+          }
+
+          probe cache-reserve "$(jq -cn --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" '{
+            query: "query($zone:String!,$since:Time!,$until:Time!){viewer{zones(filter:{zoneTag:$zone}){cacheReserveAdaptiveGroups(limit:100,filter:{datetime_geq:$since,datetime_leq:$until}){sum{requests responseBodyBytes}dimensions{clientRequestHTTPHost}}}}}",
+            variables: {zone:$zone, since:$since, until:$until} }')"
+
+          probe cache-reserve-bytes "$(jq -cn --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" '{
+            query: "query($zone:String!,$since:Time!,$until:Time!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:100,filter:{datetime_geq:$since,datetime_leq:$until},orderBy:[sum_responseBodyBytes_DESC]){sum{requests responseBodyBytes edgeResponseBodyBytes}dimensions{cacheStatus}}}}}",
+            variables: {zone:$zone, since:$since, until:$until} }')"
+
+          # R2 buckets, which is where Cache Reserve's bytes actually live.
+          code=$(curl -sS -o /tmp/r2.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
+          echo "--- r2 buckets: http $code"
+          jq -r '.result.buckets[]? | "\(.name) | created \(.creation_date) | location \(.location // "?")"' /tmp/r2.json 2>/dev/null | head -10
+          if [ "$code" != "200" ]; then head -c 600 /tmp/r2.json; echo; fi
+
+          # The price, stated once so the arithmetic below is auditable rather than remembered.
+          echo "--- price: Cache Reserve storage is billed per GB-month; the notice of 2026-12-18 raises it from \$0.015 to \$0.0185 on 2027-03-15."
+          echo "--- note: storage GB is the R2 bucket size (Cache Reserve keeps its objects there). If the buckets list does not show a cache-reserve bucket, the storage figure has to come from the dashboard's Cache Reserve panel or the R2 usage endpoint, and this step says so rather than printing a zero."
+
       - name: Per-route CPU from Workers Observability, discovering its own field names
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

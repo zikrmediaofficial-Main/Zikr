@@ -137,7 +137,12 @@ function keepCommittedCatalogue(reason = "NO DATABASE CONFIGURATION") {
   // So the count the catalogue already keeps is the assertion. A release build refuses; a pull request
   // warns, because the bundle is written by the refresh and a pull request must not be blocked by a
   // file the refresh has not written yet.
-  const expectedRows = Number(committed.files?.databasePublishedWithoutFile ?? 0);
+  // Not every published row without a file is exportable: some are held by their own metadata
+  // (review state, provenance) and are deliberately not served. So the number to account for is the
+  // rows without a file MINUS the ones the catalogue records as held - on 2026-12-18 that was 24
+  // without a file and 11 held, so 13 exported. Comparing against 24 would refuse a correct bundle.
+  const heldByMetadata = Array.isArray(committed.heldByRowMetadata) ? committed.heldByRowMetadata.length : 0;
+  const expectedRows = Math.max(0, Number(committed.files?.databasePublishedWithoutFile ?? 0) - heldByMetadata);
   if (expectedRows > 0) {
     let actualRows = 0;
     let detail = `${ROWS_BUNDLE} is absent`;
@@ -294,6 +299,20 @@ function snapshotCategories() {
 
 async function categoriesForThisBuild() {
   const snapshot = snapshotCategories();
+  // A refresh reads everything live. The snapshot is a build's answer, not a refresh's: on
+  // 2026-12-18 it held 5 categories while the database had 9, so the per-shelf counts below covered
+  // five shelves and reported 0 for the four the snapshot did not know - 41 published articles that
+  // looked unshelved and stopped the refresh with a mismatch that was the snapshot's, not the data's.
+  if (source === "live") {
+    try {
+      const live = await getJson("/rest/v1/article_categories?select=id,slug&order=slug.asc");
+      console.error(`[article-catalogue] shelf mapping: ${live.length} categories read live (a refresh reads live)`);
+      return live;
+    } catch (error) {
+      console.error(`[article-catalogue] REFRESH FAILED: the live category read failed (${error?.message ?? error}); a refresh has no snapshot to fall back to.`);
+      process.exit(1);
+    }
+  }
   if (process.env.ARTICLE_CATEGORIES_LIVE !== "1") {
     console.error(`[article-catalogue] shelf mapping: ${snapshot.length} categories from ${CATEGORIES_SNAPSHOT}`);
     return snapshot;
