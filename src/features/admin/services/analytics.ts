@@ -1,7 +1,7 @@
 import "server-only";
 import { formatAdminDate } from "@/features/admin/lib/format-date";
 
-import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources } from "./analytics-completeness";
+import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources, periodTotalFromBuckets } from "./analytics-completeness";
 import { unstable_cache } from "next/cache";
 import { createAdminClient, supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
@@ -282,6 +282,9 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
   if (exactBuckets) {
     for (const key of [...dayMap.keys()]) dayMap.set(key, exactBuckets.get(key) ?? 0);
   }
+  // One count for both the tile and the bars: a second count over the same
+  // predicate at a second instant is how the tile and its own bars disagreed by one.
+  const exactPageViewTotal = periodTotalFromBuckets(exactBuckets);
 
   const templateMap = new Map<string, { total: number; completed: number; failed: number; active: number; durations: number[] }>();
   for (const row of templateRes.rows) {
@@ -333,7 +336,7 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
     userCount,
     activeUsers,
     dashboardVisits: viewsRes.ok ? recentViews.length : null,
-    dashboardVisitsTotal: viewsRes.ok ? pageViewsTotal : null,
+    dashboardVisitsTotal: exactPageViewTotal ?? (viewsRes.ok ? pageViewsTotal : null),
     activitySource: exactBuckets ? "exact" : "sample",
     activityByDay: [...dayMap.entries()]
       .sort((a, b) => a[0] - b[0])
