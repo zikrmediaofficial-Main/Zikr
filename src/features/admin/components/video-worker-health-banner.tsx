@@ -23,7 +23,9 @@ async function safeRows<T>(path: string): Promise<T[] | null> {
 export async function VideoWorkerHealthBanner() {
   const [settingRows, runRows] = await Promise.all([
     safeRows<{ value: WorkerRun }>("/rest/v1/admin_settings?key=eq.video_worker_last_run&select=value&limit=1"),
-    safeRows<{ finished_at: string | null }>("/rest/v1/video_automation_runs?select=finished_at&order=finished_at.desc.nullslast&limit=1"),
+    safeRows<{ finished_at: string | null; processed_count: number | null; failed_count: number | null; completed_count: number | null }>(
+      "/rest/v1/video_automation_runs?select=finished_at,processed_count,failed_count,completed_count&order=finished_at.desc.nullslast&limit=1",
+    ),
   ]);
   if (settingRows === null && runRows === null) return null;
 
@@ -33,6 +35,35 @@ export async function VideoWorkerHealthBanner() {
   const failed = last?.status === "failure" || last?.status === "cancelled";
   const stale = hoursSince !== null && hoursSince > STALE_AFTER_HOURS;
   if (!failed && !stale) return null;
+
+  // A run that processed films and refused them is not a broken worker, and on 2026-12-18 this banner
+  // called the worker «متعطل» after a film was refused by the motion gate - which is the alert telling
+  // the truth in the wrong words. A refusal names how many and says the worker ran; only a run that
+  // processed nothing, or a queue nobody touched for fourteen hours, is an outage.
+  const processed = runRows?.[0]?.processed_count ?? 0;
+  const refused = runRows?.[0]?.failed_count ?? 0;
+  const refusalsOnly = failed && processed > 0 && refused > 0 && !stale;
+  if (refusalsOnly) {
+    return (
+      <div role="status" dir="rtl" className="mb-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/85">
+        <p className="font-bold">العامل يعمل، وآخر تشغيل رفض {refused} من {processed} فيلمًا</p>
+        <p className="mt-1 text-amber-100/80">
+          الفيلم المرفوض لم يُنتج ولم يُنشر، والسبب مسجّل على الطلب نفسه - افتح سجل التشغيل لترى السبب بالاسم.
+          هذا ليس عطلًا في العامل.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          {last?.runUrl && /^https:\/\/github\.com\//.test(last.runUrl) ? (
+            <a href={last.runUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-xs hover:bg-amber-400/10">
+              فتح سجل التشغيل في GitHub
+            </a>
+          ) : null}
+          <Link href="/admin/automation" className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-xs hover:bg-amber-400/10">
+            صفحة الأتمتة
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div role="alert" dir="rtl" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/85">
