@@ -180,6 +180,16 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * There is no read here yet, and the 405 says so. It still runs the guards, because the audit
+ * compares this handler against the matrix and a handler that answers before checking is a handler
+ * whose permissions nobody has tested: 405 to an unauthenticated caller would leak that the route
+ * exists. When a read is added it inherits the pair the matrix already declares.
+ */
 export async function GET() {
+  const guard = await requireAdminStepUpApi('video.manage', '/admin/video/requests');
+  if (!guard.ok) return jsonError(guard.error, guard.status, 'video_manage_permission_required');
+  const publishGuard = await requireAdminApi('social.publish');
+  if (!publishGuard.ok) return jsonError(publishGuard.error, publishGuard.status, 'social_publish_permission_required');
   return jsonError('Method not allowed', 405);
 }
