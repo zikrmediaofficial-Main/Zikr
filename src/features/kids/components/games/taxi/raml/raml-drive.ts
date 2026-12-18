@@ -383,8 +383,32 @@ export function clearanceToBuildings(x: number, z: number, shapes: Footprint[]):
 }
 
 export function escapeFrom(state: DriveState, wall: Wall, distance = ESCAPE_STEP): DriveState | null {
-  const back = state.heading + Math.PI;
   const here = clearanceToBuildings(state.x, state.z, wall.shapes);
+
+  // A car whose own position is blocked is not in a gap, it is inside something -
+  // a spawn, a teleport or a bad chunk can put one there, and then every 0.3 m
+  // nudge is still inside the walls: measured, a car at the centroid of a
+  // footprint never left it in 20 seconds of held throttle. So when the car is
+  // blocked where it stands, the search reaches further until it is clear.
+  if (stoppedAt(state.x, state.z, wall)) {
+    for (const reach of [0.5, 1, 2, 4, 8, 16, 24]) {
+      let furthest: { state: DriveState; clearance: number } | null = null;
+      for (let ring = 0; ring < 16; ring += 1) {
+        const heading = (ring * Math.PI) / 8;
+        const x = state.x + Math.cos(heading) * reach;
+        const z = state.z + Math.sin(heading) * reach;
+        if (stoppedAt(x, z, wall)) continue;
+        const clearance = clearanceToBuildings(x, z, wall.shapes);
+        if (!furthest || clearance > furthest.clearance) {
+          furthest = { state: { x, z, heading: state.heading, speed: 0 }, clearance };
+        }
+      }
+      if (furthest) return furthest.state;
+    }
+    return null;
+  }
+
+  const back = state.heading + Math.PI;
   let best: { state: DriveState; clearance: number } | null = null;
   let straightBack: DriveState | null = null;
   // Sixteen directions, tried from straight back outwards, so the fallback is the
@@ -443,6 +467,34 @@ export function driveInto(state: DriveState, input: DriveInput, dt: number, offR
  */
 export const PINCH_SPEED = 1.4; // m/s, about 5 km/h
 export const PINCH_SECONDS = 1;
+
+/**
+ * What a contact costs, and why the two numbers differ.
+ *
+ * They are different events: a car is a tonne of metal that should hurt, and a
+ * person is someone the player must not squash, so the pedestrian contact is the
+ * gentler one on the speed and the louder one on the horn. Both were undocumented
+ * numbers in raml-scene.ts before this, and the next person to touch the traffic
+ * pass would have found one and not the other.
+ */
+export const CAR_CONTACT_SLOW = 0.3;
+export const WALKER_CONTACT_SLOW = 0.55;
+
+/** How long after one shove before the next, so a pinned car creeps out rather than jumping. */
+export const SHOVE_INTERVAL_MS = 800;
+
+/**
+ * Whether a pinned car should be shoved out, independent of what is in front of it.
+ *
+ * The first escape asked "can I move?" - forward and reverse both refused. On
+ * production the car sat at 0 km/h five metres off the road with free directions
+ * and no speed, because what was taking its speed was a pedestrian, not a wall.
+ * The question that matters is "am I moving?", so this uses the pinch rule's own
+ * signal: walking pace for a second with the throttle held.
+ */
+export function shouldShovePinned(pinnedSeconds: number, throttle: number, sinceLastShoveMs: number): boolean {
+  return pinnedSeconds >= PINCH_SECONDS && throttle > 0 && sinceLastShoveMs >= SHOVE_INTERVAL_MS;
+}
 
 /** Whether a contact still takes the player's speed, given how long they have been pinned. */
 export function contactTakesSpeed(speed: number, pinnedSeconds: number): boolean {

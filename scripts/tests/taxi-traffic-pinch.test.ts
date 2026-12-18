@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PINCH_SECONDS, PINCH_SPEED, contactTakesSpeed } from "../../src/features/kids/components/games/taxi/raml/raml-drive";
+import {
+  CAR_CONTACT_SLOW,
+  PINCH_SECONDS,
+  PINCH_SPEED,
+  SHOVE_INTERVAL_MS,
+  WALKER_CONTACT_SLOW,
+  contactTakesSpeed,
+  shouldShovePinned,
+} from "../../src/features/kids/components/games/taxi/raml/raml-drive";
 
 /**
  * A traffic car may not hold the player still.
@@ -30,4 +38,16 @@ test("after a second at walking pace the contact stops taking the speed", () => 
 
 test("walking pace is about five kilometres an hour", () => {
   assert.ok(Math.abs(PINCH_SPEED * 3.6 - 5.04) < 0.1, `PINCH_SPEED is ${(PINCH_SPEED * 3.6).toFixed(2)} km/h`);
+});
+
+test("a car pinned at walking pace with the throttle down is shoved out", () => {
+  assert.equal(shouldShovePinned(1.2, 1, 5000), true, "a second pinned with the throttle down is a shove");
+  assert.equal(shouldShovePinned(0.4, 1, 5000), false, "half a second is not yet");
+  assert.equal(shouldShovePinned(3, 0, 5000), false, "no throttle, no shove: a parked car is allowed to sit");
+  assert.equal(shouldShovePinned(3, 1, SHOVE_INTERVAL_MS - 100), false, "and never twice in less than the interval");
+});
+
+test("the two contact rates are ordered the way the comment says", () => {
+  assert.ok(CAR_CONTACT_SLOW < WALKER_CONTACT_SLOW, "a car contact costs more speed than a person contact");
+  assert.ok(CAR_CONTACT_SLOW > 0 && WALKER_CONTACT_SLOW < 1, "and neither stops the car dead");
 });
