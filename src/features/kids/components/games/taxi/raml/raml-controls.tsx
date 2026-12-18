@@ -42,9 +42,14 @@ export function RamlWheel({ onSteer }: { onSteer: (steer: number) => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const grab = useRef<{ angle: number; degrees: number } | null>(null);
   const [degrees, setDegrees] = useState(0);
+  // The transition is decided in render, and a ref cannot be read there. This mirrors the ref so the
+  // wheel has no spring-back animation while it is being held, without reaching into grab.current
+  // from the style.
+  const [grabbing, setGrabbing] = useState(false);
 
   const release = useCallback(() => {
     grab.current = null;
+    setGrabbing(false);
     setDegrees(0);
     onSteer(0);
   }, [onSteer]);
@@ -79,6 +84,7 @@ export function RamlWheel({ onSteer }: { onSteer: (steer: number) => void }) {
     if (!box) return;
     const angle = angleFromCentre(event.clientX, event.clientY, box.left + box.width / 2, box.top + box.height / 2);
     grab.current = { angle, degrees };
+    setGrabbing(true);
   };
 
   return (
@@ -99,7 +105,7 @@ export function RamlWheel({ onSteer }: { onSteer: (steer: number) => void }) {
         viewBox="0 0 138 138"
         style={{
           transform: `rotate(${degrees}deg)`,
-          transition: grab.current ? "none" : "transform 160ms ease-out",
+          transition: grabbing ? "none" : "transform 160ms ease-out",
           filter: "drop-shadow(0 6px 10px rgba(0,0,0,0.45))",
         }}
       >
