@@ -1,0 +1,71 @@
+{
+ "note": "host -> asset. Permitted or not is never written here: the generator reads it from the register's venue block, so the register stays the authority. A venue is a delivery route, not a licence.",
+ "hosts": [
+  {
+   "host": "verses.quran.com",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "verses.quran.foundation",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "audio.qurancdn.com",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "upload.wikimedia.org",
+   "asset_id": "recitation.aaqib-azeez",
+   "file_level_required": true
+  },
+  {
+   "host": "everyayah.com",
+   "asset_id": "recitation.everyayah",
+   "file_level_required": false
+  },
+  {
+   "host": "mirrors.quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false,
+   "venue_override": {
+    "permitted": false,
+    "basis": "not named in either QF document; it is where QF's own API serves Husary and Tablawi",
+    "url": "https://api-docs.quran.foundation/docs/tutorials/faq/",
+    "note": "The one open venue question. QF's API points here, QF's documents do not name it. Held not permitted until someone decides."
+   }
+  },
+  {
+   "host": "download.quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false
+  },
+  {
+   "host": "quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false
+  },
+  {
+   "host": "server6.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "server8.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "www.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  }
+ ]
+}
