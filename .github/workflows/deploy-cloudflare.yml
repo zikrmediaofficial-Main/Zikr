@@ -53,32 +53,15 @@ jobs:
   # scripts/require-cloudflare-deploy-env.sh on its own, and that script has no caller in this
   # workflow: the Deploy step is where a missing credential is refused. Proving a script the
   # pipeline does not use proves nothing about the pipeline.
-  guard-proof:
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - name: Run the unchanged production contrast assertion on an all-unmeasured report
-        run: |
-          set -euo pipefail
-          printf '%s\n' '{"pages":[{"unmeasured":true}]}' > /tmp/deployed-contrast.json
-          awk '
-            /^      - name: Assert the contrast net measured the site$/ { step = 1; next }
-            step && /^        run: \|$/ { body = 1; next }
-            body && /^          / { print substr($0, 11); next }
-            body { exit }
-          ' .github/workflows/deploy-cloudflare.yml > "$RUNNER_TEMP/contrast-assertion.sh"
-          test -s "$RUNNER_TEMP/contrast-assertion.sh"
-          # The assertion is copied out of the workflow rather than restated here, so what is
-          # proved is the step that ships. It has to refuse a report where every page is
-          # unmeasured: a green exit would mean a deploy can be called contrast-clean on a
-          # sweep that measured nothing.
-          if bash "$RUNNER_TEMP/contrast-assertion.sh"; then
-            echo "::error::the contrast assertion passed an all-unmeasured report, so a deploy can be called clean on nothing."
-            exit 1
-          fi
-          echo "the contrast assertion refused an all-unmeasured report, as it must."
+  # The guard-proof job used to live here. Its condition was
+  # `github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'`, and every deploy
+  # dispatch in this repo is on main, so it never ran - a step that was supposed to prove the
+  # contrast net can fail has never proved anything. It is replaced by
+  # scripts/contrast-guard-proof.mjs, which runs as step 15 of the quality gate on every pull
+  # request, extracts the shipped assertion from this file BY STEP NAME rather than restating it,
+  # and was proved both ways: red on a scratch branch with the assertion disabled (run 50249440149),
+  # green on its own head (run 50249441734). Leaving a job that can never run inside the deploy
+  # workflow is the same defect one layer up, so it is deleted rather than kept for comfort.
 
   # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
   # On 2026-12-13 the queue reached fourteen such runs, each green for a commit three batches old,
@@ -87,8 +70,9 @@ jobs:
   # upload.
   freshness:
     # main only. A workflow_dispatch from a feature branch used to walk freshness -> gate ->
-    # deploy and upload a branch build to production; the guard-proof job above is what a
-    # branch dispatch is for.
+    # deploy and upload a branch build to production. There is no branch-dispatch path now: the
+    # guard-proof job that once made one meaningful is gone, and nothing in this workflow is meant
+    # to run against a branch.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
