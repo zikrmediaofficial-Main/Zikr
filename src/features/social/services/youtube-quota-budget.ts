@@ -1,21 +1,25 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
 /**
- * How many YouTube uploads one quota day may spend.
+ * How many YouTube uploads this factory will make in one quota day.
  *
- * An upload costs 1,600 units against a 10,000-unit daily quota. Nine films a day is 14,400 units,
- * which cannot fit whatever the queue does with them: on 2026-12-18 seven YouTube rows were due in one
- * quota day against two already spent, so at least one upload was going to fail on quota at its slot -
- * and a film that fails at its slot is visible to the owner, while a film deferred a day is not.
+ * THIS IS OUR CAP, NOT THE PROVIDER'S. The provider's limit was measured rather than recalled, and the
+ * first version of this file had it wrong: `videos.insert` does not spend 1,600 units of the 10,000-unit
+ * general quota, it draws on a dedicated Video Uploads bucket of 1 unit per call with a default of 100
+ * uploads per day and 100 per minute per project (YouTube Data API v3, videos.insert, "Quota impact",
+ * read on 2026-12-18). Seven to nine films a day is nowhere near that, so nothing was ever going to fail
+ * on quota, and the arithmetic that said "11,200 against 10,000" was arithmetic about a different
+ * quantity.
  *
- * Five is 8,000 units, which leaves 2,000 for the analytics reads, the insight syncs and the description
- * repair pass that keeps retired links out of the channel. The cap makes oversubscription impossible by
- * construction instead of something the queue survives daily.
- *
- * This is a cap on uploads, not on the schedule: if the schedule produces more than five films a day the
- * backlog grows rather than clears, and that is a schedule decision, not a queue one.
+ * Five stays as an operational cap for reasons that are ours: a channel that publishes five films a day
+ * is already at the edge of what an audience can follow, the general quota is shared with the analytics
+ * reads and the description repairs, and a smaller daily number keeps a catch-up backlog from draining
+ * in one burst. It must never be described as a provider limit.
  */
 export const YOUTUBE_UPLOADS_PER_QUOTA_DAY = 5;
+
+/** The provider's default daily ceiling for the Video Uploads bucket, for the report that compares them. */
+export const YOUTUBE_PROVIDER_UPLOADS_PER_DAY = 100;
 
 /** YouTube's quota day turns over at midnight Pacific, whatever the operator's timezone is. */
 const QUOTA_DAY_TIME_ZONE = "America/Los_Angeles";
@@ -58,32 +62,77 @@ export function youtubeUploadsRemaining(input: {
   return Math.max(0, cap - used);
 }
 
-/** Uploads this quota day has already spent, counted from the rows that carry a YouTube id. */
+/**
+ * Uploads this quota day has already spent, counted by the RECEIPT time of each upload.
+ *
+ * The receipt is the fact; the queue row's published_at is when we recorded success, and the row's
+ * scheduled_at is when we intended to publish. On 2026-12-18 the difference mattered: two uploads at
+ * 05:19Z and 06:16Z were counted against a quota day that starts at 08:00Z, which made a spend of zero
+ * look like 3,200 units. So the count reads the receipt the publisher wrote when YouTube answered, and
+ * falls back to published_at only for rows that predate the receipt being recorded.
+ */
 export async function youtubeUploadsUsedSince(dayStart: Date): Promise<number> {
-  const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
-    "/rest/v1/social_publish_queue?select=id" +
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; published_at: string | null; metadata: unknown }>>(
+    "/rest/v1/social_publish_queue?select=id,published_at,metadata" +
       "&metadata->platformResults->youtube->>ok=eq.true" +
-      "&published_at=gte." + encodeURIComponent(dayStart.toISOString()) +
+      "&published_at=gte." + encodeURIComponent(new Date(dayStart.getTime() - 24 * 60 * 60 * 1000).toISOString()) +
       "&limit=200",
   );
-  return (rows ?? []).length;
+  let used = 0;
+  for (const row of rows ?? []) {
+    const receipt = youtubeReceiptTime(row);
+    if (receipt && receipt.getTime() >= dayStart.getTime()) used += 1;
+  }
+  return used;
+}
+
+/** When YouTube accepted the upload, from the receipt the publisher wrote, falling back to published_at. */
+export function youtubeReceiptTime(row: { published_at?: string | null; metadata?: unknown }): Date | null {
+  const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+  const results = metadata.platformResults && typeof metadata.platformResults === "object" && !Array.isArray(metadata.platformResults)
+    ? metadata.platformResults as Record<string, unknown>
+    : {};
+  const youtube = results.youtube && typeof results.youtube === "object" && !Array.isArray(results.youtube)
+    ? results.youtube as Record<string, unknown>
+    : {};
+  for (const value of [youtube.uploadedAt, youtube.receiptAt, row.published_at]) {
+    if (typeof value === "string" && value.trim()) {
+      const parsed = new Date(value);
+      if (Number.isFinite(parsed.getTime())) return parsed;
+    }
+  }
+  return null;
 }
 
 /**
- * Move every row that still wants YouTube onto the next quota day.
+ * Take YouTube off a row and give it its own row on the next quota day.
  *
- * Deferred, not failed: the row keeps its platform list and its metadata, gains the reason, and comes
- * back tomorrow. A row that has already spent part of its life in the queue is not made worse by one
- * more day, and the alternative is an upload that dies on a quota error at the moment it matters.
+ * The row's other platforms are not the cap's business. A film that also goes to Facebook publishes
+ * there now, and only the YouTube leg waits - so the cap costs a platform a day, not a film. The
+ * YouTube leg becomes its own row targeting youtube alone, which is what makes a double post
+ * impossible: the original no longer lists youtube, and the new row lists nothing else.
  */
-export async function deferYoutubeRowsToNextQuotaDay(input: {
+export async function deferYoutubeLegToNextQuotaDay(input: {
   nextDayStart: Date;
   reason: string;
   now?: Date;
 }): Promise<number> {
   const now = input.now ?? new Date();
-  const rows = await supabaseServerAdminRequest<Array<{ id: string; metadata: unknown }>>(
-    "/rest/v1/social_publish_queue?select=id,metadata" +
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    content_id: string | null;
+    content_type: string;
+    title: string | null;
+    body: string | null;
+    image_url: string | null;
+    video_url: string | null;
+    target_platforms: string[] | null;
+    metadata: unknown;
+    scheduled_at: string | null;
+  }>>(
+    "/rest/v1/social_publish_queue?select=id,content_id,content_type,title,body,image_url,video_url,target_platforms,metadata,scheduled_at" +
       "&status=in.(queued,partial)" +
       "&target_platforms=cs.{youtube}" +
       "&scheduled_at=lt." + encodeURIComponent(input.nextDayStart.toISOString()) +
@@ -91,26 +140,54 @@ export async function deferYoutubeRowsToNextQuotaDay(input: {
   );
   let moved = 0;
   for (const row of rows ?? []) {
+    const targets = (row.target_platforms ?? []).filter((platform) => platform !== "youtube");
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown>
       : {};
-    const next = await supabaseServerAdminRequest<Array<{ id: string }>>(
-      "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id) + "&select=id",
-      {
+    if (targets.length > 0) {
+      // The rest of the film still goes out today; only the YouTube leg is deferred.
+      await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ target_platforms: targets }),
+      });
+    } else {
+      // A YouTube-only row is simply moved: nothing else on it can publish.
+      await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
         body: JSON.stringify({
           scheduled_at: input.nextDayStart.toISOString(),
-          metadata: {
-            ...metadata,
-            deferredBy: "youtube-quota-cap",
-            deferredReason: input.reason,
-            deferredAt: now.toISOString(),
-          },
+          metadata: { ...metadata, deferredBy: "youtube-quota-cap", deferredReason: input.reason, deferredAt: now.toISOString() },
         }),
-      },
-    );
-    if ((next ?? []).length) moved += 1;
+      });
+      moved += 1;
+      continue;
+    }
+    await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        content_id: row.content_id,
+        content_type: row.content_type,
+        title: row.title,
+        body: row.body,
+        image_url: row.image_url,
+        video_url: row.video_url,
+        target_platforms: ["youtube"],
+        scheduled_at: input.nextDayStart.toISOString(),
+        status: "queued",
+        metadata: {
+          ...metadata,
+          platformResults: { ...(metadata.platformResults && typeof metadata.platformResults === "object" ? metadata.platformResults as Record<string, unknown> : {}), youtube: undefined },
+          deferredBy: "youtube-quota-cap",
+          deferredReason: input.reason,
+          deferredAt: now.toISOString(),
+          youtubeLegOf: row.id,
+        },
+      }),
+    });
+    moved += 1;
   }
   return moved;
 }

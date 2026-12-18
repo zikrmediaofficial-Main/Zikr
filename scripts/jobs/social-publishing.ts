@@ -1,7 +1,7 @@
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, deferYoutubeRowsToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -364,11 +364,12 @@ async function enforceYoutubeUploadQuota(): Promise<void> {
   const used = await youtubeUploadsUsedSince(dayStart);
   if (youtubeUploadsRemaining({ used }) > 0) return;
   const nextDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-  const moved = await deferYoutubeRowsToNextQuotaDay({
+  const moved = await deferYoutubeLegToNextQuotaDay({
     nextDayStart,
     reason:
-      `YouTube quota day already spent ${used} upload${used === 1 ? "" : "s"} of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY}; ` +
-      `this row was deferred to the next quota day rather than raced into a quota failure at its slot`,
+      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day is spent (${used} uploaded since the Pacific midnight); ` +
+      `the YouTube leg moves to the next quota day while the film's other platforms publish now. ` +
+      `The provider allows ${YOUTUBE_PROVIDER_UPLOADS_PER_DAY} uploads a day, so this is our choice, not its limit`,
   });
   if (moved > 0) {
     console.log(`[social-worker] YouTube quota cap: ${used} uploads spent today, ${moved} row(s) deferred to ${nextDayStart.toISOString()}.`);

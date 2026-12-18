@@ -10,8 +10,10 @@
 import assert from "node:assert/strict";
 
 import {
+  YOUTUBE_PROVIDER_UPLOADS_PER_DAY,
   YOUTUBE_UPLOADS_PER_QUOTA_DAY,
   youtubeQuotaDayStart,
+  youtubeReceiptTime,
   youtubeUploadsRemaining,
 } from "../../src/features/social/services/youtube-quota-budget";
 
@@ -32,7 +34,54 @@ assert.equal(
   "and the boundary follows the zone through daylight saving rather than a fixed offset",
 );
 
-assert.equal(YOUTUBE_UPLOADS_PER_QUOTA_DAY, 5, "the cap is five uploads, which is 8,000 of 10,000 units");
+// The cap is OURS. The provider's ceiling was measured, not recalled: videos.insert draws on a
+// dedicated Video Uploads bucket of 1 unit per call, default 100 uploads a day and 100 a minute
+// (YouTube Data API v3, videos.insert, "Quota impact", read 2026-12-18). The first version of this
+// module said 1,600 units of the 10,000-unit general quota, which was arithmetic about a different
+// quantity.
+assert.equal(YOUTUBE_UPLOADS_PER_QUOTA_DAY, 5, "five is our operational cap");
+assert.equal(YOUTUBE_PROVIDER_UPLOADS_PER_DAY, 100, "and the provider allows a hundred, so the cap is not its limit");
+assert.ok(
+  YOUTUBE_UPLOADS_PER_QUOTA_DAY < YOUTUBE_PROVIDER_UPLOADS_PER_DAY,
+  "our cap has to sit below the provider ceiling or it is not a cap at all",
+);
+
+// The reset boundary, using the two uploads that actually happened on 2026-12-18: الفاتحة at 05:19Z and
+// الماعون at 06:16Z. Both are BEFORE the Pacific midnight at 08:00Z, so both belong to the previous
+// quota day - the first report counted them as today's spend and was wrong.
+const DEC_18_DAY_START = youtubeQuotaDayStart(new Date("2026-12-18T10:00:00Z"));
+assert.equal(DEC_18_DAY_START.toISOString(), "2026-12-18T08:00:00.000Z");
+assert.equal(
+  youtubeReceiptTime({ published_at: "2026-12-18T05:19:00Z" })!.getTime() < DEC_18_DAY_START.getTime(),
+  true,
+  "the 05:19Z upload belongs to the previous quota day",
+);
+assert.equal(
+  youtubeReceiptTime({ published_at: "2026-12-18T06:16:20Z" })!.getTime() < DEC_18_DAY_START.getTime(),
+  true,
+  "and so does the 06:16Z upload - today's spend was zero, not two",
+);
+assert.equal(
+  youtubeReceiptTime({ published_at: "2026-12-18T09:00:00Z" })!.getTime() >= DEC_18_DAY_START.getTime(),
+  true,
+  "an upload after 08:00Z is today's spend",
+);
+
+// The receipt the publisher wrote wins over the row's own published_at, because the receipt is when
+// YouTube answered and published_at is when we recorded it.
+assert.equal(
+  youtubeReceiptTime({
+    published_at: "2026-12-18T09:30:00Z",
+    metadata: { platformResults: { youtube: { ok: true, uploadedAt: "2026-12-18T07:59:59Z" } } },
+  })!.toISOString(),
+  "2026-12-18T07:59:59.000Z",
+  "the receipt time decides which quota day an upload is charged to",
+);
+assert.equal(
+  youtubeReceiptTime({ published_at: null, metadata: {} }),
+  null,
+  "a row with no receipt and no published_at is not counted at all",
+);
 
 // Both directions, because a cap that never refuses is not a cap.
 assert.equal(youtubeUploadsRemaining({ used: 0 }), 5, "a fresh quota day has the whole budget");
