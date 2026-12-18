@@ -25,6 +25,26 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const OUT = process.env.CAPTION_POSITION_DIR || "/tmp/caption-position-check";
 
+/**
+ * ffmpeg is what reads the pixels, and a missing binary used to surface as a spawnSync stack that
+ * said nothing about what to do. This says what is wrong and why the test will not skip: a skipped
+ * pixel test beside a green gate is the guard that never runs, which is the defect this file exists
+ * to catch one layer up.
+ */
+function requireFfmpeg(): void {
+  try {
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
+  } catch {
+    throw new Error(
+      "ffmpeg is required for this test and is not installed in this job. " +
+        "Run `node scripts/ensure-ffmpeg.mjs` before the suite (the deploy gate and the quality gate both do), " +
+        "or install it locally. This test will not skip: a skipped pixel check is a green gate over nothing.",
+    );
+  }
+}
+
+requireFfmpeg();
+
 /** The lowest run of bright rows in the frame: the caption block's own bottom edge. */
 function lowestTextBand(pngPath: string): { bottom: number; top: number } {
   // Convert to a one-pixel-wide column of row means: a row containing text is brighter than the empty

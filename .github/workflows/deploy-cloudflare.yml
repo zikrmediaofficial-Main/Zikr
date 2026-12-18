@@ -175,6 +175,17 @@ jobs:
       # request that is not the gate in front of production is decoration: the PR runs
       # verify:pr, which is narrower than the full suite, so anything only the full suite checks
       # reaches main unchecked and then reaches production unchecked. One command, one answer.
+      - name: Ensure ffmpeg
+        # #999 put the caption pixel test in the gate, and the test runs ffmpeg. The QUALITY GATE job
+        # got ffmpeg in that change; THIS job - the one in front of production - did not, so on
+        # 2026-12-18 it died with "spawnSync ffmpeg ENOENT" and every deploy was blocked: the gate
+        # failed, the deploy job skipped, and the run still looked green from outside.
+        #
+        # The repo's own script rather than a second way of installing it, so there is one mechanism
+        # and one version with one checksum.
+        run: node scripts/ensure-ffmpeg.mjs
+        timeout-minutes: 5
+
       - name: Install ripgrep
         # build-scoped-cache.test.ts scans the source with rg, deliberately: a hand-rolled walker over
         # the tree would be slower and would quietly scan less. The runner image does not carry it, so
