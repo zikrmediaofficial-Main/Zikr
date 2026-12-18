@@ -37,6 +37,16 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
     sites: 1,
     reason: "seeding the Layl program episodes",
   },
+  {
+    file: "scripts/upload-promo-library.mjs",
+    sites: 1,
+    // Recorded, not blessed: this is a root-level operator script that talks to the REST API with a
+    // service key and cannot import the TypeScript writer, and it writes a completed row for a
+    // promo film with its own content. It applies no source guard, so this entry says where the
+    // last direct door is - it does not claim the door is safe. The manual-episode path was routed
+    // through createVideoGenerationRequest instead of being listed here.
+    reason: "the promo library uploader: a service-key operator script that cannot import the writer",
+  },
 ];
 
 // An insert is a POST to a URL naming the table: the method flag sits in the same
