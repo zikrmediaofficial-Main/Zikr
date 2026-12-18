@@ -3197,6 +3197,22 @@ export async function seedAutomatedVideoRequests(
     // seconds against a 30.0-second ceiling, and one whose storyboard duration fell outside its class
     // range. The consumer refused them correctly and the producer kept making more of the same, which
     // is how a queue fills with work that cannot run.
+    // A row with no source can never render, and the queue will hold it and refuse it every run. cb68798e
+    // proved that for six days: a manually produced episode with a video_url and no sourceId, picked up
+    // and refused on every pass, and the only reason anyone noticed was the owner seeing the failure
+    // email. A row that already has its video is complete work, not work to do.
+    const payloadContent = payload.content as Record<string, unknown>;
+    if (!payloadContent.sourceId && !payloadContent.curatedSourceId && !payloadContent.videoUrl) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: "الطلب بلا مصدر: لا يوجد sourceId ولا curatedSourceId ولا فيديو جاهز، فالصف لا يُنشأ بدل أن يُرفض عند كل تشغيل.",
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - no source and no finished video, so the row could never render.`);
+      continue;
+    }
     const classCeilingSeconds = String(payload.category) === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
     const plannedSeconds = String(payload.category) === "quran" && Number.isFinite(Number(content.surahId))
       ? (bundledQuranDurationSeconds(Number(content.surahId)) ?? (Number(payload.duration) || TARGET_VIDEO_SECONDS))
