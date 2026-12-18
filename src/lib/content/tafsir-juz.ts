@@ -15,7 +15,9 @@ export function isValidJuz(juz: number): boolean {
   return Number.isInteger(juz) && juz >= 1 && juz <= TOTAL_JUZ;
 }
 
-export { toArabicDigits } from "./arabic-digits";
+import { toArabicDigits } from "./arabic-digits";
+
+export { toArabicDigits };
 
 const JUZ_ORDINALS = [
   "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر",
