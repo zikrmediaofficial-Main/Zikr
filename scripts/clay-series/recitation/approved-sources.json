@@ -68,12 +68,13 @@
       ],
       "coverage_detail": "113 of 114 surahs as chapter-level MP3 around 140 kbps, with WAV masters for chapters 3, 9, 71 and 72.",
       "bundled_copy": {
-        "note": "The 20 files shipped in the app are this same CC0 set: chapters 1, 93-95, 99-102 and 103-114. The seven added on 2026-12-18 were each checked on its own Commons file page (CC0 1.0, in the Aaqib Azeez category, uploaded by Atcovi) before download, and each downloaded byte-for-byte against the SHA-1 the page reports; docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md records the page URL and hash for each.",
+        "note": "The 21 files shipped in the app are this same CC0 set: chapters 1, 93-95, 97, 99-102 and 103-114. The seven added on 2026-12-18 were each checked on its own Commons file page (CC0 1.0, in the Aaqib Azeez category, uploaded by Atcovi) before download, and each downloaded byte-for-byte against the SHA-1 the page reports; docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md records the page URL and hash for each. Al-Qadr 97 was added the same day by the same route and is recorded in docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md, including the one place it reads differently: its page has six upload events rather than one, all six by Atcovi and the last three described as improved recitations of the same chapter, so the file that was downloaded is the page's current version and its SHA-1 and byte count are recorded here.",
         "paths": [
           "public/audio/quran/001.mp3",
           "public/audio/quran/093.mp3",
           "public/audio/quran/094.mp3",
           "public/audio/quran/095.mp3",
+          "public/audio/quran/097.mp3",
           "public/audio/quran/099.mp3",
           "public/audio/quran/100.mp3",
           "public/audio/quran/101.mp3",
@@ -91,7 +92,7 @@
           "public/audio/quran/113.mp3",
           "public/audio/quran/114.mp3"
         ],
-        "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md, docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md and src/lib/audio/bundled-library.ts"
+        "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md, docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md, docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md and src/lib/audio/bundled-library.ts"
       },
       "credit": "None required by the licence; the channel credits him anyway.",
       "evidence": {
