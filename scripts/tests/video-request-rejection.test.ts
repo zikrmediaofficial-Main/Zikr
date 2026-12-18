@@ -49,7 +49,7 @@ assert.ok(worker.includes("error_message: verdict.summary ?? \"Template generati
 
 // The state has to exist in the database, the API's counts and the panel, or the row is
 // written into a state nothing displays.
-const migration = readFileSync("supabase/migrations/20261218140000_video_request_needs_source_status.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261218200000_video_request_needs_source_status.sql", "utf8");
 assert.match(migration, /check \(status in \([^)]*'needs_source'\)\)/, "the status check allows needs_source");
 const route = readFileSync("src/app/api/admin/videos/route.ts", "utf8");
 assert.match(route, /value: 'needs_source'/, "the API counts it");
