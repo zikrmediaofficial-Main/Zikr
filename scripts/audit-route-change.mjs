@@ -23,37 +23,48 @@ export const ROUTE_AUDITS = [
     name: "resource cost",
     command: "node",
     args: ["scripts/resource-gate.mjs", "code"],
+    gate: { kind: "workflow", text: "node scripts/resource-gate.mjs code" },
     fixes: "add `// resource-gate: cost requests=<n> bytes=<n>` to the new route",
   },
   {
     name: "dependency budget",
     command: "node",
     args: ["scripts/resource-gate.mjs", "deps"],
+    gate: { kind: "workflow", text: "node scripts/resource-gate.mjs deps" },
     fixes: "a new dependency must fit the declared budget",
   },
   {
     name: "canonical permission matrix and handler guards",
     command: "node",
     args: ["scripts/verify-admin-api-guards.mjs"],
+    gate: { kind: "script", name: "admin:api:check" },
     fixes: "declare the handler in CANONICAL_API_GUARDS and make the handler call those guards",
   },
   {
     name: "platform route inventory",
     command: "node",
     args: ["scripts/verify-platform-routes.mjs"],
+    gate: { kind: "script", name: "routes:check" },
     fixes: "update EXPECTED_PLATFORM_PAGES / EXPECTED_PLATFORM_APIS in scripts/platform-route-baseline.mjs",
   },
   {
     name: "public admin reads",
     command: "node",
     args: ["scripts/verify-public-admin-reads.mjs"],
+    gate: { kind: "workflow", text: "node scripts/verify-public-admin-reads.mjs" },
     fixes: "a public route must not read through the admin helper",
   },
 ];
 
+// Only run when invoked directly. Importing this module - the test does, to check its list against
+// the gate - must not execute the audits and must not call process.exit: that is what made
+// route-audit-local.test.mjs fail with no output at all and blocked every deploy on 2026-12-18.
+const invokedDirectly = import.meta.url === `file://${process.argv[1]}`;
+
 const verbose = process.argv.includes("--verbose");
 const results = [];
 
+if (invokedDirectly) {
 for (const audit of ROUTE_AUDITS) {
   const started = Date.now();
   const run = spawnSync(audit.command, audit.args, { encoding: "utf8", timeout: 240000 });
@@ -93,3 +104,4 @@ if (failed.length === 0) {
 console.log(`\n${failed.length} of ${results.length} audits failed. Each one is a real finding; they are listed together so they can be fixed in one pass rather than one push per finding:`);
 for (const result of failed) console.log(`  - ${result.name}: ${result.fixes}`);
 process.exit(1);
+}
