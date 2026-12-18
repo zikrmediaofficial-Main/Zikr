@@ -13,7 +13,7 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 // The listing at /videos shares this segment, so a force-dynamic here made it render on every
 // request too - measured 1.0-1.4s per view - while the listing itself exports revalidate = 300
 // and reads everything through force-cache. Removed, the build prints ○ /videos 5m 1y.
-// This page stays dynamic without it: it has no generateStaticParams, so there is nothing to
+// This page stays dynamic without it: it declares no static params, so there is nothing to
 // prerender, and getVideoBySlug keeps its no-store read.
 
 const loadVideo = cache((slug: string) => getVideoBySlug(slug));
