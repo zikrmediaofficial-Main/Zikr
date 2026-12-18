@@ -17,7 +17,7 @@ import { getFacebookPublishedPosts } from "@/features/social/services/facebook-p
 import { getServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
-import { getSiteSetting } from "@/features/site-content/services/site-content";
+import { getChromeSettings } from "@/features/site-content/services/site-content";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -90,7 +90,9 @@ export default async function VideosPage() {
     getYoutubeChannelFeed(24),
     getFacebookPublicProfile({ cacheable: true }),
     getFacebookPublishedPosts(6, { cacheable: true }),
-    getSiteSetting("social"),
+    // The shell already reads social with the rest of the chrome; share that statement
+    // rather than asking the same row again on this page.
+    getChromeSettings().then((chrome) => chrome.social ?? null),
   ]);
   const facebookPageUrl = resolveFacebookPageUrl(
     facebookProfile?.pageUrl ?? socialSettings?.facebookPageUrl ?? null,

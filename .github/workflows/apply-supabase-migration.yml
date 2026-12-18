@@ -1,0 +1,271 @@
+name: apply-supabase-migration
+
+# Manual only. One migration file, named as an input, applied through the Supabase management
+# query endpoint and then read back by definition.
+#
+# Why this exists: every apply-*-migrations.yml before it carried a hardcoded list of filenames, so
+# the only way to apply a migration was to write a workflow for that migration. That made the safe
+# path the slow one, and slow safe paths are the ones that get skipped under pressure. On
+# 2026-12-18 a merged migration (20261218200000) sat unapplied while the deploy that writes its new
+# status value waited behind it, because applying it meant editing a workflow first.
+#
+# This workflow refuses anything that is not a numbered migration inside this repository's
+# supabase/migrations directory, applies it, records it in schema_migrations, and then reads the
+# objects the file creates back out of the catalog and prints their definitions. A green here means
+# the object exists with the definition the file asked for, not that a statement returned 200.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: "Migration path, e.g. supabase/migrations/20261218200000_video_request_needs_source_status.sql"
+        required: true
+        type: string
+      dry_run:
+        description: "Check the file and print what would be verified, without applying anything"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-supabase-migration
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      MIGRATION: ${{ inputs.migration }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Refuse anything that is not a numbered migration in this repository
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "requested: ${MIGRATION:-<empty>}"
+          if [ -z "${MIGRATION:-}" ]; then
+            echo "REFUSED: no migration named"
+            exit 1
+          fi
+          # The shape, not just the prefix: a path that climbs out of the directory, or a file that
+          # is not a 14-digit version followed by a name, is not a migration and is not applied.
+          if ! printf '%s' "$MIGRATION" | grep -qE '^supabase/migrations/[0-9]{14}_[a-z0-9_]+\.sql$'; then
+            echo "REFUSED: $MIGRATION is not supabase/migrations/<14 digits>_<name>.sql"
+            exit 1
+          fi
+          if [ ! -f "$MIGRATION" ]; then
+            echo "REFUSED: $MIGRATION is not in this repository at this commit"
+            exit 1
+          fi
+          echo "file: $MIGRATION"
+          echo "bytes: $(wc -c < "$MIGRATION")"
+          echo "sha256: $(sha256sum "$MIGRATION" | cut -d' ' -f1)"
+          version=$(basename "$MIGRATION" | sed -E 's/^([0-9]+)_.*/\1/')
+          echo "version: $version"
+
+      - name: Say what this run will verify by definition
+        shell: bash
+        run: |
+          set -uo pipefail
+          # `|| true` on both, because the default Actions shell is `bash -e`: a grep that finds
+          # nothing exits 1, and under -e that kills the step inside the assignment - before any of
+          # the messages below can print. On the first dispatch this step died on the index grep
+          # (this file creates no index), the log showed no output at all, and the only text to read
+          # was the script itself, which said "REFUSED: this file creates no constraint". The reason
+          # was not the reason. A check that cannot say why it failed sends the next reader to the
+          # wrong line.
+          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
+          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
+          # Triggers are objects too, and a migration that only creates a trigger is as provable as
+          # one that only adds a constraint - but only if the read-back knows to look in pg_trigger.
+          # Before this, such a file was refused as "creates nothing", which is the same shape as
+          # the ledger read that asked for a column the table did not have: a check whose blindness
+          # reads as a verdict.
+          triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          echo "constraints named in the file: ${constraints:-<none>}"
+          echo "indexes named in the file: ${indexes:-<none>}"
+          echo "triggers named in the file: ${triggers:-<none>}"
+          echo "functions named in the file: ${functions:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ]; then
+            echo "REFUSED: this file creates no constraint, index, trigger or function, so this"
+            echo "workflow cannot prove it applied by reading the object back. Extend the read-back"
+            echo "step to cover whatever it does create, rather than accepting a run whose only"
+            echo "evidence is a 200."
+            exit 1
+          fi
+
+      - name: Report whether the management token is present
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "management token: absent"
+            exit 1
+          fi
+          echo "management token: present"
+
+      - name: Apply the migration and record it in schema_migrations
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          version=$(basename "$MIGRATION" | sed -E 's/^([0-9]+)_.*/\1/')
+          name=$(basename "$MIGRATION" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+          # A file that opens its own transaction is applied as written. Wrapping it again would
+          # put a second begin inside the first and leave the inner commit deciding the outcome.
+          if grep -qE '^[[:space:]]*begin;' "$MIGRATION"; then
+            echo "file carries its own transaction; applying as written"
+            jq -Rs '{query: .}' "$MIGRATION" > /tmp/body.json
+          else
+            echo "wrapping the file in one transaction"
+            jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$MIGRATION" > /tmp/body.json
+          fi
+          code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
+            -X POST \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            --data-binary @/tmp/body.json)
+          echo "management query http status: $code"
+          echo "response: $(head -c 800 /tmp/result.json)"
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+            echo "FAILED: the migration statement did not apply"
+            exit 1
+          fi
+          # The endpoint runs arbitrary SQL and does not touch the ledger, so the row is written
+          # here. A statement that ran without a row is how 20261218160000 came to be applied twice
+          # and recorded never.
+          ledger=$(jq -n --arg q "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name') on conflict (version) do nothing returning version, name" '{query:$q}' \
+            | curl -s --max-time 60 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-)
+          echo "ledger row for $version: $ledger"
+
+      - name: Read the objects back out of the catalog and print their definitions
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' \
+              | curl -s --max-time 120 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                  -H 'Content-Type: application/json' \
+                  "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-
+          }
+          # Every read below goes through this. The management endpoint answers a failing query
+          # with a 200 and a {"message": "..."} body, so a check that only looks for the row it
+          # wanted can print an error and still pass - which is what happened on the first apply:
+          # the ledger read asked for `inserted_at`, a column schema_migrations does not have, the
+          # step printed 42703 as its output and the job went green.
+          ask_rows() {
+            local out
+            out=$(ask "$1")
+            if printf '%s' "$out" | grep -q '"message"'; then
+              echo "ASSERT FAILED: the catalog answered with an error, not rows: $out"
+              return 1
+            fi
+            printf '%s\n' "$out"
+          }
+          version=$(basename "$MIGRATION" | sed -E 's/^([0-9]+)_.*/\1/')
+          echo "ledger, as the database holds it:"
+          # The columns this table actually has. It has no inserted_at; asking for one is how this
+          # read-back came to prove nothing while looking like it had.
+          ledger=$(ask_rows "select version, name from supabase_migrations.schema_migrations where version = '$version'") || exit 1
+          echo "$ledger"
+          printf '%s' "$ledger" | grep -q "\"$version\"" || { echo "ASSERT FAILED: the ledger holds no row for $version"; exit 1; }
+          echo "the ledger holds a row for $version"
+          echo
+
+          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
+          if [ -n "$constraints" ]; then
+            in_list=$(printf "'%s'," $constraints | sed 's/,$//')
+            # The definition, not the name: a constraint can carry the right name and the wrong
+            # predicate, and a name check answers "present" to both.
+            out=$(ask_rows "select conname, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ($in_list) order by 1") || exit 1
+            echo "pg_constraint says: $out"
+            for con in $constraints; do
+              echo "$out" | grep -q "\"$con\"" || { echo "ASSERT FAILED: constraint $con does not exist"; exit 1; }
+            done
+            # Every literal the file's check lists must appear in the definition the catalog holds.
+            # That is what makes this a proof that the file applied rather than that some constraint
+            # with the right name exists.
+            literals=$(grep -hoE "check \(.*\)" "$MIGRATION" | grep -oE "'[^']+'" | tr -d "'" | sort -u || true)
+            if [ -n "$literals" ]; then
+              for lit in $literals; do
+                echo "$out" | grep -q "$lit" || { echo "ASSERT FAILED: the definition does not allow '$lit'"; exit 1; }
+              done
+              echo "every value the file allows is in the definition the catalog holds"
+            fi
+          fi
+
+          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
+          if [ -n "$indexes" ]; then
+            in_list=$(printf "'%s'," $indexes | sed 's/,$//')
+            out=$(ask_rows "select c.relname, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ($in_list) order by 1") || exit 1
+            echo "pg_index says: $out"
+            for idx in $indexes; do
+              echo "$out" | grep -q "\"$idx\"" || { echo "ASSERT FAILED: index $idx does not exist"; exit 1; }
+            done
+            if echo "$out" | grep -q '"indisvalid": false'; then echo "ASSERT FAILED: an index is not valid"; exit 1; fi
+            if echo "$out" | grep -q '"indisready": false'; then echo "ASSERT FAILED: an index is not ready"; exit 1; fi
+            echo "every index the file creates exists, is valid and is ready"
+          fi
+
+          triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
+          if [ -n "$triggers" ]; then
+            in_list=$(printf "'%s'," $triggers | sed 's/,$//')
+            # The trigger's own row, not a 200: which table it fires on, which function it runs, and
+            # whether it is enabled. tgenabled 'O' is the normal state; 'D' is a disabled trigger,
+            # which exists and does nothing - the failure a name check cannot see.
+            out=$(ask_rows "select t.tgname, c.relname as on_table, p.proname as runs_function, t.tgenabled, pg_get_triggerdef(t.oid) as definition from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid where t.tgname in ($in_list) order by 1") || exit 1
+            echo "pg_trigger says: $out"
+            for tg in $triggers; do
+              echo "$out" | grep -q "\"$tg\"" || { echo "ASSERT FAILED: trigger $tg does not exist"; exit 1; }
+            done
+            if echo "$out" | grep -q '"tgenabled": "D"'; then echo "ASSERT FAILED: a trigger this file creates is disabled"; exit 1; fi
+            echo "every trigger the file creates exists on its table and is enabled"
+          fi
+
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$functions" ]; then
+            in_list=$(printf "'%s'," $functions | sed 's/,$//')
+            out=$(ask_rows "select p.proname, n.nspname as schema, pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ($in_list) order by 1") || exit 1
+            echo "pg_proc says: $out"
+            for fn in $functions; do
+              echo "$out" | grep -q "\"$fn\"" || { echo "ASSERT FAILED: function $fn does not exist"; exit 1; }
+            done
+            # The body, not the name. A function that exists with a different body is the same lie
+            # as a trigger that exists and does nothing. pg_get_functiondef keeps a dollar-quoted
+            # body verbatim, so the text between the file's own tags has to appear in the definition
+            # the catalog holds, whitespace aside.
+            tag=$(grep -oE '\$[a-zA-Z_]*\$' "$MIGRATION" | head -1 || true)
+            if [ -z "${tag:-}" ]; then
+              echo "ASSERT FAILED: this file creates a function but carries no dollar-quoted body, so its definition cannot be compared"
+              exit 1
+            fi
+            body=$(awk -v tag="$tag" 'index($0, tag) { count++; if (count == 1) next; if (count >= 2) exit } count == 1 { print }' "$MIGRATION")
+            body_norm=$(printf '%s' "$body" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
+            if [ -z "$body_norm" ]; then
+              echo "ASSERT FAILED: the dollar-quoted body this file declares is empty, so there is nothing to compare"
+              exit 1
+            fi
+            defs_norm=$(printf '%s' "$out" | jq -r '.[].definition' | tr -s '[:space:]' ' ')
+            if ! printf '%s' "$defs_norm" | grep -qF "$body_norm"; then
+              echo "ASSERT FAILED: the catalog holds a function named $functions, but not the body this file declares"
+              echo "the file's body, whitespace-normalised: $body_norm"
+              exit 1
+            fi
+            echo "every function the file creates exists and its body is the body the catalog holds"
+          fi

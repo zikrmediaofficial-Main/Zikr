@@ -588,11 +588,24 @@ export const getHadithByNumber = cache(getHadithByNumberImpl);
  */
 export const HADITH_PRERENDER_LIMIT = 1000;
 
+/**
+ * Whether this build bakes the thousand hadith detail pages.
+ *
+ * Deploy-only, and the flag is read here rather than in the page so a build that does not set it
+ * never issues the query at all. Measured on 2026-12-18: the project logs showed 748,703 reads of
+ * `hadiths` in 24 hours, one per prerendered page per build, because 568 Quality Gate and 555 CI
+ * Mirror runs each built the corpus - roughly a thousand rows per pull request, for content that
+ * changes rarely. The deploy build still sets this and still bakes the pages; a gate build now
+ * renders them on demand instead, and the route has no `dynamicParams = false`, so nothing 404s.
+ */
+export const HADITH_PRERENDER_ENABLED = process.env.HADITH_PRERENDER === "1";
+
 export type HadithPrerenderTarget = { book: string; id: string };
 
 export async function getHadithPrerenderTargets(
   limit: number = HADITH_PRERENDER_LIMIT,
 ): Promise<HadithPrerenderTarget[]> {
+  if (!HADITH_PRERENDER_ENABLED) return [];
   // Ordered by id, the primary key: the same thousand rows come back on every fetch, so a build's
   // prerender set is stable and the query stays on the index.
   const rows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
