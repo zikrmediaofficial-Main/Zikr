@@ -16,6 +16,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { processScheduledContent } from "./content-publishing";
+import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 
 const PUBLISHED_ITEMS_FILE = process.env.PUBLISHED_ITEMS_FILE ?? "/tmp/published-items.json";
 const configured = Number(process.env.CONTENT_PUBLISH_BATCH_SIZE ?? "20");
@@ -29,6 +30,41 @@ async function main() {
   if (result.error) {
     console.error("[publish-site-content] Queue pass failed: " + result.error);
     process.exitCode = 1;
+  }
+  if (result.claimed === 0 && result.published === 0 && !result.error) {
+    // A quiet tick has to say what it looked for and found none of. "claimed 0, published 0" alone
+    // reads as success on the run page, and three slots in a row reported green on 17-18 December
+    // while the channel got nothing - the tick was not blind, the queue was empty, and nobody could
+    // tell the two apart. So the verdict names the next queued row and when it falls due, and a row
+    // that was already due and still queued after the pass is a failure rather than a quiet tick.
+    const next = await supabaseServerAdminRequest<Array<{ id: string; scheduled_at: string | null }>>(
+      "/rest/v1/content_publish_queue?status=eq.queued&select=id,scheduled_at&order=scheduled_at.asc&limit=1",
+    );
+    const nextRow = next?.[0];
+    const nowMs = Date.now();
+    if (!nextRow) {
+      console.log("::warning::[publish-site-content] Quiet tick: nothing was claimed and nothing published because content_publish_queue holds no queued row at all.");
+    } else if (nextRow.scheduled_at && Date.parse(nextRow.scheduled_at) > nowMs) {
+      const minutes = Math.round((Date.parse(nextRow.scheduled_at) - nowMs) / 60000);
+      console.log(
+        "::warning::[publish-site-content] Quiet tick: nothing was claimed and nothing published because nothing is due; the next queued row (" +
+          nextRow.id +
+          ") falls due at " +
+          nextRow.scheduled_at +
+          ", " +
+          minutes +
+          " minute(s) from now.",
+      );
+    } else {
+      console.error(
+        "::error::[publish-site-content] The pass claimed nothing and published nothing, yet row " +
+          nextRow.id +
+          " was due at " +
+          String(nextRow.scheduled_at) +
+          " and is still queued: the publisher did not take work it was meant to take.",
+      );
+      process.exitCode = 1;
+    }
   }
 }
 
