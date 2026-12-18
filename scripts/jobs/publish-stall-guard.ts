@@ -249,25 +249,34 @@ export function uncoveredSlots(input: {
   coverMinutes?: number;
 }): Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> {
   const toleranceMs = (input.toleranceMinutes ?? 5) * 60_000;
-  // How long after a slot a publish still counts as that slot's outcome. A row is claimed and
-  // published minutes after its slot - today at 06:16:26Z for the 06:00Z slot - so this window is the
-  // evidence, and scheduled_at is only the plan.
+  // How late a publish may be and still be a slot's outcome. It is a DEADLINE, not a radius: each
+  // publish covers the latest slot at or before it, and no other. A radius would let one publish
+  // cover two slots - the 06:30 and 08:00 Cairo slots are exactly 90 minutes apart, so a publish at
+  // 08:00 would cover both at the boundary and an empty 06:30 slot would read as filled by its
+  // neighbour's success. A false "covered" hides the one thing this alarm exists to say.
   const coverMs = (input.coverMinutes ?? 90) * 60_000;
   const occurrences = slotOccurrences(input.slots, input.fromMs, input.toMs, input.timeZone);
+  // Which slot each publish is the outcome of, decided once and per publish rather than per slot.
+  const coveredByPublish = new Set<number>();
+  for (const row of input.rows) {
+    if (!row.published_at) continue;
+    const published = Date.parse(row.published_at);
+    if (!Number.isFinite(published)) continue;
+    let index = -1;
+    for (let i = 0; i < occurrences.length; i += 1) {
+      if (occurrences[i].at <= published) index = i;
+      else break;
+    }
+    if (index === -1) continue;
+    if (published - occurrences[index].at <= coverMs) coveredByPublish.add(index);
+  }
   const uncovered: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> = [];
-  for (const occurrence of occurrences) {
-    let rowsAtSlot = 0;
+  for (let i = 0; i < occurrences.length; i += 1) {
+    const occurrence = occurrences[i];
+    // The publish that belongs to this slot, or nothing. The first version read only scheduled_at,
+    // and on 2026-12-18 it reported all seven slots of the day empty, including three that published.
+    let rowsAtSlot = coveredByPublish.has(i) ? 1 : 0;
     for (const row of input.rows) {
-      // Published in the window after this slot: the slot produced something, whatever its
-      // scheduled_at now says. The first version read only scheduled_at, and on 2026-12-18 it
-      // reported all seven slots of the day empty, including three that published.
-      if (row.published_at) {
-        const published = Date.parse(row.published_at);
-        if (Number.isFinite(published) && published >= occurrence.at && published <= occurrence.at + coverMs) {
-          rowsAtSlot += 1;
-          continue;
-        }
-      }
       // Scheduled at the slot and not yet published: the row is still waiting for it.
       if (!row.scheduled_at) continue;
       const at = Date.parse(row.scheduled_at);

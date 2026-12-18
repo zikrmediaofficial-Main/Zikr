@@ -118,6 +118,50 @@ const tooLate = uncoveredSlots({
 });
 assert.equal(tooLate.some((slot) => slot.at === "2026-12-18T14:00:00.000Z"), true, "105 minutes later is not the slot");
 
+// THE BOUNDARY, and the reason the window is a deadline rather than a radius. The 06:30 and 08:00
+// Cairo slots are exactly 90 minutes apart - 04:30Z and 06:00Z - so a radius of 90 minutes would let
+// one publish cover both. Each publish covers the latest slot at or before it and no other.
+const twoSlotsNinetyApart = [
+  { hour: 6, minute: 30 },
+  { hour: 8, minute: 0 },
+];
+const boundary = uncoveredSlots({
+  slots: twoSlotsNinetyApart,
+  rows: [{ id: "on-time", scheduled_at: null, published_at: "2026-12-18T06:00:00Z", status: "published" }],
+  fromMs: Date.parse("2026-12-18T04:00:00Z"),
+  toMs: Date.parse("2026-12-18T09:00:00Z"),
+  timeZone,
+});
+assert.equal(
+  boundary.some((slot) => slot.at === "2026-12-18T06:00:00.000Z"),
+  false,
+  "a publish at 06:00Z covers the 06:00Z slot",
+);
+assert.equal(
+  boundary.some((slot) => slot.at === "2026-12-18T04:30:00.000Z"),
+  true,
+  "and it does not cover the 04:30Z slot ninety minutes earlier - that slot produced nothing",
+);
+
+// A publish exactly at the deadline covers its own slot and only its own slot.
+const atDeadline = uncoveredSlots({
+  slots: twoSlotsNinetyApart,
+  rows: [{ id: "at-deadline", scheduled_at: null, published_at: "2026-12-18T07:30:00Z", status: "published" }],
+  fromMs: Date.parse("2026-12-18T04:00:00Z"),
+  toMs: Date.parse("2026-12-18T09:00:00Z"),
+  timeZone,
+});
+assert.equal(
+  atDeadline.some((slot) => slot.at === "2026-12-18T06:00:00.000Z"),
+  false,
+  "90 minutes after the 06:00Z slot is still that slot's outcome",
+);
+assert.equal(
+  atDeadline.some((slot) => slot.at === "2026-12-18T04:30:00.000Z"),
+  true,
+  "and it is still not the 04:30Z slot's",
+);
+
 // Fill it, and the same window goes quiet: this is the assertion that keeps the alarm honest.
 const filled = uncoveredSlots({
   slots,
