@@ -2688,7 +2688,10 @@ export async function seedAutomatedVideoRequests(
       const filmWindow = filmPlan.kind === "window" ? filmPlan.window : null;
       const cardText = filmWindow
         ? quranAyahWindowCardText({ surahNameAr: surahContent.surahName, fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah })
-        : `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`;
+        // Both ends of the range through the one formatter. This used to write a literal Arabic-Indic one
+        // and then the raw count, so every whole-chapter film published with one Arabic-Indic number and
+        // one Latin one in the same phrase - «الآيات ١-7» on the Al-Ma'un film of 2026-12-18.
+        : `سورة ${surahContent.surahName} — الآيات ${toArabicIndic(1)}-${toArabicIndic(surahContent.ayahCount)}`;
       payload = {
         title: cardText,
         description: filmWindow
