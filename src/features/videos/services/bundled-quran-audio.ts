@@ -61,17 +61,41 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 93, file: "audio/quran/093.mp3", durationSeconds: 82.416, ayahCount: 11 },
   { surahId: 94, file: "audio/quran/094.mp3", durationSeconds: 50.86, ayahCount: 8 },
   { surahId: 95, file: "audio/quran/095.mp3", durationSeconds: 75.703, ayahCount: 8 },
-  // Al-Qadr, 52.637 seconds measured from the committed file. It is the last chapter in this CC0
-  // set that fits the 90-second ceiling: every remaining Murattal chapter in the category runs at
-  // least 109 seconds, measured on its own file page on 2026-12-18 and listed in
-  // docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md. Its Mujawwad sibling is promo-only; the
-  // promo rule is per FILE, so this one is filmable and that one is not.
+  // Al-Qadr, 52.637 seconds measured from the committed file. It was the last chapter in this CC0
+  // set that fitted the old 90-second ceiling; the ceiling is 300 now and the chapters that were
+  // out of reach are in the block below. Its Mujawwad sibling is promo-only; the promo rule is per
+  // FILE, so this one is filmable and that one is not.
   { surahId: 97, file: "audio/quran/097.mp3", durationSeconds: 52.637, ayahCount: 5 },
   { surahId: 99, file: "audio/quran/099.mp3", durationSeconds: 71.758, ayahCount: 8 },
   { surahId: 100, file: "audio/quran/100.mp3", durationSeconds: 78.994, ayahCount: 11 },
   { surahId: 101, file: "audio/quran/101.mp3", durationSeconds: 73.874, ayahCount: 11 },
   { surahId: 102, file: "audio/quran/102.mp3", durationSeconds: 58.828, ayahCount: 8 },
   { surahId: 104, file: "audio/quran/104.mp3", durationSeconds: 61.936, ayahCount: 9 },
+  // Added with the 300-second quran ceiling, which #954 set from this set's own measured durations:
+  // 300 and not 240 because Al-Jumu'ah measures 285.048 s and the Friday slot asks for it by name.
+  // Every duration below is measured from the committed file, and every file is registered per file
+  // and SHA-1 in approved-sources.json under whole_surah_files, with its own record in
+  // docs/audio/QURAN_BUNDLED_BATCH_*.md.
+  //
+  // Al-Jumu'ah 62 and Al-Munafiqun 63 are NOT here although both are vendored, registered and under the
+  // ceiling. Their ayahs run past two pages at 26x3 and the film draws no ayah marker, so a continuation
+  // page reads as a new verse: measured on 2026-12-18, page 10 of Al-Jumu'ah is the last line of ayah 5
+  // and nothing on it says which ayah it belongs to. They need a wider composition or a marker first.
+  // Al-Balad 90 and Al-Bayyina 98 are also not here: under the ceiling, but their recordings were never
+  // fetched, so there is no file to film.
+  { surahId: 75, file: "audio/quran/075.mp3", durationSeconds: 291.004, ayahCount: 40 },
+  { surahId: 80, file: "audio/quran/080.mp3", durationSeconds: 246.753, ayahCount: 42 },
+  { surahId: 81, file: "audio/quran/081.mp3", durationSeconds: 195.161, ayahCount: 29 },
+  { surahId: 82, file: "audio/quran/082.mp3", durationSeconds: 146.359, ayahCount: 19 },
+  { surahId: 84, file: "audio/quran/084.mp3", durationSeconds: 200.908, ayahCount: 25 },
+  { surahId: 85, file: "audio/quran/085.mp3", durationSeconds: 174.576, ayahCount: 22 },
+  { surahId: 86, file: "audio/quran/086.mp3", durationSeconds: 117.055, ayahCount: 17 },
+  { surahId: 87, file: "audio/quran/087.mp3", durationSeconds: 126.198, ayahCount: 19 },
+  { surahId: 88, file: "audio/quran/088.mp3", durationSeconds: 157.858, ayahCount: 26 },
+  { surahId: 89, file: "audio/quran/089.mp3", durationSeconds: 239.935, ayahCount: 30 },
+  { surahId: 91, file: "audio/quran/091.mp3", durationSeconds: 108.904, ayahCount: 15 },
+  { surahId: 92, file: "audio/quran/092.mp3", durationSeconds: 147.827, ayahCount: 21 },
+  { surahId: 96, file: "audio/quran/096.mp3", durationSeconds: 125.858, ayahCount: 19 },
 ] as const;
 
 /**
@@ -92,7 +116,10 @@ export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.ma
  * any file listed here - a film recites the whole chapter, these are Mujawwad takes that run past
  * the ceiling, and resolveRenderDuration would refuse the render. A chapter may still be filmable
  * from a different file: Al-Qadr 97 is, from its 52.6-second Murattal recording, while its
- * Mujawwad take below stays in the promo library. They are in the same store because the promos
+ * Mujawwad take below stays in the promo library. This list says which FILES a film may not use;
+ * whether a chapter is filmable is decided by BUNDLED_QURAN_AUDIO and the ceiling, never here, so a
+ * chapter can have a promo take below and a filmable recording elsewhere in the same store. They are
+ * in the same store because the promos
  * cut a twenty-second bed out of the same CC0 recording, and one store means one provenance.
  * Adding one of these FILES to the filmable list would give the worker a file that refuses at
  * render time - the test below is what catches it.

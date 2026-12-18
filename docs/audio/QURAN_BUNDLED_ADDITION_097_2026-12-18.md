@@ -99,7 +99,7 @@ The remaining chapters, shortest first, against the 90-second ceiling:
 | 91 Ash-Shams | 109 | 19 s over the ceiling |
 | 87 Al-A'la (2025 take) | 111 | 21 s over; the 2026 take is 127 s |
 | 86 At-Tariq | 118 | over |
-| 96 Al-Alaq | 126 | over, and its only file is the promo Mujawwad take |
+| 96 Al-Alaq | 126 | over; its Murattal take is a v2 upload from 2026-09-13 |
 | 82 Al-Infitar | 147 | over |
 | 92 Al-Layl | 148 | over |
 | 98 Al-Bayyina | 149 | over |

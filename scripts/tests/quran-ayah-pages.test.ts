@@ -29,6 +29,14 @@ const ayahsOf = (surahId: number) =>
 
 const tokens = (value: string) => value.replace(/\\N/g, " ").trim().split(/\s+/).filter(Boolean);
 
+// Why this is absolute rather than "unless the ayah is too long": the film draws no ayah marker on any
+// page, so a page that continues an ayah is indistinguishable from a page that starts a new verse. On
+// 2026-12-18 Al-Jumu'ah 62 and Al-Munafiqun 63 were measured against this rule and put back out of the
+// filmable list for exactly that reason - their fifth and fourth ayahs run 221 and 240 characters, which
+// is three pages at this size, and the continuation page carried nothing to say so. The break itself was
+// clean: every page ended between two words. A wider composition or an ayah marker on the continuation
+// page would let them in; until one of those exists, a bundled chapter may not split an ayah.
+//
 // The composition every bundled quran film resolves: 26 characters a line, 3 lines a page.
 const COMPOSITION = { lineChars: 26, linesPerPage: 3 };
 const BUDGET = COMPOSITION.lineChars * COMPOSITION.linesPerPage;

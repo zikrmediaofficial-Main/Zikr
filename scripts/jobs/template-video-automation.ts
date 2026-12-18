@@ -2639,23 +2639,26 @@ export async function seedAutomatedVideoRequests(
         // The two ways to get here are different problems and used to print the same sentence. A null
         // surahId means every bundled chapter is spoken for. A chapter that resolves but has no bundled
         // recording is a missing file, not a shortage: the Friday slot asks for Al-Jumu'ah by name
-        // (chapter 62), 62 is not in BUNDLED_QURAN_AUDIO, and on 2026-12-18 that printed "no bundled surah
+        // (chapter 62), 62 was not in BUNDLED_QURAN_AUDIO, and on 2026-12-18 that printed "no bundled surah
         // is unfilmed" - which was false, because 13 of the 20 bundled chapters had no film at all. The
         // reason a skip names is the whole point of recording it, so it names the one that happened.
+        //
+        // The general sentence counts the list instead of typing a number: it said twelve while
+        // twenty-one chapters were bundled, so the card the owner reads was wrong twice over.
         const missingRecording = requestedSurahId !== null && !surahContent;
         await recordBranchSkip({
           branch: "quran",
           automationKey: key,
           reasonAr: missingRecording
             ? `لا توجد تلاوة محفوظة لسورة رقم ${requestedSurahId} في المستودع، فلا يمكن تصويرها. تحتاج الفتحة تلاوة لهذه السورة أو سورة أخرى بدلًا منها.`
-            : "لا توجد سورة متاحة لهذه الفتحة: كل السور المحفوظة في المستودع صُوّرت مرة واحدة، والتلاوة المرخّصة تغطي 12 سورة فقط. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.",
+            : `لا توجد سورة متاحة لهذه الفتحة: السور المحفوظة في المستودع (${BUNDLED_QURAN_SURAH_IDS.length}) صُوّرت كلها مرة واحدة. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
         console.log(
           missingRecording
             ? `[video-worker] surah ${requestedSurahId} has no bundled recording, so ${key} cannot be filmed; the slot is skipped and the reason is recorded for the control centre.`
-            : `[video-worker] no bundled surah is unfilmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`,
+            : `[video-worker] all ${BUNDLED_QURAN_SURAH_IDS.length} bundled surahs are filmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`,
         );
         continue;
       }
