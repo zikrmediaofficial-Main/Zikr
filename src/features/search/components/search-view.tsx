@@ -52,6 +52,7 @@ const LABELS = {
     sampled: (count: number) =>
       `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أخرى خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
+    unavailable: 'البحث غير متاح الآن. لم نستطع الوصول إلى الفهرس، وحاول مرة أخرى بعد قليل.',
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
   },
@@ -66,6 +67,7 @@ const LABELS = {
     sampled: (count: number) =>
       `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have more matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
+    unavailable: 'Search is not available right now: we could not reach the index. Please try again in a moment.',
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
   },
@@ -85,10 +87,17 @@ export function SearchView({
   query,
   results,
   capped = false,
+  unavailable = false,
 }: {
   query: string;
   results: PublicSearchResult[];
   capped?: boolean;
+  /**
+   * True when the index did not answer. It is not the same as "no results": telling a reader
+   * there are no matches when the search never ran is the kind of plausible-but-wrong answer
+   * that makes them trust the site less than an honest failure does.
+   */
+  unavailable?: boolean;
 }) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
@@ -163,7 +172,13 @@ export function SearchView({
         </section>
       )}
 
-      {searched && results.length === 0 && (
+      {searched && unavailable && (
+        <Card className="text-center p-8 space-y-2">
+          <p className="text-brand-cream/60">{copy.unavailable}</p>
+        </Card>
+      )}
+
+      {searched && !unavailable && results.length === 0 && (
         <Card className="text-center p-8 space-y-2">
           <p className="text-brand-cream/60">{copy.noResults(trimmedQuery)}</p>
         </Card>

@@ -255,7 +255,13 @@ async function legacyGlobalSearch(
 }
 
 
-type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean };
+/**
+ * `null` means there is no index to ask - a build with no database configuration, which answers
+ * from the repository instead. `failed` means there IS an index and it did not answer: a timeout,
+ * a 5xx, a payload we cannot read. The two are not the same and must not share a branch, because
+ * the answer to a failure is not the repository-wide search below.
+ */
+type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean; failed?: boolean };
 
 async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
@@ -284,12 +290,12 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
     );
     return { results: mapped, capped };
   } catch (error) {
-    console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
-    return null;
+    console.error("[search] Indexed Supabase search failed:", error);
+    return { results: [], capped: false, failed: true };
   }
 }
 
-export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
+export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean; unavailable?: boolean };
 
 /**
  * The page needs one thing the API does not: whether the answer came from a sample.
@@ -340,7 +346,19 @@ export async function searchPage(
     };
   }
 
-  // The corpus path reads whole files, so nothing there is capped and there is nothing to say.
+  if (indexed?.failed) {
+    // The index did not answer, and the expensive thing to do here is what this function used to
+    // do: fan out to hadith, duas, prophets, companions, stories, articles, scholars and the
+    // content library IN ONE REQUEST. A request that is already in trouble then costs several
+    // times what a healthy one costs, and the Worker dies of CPU - which is the 1102 that readers
+    // were seeing. A failure path must never be more expensive than the success path, so this one
+    // returns nothing and says so.
+    console.error("[search] The index did not answer; returning an empty result rather than the repository-wide fallback.");
+    return { results: [], capped: false, unavailable: true };
+  }
+
+  // No index configured: a build that answers from the repository. The corpus path reads whole
+  // files, so nothing there is capped and there is nothing to say.
   return { results: normalizeSurahRows(await legacyGlobalSearch(cleanQuery, locale)), capped: false };
 }
 
