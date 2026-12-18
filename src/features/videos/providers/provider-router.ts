@@ -45,8 +45,16 @@ export function sceneProviderSkipReason(input: {
   hasProvider: boolean;
   /** Custom Spaces are routed by name at runtime and are not in the record above. */
   isCustomFreeSpace: boolean;
+  /** Kids content keeps the stricter rule: free-only means nothing that can bill, quota or no quota. */
+  kidsOnly?: boolean;
 }): string | null {
   const { name, config, hasProvider, isCustomFreeSpace } = input;
+  // Kids content does not take the ZeroGPU exemption below. A pipeline that generates children's films
+  // on a schedule must not be able to spend the owner's money, and "ZeroGPU is free until the quota runs
+  // out" is not a guarantee about what happens when it does.
+  if (config.freeOnly && input.kidsOnly && !["template", "clip_library"].includes(name) && !isCustomFreeSpace) {
+    return "free-only mode permits the local renderer and the clip library only for kids content";
+  }
   // Free-only mode means "nothing here can bill". The built-in public Space runs on the free
   // ZeroGPU quota, which is what this mode is for; before hf_wan was routed the allowlist named
   // only the renderer and the clip library, so free-only would have skipped it even with a factory
@@ -70,7 +78,7 @@ export function createVideoProviderRouter(
     input: VideoGenerationInput,
   ) => Promise<VideoGenerationResult>,
   env = process.env,
-  options: { clipStore?: ClipLibraryStore | null } = {},
+  options: { clipStore?: ClipLibraryStore | null; kidsOnly?: boolean } = {},
 ) {
   const config = getVideoEngineConfig(env);
   const providers: Partial<Record<string, VideoProvider>> = {
@@ -108,6 +116,7 @@ export function createVideoProviderRouter(
           name,
           config,
           hasProvider: Boolean(provider),
+          kidsOnly: options.kidsOnly === true,
           isCustomFreeSpace,
         });
         if (skipReason) {

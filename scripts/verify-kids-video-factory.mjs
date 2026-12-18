@@ -46,8 +46,13 @@ const router = read("src/features/videos/providers/provider-router.ts");
 // Free-only mode must still refuse anything that could bill, and the two Hugging
 // Face routes are retired, so the allowlist is the two that never cost anything.
 if (!router.includes('!["template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
-if (router.includes("hf_ltx_fast") || router.includes("hf_wan")) failures.push("a retired Hugging Face provider is back in the router's route list");
-if (!router.includes('if (name === "clip_library" && !config.clipLibraryEnabled) continue;')) failures.push("manual clip library must remain explicitly disabled until its feature flag is enabled");
+// The rule is behavioural, not a ban on a name: the router may route hf_wan (it is a real provider now),
+// but kids content must never take the ZeroGPU exemption. Assert the kids branch exists and refuses.
+if (!router.includes("input.kidsOnly") || !router.includes("only for kids content")) {
+  failures.push("kids content must keep the strict free-only rule: no provider that can bill, quota or no quota");
+}
+if (router.includes("hf_ltx_fast")) failures.push("a retired Hugging Face provider is back in the router's route list");
+if (!router.includes('if (name === "clip_library" && !config.clipLibraryEnabled) return')) failures.push("manual clip library must remain explicitly disabled until its feature flag is enabled");
 if (!router.includes("templateAttempted")) failures.push("local FFmpeg fallback must remain available");
 
 const config = read("src/features/videos/providers/types.ts");
@@ -87,7 +92,8 @@ if (!page.includes("سلاسل قصص الأطفال") || !page.includes("CURATE
 }
 
 const workflow = read(".github/workflows/generate-ai-video.yml");
-for (const token of ['VIDEO_FREE_ONLY: "true"', 'VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"', 'CLIP_LIBRARY_ENABLED: "true"', 'FREE_VIDEO_PROVIDER_ENABLED: "false"', "pnpm kids:video:check"]) {
+// LTX and the free_api provider are removed, so the kids workflow names the providers that exist.
+for (const token of ['VIDEO_FREE_ONLY: "true"', 'VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"', 'CLIP_LIBRARY_ENABLED: "true"', "pnpm kids:video:check"]) {
   if (!workflow.includes(token)) failures.push("production workflow missing free/QC setting: " + token);
 }
 if (workflow.includes("GEMINI_API_KEY:")) failures.push("free-only workflow must not inject a Gemini credential");

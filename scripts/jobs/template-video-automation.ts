@@ -3968,7 +3968,11 @@ const assPath = temp + "/captions.ass";
           error: "The existing template renderer is handled by this worker.",
         }),
         process.env,
-        { clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null },
+        {
+          clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null,
+          // Kids films never take the ZeroGPU exemption: the free quota is a budget, not a guarantee.
+          kidsOnly: request.content?.audience === "kids",
+        },
       );
       const aiResult = await router.generate({
         requestId: request.id,

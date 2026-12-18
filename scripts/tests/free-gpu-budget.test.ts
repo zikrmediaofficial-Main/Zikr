@@ -13,7 +13,8 @@ import {
   readFreeGpuBudget,
   reserveFreeGpuSeconds,
 } from "../../src/features/videos/providers/free-gpu-budget";
-import { SCENE_PROVIDER_FACTORIES, ROUTED_SCENE_PROVIDERS } from "../../src/features/videos/providers/provider-router";
+import { SCENE_PROVIDER_FACTORIES, ROUTED_SCENE_PROVIDERS, sceneProviderSkipReason } from "../../src/features/videos/providers/provider-router";
+import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
 
 // The sentence the panel shows and the refusal carries, in the owner's words.
 assert.equal(
@@ -110,3 +111,29 @@ assert.ok(
 assert.equal(typeof readFreeGpuBudget, "function");
 
 console.log("free GPU budget: refusal wording, fail-closed reservation and hf_wan wiring agree");
+
+// Kids content never takes the ZeroGPU exemption. The free quota is a budget, not a guarantee, and a
+// scheduled pipeline that makes children's films must not be able to spend money when it runs out.
+assert.match(
+  String(
+    sceneProviderSkipReason({
+      name: "hf_wan",
+      config: { ...getVideoEngineConfig({} as NodeJS.ProcessEnv), freeOnly: true, aiEnabled: true },
+      hasProvider: true,
+      isCustomFreeSpace: false,
+      kidsOnly: true,
+    }),
+  ),
+  /only for kids content/,
+);
+assert.equal(
+  sceneProviderSkipReason({
+    name: "hf_wan",
+    config: { ...getVideoEngineConfig({} as NodeJS.ProcessEnv), freeOnly: true, aiEnabled: true },
+    hasProvider: true,
+    isCustomFreeSpace: false,
+    kidsOnly: false,
+  }),
+  null,
+  "and the same provider stays permitted for the adult categories",
+);
