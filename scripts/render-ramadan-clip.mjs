@@ -26,8 +26,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -36,7 +35,6 @@ const run = promisify(execFile);
 const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 const RECITER = { id: "Alafasy_128kbps", labelAr: "مشاري العفاسي" };
 const FONT_DIR = path.join(ROOT, "public", "fonts");
-const CACHE_DIR = path.join(ROOT, ".cache", "ramadan-audio");
 
 function arg(name, fallback = null) {
   const index = process.argv.indexOf(`--${name}`);
@@ -69,15 +67,30 @@ async function verseText(surah, ayah) {
   throw new Error(`the mushaf data has no ${surah}:${ayah}`);
 }
 
-async function recitation(surah, ayah) {
-  await mkdir(CACHE_DIR, { recursive: true });
-  const file = path.join(CACHE_DIR, `${RECITER.id}-${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`);
-  if (existsSync(file)) return file;
-  const url = `https://everyayah.com/data/${RECITER.id}/${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`;
+/**
+ * The recording, fetched fresh into this run's work directory.
+ *
+ * It used to live in `.cache/ramadan-audio`, by name, forever. everyayah is a Quran
+ * Foundation audio host, and the Developer Terms put a one-week ceiling on a copy kept
+ * on a developer's machine ("Files past an applicable limit must be deleted; stopping
+ * playback is not sufficient" - §3.1). A cache git cannot see is a cache review cannot
+ * see, so the copy now lives exactly as long as the render does and is removed with the
+ * work directory. The worker has always done this (mkdtemp + rm in a finally block);
+ * this script now inherits the same discipline rather than inventing its own.
+ *
+ * The provenance is returned, not swallowed: the script used to fetch by name and keep
+ * no record of which file it used, which is the shape of the بدر problem. Every run now
+ * writes the host, the URL and the fetch date beside the film.
+ */
+async function recitation(surah, ayah, work) {
+  const stem = `${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}`;
+  const file = path.join(work, `${RECITER.id}-${stem}.mp3`);
+  const url = `https://everyayah.com/data/${RECITER.id}/${stem}.mp3`;
+  const fetchedAt = new Date().toISOString();
   const response = await fetch(url);
   if (!response.ok) throw new Error(`recitation ${surah}:${ayah} answered ${response.status}`);
   await writeFile(file, Buffer.from(await response.arrayBuffer()));
-  return file;
+  return { file, url, host: new URL(url).hostname, fetchedAt };
 }
 
 async function background(outPath) {
@@ -273,55 +286,70 @@ async function main() {
 
   const plan = await planForDay(day);
   const verse = await verseText(plan.surah, plan.ayah);
-  const audio = await recitation(plan.surah, plan.ayah);
 
   const work = await mkdtemp(path.join(tmpdir(), "ramadan-clip-"));
-  const bg = path.join(work, "background.png");
-  await background(bg);
+  try {
+    const audio = await recitation(plan.surah, plan.ayah, work);
+    const bg = path.join(work, "background.png");
+    await background(bg);
 
-  const { stdout: probe } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", audio]);
-  const audioSeconds = Number(probe.trim());
-  if (!Number.isFinite(audioSeconds) || audioSeconds <= 0) throw new Error("the recitation has no measurable duration");
+    const { stdout: probe } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", audio.file]);
+    const audioSeconds = Number(probe.trim());
+    if (!Number.isFinite(audioSeconds) || audioSeconds <= 0) throw new Error("the recitation has no measurable duration");
 
-  const lead = 1.1;
-  const tail = 1.5;
-  const duration = Number((lead + audioSeconds + tail).toFixed(2));
-  const frames = Math.round(duration * 30);
+    const lead = 1.1;
+    const tail = 1.5;
+    const duration = Number((lead + audioSeconds + tail).toFixed(2));
+    const frames = Math.round(duration * 30);
 
-  const measurer = await makeMeasurer();
-  const assPath = path.join(work, "captions.ass");
-  const ass = await buildAss({ verse, surah: plan.surah, ayah: plan.ayah, duration, measure: measurer.widths });
-  await measurer.close();
-  await writeFile(assPath, ass, "utf8");
+    const measurer = await makeMeasurer();
+    const assPath = path.join(work, "captions.ass");
+    const ass = await buildAss({ verse, surah: plan.surah, ayah: plan.ayah, duration, measure: measurer.widths });
+    await measurer.close();
+    await writeFile(assPath, ass, "utf8");
 
-  // The band behind the text: a black rectangle blurred into the background, so the
-  // verse keeps its contrast where it crosses the lantern glow.
-  const filter = [
-    "[0:v][1:v]overlay=0:0",
-    `zoompan=z='min(1.0+0.00035*on,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30`,
-    `ass=${assPath}:fontsdir=${FONT_DIR}`,
-  ].join(",");
+    // The band behind the text: a black rectangle blurred into the background, so the
+    // verse keeps its contrast where it crosses the lantern glow.
+    const filter = [
+      "[0:v][1:v]overlay=0:0",
+      `zoompan=z='min(1.0+0.00035*on,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30`,
+      `ass=${assPath}:fontsdir=${FONT_DIR}`,
+    ].join(",");
 
-  await run("ffmpeg", [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-loop", "1", "-framerate", "30", "-i", bg,
-    "-f", "lavfi", "-i", `color=c=black@0.0:s=1080x1920:d=1,format=rgba,drawbox=x=20:y=920:w=760:h=560:color=black@0.55:t=fill,gblur=sigma=40`,
-    "-i", audio,
-    "-filter_complex", `${filter}[v];[2:a]adelay=${Math.round(lead * 1000)}|${Math.round(lead * 1000)},apad[a]`,
-    "-map", "[v]", "-map", "[a]",
-    "-t", String(duration),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
-    out,
-  ]);
+    await run("ffmpeg", [
+      "-hide_banner", "-loglevel", "error", "-y",
+      "-loop", "1", "-framerate", "30", "-i", bg,
+      "-f", "lavfi", "-i", `color=c=black@0.0:s=1080x1920:d=1,format=rgba,drawbox=x=20:y=920:w=760:h=560:color=black@0.55:t=fill,gblur=sigma=40`,
+      "-i", audio.file,
+      "-filter_complex", `${filter}[v];[2:a]adelay=${Math.round(lead * 1000)}|${Math.round(lead * 1000)},apad[a]`,
+      "-map", "[v]", "-map", "[a]",
+      "-t", String(duration),
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+      out,
+    ]);
 
-  const { stdout: summary } = await run("ffprobe", [
-    "-v", "error", "-show_entries", "format=duration,size", "-of", "default=nw=1", out,
-  ]);
-  const digest = createHash("sha256").update(await readFile(out)).digest("hex").slice(0, 16);
-  console.log(`day ${day}: ${plan.surah}:${plan.ayah} — ${plan.titleAr}`);
-  console.log(summary.trim());
-  console.log(`sha256:${digest}  ${out}`);
+    const { stdout: summary } = await run("ffprobe", [
+      "-v", "error", "-show_entries", "format=duration,size", "-of", "default=nw=1", out,
+    ]);
+    const digest = createHash("sha256").update(await readFile(out)).digest("hex").slice(0, 16);
+    // The source record: which host, which file, fetched when, and which film it went into.
+    const provenance = {
+      day,
+      reference: `${plan.surah}:${plan.ayah}`,
+      recitation: { reciter: RECITER.labelAr, host: audio.host, url: audio.url, fetchedAt: audio.fetchedAt },
+      licence: "Quran Foundation Developer Terms - credit Quran Foundation and the reciter; do not rehost; no copy kept beyond 1 week",
+      video: { path: out, sha256: digest },
+      renderedAt: new Date().toISOString(),
+    };
+    await writeFile(`${out}.source.json`, JSON.stringify(provenance, null, 2) + "\n", "utf8");
+    console.log(`day ${day}: ${plan.surah}:${plan.ayah} — ${plan.titleAr}`);
+    console.log(summary.trim());
+    console.log(`sha256:${digest}  ${out}`);
+    console.log(`source: ${audio.url} (${audio.host}) fetched ${audio.fetchedAt}`);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
 }
 
 await main();
