@@ -1921,7 +1921,24 @@ jobs:
           # Same reason as the load check: postdeploy-smoke.mjs sends this header when the
           # variable is present, and the block rule matches the browser it drives.
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          # Screenshots go somewhere the next step can upload. On 2026-12-18 this smoke failed on
+          # the no-script drawer and wrote the one image that explained it to the runner's /tmp,
+          # which the runner took with it: the failure had to be reproduced by hand to be
+          # understood. Evidence that dies with the runner cannot be read twice.
+          SMOKE_SHOT_DIR: ${{ runner.temp }}/smoke
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
+
+      # The smoke's evidence, kept whether it passed or failed. A red deploy whose only image was
+      # on a deleted runner is a red deploy nobody can diagnose; the run id and the step name are in
+      # the artifact name so the image for a given failure is findable from the run page.
+      - name: Keep the smoke's screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postdeploy-smoke-${{ github.run_id }}-${{ github.job }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 7
+          if-no-files-found: ignore
 
       # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
       # array for every query in both languages, and nothing in this pipeline noticed. A commit
