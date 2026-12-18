@@ -26,8 +26,21 @@ for (const provider of ["hf_custom_1", "hf_custom_5"]) {
 }
 assert.equal(shouldCaptureGeneratedScene("hf_custom_6"), false, "only hf_custom_1-5 are routed custom Spaces");
 
+// hf_wan is routed again on purpose: the adapter and its flag existed while the factory was empty,
+// so the flag could be set and change nothing. The guard must follow the router, which now routes it.
+assert.equal(
+  ROUTED_SCENE_PROVIDERS.includes("hf_wan"),
+  true,
+  "hf_wan is wired into SCENE_PROVIDER_FACTORIES deliberately; removing it means removing the flag too",
+);
+assert.equal(
+  shouldCaptureGeneratedScene("hf_wan"),
+  true,
+  "the router routes hf_wan, so a scene it produces must be captured rather than downloaded and thrown away",
+);
+
 // Retired providers: the router has no entry for them, so the guard must not claim to capture them.
-for (const retired of ["hf_ltx_fast", "hf_wan"]) {
+for (const retired of ["hf_ltx_fast"]) {
   assert.equal(
     ROUTED_SCENE_PROVIDERS.includes(retired),
     false,

@@ -93,7 +93,8 @@ for (const provider of ["hf_ltx_fast", "hf_wan"]) {
     provider + " is retired from the router, so nothing may be captured for it",
   );
 }
-for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", ""]) {
+// hf_wan is routed as of 2026-12-16 and is covered by the ROUTED_SCENE_PROVIDERS loop above.
+for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", "", "hf_ltx_fast"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");
 }
 

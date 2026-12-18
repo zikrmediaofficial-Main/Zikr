@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 
 import type { VideoGenerationInput, VideoGenerationResult, VideoProvider, VideoProviderName, HuggingFaceVideoVariant } from "./types";
 import { aiVisualPolicyPromptLine } from "./ai-visual-policy";
+import { freeGpuBudgetConfig, reserveFreeGpuSeconds } from "./free-gpu-budget";
 
 const execFileAsync = promisify(execFile);
 
@@ -129,6 +130,19 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
         provider: this.name,
         error: this.name + " is disabled or gradio_client is unavailable.",
       };
+    }
+
+    // Reserve the day's free GPU before the call, not after it. A refusal here is a budget
+    // statement the panel can show - "daily free GPU budget spent, resets at X" - rather than a
+    // provider failure the operator reads as "try again". Custom Spaces run on the operator's own
+    // account, so their quota is theirs and is not counted against this one.
+    if (!this.customSpace) {
+      const budgetConfig = freeGpuBudgetConfig();
+      const reservation = await reserveFreeGpuSeconds(budgetConfig.secondsPerCall, budgetConfig);
+      if (!reservation.allowed) {
+        console.warn("[hf-video] " + this.name + " refused before the call: " + reservation.message);
+        return { ok: false, provider: this.name, error: reservation.message };
+      }
     }
 
     const tempDir = await mkdtemp(path.join(tmpdir(), "zikr-" + this.name + "-"));
