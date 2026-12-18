@@ -8,6 +8,7 @@ import { KidsGameHeader, KidsGameStage } from "@/features/kids/components/games/
 import type { RamlScene } from "@/features/kids/components/games/taxi/raml/raml-scene";
 import type { RamlChunk } from "@/features/kids/components/games/taxi/raml/raml-drive";
 import { attachDebugHook } from "@/features/kids/components/games/taxi/raml/raml-debug";
+import { RamlPedals, RamlWheel } from "@/features/kids/components/games/taxi/raml/raml-controls";
 import { RamlShiftRunner } from "@/features/kids/components/games/taxi/raml/raml-shift-runner";
 import { RamlPauseMenu, RamlShiftHud } from "@/features/kids/components/games/taxi/raml/raml-shift-hud";
 import type { ShiftReport, ShiftView } from "@/features/kids/components/games/taxi/raml/passengers";
@@ -323,77 +324,23 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
 
         {status === "ready" && !paused && (
           <>
-            {/* Solid controls on the bottom edge. A translucent disc in the middle
-                of the road reads as a stain on the tarmac, not as a pedal. */}
+            {/* The controls are the car's, not the page's: a wheel that turns and
+                springs back, and a pedal pad with no words on it. */}
             <div
               dir="ltr"
               className={
                 report
-                  ? "pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4 opacity-30"
-                  : "absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4"
+                  ? "pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-2 pb-3 opacity-30"
+                  : "absolute inset-x-0 bottom-0 flex items-end justify-between px-2 pb-3"
               }
             >
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  aria-label="شمال"
-                  className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
-                  style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
-                  onPointerDown={() => setInput({ steer: -1 })}
-                  onPointerUp={() => setInput({ steer: 0 })}
-                  onPointerLeave={() => setInput({ steer: 0 })}
-                >
-                  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M15 4 L7 12 L15 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="text-[10px] leading-none">شمال</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="يمين"
-                  className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
-                  style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
-                  onPointerDown={() => setInput({ steer: 1 })}
-                  onPointerUp={() => setInput({ steer: 0 })}
-                  onPointerLeave={() => setInput({ steer: 0 })}
-                >
-                  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 4 L17 12 L9 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="text-[10px] leading-none">يمين</span>
-                </button>
-              </div>
-              <div className="flex items-end gap-2">
-                {/* A taxi that cannot stop cannot take a passenger: the brake is
-                    not an accessory here, it is half the loop. */}
-                <button
-                  type="button"
-                  aria-label={reversing ? "رجوع" : "فرملة"}
-                  className="grid h-16 w-16 place-items-center rounded-2xl border text-[12px] font-bold"
-                  style={
-                    reversing
-                      ? { backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }
-                      : { backgroundColor: "#3a1a1a", borderColor: "rgba(255,179,167,0.55)", color: "#ffd9d2" }
-                  }
-                  onPointerDown={brakeDown}
-                  onPointerUp={brakeUp}
-                  onPointerLeave={brakeUp}
-                  onPointerCancel={brakeUp}
-                >
-                  {reversing ? "رجوع" : "فرملة"}
-                </button>
-                <button
-                  type="button"
-                  aria-label="تسريع"
-                  className="grid h-[76px] w-[76px] place-items-center rounded-full border text-[13px] font-bold"
-                  style={{ backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }}
-                  onPointerDown={() => setInput({ throttle: 1 })}
-                  onPointerUp={() => setInput({ throttle: 0 })}
-                  onPointerLeave={() => setInput({ throttle: 0 })}
-                >
-                  امشي
-                </button>
-              </div>
+              <RamlWheel onSteer={(steer) => setInput({ steer })} />
+              <RamlPedals
+                onThrottle={(on) => setInput({ throttle: on ? 1 : 0 })}
+                onBrakeDown={brakeDown}
+                onBrakeUp={brakeUp}
+                reversing={reversing}
+              />
             </div>
           </>
         )}

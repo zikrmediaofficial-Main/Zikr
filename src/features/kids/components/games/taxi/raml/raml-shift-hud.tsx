@@ -379,7 +379,7 @@ export function RamlPauseMenu({ onResume, onRestart }: { onResume: () => void; o
       <div style={{ width: "100%", maxWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ fontSize: 15, fontWeight: 900, color: GOLD }}>اللعبة واقفة</div>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.8, color: "rgba(253,243,215,0.78)" }}>
-          علقت في حيطة؟ اضغط مطوّل على «فرملة» وارجع لورا.
+          علقت في حيطة؟ دُس مطوّل على الدواسة الشمال - اللي تحتها خط أحمر - وارجع لورا.
         </p>
         <button
           type="button"

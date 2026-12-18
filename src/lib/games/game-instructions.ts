@@ -235,8 +235,8 @@ const GUIDES: Record<GameId, GuideRecord> = {
     ],
     steps: [
       [
-        "غيّر المسار بالأسهم أو بالسحب على الشاشة.",
-        "Change lanes with the arrows or by swiping.",
+        "لفّ الدركسيون بإصبعك وانت ماشي: بيرجع لوحده في النص لما تسيبه.",
+        "Turn the wheel with your thumb while the car moves; it springs back to centre when you let go.",
       ],
       [
         "قف جانب الراكب المنتظر على الرصيف ليركب.",
@@ -248,8 +248,8 @@ const GUIDES: Record<GameId, GuideRecord> = {
       ],
     ],
     touch: [
-      "اسحب يمين أو شمال على الشاشة، أو استخدم السهمين.",
-      "Swipe left or right on the stage, or use the two arrows.",
+      "الدركسيون على الشمال بيلف مع إصبعك، والدواسة اليمين تمشي واللي جنبها تفرمل.",
+      "The wheel on the left turns with your thumb; the right pedal accelerates and the one beside it brakes.",
     ],
     keyboard: [
       "الأسهم يمين ويسار، أو A و D.",
