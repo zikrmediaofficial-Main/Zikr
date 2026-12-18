@@ -72,6 +72,8 @@ jobs:
             *) echo "::error::file_name must be an .mp4."; exit 1 ;;
           esac
 
+      - uses: actions/checkout@v7
+
       - name: Download the film from the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,7 +81,10 @@ jobs:
           FILE_NAME: ${{ inputs.file_name }}
         run: |
           set -euo pipefail
-          gh release download "$TAG" --pattern "$FILE_NAME" --dir "$RUNNER_TEMP/film"
+          # --repo because gh resolves the repository from the working tree, and without a checkout
+          # there is no working tree: the first run of this workflow died with "failed to run git:
+          # fatal: not a git repository" before it downloaded anything.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE_NAME" --dir "$RUNNER_TEMP/film"
           test -s "$RUNNER_TEMP/film/$FILE_NAME"
           ls -l "$RUNNER_TEMP/film/$FILE_NAME"
 
