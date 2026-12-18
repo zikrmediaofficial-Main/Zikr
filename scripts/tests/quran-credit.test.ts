@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describeMissingQuranCredit, isQuranContentType, repairQuranCredit } from "../../src/features/social/services/quran-credit";
+import { describeMissingQuranCredit, isQuranContentType } from "../../src/features/social/services/quran-credit";
 
 const tanzil = "النص: Tanzil Quran Text (Uthmani) 1.1 — https://tanzil.net — CC BY 3.0";
 const both = "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي\n" + tanzil;
