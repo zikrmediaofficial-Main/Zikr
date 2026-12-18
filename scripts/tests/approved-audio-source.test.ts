@@ -55,8 +55,13 @@ console.log("approved-audio-source: an unregistered, unnamed, claimed or plain-h
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.match(
   worker,
-  /const rights = assertApprovedAudioSource\(\{[\s\S]{0,200}?urls: playedAudio,/u,
+  /const rights = assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: playedAudio \}\)/u,
   "the render path reads the same register before it spends a render",
+);
+assert.match(
+  worker,
+  /const playsRecitation = Boolean\(recitationSourceId\) \|\|[\s\S]{0,120}?bundled-quran:\/\//u,
+  "and it only does so for a film that plays a recitation - a TTS narration has no register entry",
 );
 assert.match(
   worker,

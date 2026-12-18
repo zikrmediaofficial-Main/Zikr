@@ -3622,11 +3622,17 @@ export async function validateSourceContent(request: GeneratedRequest) {
     const recitationSourceId = typeof content.recitationSourceId === "string" ? content.recitationSourceId : null;
     const playedAudio = [content.audioUrl, source.audioUrl]
       .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
-    const rights = assertApprovedAudioSource({
-      sourceId: recitationSourceId ?? (source.category === "quran" ? "" : source.id),
-      urls: playedAudio,
-    });
-    if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
+    // Only a film that PLAYS a recitation is in the register's scope, and that is the same test the
+    // publish side uses: a declared recitation source, or the bundled recording. A dua or a hadith is a
+    // TTS narration and has no register entry to check - the first version of this gate sent
+    // "editorial-friday-dua-mercy" to a register that lists recitations, and refused a Friday dua for
+    // having no licence on audio it does not use.
+    const playsRecitation = Boolean(recitationSourceId) ||
+      playedAudio.some((url) => url.startsWith("bundled-quran://"));
+    if (playsRecitation) {
+      const rights = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: playedAudio });
+      if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
+    }
     const isCanonicalKidsSeriesSource =
       source.category === "story" &&
       "audience" in source &&
