@@ -135,5 +135,6 @@ jobs:
           }
           # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
           # endpoint serves one unified table and every source is a source_name filter.
-          run "sources" "select source_name, count(*) as n from logs group by source_name order by n desc limit 20"
-          run "sample postgrest" "select * from logs where source_name = 'postgrest_logs' order by timestamp desc limit 2"
+          run "columns" "select name from system.columns where table = 'logs' order by name limit 200"
+          run "shape" "select timestamp, event_message from logs limit 1"
+          run "count" "select count(*) as n from logs"
