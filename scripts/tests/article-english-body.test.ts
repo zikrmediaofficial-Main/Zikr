@@ -14,7 +14,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { hasRealEditorialBody } from "../../src/lib/content-quality.ts";
+import { hasRealEditorialBody } from "../../src/lib/content-quality";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/g;
 const LATIN_LETTER = /[A-Za-z]/g;

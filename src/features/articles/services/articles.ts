@@ -140,7 +140,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     tags: row.tags ?? undefined,
     metadata: row.metadata ?? undefined,
     contentLocale: locale,
-    translationPending: !hasRealEditorialBody(locale === "en" ? row.content_en : row.content_ar ?? row.content),
+    translationPending: !hasRealEditorialBody(locale === "en" ? row.content_en : row.content_ar),
     createdAt: row.created_at ?? new Date(0).toISOString(),
   };
 }

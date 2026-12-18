@@ -14,7 +14,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
-import { hasRealEditorialBody } from "@/lib/content-quality";
+import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
 import type { Surah } from "@/features/quran/types/quran";
 import type { Scholar } from "@/features/scholars/types/scholars";
 import type { HadithBook } from "@/features/hadith/types/hadith";
