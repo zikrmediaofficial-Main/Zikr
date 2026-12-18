@@ -11,6 +11,7 @@ import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
+import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -57,7 +58,14 @@ import { repairPublishedDescription, linkOriginsIn } from "../../src/features/so
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
+import {
+  TRUE_PEAK_CEILING_DBFS,
+  TRUE_PEAK_MEASUREMENT_MARGIN_DB,
+  exceedsTruePeakCeiling,
+  parseLoudnormTruePeakDbfs,
+} from "../../src/features/videos/services/video-audio-peak";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
@@ -1309,6 +1317,8 @@ export type TechnicalQaOptions = {
   excludedTextBands?: readonly ExcludedBand[];
   /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
   maxDurationSeconds?: number;
+  /** The class the row declared, so the snapshot records a measurement and not an assumption. */
+  lengthClass?: "short" | "long" | "unknown";
   /**
    * Which text screen applies, decided once by renderProvenance/textScreenFor. Third-party footage
    * keeps the negative screen; our own art asserts that its captions are present and in the band.
@@ -1444,7 +1454,18 @@ export async function createVideoTechnicalQaSnapshot(
     // Our own film: the meaningful assertion is that the captions are there and inside the band we
     // recorded. Absence outside the band is not evidence of anything on our own generated art.
     if (!options.captionBand) {
-      reject("caption-band", "P08 caption band QA could not run: this render recorded no caption band to assert against.", { canaryId }, ["no caption band recorded"]);
+      // «I have nothing to assert against» is not «this film is bad». A missing band is a pipeline gap:
+      // the render did not record the geometry its own QA needs, so the film was never measured. Naming it
+      // as a caption-band rejection sent two Badr films to the wrong investigation on 2026-12-18 - the
+      // films were fine and the artefact was absent.
+      reject(
+        "caption-band-missing",
+        "P08 caption band QA could not run: the render recorded no caption band, so this film was never measured. " +
+          "That is a pipeline gap rather than a content failure - the band is written into the request at render time " +
+          "and this row has none, which means it was rendered before the band was recorded or by a path that skipped it.",
+        { canaryId },
+        ["no caption band recorded"],
+      );
     }
     const captionReport = detectCaptionsInBand(textFrames, options.captionBand);
     if (!captionReport.passed) {
@@ -1468,7 +1489,7 @@ export async function createVideoTechnicalQaSnapshot(
   }
   const snapshot: QaSnapshot = {
     ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
-    envelope: { maxDurationSeconds },
+    envelope: { maxDurationSeconds, ...(options.lengthClass ? { lengthClass: options.lengthClass } : {}) },
     textScreen,
   };
   if (!verifyQaSnapshot(snapshot)) {
@@ -2731,6 +2752,28 @@ export async function seedAutomatedVideoRequests(
         // and then the raw count, so every whole-chapter film published with one Arabic-Indic number and
         // one Latin one in the same phrase - «الآيات ١-7» on the Al-Ma'un film of 2026-12-18.
         : `سورة ${surahContent.surahName} — الآيات ${toArabicIndic(1)}-${toArabicIndic(surahContent.ayahCount)}`;
+      // The card draws this body verbatim, so the body has to BE the verse before a row exists. Seven
+      // khatmah rows were seeded between 15 and 17 December with the card label in that field and no
+      // ayahs at all - each film showed its own title twice and no verse, and five of them published
+      // before anyone looked at a frame. The render refuses such a row now, but only if it is rendered
+      // again, and a seed that writes unrenderable rows is a factory that fails silently.
+      const filmBody = resolveQuranFilmBody({
+        surahId,
+        cardText,
+        bodyText: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
+        ayahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+      });
+      if (!filmBody.ok) {
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: filmBody.reasonAr,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refusing to seed a quran film whose body is not its verse: ${filmBody.reasonAr}`);
+        continue;
+      }
       payload = {
         title: cardText,
         description: filmWindow
@@ -2769,14 +2812,14 @@ export async function seedAutomatedVideoRequests(
           recitationChapters: [surahId],
           surahId,
           ayahNumber: filmWindow ? filmWindow.fromAyah : 1,
-          textAr: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
+          textAr: filmBody.textAr,
           // The verses travel with the row so the render breaks pages between them, not on a word count.
-          quranAyahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+          quranAyahs: filmBody.quranAyahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
           // A chapter longer than the short-format envelope IS a long-form film, and it says so on
           // its own row rather than leaving the publish side to infer it from the category. The
-          // envelope stays dumb and the film stays honest: isLongFormRender reads this flag.
+          // envelope stays dumb and the film stays honest: envelopeForRender reads this flag.
           ...((bundledQuranDurationSeconds(surahId) ?? 0) > 135 ? { longForm: true } : {}),
           automationKey: key,
           aiMode: "source_locked",
@@ -3941,15 +3984,27 @@ async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   // True peak, not sample peak: the overshoot that matters is between samples and a sample-peak
   // reading cannot see it.
   const { stderr: peakStderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-i", pathname, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-",
+    "-hide_banner", "-nostats", "-i", pathname, "-vn",
+    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-",
   ], { maxBuffer: 4 * 1024 * 1024, signal });
-  const truePeakMatch = peakStderr.split("Summary:").pop()?.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/i);
-  const truePeakDb = truePeakMatch ? Number(truePeakMatch[1]) : null;
-  if (truePeakDb !== null && truePeakDb > -1) {
+  // Measured, not trusted, and measured finely enough for the ceiling: ebur128's summary prints one
+  // decimal, so -0.97 read as "-1.0" and passed a -1.0 limit it was over. loudnorm's JSON reports
+  // the same true peak at two decimals, and the comparison carries an explicit margin.
+  const truePeakDb = parseLoudnormTruePeakDbfs(peakStderr);
+  if (truePeakDb === null) {
+    throw new Error(
+      "تعذّر قراءة ذروة الصوت في الملف الناتج، ويُرفض الفيلم بدل نشره بلا قياس. تحقق من سجل ffmpeg ثم أعد التوليد.",
+    );
+  }
+  if (exceedsTruePeakCeiling(truePeakDb)) {
     throw new Error(
       "الملف الصوتي للفيلم يبلغ ذروته " +
-        truePeakDb.toFixed(1) +
-        " dBFS، وهو أعلى من الحد المسموح -1.0 dBFS؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
+        truePeakDb.toFixed(2) +
+        " dBFS، وهو عند الحد المسموح " +
+        TRUE_PEAK_CEILING_DBFS.toFixed(1) +
+        " dBFS أو أعلى منه (بهامش قياس " +
+        TRUE_PEAK_MEASUREMENT_MARGIN_DB.toFixed(2) +
+        " dB)؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
     );
   }
 }
@@ -5032,7 +5087,13 @@ const assPath = temp + "/captions.ass";
       videoTechnicalQaStatus: "passed",
       // The band this render drew its captions into, recorded so a later measurement of the same
       // file screens it the same way instead of reading our captions as burned-in footage.
-      captionBand: captionBand ?? null,
+      //
+      // It records ownCaptionBand - the band the QA actually asserted against - rather than captionBand,
+      // which is the Layl composition's band and null for every other film. Writing the null meant every
+      // non-Layl render recorded «no caption band», and the revalidation then rejected its own film with
+      // «this render recorded no caption band to assert against»: a QA that could not run reporting a
+      // conclusion it had not reached.
+      captionBand: ownCaptionBand,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -6741,12 +6802,27 @@ export async function revalidateLegacyRendersWithP08(
       "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
+  // The P08 screen measures the caption geometry the FACTORY drew, so a film the factory did not draw
+  // cannot be screened by it. A handmade episode carries no `render` block and no composition, which is
+  // why the caption band was absent and the QA reported «this render recorded no caption band to assert
+  // against» on two Badr films on 2026-12-18: they are produced films sitting in a pass that measures
+  // renders. Skipping them is the honest answer - screening them as provider footage is a different
+  // question with a different screen, not this one.
+  const isFactoryRender = (content: Record<string, unknown> | null): boolean => {
+    const render = content && typeof content === "object" ? (content as Record<string, unknown>).render : null;
+    return Boolean(render && typeof render === "object" && !Array.isArray(render));
+  };
   let passed = 0;
   let requeued = 0;
   let failed = 0;
   for (const row of rows ?? []) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
+    // A produced episode is screened for everything that can be measured on a finished file - duration,
+    // resolution, audio peak and mean, frame diversity, burned-in text - but not for a caption band it has
+    // no composition to derive. Skipping it entirely would trade a false rejection for no check at all,
+    // which is harder to notice; skipping only the band assertion keeps the measurement.
+    const factoryRender = isFactoryRender(row.content);
     const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
     try {
       const response = await fetch(row.video_url);
@@ -6756,14 +6832,21 @@ export async function revalidateLegacyRendersWithP08(
       await writeFile(filePath, bytes);
       // A stored film is screened the way the render that made it was screened, and which screen
       // that is comes from whose footage it is rather than from this pass deciding again.
-      const textScreen = await textScreenForRender(row);
+      const textScreen = factoryRender ? await textScreenForRender(row) : "provider-negative";
       const recordedBands = captionBandFromContent(row.content);
+      // The envelope comes from what the row declares. A row that declares nothing is measured
+      // against the ordinary envelope and says so, rather than being quietly filed as a short.
+      const envelope = envelopeForRender(row);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
         excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
-        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+        maxDurationSeconds: envelope.maxDurationSeconds,
+        lengthClass: envelope.lengthClass,
         textScreen,
-        captionBand: recordedBands?.[0],
+        // A produced episode has no band to assert against, so it is screened as footage: the negative
+        // screen asks «is there burned-in text where footage should be», which is a question about the file
+        // rather than about a composition this pipeline never had.
+        captionBand: factoryRender ? recordedBands?.[0] : undefined,
       });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
@@ -6786,8 +6869,10 @@ export async function revalidateLegacyRendersWithP08(
         const band = recordedBands?.[0];
         console.log(
           "[template-video] P08 revalidation passed for " + row.id +
-            ": screen=" + textScreen +
+            ": " + (factoryRender ? "factory render" : "produced episode (no render record, band not asserted)") +
+            " screen=" + textScreen +
             " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
+            " class=" + String(snapshot.envelope?.lengthClass ?? "undeclared") +
             " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
             " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
         );
@@ -7567,7 +7652,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? String((request.content.ai as { scene?: unknown }).scene)
         : deterministicScene(request);
       const attempts = (request.generation_attempts ?? 0) + 1;
-      const terminalStatus = attempts >= engineConfig().maxRetries ? "failed" : "retry_wait";
+      // A content gap is not a transient failure. Retrying a row that has no published
+      // source costs three renders and then says «فاشل» about something a person can fix
+      // in a minute, so it is recorded terminally, in its own state, with the reason in
+      // the panel's own words instead of under a retry count.
+      const verdict = classifyRequestRejection(message, { title: request.title });
+      const terminalStatus = verdict.status ?? (attempts >= engineConfig().maxRetries ? "failed" : "retry_wait");
       try {
         await patchProcessingRequestWithLease({
           status: terminalStatus,
@@ -7576,7 +7666,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           generation_attempts: attempts,
           next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
           last_attempt_at: new Date().toISOString(),
-          error_message: "Template generation failed",
+          error_message: verdict.summary ?? "Template generation failed",
           error_details: message.slice(0, 2000),
         });
         failed += 1;

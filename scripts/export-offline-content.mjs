@@ -7,7 +7,7 @@ import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMini
 import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/offline-export-parent-scope.mjs';
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
-import { filterValue, keysetPredicate, parseOrder } from "./lib/offline-export-keyset.mjs";
+import { pageRequest, pageSizeFor, parseFilters, parseOrder } from "./lib/offline-export-keyset.mjs";
 
 const root = process.cwd();
 const outputDir = path.join(root, 'public/offline-content/v1');
@@ -183,31 +183,28 @@ async function fetchAll(table, filters) {
   const orderFilter = filters.find((filter) => filter.startsWith('order='));
   if (!orderFilter) throw new Error(`Offline export needs an order for ${table} to page by keyset.`);
   const order = parseOrder(orderFilter);
-  const pageSize = 1000;
+  const predicates = parseFilters(filters);
+  // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
+  // the statement budget on serialisation. See pageSizeFor.
+  const pageSize = pageSizeFor(table);
   const rows = [];
   let lastRow = null;
   for (;;) {
-    const params = new URLSearchParams();
-    for (const filter of filters) {
-      const index = filter.indexOf('=');
-      params.append(filter.slice(0, index), filter.slice(index + 1));
-    }
-    if (lastRow) {
-      const [key, value] = keysetPredicate(order, lastRow).split('=');
-      params.append(key, value);
-    }
-    params.set('limit', String(pageSize));
-    const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
+    const body = pageRequest({ table, order, predicates, after: lastRow, limit: pageSize });
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/offline_export_page`, {
+      method: 'POST',
       headers: {
         apikey: apiKey,
         Authorization: `Bearer ${apiKey}`,
         Accept: 'application/json',
+        'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(120_000),
     });
     if (!response.ok) {
-      const body = (await response.text()).slice(0, 800);
-      throw new Error(`Offline export failed for ${table} (${response.status}): ${body}`);
+      const detail = (await response.text()).slice(0, 800);
+      throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
     }
     const page = await response.json();
     if (!Array.isArray(page)) throw new Error(`Offline export returned a non-array for ${table}.`);
@@ -240,9 +237,17 @@ let blockedKidsRoutes = new Set();
 const exported = [];
 for (const [dataset, table, ...filters] of datasets) {
   const parentScope = getPublishedParentScope(dataset, exported);
+  const walkStartedAt = Date.now();
   let rows = parentScope?.hasParents === false
     ? []
     : await fetchAll(table, parentScope?.filter ? [...filters, parentScope.filter] : filters);
+  if (parentScope?.hasParents !== false) {
+    // Printed so a completed run reports its own walk time: a page cost measured in the database is
+    // not the same claim as a table walked through PostgREST end to end.
+    console.log(
+      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${pageSizeFor(table)} per page)`,
+    );
+  }
   // The basmala is a header on the page and must not be inside ayah 1 here either.
   if (dataset === 'ayahs') rows = rows.map(stripLeadingBasmala);
   if (dataset === 'kids') {

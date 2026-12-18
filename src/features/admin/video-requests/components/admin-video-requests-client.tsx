@@ -16,7 +16,7 @@ import type { VideoGenerationRequest } from "@/features/videos/services/video-au
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
 
-type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled";
+type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source";
 type QueueFilter = "all" | "review" | Status;
 type ApprovalCheckKey = "sourceVerified" | "audioReviewed" | "visualsReviewed" | "captionsReviewed" | "rightsReviewed";
 
@@ -331,6 +331,7 @@ const STATUS_LABELS: Record<Status, string> = {
   retry_wait: "إعادة المحاولة لاحقًا",
   failed: "فشل",
   cancelled: "ملغى",
+  needs_source: "بحاجة إلى مصدر",
 };
 
 const STATUS_CLASSES: Record<Status, string> = {
@@ -344,6 +345,9 @@ const STATUS_CLASSES: Record<Status, string> = {
   retry_wait: "border-violet-800 bg-violet-700 text-white",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",
   cancelled: "border-slate-500/25 bg-slate-500/10 text-slate-300",
+  // Solid for the same reason as retry_wait above: a tinted amber on the light card this
+  // page renders is a badge that disappears. White on amber-700 reads on both surfaces.
+  needs_source: "border-amber-800 bg-amber-700 text-white",
 };
 
 function getProjectDeletionForUi(value: unknown): Record<string, unknown> {
@@ -441,7 +445,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       retry_wait: requests.filter((r) => r.status === "retry_wait").length,
       failed: requests.filter((r) => r.status === "failed").length,
       cancelled: requests.filter((r) => r.status === "cancelled").length,
-      review: requests.filter((r) => r.stale_processing || (r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)) || r.status === "failed" || r.status === "cancelled").length,
+      needs_source: requests.filter((r) => r.status === "needs_source").length,
+      review: requests.filter((r) => r.stale_processing || (r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)) || r.status === "failed" || r.status === "cancelled" || r.status === "needs_source").length,
     }),
     [requests, total],
   );
@@ -817,7 +822,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <span className="text-xs text-brand-cream/45">مراجعة المتوقفة</span>
           <span className="mt-1 block text-2xl font-bold text-brand-gold">{counts.review}</span>
         </button>
-        {(["all", "pending", "processing", "retry_wait", "completed", "failed", "cancelled"] as const).map((status) => (
+        {(["all", "pending", "processing", "retry_wait", "completed", "failed", "needs_source", "cancelled"] as const).map((status) => (
           <button
             key={status}
             type="button"

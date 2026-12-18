@@ -41,6 +41,45 @@ Queue safety is enforced through:
 
 Video generation may enqueue a new row in `social_publish_queue`, but it must not publish directly. The social worker is triggered immediately after a successful video workflow, by an explicit manual dispatch, and by a bounded 15-minute schedule (UTC minutes 07, 22, 37, 52) that drains up to five eligible rows and retries deferred/partial provider results after cooldowns.
 
+## The publish slots, in both zones
+
+The schedule is a table, `video_publish_slots`, and it is the only thing that decides when a film may
+publish. Read this before reasoning about a slot; on 2026-12-18 the same fact was derived wrong twice in
+one afternoon - once by reading `18:00Z` as a Friday slot, once by a deferral writing a time the target day
+does not offer.
+
+| Cairo | UTC | Which days |
+|---|---|---|
+| 06:30 | 03:30Z | every day |
+| 08:00 | 05:00Z | every day |
+| 11:30 | 09:30Z | Friday only |
+| 13:30 | 11:30Z | Friday only |
+| 16:00 | 14:00Z | Friday only |
+| 18:00 | 16:00Z | every day |
+| 20:00 | 18:00Z | every day |
+
+So a Saturday has **06:30, 08:00, 18:00 and 20:00 Cairo** - and a Friday has all seven. A row written at
+11:30 Cairo on a Saturday is on a slot the schedule does not offer that day, and the publisher will move it
+to a real one when it comes due.
+
+**Two rules that follow from the table:**
+
+1. **Record times in both zones, and read the row back after writing it.** `18:00Z` alone is ambiguous to a
+   reader and `18:00` alone is ambiguous to everyone; `18:00 Cairo (16:00Z)` cannot be misread. And a pair you
+   wrote is a pair you believed when you wrote it - on 2026-12-18 a row was set to `03:30Z` and described as
+   «06:30 Cairo» in six messages, and it was 05:30 Cairo, because Egypt is UTC+2 in December. The convention
+   is what made it visible; reading the row back is what made it visible that day.
+
+   The pattern behind three defects in one day: **a stored copy of a fact that already exists somewhere is a
+   copy that will disagree.** A verse line written into the row instead of read from the corpus, a publish slot
+   written by hand instead of resolved from the table, and an approval marker written on the row instead of
+   derived from the approval. Derive it, or accept that it will drift.
+2. **A deferral goes through `resolveNextVideoPublishAt`, never through a hand-written timestamp.** The
+   rebalance pass in `scripts/jobs/social-publishing.ts` already does this for any row that comes due: it
+   loads the slots and rewrites `scheduled_at` onto the next real one, and it throws rather than falling back
+   to default times if the table cannot be read. A hand-written time bypasses all of that and produces a
+   film at an hour the schedule never chose.
+
 ## Internal ZIKR video publication
 
 Completed MP4s are uploaded to Cloudinary and registered in the ZIKR `videos` table with the `zikr_internal_video_factory` metadata marker. Each record is initially unpublished. The site-owned `content_publish_queue` then publishes the video to the ZIKR website after verifying that its media URL is HTTPS on `res.cloudinary.com` and that the record has not been purged. General-audience internal videos appear in `/videos`; child-directed videos with `metadata.audience=kids` are assigned to the dedicated `kids-stories` category and the separate `/kids/videos` library. Kids media is excluded from the general feed, while the Kids library enforces an explicit audience and generator filter.
@@ -54,6 +93,32 @@ Social delivery is a separate worker, never part of the renderer. After a succes
 Only newly created rows at or after `SOCIAL_PUBLISH_AFTER` are eligible. The historic queue is excluded from automatic replay. Each video must pass automated source, audio, visuals, captions, and rights checks recorded on its generation request and bound to the exact source/content/template/MP4 fingerprint. The worker rechecks this immutable automated QA record immediately before every provider call; missing, stale, changed, or failed checks block publication. Kids videos additionally require explicit Kids audience, passing child-safety QA, and complete age-appropriate series metadata. No separate human review record is required once the complete source-locked QA contract passes. The admin video-review screen reports the automatic QA outcome and does not provide a manual override for Kids video publication. Provider results and remote IDs are stored per platform to prevent duplicate publishing. Social insights are refreshed by the dedicated daily `sync-social-insights.yml` workflow and after relevant changes reach `main`; that analytics-only worker disables social publishing explicitly and does not claim queue rows.
 
 The internal website video catalog and `content_publish_queue` remain independent from external social delivery. A video may appear on the ZIKR website without being posted publicly to a social platform.
+
+## A completed row is not a queued row: the fourth state
+
+Every state we describe is a queue state - queued, processing, published, partial, failed, retired - and a
+`video_generation_requests` row can be `completed`, with a rendered MP4 on Cloudinary, and have no
+`social_publish_queue` row at all. Nothing is due to pick it up, so no sweep sees it and it never publishes.
+It sits there.
+
+That is not an error, and it is not the same as a failure. It is the state a film is in between "the file
+exists" and "somebody scheduled it", and it is where six surah films sat on 15-18 December 2026 with the card
+label in place of the verse: two of them published, the rest waited. A wrong film in this state is invisible
+rather than broken, and the only way to find it is to look for it:
+
+```sql
+select r.id, r.title, r.created_at
+from video_generation_requests r
+where r.status = 'completed'
+  and r.video_url is not null
+  and not exists (select 1 from social_publish_queue q where q.content_id = r.id)
+order by r.created_at desc;
+```
+
+A row that is completed, measured and correct is a film waiting for a slot. A row that has been completed and
+unscheduled for longer than the scheduling window is either waiting for a decision or forgotten, and the query
+above is how a person tells which. When this state is checked, say which of the two it is on the row rather
+than leaving the next reader to guess.
 
 ## Admin Run Now
 

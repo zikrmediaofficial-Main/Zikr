@@ -340,9 +340,10 @@ if (withoutFile.length > 0) {
     tags: row.tags ?? null,
     featured_image_url: row.featured_image_url ?? null,
     metadata: row.metadata ?? null,
-    // The file convention marks an article whose English body does not exist yet, so the English
-    // index skips it and the English page says so instead of showing a fragment.
-    translation_status: String(row.content_en ?? "").trim().length < 400 ? "pending_en" : null,
+    // No translation_status here any more. Whether the English body exists is derived from the
+    // body itself by hasRealEditorialBody in src/lib/content-quality.ts, so this script cannot be
+    // the place where a second threshold disagrees with the first: the 400 that used to live on
+    // this line IS that predicate's floor now.
     published: true,
     created_at: row.created_at ?? null,
   }));
