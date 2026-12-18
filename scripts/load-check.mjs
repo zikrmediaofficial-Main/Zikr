@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CHALLENGE_TITLES, classify, exitCodeFor, titleOf } from "./lib/edge-verdict.mjs";
+import { CHALLENGE_TITLES, classify, exitCodeFor, loadCheckVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
@@ -653,12 +653,14 @@ if (publicDomain.wall !== "none") {
 }
 
 
-if (problems.length > 0) {
+const verdict = loadCheckVerdict({ problems, inconclusive });
+
+if (verdict === "failed") {
   for (const problem of problems) console.error(`load check FAILED: ${problem}`);
   process.exit(exitCodeFor({ problems, inconclusive }));
 }
 
-if (inconclusive.length > 0) {
+if (verdict === "inconclusive") {
   // Not a pass and not a failure: the edge answered instead of the site, so this run measured the
   // edge. It must not fail, because a rollback triggered by Cloudflare's bot protection undoes a
   // good deploy and leaves a green run behind it - which is what happened on 2026-12-16 at 12:50Z,

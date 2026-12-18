@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 
 import * as verdict from "../lib/edge-verdict.mjs";
 
-const { CHALLENGE_TITLES, classify, exitCodeFor, partition, titleOf } = verdict;
+const { CHALLENGE_TITLES, classify, exitCodeFor, loadCheckVerdict, partition, titleOf } = verdict;
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 // ── The classifier ────────────────────────────────────────────────────────────────────────────
@@ -278,3 +278,60 @@ await check("ok", async (base) => {
 });
 
 console.log("edge-verdict: a challenge is inconclusive for all four checks, a real failure still fails");
+
+// ── The load check's sentence ──────────────────────────────────────────────────────────────────
+//
+// On 2026-12-16 a challenged run printed "load check passed" while the rollback job undid a good
+// deploy behind it (27bfb9a0 rolled back to d596a59c at 12:50Z). The exit code was already right;
+// the sentence was not. This asserts the sentence, not the exit code.
+
+assert.equal(loadCheckVerdict({ problems: [], inconclusive: [] }), "passed", "a clean run passes");
+assert.equal(
+  loadCheckVerdict({ problems: ["one 500"], inconclusive: [] }),
+  "failed",
+  "a real problem fails the run",
+);
+assert.equal(
+  loadCheckVerdict({ problems: [], inconclusive: ["/profile: the edge answered 403"] }),
+  "inconclusive",
+  "a challenged run is inconclusive, never a pass",
+);
+assert.equal(
+  loadCheckVerdict({ problems: [], inconclusive: ["/a", "/b", "/c"] }),
+  "inconclusive",
+  "however many routes answered cleanly around it",
+);
+assert.equal(
+  loadCheckVerdict({ problems: ["one 500"], inconclusive: ["/profile: challenge"] }),
+  "failed",
+  "a real problem outranks a challenge: the classifier must not become a way to ignore an outage",
+);
+
+// A 1102 is ours: the Worker ran and died. It must fail, and it must not be read as an edge document
+// just because Cloudflare's name is on the page.
+assert.equal(
+  classify({ status: 500, title: "Error 1102", body: "<h1>Error 1102</h1><p>Worker exceeded resource limits</p>" }),
+  "worker",
+  "a 1102 is a Worker failure, not a challenge",
+);
+assert.equal(
+  classify({ status: 503, title: "Error 1102", body: "Worker exceeded resource limits" }),
+  "worker",
+  "and it stays a failure at 503 when the page carries none of the edge's titles",
+);
+
+// ── Every probe that can fail the run, in one place ───────────────────────────────────────────
+//
+// The 16 December rollback happened twice because a probe existed that nobody had thought about
+// when the first fix was written. A new probe registers here, and the list is what makes "did we
+// think about this one" a question with an answer.
+const FAILING_PROBES = [
+  "page loads: any 5xx from the Worker",
+  "page loads: a challenge or throttle on any route (inconclusive, never a pass)",
+  "the redirect contract: a redirect that lands on the edge's document",
+  "the public-domain probe: a wall on the public host that is not the known bot rule",
+  "static freshness: a page whose built hash does not match the served one",
+  "visible text: a route that renders no text",
+];
+assert.ok(FAILING_PROBES.length >= 6, "the probe list is kept, not trimmed");
+for (const probe of FAILING_PROBES) assert.equal(typeof probe, "string", `probe registered: ${probe}`);

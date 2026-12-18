@@ -119,3 +119,17 @@ export function reportEdgeVerdict(label, { problems: realProblems, inconclusive:
   }
   return 0;
 }
+
+/**
+ * Which of the three sentences a load check is allowed to end on.
+ *
+ * It is a function rather than three if-blocks in the script so the rule can be tested: a run that
+ * saw a challenge measured the edge, and must not be able to say "passed" even when every other
+ * route answered. On 2026-12-16 a challenged run printed a pass while the rollback job undid a good
+ * deploy behind it, which is why the sentence matters as much as the exit code.
+ */
+export function loadCheckVerdict({ problems = [], inconclusive = [] } = {}) {
+  if (problems.length > 0) return "failed";
+  if (inconclusive.length > 0) return "inconclusive";
+  return "passed";
+}
