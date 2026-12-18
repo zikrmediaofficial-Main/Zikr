@@ -203,6 +203,13 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
  * rows - a known state, not a defect to rediscover. scripts/bake-article-catalogue.mjs reports any
  * repository FILE in this position under notInDatabase; this list it cannot see, which is why the
  * exception is written down here.
+ *
+ * THE EXCEPTION IS ENDING. Migration 20261218120000_code_only_articles_into_library inserts all 58
+ * code-only articles as content_library rows, so the union below stops being the only way these
+ * reach a reader. Until the two other modules - articles.ts and adsense-editorial.ts, 33 articles
+ * between them - are deleted, they are still the only copy of that text, and this comment stays
+ * true for them alone. Nothing here merges those two: they have a page and no listing, which is the
+ * state the migration ends rather than a second mechanism to keep.
  */
 async function withLongformArticles(articles: Article[], locale: Locale, categoryId?: string): Promise<Article[]> {
   const { longform } = await loadEditorialContent();
