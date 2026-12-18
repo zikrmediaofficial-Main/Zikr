@@ -156,6 +156,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/videos/create/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/upload/route.ts POST": ["video.manage"],
+  "src/app/api/admin/videos/promo-render/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/upload/route.ts GET": [],
   "src/app/api/admin/youtube-facebook/register-media/route.ts POST": ["media.manage"],
   "src/app/api/admin/youtube-facebook/upload-url/route.ts POST": ["media.manage"],

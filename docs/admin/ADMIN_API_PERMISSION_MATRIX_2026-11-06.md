@@ -65,6 +65,7 @@
 | GET | `/api/admin/videos` | `video.manage`; `kids.manage` for Kids rows |
 | POST | `/api/admin/videos/upload` | `video.manage` |
 | GET | `/api/admin/videos/upload` | رفض صريح 405 دون صلاحية أو أثر جانبي |
+| POST | `/api/admin/videos/promo-render` | `video.manage` |
 | POST | `/api/admin/youtube-facebook/register-media` | `media.manage` — retired, HTTP 410 |
 | POST | `/api/admin/youtube-facebook/upload-url` | `media.manage` — retired, HTTP 410 |
 
