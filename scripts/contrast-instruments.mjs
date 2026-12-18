@@ -110,7 +110,14 @@ export function describeDelta(element) {
   // A key that matches more than one element is paired by occurrence, so the line has to say
   // which occurrence it is: five badges under one heading are five lines, not one repeated.
   const occurrence = Number.isInteger(element?.occurrence) ? `#${element.occurrence}` : "";
-  return `"${element?.key}${occurrence}" ${before} -> ${after}`;
+  // What the element is and where its picture is, so the next reader does not have to hunt a
+  // colour that may exist nowhere in the source. A label and a colour pair is a verdict; a tag,
+  // a class list and a crop is a fact.
+  const what = element?.tag
+    ? ` <${element.tag}${element.classes ? ` class="${String(element.classes).slice(0, 120)}"` : ""}>`
+    : "";
+  const crop = element?.crop ? ` [crop ${element.crop}]` : "";
+  return `"${element?.key}${occurrence}"${what} ${before} -> ${after}${crop}`;
 }
 
 /**
