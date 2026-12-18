@@ -12,6 +12,43 @@ Prophets run finishes before the battles run starts.
 | قصص الأنبياء ٢ — نوح | script written, five stills made, needs narration then assembly |
 | الغزوات ٢ — أُحُد | script written, one still made |
 
+## Dates are what happened, not what was planned
+
+The table below is the plan re-based on the queue rows, because the rows are what publishes and this
+document has already drifted from them once. Where a planned date was overtaken, both are kept - the
+plan in brackets, the fact in the row - because a row that shows a date that never happened is a
+field asserting something rather than being derived from what happened.
+
+## آدم goes out on Sunday 3 January 2027, as a catch-up
+
+Episode 3 was never published and episode 7 goes out on 28 December, so the numbering has a hole in
+it. The choice was between displacing يعقوب on 4 January - which shifts every row after it and moves
+the finish from 1 April to 5 April, a promise change to avoid adding one evening - and giving آدم an
+off-cadence slot. It takes the slot: **Sunday 3 January 2027, 20:00 Cairo**, exactly as نوح took
+Sunday 20 December for the same reason. إسماعيل keeps 31 December, يعقوب keeps 4 and 7 January, and
+the 1 April finish does not move.
+
+A date he has already seen is not moved to give a late episode a better evening. That was the other
+argument, and there is no measurement behind it.
+
+## The note for a late episode - write it once, reuse it
+
+When an episode airs out of its number, the last line of its description is this, with the number
+and the date filled in and nothing else changed:
+
+> «هذه هي الحلقة {الرقم} من السلسلة، وقد تأخّرت؛ نعرضها اليوم {التاريخ} لتكتمل الحكاية، وتستأنف الحلقات ترتيبها بعدها.»
+
+It says the three things a viewer needs - which episode this is, that it was late, that the order
+resumes - and it ends looking forward instead of apologising twice. No heading, no brackets, no
+production detail: a long excuse draws more attention than the gap.
+
+آدم's own line, approved 18 Dec 2026, is the same sentence without the date:
+
+> «هذه هي الحلقة الثالثة من السلسلة، وقد تأخّرت؛ نعرضها اليوم لتكتمل الحكاية، وتستأنف الحلقات ترتيبها بعدها.»
+
+The risk from here is a film slipping, not the sequence: **يعقوب on 4 January is the only date with
+no script behind it.** If it slips it gets this note rather than a decision made at the last minute.
+
 ## Cost per episode, from the two episodes actually built
 
 | | يونس | بدر | planning number |
@@ -33,13 +70,13 @@ it used 4 and 5. Budget 6 with re-dos, and the series still costs a fraction of 
 
 | # | date | day | episode | gen | human step on this date |
 |---|------|-----|---------|-----|--------------------------|
-| 1 | 14 Dec 2026 | Mon | نوح | 5 | narration TTS; his editorial sign-off; **verse audio source decision** |
-| 2 | 17 Dec 2026 | Thu | آدم | 5 | narration; sign-off |
-| 3 | 21 Dec 2026 | Mon | هود | 5 | narration; sign-off |
-| 4 | 24 Dec 2026 | Thu | صالح | 5 | narration; sign-off |
-| 5 | 28 Dec 2026 | Mon | إبراهيم | 6 | narration; sign-off |
-| 6 | 31 Dec 2026 | Thu | لوط | 5 | narration; sign-off |
-| 7 | 4 Jan 2027 | Mon | إسماعيل | 5 | narration; sign-off |
+| 1 | 20 Dec 2026 (planned 14 Dec) | Sun | نوح | 5 | catch-up slot: went out 20 Dec, six days after its planned date |
+| 2 | 21 Dec 2026 | Mon | صالح | 5 | the 21st was هود's in the first plan; هود is already on the channel, so the 21st is صالح |
+| 3 | 24 Dec 2026 | Thu | إبراهيم | 6 | narration; sign-off |
+| 4 | 28 Dec 2026 | Mon | لوط | 5 | narration; sign-off |
+| 5 | 31 Dec 2026 | Thu | إسماعيل | 5 | narration; sign-off |
+| 6 | 3 Jan 2027 (planned 17 Dec) | Sun | آدم | 5 | catch-up, off cadence: episode 3 closing the numbering gap after episode 7, the same case as نوح on Sunday 20 December |
+| 7 | 4 Jan 2027 | Mon | يعقوب | 5 | narration; sign-off |
 | 8 | 7 Jan 2027 | Thu | يعقوب | 5 | narration; sign-off |
 | 9 | 11 Jan 2027 | Mon | يوسف | 7 | narration; sign-off; longest arc, may need two episodes |
 | 10 | 14 Jan 2027 | Thu | أيوب | 5 | narration; sign-off |
