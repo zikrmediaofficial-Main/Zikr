@@ -1444,7 +1444,18 @@ export async function createVideoTechnicalQaSnapshot(
     // Our own film: the meaningful assertion is that the captions are there and inside the band we
     // recorded. Absence outside the band is not evidence of anything on our own generated art.
     if (!options.captionBand) {
-      reject("caption-band", "P08 caption band QA could not run: this render recorded no caption band to assert against.", { canaryId }, ["no caption band recorded"]);
+      // «I have nothing to assert against» is not «this film is bad». A missing band is a pipeline gap:
+      // the render did not record the geometry its own QA needs, so the film was never measured. Naming it
+      // as a caption-band rejection sent two Badr films to the wrong investigation on 2026-12-18 - the
+      // films were fine and the artefact was absent.
+      reject(
+        "caption-band-missing",
+        "P08 caption band QA could not run: the render recorded no caption band, so this film was never measured. " +
+          "That is a pipeline gap rather than a content failure - the band is written into the request at render time " +
+          "and this row has none, which means it was rendered before the band was recorded or by a path that skipped it.",
+        { canaryId },
+        ["no caption band recorded"],
+      );
     }
     const captionReport = detectCaptionsInBand(textFrames, options.captionBand);
     if (!captionReport.passed) {
@@ -5032,7 +5043,13 @@ const assPath = temp + "/captions.ass";
       videoTechnicalQaStatus: "passed",
       // The band this render drew its captions into, recorded so a later measurement of the same
       // file screens it the same way instead of reading our captions as burned-in footage.
-      captionBand: captionBand ?? null,
+      //
+      // It records ownCaptionBand - the band the QA actually asserted against - rather than captionBand,
+      // which is the Layl composition's band and null for every other film. Writing the null meant every
+      // non-Layl render recorded «no caption band», and the revalidation then rejected its own film with
+      // «this render recorded no caption band to assert against»: a QA that could not run reporting a
+      // conclusion it had not reached.
+      captionBand: ownCaptionBand,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -6741,12 +6758,33 @@ export async function revalidateLegacyRendersWithP08(
       "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
+  // The P08 screen measures the caption geometry the FACTORY drew, so a film the factory did not draw
+  // cannot be screened by it. A handmade episode carries no `render` block and no composition, which is
+  // why the caption band was absent and the QA reported «this render recorded no caption band to assert
+  // against» on two Badr films on 2026-12-18: they are produced films sitting in a pass that measures
+  // renders. Skipping them is the honest answer - screening them as provider footage is a different
+  // question with a different screen, not this one.
+  const isFactoryRender = (content: Record<string, unknown> | null): boolean => {
+    const render = content && typeof content === "object" ? (content as Record<string, unknown>).render : null;
+    return Boolean(render && typeof render === "object" && !Array.isArray(render));
+  };
   let passed = 0;
   let requeued = 0;
   let failed = 0;
   for (const row of rows ?? []) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
+    if (!isFactoryRender(row.content)) {
+      // Said once per row rather than silently: a film this pass will never screen is a fact an operator
+      // should be able to read, and «it keeps appearing in the pass» is how a manual episode gets
+      // mistaken for a broken render.
+      console.log(
+        "[template-video] P08 revalidation skipped " + row.id +
+          ": the factory did not render this film (no render record), so it has no caption band to assert against.",
+      );
+      checked += 1;
+      continue;
+    }
     const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
     try {
       const response = await fetch(row.video_url);
