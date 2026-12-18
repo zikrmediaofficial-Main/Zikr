@@ -65,7 +65,7 @@ const surahNameAr = (surahNumber: number): string =>
 function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[] {
   return results.map((result) => {
     if (result.type !== "surah") return result;
-    const match = /^\/quran\/(\d{1,3})/.exec(result.href);
+    const match = result.href ? /^\/quran\/(\d{1,3})/.exec(result.href) : null;
     const surah = match ? fallbackSurahs.find((row) => row.id === Number(match[1])) : undefined;
     if (!surah) return result;
     return {
@@ -313,7 +313,7 @@ export async function searchPage(
   if (indexed !== null) {
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
-    const knownHrefs = new Set(indexedResults.map((item) => item.href));
+    const knownHrefs = new Set(indexedResults.flatMap((item) => (item.href ? [item.href] : [])));
     const bundledArticles = (await getBundledLongformArticles("ar"))
       .filter((article) => {
         const matches = [
