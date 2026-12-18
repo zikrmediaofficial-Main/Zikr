@@ -40,12 +40,15 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
   {
     file: "scripts/upload-promo-library.mjs",
     sites: 1,
-    // Recorded, not blessed: this is a root-level operator script that talks to the REST API with a
-    // service key and cannot import the TypeScript writer, and it writes a completed row for a
-    // promo film with its own content. It applies no source guard, so this entry says where the
-    // last direct door is - it does not claim the door is safe. The manual-episode path was routed
-    // through createVideoGenerationRequest instead of being listed here.
-    reason: "the promo library uploader: a service-key operator script that cannot import the writer",
+    // A live door, recorded rather than blessed. This is an operator script run by hand - `node
+    // scripts/upload-promo-library.mjs` - to put the promo films on Cloudinary and write the
+    // completed request rows the promo manifest and the studio's "use as clip" button refer to. It
+    // talks to the REST API with a service key and cannot import the TypeScript writer, and it
+    // applies no source guard; the source trigger would not fire on it either, because promos are
+    // not prophet stories. If the promo renderer grows a studio path that writes this row, this
+    // script and this entry both go. The manual-episode path was routed through
+    // createVideoGenerationRequest instead of being listed here.
+    reason: "the promo library uploader: an operator script, run by hand, that puts promo films on Cloudinary and writes their completed request rows",
   },
 ];
 
