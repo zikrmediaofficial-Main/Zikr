@@ -153,6 +153,16 @@ jobs:
       - name: "Contrast guard-proof: the net refuses a sweep that measured nothing"
         run: node scripts/contrast-guard-proof.mjs
 
+      # A name that reads like a guarantee and executes nothing. Four were found by hand in two days -
+      # a guard-proof job gated on a condition no run met, a --require-fresh flag never read, an
+      # EXPECTED_WORKER_NAME set and read by nothing, a sync that records nothing when it does nothing -
+      # and a survey found the rest. This freezes the four surfaces where a name is declared and
+      # something else has to read it: workflow env, workflow inputs, job outputs, and the runtime
+      # variable registry. Every one of them is clean today; the check is here so that when one stops
+      # being clean, it is the commit that did it that goes red, not a report three weeks later.
+      - name: "Every declared env var, input, output and registry key has a reader"
+        run: node scripts/verify-declared-names-have-readers.mjs
+
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
