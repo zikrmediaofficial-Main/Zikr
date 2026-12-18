@@ -178,6 +178,9 @@ export function resolveVideoAudioRenderPolicy(input: {
   };
 }
 
+/** The bound a caller that names no ceiling of its own is held to. */
+export const DEFAULT_CAPTION_MAX_SECONDS = 135;
+
 /**
  * Creates captions from the exact approved narration text and the actual
  * probed audio duration. It rejects any lost, duplicated, reordered or
@@ -193,13 +196,25 @@ export function buildVerifiedVideoCaptionTrack(input: {
    * must join back to the approved text, token for token, or this refuses.
    */
   pages?: readonly string[];
+  /**
+   * The longest this film may be, in seconds, as the caller resolved it.
+   *
+   * The guard here was the constant 135, which predates any film longer than that and was never
+   * documented or tested at its boundary. A quran film may now run to 300 seconds, so the film's
+   * own ceiling is what its audio is measured against. A caller that passes nothing keeps 135.
+   */
+  maxDurationSeconds?: number;
 }): VideoCaptionTrack {
   const approvedText = input.approvedText;
   if (typeof approvedText !== "string" || !approvedText.trim()) {
     throw new Error("Approved narration text is required for Arabic caption generation.");
   }
-  if (!Number.isFinite(input.audioDurationSeconds) || input.audioDurationSeconds <= 0 || input.audioDurationSeconds > 135) {
-    throw new Error("Caption audio duration must be greater than zero and no more than 135 seconds.");
+  const permittedSeconds =
+    Number.isFinite(input.maxDurationSeconds) && Number(input.maxDurationSeconds) > 0
+      ? Number(input.maxDurationSeconds)
+      : DEFAULT_CAPTION_MAX_SECONDS;
+  if (!Number.isFinite(input.audioDurationSeconds) || input.audioDurationSeconds <= 0 || input.audioDurationSeconds > permittedSeconds) {
+    throw new Error(`Caption audio duration must be greater than zero and no more than ${permittedSeconds} seconds.`);
   }
 
   const sourceTokens = approvedText.trim().split(/\s+/);
