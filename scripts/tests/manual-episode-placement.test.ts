@@ -62,7 +62,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 // 2. A second placement of the same film finds the first row instead of queueing a second upload.
 {
   const writes: Array<{ path: string; init?: RequestInit }> = [];
-  const adminRequest = async (path: string, init?: RequestInit) => {
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
     if (path.startsWith("/rest/v1/social_publish_queue?content_id=eq.")) return [{ id: "row-1", status: "queued" }];
     return null;
@@ -76,7 +76,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 // 3. A first placement inserts exactly one row, with the approval on it.
 {
   const writes: Array<{ path: string; init?: RequestInit }> = [];
-  const adminRequest = async (path: string, init?: RequestInit) => {
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
     if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
     if (path === "/rest/v1/social_publish_queue") return [{ id: "row-2", status: "queued" }];
@@ -97,7 +97,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 // written points at the request that was made for it, not at nothing.
 {
   const writes: Array<{ path: string; init?: RequestInit }> = [];
-  const adminRequest = async (path: string, init?: RequestInit) => {
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
     if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [];
     if (path.startsWith("/rest/v1/video_generation_requests?select=id")) return [{ id: "req-made" }];
@@ -112,6 +112,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
   assert.equal(requestBody.video_url, FILM_URL, "the request row names the media the queue row names");
   assert.equal(requestBody.provider, "clay-series-manual");
   const queuePost = writes.find(w => w.path === "/rest/v1/social_publish_queue" && w.init?.method === "POST");
+  assert.ok(queuePost, "the queue row is written after the request row");
   const queueBody = JSON.parse(String(queuePost.init?.body));
   assert.equal(queueBody.content_id, "req-made", "the queue row points at the request that was made for it");
   assert.notEqual(queueBody.content_id, null, "a null content_id would be rejected by the database guard");
@@ -121,7 +122,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 // 4. A row without a request id is looked up by media URL, so a re-placement still finds it.
 {
   const writes: Array<{ path: string }> = [];
-  const adminRequest = async (path: string) => {
+  const adminRequest = async (path: string): Promise<any> => {
     writes.push({ path });
     if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [{ id: "row-3", status: "published" }];
     return null;
@@ -133,7 +134,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 
 // 5. The refusals: nothing is written for a film this path must not publish.
 {
-  const adminRequest = async () => {
+  const adminRequest = async (): Promise<any> => {
     throw new Error("no database call may happen for a refused placement");
   };
   const refusals: Array<[string, Record<string, unknown>]> = [
@@ -156,7 +157,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
 
 // 6. An unconfirmed insert is a failure, not a placement: the film is not "queued" because we asked.
 {
-  const adminRequest = async (path: string) => (path.startsWith("/rest/v1/social_publish_queue?") ? [] : []);
+  const adminRequest = async (path: string): Promise<any> => (path.startsWith("/rest/v1/social_publish_queue?") ? [] : []);
   await assert.rejects(
     () => placeManualEpisodeForPublish(placement(), adminRequest),
     (error: unknown) => error instanceof ManualEpisodePlacementError && error.reason === "queue_insert_unconfirmed",
