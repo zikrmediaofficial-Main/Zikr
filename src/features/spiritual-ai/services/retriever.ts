@@ -1,7 +1,7 @@
 import "server-only";
 import { stripArabicMarks } from '@/lib/search/arabic-marks';
 
-import { supabaseServerAnonRequest } from '@/lib/supabase/server';
+import { supabaseServerContentRequest } from '@/lib/supabase/server';
 import { questionTokens, dropContradictedAlternatives, carriesSubjectOfQuestion, questionAnswerableByLibrary, passageOpensOnSubject } from './relevance';
 import type { LexemeWeight } from './relevance';
 import { questionLexemeWeights, searchLibrary } from './library-search';
@@ -148,7 +148,7 @@ async function queryRows(
   authority: SpiritualSource["authority"] = kind === "quran" || kind === "hadith" ? "primary" : "site",
 ): Promise<SpiritualSource[]> {
   try {
-    const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(path);
+    const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(path);
     return rows
       .map(row => sourceFromRow(
         kind,
@@ -188,7 +188,7 @@ async function retrieveLocalQuran(query: string): Promise<SpiritualSource[]> {
 
   const rows = (await Promise.all(deriveQuranSearchVariants(term).map(async variant => {
     try {
-      return await supabaseServerAnonRequest<Record<string, unknown>[]>(
+      return await supabaseServerContentRequest<Record<string, unknown>[]>(
         `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&text_ar=ilike.*${encodeURIComponent(variant)}*&limit=5`,
       );
     } catch {
@@ -248,7 +248,7 @@ async function retrieveQuranByQuestion(question: string): Promise<SpiritualSourc
   if (terms.length === 0) return [];
   const tsQuery = terms.map(arabicTermQuery).join(' | ');
   try {
-    const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+    const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
       `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&searchable_normalized=fts.${encodeURIComponent(tsQuery)}&limit=60`,
     );
     return rows
@@ -285,7 +285,7 @@ async function retrieveComfortAyat(question: string): Promise<SpiritualSource[]>
   if (!state) return [];
   const rows = await Promise.all(state.ayat.map(async ayah => {
     try {
-      const found = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+      const found = await supabaseServerContentRequest<Record<string, unknown>[]>(
         `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${ayah.surah}&ayah_number=eq.${ayah.ayah}&limit=1`,
       );
       return { ayah, row: found[0] };

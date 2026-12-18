@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 
 import type { VideoCategory, Video } from "@/features/videos/types/videos";
 import { FALLBACK_VIDEO_CATEGORIES, FALLBACK_VIDEOS } from "@/features/videos/data/fallback";
@@ -24,7 +24,7 @@ function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
 // Videos
 export async function getVideoCategories(): Promise<VideoCategory[]> {
   if (!isSupabaseConfigured()) return FALLBACK_VIDEO_CATEGORIES;
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     "/rest/v1/video_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&slug=neq.kids-stories&order=name_ar.asc", { timeoutMs: 5_000, retries: 0 }
   ).catch(error => {
     console.error("[content] Failed to fetch video categories:", error);
@@ -78,7 +78,7 @@ export async function getVideos(
 
   query += `&limit=${Math.min(100, safeLimit * 2)}`;
 
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     query,
     options?.cacheable ? PUBLIC_VIDEO_CACHE : undefined
   ).catch(error => {
@@ -126,7 +126,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
   if (!safeSlug) return null;
   if (!isSupabaseConfigured()) return FALLBACK_VIDEOS.find((video) => video.slug === slug.trim()) ?? null;
 
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     `/rest/v1/videos?select=*&slug=eq.${safeSlug}&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&limit=1`,
     { timeoutMs: 5000, retries: 1, cache: "no-store" },
   ).catch(error => {
@@ -242,7 +242,7 @@ export async function getKidsGeneratedVideos(limit = 60, options?: { cacheable?:
     throw new Error("Supabase is not configured; Kids generated videos are unavailable.");
   }
 
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     "/rest/v1/videos?select=id,title,slug,description,youtube_id,thumbnail_url,duration,views,published,category_id,metadata,created_at&published=eq.true&metadata->>audience=eq.kids&metadata->>generator=eq.zikr_internal_video_factory&metadata->>kidsVideoQaStatus=eq.passed&metadata->automatedVideoQa->>status=eq.passed&metadata->>approvalStatus=eq.approved&metadata->>approvalReviewerId=not.is.null&metadata->>approvalReviewedAt=not.is.null&metadata->>approvalSnapshotHash=not.is.null&metadata->qualityReview->>mode=eq.automated&order=created_at.desc&limit=" + safeLimit,
     options?.cacheable ? PUBLIC_VIDEO_CACHE : { cache: "no-store" },
   );
@@ -287,7 +287,7 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
   if (!isSupabaseConfigured()) {
     throw new Error("Supabase is not configured; Kids generated video details are unavailable.");
   }
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     "/rest/v1/videos?select=id,title,slug,description,youtube_id,thumbnail_url,duration,views,published,category_id,metadata,created_at&slug=eq." +
       safeSlug + "&published=eq.true&metadata->>audience=eq.kids&metadata->>generator=eq.zikr_internal_video_factory&metadata->>kidsVideoQaStatus=eq.passed&metadata->automatedVideoQa->>status=eq.passed&metadata->>approvalStatus=eq.approved&metadata->>approvalReviewerId=not.is.null&metadata->>approvalReviewedAt=not.is.null&metadata->>approvalSnapshotHash=not.is.null&metadata->qualityReview->>mode=eq.automated&limit=1",
     { timeoutMs: 5000, retries: 0, cache: "no-store" },

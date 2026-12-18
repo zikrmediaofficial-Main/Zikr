@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerContentRequest } from "@/lib/supabase/server";
 import { mergePublishedBySlug } from "@/lib/data/content-merge";
 
 export type BattleRecord = {
@@ -165,7 +165,7 @@ function canonicalSlug(slug: string): string {
 
 async function getDatabaseBattles(): Promise<BattleRecord[]> {
   try {
-    const rows = await supabaseServerAnonRequest<RawRow[]>(
+    const rows = await supabaseServerContentRequest<RawRow[]>(
       "/rest/v1/battles?select=id,name_ar,name_en,slug,date_hijri,date_gregorian,location_ar,location_en,description_ar,description_en,thumbnail_url,featured_image_url,order_num,published,metadata&published=eq.true&order=order_num.asc",
     );
     return rows.map(mapBattle);
@@ -212,14 +212,14 @@ export async function getBattleBySlug(
   }
 
   try {
-    const rows = await supabaseServerAnonRequest<RawRow[]>(
+    const rows = await supabaseServerContentRequest<RawRow[]>(
       `/rest/v1/battles?select=id,name_ar,name_en,slug,date_hijri,date_gregorian,location_ar,location_en,description_ar,description_en,thumbnail_url,featured_image_url,order_num,published,metadata&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&limit=1`,
     );
 
     const row = rows[0];
     if (row) {
       const battle = mapBattle(row);
-      const events = await supabaseServerAnonRequest<RawRow[]>(
+      const events = await supabaseServerContentRequest<RawRow[]>(
         `/rest/v1/battle_events?select=id,battle_id,title_ar,title_en,content_ar,content_en,event_type,order_num&battle_id=eq.${encodeURIComponent(battle.id)}&order=order_num.asc`,
       ).catch((error) => {
         console.error("[battles] Failed to fetch battle events:", error);

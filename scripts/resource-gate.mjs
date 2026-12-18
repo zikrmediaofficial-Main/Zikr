@@ -724,7 +724,7 @@ function runBundle(cwd, buildDir, startupMs) {
  * read nothing, and on 2026-12-14 that is how a push to main passed while scanning an empty
  * diff. These two lines make a green run a claim that can be checked.
  */
-const DB_CALL = /\.from\s*\(|supabaseServerAdminRequest\s*\(|supabaseServerAnonRequest\s*\(|supabasePublicFetch\s*\(|\.rpc\s*\(|fetch\s*\(/;
+const DB_CALL = /\.from\s*\(|supabaseServerAdminRequest\s*\(|supabaseServerAnonRequest\s*\(|supabaseServerContentRequest\s*\(|supabasePublicFetch\s*\(|\.rpc\s*\(|fetch\s*\(/;
 const BUILDER = /\.from\s*\(|\.select\s*\(/;
 
 function reportScope(added) {

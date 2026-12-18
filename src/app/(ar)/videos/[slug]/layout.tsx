@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
-import { supabaseServerAnonRequest } from '@/lib/supabase/server';
+import { supabaseServerContentRequest } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   let title = 'فيديو';
   let description = 'شاهد الفيديو في مكتبة المحتوى المرئي الإسلامي بمنصة ZIKR.';
   try {
-    const data = await supabaseServerAnonRequest<{ title: string; description?: string }[]>(
+    const data = await supabaseServerContentRequest<{ title: string; description?: string }[]>(
       `/rest/v1/videos?select=title,description&slug=eq.${encodeURIComponent(slug)}&published=eq.true&limit=1`
     );
     if (data?.[0]) {

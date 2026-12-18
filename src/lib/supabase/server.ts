@@ -376,6 +376,44 @@ export const supabaseServerAnonRequest = <T>(
   );
 };
 
+/**
+ * A server-side read of the public corpus.
+ *
+ * The content tables are public data and every caller here is a server component, a route handler
+ * or the build: no browser holds this key. The anon key, by contrast, is published in
+ * `wrangler.jsonc` in a public repository, so a SELECT grant to anon is a grant to anyone who reads
+ * the repo - which is how the corpus was being walked at ten requests a second in December 2026.
+ * Reading with the service key is what lets the anon grants be revoked without taking the site down.
+ *
+ * When no service key is configured (a bare build, a preview without secrets) the read falls back
+ * to the anon key and says so once, rather than failing a page that used to render.
+ */
+let contentReadFallbackNoted = false;
+export const supabaseServerContentRequest = <T>(
+  path: string,
+  init?: RestRequestInit
+) => {
+  const { anonKey, serviceKey } = getSupabaseConfig();
+  if (!serviceKey) {
+    if (!contentReadFallbackNoted) {
+      contentReadFallbackNoted = true;
+      console.warn(
+        "[supabase] no SUPABASE_SERVICE_ROLE_KEY configured; public content reads fall back to the anon key",
+      );
+    }
+    return restRequest<T>(
+      path,
+      init ?? { cache: "force-cache", next: { revalidate: 900 } },
+      anonKey,
+    );
+  }
+  return restRequest<T>(
+    path,
+    init ?? { cache: "force-cache", next: { revalidate: 900 } },
+    serviceKey,
+  );
+};
+
 export const supabaseServerAdminRequest = <T>(
   path: string,
   init?: RestRequestInit

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
-import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
@@ -190,7 +190,7 @@ function mapFallbackProphet(
 }
 
 async function getDatabaseProphets(): Promise<Prophet[] | null> {
-  const rows = await supabaseServerAnonRequest<ProphetRow[]>(
+  const rows = await supabaseServerContentRequest<ProphetRow[]>(
     `/rest/v1/prophets?select=${PROPHET_LIST_COLUMNS}&published=eq.true&order=order_num.asc`,
   ).catch((error) => {
     console.error("[prophets] Failed to fetch published prophets:", error);
@@ -232,7 +232,7 @@ export async function searchProphets(query: string): Promise<Prophet[]> {
 
   if (isSupabaseConfigured()) {
     try {
-      const rows = await supabaseServerAnonRequest<ProphetRow[]>(
+      const rows = await supabaseServerContentRequest<ProphetRow[]>(
         `/rest/v1/prophets?select=${PROPHET_LIST_COLUMNS}&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
         { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
@@ -273,7 +273,7 @@ export async function getProphetBySlug(slug: string): Promise<ProphetDetail | nu
   const encodedSlug = encodeURIComponent(cleanSlug);
   let databaseLookupFailed = false;
   const dbRows = isSupabaseConfigured()
-    ? await supabaseServerAnonRequest<ProphetRow[]>(
+    ? await supabaseServerContentRequest<ProphetRow[]>(
         `/rest/v1/prophets?select=${PROPHET_COLUMNS}&slug=eq.${encodedSlug}&published=eq.true&limit=1`,
       ).catch((error) => {
         databaseLookupFailed = true;
@@ -291,7 +291,7 @@ export async function getProphetBySlug(slug: string): Promise<ProphetDetail | nu
   const dbProphet = dbRows[0] ? mapProphetRow(dbRows[0]) : null;
   if (dbProphet) {
     const dbSections = isSupabaseConfigured()
-      ? await supabaseServerAnonRequest<ProphetRow[]>(
+      ? await supabaseServerContentRequest<ProphetRow[]>(
           `/rest/v1/prophet_sections?prophet_id=eq.${encodeURIComponent(dbProphet.id)}&select=id,prophet_id,title_ar,title_en,content_ar,content_en,section_type,order_num&order=order_num.asc`,
         ).catch((error) => {
           console.error("[prophets] Failed to fetch prophet sections:", error);
@@ -339,7 +339,7 @@ export async function getProphetsWithStats(): Promise<ProphetWithStats[]> {
 
     if (isSupabaseConfigured() && prophetIds.length) {
       const encodedIds = prophetIds.map(encodeURIComponent).join(",");
-      const rows = await supabaseServerAnonRequest<
+      const rows = await supabaseServerContentRequest<
         Array<{ prophet_id: string; content_ar: string | null }>
       >(
         `/rest/v1/prophet_sections?select=prophet_id,content_ar&prophet_id=in.(${encodedIds})`,

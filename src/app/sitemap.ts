@@ -10,7 +10,7 @@ import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublicContentLibrary } from "@/features/content-library/services/content-library";
 import { getKidsContent } from "@/features/kids/services/kids-content";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerContentRequest } from "@/lib/supabase/server";
 import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
@@ -33,7 +33,7 @@ const MIN_INDEXABLE_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 export const dynamic = "force-dynamic";
 
 async function getPublishedSlugs(table: "prophets" | "battles" | "companions" | "conquests") {
-  return supabaseServerAnonRequest<SlugRow[]>(`/rest/v1/${table}?select=slug&published=eq.true&order=slug.asc`).catch((error): SlugRow[] => {
+  return supabaseServerContentRequest<SlugRow[]>(`/rest/v1/${table}?select=slug&published=eq.true&order=slug.asc`).catch((error): SlugRow[] => {
     console.error(`[sitemap] ${table} fetch failed:`, error);
     return [];
   });
@@ -132,7 +132,7 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       getDuas(undefined, 1000, "ar").catch((): Dua[] => []),
       getPublishedSlugs("companions"),
       getPublishedSlugs("conquests"),
-      supabaseServerAnonRequest<{ id: string }[]>("/rest/v1/competitions?select=id&published=eq.true&limit=1").catch(() => []),
+      supabaseServerContentRequest<{ id: string }[]>("/rest/v1/competitions?select=id&published=eq.true&limit=1").catch(() => []),
       getPublicContentLibrary(1000).catch(() => []),
       getKidsContent("ar").catch(() => []),
     ]);
@@ -152,7 +152,7 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     type HadithSitemapRow = { hadith_number: string; updated_at: string | null; hadith_books: { slug: string } | null };
 
     const HADITH_DETAIL_LIMIT = 1000;
-    const hadithDetailRows = await supabaseServerAnonRequest<HadithSitemapRow[]>(
+    const hadithDetailRows = await supabaseServerContentRequest<HadithSitemapRow[]>(
       `/rest/v1/hadiths?select=hadith_number,updated_at,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
     ).catch((): HadithSitemapRow[] => []);
 
