@@ -459,6 +459,66 @@ try {
       const shotPath = join(shots, "drawer-390.png");
       writeFileSync(shotPath, Buffer.from(shot.data, "base64"));
       ok(`drawer screenshot: ${shotPath}`);
+
+      // The drawer must open with NO SCRIPT AT ALL. That is the difference between a menu that works
+      // on a cold phone load and one that is dead until hydration: a <details> opens on its own, and
+      // everything above this line only proves the hydrated path.
+      //
+      // Script is disabled for one navigation through this same CDP session. The press has to be a
+      // real input event, not a DOM .click(), because with script disabled nothing in the page can
+      // run - so the summary's coordinates are taken first, then the mouse is dispatched at them.
+      // The state is read back after script is re-enabled, because reading it is itself script; the
+      // screenshot is taken while script is still off, so the evidence does not depend on that read.
+      const summaryBox = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(function(){
+          var summary = document.querySelector('summary[aria-haspopup="dialog"]');
+          if (!summary) return null;
+          var rect = summary.getBoundingClientRect();
+          return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+        })()`,
+      });
+      const summaryAt = summaryBox.result.value;
+      if (!summaryAt) {
+        fail("the mobile drawer has no summary[aria-haspopup=dialog]: the menu cannot open before hydration");
+      } else {
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+        await cdp.send("Page.navigate", { url: `${BASE}/` });
+        await sleep(2500);
+        for (const type of ["mousePressed", "mouseReleased"]) {
+          await cdp.send("Input.dispatchMouseEvent", {
+            type,
+            x: summaryAt.x,
+            y: summaryAt.y,
+            button: "left",
+            clickCount: 1,
+          });
+        }
+        await sleep(600);
+        const noScriptShot = await cdp.send("Page.captureScreenshot", { format: "png" });
+        const noScriptPath = join(shots, "drawer-390-no-script.png");
+        writeFileSync(noScriptPath, Buffer.from(noScriptShot.data, "base64"));
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: false });
+        const noScriptState = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(function(){
+            var details = document.querySelector('details');
+            var dialog = document.querySelector('[role="dialog"]');
+            return {
+              open: !!(details && details.open),
+              visible: !!dialog && dialog.getClientRects().length > 0,
+            };
+          })()`,
+        });
+        const noScript = noScriptState.result.value;
+        if (!noScript.open || !noScript.visible) {
+          fail(
+            `with script disabled the drawer did not open (details.open=${noScript.open}, visible=${noScript.visible}); screenshot ${noScriptPath}`,
+          );
+        } else {
+          ok(`drawer opens with script disabled: ${noScriptPath}`);
+        }
+      }
     }
   }
   ok(`browser sweep done over ${routes.length} routes at ${VIEWPORT.width}px`);
