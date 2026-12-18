@@ -55,23 +55,45 @@ const DEFAULTS: FullFrameLook = {
 };
 
 /**
- * How far into its cycle the camera is at a given frame, as 0..1..0.
+ * The camera's cycle, in seconds of film - and the reason it is a fixed length.
  *
- * A fixed step per frame is a speed, not a total: at 0.006 a frame the zoom reached its 1.3 ceiling
- * after 1.7 seconds, so a 285-second film moved for two of them and sat still for the rest. A triangle
- * wave over the film's own length keeps the camera moving for the whole film and never pins at either
- * end, which is the property that matters rather than any particular speed.
+ * Two wrong answers came before this one. A fixed step per frame is a SPEED, not a TOTAL: at 0.006 a frame
+ * the zoom reached its 1.3 ceiling after 1.7 seconds and a 285-second film sat still for the remaining
+ * 283. Then one total spread across the film's whole length was the same error at the other end: 0.3 of
+ * zoom over 142 seconds moves the frame edge by about two pixels a second, which on a smooth plate
+ * measures as a still - exactly what the note above this file warned about («a 1.06 zoom spread across a
+ * whole film moves the frame by a fifth of a pixel per frame»), written before the code that did it.
+ *
+ * A range is a distance. A rate is a speed. A film needs a speed that does not depend on its length, so
+ * the cycle is a fixed twenty seconds repeated as many times as the film allows: a thirty-second film
+ * gets one and a half cycles, a five-minute film gets fourteen, and both move at the rate that measured
+ * 58% of pixels changing per second.
+ *
+ * The cycle count is capped so that a shorter cycle, chosen later, cannot turn a long film into a strobe:
+ * past twenty cycles the cycle is lengthened instead, which keeps the motion continuous rather than
+ * pulsing.
  */
+export const LOOK_MOTION_CYCLE_SECONDS = 20;
+export const LOOK_MOTION_MAX_CYCLES = 20;
+
+/** How many frames one cycle of the camera lasts for a film of this length. */
+export function lookMotionCycleFrames(totalFrames: number): number {
+  const film = Math.max(30, Math.floor(totalFrames));
+  const wanted = LOOK_MOTION_CYCLE_SECONDS * 30;
+  const longestForCap = Math.ceil(film / LOOK_MOTION_MAX_CYCLES);
+  return Math.max(30, Math.min(Math.max(wanted, longestForCap), film));
+}
+
+/** How far into its cycle the camera is at a given frame, as 0..1..0. */
 export function lookMotionCycle(frame: number, totalFrames: number): number {
-  const span = Math.max(1, Math.floor(totalFrames));
+  const span = lookMotionCycleFrames(totalFrames);
   const phase = Math.abs(((frame % (span * 2)) + span * 2) % (span * 2)) / span;
   return phase <= 1 ? phase : 2 - phase;
 }
 
 /** The same cycle as an ffmpeg expression, so the filter graph and the tests cannot drift apart. */
 export function lookMotionCycleExpression(totalFrames: number): string {
-  const span = Math.max(1, Math.floor(totalFrames));
-  return "(1-abs(mod(on/" + span + ",2)-1))";
+  return "(1-abs(mod(on/" + lookMotionCycleFrames(totalFrames) + ",2)-1))";
 }
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
