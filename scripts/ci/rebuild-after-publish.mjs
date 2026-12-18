@@ -14,7 +14,8 @@
  *      minutes is noise people learn to ignore.
  */
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 /**
  * How long a dispatched workflow may take to appear in the runs list.
@@ -171,6 +172,11 @@ async function github(path, init = {}) {
 }
 
 export async function main() {
+  console.log(`[rebuild-after-publish] start ${new Date().toISOString()} cwd=${process.cwd()} argv1=${process.argv[1] ?? "(none)"}`);
+  await run();
+}
+
+async function run() {
   const repo = process.env.GITHUB_REPOSITORY;
   // Production deploys from main since the trigger moved off the feature branch.
   const branch = process.env.PRODUCTION_BRANCH || "main";
@@ -296,10 +302,52 @@ export async function main() {
   appendSummary(`### Rebuild dispatched\n\n${decision.reason}\n${url ? `Deploy run: ${url}` : ""}`);
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (invokedDirectly) {
-  main().catch(error => {
-    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+/**
+ * Whether this file was run as the script, rather than imported by a test.
+ *
+ * It used to compare `import.meta.url` against `file://${process.argv[1]}` as a string. On a runner
+ * whose argv[1] is a relative path, a symlink, or a path with a different case, that comparison is
+ * false and main() never runs: the step exits 0 having done nothing, or fails having said nothing.
+ * A silent no-op is the same shape as the silent failure this file is being fixed for, so the test
+ * is now on the real paths, and it says which case it took.
+ */
+export function describeInvocation(argv1, moduleUrl) {
+  if (!argv1) return { runs: false, reason: "no script argument" };
+  if (moduleUrl === `file://${argv1}`) return { runs: true, reason: "argv matches the module url" };
+  try {
+    const scriptPath = realpathSync(argv1);
+    const modulePath = realpathSync(fileURLToPath(moduleUrl));
+    return scriptPath === modulePath
+      ? { runs: true, reason: "argv resolves to this file" }
+      : { runs: false, reason: `argv resolves to ${scriptPath}, not this file` };
+  } catch (error) {
+    return { runs: false, reason: `argv could not be resolved (${error instanceof Error ? error.message : String(error)})` };
+  }
+}
+
+const invocation = describeInvocation(process.argv[1], import.meta.url);
+if (invocation.runs) {
+  // Every exit path prints its reason, including the paths that think they cannot fail. A step that
+  // ends red with no ::error anywhere forces the next person to reconstruct the night from the queue.
+  // Installed only when this file runs as the script: a test that imports it must keep its own
+  // failures, not have them turned into annotations by a module it loaded.
+  process.on("unhandledRejection", (reason) => {
+    console.error(`::error::rebuild-after-publish hit an unhandled rejection: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
     process.exitCode = 1;
   });
+  process.on("uncaughtException", (error) => {
+    console.error(`::error::rebuild-after-publish hit an uncaught exception: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+  main()
+    .catch(error => {
+      console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    })
+    // Printed on every path, so the log always says how this ended, including a silent zero.
+    .finally(() => console.log(`[rebuild-after-publish] done exit=${process.exitCode ?? 0}`));
+} else if (process.env.GITHUB_ACTIONS === "true") {
+  // Never silent on a runner. An imported module is expected in a test, but a step that did not run
+  // its script must leave a line saying so, or the run page shows a failure with no stated reason.
+  console.log(`[rebuild-after-publish] not run as the script: ${invocation.reason}; nothing was rebuilt`);
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { appendFileSync } from "node:fs";
 /**
  * Is the stored YouTube credential actually usable right now?
  *
@@ -36,6 +37,36 @@ const CLIENT_SECRET = (process.env.YOUTUBE_CLIENT_SECRET ?? "").trim();
 
 function report(payload) {
   process.stdout.write(JSON.stringify(payload) + "\n");
+  publishReasonToEnv(payload);
+}
+
+/**
+ * The reason travels to the step that fails the run.
+ *
+ * The failing step used to print one fixed sentence that named invalid_grant whatever had
+ * happened, and it fired on a boolean. On 2026-12-18 the credential read failed while the
+ * database was answering 522, and the run's own message told the owner to re-authorise an
+ * account that had never been broken. The reason measured here is written where that step can
+ * read it, so a 522 reads as a 522 and an invalid_grant reads as an invalid_grant.
+ */
+function publishReasonToEnv(payload) {
+  const file = process.env.GITHUB_ENV;
+  if (!file) return;
+  const status = payload?.status ?? payload?.googleError ?? "none";
+  const detail = payload?.googleError ?? payload?.message ?? "";
+  const lines = [
+    "YOUTUBE_READINESS_REASON=" + String(payload?.reason ?? "unknown"),
+    "YOUTUBE_READINESS_STATUS=" + String(status),
+    // Google's own error code (invalid_grant, ...) when there is one, so the failing step can say
+    // which refusal it was instead of which HTTP status carried it.
+    "YOUTUBE_READINESS_DETAIL=" + String(detail).replace(/[\r\n]+/g, " ").slice(0, 200),
+  ];
+  try {
+    appendFileSync(file, lines.join("\n") + "\n");
+  } catch {
+    // A missing or unwritable env file must not hide the reason: stdout already carries it.
+    process.stderr.write("youtube-readiness: could not write the reason to GITHUB_ENV.\n");
+  }
 }
 
 function misconfigured(missing) {

@@ -15,7 +15,7 @@ import { forgetSecret, resolveSecret, vaultKeyPresent } from "../../src/lib/secr
 // 1. AES-256-GCM round trip: the ciphertext never contains the plaintext.
 const key = parseVaultKey(generateVaultKey());
 assert.ok(key, "a generated 32-byte key must parse");
-const secret = "sk-live-0123456789abcdef";
+const secret = "sk-test-fixture-not-a-key";
 const sealed = await encryptSecret(secret, key);
 assert.equal(sealed.algorithm, "AES-256-GCM");
 assert.ok(sealed.ciphertext.length > 0);

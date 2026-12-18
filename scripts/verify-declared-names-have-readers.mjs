@@ -36,7 +36,6 @@ const ROOT = process.cwd();
 const WORKFLOWS = join(ROOT, ".github/workflows");
 const REGISTRY = "src/lib/secrets/secret-registry.ts";
 const ALLOWED = new Map([
-  ["GH_REPO", "read by the gh CLI, not by our code: the step opens an issue with gh, which reads GH_REPO itself"],
   // Temporary, and it comes out the moment #989 merges: that PR makes the release step read the job's
   // own EXPECTED_WORKER_NAME instead of hard-coding the name a second time. Left in place only so this
   // check can be green on its own branch while that one is in flight.
