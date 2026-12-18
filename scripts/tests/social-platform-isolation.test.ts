@@ -849,8 +849,14 @@ assert.ok(
     socialPublishWorkflowSource.includes("facebook_readiness='false|false'"),
   "an unavailable or malformed Facebook credential response must fail closed for Facebook only",
 );
+// The YouTube read no longer collapses into a boolean: it captures the HTTP status so the failing
+// step can say whether the database did not answer or the token was refused (2026-12-18: a 522 read
+// failure was reported to the owner as invalid_grant). The property this assertion exists for is
+// unchanged and is asserted here in the new shape: the read cannot abort the step - curl's status is
+// captured with `|| true` and defaulted - so a YouTube failure still cannot take Facebook with it.
 assert.ok(
-  socialPublishWorkflowSource.includes('if ! youtube_json="$(curl -fsS'),
+  socialPublishWorkflowSource.includes('youtube_lookup_status="$(curl -sS') &&
+    socialPublishWorkflowSource.includes('youtube_lookup_status="${youtube_lookup_status:-000}"'),
   "a YouTube credential API failure must disable YouTube only, not abort the independent Facebook readiness check",
 );
 assert.ok(

@@ -218,6 +218,18 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
         timeout-minutes: 3
 
+      # The suite reads public/content-bundles/article-files.json, which is generated rather than
+      # committed since #1088. The Quality Gate has this step and this job did not, so on
+      # 2026-12-18 the deploy gate failed on a file that a fresh checkout no longer contains
+      # while every pull request passed - the two gates differed and the difference was the only
+      # reason. Kept identical to .github/workflows/quality-gate.yml's step on purpose.
+      - name: Generate the content bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-content-bundles.mjs
+        timeout-minutes: 5
+
       - name: Verification suite
         # deploy:steps:check reads the API to compare declared step names against the steps the last
         # successful runs executed. Scoped to this step rather than the job, for the same reason the
@@ -452,7 +464,7 @@ jobs:
           # the step that compares the generated catalogue against the database's own counts and
           # fails the deploy when they differ. ARTICLE_CATALOGUE_PUBLISHED_STATE=database here is
           # the flip; unset, the row's published state is measured but the files still decide.
-          ARTICLE_CATALOGUE_STRICT=1 node scripts/bake-article-catalogue.mjs
+          ARTICLE_CATALOGUE_STRICT=1 ARTICLE_CATALOGUE_SOURCE=committed node scripts/bake-article-catalogue.mjs
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report.txt"
 
