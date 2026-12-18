@@ -130,7 +130,8 @@ jobs:
               "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs?sql=$enc&iso_timestamp_start=$start&iso_timestamp_end=$end")
             echo "=== $name -> $code"
             if [ "$code" != "200" ]; then head -c 500 /tmp/q.json; echo; return 0; fi
-            jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25 || head -c 800 /tmp/q.json
+            n=$(jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25)
+            if [ -z "$n" ]; then echo "raw:"; head -c 2000 /tmp/q.json; echo; else printf '%s\n' "$n"; fi
           }
           # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
           # endpoint serves one unified table and every source is a source_name filter.
