@@ -10,18 +10,87 @@
       "source_url": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
       "audio_hosts": {
         "note": "Where this source's recordings are served from, and the only hosts a film may point at while naming this source. The gate checks the row's audioUrl against these, so a row that names this source and plays another party's recording is refused rather than credited. Our own bundled copy is not a host: it is identified by its bundled-quran: scheme and listed in bundled_copy.",
-        "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"]
+        "hosts": [
+          "commons.wikimedia.org",
+          "upload.wikimedia.org"
+        ]
       },
       "dir": "/downloads/recitation/aqib-azeez",
       "coverage": "chapters",
       "work_title": "Qur'an recitation, murattal Hafs an Asim, by Aaqib Azeez",
-      "missing_chapters": [3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 67],
+      "missing_chapters": [
+        3,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        67
+      ],
       "missing_chapters_reason": "Chapter 28 has no recording. Chapters 3, 8-32 and 67 are excluded for tajweed: the reciter states in writing that they are being re-recorded because of mistakes, and a film carrying a known-bad recitation is a defect in a religious product. This is a quality rule, not a licence restriction. Listed as missing so the gate refuses them rather than trusting the person cutting the film to remember.",
-      "usable_chapters": [[1, 2], [4, 7], [33, 66], [68, 114]],
+      "usable_chapters": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          33,
+          66
+        ],
+        [
+          68,
+          114
+        ]
+      ],
       "coverage_detail": "113 of 114 surahs as chapter-level MP3 around 140 kbps, with WAV masters for chapters 3, 9, 71 and 72.",
       "bundled_copy": {
         "note": "The 20 files shipped in the app are this same CC0 set: chapters 1, 93-95, 99-102 and 103-114. The seven added on 2026-12-18 were each checked on its own Commons file page (CC0 1.0, in the Aaqib Azeez category, uploaded by Atcovi) before download, and each downloaded byte-for-byte against the SHA-1 the page reports; docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md records the page URL and hash for each.",
-        "paths": ["public/audio/quran/001.mp3", "public/audio/quran/093.mp3", "public/audio/quran/094.mp3", "public/audio/quran/095.mp3", "public/audio/quran/099.mp3", "public/audio/quran/100.mp3", "public/audio/quran/101.mp3", "public/audio/quran/102.mp3", "public/audio/quran/103.mp3", "public/audio/quran/104.mp3", "public/audio/quran/105.mp3", "public/audio/quran/106.mp3", "public/audio/quran/107.mp3", "public/audio/quran/108.mp3", "public/audio/quran/109.mp3", "public/audio/quran/110.mp3", "public/audio/quran/111.mp3", "public/audio/quran/112.mp3", "public/audio/quran/113.mp3", "public/audio/quran/114.mp3"],
+        "paths": [
+          "public/audio/quran/001.mp3",
+          "public/audio/quran/093.mp3",
+          "public/audio/quran/094.mp3",
+          "public/audio/quran/095.mp3",
+          "public/audio/quran/099.mp3",
+          "public/audio/quran/100.mp3",
+          "public/audio/quran/101.mp3",
+          "public/audio/quran/102.mp3",
+          "public/audio/quran/103.mp3",
+          "public/audio/quran/104.mp3",
+          "public/audio/quran/105.mp3",
+          "public/audio/quran/106.mp3",
+          "public/audio/quran/107.mp3",
+          "public/audio/quran/108.mp3",
+          "public/audio/quran/109.mp3",
+          "public/audio/quran/110.mp3",
+          "public/audio/quran/111.mp3",
+          "public/audio/quran/112.mp3",
+          "public/audio/quran/113.mp3",
+          "public/audio/quran/114.mp3"
+        ],
         "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md, docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md and src/lib/audio/bundled-library.ts"
       },
       "credit": "None required by the licence; the channel credits him anyway.",
@@ -30,6 +99,34 @@
         "commercial_use_confirmation_2026_09_22": "https://commons.wikimedia.org/w/index.php?oldid=1279424338",
         "rerecording_statement_2026_12_07": "https://commons.wikimedia.org/w/index.php?oldid=1311981220",
         "rights_record": "docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md"
+      },
+      "whole_surah_files": [
+        {
+          "surahId": 2,
+          "surahNameAr": "البقرة",
+          "file": "File:Chapter 2, Al-Baqarah (Murattal) - Recitation of the Holy Qur'an.mp3",
+          "fileUrl": "https://commons.wikimedia.org/wiki/File:Chapter_2,_Al-Baqarah_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3",
+          "uploader": "Atcovi",
+          "uploadedAt": "2026-09-04T02:19:02Z",
+          "uploadEvents": 1,
+          "licenceForm": "self-cc-zero",
+          "licenceNote": "{{self|cc-zero}} - the uploader dedicating their own work. Not a PD claim and not a third-party release, which is the only form this record accepts.",
+          "byteSize": 348401429,
+          "sha1": "b19e8a79fc3cc1209266eab1fb82eae618985fbc",
+          "durationSeconds": 8710,
+          "bitrateKbps": 320,
+          "verifiedBy": "download matched the page's own SHA-1 and byte count, 2026-12-18",
+          "timings": "none, and none obtainable: silence detection finds 566 pauses across 286 ayahs as one continuous spread with no gap separating a verse end from a mid-verse waqf. Whole-surah films only; verse-level films are not available from this file."
+        }
+      ],
+      "whole_surah_note": "Whole-surah sources, keyed per FILE and per SHA-1, never per reciter. Eight of the first sixty files in this category are CC BY-SA 4.0 - most of the Mujawwad set among them - so an entry that approved the reciter's name would sweep ShareAlike into a project that has none.",
+      "usage_conditions": {
+        "source": "The reciter's own talk page, recorded as conditions because CC0 imposes neither and we publish an prophets series.",
+        "conditions": [
+          "no depiction of prophets in any film using these recordings",
+          "no picture of the reciter"
+        ],
+        "note": "A condition discovered after publication is a condition broken."
       }
     }
   ]
