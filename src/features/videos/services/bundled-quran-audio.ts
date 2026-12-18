@@ -57,13 +57,16 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 113, file: "audio/quran/113.mp3", durationSeconds: 38.7396, ayahCount: 5 },
   { surahId: 114, file: "audio/quran/114.mp3", durationSeconds: 43.8073, ayahCount: 6 },
   // Added with the 90-second quran ceiling: same CC0 set, same reciter, measured from the Commons
-  // file itself and recorded in approved-sources.json under bundled_copy. Chapter 97 is not here
-  // although its Murattal file is 52.6 seconds: 97 sits in PROMO_ONLY_QURAN_AUDIO in the Mujawwad
-  // style, and the contract that keeps promo chapters out of the filmable list is a surah-level
-  // rule. Filming 97 needs that rule to become a file-level one, which is a separate change.
+  // file itself and recorded in approved-sources.json under bundled_copy.
   { surahId: 93, file: "audio/quran/093.mp3", durationSeconds: 82.416, ayahCount: 11 },
   { surahId: 94, file: "audio/quran/094.mp3", durationSeconds: 50.86, ayahCount: 8 },
   { surahId: 95, file: "audio/quran/095.mp3", durationSeconds: 75.703, ayahCount: 8 },
+  // Al-Qadr, 52.637 seconds measured from the committed file. It is the last chapter in this CC0
+  // set that fits the 90-second ceiling: every remaining Murattal chapter in the category runs at
+  // least 109 seconds, measured on its own file page on 2026-12-18 and listed in
+  // docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md. Its Mujawwad sibling is promo-only; the
+  // promo rule is per FILE, so this one is filmable and that one is not.
+  { surahId: 97, file: "audio/quran/097.mp3", durationSeconds: 52.637, ayahCount: 5 },
   { surahId: 99, file: "audio/quran/099.mp3", durationSeconds: 71.758, ayahCount: 8 },
   { surahId: 100, file: "audio/quran/100.mp3", durationSeconds: 78.994, ayahCount: 11 },
   { surahId: 101, file: "audio/quran/101.mp3", durationSeconds: 73.874, ayahCount: 11 },
@@ -72,9 +75,9 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
 ] as const;
 
 /**
- * Surah 104 is bundled but excluded: the file runs 61.9 seconds, and resolveRenderDuration
- * refuses anything over MAX_AUTO_VIDEO_SECONDS (60) plus the 0.8 second tail. Adding it back
- * needs a shorter recording or a higher ceiling, not a code change here.
+ * Nothing is bundled and excluded today. 104 used to be: it runs 61.9 seconds against the old
+ * 60-second ceiling, and the 90-second quran ceiling made it filmable. An entry here is for a
+ * chapter that is in the checkout but must not be filmed at all.
  */
 export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [] as const;
 
@@ -82,13 +85,17 @@ export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [] as const;
 export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.map((surah) => surah.surahId);
 
 /**
- * Chapters held for the promo library only.
+ * Files held for the promo library only.
  *
- * The films may not use these: a film recites the whole chapter, and every one of them runs
- * past MAX_AUTO_VIDEO_SECONDS, so resolveRenderDuration would refuse the render. They are in
- * the same store because the promos cut a twenty-second bed out of the same CC0 recording,
- * and one store means one provenance. Adding one of these to BUNDLED_QURAN_SURAH_IDS would
- * give the worker a surah that refuses at render time - the test below is what catches it.
+ * The rule is per FILE, not per chapter, and that is the same rule the licence register uses: a
+ * recording is what carries a licence, so a recording is what carries a use. The films may not use
+ * any file listed here - a film recites the whole chapter, these are Mujawwad takes that run past
+ * the ceiling, and resolveRenderDuration would refuse the render. A chapter may still be filmable
+ * from a different file: Al-Qadr 97 is, from its 52.6-second Murattal recording, while its
+ * Mujawwad take below stays in the promo library. They are in the same store because the promos
+ * cut a twenty-second bed out of the same CC0 recording, and one store means one provenance.
+ * Adding one of these FILES to the filmable list would give the worker a file that refuses at
+ * render time - the test below is what catches it.
  *
  * Al-Ahzab, Az-Zumar and Ar-Rahman are not vendored: their chapter files are 78.9, 66.5 and
  * 27.3 MB against a repository size gate of 34 MB. Their beds were cut from the same Commons

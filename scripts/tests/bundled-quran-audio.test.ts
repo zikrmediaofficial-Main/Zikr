@@ -13,6 +13,7 @@ import {
   bundledQuranLocalPath,
   bundledQuranSurahIdFromAudioUrl,
   PROMO_ONLY_QURAN_AUDIO,
+  promoOnlyQuranFile,
 } from "../../src/features/videos/services/bundled-quran-audio";
 import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
 
@@ -80,16 +81,33 @@ assert.match(credit, /CC BY 3\.0/, "and name the licence the text is used under"
 assert.match(credit, /tanzil\.net/, "and where it came from");
 assert.equal(BUNDLED_QURAN_RECITER.code, "AaqibAzeez");
 
-// Promo-only chapters are in the store but must never be filmable: a film recites the whole
-// chapter and every one of these runs past the automated ceiling, so a filmable entry would
-// be a surah that refuses at render time.
+// Promo-only FILES are in the store but must never be filmable: a film recites the whole chapter
+// and every one of these runs past the automated ceiling, so a filmable entry pointing at one of
+// them would be a render that refuses. The rule is per file, which is why Al-Qadr 97 can be
+// filmable from its Murattal recording while its Mujawwad take stays here.
+const promoOnlyFiles = new Set(PROMO_ONLY_QURAN_AUDIO.map((entry) => entry.file));
 for (const entry of PROMO_ONLY_QURAN_AUDIO) {
   const path = `public/${entry.file}`;
   assert.ok(existsSync(path), `promo-only file is missing from the checkout: ${path}`);
+}
+for (const surah of BUNDLED_QURAN_AUDIO) {
   assert.ok(
-    !BUNDLED_QURAN_SURAH_IDS.includes(entry.surahId),
-    `surah ${entry.surahId} is promo-only and must not be in the filmable list`,
+    !promoOnlyFiles.has(surah.file),
+    `surah ${surah.surahId} is bundled from a promo-only file: ${surah.file}`,
   );
 }
+// 96 has only a Mujawwad take, so it is not filmable at all; 97 has a Murattal recording that fits
+// the ceiling, so the chapter is filmable while its promo take stays where it was.
+assert.equal(
+  bundledQuranAudioUrl(96),
+  null,
+  "a chapter with only a promo-only file must not be filmable",
+);
+assert.equal(bundledQuranAudioUrl(97), "bundled-quran://surah/097");
+assert.equal(
+  promoOnlyQuranFile(97),
+  "audio/quran/097-mujawwad.mp3",
+  "the promo take stays where it was",
+);
 
 console.log("bundled-quran-audio: ok");
