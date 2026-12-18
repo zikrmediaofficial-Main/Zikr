@@ -344,7 +344,50 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
         timeout-minutes: 3
 
+      # 335 of the 522 gate runs in the 24 hours to 2026-12-18 20:41Z were pull requests, and a
+      # pull request that changes only prose does not need the suite re-run: the check still reports
+      # (this job runs either way), it just does not spend nine minutes and a build proving that a
+      # markdown file is still markdown.
+      #
+      # Deliberately a step inside this job, not a `paths-ignore` on the trigger and not a separate
+      # job with `needs`. "ZIKR / Quality Gate" is a required check: a trigger that does not fire, or
+      # a job that is skipped by `needs`, leaves the check pending and the pull request unmergeable.
+      # A step that is skipped leaves the job running and reporting.
+      #
+      # The filter fails safe: an empty or unreadable diff means the suite runs. Skipping on a
+      # comparison we could not make would be the one failure mode that hides a real change.
+      - name: Decide whether this change can skip the suite
+        id: scope
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "code=true" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            echo "not a pull request: the suite runs"
+            exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF}"; then
+            echo "could not fetch ${GITHUB_BASE_REF}: the suite runs"
+            exit 0
+          fi
+          changed="$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD")" || {
+            echo "could not diff against origin/${GITHUB_BASE_REF}: the suite runs"
+            exit 0
+          }
+          if [ -z "$changed" ]; then
+            echo "no changed files reported: the suite runs"
+            exit 0
+          fi
+          echo "changed files:"; printf '%s\n' "$changed"
+          code="$(printf '%s\n' "$changed" | grep -vE '\.(md|markdown|png|jpe?g|svg|webp|gif|ico)$' | grep -vE '^docs/' | grep -vE '^LICENSE$' | grep -c . || true)"
+          echo "non-documentation files changed: $code"
+          if [ "$code" = "0" ]; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "only documentation, images or the licence changed: the suite is skipped, and this job still reports"
+          fi
+
       - name: Run canonical source and architecture gate
+        if: steps.scope.outputs.code == 'true'
         shell: bash
         # deploy:steps:check compares the step names in deploy-cloudflare.yml against the steps the
         # most recent successful deploy runs actually executed, which needs to read the API. The
@@ -376,6 +419,14 @@ jobs:
           fi
           echo "Vercel automatic Git deployments are disabled."
           echo "Production deployment is available only through the manual release workflow."
+
+      - name: Say why the suite did not run
+        if: steps.scope.outputs.code == 'false'
+        shell: bash
+        run: |
+          echo "QUALITY_GATE=SKIPPED_DOCUMENTATION_ONLY"
+          echo "Every changed file is documentation, an image or the licence, so the suite was skipped."
+          echo "This check still reports, which is what a required check needs; the files it saw are in the step above."
 
   # A list that names a route with no prerendered HTML is a static fact about the build, and it
   # can be known before anyone merges. On 2026-12-14 it was not: #550 listed fifteen English
