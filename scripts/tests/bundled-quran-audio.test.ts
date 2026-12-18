@@ -70,6 +70,11 @@ const credit = bundledQuranCaptionCredit();
 assert.match(credit, /عاقب عزيز/);
 assert.match(credit, /CC0 1\.0/);
 assert.doesNotMatch(credit, /Quran Foundation/);
+// The text is Tanzil's under CC BY 3.0, which requires attribution; the recitation line alone left
+// the text unattributed, and a monetised film rendering it uncredited is a quiet licence breach.
+assert.match(credit, /Tanzil/, "the caption must credit Tanzil for the text");
+assert.match(credit, /CC BY 3\.0/, "and name the licence the text is used under");
+assert.match(credit, /tanzil\.net/, "and where it came from");
 assert.equal(BUNDLED_QURAN_RECITER.code, "AaqibAzeez");
 
 // Promo-only chapters are in the store but must never be filmable: a film recites the whole

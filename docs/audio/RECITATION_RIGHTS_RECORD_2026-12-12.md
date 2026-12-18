@@ -152,3 +152,11 @@ file page on 15 December 2026 and all twelve are CC0: 1, 103, 105, 106, 107, 108
 to every asset: promos, films, covers, thumbnails, captions. The promo set carries only the
 platform's illustrated character art (the Layl characters) and captured screenshots of the
 site; it holds no photograph of any person and no depiction of him.
+
+## The other half: the text
+
+This record covers the recording. The text on every film is Tanzil's, under CC BY 3.0, which is a
+different licence with a different owner and a different obligation. It is recorded separately in
+`docs/quran/TEXT_RIGHTS_RECORD_2026-12-18.md`, written when it turned out that nothing in the
+repository enforced the text attribution on a published video, and that the credit line in use
+claimed the text for Quran Foundation. Read both before changing a caption.

@@ -1267,9 +1267,27 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
 
   const creator = await queryCreatorInfo(refreshed.accessToken);
   const privacy = pickPrivacy(creator.privacy_level_options ?? []);
+  // The credit guard runs on every channel, not only the two it was wired into first. A quran film that
+  // reaches TikTok with the text credit missing breaches the same licence the caption is meant to satisfy, and
+  // TikTok is where these films are aimed.
+  let tiktokBody = item.body ?? "";
+  if (isQuranContentType(item.content_type)) {
+    const outcome = repairQuranCredit({
+      caption: tiktokBody,
+      audioUrls: [quranAudioUrlOf(item)],
+      metadataReciter: typeof item.metadata?.reciter === "string" ? item.metadata.reciter : null,
+    });
+    if (outcome.status === "escalate") {
+      throw new Error(`Quran credit escalated (${outcome.kind}): ${outcome.reason}`);
+    }
+    if (outcome.status === "repaired") {
+      tiktokBody = outcome.caption;
+      await recordQuranCreditRepair(item, outcome);
+    }
+  }
   const init = await initVideoPost({
     accessToken: refreshed.accessToken,
-    caption: [item.title, item.body].filter(Boolean).join("\n\n"),
+    caption: [item.title, tiktokBody].filter(Boolean).join("\n\n"),
     totalBytes: bytes.byteLength,
     privacy,
   });
