@@ -57,7 +57,13 @@ import { repairPublishedDescription, linkOriginsIn } from "../../src/features/so
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
+import {
+  TRUE_PEAK_CEILING_DBFS,
+  TRUE_PEAK_MEASUREMENT_MARGIN_DB,
+  exceedsTruePeakCeiling,
+  parseLoudnormTruePeakDbfs,
+} from "../../src/features/videos/services/video-audio-peak";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
@@ -1309,6 +1315,8 @@ export type TechnicalQaOptions = {
   excludedTextBands?: readonly ExcludedBand[];
   /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
   maxDurationSeconds?: number;
+  /** The class the row declared, so the snapshot records a measurement and not an assumption. */
+  lengthClass?: "short" | "long" | "unknown";
   /**
    * Which text screen applies, decided once by renderProvenance/textScreenFor. Third-party footage
    * keeps the negative screen; our own art asserts that its captions are present and in the band.
@@ -1479,7 +1487,7 @@ export async function createVideoTechnicalQaSnapshot(
   }
   const snapshot: QaSnapshot = {
     ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
-    envelope: { maxDurationSeconds },
+    envelope: { maxDurationSeconds, ...(options.lengthClass ? { lengthClass: options.lengthClass } : {}) },
     textScreen,
   };
   if (!verifyQaSnapshot(snapshot)) {
@@ -2787,7 +2795,7 @@ export async function seedAutomatedVideoRequests(
           publicPath: `/quran/${surahId}`,
           // A chapter longer than the short-format envelope IS a long-form film, and it says so on
           // its own row rather than leaving the publish side to infer it from the category. The
-          // envelope stays dumb and the film stays honest: isLongFormRender reads this flag.
+          // envelope stays dumb and the film stays honest: envelopeForRender reads this flag.
           ...((bundledQuranDurationSeconds(surahId) ?? 0) > 135 ? { longForm: true } : {}),
           automationKey: key,
           aiMode: "source_locked",
@@ -3952,15 +3960,27 @@ async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   // True peak, not sample peak: the overshoot that matters is between samples and a sample-peak
   // reading cannot see it.
   const { stderr: peakStderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-i", pathname, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-",
+    "-hide_banner", "-nostats", "-i", pathname, "-vn",
+    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-",
   ], { maxBuffer: 4 * 1024 * 1024, signal });
-  const truePeakMatch = peakStderr.split("Summary:").pop()?.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/i);
-  const truePeakDb = truePeakMatch ? Number(truePeakMatch[1]) : null;
-  if (truePeakDb !== null && truePeakDb > -1) {
+  // Measured, not trusted, and measured finely enough for the ceiling: ebur128's summary prints one
+  // decimal, so -0.97 read as "-1.0" and passed a -1.0 limit it was over. loudnorm's JSON reports
+  // the same true peak at two decimals, and the comparison carries an explicit margin.
+  const truePeakDb = parseLoudnormTruePeakDbfs(peakStderr);
+  if (truePeakDb === null) {
+    throw new Error(
+      "تعذّر قراءة ذروة الصوت في الملف الناتج، ويُرفض الفيلم بدل نشره بلا قياس. تحقق من سجل ffmpeg ثم أعد التوليد.",
+    );
+  }
+  if (exceedsTruePeakCeiling(truePeakDb)) {
     throw new Error(
       "الملف الصوتي للفيلم يبلغ ذروته " +
-        truePeakDb.toFixed(1) +
-        " dBFS، وهو أعلى من الحد المسموح -1.0 dBFS؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
+        truePeakDb.toFixed(2) +
+        " dBFS، وهو عند الحد المسموح " +
+        TRUE_PEAK_CEILING_DBFS.toFixed(1) +
+        " dBFS أو أعلى منه (بهامش قياس " +
+        TRUE_PEAK_MEASUREMENT_MARGIN_DB.toFixed(2) +
+        " dB)؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
     );
   }
 }
@@ -6790,10 +6810,14 @@ export async function revalidateLegacyRendersWithP08(
       // that is comes from whose footage it is rather than from this pass deciding again.
       const textScreen = factoryRender ? await textScreenForRender(row) : "provider-negative";
       const recordedBands = captionBandFromContent(row.content);
+      // The envelope comes from what the row declares. A row that declares nothing is measured
+      // against the ordinary envelope and says so, rather than being quietly filed as a short.
+      const envelope = envelopeForRender(row);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
         excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
-        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+        maxDurationSeconds: envelope.maxDurationSeconds,
+        lengthClass: envelope.lengthClass,
         textScreen,
         // A produced episode has no band to assert against, so it is screened as footage: the negative
         // screen asks «is there burned-in text where footage should be», which is a question about the file
@@ -6824,6 +6848,7 @@ export async function revalidateLegacyRendersWithP08(
             ": " + (factoryRender ? "factory render" : "produced episode (no render record, band not asserted)") +
             " screen=" + textScreen +
             " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
+            " class=" + String(snapshot.envelope?.lengthClass ?? "undeclared") +
             " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
             " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
         );
