@@ -268,3 +268,27 @@ assert.deepEqual(
   { status: "publish" },
   "a non-Quran row is not held over its audio host",
 );
+
+// A row whose audio provenance cannot be resolved still carries the combined line, «النص والتلاوة: Quran
+// data provided by Quran Foundation (quran.com)»: one sentence, two claims, one false. It is split, not
+// deleted - the recitation claim survives word for word and the text claim becomes Tanzil's line - and
+// the source citation stays, because it is true and a reader can use it.
+const combinedOnly = repairQuranCredit({
+  caption:
+    "آية اليوم — الرعد 13:10\n\nالمصدر: https://quran.com/13/10\n\nالنص والتلاوة: Quran data provided by Quran Foundation (quran.com).",
+  audioUrls: [],
+});
+assert.equal(combinedOnly.status, "repaired");
+assert.match(combinedOnly.caption, /^التلاوة: Quran data provided by Quran Foundation \(quran\.com\)\.$/mu);
+assert.doesNotMatch(combinedOnly.caption, /النص والتلاوة/);
+assert.match(combinedOnly.caption, /^النص: Tanzil Quran Text \(Uthmani\) 1\.1/mu);
+assert.match(combinedOnly.caption, /^المصدر: https:\/\/quran\.com\/13\/10$/mu, "the source citation is kept");
+
+// A Quran Foundation recording keeps its recitation claim and its citation; only the text line changes.
+const foundationRow = repairQuranCredit({
+  caption: "آية اليوم — الإسراء 17:75\n\nالنص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي.\n\nالمصدر: https://quran.com/17/75",
+  audioUrls: ["https://verses.quran.com/Alafasy/mp3/017075.mp3"],
+});
+assert.equal(foundationRow.status, "repaired");
+assert.match(foundationRow.caption, /القارئ: مشاري راشد العفاسي/);
+assert.match(foundationRow.caption, /^المصدر: https:\/\/quran\.com\/17\/75$/mu, "the source citation is kept");
