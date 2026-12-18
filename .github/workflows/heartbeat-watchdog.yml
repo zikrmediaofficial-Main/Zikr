@@ -1,0 +1,90 @@
+name: heartbeat-watchdog
+
+# Watches the watchers. A monitor that has stopped and a monitor that has found nothing wrong
+# produce the same output - none - so on 2026-12-18 the health gate sat silent from 18:04Z and
+# nobody knew whether that meant "healthy" or "not running".
+#
+# This reads a heartbeat the watched workflow writes to the `ops/heartbeat` branch and fails loudly
+# when it is older than that workflow's schedule allows. It reads a value it does not write itself,
+# which is the only shape that can catch a workflow that has stopped: a watchdog that trusted its
+# own log would go quiet with the thing it watches.
+#
+# It writes its own heartbeat too, and the health gate reads that one back, so the pair watch each
+# other. One of them stopping is caught by the other; both stopping is the only case that stays
+# quiet, and that case is what the issue this opens is for.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: heartbeat-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # 90 minutes for an hourly gate: one missed tick is tolerated, two is a finding.
+      - name: Is the health gate still running?
+        id: gate
+        env:
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if node scripts/heartbeat.mjs check --name supabase-production-health --max-age-minutes 90; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open an issue while a heartbeat is stale, and close it when it recovers
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          title="STALE HEARTBEAT: a scheduled monitor has stopped running"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ "${{ steps.gate.outputs.stale }}" = "true" ]; then
+            body="The heartbeat watchdog found a stale heartbeat at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          A monitor that has stopped and a monitor that has found nothing wrong look identical from
+          the outside. This issue exists so the difference is visible without opening the Actions tab."
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --body "$body"
+            else
+              gh issue comment "$existing" --body "$body"
+            fi
+            exit 1
+          fi
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "The heartbeat is fresh again as of $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+          fi
+
+      - name: Write this watchdog's own heartbeat
+        if: always()
+        env:
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -eu
+          node scripts/heartbeat.mjs write --name heartbeat-watchdog --conclusion "${{ job.status }}"
