@@ -5321,15 +5321,27 @@ export function buildAutomatedVideoQaChecklist(
   const visualThemeReviewed = visualTheme
     ? isVideoTemplateAssetAllowedForAudience(visualTheme as VideoTemplateAsset, visualAudience)
     : allowedScenes.has(rendered.scene);
-  const visualsReviewed = technicalQaPassed &&
-    visualThemeReviewed &&
-    allowedScenes.has(rendered.scene) &&
-    allowedMotions.has(String(render.motion)) &&
-    render.aiVisualPolicyVersion === AI_VISUAL_POLICY_VERSION &&
-    typeof render.composition === "string" && Boolean(render.composition.trim()) &&
-    providerAllowed && clipLibraryRightsReviewed && cloudinaryVerified && resolutionValid &&
-    Number.isFinite(renderDuration) && renderDuration >= 1 && renderDuration <= maximumReviewedDuration &&
-    rendered.templateVersion === render.templateVersion;
+  // A single boolean named «visualsReviewed» cannot say WHY. On 2026-12-18 a 285-second film came back
+  // with it false and the only way to find out which of twelve conditions failed was to read the source -
+  // and the first answer I gave was wrong, because I picked the condition that looked most likely rather
+  // than the one that was. So the conditions are named, and the QA record carries the ones that failed.
+  const visualConditions: Record<string, boolean> = {
+    technicalQaPassed,
+    visualThemeReviewed,
+    sceneAllowed: allowedScenes.has(rendered.scene),
+    motionAllowed: allowedMotions.has(String(render.motion)),
+    visualPolicyVersionCurrent: render.aiVisualPolicyVersion === AI_VISUAL_POLICY_VERSION,
+    compositionNamed: typeof render.composition === "string" && Boolean(render.composition.trim()),
+    providerAllowed,
+    clipLibraryRightsReviewed,
+    cloudinaryVerified,
+    resolutionValid,
+    durationWithinReviewedCeiling:
+      Number.isFinite(renderDuration) && renderDuration >= 1 && renderDuration <= maximumReviewedDuration,
+    templateVersionCurrent: rendered.templateVersion === render.templateVersion,
+  };
+  const visualFailures = Object.entries(visualConditions).filter(([, ok]) => !ok).map(([name]) => name);
+  const visualsReviewed = visualFailures.length === 0;
 
   const narration = contentText(request);
   const narrationQuality = evaluateArabicNarrationText(narration, category);
@@ -5380,6 +5392,7 @@ export function buildAutomatedVideoQaChecklist(
     visualsReviewed,
     captionsReviewed,
     rightsReviewed,
+    visualFailures,
   };
 }
 
@@ -7138,7 +7151,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       await applyHookExperiment(request);
       const rendered = await withLeaseHeartbeat((signal) => renderVideo(request, signal));
       stageTimer.mark("render");
-      const qaChecks = buildAutomatedVideoQaChecklist(request, rendered);
+      const qaChecklist = buildAutomatedVideoQaChecklist(request, rendered);
+      // The five checks plus the named reasons behind the visual one, so a blocked QA says which
+      // condition failed instead of which check was false.
+      const { visualFailures: qaVisualFailures, ...qaChecks } = qaChecklist;
       const qaReviewedAt = new Date().toISOString();
       const isKidsVideo = request.content.audience === "kids";
       const kidsVideoQaStatus = isKidsVideo
@@ -7246,6 +7262,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               reviewedAt: qaReviewedAt,
               checks: qaChecks,
               missingChecks: missingQaChecks,
+              visualFailures: qaVisualFailures,
               blockReason: qaBlockReason,
               engagement,
             },
