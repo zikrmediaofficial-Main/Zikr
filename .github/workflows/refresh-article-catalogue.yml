@@ -47,7 +47,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          persist-credentials: false
+          # Credentials stay in the remote: the pull request is pushed with the same token that
+          # checks the tree out, and a checkout that strips them turns the push into a prompt that
+          # no runner can answer.
 
       - name: Setup Node 22
         uses: actions/setup-node@v7
@@ -73,19 +75,46 @@ jobs:
           # snapshot stays as old as it was, which the build's age rule then reports.
           node scripts/bake-article-catalogue.mjs
 
-      - name: Report what changed
+      - name: Report what changed, by row
+        id: diff
         shell: bash
         run: |
           set -uo pipefail
+          git show HEAD:content/article-catalogue.json > /tmp/before.json 2>/dev/null || echo '{"articles":{}}' > /tmp/before.json
           if git diff --quiet -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json; then
             echo "the committed catalogue already matches the rows; nothing to open"
             echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "the rows disagree with the committed catalogue:"
-            git --no-pager diff --stat -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-        id: diff
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git --no-pager diff --stat -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json
+          # Which rows, and how many. A refresh whose pull request says only "the rows changed" makes
+          # a reviewer go and find out; the point of opening it is to say.
+          node - <<'NODE' > /tmp/changes.md
+          const fs = require("node:fs");
+          const before = JSON.parse(fs.readFileSync("/tmp/before.json", "utf8")).articles ?? {};
+          const after = JSON.parse(fs.readFileSync("content/article-catalogue.json", "utf8")).articles ?? {};
+          const added = [], removed = [], moved = [], flipped = [];
+          for (const [slug, entry] of Object.entries(after)) {
+            const was = before[slug];
+            if (!was) { added.push(slug); continue; }
+            if (was.shelf !== entry.shelf) moved.push(`${slug}: ${was.shelf ?? "none"} -> ${entry.shelf ?? "none"}`);
+            if (was.published !== entry.published) flipped.push(`${slug}: ${was.published} -> ${entry.published}`);
+          }
+          for (const slug of Object.keys(before)) if (!(slug in after)) removed.push(slug);
+          const list = (title, rows) => rows.length === 0 ? "" : `\n### ${title} (${rows.length})\n\n${rows.slice(0, 25).map((row) => `- ${row}`).join("\n")}${rows.length > 25 ? `\n- and ${rows.length - 25} more` : ""}\n`;
+          const total = added.length + removed.length + moved.length + flipped.length;
+          process.stdout.write(`**${total} row(s) changed** against the committed catalogue: ${added.length} new, ${removed.length} gone, ${moved.length} on a different shelf, ${flipped.length} published state flipped.\n`);
+          process.stdout.write(list("New", added) + list("Gone", removed) + list("Moved shelf", moved) + list("Published state flipped", flipped));
+          NODE
+          cat /tmp/changes.md
+          {
+            echo "The scheduled refresh read the rows and the committed catalogue no longer matches them."
+            echo
+            cat /tmp/changes.md
+            echo
+            echo "Merging this is what makes the site's shelves current. Leaving it open is safe: a build serves the committed catalogue, and the age rule stops a release build once it is 30 days old."
+          } > /tmp/pr-body.md
 
       - name: Open or update the review pull request
         if: steps.diff.outputs.changed == 'true'
@@ -97,17 +126,17 @@ jobs:
           branch="automation/article-catalogue-refresh"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git checkout -B "$branch" origin/main
+          git checkout -B "$branch"
           git add content/article-catalogue.json public/content-bundles/article-rows.json
-          [ -f content/article-catalogue.report.json ] && git add content/article-catalogue.report.json
+          if [ -f content/article-catalogue.report.json ]; then git add content/article-catalogue.report.json; fi
           git commit -m "chore(content): refresh the article catalogue from the rows"
           git push --force origin "$branch"
           number=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
             gh pr create --base main --head "$branch" \
               --title "chore(content): refresh the article catalogue from the rows" \
-              --body "The scheduled refresh read the rows and the committed catalogue no longer matches them. The report in the diff says which articles changed shelf or published state. Merging this is what makes the site's shelves current; leaving it open is safe, because a build serves the committed catalogue and the age rule stops a release build once it is 30 days old."
+              --body-file /tmp/pr-body.md
           else
+            gh pr comment "$number" --body-file /tmp/pr-body.md
             echo "updated the open pull request #$number"
           fi
