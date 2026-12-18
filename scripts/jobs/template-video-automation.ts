@@ -50,6 +50,7 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
@@ -3696,6 +3697,31 @@ export async function validateSourceContent(request: GeneratedRequest) {
     // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
     // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
     if (!narrationMatchesSourceText(text, resolveComparableSourceText(source))) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // A hadith film's text is checked against the corpus it claims, not only against the row it was built
+    // from: the row can be edited after the fact, and the corpus is what a viewer would check. The verdict
+    // is written onto the request so the record says which row the words were verified against rather
+    // than that something, somewhere, approved them.
+    if (request.category === "hadith") {
+      const verification = await verifyHadithAgainstCorpus(text);
+      if (!verification.ok) throw new Error(`hadith video rejected: ${verification.reason}`);
+      request.content = {
+        ...(request.content ?? {}),
+        hadithVerification: {
+          corpusId: verification.id,
+          reference: verification.ref,
+          grade: verification.grade,
+          exact: verification.exact,
+          verifiedAt: new Date().toISOString(),
+          // Named rather than implied: an exact match is the whole hadith, a contained one is a segment of
+          // a longer row. A record that says "verified" for both is the shape this replaces.
+          scope: verification.exact ? "whole-row" : "segment-of-row",
+        },
+      };
+      console.log(
+        `[template-video] hadith verification ${request.id}: ${verification.exact ? "exact" : "segment of"} row ${verification.id}` +
+          (verification.ref ? ` (${verification.ref})` : "") + (verification.grade ? `, grade ${verification.grade}` : ""),
+      );
+    }
     // The same register the publish side reads, read here too and for the same reason: a render is work
     // and a published film is a claim. #719 put the check on the way out and it held ten rows on
     // 2026-12-18; this puts it on the way in, so a film whose audio we cannot name and show a licence for
