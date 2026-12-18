@@ -3113,6 +3113,22 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    // A quran film draws its body from the row's text. Rows seeded before 2026-12-18 carried the card
+    // label there instead of the verses, so the Al-Ma'un film of that morning drew «سورة الماعون، الآيات
+    // ١-٧» in the verse panel under the same words as its title: the title twice and no ayah anywhere.
+    // The verses travel with the row now, and a quran row without them is refused rather than rendered
+    // with the only text it has.
+    if (String(content.type) === "quran" && !(Array.isArray(content.quranAyahs) && content.quranAyahs.length > 0)) {
+      await recordBranchSkip({
+        branch: "quran",
+        automationKey: key,
+        reasonAr: "لا آيات على الطلب: نص الفيلم عنوان البطاقة لا آيات السورة، فالبطاقة كانت ستكرّر العنوان بلا آية.",
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refusing a quran film whose row carries no ayahs; its body would be the card title again.`);
+      continue;
+    }
     if (content.quranWindow && typeof content.audioStartMs === "number" && typeof content.audioEndMs === "number") {
       // One line per film, naming the passage and the length, so the first window film can be checked in
       // the run log instead of by watching the channel.
