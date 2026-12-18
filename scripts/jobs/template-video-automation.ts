@@ -154,6 +154,7 @@ import {
   measureFrameDiversity,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
+  mediaDurationLimitFor,
   VIDEO_FRAME_DIVERSITY_ENGINE,
   VIDEO_FRAME_DIVERSITY_VERSION,
   type SampledFrame,
@@ -5301,7 +5302,12 @@ export function buildAutomatedVideoQaChecklist(
     technicalQa.version === VIDEO_FRAME_DIVERSITY_VERSION &&
     verifyQaSnapshot(technicalQa) &&
     technicalQa.report?.passed === true &&
-    isVideoMediaFactsValid(technicalQa.media),
+    // The snapshot's own envelope, not the default: a long-form film is measured against the limit it
+    // was rendered for. Without this the validator fell back to the 135-second ordinary cap, so a
+    // 285-second film's media facts were "invalid" and the whole visual check failed on a duration the
+    // render had already been granted. This is the sixth per-class ceiling found in one day, and the
+    // first one that made a gate report a visual failure.
+    isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor(technicalQa.envelope)),
   );
   const renderDuration = Number(render.durationSeconds);
   // The QA's own duration ceiling, per class. It was 60 for everything that was not Layl or Hady, so a
