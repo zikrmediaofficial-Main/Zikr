@@ -130,7 +130,7 @@ function buildGround(chunk: RamlChunk) {
   return mesh;
 }
 
-const HORIZON = 0xccd1c9;
+const HORIZON = 0xd3c6ae;
 
 function skyDome() {
   const canvas = document.createElement("canvas");
@@ -1068,6 +1068,80 @@ function roadLength(road: ChunkRoad) {
   return total;
 }
 
+/**
+ * The darkening at the foot of every building.
+ *
+ * A wall meets the ground with a line, not a seam. Without this the pavement and
+ * the wall are the same value where they touch, and a street of flat-lit blocks
+ * reads as cut-outs no matter what is drawn on the facades. One instanced quad
+ * per footprint: one draw call for the whole city.
+ */
+function buildingGroundShade(chunk: RamlChunk) {
+  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({
+    map: contactShadeTexture(),
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    opacity: 0.38,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, chunk.buildings.length);
+  const spot = new THREE.Object3D();
+  chunk.buildings.forEach((building, index) => {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of building.p) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    spot.position.set((minX + maxX) / 2, 0.17, (minZ + maxZ) / 2);
+    spot.rotation.set(0, 0, 0);
+    spot.scale.set((maxX - minX) * 1.12 + 1.5, 1, (maxZ - minZ) * 1.12 + 1.5);
+    spot.updateMatrix();
+    mesh.setMatrixAt(index, spot.matrix);
+  });
+  mesh.frustumCulled = false;
+  mesh.name = "building-shade";
+  return mesh;
+}
+
+/** A soft dark ellipse, laid flat, for the contact shadow under a vehicle. */
+function contactShadeTexture() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, "rgba(0,0,0,0.62)");
+    gradient.addColorStop(0.5, "rgba(0,0,0,0.34)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** One quad, already lying in the ground plane, one metre square. */
+function contactShadeGeometry() {
+  return new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+}
+
+function contactShadeMaterial() {
+  return new THREE.MeshBasicMaterial({
+    map: contactShadeTexture(),
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    opacity: 0.9,
+  });
+}
+
 export class RamlScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
@@ -1078,6 +1152,8 @@ export class RamlScene {
   private readonly walkerActors: WalkerActor[] = [];
   private carPaint: THREE.InstancedMesh | null = null;
   private carDark: THREE.InstancedMesh | null = null;
+  private carShade: THREE.InstancedMesh | null = null;
+  private readonly shadeSpot = new THREE.Object3D();
   private readonly walkerMeshes: THREE.InstancedMesh[] = [];
   private readonly spot = new THREE.Object3D();
   private carHits = 0;
@@ -1141,7 +1217,7 @@ export class RamlScene {
     // the change that makes the street read as photographed rather than as
     // painted, and it costs nothing per frame.
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 0.9;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Shadows are the thing that puts a building on the ground rather than on
     // top of it. One directional light, one shadow map, a frustum that follows
@@ -1155,19 +1231,19 @@ export class RamlScene {
     // The sky is a gradient and the fog matches its horizon, so distance pulls
     // the far blocks into the sky instead of stopping at a flat wall of colour.
     this.scene.background = new THREE.Color(HORIZON);
-    this.scene.fog = new THREE.Fog(HORIZON, 45, 260);
+    this.scene.fog = new THREE.Fog(HORIZON, 60, 1400);
     this.scene.add(skyDomeReal());
     // The sky above is also the light in the shade: a pre-filtered environment
     // map from the same dome. Without it a wall facing away from the sun is lit
     // by a constant, which is what makes flat-shaded scenes look like toys.
     this.scene.environment = environmentFromSky(this.renderer);
-    this.scene.environmentIntensity = 1.0;
+    this.scene.environmentIntensity = 0.55;
 
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 420);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2200);
     this.camera.position.set(0, 6, 12);
 
-    this.scene.add(new THREE.HemisphereLight(0xf4f0e2, 0x8d8468, 0.32));
-    this.sun = new THREE.DirectionalLight(0xffdfb4, 2.6);
+    this.scene.add(new THREE.HemisphereLight(0xf4f0e2, 0x8d8468, 0.18));
+    this.sun = new THREE.DirectionalLight(0xffdfb4, 3.3);
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(260);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -1179,6 +1255,9 @@ export class RamlScene {
     this.sun.shadow.camera.bottom = -62;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.05;
+    // The bounds above are set after the camera is constructed; without this the
+    // shadow pass keeps the default five-metre frustum and shadows nothing.
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
@@ -1198,11 +1277,28 @@ export class RamlScene {
       // that a car's shadow on it had nothing to darken.
       color: 0xd6d6d6,
     });
-    const coast = (options.chunk as { coast?: CoastLine[]; beaches?: CoastLine[] });
-    if (coast.coast?.length) {
-      this.scene.add(seaAndQuay(coast.coast, coast.beaches ?? []));
+    // The sea edge comes from the road, not from an OSM coastline way: the
+    // coastline in this extract is the harbour edge, and offsetting it put the
+    // water across the carriageway. seaEdge is the Corniche centreline offset to
+    // the side with no buildings on it, so the wall follows the road the player
+    // actually drives and the water cannot cover it.
+    const coast = (options.chunk as { coast?: CoastLine[]; beaches?: CoastLine[]; seaEdge?: CoastLine[] });
+    const edge = coast.seaEdge?.length ? coast.seaEdge : coast.coast;
+    if (edge?.length) {
+      this.scene.add(seaAndQuay(edge, coast.beaches ?? []));
     }
-    this.scene.add(realRoads(options.chunk.roads, roadMaterial));
+    // The carriageway has to receive the shadow pass. It did not, and that is why
+    // every car in the street sat on a road with no shadow under it: the shadow
+    // was being cast, and there was no surface taking it.
+    //
+    // UNVERIFIED on real hardware: after this fix the software renderer used for
+    // these frames still draws no cast shadow at three sun azimuths, under both
+    // PCF and basic shadow maps, with every material rebuilt. The contact quads
+    // below are insurance and are NOT evidence that the shadow pass works. Until
+    // a frame from a GPU shows a shadow, treat cast shadows as broken.
+    const roadMesh = realRoads(options.chunk.roads, roadMaterial);
+    roadMesh.receiveShadow = true;
+    this.scene.add(roadMesh);
     const pavement = pavementSurface();
     const pavementMaterial = new THREE.MeshStandardMaterial({
       map: pavement.map,
@@ -1211,14 +1307,21 @@ export class RamlScene {
       roughness: 0.9,
       metalness: 0.0,
     });
-    this.scene.add(realPavements(options.chunk.roads, pavementMaterial));
-    this.scene.add(buildKerbs(options.chunk.roads));
+    const pavementMesh = realPavements(options.chunk.roads, pavementMaterial);
+    pavementMesh.receiveShadow = true;
+    this.scene.add(pavementMesh);
+    const kerbs = buildKerbs(options.chunk.roads);
+    kerbs.receiveShadow = true;
+    this.scene.add(kerbs);
     this.scene.add(buildMarkings(options.chunk.roads));
-    this.scene.add(buildLamps(options.chunk.roads));
+    const lamps = buildLamps(options.chunk.roads);
+    lamps.castShadow = true;
+    this.scene.add(lamps);
     const buildings = buildBuildings(options.chunk, new Map((buildingData as { buildings: Array<{ index: number; facade: string }> }).buildings.map((record) => [record.index, record])));
     buildings.castShadow = true;
     buildings.receiveShadow = true;
     this.scene.add(buildings);
+    this.scene.add(buildingGroundShade(options.chunk));
     this.scene.add(buildRails(options.chunk));
     // The four shops from the verified list, on the fronts nearest the start.
     const ramlShops = (shopData as { shops: Shop[] }).shops.filter((shop) => shop.district === "raml");
@@ -1649,6 +1752,13 @@ export class RamlScene {
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 }),
       this.carActors.length,
     );
+    // A soft dark patch under every vehicle. Not a shadow map: at 390 px on a
+    // phone the thing that sells contact is the dark line under the sill, and a
+    // quad costs nothing where a second shadow map costs a pass.
+    this.carShade = new THREE.InstancedMesh(contactShadeGeometry(), contactShadeMaterial(), this.carActors.length + 1);
+    this.carShade.frustumCulled = false;
+    this.scene.add(this.carShade);
+
     const tint = new THREE.Color();
     for (const mesh of [this.carPaint, this.carDark]) {
       mesh.castShadow = true;
@@ -1680,7 +1790,7 @@ export class RamlScene {
   }
 
   private clearStreet() {
-    for (const mesh of [this.carPaint, this.carDark, ...this.walkerMeshes]) {
+    for (const mesh of [this.carPaint, this.carDark, this.carShade, ...this.walkerMeshes]) {
       if (!mesh) continue;
       this.scene.remove(mesh);
       mesh.geometry.dispose();
@@ -1716,6 +1826,32 @@ export class RamlScene {
     });
     if (this.carPaint) this.carPaint.instanceMatrix.needsUpdate = true;
     if (this.carDark) this.carDark.instanceMatrix.needsUpdate = true;
+
+    if (this.carShade) {
+      const shade = (index: number, px: number, pz: number, yaw: number, width: number, length: number) => {
+        this.shadeSpot.position.set(px, 0.02, pz);
+        this.shadeSpot.rotation.set(0, yaw, 0);
+        this.shadeSpot.scale.set(width, 1, length);
+        this.shadeSpot.updateMatrix();
+        this.carShade?.setMatrixAt(index, this.shadeSpot.matrix);
+      };
+      this.carActors.forEach((actor, index) => {
+        const point = roadPointAt(actor.road, actor.distance);
+        const nx = -Math.sin(point.heading);
+        const nz = Math.cos(point.heading);
+        const swerve = actor.swerve ?? 0;
+        shade(
+          index,
+          point.x + nx * (actor.offset + swerve),
+          point.z + nz * (actor.offset + swerve),
+          -(point.heading + Math.PI / 2),
+          2.2,
+          4.7,
+        );
+      });
+      shade(this.carActors.length, this.state.x, this.state.z, -(this.state.heading + Math.PI / 2), 2.0, 4.4);
+      this.carShade.instanceMatrix.needsUpdate = true;
+    }
 
     // Walkers stand on the kerb, not in the gutter: the pavement top is at 0.16.
     for (let look = 0; look < this.walkerMeshes.length; look += 1) {
