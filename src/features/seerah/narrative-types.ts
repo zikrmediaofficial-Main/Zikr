@@ -1,6 +1,10 @@
 /** أشكال سرد المرحلة كما تُخزَّن في ملفات JSON تحت narratives/. */
 export type SeerahNarrativeSection = {
-  key: "place_time" | "lineage_before" | "events" | "lessons" | "sources";
+  /**
+   * مفتاح النوع، بنفس الاسم والمفردات التي يستعملها متن الأنبياء والغزوات: لهجة واحدة للأقسام
+   * الثلاثة، فلا يحتاج المحرر أن يعرف أيّ ملف يكتب فيه أيّ اسم.
+   */
+  section_type: "place_time" | "lineage_before" | "events" | "lessons" | "sources";
   title: string;
   body: string;
   /**
@@ -27,7 +31,7 @@ export type SeerahNarrativeWeakReport = { report: string; grading: string; sourc
 export type SeerahNarrative = {
   slug: string;
   order: number;
-  sections: SeerahNarrativeSection[];
+  stations: SeerahNarrativeSection[];
   contested: SeerahNarrativeContested[];
   weakReports: SeerahNarrativeWeakReport[];
   notRecorded: string[];

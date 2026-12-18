@@ -308,7 +308,22 @@ for (const page of preview.pages) {
 }
 
 const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
-console.log(`[contrast-gate] ${rows.length} pages compared against production`);
+// A page the host refused and a page that measured badly must never look alike in the summary.
+// On 2026-12-16 one run recorded "/en/hadith: refused by the host (HTTP 403); not measured" and
+// another recorded a WORSE verdict for the same path; both are facts about the run, and the first
+// is not a comparison at all. The count goes in the first line, not in a per-route note.
+const refusedPages = (preview.pages ?? []).filter((page) => page.unmeasured && page.refused).map((page) => page.path);
+const unreadPages = (preview.pages ?? []).filter((page) => page.unmeasured && !page.refused).map((page) => page.path);
+console.log(
+  `[contrast-gate] ${rows.length} pages compared against production` +
+    (refusedPages.length ? `; ${refusedPages.length} refused by the host and not measured: ${refusedPages.join(", ")}` : "") +
+    (unreadPages.length ? `; ${unreadPages.length} could not be read: ${unreadPages.join(", ")}` : ""),
+);
+if (refusedPages.length) {
+  console.log(
+    "[contrast-gate] a refused page is not a measured page and is not a pass: the host answered before the site did, which says nothing about the build",
+  );
+}
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
   const judged = verdictByPath.get(row.path);
