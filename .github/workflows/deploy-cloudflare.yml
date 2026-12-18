@@ -218,6 +218,14 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
         timeout-minutes: 3
 
+      # A workflow that does not parse cannot run at all, and a broken workflow is invisible until
+      # something needs it. The Quality Gate has run this on every pull request; the gate that
+      # ships to production had not. Declared as a shared step in scripts/verify-shared-gate-steps.mjs.
+      - name: Validate all GitHub Actions workflows
+        shell: bash
+        run: bash scripts/verify-workflow-syntax.sh
+        timeout-minutes: 5
+
       # The suite reads public/content-bundles/article-files.json, which is generated rather than
       # committed since #1088. The Quality Gate has this step and this job did not, so on
       # 2026-12-18 the deploy gate failed on a file that a fresh checkout no longer contains
