@@ -24,6 +24,12 @@ type CompositionPreset = {
   bodyY: number;
   contrast: number;
   saturation: number;
+  /**
+   * A category's own caption size as a fraction of the frame height, when the look's default is too
+   * small for the content. Quran only today; everything else falls back to the look. It belongs on
+   * the preset because the preset is what carries it to the renderer.
+   */
+  captionHeightFraction?: number;
 };
 
 export type VideoCompositionProfile = CompositionPreset & {
