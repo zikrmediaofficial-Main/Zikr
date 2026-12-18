@@ -18,6 +18,30 @@ const base = {
 
 assert.equal(decideDispatch(base).dispatch, true, "a real gap in a quiet hour with no deploy in flight is dispatched");
 
+// A run that shipped and then failed a verification step is not a broken deploy. On 2026-12-18 the
+// deploy steps on f104631b all succeeded and the 390px smoke failed afterwards; the run read
+// `failure`, and before this the commit was frozen out of the automatic path by a drawer.
+assert.equal(
+  decideDispatch({ ...base, lastAttemptOnTarget: "failure", deployOutcome: "shipped" }).dispatch,
+  true,
+  "a run whose deploy steps succeeded is shipped, whatever its conclusion says",
+);
+assert.equal(
+  decideDispatch({ ...base, lastAttemptOnTarget: "failure", deployOutcome: "not-shipped" }).dispatch,
+  false,
+  "a run whose deploy steps failed is a broken deploy and is never retried automatically",
+);
+assert.equal(
+  decideDispatch({ ...base, lastAttemptOnTarget: "failure" }).dispatch,
+  false,
+  "an unknown deploy outcome is refused: unreadable is not shipped",
+);
+assert.equal(
+  decideDispatch({ ...base, lastAttemptOnTarget: "failure", deployOutcome: "unknown" }).dispatch,
+  false,
+  "an unreadable deploy outcome is refused too",
+);
+
 // 1. An unreadable answer is not a gap.
 assert.equal(decideDispatch({ ...base, served: null }).dispatch, false, "an unreadable served commit is not a gap");
 assert.equal(decideDispatch({ ...base, main: null }).dispatch, false, "an unreadable main is not a gap");

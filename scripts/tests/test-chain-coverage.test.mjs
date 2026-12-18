@@ -49,6 +49,23 @@ for (const [name, reason] of Object.entries(SKIP)) {
   assert.ok(existsSync(join(dir, name)), `${name} is skipped but does not exist`);
 }
 
+// A skip is a decision to run the file SOMEWHERE ELSE, not a decision to stop running it. So every
+// skipped file must still be named by a workflow, and the reason must name that workflow - otherwise
+// "skipped" quietly becomes "never run", which is the failure the discovery above exists to prevent.
+const workflowDir = join(root, ".github/workflows");
+const workflows = readdirSync(workflowDir).filter((file) => file.endsWith(".yml"));
+for (const [name, reason] of Object.entries(SKIP)) {
+  const runners = workflows.filter((file) => readFileSync(join(workflowDir, file), "utf8").includes(name));
+  assert.ok(
+    runners.length > 0,
+    `${name} is skipped in the suite and no workflow runs it; a skip must move a test, not delete it`,
+  );
+  assert.ok(
+    runners.some((file) => String(reason).includes(file)),
+    `${name} is skipped, and its reason does not name the workflow that runs it (${runners.join(", ")})`,
+  );
+}
+
 const missing = [...planned].filter((name) => !existsSync(join(dir, name)));
 assert.deepEqual(missing, [], `the plan runs files that do not exist: ${missing.join(", ")}`);
 
