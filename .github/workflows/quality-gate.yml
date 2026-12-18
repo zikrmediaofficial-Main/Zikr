@@ -145,6 +145,14 @@ jobs:
       - name: Workflow setup-node steps can find pnpm
         run: node scripts/verify-workflow-setup-node.mjs
 
+      # The contrast net's own proof. It used to live in deploy-cloudflare.yml, in a `guard-proof` job gated
+      # on a non-main workflow_dispatch - a condition no run in this repo has ever met, so the proof existed
+      # and never executed. On 2026-12-16 the deploy-step audit found it by name and failed #715 with it.
+      # It runs here because pull requests are where runs happen, and it still proves the step that ships:
+      # the assertion is extracted from the deploy workflow rather than restated.
+      - name: "Contrast guard-proof: the net refuses a sweep that measured nothing"
+        run: node scripts/contrast-guard-proof.mjs
+
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
