@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+// Who can write a video_generation_requests row, by name.
+//
+// The studio's create route refuses a source-locked request that has no published
+// source. That guard only covers requests submitted through it. On 18 December a
+// failed row turned out to have been written straight into the table by a path
+// outside the route (`provider: "claymation-manual"`, `automation_key: null`), so
+// every guard the route has was irrelevant to it - and nobody knew it existed until
+// the row failed three times.
+//
+// This is not a trigger and does not pretend to be one: a writer outside this repo
+// cannot be caught here. What it does is make a NEW writer inside the repo fail a
+// test instead of surfacing as a mystery row days later.
+
+/** Every file that inserts into video_generation_requests, and why it is allowed to. */
+const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
+  {
+    file: "src/features/videos/services/video-automation.ts",
+    sites: 1,
+    reason: "createVideoGenerationRequest - the insert every studio submission ends in",
+  },
+  {
+    file: "scripts/jobs/template-video-automation.ts",
+    sites: 4,
+    reason: "the worker creating requests for adhkar, quran, layl and prophet automation",
+  },
+  {
+    file: "scripts/jobs/publish-slot-scheduler.ts",
+    sites: 1,
+    reason: "the scheduler creating the request for a slot it has just reserved",
+  },
+  {
+    file: "scripts/seed-layl-episode.ts",
+    sites: 1,
+    reason: "seeding the Layl program episodes",
+  },
+];
+
+// An insert is a POST to a URL naming the table: the method flag sits in the same
+// request options, within a short window of the URL string.
+const WINDOW = 500;
+const METHOD = /method:\s*['"]POST['"]/;
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules" || entry.startsWith(".")) continue;
+    const full = join(dir, entry);
+    const info = statSync(full);
+    if (info.isDirectory()) walk(full, out);
+    else if (/\.(ts|tsx|mjs|js)$/.test(entry)) out.push(full);
+  }
+  return out;
+}
+const FILES = [...walk("src"), ...walk("scripts")];
+
+const found = new Map<string, number>();
+for (const file of FILES) {
+  let source: string;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch {
+    continue;
+  }
+  const needle = "video_generation_requests";
+  let index = source.indexOf(needle);
+  while (index !== -1) {
+    if (METHOD.test(source.slice(index, index + WINDOW))) {
+      found.set(file, (found.get(file) ?? 0) + 1);
+    }
+    index = source.indexOf(needle, index + needle.length);
+  }
+}
+
+const allowed = new Map(KNOWN_WRITERS.map((entry) => [entry.file, entry]));
+
+for (const [file, sites] of found) {
+  const entry = allowed.get(file);
+  assert.ok(
+    entry,
+    `a new writer of video_generation_requests appeared in ${file} (${sites} insert site${sites === 1 ? "" : "s"}). ` +
+      "Route it through createVideoGenerationRequest, or add it to KNOWN_WRITERS with the source guard it applies - " +
+      "a row written past the studio route skips every check that route makes.",
+  );
+  assert.equal(
+    entry.sites,
+    sites,
+    `${file} now has ${sites} insert sites and KNOWN_WRITERS says ${entry.sites}: update the list and say what the new one is for`,
+  );
+}
+
+for (const entry of KNOWN_WRITERS) {
+  assert.ok(found.has(entry.file), `${entry.file} no longer inserts into video_generation_requests: drop it from KNOWN_WRITERS (${entry.reason})`);
+}
+
+// The shared insert must stay shared: the studio route must create through the
+// service rather than posting to the table itself.
+const studioRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+assert.ok(
+  studioRoute.includes("await createVideoGenerationRequest({"),
+  "the studio must create its request through the shared service, not with its own insert",
+);
+assert.ok(
+  !METHOD.test(studioRoute.slice(studioRoute.indexOf("video_generation_requests"), studioRoute.indexOf("video_generation_requests") + WINDOW)),
+  "the studio route must not post to video_generation_requests directly",
+);
+
+console.log(`Video request writers contracts passed (${[...found.values()].reduce((a, b) => a + b, 0)} insert sites in ${found.size} files).`);
