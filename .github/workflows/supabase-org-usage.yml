@@ -130,12 +130,14 @@ jobs:
               "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs?sql=$enc&iso_timestamp_start=$start&iso_timestamp_end=$end")
             echo "=== $name -> $code"
             if [ "$code" != "200" ]; then head -c 500 /tmp/q.json; echo; return 0; fi
-            n=$(jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25)
-            if [ -z "$n" ]; then echo "raw:"; head -c 2000 /tmp/q.json; echo; else printf '%s\n' "$n"; fi
+            if jq -e '.result' /tmp/q.json >/dev/null 2>&1; then
+              jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25 || true
+            else
+              echo "raw:"; head -c 1200 /tmp/q.json; echo
+            fi
           }
           # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
           # endpoint serves one unified table and every source is a source_name filter.
-          run "node by hour" "select toStartOfHour(timestamp) as hour, count(*) as n from logs where event_message like '% | node' group by hour order by hour limit 200"
-          run "node paths all" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' group by path order by n desc limit 120"
-          run "node private surfaces" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' and (event_message like '%/auth/v1/%' or event_message like '%/rest/v1/profiles%' or event_message like '%/rest/v1/user%' or event_message like '%/storage/v1/%' or event_message like '%/rest/v1/rpc/%') group by path order by n desc limit 40"
+          run "node paths all" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' group by path order by n desc limit 100"
+          run "node private surfaces" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' and (event_message like '%/auth/v1/%' or event_message like '%/rest/v1/profiles%' or event_message like '%/storage/v1/%' or event_message like '%/rest/v1/rpc/%') group by path order by n desc limit 40"
           run "node by minute" "select toStartOfMinute(timestamp) as m, count(*) as n from logs where event_message like '% | node' group by m order by m desc limit 70"
