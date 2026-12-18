@@ -158,7 +158,15 @@ assert.match(studioPage, /const writable = \(node: ReactNode\) => \(canManage \?
 for (const panel of ["LaylProgramPanel", "HadyGenerator", "ProphetsPanel", "ProphetGenerator", "KidsGenerator", "PromoGenerator", "SourcesPanel", "ScriptsPanel", "VoicesPanel", "AssetsPanel"]) {
   assert.ok(studioPage.includes(`writable(<${panel}`) || studioPage.includes(`writable(\n      <${panel}`), `${panel} writes, so a reader must not be shown it`);
 }
-assert.match(studioPage, /\{canManage \? <AdminVideoStudioClient \/> : <ReadOnlyNote \/>\}/, "the generator itself is not shown to a reader");
+// The client now takes props (the publish times it displays), so the assertion allows attributes and
+// still holds the thing it is about: the generator renders only behind canManage, with ReadOnlyNote
+// for a reader. It was an exact-string match, which fails the moment a prop is added to a component
+// whose gating has not changed.
+assert.match(
+  studioPage,
+  /\{canManage \? <AdminVideoStudioClient[^>]*\/> : <ReadOnlyNote \/>\}/,
+  "the generator itself is not shown to a reader",
+);
 assert.match(studioPage, /\{canManage \? <PurgeGeneratedVideosControl \/> : null\}/, "the purge control is not shown to a reader");
 
 const libraryPage = read("src/app/(ar)/admin/video/library/page.tsx");
