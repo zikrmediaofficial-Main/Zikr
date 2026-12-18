@@ -138,6 +138,17 @@ assert.deepEqual(
   tokens(longAyah.map((ayah) => ayah.text).join(" ")),
   "nothing of it is lost in the split",
 );
+assert.equal(longPlan.pageAyahs.length, longPlan.pages.length, "every page says which ayah it belongs to");
+assert.deepEqual(
+  longPlan.pageAyahs.map((page) => page.ayahNumber),
+  longPlan.pageAyahs.map(() => 2).slice(0, longPlan.pageAyahs.length).fill(1, 0, 1),
+  "page one is ayah 1 and every page after it is ayah 2",
+);
+assert.deepEqual(
+  longPlan.pageAyahs.map((page) => page.continuation),
+  longPlan.pageAyahs.map((_, index) => index > 1),
+  "the pages after the ayah's first one are marked as continuations, so a tail page cannot read as a new verse",
+);
 
 // Between one and two pages, the ayah gets its own page instead of being cut.
 const fatihaLast = ayahsOf(1).at(-1)!;

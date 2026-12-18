@@ -75,8 +75,22 @@ export function quranFilmAyahTexts(ayahs: readonly QuranFilmAyah[]): string[] {
     });
 }
 
+export type AyahPageMeta = {
+  /** The ayah the page opens with, or the ayah it continues. */
+  ayahNumber: number;
+  /**
+   * True when the page is the tail of an ayah that began on an earlier page.
+   *
+   * A page that continues a verse has to say so, or it reads as a new verse: Al-Jumu'ah 5 is 221
+   * characters and runs to four pages, and page ten looked exactly like the start of an ayah.
+   */
+  continuation: boolean;
+};
+
 export type AyahPagePlan = {
   pages: string[];
+  /** One entry per page, in the same order, saying which ayah each page belongs to. */
+  pageAyahs: AyahPageMeta[];
   /** Ayahs drawn on a page of their own because the verse is longer than one page. Empty is the usual case. */
   overflowAyahs: number[];
   /** Ayahs that could not fit even a page of their own and were split. Only an ayah over twice the page. */
@@ -100,14 +114,17 @@ export function planAyahPages(
   const budget = lineChars * linesPerPage;
   const texts = quranFilmAyahTexts(ayahs);
   const pages: string[] = [];
+  const pageAyahs: AyahPageMeta[] = [];
   const overflowAyahs: number[] = [];
   const splitAyahs: number[] = [];
   let current: string[] = [];
   let currentLength = 0;
+  let currentAyah = 0;
 
   const flush = () => {
     if (!current.length) return;
     pages.push(wrapPageLines(current.join(" "), lineChars));
+    pageAyahs.push({ ayahNumber: currentAyah, continuation: false });
     current = [];
     currentLength = 0;
   };
@@ -119,7 +136,11 @@ export function planAyahPages(
       // Longer than two pages: there is no whole-page answer at this size, so it is split and said so.
       flush();
       splitAyahs.push(ayahNumber);
-      for (const piece of paginateCaptionText(text, lineChars, linesPerPage)) pages.push(piece);
+      paginateCaptionText(text, lineChars, linesPerPage).forEach((piece, pieceIndex) => {
+        pages.push(piece);
+        // Every page after the first is a continuation of this ayah, and carries its number.
+        pageAyahs.push({ ayahNumber, continuation: pieceIndex > 0 });
+      });
       return;
     }
     if (text.length > budget) {
@@ -127,15 +148,17 @@ export function planAyahPages(
       flush();
       overflowAyahs.push(ayahNumber);
       pages.push(wrapPageLines(text, lineChars));
+      pageAyahs.push({ ayahNumber, continuation: false });
       return;
     }
     const joined = current.length ? currentLength + 1 + text.length : text.length;
     if (joined > budget) flush();
+    if (!current.length) currentAyah = ayahNumber;
     current.push(text);
     currentLength = current.length === 1 ? text.length : currentLength + 1 + text.length;
   });
   flush();
-  return { pages, overflowAyahs, splitAyahs };
+  return { pages, pageAyahs, overflowAyahs, splitAyahs };
 }
 
 /**

@@ -50,6 +50,7 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
+import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
@@ -1633,6 +1634,18 @@ export function makeAss(
   const captionCues = captionTrack.cues.map((cue, index, cues) =>
     index === cues.length - 1 ? { ...cue, end: Math.max(cue.end, duration) } : cue);
   const bodyFont = composition.fontFamily;
+  // A continuation page has to say which ayah it continues, the way a mushaf marks the verse on the
+  // page it runs onto. Without it, page ten of a long ayah reads as the start of a new verse.
+  const continuationEvents = (ayahPagePlan?.pageAyahs ?? []).flatMap((page, index) => {
+    const cue = captionCues[index];
+    if (!page.continuation || !cue) return [];
+    return [
+      "Dialogue: 7," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
+      ",Continuation,,0,0,0,,{\\fad(180,180)\\an5\\pos(" + composition.bodyX + "," +
+      Math.round(composition.bodyAnchorY - verseSize * 1.9) + ")}" +
+      assEscape(RLM + "تكملة الآية " + toArabicIndic(page.ayahNumber)),
+    ];
+  });
   const textEvents = captionCues.map((cue) =>
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
     ",Verse,,0,0,0,,{\\fad(180,180)\\an5\\pos(" +
@@ -1649,6 +1662,7 @@ export function makeAss(
     "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
     "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ...textEvents,
+    ...continuationEvents,
     "Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source,
   ];
   if (reflectionText) {
@@ -1691,6 +1705,8 @@ export function makeAss(
     "Style: Hook," + baseFont + "," + (composition.isVertical ? 29 : 24) + ",&H00FFFFFF,&H00000000,&H00101513,&H6A07110E,1,0,0,0,100,100,0,0,1,1,1,8,70,70,165,1",
     "Style: Title," + baseFont + "," + titleSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7007110E,1,0,0,0,100,100,0,0,1,2,2,8,70,70,215,1",
     "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + "," + verseAlignment + ",100,100," + verseMarginV + ",1",
+    // Small and quiet, above the verse block: it says which ayah a continuation page is carrying.
+    "Style: Continuation," + bodyFont + "," + Math.max(22, Math.round(verseSize * 0.7)) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,90,90,0,1",
     "Style: Source," + baseFont + "," + sourceSize + ",&H00D8C8A6,&H00000000," + sourceOutlineColour + ",&H00000000,0,0,0,0,100,100,0,0," + sourceBorderStyle + "," + sourceOutline + "," + sourceShadow + ",2,70,70,105,1",
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
