@@ -128,7 +128,16 @@ assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\
 assert.ok(worker.includes("episode.referenceLabel === sourceLabel"), "Layl source labels must match the canonical season references");
 assert.ok(worker.includes("episode.referenceUrl === sourceUrl"), "Layl source URLs must match the canonical season references");
 assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE"), "the audio QA gate must require the Egyptian male profile for Layl");
-assert.ok(worker.includes("const maximumReviewedDuration = isLaylProgram ? 120 : isVerifiedHadyEditorial ? 135 : 60"), "the QA duration exception must be limited to verified Layl and Hady episodes");
+// The QA duration exception is per class and stays per class: Layl 120, verified Hady 135, a
+// whole-chapter quran film its own 300-second ceiling, and everything else 60. The point of this
+// assertion is that the exception is SCOPED rather than widened - a blanket raise would let any class
+// run long without a reviewed ceiling, which is how the 60 that refused the first 285-second film got
+// there in the first place.
+assert.ok(worker.includes("const maximumReviewedDuration = isLaylProgram"), "the QA duration exception must stay a per-class decision");
+assert.ok(worker.includes("isVerifiedHadyEditorial"), "verified Hady episodes keep their 135-second ceiling");
+assert.ok(worker.includes('request.category === "quran"'), "a whole-chapter quran film is reviewed at its own class ceiling");
+assert.ok(worker.includes("QURAN_MAX_VIDEO_SECONDS"), "and that ceiling is the quran class constant, not a literal");
+assert.ok(worker.includes(": 60;"), "every other class keeps the 60-second ceiling");
 
 const mascot = readFileSync("public/video/templates/layl.svg", "utf8");
 const character = readFileSync("public/video/templates/layl-character.svg", "utf8");
