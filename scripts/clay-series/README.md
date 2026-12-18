@@ -115,3 +115,28 @@ that each fit a call, and the window is only written once every sub-piece is the
 `gap_after: "narration"` in a manifest puts the half-second gap after a spoken line and none between
 two verse windows. That is how the 15 December آدم build was cut, and its own segment durations prove
 it: its shot with three windows is exactly 8.33 + 5.61 + 12.00. Leave it out for the older behaviour.
+
+## The audio ceiling: measure after, and limit when loudnorm misses
+
+The rule is -1.0 dBFS true peak, and a film that lands exactly on it passes. The way to reach it is
+not "run loudnorm and trust its -1.5 target": on 2026-12-18 آدم came out of the builder at **+0.4 dBFS**,
+and loudnorm's own pass brought it only to **-0.4** - still over the ceiling, because the target it
+aims at is not the peak the film ends up with.
+
+So the step is two measurements, not one: encode, measure true peak with `ebur128=peak=true`, and when
+loudnorm misses, apply a gain reduction with a limiter at the target and measure again. On آدم that was
+`-af "volume=-1.5dB,alimiter=limit=0.79:level=disabled"` with `-c:v copy`, which landed at **-2.0 dBFS**
+without touching a frame. The other five films measured -2.9 to -3.0 because loudnorm worked on them;
+the next film that defeats it will defeat it in a way nobody predicts, so the measurement is the rule
+and the filter is only how it was met.
+
+## Are the assets there? Ask the manifest
+
+`check_assets.py <manifest>` reads the manifest's `assets` block - the script, every still, every
+narration file, each with its sha256 - and answers two questions separately: **MISSING** is a file that
+is not there, which is a loss; **CHANGED** is a file that is not the one the manifest recorded, which is
+a regeneration that was not written back into the record. It exits non-zero on either, so a person and
+a pipeline get the same answer. `--record` writes the current hashes into the manifest.
+
+It exists because آدم's narration set and seven stills could not be found on 18 December, four days
+after the script was approved, and nothing noticed until somebody sat down to assemble the film.
