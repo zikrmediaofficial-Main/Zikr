@@ -9,7 +9,7 @@ import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
-import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
+import { estimateReadingMinutes, hasRealEditorialBody, splitEditorialParagraphs } from "@/lib/content-quality";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -18,7 +18,7 @@ import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
-const MIN_PUBLIC_ARTICLE_CHARS = PUBLIC_CONTENT_THRESHOLDS.article;
+
 
 interface ArticleReference {
   url: string;
@@ -84,10 +84,9 @@ const loadArticle = cache(
 function hasSubstantialContent(
   article: Article | null,
 ): article is Article & { content: string } {
-  return Boolean(
-    article?.content?.trim() &&
-      article.content.trim().length >= MIN_PUBLIC_ARTICLE_CHARS,
-  );
+  // One rule, from content-quality: the same predicate the index, the sitemap, the catalogue
+  // bake and the guard test use. The page asks it rather than owning a second answer.
+  return Boolean(article?.content?.trim()) && hasRealEditorialBody(article?.content);
 }
 
 /**
