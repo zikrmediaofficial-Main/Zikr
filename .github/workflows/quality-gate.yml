@@ -97,6 +97,19 @@ jobs:
           node --version
           pnpm --version
 
+      # The caption-position test measures the rendered frame rather than the ASS string, because a
+      # style and an explicit \pos disagreed for nine hours and only the pixels showed it. That needs
+      # ffmpeg, and a test that silently skips without it would be the guard-that-never-runs again.
+      - name: Install ffmpeg for the frame measurement
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
       - name: Install dependencies
         shell: bash
         run: |
