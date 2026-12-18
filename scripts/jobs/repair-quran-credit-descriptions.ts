@@ -50,6 +50,8 @@ type Summary = {
   textOnly: Array<{ id: string; reason: string }>;
   /** Rows refused outright: the audio itself names something the credit cannot honestly describe. */
   refused: Array<{ id: string; reason: string }>;
+  /** One before/after per provenance class, so a dry run shows the text it would write, not only counts. */
+  samples: Array<{ id: string; provenance: "bundled" | "foundation" | "none"; before: string; after: string }>;
   /** Carries the old false text credit («النص والتلاوة: Quran data provided by Quran Foundation»). */
   carriesFoundationTextCredit: number;
   /** Carries no text credit at all and no false one either: a state nobody has described. */
@@ -211,6 +213,7 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
     foundationCount: 0,
     textOnly: [],
     refused: [],
+    samples: [],
     carriesFoundationTextCredit: 0,
     carriesNeitherCredit: 0,
     unreadable: [],
@@ -300,6 +303,10 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
         summary.foundationCount += 1;
       }
       const next = outcome.caption;
+      const provenance = reciter === BUNDLED_QURAN_RECITER.code ? "bundled" : reciter ? "foundation" : "none";
+      if (next !== description && !summary.samples.some((sample) => sample.provenance === provenance)) {
+        summary.samples.push({ id: row.id, provenance, before: description, after: next });
+      }
       if (next === description) {
         summary.wouldUpdate -= 1;
         summary.alreadyCompliant += 1;
