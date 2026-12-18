@@ -214,6 +214,16 @@ export default async function VideoLibraryPage() {
           <h2 className="text-lg font-bold text-brand-cream/85">حلقات البرامج</h2>
           <span className="text-[11px] text-brand-cream/40">
             {library.ungrouped > 0 ? `${library.ungrouped} طلبًا ليس حلقة برنامج، في الطابور العام` : "كل الطلبات مرتبطة ببرامج"}
+            {library.unattributed < 0 ? (
+              <span className="ms-2 text-amber-300/80">· تعذر عدّ الطلبات بلا نوع</span>
+            ) : library.unattributed > 0 ? (
+              <span className="ms-2 text-amber-300/80">
+                · {library.unattributed >= 1000 ? "أكثر من ١٠٠٠" : library.unattributed} طلبًا بلا نوع عمل
+                («غير معروف»)، فلا تُنسب إلى أي برنامج
+              </span>
+            ) : (
+              <span className="ms-2 text-emerald-300/70">· كل طلب يحمل نوع عمل</span>
+            )}
           </span>
         </div>
         {library.programmes.state === "ok" ? (

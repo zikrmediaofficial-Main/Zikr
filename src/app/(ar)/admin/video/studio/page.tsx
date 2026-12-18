@@ -9,6 +9,7 @@ import StudioPanelTabs, {
 import AssetsPanel from "@/features/admin/video-studio/panels/assets-panel";
 import ScriptsPanel from "@/features/admin/video-studio/panels/scripts-panel";
 import SourcesPanel from "@/features/admin/video-studio/panels/sources-panel";
+import FactoryPanel from "@/features/admin/video-studio/panels/factory-panel";
 import VisualsPanel from "@/features/admin/video-studio/panels/visuals-panel";
 import VoicesPanel from "@/features/admin/video-studio/panels/voices-panel";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
@@ -99,6 +100,7 @@ export default async function AdminVideoStudioPage({
     kids: writable(<KidsGenerator />),
     promos: writable(<PromoGenerator />),
     libraries,
+    factory: writable(<FactoryPanel />),
     sources: writable(<SourcesPanel />),
     scripts: writable(<ScriptsPanel />),
     voices: writable(<VoicesPanel />),

@@ -60,6 +60,8 @@ export const STUDIO_GROUPS: readonly StudioGroupDef[] = [
     label: "الضبط",
     hint: "ما يتكرر في كل فيلم: المصادر، الصوت، الصورة، الحقوق.",
     tabs: [
+      // First in the group, because it is the one that decides whether anything is produced at all.
+      { id: "factory", label: "المصنع", kind: "settings" },
       { id: "sources", label: "المصادر", kind: "settings" },
       { id: "scripts", label: "النصوص", kind: "settings" },
       { id: "voices", label: "الأصوات", kind: "settings" },
