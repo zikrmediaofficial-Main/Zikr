@@ -102,6 +102,16 @@ if (failed.length === 0) {
 }
 
 console.log(`\n${failed.length} of ${results.length} audits failed. Each one is a real finding; they are listed together so they can be fixed in one pass rather than one push per finding:`);
-for (const result of failed) console.log(`  - ${result.name}: ${result.fixes}`);
+for (const result of failed) {
+  console.log(`  - ${result.name}: ${result.fixes}`);
+  // The audit's own findings, which name the file and the line. A summary that says "the new route"
+  // without saying which one sends the reader to grep, which is what the deploy gate's log did on
+  // 2026-12-18 while three lanes hunted for a route the audit already knew the name of.
+  const findings = result.output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("- ") || line.startsWith("❌") || line.startsWith("error "));
+  for (const finding of findings.slice(0, 12)) console.log(`      ${finding}`);
+}
 process.exit(1);
 }
