@@ -127,12 +127,12 @@ jobs:
             enc=$(printf '%s' "$sql" | jq -sRr @uri)
             code=$(curl -sS -o /tmp/q.json -w '%{http_code}' \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-              "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all?sql=$enc&iso_timestamp_start=$start&iso_timestamp_end=$end")
+              "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs?sql=$enc&iso_timestamp_start=$start&iso_timestamp_end=$end")
             echo "=== $name -> $code"
             if [ "$code" != "200" ]; then head -c 500 /tmp/q.json; echo; return 0; fi
             jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25 || head -c 800 /tmp/q.json
           }
-          run "postgrest user-agent" "select h.value as ua, count(*) as n from postgrest_logs cross join unnest(metadata) as m cross join unnest(m.request) as r cross join unnest(r.request.headers) as h where lower(h.key) = 'user-agent' group by 1 order by n desc limit 20"
-          run "postgrest path" "select r.request.path as path, count(*) as n from postgrest_logs cross join unnest(metadata) as m cross join unnest(m.request) as r group by 1 order by n desc limit 20"
-          run "postgrest headers raw" "select r.request.headers as hdrs, count(*) as n from postgrest_logs cross join unnest(metadata) as m cross join unnest(m.request) as r group by 1 order by n desc limit 5"
-          run "edge user-agent" "select h.value as ua, count(*) as n from edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as r cross join unnest(r.request.headers) as h where lower(h.key) = 'user-agent' group by 1 order by n desc limit 20"
+          # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
+          # endpoint serves one unified table and every source is a source_name filter.
+          run "sources" "select source_name, count(*) as n from logs group by source_name order by n desc limit 20"
+          run "sample postgrest" "select * from logs where source_name = 'postgrest_logs' order by timestamp desc limit 2"
