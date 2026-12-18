@@ -12,7 +12,7 @@ export interface VideoGenerationRequest {
   thumbnail_url?: string | null;
   /** Original database pointer; unlike thumbnail_url this is never synthesized for display. */
   stored_thumbnail_url?: string | null;
-  status: 'pending' | 'processing' | 'completed' | 'failed' | 'retry_wait' | 'cancelled';
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'retry_wait' | 'cancelled' | 'needs_source';
   generation_attempts?: number | null;
   provider_job_id?: string | null;
   stale_processing?: boolean;

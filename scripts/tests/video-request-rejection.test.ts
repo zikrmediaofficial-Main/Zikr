@@ -60,3 +60,25 @@ assert.match(panel, /needs_source: \{ label: "بحاجة إلى مصدر"/, "the
 assert.match(panel, /statuses: \["failed", "cancelled", "needs_source"\]/, "and the needs-review filter includes it");
 
 console.log("Video request rejection contracts passed.");
+
+// The fourth place the state has to exist, and the one nobody counted: the shared type.
+// A migration can widen the column and the panel can have words for it, but if
+// VideoGenerationRequest['status'] cannot express it, no TypeScript code can read the row.
+const sharedType = readFileSync("src/lib/types/video.ts", "utf8");
+assert.match(
+  sharedType,
+  /status: 'pending' \| 'processing' \| 'completed' \| 'failed' \| 'retry_wait' \| 'cancelled' \| 'needs_source';/,
+  "the shared status union must include needs_source, or the column can be written but not read",
+);
+
+// Two other admin surfaces render video statuses with their own label maps. A state
+// with no label there shows as a raw key, which is worse than a wrong word.
+const queuesPage = readFileSync("src/app/(ar)/admin/queues/page.tsx", "utf8");
+assert.match(queuesPage, /needs_source: "بحاجة إلى مصدر"/, "the queues page has words for it");
+const requestsClient = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
+assert.match(requestsClient, /needs_source: "بحاجة إلى مصدر"/, "the requests page has words for it");
+assert.match(requestsClient, /type Status = [^;]*"needs_source"/, "and its own status type can express it");
+assert.match(requestsClient, /needs_source: "border-amber-800 bg-amber-700 text-white"/, "with a badge that reads on the light card this page renders");
+assert.match(requestsClient, /r\.status === "needs_source"/, "and it counts as needing review there too");
+
+console.log("Needs-source state contracts passed.");
