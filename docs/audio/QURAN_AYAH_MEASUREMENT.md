@@ -43,6 +43,18 @@ place is not left outside every film.
 - **Ash-Sharh 94 has no timings.** Its ayahs 5 and 6 are the same verse twice, and the transcript has one instance
   plus a fragment, so ayah 5 cannot be placed and the join between 5 and 6 cannot be verified. It films as one whole
   chapter until someone measures that join by ear.
+- **Al-Kafirun 109 has no timings.** The same failure: its refrain runs four times, the transcript has two instances
+  and an eleven-second token where the third should be, so ayahs 4 and 5 cannot be placed.
+
+The pattern is repetition, not length. A chapter whose verses repeat collapses in the transcript, because the
+reciter's repeats are the easiest thing for an aligner to merge into one. Mujawwad-style recordings repeat by
+nature and fail for the same reason. Length is not the limit - twenty ayahs is.
+
+## Throughput, measured 18 December 2026
+
+Every bundled chapter that has a recording and a dump, run through the aligner and the gate with no human in the
+loop: **18 of 20 pass**. The two that refuse are 94 and 109, both above. Al-Balad 90, the long test, passes as
+well. Whisper small runs on one CPU at roughly ten times real time, so a chapter costs a few seconds.
 
 ## What the checks cannot do
 
