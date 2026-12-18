@@ -2529,18 +2529,29 @@ export async function seedAutomatedVideoRequests(
       if (!surahContent || requestedSurahId === null) {
         // A slot with nothing to film is the owner's business, not a log line. The control centre reads
         // video_branch_skips through publish_slot_id and prints the reason on the slot card, so the skip is
-        // recorded against the slot this run is preparing. The cause is a shortage of recitation, not a
-        // scheduling fault: twelve surahs are bundled and each one is filmed once, so the Quran slot ends
-        // after twelve films and then asks for two a day forever.
+        // recorded against the slot this run is preparing.
+        //
+        // The two ways to get here are different problems and used to print the same sentence. A null
+        // surahId means every bundled chapter is spoken for. A chapter that resolves but has no bundled
+        // recording is a missing file, not a shortage: the Friday slot asks for Al-Jumu'ah by name
+        // (chapter 62), 62 is not in BUNDLED_QURAN_AUDIO, and on 2026-12-18 that printed "no bundled surah
+        // is unfilmed" - which was false, because 13 of the 20 bundled chapters had no film at all. The
+        // reason a skip names is the whole point of recording it, so it names the one that happened.
+        const missingRecording = requestedSurahId !== null && !surahContent;
         await recordBranchSkip({
           branch: "quran",
           automationKey: key,
-          reasonAr:
-            "لا توجد سورة متاحة لهذه الفتحة: كل السور المحفوظة في المستودع صُوّرت مرة واحدة، والتلاوة المرخّصة تغطي 12 سورة فقط. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.",
+          reasonAr: missingRecording
+            ? `لا توجد تلاوة محفوظة لسورة رقم ${requestedSurahId} في المستودع، فلا يمكن تصويرها. تحتاج الفتحة تلاوة لهذه السورة أو سورة أخرى بدلًا منها.`
+            : "لا توجد سورة متاحة لهذه الفتحة: كل السور المحفوظة في المستودع صُوّرت مرة واحدة، والتلاوة المرخّصة تغطي 12 سورة فقط. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.",
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
-        console.log(`[video-worker] no bundled surah is unfilmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`);
+        console.log(
+          missingRecording
+            ? `[video-worker] surah ${requestedSurahId} has no bundled recording, so ${key} cannot be filmed; the slot is skipped and the reason is recorded for the control centre.`
+            : `[video-worker] no bundled surah is unfilmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`,
+        );
         continue;
       }
       const surahId = requestedSurahId;
