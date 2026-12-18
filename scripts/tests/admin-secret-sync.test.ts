@@ -184,13 +184,25 @@ assert.equal(
   "after the sync, the stored value must still be the stored value, not the host's",
 );
 
-// ── 4. Idempotent: a second run stores nothing and adds no rows ──────────────
+// ── 4. Idempotent: a second run stores nothing and adds no secret rows ───────
+// The run itself IS logged, and that is the contract since 2026-12-18: a quiet run used to leave no
+// trace, so "the sync ran and stored nothing" could not be told apart from "the sync never ran", and
+// the panel's last-run line sat four days old across two sign-ins. A no-op is now the evidence.
 const rowsAfterFirst = db.secrets.size;
 const runsAfterFirst = db.runs.length;
 const second = await syncSecretsFromEnvironment(null, "login");
 assert.deepEqual(second.stored, [], "a second run must store nothing");
 assert.equal(db.secrets.size, rowsAfterFirst, "a second run must not add or duplicate rows");
-assert.equal(db.runs.length, runsAfterFirst, "a run that changed nothing must not be logged");
+assert.equal(db.runs.length, runsAfterFirst + 1, "a run that changed nothing must still be logged");
+assert.deepEqual(
+  db.runs[db.runs.length - 1]?.stored_keys ?? [],
+  [],
+  "the no-op run must record that it stored nothing",
+);
+assert.ok(
+  Number(db.runs[db.runs.length - 1]?.skipped_count ?? 0) > 0,
+  "the no-op run must record how many keys were already present",
+);
 assert.ok(rowsAfterFirst > rowsBefore, "the first run must have stored something");
 
 // ── 5. Nothing anywhere in the log carries a value ──────────────────────────
