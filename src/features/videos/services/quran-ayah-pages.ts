@@ -83,17 +83,18 @@ export function quranFilmAyahTexts(ayahs: readonly QuranFilmAyah[]): string[] {
  * can no longer be mistaken for the start of a new verse. That is what lets a chapter whose verses run
  * past two pages be filmable at all.
  *
- * The lists are measured, not chosen. At 26 characters a line and 3 lines a page, these are exactly the
- * ayahs of these two chapters longer than 156 characters: Al-Jumu'ah 5 is 221 and takes four pages,
- * Al-Munafiqun 4 is 240. Every other ayah of every bundled chapter still has to stay whole, and the test
- * watches this guard fail when an ayah is dropped from a list.
+ * The lists are measured, not chosen. At the quran wrap of 34 characters a line and 3 lines a page a
+ * page holds 102 characters, so an ayah longer than 204 cannot stay on one page. These are exactly the
+ * bundled ayahs that pass it: Al-Jumu'ah 5 is 221 characters, Al-Munafiqun 1 and 4 are 209 and 240.
+ * Every other ayah of every bundled chapter stays whole, and the page test compares this map with what
+ * the planner actually splits, in both directions - so an entry that no longer splits fails the test as
+ * surely as a split that is not listed. When the wrap moved from 26 to 34 on 2026-12-18 this map went
+ * from thirteen ayahs to three, and Al-Bayyina's two entries went with it: its longest ayah is 185
+ * characters, and 204 fit two pages.
  */
 export const AYAHS_DRAWN_ACROSS_PAGES: Readonly<Record<number, readonly number[]>> = {
-  62: [2, 5, 8, 9, 11],
-  63: [1, 4, 7, 8, 9, 10],
-  // Al-Bayyina, added with the chapter itself on 2026-12-18: its longest ayah is 185 characters and two
-  // of the eight pass 156. Al-Balad 90, fetched in the same batch, has none: its longest is 93.
-  98: [5, 8],
+  62: [5],
+  63: [1, 4],
 };
 
 /** Whether this ayah may be drawn across pages: only the chapters above, and only for those ayahs. */

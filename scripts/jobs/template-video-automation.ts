@@ -1586,7 +1586,13 @@ export function makeAss(
   // The look the films that got watched actually have: a small caption at the bottom instead of a big
   // block in the middle of a card. Switched off, this is the size the template has always drawn.
   const look = fullFrameLook();
-  const verseSize = look.enabled ? fullFrameCaptionSize(height, look) : composition.bodyFontSize;
+  // A category may name its own caption size; the quran verse does, because the look's 1.8% of the
+  // height is about half what a phone wants for a verse that is the whole point of the film.
+  const verseSize = look.enabled
+    ? composition.captionHeightFraction != null
+      ? Math.max(18, Math.round(height * composition.captionHeightFraction))
+      : fullFrameCaptionSize(height, look)
+    : composition.bodyFontSize;
   const verseAlignment = look.enabled ? 2 : 5;
   const verseMarginV = look.enabled ? fullFrameCaptionMargin(height, look) : 190;
   const sourceSize = composition.sourceCardStyle === "compact"
