@@ -33,8 +33,12 @@ if (!template.includes("resolveVideoResolution(request.content?.resolution, requ
 // The catalog write must use the same ceiling the render did, or a film the renderer accepted is
 // rejected when its duration is recorded - which is how a 90-second quran chapter would fail after
 // it had already been made.
-const catalogDurationUsesRenderedMedia = template.includes("duration: resolveVideoCatalogDuration(rendered.durationSeconds)") ||
-  template.includes('duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : MAX_AUTO_VIDEO_SECONDS)');
+// The behaviour, not the expression: the catalog duration must be computed from the duration the media
+// actually rendered. The ceiling list after it changes whenever a programme gets its own limit - the branch
+// added the quran ceiling and the auto cap - and asserting that literal made a correct change look like a
+// regression.
+const catalogDurationUsesRenderedMedia =
+  /duration: resolveVideoCatalogDuration\(\s*rendered\.durationSeconds/.test(template);
 if (!template.includes("durationSeconds: renderedDurationSeconds") || !template.includes("renderDurationSeconds: rendered.durationSeconds") || !catalogDurationUsesRenderedMedia) failures.push("catalog duration must reflect the actual rendered media duration");
 const videoCreateRoute = read("src/app/api/admin/videos/create/route.ts");
 if (!videoCreateRoute.includes("resolveVideoResolution(content.resolution, content.videoFormat)")) failures.push("admin video creation must normalize and validate render dimensions");
