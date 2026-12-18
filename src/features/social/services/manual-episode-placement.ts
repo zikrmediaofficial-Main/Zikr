@@ -194,6 +194,58 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
   };
 }
 
+/**
+ * The generation-request row a handmade film needs in order to be queued at all.
+ *
+ * `guard_social_queue_video_generation_request_reference` fires on any content_type that is
+ * `video`, `video_generation` or ends in `_video` - which `clay_video` does - and it raises
+ * VIDEO_REFERENCE_REQUEST_ID_REQUIRED when content_id is null. So a row without a request id is
+ * rejected by the database, and that guard is right: a queue row should point at something real
+ * rather than at nothing. The fix is to make it real, not to rename the content type out from under
+ * the rule.
+ *
+ * The shape follows scripts/upload-promo-library.mjs, which writes the same row for films that no
+ * pipeline produced: what the placement actually knows, and nothing it does not. No template
+ * version, no render timing, no source hash - each of those would be read downstream as a
+ * measurement.
+ */
+async function createGenerationRequest(
+  adminRequest: AdminRequestFn,
+  placement: ManualEpisodePlacement,
+  fileSha256: string,
+): Promise<string> {
+  const created = await adminRequest<Array<{ id: string }>>("/rest/v1/video_generation_requests?select=id", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({
+      title: placement.title,
+      description: placement.description,
+      category: "other",
+      status: "completed",
+      video_url: placement.videoUrl,
+      provider: "clay-series-manual",
+      content: {
+        placement: "manual",
+        fileSha256,
+        durationSeconds: Math.round(Number(placement.durationSeconds) || 0),
+        approvedBy: placement.approver,
+        approvedAt: placement.approvedAt,
+        record:
+          "Records a handmade film placed through the manual-episode route. Not produced by the video " +
+          "pipeline: no template version, render timing or source hash is claimed.",
+      },
+    }),
+  });
+  const id = Array.isArray(created) ? created[0]?.id : null;
+  if (!id) {
+    throw new ManualEpisodePlacementError(
+      "generation_request_unconfirmed",
+      "The film's generation request row was not confirmed, so the queue row cannot point at it.",
+    );
+  }
+  return id;
+}
+
 export type AdminRequestFn = <T>(path: string, init?: RequestInit) => Promise<T | null>;
 
 export type ManualEpisodePlacementResult = {
@@ -230,6 +282,16 @@ export async function placeManualEpisodeForPublish(
   }
   if (existing.length > 0 && existing[0]?.id) {
     return { status: "already_queued", queueRowId: existing[0].id, scheduledAt: row.scheduled_at, targets: row.target_platforms };
+  }
+
+  // The queue row must point at a real generation request: the database guard rejects a null
+  // content_id for any content_type ending in _video, and clay_video does. A handmade film has no
+  // request row until one is made for it, so it is made here, from what the placement knows.
+  if (!row.content_id) {
+    const requestId = await createGenerationRequest(adminRequest, placement, String(placement.fileSha256).trim().toLowerCase());
+    row.content_id = requestId;
+    row.automation_key = "manual-episode:" + requestId + ":" + row.target_platforms.slice().sort().join("+");
+    row.metadata.automationKey = row.automation_key;
   }
 
   const inserted = await adminRequest<ExistingRow[]>("/rest/v1/social_publish_queue", {

@@ -92,6 +92,32 @@ const placement = (over: Record<string, unknown> = {}) => ({
   assert.equal(body.metadata[MANUAL_EPISODE_APPROVAL_KEY].fileSha256, FILM_SHA);
 }
 
+// 3b. A film with no generation request gets one, because the database refuses a queue row whose
+// content_id is null for any content_type ending in _video - and clay_video does. The row that is
+// written points at the request that was made for it, not at nothing.
+{
+  const writes: Array<{ path: string; init?: RequestInit }> = [];
+  const adminRequest = async (path: string, init?: RequestInit) => {
+    writes.push({ path, init });
+    if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [];
+    if (path.startsWith("/rest/v1/video_generation_requests?select=id")) return [{ id: "req-made" }];
+    if (path === "/rest/v1/social_publish_queue") return [{ id: "row-4", status: "queued" }];
+    return null;
+  };
+  const result = await placeManualEpisodeForPublish(placement({ requestId: null }), adminRequest);
+  assert.equal(result.status, "queued");
+  const requestPost = writes.find(w => w.path.startsWith("/rest/v1/video_generation_requests") && w.init?.method === "POST");
+  assert.ok(requestPost, "a film with no request row gets one before it is queued");
+  const requestBody = JSON.parse(String(requestPost.init?.body));
+  assert.equal(requestBody.video_url, FILM_URL, "the request row names the media the queue row names");
+  assert.equal(requestBody.provider, "clay-series-manual");
+  const queuePost = writes.find(w => w.path === "/rest/v1/social_publish_queue" && w.init?.method === "POST");
+  const queueBody = JSON.parse(String(queuePost.init?.body));
+  assert.equal(queueBody.content_id, "req-made", "the queue row points at the request that was made for it");
+  assert.notEqual(queueBody.content_id, null, "a null content_id would be rejected by the database guard");
+  assert.equal(queueBody.automation_key, "manual-episode:req-made:facebook+youtube");
+}
+
 // 4. A row without a request id is looked up by media URL, so a re-placement still finds it.
 {
   const writes: Array<{ path: string }> = [];
