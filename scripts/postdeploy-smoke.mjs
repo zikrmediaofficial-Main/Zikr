@@ -420,6 +420,41 @@ try {
       fail(`the smoke's own session did not hold: the browser landed on ${value.path} instead of ${route}`);
     }
     if (value && cookie && route === "/") {
+      // Click only once React has attached a handler to the button.
+      //
+      // This smoke clicked as soon as the button existed in the HTML, which is before hydration on a
+      // cold load: the element is in the server-rendered markup, the onClick is not attached yet, and
+      // a click on it does nothing. Measured on production 2026-12-18: a click immediately after
+      // reload opens no dialog, the same click a few seconds later opens it. The drawer was fine; the
+      // press was early, and the run failed after the site had already gone live.
+      //
+      // Waiting for the handler is not loosening the check - the assertion after it is unchanged, and
+      // a button whose handler never appears now fails with its own sentence instead of looking like
+      // a drawer that does not open.
+      const hydrated = await (async () => {
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          const probe = await cdp.send("Runtime.evaluate", {
+            returnByValue: true,
+            expression: `(function(){
+              var button = Array.from(document.querySelectorAll('button')).find(function(b){
+                return b.getAttribute('aria-haspopup') === 'dialog';
+              });
+              if (!button) return { present: false, attached: false };
+              var attached = Object.keys(button).some(function(key){ return key.indexOf('__reactProps$') === 0; });
+              return { present: true, attached: attached };
+            })()`,
+          });
+          const state = probe.result.value;
+          if (state && state.attached) return { ok: true };
+          await sleep(150);
+        }
+        return { ok: false };
+      })();
+      if (!hydrated.ok) {
+        fail(
+          "the mobile drawer trigger never got a click handler: the button is in the markup but React did not attach to it within six seconds, so no press could open the drawer",
+        );
+      }
       const opened = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(function(){
