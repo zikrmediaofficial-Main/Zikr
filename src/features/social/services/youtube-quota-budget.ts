@@ -1,0 +1,213 @@
+import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+
+/**
+ * How many YouTube uploads this factory will make in one quota day.
+ *
+ * THIS IS OUR CAP, NOT THE PROVIDER'S. The provider's limit was measured rather than recalled, and the
+ * first version of this file had it wrong: `videos.insert` does not spend 1,600 units of the 10,000-unit
+ * general quota, it draws on a dedicated Video Uploads bucket of 1 unit per call with a default of 100
+ * uploads per day and 100 per minute per project (YouTube Data API v3, videos.insert, "Quota impact",
+ * read on 2026-12-18). Seven to nine films a day is nowhere near that, so nothing was ever going to fail
+ * on quota, and the arithmetic that said "11,200 against 10,000" was arithmetic about a different
+ * quantity.
+ *
+ * Five stays as an operational cap for reasons that are ours: a channel that publishes five films a day
+ * is already at the edge of what an audience can follow, the general quota is shared with the analytics
+ * reads and the description repairs, and a smaller daily number keeps a catch-up backlog from draining
+ * in one burst. It must never be described as a provider limit.
+ */
+export const YOUTUBE_UPLOADS_PER_QUOTA_DAY = 5;
+
+/** The provider's default daily ceiling for the Video Uploads bucket, for the report that compares them. */
+export const YOUTUBE_PROVIDER_UPLOADS_PER_DAY = 100;
+
+/** YouTube's quota day turns over at midnight Pacific, whatever the operator's timezone is. */
+const QUOTA_DAY_TIME_ZONE = "America/Los_Angeles";
+
+/** The zone's offset from UTC at a given instant, in minutes. */
+function zoneOffsetMinutes(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(at);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  const asIfUtc = Date.UTC(value("year"), value("month") - 1, value("day"), value("hour") % 24, value("minute"), value("second"));
+  return Math.round((asIfUtc - at.getTime()) / 60_000);
+}
+
+/** The instant the current YouTube quota day started, as a Date. */
+export function youtubeQuotaDayStart(now: Date): Date {
+  const offsetNow = zoneOffsetMinutes(now, QUOTA_DAY_TIME_ZONE);
+  const localNow = new Date(now.getTime() + offsetNow * 60_000);
+  const midnightAsIfUtc = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate());
+  // Read the offset again at midnight: a day can contain a DST change, and the start of the day is
+  // decided by the offset in force then, not by the offset now.
+  const offsetAtMidnight = zoneOffsetMinutes(new Date(midnightAsIfUtc - offsetNow * 60_000), QUOTA_DAY_TIME_ZONE);
+  return new Date(midnightAsIfUtc - offsetAtMidnight * 60_000);
+}
+
+/** How many uploads this quota day may still spend. Never negative. */
+export function youtubeUploadsRemaining(input: {
+  used: number;
+  cap?: number;
+}): number {
+  const cap = Number.isFinite(input.cap) ? Math.max(0, Math.floor(input.cap as number)) : YOUTUBE_UPLOADS_PER_QUOTA_DAY;
+  const used = Number.isFinite(input.used) ? Math.max(0, Math.floor(input.used)) : 0;
+  return Math.max(0, cap - used);
+}
+
+/**
+ * Uploads this quota day has already spent, counted by the RECEIPT time of each upload.
+ *
+ * The receipt is the fact; the queue row's published_at is when we recorded success, and the row's
+ * scheduled_at is when we intended to publish. On 2026-12-18 the difference mattered: two uploads at
+ * 05:19Z and 06:16Z were counted against a quota day that starts at 08:00Z, which made a spend of zero
+ * look like 3,200 units. So the count reads the receipt the publisher wrote when YouTube answered, and
+ * falls back to published_at only for rows that predate the receipt being recorded.
+ */
+export async function youtubeUploadsUsedSince(dayStart: Date): Promise<number> {
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; published_at: string | null; metadata: unknown }>>(
+    "/rest/v1/social_publish_queue?select=id,published_at,metadata" +
+      "&metadata->platformResults->youtube->>ok=eq.true" +
+      "&published_at=gte." + encodeURIComponent(new Date(dayStart.getTime() - 24 * 60 * 60 * 1000).toISOString()) +
+      "&limit=200",
+  );
+  let used = 0;
+  for (const row of rows ?? []) {
+    const receipt = youtubeReceiptTime(row);
+    if (receipt && receipt.getTime() >= dayStart.getTime()) used += 1;
+  }
+  return used;
+}
+
+/** When YouTube accepted the upload, from the receipt the publisher wrote, falling back to published_at. */
+export function youtubeReceiptTime(row: { published_at?: string | null; metadata?: unknown }): Date | null {
+  const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+  const results = metadata.platformResults && typeof metadata.platformResults === "object" && !Array.isArray(metadata.platformResults)
+    ? metadata.platformResults as Record<string, unknown>
+    : {};
+  const youtube = results.youtube && typeof results.youtube === "object" && !Array.isArray(results.youtube)
+    ? results.youtube as Record<string, unknown>
+    : {};
+  for (const value of [youtube.uploadedAt, youtube.receiptAt, row.published_at]) {
+    if (typeof value === "string" && value.trim()) {
+      const parsed = new Date(value);
+      if (Number.isFinite(parsed.getTime())) return parsed;
+    }
+  }
+  return null;
+}
+
+/**
+ * What a split leaves behind: the original row without youtube, and the youtube-only row for later.
+ *
+ * Split out from the writes so the thing that can go wrong is testable without a database. A split that
+ * leaves youtube on the original posts the film twice the next day, and nothing in the new row would
+ * show it - so the assertion that matters is about the ORIGINAL row's target list, not the new one's.
+ */
+export function planYoutubeLegSplit(row: {
+  id: string;
+  target_platforms: string[] | null;
+}): {
+  /** The platforms the original row keeps, with youtube removed. */
+  remainingTargets: string[];
+  /** True when the row was YouTube-only, so there is no sibling to create. */
+  youtubeOnly: boolean;
+} {
+  const remainingTargets = (row.target_platforms ?? []).filter((platform) => platform !== "youtube");
+  return { remainingTargets, youtubeOnly: remainingTargets.length === 0 };
+}
+
+/**
+ * Take YouTube off a row and give it its own row on the next quota day.
+ *
+ * The row's other platforms are not the cap's business. A film that also goes to Facebook publishes
+ * there now, and only the YouTube leg waits - so the cap costs a platform a day, not a film. The
+ * YouTube leg becomes its own row targeting youtube alone, which is what makes a double post
+ * impossible: the original no longer lists youtube, and the new row lists nothing else.
+ */
+export async function deferYoutubeLegToNextQuotaDay(input: {
+  nextDayStart: Date;
+  reason: string;
+  now?: Date;
+}): Promise<number> {
+  const now = input.now ?? new Date();
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    content_id: string | null;
+    content_type: string;
+    title: string | null;
+    body: string | null;
+    image_url: string | null;
+    video_url: string | null;
+    target_platforms: string[] | null;
+    metadata: unknown;
+    scheduled_at: string | null;
+  }>>(
+    "/rest/v1/social_publish_queue?select=id,content_id,content_type,title,body,image_url,video_url,target_platforms,metadata,scheduled_at" +
+      "&status=in.(queued,partial)" +
+      "&target_platforms=cs.{youtube}" +
+      "&scheduled_at=lt." + encodeURIComponent(input.nextDayStart.toISOString()) +
+      "&limit=100",
+  );
+  let moved = 0;
+  for (const row of rows ?? []) {
+    const { remainingTargets: targets, youtubeOnly } = planYoutubeLegSplit(row);
+    const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? row.metadata as Record<string, unknown>
+      : {};
+    if (!youtubeOnly) {
+      // The rest of the film still goes out today; only the YouTube leg is deferred.
+      await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ target_platforms: targets }),
+      });
+    } else {
+      // A YouTube-only row is simply moved: nothing else on it can publish.
+      await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          scheduled_at: input.nextDayStart.toISOString(),
+          metadata: { ...metadata, deferredBy: "youtube-quota-cap", deferredReason: input.reason, deferredAt: now.toISOString() },
+        }),
+      });
+      moved += 1;
+      continue;
+    }
+    await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        content_id: row.content_id,
+        content_type: row.content_type,
+        title: row.title,
+        body: row.body,
+        image_url: row.image_url,
+        video_url: row.video_url,
+        target_platforms: ["youtube"],
+        scheduled_at: input.nextDayStart.toISOString(),
+        status: "queued",
+        metadata: {
+          ...metadata,
+          platformResults: { ...(metadata.platformResults && typeof metadata.platformResults === "object" ? metadata.platformResults as Record<string, unknown> : {}), youtube: undefined },
+          deferredBy: "youtube-quota-cap",
+          deferredReason: input.reason,
+          deferredAt: now.toISOString(),
+          youtubeLegOf: row.id,
+        },
+      }),
+    });
+    moved += 1;
+  }
+  return moved;
+}
