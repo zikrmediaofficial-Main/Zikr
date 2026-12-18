@@ -16,9 +16,10 @@ name: ZIKR Site Health
 
 on:
   schedule:
-    # Every fifteen minutes, off the quarter hour so it does not pile onto the publisher's
-    # ticks at :07 :22 :37 :52 or the stall guard at :23.
-    - cron: "3,18,33,48 * * * *"
+    # A FALLBACK. The quarter-hour check is dispatched by the Worker's cron trigger, because GitHub
+    # dropped 67 of 96 scheduled fires in a measured day. This hourly run covers a Worker cron that
+    # is wrong or a missing dispatch token, so a dead site is still noticed within the hour.
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:

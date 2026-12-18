@@ -123,7 +123,9 @@ const placement = (over: Record<string, unknown> = {}) => ({
   const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
     if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [];
-    if (path.startsWith("/rest/v1/video_generation_requests?select=id")) return [{ id: "req-made" }];
+    // The request row is written through createVideoGenerationRequest, so the path is the table
+    // itself, not a hand-built query string with its own select list.
+    if (path === "/rest/v1/video_generation_requests") return [{ id: "req-made" }];
     if (path === "/rest/v1/social_publish_queue") return [{ id: "row-4", status: "queued" }];
     return null;
   };

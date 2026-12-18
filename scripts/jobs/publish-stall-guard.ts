@@ -129,7 +129,7 @@ export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
 export type PublishSlot = { hour: number; minute: number; daysOfWeek?: readonly number[] };
 
 /** A queue row, reduced to what slot coverage needs. Status is deliberately not part of it. */
-export type SlotRow = { id?: string; scheduled_at?: string | null; status?: string | null };
+export type SlotRow = { id?: string; scheduled_at?: string | null; published_at?: string | null; status?: string | null };
 
 /**
  * SLOTS THAT PASSED WITH NOTHING SCHEDULED FOR THEM ARE A DIFFERENT FAILURE FROM A STALL, and the
@@ -142,6 +142,25 @@ export type SlotRow = { id?: string; scheduled_at?: string | null; status?: stri
  * status, because a published row has left the queue and would otherwise read as an empty slot.
  */
 export const SLOT_TITLE_PREFIX = "STALL: a publish slot passed with no row";
+
+/**
+ * A guard that could not read the queue is not a guard that found nothing.
+ *
+ * This title exists because on 2026-12-18 the queue read aborted, the script died with "Failed to
+ * run: This operation was aborted", and for that run the alarm was dark with no issue, no annotation
+ * and no sentence saying so. Three verdicts now, three titles: publishing stopped, a slot passed
+ * empty, and the guard could not read.
+ */
+export const UNREADABLE_TITLE_PREFIX = "STALL: the guard could not read the queue";
+
+/** The sentence a run prints when its own read failed. Kept pure so it can be asserted. */
+export function describeUnreadableQueue(detail: string): string {
+  return (
+    "The stall guard could not read the publish queue (" + detail + "). It has no verdict: this is " +
+    "not a stall and not a healthy queue, and no STALL issue is closed on it. Check the database and " +
+    "the next run will report normally."
+  );
+}
 
 type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
 
@@ -227,13 +246,38 @@ export function uncoveredSlots(input: {
   toMs: number;
   timeZone: string;
   toleranceMinutes?: number;
+  coverMinutes?: number;
 }): Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> {
   const toleranceMs = (input.toleranceMinutes ?? 5) * 60_000;
+  // How late a publish may be and still be a slot's outcome. It is a DEADLINE, not a radius: each
+  // publish covers the latest slot at or before it, and no other. A radius would let one publish
+  // cover two slots - the 06:30 and 08:00 Cairo slots are exactly 90 minutes apart, so a publish at
+  // 08:00 would cover both at the boundary and an empty 06:30 slot would read as filled by its
+  // neighbour's success. A false "covered" hides the one thing this alarm exists to say.
+  const coverMs = (input.coverMinutes ?? 90) * 60_000;
   const occurrences = slotOccurrences(input.slots, input.fromMs, input.toMs, input.timeZone);
+  // Which slot each publish is the outcome of, decided once and per publish rather than per slot.
+  const coveredByPublish = new Set<number>();
+  for (const row of input.rows) {
+    if (!row.published_at) continue;
+    const published = Date.parse(row.published_at);
+    if (!Number.isFinite(published)) continue;
+    let index = -1;
+    for (let i = 0; i < occurrences.length; i += 1) {
+      if (occurrences[i].at <= published) index = i;
+      else break;
+    }
+    if (index === -1) continue;
+    if (published - occurrences[index].at <= coverMs) coveredByPublish.add(index);
+  }
   const uncovered: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> = [];
-  for (const occurrence of occurrences) {
-    let rowsAtSlot = 0;
+  for (let i = 0; i < occurrences.length; i += 1) {
+    const occurrence = occurrences[i];
+    // The publish that belongs to this slot, or nothing. The first version read only scheduled_at,
+    // and on 2026-12-18 it reported all seven slots of the day empty, including three that published.
+    let rowsAtSlot = coveredByPublish.has(i) ? 1 : 0;
     for (const row of input.rows) {
+      // Scheduled at the slot and not yet published: the row is still waiting for it.
       if (!row.scheduled_at) continue;
       const at = Date.parse(row.scheduled_at);
       if (Number.isFinite(at) && Math.abs(at - occurrence.at) <= toleranceMs) rowsAtSlot += 1;
@@ -241,6 +285,47 @@ export function uncoveredSlots(input: {
     if (rowsAtSlot === 0) uncovered.push({ at: new Date(occurrence.at).toISOString(), minutesOfDay: occurrence.minutesOfDay, rowsAtSlot });
   }
   return uncovered;
+}
+
+/**
+ * Whether the open slot issue already records this slot.
+ *
+ * The alarm is about the transition, not the condition: a slot that passed empty stays empty forever,
+ * so re-alarming on it every hour is a metronome. The open issue is the durable record, and this is how
+ * a run tells "this is news" from "this is the fact already on the board".
+ */
+export function slotAlreadyRecorded(issueBody: string | null | undefined, slotIso: string): boolean {
+  if (!issueBody || !slotIso) return false;
+  return issueBody.includes(slotIso);
+}
+
+/**
+ * The row that covered a slot, and how. Used in the closing comment, so the record says what filled the
+ * slot rather than only that it filled: a slot closed by a publish and a slot closed by a row being
+ * scheduled are different facts.
+ */
+export function coveringRowFor(
+  slotAt: number,
+  rows: readonly SlotRow[],
+  options: { toleranceMinutes?: number; coverMinutes?: number } = {},
+): { id: string; how: string; at: string } | null {
+  const toleranceMs = (options.toleranceMinutes ?? 5) * 60_000;
+  const coverMs = (options.coverMinutes ?? 90) * 60_000;
+  for (const row of rows) {
+    if (row.published_at) {
+      const published = Date.parse(row.published_at);
+      if (Number.isFinite(published) && published >= slotAt && published <= slotAt + coverMs) {
+        return { id: row.id ?? "(no id)", how: "published", at: new Date(published).toISOString() };
+      }
+    }
+    if (row.scheduled_at) {
+      const at = Date.parse(row.scheduled_at);
+      if (Number.isFinite(at) && Math.abs(at - slotAt) <= toleranceMs) {
+        return { id: row.id ?? "(no id)", how: "scheduled", at: new Date(at).toISOString() };
+      }
+    }
+  }
+  return null;
 }
 
 /** "16:00" for minute 960, so an issue title reads like a clock. */
@@ -442,6 +527,18 @@ async function githubFetch(path: string, init: RequestInit = {}) {
  * One issue, not one per hour: reuse the open STALL issue and comment on it.
  * The workflow's own GITHUB_TOKEN opens it, so no extra secret is needed.
  */
+/** The open issue for a prefix, with its body, so a run can tell what it already reported. */
+export async function findOpenIssue(titlePrefix: string): Promise<{ number: number; body: string } | null> {
+  const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
+  // No token or no repository is an unreadable issue, not an empty one. The caller must see the
+  // difference: an issue it cannot read is an unknown, and an unknown is not a pass.
+  if (!listing) throw new Error("no GitHub token or repository in the environment");
+  if (!listing.ok) throw new Error(`the issue list answered HTTP ${listing.status}`);
+  const open = (await listing.json()) as Array<{ number: number; title: string; body?: string | null }>;
+  const existing = open.find((issue) => issue.title.startsWith(titlePrefix));
+  return existing ? { number: existing.number, body: existing.body ?? "" } : null;
+}
+
 export async function openOrUpdateStallIssue(title: string, body: string, titlePrefix: string = STALL_TITLE_PREFIX) {
   const env = githubEnv();
   if (!env) return "issue: no GitHub token or repository in the environment";
@@ -505,12 +602,43 @@ async function main() {
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
   const now = Date.now();
 
-  const queued = await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
-  );
-  const recent = await supabaseServerAdminRequest<PublishedRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
-  );
+  // The two reads the whole verdict rests on. They used to be bare awaits, so a database that could
+  // not be reached ended the run with an uncaught abort: "Failed to run: This operation was aborted",
+  // exit 1, and nothing else. On 2026-12-18 that is exactly what the guard did while the database was
+  // answering 522 - the alarm was dark for a whole run, and the run said only that it had crashed.
+  // A guard that cannot read the queue has no verdict, and it must say that in its own name.
+  let queued: QueueRow[];
+  let recent: PublishedRow[];
+  try {
+    queued = await supabaseServerAdminRequest<QueueRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
+    );
+    recent = await supabaseServerAdminRequest<PublishedRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = describeUnreadableQueue(detail);
+    console.error("[publish-stall-guard] " + message);
+    // An annotation is the one channel that reaches the run page without a log read, and it is the
+    // channel this failure lacked. The issue is the record; the annotation is the alarm.
+    console.log("::error::" + message);
+    const issueResult = await openOrUpdateStallIssue(
+      UNREADABLE_TITLE_PREFIX + " (" + new Date(now).toISOString().slice(0, 16) + "Z)",
+      [
+        message,
+        "",
+        "- Error: " + detail,
+        "- This is not a stall and not a health check. The guard has no verdict because it could not read the queue.",
+        "- Any STALL issue already open is left open: with no reading, closing it would be a false all-clear.",
+        "- The next run that can read the queue will report normally and close this issue.",
+      ].join("\n"),
+      UNREADABLE_TITLE_PREFIX,
+    );
+    console.log("[publish-stall-guard] " + issueResult);
+    process.exitCode = 1;
+    return;
+  }
   // Rows that can never publish are retired rather than left queued, and they are counted here so
   // "nothing has published in 27 hours" can never again be caused by rows that will never publish. The
   // read is caught: a failure here must not hold the stall rule back.
@@ -545,11 +673,13 @@ async function main() {
   const slotLookbackHours = positive("SLOT_LOOKBACK_HOURS", 24);
   const slotTimeZone = "Africa/Cairo";
   const slotToleranceMinutes = positive("SLOT_TOLERANCE_MINUTES", 5);
+  const slotCoverMinutes = positive("SLOT_COVER_MINUTES", 90);
   const slotFrom = now - slotLookbackHours * 3_600_000;
   let slotCoverage: {
     slotsChecked: number;
     lookbackHours: number;
     toleranceMinutes: number;
+    coverMinutes: number;
     occurrences: number;
     uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }>;
     latestSlotAt: string | null;
@@ -559,18 +689,28 @@ async function main() {
     slotsChecked: 0,
     lookbackHours: slotLookbackHours,
     toleranceMinutes: slotToleranceMinutes,
+    coverMinutes: slotCoverMinutes,
     occurrences: 0,
     uncoveredSlots: [],
     latestSlotAt: null,
     latestSlotUncovered: false,
     readError: null,
   };
+  let slotRowsRead: SlotRow[] = [];
   try {
     const slots = await loadVideoPublishSlots();
+    // Rows scheduled in the window OR published in it. The first version filtered on scheduled_at
+    // alone, so a row whose scheduled_at moved at claim time vanished from the read and its slot
+    // looked empty even though it published.
+    const slotSince = encodeURIComponent(new Date(slotFrom).toISOString());
+    const slotUntil = encodeURIComponent(new Date(now).toISOString());
     const slotRows = await supabaseServerAdminRequest<SlotRow[]>(
-      "/rest/v1/social_publish_queue?select=id,scheduled_at,status&scheduled_at=gte." + encodeURIComponent(new Date(slotFrom).toISOString())
-      + "&scheduled_at=lte." + encodeURIComponent(new Date(now).toISOString()) + "&order=scheduled_at.asc&limit=200",
+      "/rest/v1/social_publish_queue?select=id,scheduled_at,published_at,status"
+      + "&or=(and(scheduled_at.gte." + slotSince + ",scheduled_at.lte." + slotUntil + ")"
+      + ",and(published_at.gte." + slotSince + ",published_at.lte." + slotUntil + "))"
+      + "&order=scheduled_at.asc&limit=500",
     );
+    slotRowsRead = slotRows;
     const occurrences = slotOccurrences(slots, slotFrom, now, slotTimeZone);
     const uncovered = uncoveredSlots({
       slots,
@@ -579,6 +719,7 @@ async function main() {
       toMs: now,
       timeZone: slotTimeZone,
       toleranceMinutes: slotToleranceMinutes,
+      coverMinutes: slotCoverMinutes,
     });
     const latest = occurrences.length ? occurrences[occurrences.length - 1] : null;
     slotCoverage = {
@@ -593,6 +734,16 @@ async function main() {
     // A schedule or queue read that fails must not turn into a claim about the calendar.
     slotCoverage.readError = error instanceof Error ? error.message : String(error);
     console.log("[publish-stall-guard] slot coverage skipped: the schedule or queue read did not complete (" + slotCoverage.readError + ")");
+  }
+
+  // The read worked, so an earlier "could not read" issue is answered. It is closed here rather than
+  // in the stall branch, because either verdict - stalled or healthy - proves the read happened.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const unreadableClosed = await closeStallIssues(
+      "The guard could read the publish queue again at " + new Date(now).toISOString() + ". Closing.",
+      UNREADABLE_TITLE_PREFIX,
+    );
+    if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
   }
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
@@ -681,7 +832,7 @@ async function main() {
       "- Slot that passed empty: " + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + " (" + latest + ")",
       "- Every slot in the last " + slotLookbackHours + " hours: " + slotCoverage.occurrences + " (" + slotCoverage.slotsChecked + " slot times in the schedule)",
       "- Empty among them: " + slotCoverage.uncoveredSlots.length,
-      "- How this is measured: a slot is covered when a queue row carries a scheduled_at within " + slotToleranceMinutes + " minutes of it, whatever the row's status - a published row has left the queue and still proves the slot was filled.",
+      "- How this is measured: a slot is covered when a row published within " + slotCoverMinutes + " minutes after it, or when a queue row is scheduled within " + slotToleranceMinutes + " minutes of it. published_at is the evidence that the slot produced something; scheduled_at is the plan.",
       "",
       "Empty slots in the last " + slotLookbackHours + " hours, oldest first:",
       // Each line says what was measured and nothing more: an empty slot has no row, and WHY it has no
@@ -696,18 +847,44 @@ async function main() {
       "",
       "This issue closes itself when the most recent slot is covered again. One issue, updated in place, not one per slot.",
     ].join("\n");
-    const slotResult = dryRun
-      ? "slot issue: dry run, not opened"
-      : await openOrUpdateStallIssue(slotTitle, slotBody, SLOT_TITLE_PREFIX);
-    console.log("[publish-stall-guard] " + slotResult);
-    console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + ".");
-    process.exitCode = 1;
+    // The alarm is about the transition. A slot that passed empty stays empty forever, so the run is
+    // red only when this slot is NOT already on the open issue; otherwise it exits 0 and says where the
+    // fact is recorded. If the issue cannot be read, that is an unknown and an unknown is not a pass.
+    let alreadyRecorded: { number: number } | null = null;
+    let unknown = false;
+    if (!dryRun) {
+      try {
+        const open = await findOpenIssue(SLOT_TITLE_PREFIX);
+        if (open && slotAlreadyRecorded(open.body, latest)) alreadyRecorded = { number: open.number };
+      } catch (error) {
+        unknown = true;
+        console.error("[publish-stall-guard] could not read the open slot issue (" + (error instanceof Error ? error.message : String(error)) + "); treating the slot as unrecorded and staying red.");
+      }
+    }
+    if (alreadyRecorded) {
+      console.log("[publish-stall-guard] one slot empty (" + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + "), already recorded in #" + alreadyRecorded.number + "; no new information, run stays green.");
+    } else {
+      const slotResult = dryRun
+        ? "slot issue: dry run, not opened"
+        : await openOrUpdateStallIssue(slotTitle, slotBody, SLOT_TITLE_PREFIX);
+      console.log("[publish-stall-guard] " + slotResult);
+      console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + "." + (unknown ? " The open issue could not be read, so this is reported regardless." : ""));
+      process.exitCode = 1;
+    }
   } else {
+    const latestAt = slotCoverage.latestSlotAt ? Date.parse(slotCoverage.latestSlotAt) : Number.NaN;
+    const filler = Number.isFinite(latestAt)
+      ? coveringRowFor(latestAt, slotRowsRead, { toleranceMinutes: slotToleranceMinutes, coverMinutes: slotCoverMinutes })
+      : null;
     const closed = dryRun
       ? "slot issue: dry run, not closed"
       : await closeStallIssues(
         "Slot coverage at " + new Date(now).toISOString() + ": the most recent slot ("
-        + (slotCoverage.latestSlotAt ?? "none in the window") + ") has a row scheduled for it. Closing.",
+        + (slotCoverage.latestSlotAt ?? "none in the window") + ") is covered"
+        + (filler
+          ? " by row " + filler.id + ", " + filler.how + " at " + filler.at + "."
+          : " and no covering row could be named.")
+        + " Closing.",
         SLOT_TITLE_PREFIX,
       );
     console.log("[publish-stall-guard] " + closed);
