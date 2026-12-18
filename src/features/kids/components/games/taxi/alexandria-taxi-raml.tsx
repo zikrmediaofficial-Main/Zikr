@@ -233,12 +233,12 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
 
       {/* The game is the screen: the map fills the frame and the HUD sits on it,
           rather than the map being a card with dead space above and below it. */}
-      <div className="relative mx-2 mt-2 h-[calc(100dvh-260px)] min-h-[520px] overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0b2a34] sm:mx-4 sm:h-[600px]">
+      <div className="on-dark relative mx-2 mt-2 h-[calc(100dvh-260px)] min-h-[520px] overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0b2a34] sm:mx-4 sm:h-[600px]">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
 
         {status === "ready" && (
           <>
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-4 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-4 pb-7 pt-3 text-[12px] text-amber-50">
+            <div className="on-dark pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-4 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-4 pb-7 pt-3 text-[12px] text-amber-50">
               <span className="min-w-0 max-w-[42%] truncate">{hud.street || hud.district}</span>
               <span className="min-w-0 flex-1 truncate text-right text-brand-gold">→ {hud.destination}</span>
             </div>
