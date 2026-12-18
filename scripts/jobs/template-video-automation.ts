@@ -31,7 +31,7 @@ import { getOptionalFacebookPageCredentials } from "../../src/features/social/se
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveQuranChapterSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
@@ -3539,6 +3539,10 @@ export function refreshRequestTextFromCuratedSource(
   if (!id) return false;
   const curated = resolveCuratedVideoSource(id);
   if (!curated) return false;
+  // A story entry whose prose was never read against its span is not usable, whatever it says. The check
+  // is on the ENTRY rather than on the film, because the film can only be as right as its source.
+  const storyCheck = validateStoryEntryForUse(curated);
+  if (!storyCheck.ok) throw new Error(`story video rejected: ${storyCheck.reason}`);
   const current = resolveComparableSourceText(curated);
   if (!current) return false;
   const stored = contentText(request);
