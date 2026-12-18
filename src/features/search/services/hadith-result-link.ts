@@ -14,3 +14,22 @@ export function hadithResultHref(hadith: { number: number; bookSlug?: string | n
   if (!slug || !Number.isInteger(hadith.number) || hadith.number < 1) return "/hadith";
   return `/hadith/${slug}/${hadith.number}`;
 }
+
+/**
+ * The collection a hadith row belongs to, from whichever place carries it.
+ *
+ * A row from PostgREST carries it nested (`hadith_books(slug)`) because that is what the query
+ * selects; a row from a book listing carries it on the row as `bookSlug`; a caller that already
+ * knows it passes it in. All three arrive here, and only a non-empty string counts - an index
+ * from Array.prototype.map is a number, and a number is never a slug.
+ */
+export function hadithRowCollectionSlug(
+  row: { hadith_books?: { slug?: string | null } | null; bookSlug?: string | null },
+  explicit?: string | number,
+): string | undefined {
+  const candidates = [explicit, row.hadith_books?.slug, row.bookSlug];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}

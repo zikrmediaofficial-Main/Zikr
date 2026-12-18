@@ -2,6 +2,7 @@ import "server-only";
 import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
+import { hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -132,9 +133,15 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
 // second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
 // silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
 // non-empty string is a slug here; anything else means "this row did not come with its book".
-function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
+export function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
   const english = hadith.text_en?.trim() || undefined;
-  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
+  // The collection arrives two ways and only one of them used to be read. The query selects
+  // `hadith_books(slug)`, so PostgREST hands it back nested on the row - and every call site
+  // passes nothing for the second argument, which means the nested slug was the only copy we
+  // ever had and nothing looked at it. A search result therefore carried no collection, and
+  // hadithResultHref sent every result to "/hadith", the index: the fix in #646 was correct and
+  // inert, and its test passed because it tested the helper rather than a row.
+  const slug = hadithRowCollectionSlug(hadith, bookSlug);
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
     ...(slug ? { bookSlug: slug } : {}),
