@@ -18,7 +18,10 @@ export const ELEVATED_ERROR_RATE_PCT = 2;
  * @param {string|null} input.served        commit production reports, or null when unreadable
  * @param {string|null} input.main          main's tip, or null when unreadable
  * @param {boolean} input.deployInFlight    a deploy run is queued or running
- * @param {"unknown"|"none"|"success"|"failure"} input.lastAttemptOnServed  last deploy attempt on the served... see note
+ * @param {"unknown"|"none"|"success"|"failure"} input.lastAttemptOnTarget  last deploy attempt on main's tip
+ * @param {"unknown"|"shipped"|"not-shipped"} [input.deployOutcome]  whether that attempt's deploy steps themselves
+ *   succeeded, when the attempt's run conclusion is failure. The run's conclusion is a summary of every step
+ *   in it; a post-deploy smoke assertion at 390px is not a deploy that failed to ship.
  * @param {number} input.dispatchesLast24h  deploy dispatches in the last 24 hours
  * @param {number|null} input.errorRatePct  zone error rate for the last completed hour, null if unreadable
  * @returns {{dispatch: boolean, reason: string}}
@@ -28,6 +31,7 @@ export function decideDispatch({
   main,
   deployInFlight,
   lastAttemptOnTarget,
+  deployOutcome = "unknown",
   dispatchesLast24h,
   errorRatePct,
 }) {
@@ -42,10 +46,16 @@ export function decideDispatch({
   if (deployInFlight) {
     return { dispatch: false, reason: "a deploy run is already queued or running" };
   }
-  // 3. Never re-dispatch a commit whose own deploy attempt failed: that is a broken deploy, not a
+  // 3. Never re-dispatch a commit whose own deploy FAILED TO SHIP. That is a broken deploy, not a
   //    missing one, and retrying it automatically is a loop with a production side effect.
-  if (lastAttemptOnTarget === "failure") {
-    return { dispatch: false, reason: "the last deploy attempt on this commit failed; that is a broken deploy, not a missing one" };
+  //
+  //    The test is the deploy steps' own outcome, not the run's conclusion. On 2026-12-18 a run on
+  //    f104631b shipped the commit and then failed a 390px smoke assertion in a later step; the run
+  //    read `failure`, this rule read that as "a broken deploy", and the commit was frozen out of the
+  //    automatic path forever by a drawer that does not open without JavaScript. A run's conclusion is
+  //    a summary of every step in it, and a summary is exactly what must not decide this.
+  if (lastAttemptOnTarget === "failure" && deployOutcome !== "shipped") {
+    return { dispatch: false, reason: "the last deploy attempt on this commit did not ship (deploy steps: " + deployOutcome + "); that is a broken deploy, not a missing one" };
   }
   // 4. A hard ceiling, because the fifth deploy window on a bad afternoon is worse for readers than
   //    the gap it would close.
