@@ -181,7 +181,10 @@ jobs:
     needs: scope
     if: needs.scope.outputs.pages != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Twenty-five minutes. The sweep normally finishes in about fifteen; on 2026-12-18 one run took
+    # thirty and looked hung for most of it. Sixty minutes let a required check block every PR for an
+    # hour without ever saying «timed out».
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:

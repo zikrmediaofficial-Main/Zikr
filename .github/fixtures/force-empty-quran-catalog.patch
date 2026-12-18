@@ -1,0 +1,18 @@
+diff --git a/src/features/quran/components/quran-catalog-page.tsx b/src/features/quran/components/quran-catalog-page.tsx
+index 0c07440..17612a9 100644
+--- a/src/features/quran/components/quran-catalog-page.tsx
++++ b/src/features/quran/components/quran-catalog-page.tsx
+@@ -9,7 +9,12 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
+ 
+ export async function QuranCatalogPage({ showHeader = true }: { showHeader?: boolean }) {
+   try {
+-    const surahs = await getAllSurahsFromDb("ar");
++    // Fixture for .github/workflows/prerender-guard-broken-build.yml: a build whose data read
++    // returned nothing, which is what a failed corpus read and an unreachable database produce
++    // together. It takes the component's own empty branch rather than duplicating its markup, so
++    // the marker the guard matches is the marker this page really renders.
++    const surahs =
++      process.env.ZIKR_FIXTURE_EMPTY_CATALOG === "1" ? null : await getAllSurahsFromDb("ar");
+ 
+     if (!surahs || surahs.length !== 114) {
+       return (

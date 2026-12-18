@@ -48,8 +48,12 @@ const privilegedPatterns = [
 // Registry-owned settings pass their typed permission through definition.permission.
 // Multi-domain read gates use requireAnyAdminPermission([...]); these remain server-side guards.
 function checkGuardedBlock({ block, label, allow405 = false }) {
+  // The optional second argument is a route timing object and nothing else: the
+  // guard still has to name its permission as the first argument, and no other
+  // second argument is accepted. A timed route measures the auth chain it runs;
+  // it does not change which permission it asks for.
   const gatePattern =
-    /\brequireAdminApi\s*\(\s*(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\1\s*\)|\brequireAdminStepUpApi\s*\(\s*(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\3\s*,|\brequireAdminPermission\s*\(\s*(?:(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\5|definition\.permission)\s*\)|\brequireAdminStepUp\s*\(\s*(?:(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\7|definition\.permission)\s*,|\brequireAnyAdminPermission\s*\(\s*\[|\brequireAdmin\s*\(\s*\)/;
+    /\brequireAdminApi\s*\(\s*(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\1\s*(?:,\s*timing\s*)?\)|\brequireAdminStepUpApi\s*\(\s*(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\3\s*,|\brequireAdminPermission\s*\(\s*(?:(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\5|definition\.permission)\s*\)|\brequireAdminStepUp\s*\(\s*(?:(['"])([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)\7|definition\.permission)\s*,|\brequireAnyAdminPermission\s*\(\s*\[|\brequireAdmin\s*\(\s*\)/;
   const gate = gatePattern.exec(block);
 
   if (!gate && allow405 && isMethodRejectionOnly(block)) {
@@ -136,6 +140,11 @@ const CANONICAL_API_GUARDS = {
   // permission; kids.manage is enforced only when the stored request is Kids.
   "src/app/api/admin/videos/[id]/retry/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/video/requests/[id]/master/route.ts POST": ["video.manage"],
+  // Placing a handmade film needs the step-up that governs video work AND the permission that
+  // governs publishing, because the row it writes is what the social publishers act on. The GET is
+  // the same pair: it reports placement state, which is publishing state.
+  "src/app/api/admin/video/manual-episode/route.ts POST": ["video.manage", "social.publish"],
+  "src/app/api/admin/video/manual-episode/route.ts GET": ["video.manage", "social.publish"],
   "src/app/api/admin/video/switches/route.ts POST": ["video.manage"],
   "src/app/api/admin/video/slots/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/[id]/route.ts GET": ["video.manage", "kids.manage"],
@@ -147,6 +156,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/videos/create/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/upload/route.ts POST": ["video.manage"],
+  "src/app/api/admin/videos/promo-render/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/upload/route.ts GET": [],
   "src/app/api/admin/youtube-facebook/register-media/route.ts POST": ["media.manage"],
   "src/app/api/admin/youtube-facebook/upload-url/route.ts POST": ["media.manage"],
@@ -387,7 +397,7 @@ for (const file of routeFiles) {
       failures.push(handlerKey + ": missing canonical permission matrix entry.");
     } else {
       const guardMatches = [
-        ...block.matchAll(/\brequireAdminApi\s*\(\s*(["'])([^"']+)\1\s*\)|\brequireAdminStepUpApi\s*\(\s*(["'])([^"']+)\3\s*,|\brequireAdminPermission\s*\(\s*(["'])([^"']+)\5\s*\)|\brequireAdminStepUp\s*\(\s*(["'])([^"']+)\7\s*,/g),
+        ...block.matchAll(/\brequireAdminApi\s*\(\s*(["'])([^"']+)\1\s*(?:,\s*timing\s*)?\)|\brequireAdminStepUpApi\s*\(\s*(["'])([^"']+)\3\s*,|\brequireAdminPermission\s*\(\s*(["'])([^"']+)\5\s*\)|\brequireAdminStepUp\s*\(\s*(["'])([^"']+)\7\s*,/g),
       ];
       const actualPermissions = [...new Set(guardMatches.map((item) => item[2] ?? item[4] ?? item[6] ?? item[8]).filter(Boolean))].sort();
       const expectedSorted = [...expectedPermissions].sort();

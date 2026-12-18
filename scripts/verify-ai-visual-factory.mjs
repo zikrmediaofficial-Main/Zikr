@@ -68,7 +68,12 @@ if (!router.includes("preferredProvider")) failures.push("AI provider preference
 // so they are out of the route list and off the panel. The adapter stays in the
 // tree until the full removal, and this asserts the thing that matters: the router
 // must not send work to a provider that has never run.
-if (router.includes("hf_wan") || router.includes("hf_ltx_fast")) failures.push("a retired Hugging Face provider is back in the router's route list");
+// hf_wan is a real route again, behind the daily free-GPU budget. What must not come back is a provider
+// that has never run (hf_ltx_fast), or a routed generative provider with no budget in front of it.
+if (router.includes("hf_ltx_fast")) failures.push("a retired Hugging Face provider is back in the router's route list");
+if (router.includes("hf_wan") && !existsSync("src/features/videos/providers/free-gpu-budget.ts")) {
+  failures.push("a routed generative provider must sit behind the daily GPU budget");
+}
 if (!existsSync("src/features/videos/providers/hf-space-provider.ts")) failures.push("the Hugging Face adapter must stay in the tree until the full removal lands");
 if (!router.includes("providerErrors.join")) failures.push("AI fallback metadata must preserve individual provider error details");
 

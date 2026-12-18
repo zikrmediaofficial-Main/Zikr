@@ -8,6 +8,8 @@ import { OpenStreetMapAttribution } from '@/components/location/openstreetmap-at
 import { getSavedPrayerLocation, persistPrayerLocation, type SavedPrayerLocation } from '@/features/prayer/services/saved-prayer-location';
 import { resolveIcon } from '@/components/ui/icon-registry';
 import { LocaleLink } from '@/components/layout/locale-link';
+import { CARD_PAPER } from './card-grammar';
+import { SECTION_EYEBROW } from '@/components/ui/section-header';
 
 type Locale = 'ar' | 'en';
 type Props = { locale: Locale; showPrayerTimes?: boolean; compact?: boolean };
@@ -252,7 +254,7 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
       <div className="mx-auto w-full max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div dir={isEnglish ? 'ltr' : 'rtl'}>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{isEnglish ? 'Prayer Times' : 'مواقيت الصلاة'}</p>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-gold/45">{isEnglish ? 'Prayer Times' : 'مواقيت الصلاة'}</p>
             <h2 id="prayer-times-heading" className="text-2xl font-bold text-brand-gold">{isEnglish ? "Today's Prayer Times" : 'أوقات الصلاة اليوم'}</h2>
             <p className="mt-1 text-sm text-brand-cream/40">
               {savedLocation ? (
@@ -322,12 +324,18 @@ export function HomeInteractive({ locale, showPrayerTimes = true, compact = fals
  * the same saved location and the same service the prayer panel uses; when there is
  * no saved location yet, or the lookup fails, the tile says so and links to the page
  * that fixes it rather than showing a plausible time.
+ *
+ * Nothing here starts in a loading state. This strip is prerendered, so the server
+ * would print "Loading…" as the tile's value: a reader without JavaScript would read
+ * it forever, in the same type as a real time. The tile starts on the empty state it
+ * already had for a reader with no saved city, and the real time replaces it once the
+ * location and the times resolve.
  */
 export function HomeEssentials({ locale }: { locale: Locale }) {
   const isEnglish = locale === 'en';
   const [timings, setTimings] = useState<PrayerTimes | null>(null);
   const [city, setCity] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'nolocation' | 'failed'>('loading');
+  const [state, setState] = useState<'ready' | 'nolocation' | 'failed'>('nolocation');
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -393,11 +401,9 @@ export function HomeEssentials({ locale }: { locale: Locale }) {
       value:
         state === 'ready' && nextLabel && nextTime
           ? `${isEnglish ? nextLabel.en : nextLabel.ar} · ${convertTo12Hour(nextTime, !isEnglish)}`
-          : state === 'loading'
-            ? (isEnglish ? 'Loading…' : 'جاري التحميل…')
-            : state === 'nolocation'
-              ? (isEnglish ? 'Choose your city' : 'اختر مدينتك')
-              : (isEnglish ? 'Times did not load' : 'تعذر تحميل المواقيت'),
+          : state === 'failed'
+            ? (isEnglish ? 'Times did not load' : 'تعذر تحميل المواقيت')
+            : (isEnglish ? 'Choose your city' : 'اختر مدينتك'),
       meta:
         state === 'ready' && countdown
           ? (isEnglish ? `in ${countdown}` : `بعد ${countdown}`)
@@ -441,9 +447,9 @@ export function HomeEssentials({ locale }: { locale: Locale }) {
             <LocaleLink
               key={tile.key}
               href={tile.href}
-              className="group flex min-h-[92px] flex-col justify-between rounded-2xl border border-brand-gold/20 bg-white/70 p-3.5 text-start shadow-[0_1px_0_rgba(255,255,255,.7)_inset,0_10px_28px_-22px_rgba(7,46,42,.35)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/45 motion-reduce:transform-none motion-reduce:transition-none"
+              className={CARD_PAPER + ' min-h-[92px] justify-between'}
             >
-              <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#74551a]">
+              <span className={SECTION_EYEBROW + ' flex items-center gap-2'}>
                 <Icon className="h-4 w-4 shrink-0 text-[#8a6828]" aria-hidden="true" />
                 {tile.title}
               </span>

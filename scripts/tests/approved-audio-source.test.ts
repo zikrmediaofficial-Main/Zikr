@@ -1,0 +1,123 @@
+/**
+ * The publish-side rights check: an unregistered recitation is refused at dispatch, not warned about.
+ *
+ * The build-side gate has refused these since December; the publish side had nothing, and publish is where
+ * an existing row becomes a dispatched video. Each refusal below is a film that could otherwise reach the
+ * channel without a licence anyone can point at.
+ */
+import assert from "node:assert/strict";
+
+import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { readFileSync } from "node:fs";
+import { hasApprovedAudioSource } from "../../src/features/social/services/social-publishing";
+
+assert.deepEqual(
+  assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/105"] }),
+  { ok: true, sourceId: "aqib-azeez-cc0" },
+);
+assert.equal(
+  assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["https://commons.wikimedia.org/wiki/File:105.mp3"] }).ok,
+  true,
+);
+
+const unnamed = assertApprovedAudioSource({ sourceId: null, urls: ["bundled-quran://surah/105"] });
+assert.equal(unnamed.ok, false);
+assert.match(!unnamed.ok ? unnamed.reason : "", /names no recitation source/);
+
+const unregistered = assertApprovedAudioSource({ sourceId: "alafasy", urls: ["bundled-quran://surah/105"] });
+assert.equal(unregistered.ok, false);
+assert.match(!unregistered.ok ? unregistered.reason : "", /not in the rights register \(aqib-azeez-cc0\)/);
+
+const mirror = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["https://mirror.example.test/105.mp3"] });
+assert.equal(mirror.ok, false);
+assert.match(!mirror.ok ? mirror.reason : "", /mirror\.example\.test.*not the host of the approved source/);
+
+assert.equal(assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["http://commons.wikimedia.org/105.mp3"] }).ok, false);
+
+const silent = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: [] });
+assert.equal(silent.ok, false);
+assert.match(!silent.ok ? silent.reason : "", /plays no audio/);
+
+assert.equal(assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["105.mp3"] }).ok, false);
+
+assert.equal(
+  assertApprovedAudioSource({
+    sourceId: "aqib-azeez-cc0",
+    urls: ["bundled-quran://surah/105", "https://evil.example.test/bed.mp3"],
+  }).ok,
+  false,
+);
+
+console.log("approved-audio-source: an unregistered, unnamed, claimed or plain-http recitation is refused at dispatch");
+
+// The two positions the register has to be read from, asserted on the sources rather than assumed,
+// because a call site that is deleted in a refactor fails no behaviour test until a film ships.
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(
+  worker,
+  /const rights = assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: playedAudio \}\)/u,
+  "the render path reads the same register before it spends a render",
+);
+assert.match(
+  worker,
+  /const playsRecitation = Boolean\(recitationSourceId\) \|\|[\s\S]{0,120}?bundled-quran:\/\//u,
+  "and it only does so for a film that plays a recitation - a TTS narration has no register entry",
+);
+assert.match(
+  worker,
+  /const playedAudio = \[content\.audioUrl, source\.audioUrl\]/u,
+  "and it checks every URL the film will play, not only the one on the row",
+);
+assert.match(
+  worker,
+  /video rejected at render: \$\{rights\.reason\}/u,
+  "a refused film says why at render, in the same words the publish side uses",
+);
+const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+assert.match(
+  publisher,
+  /assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: \[audioUrl\] \}\)/u,
+  "the publish path still refuses an unregistered recitation at dispatch",
+);
+
+console.log("approved audio source: refused at both ends - render and dispatch");
+
+// The row path, not the function and not the call site: a queue row whose audio source is not in the
+// register must be STOPPED by the publish path's own entry point. A behaviour test proves the function
+// refuses, and a source assertion proves the call still exists; neither proves a row in the queue is
+// actually held. Presence is not execution, and this is the third fact.
+const row = (content: Record<string, unknown>) => ({ id: "queue-row-1" }) as never;
+const request = (content: Record<string, unknown> | null) => ({ content }) as never;
+
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" }), request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" })),
+  true,
+  "a registered recitation on the bundled copy passes the row path",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "alafasy", audioUrl: "bundled-quran://surah/107" }), request({ recitationSourceId: "alafasy", audioUrl: "bundled-quran://surah/107" })),
+  false,
+  "a row naming a source that is not in the register is refused, not warned about",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ audioUrl: "bundled-quran://surah/107" }), request({ audioUrl: "bundled-quran://surah/107" })),
+  false,
+  "and a row that names no source at all is refused - this is the shape that held ten rows on 2026-12-18",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://mirror.example.test/107.mp3" }), request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://mirror.example.test/107.mp3" })),
+  false,
+  "a registered id playing a copy from someone else's host is refused at the row",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ audioUrl: "https://cdn.example.test/tts.mp3" }), request({ audioUrl: "https://cdn.example.test/tts.mp3" })),
+  true,
+  "a TTS narration has no register entry to check and is not blocked by this gate",
+);
+assert.equal(
+  hasApprovedAudioSource(row({}), request(null)),
+  true,
+  "a row with no request snapshot cannot be judged here and is left to the other gates",
+);
+
+console.log("approved audio source: a queue row on an unregistered source is stopped by the publish path");

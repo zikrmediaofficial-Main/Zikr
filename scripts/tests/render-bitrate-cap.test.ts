@@ -23,7 +23,24 @@ assert.ok(
 // Degenerate durations must not produce a zero or negative encoder rate.
 assert.equal(resolveRenderVideoBitrateCap(0, true), 8_000_000);
 assert.equal(resolveRenderVideoBitrateCap(Number.NaN, true), 8_000_000);
-assert.ok(resolveRenderVideoBitrateCap(600, false) >= 1_200_000);
+assert.ok(resolveRenderVideoBitrateCap(600, false) >= 400_000);
+
+// The file is video PLUS audio, and the ceiling applies to the file. A 285.9-second film encoded at
+// 1,408,650 bps - the budget this function used to return for that length - arrived at 54,318,200 bytes
+// against a 50 MiB object limit, because the audio was never in the sum and the 1.2 Mbps floor overrode
+// the arithmetic on any long film. Every length now has to leave room for both tracks and for a real
+// encoder overshooting on a hard scene.
+const OBJECT_LIMIT_BYTES = 50 * 1024 * 1024;
+for (const seconds of [18, 45, 120, 285.9, 300, 600]) {
+  for (const vertical of [true, false]) {
+    const video = resolveRenderVideoBitrateCap(seconds, vertical);
+    const fileBytes = ((video + 128_000) * seconds) / 8;
+    assert.ok(
+      fileBytes <= OBJECT_LIMIT_BYTES,
+      `${seconds}s ${vertical ? "vertical" : "wide"} would be ${(fileBytes / 1048576).toFixed(1)} MiB, over the ${OBJECT_LIMIT_BYTES / 1048576} MiB object limit`,
+    );
+  }
+}
 
 console.log("Render bitrate ceiling contract passed.");
 

@@ -85,8 +85,15 @@ async function main() {
     "video_publish_slots?select=id,minute_of_day,days_of_week,enabled&enabled=eq.true&order=minute_of_day.asc",
   );
   if (!slots.length) {
-    console.log("[publish-slot-scheduler] no publish slots defined; nothing to prepare.");
-    return;
+    // An empty table is a broken state, not a quiet day. It means the control centre shows no
+    // schedule and nothing can be prepared for any publish time, which is exactly how the schedule
+    // sat empty for two days while the publisher acted on four constants. Reporting success here is
+    // how that stayed invisible, so this exits non-zero and names the fix.
+    console.error(
+      "[publish-slot-scheduler] video_publish_slots is empty. No schedule exists, so nothing can be prepared for any publish time. " +
+        "Seed the table (supabase/migrations/20261216193000_seed_video_publish_slots.sql) or add a slot in the control centre.",
+    );
+    process.exit(1);
   }
 
   const renders = await rest<Array<{ render_duration_ms: number | null }>>(

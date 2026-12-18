@@ -67,6 +67,34 @@ if (prodPath) {
   process.exit(2);
 }
 
+// A page that renders a fraction of what it rendered against the reference is a finding, whatever
+// the cause: a skeleton measured before its data arrived, a read that failed, a table that threw.
+// On 2026-12-17 the admin dashboard and the video request queue measured 34 and 50 elements against
+// 196 and 1156 on the previous build - four and seventeen percent - and the gate called both clean,
+// because a page with nothing on it has nothing below the floor. The two artifacts behind that
+// number are why the fail line is at half: a legitimate content change (a queue that emptied, a
+// dashboard whose counters moved) rarely halves a page, and a skeleton loses ninety percent. A drop
+// to half is reported as a notice so a person can look without a deploy stopping.
+const SHRINK_FAIL_RATIO = 0.5;
+const SHRINK_NOTICE_RATIO = 0.8;
+const shrinkNotices = [];
+
+// Two artifacts measured at different widths are not comparable. A page lays out differently at
+// 390 and at 1280: different elements are visible, different sections are above the fold, and the
+// element set the comparison pairs is not the same set. Comparing them would read a viewport change
+// as a regression - and once the deploy runs a second invocation at another width, that is exactly
+// what would happen on every deploy. The artifact now records the width it measured, so the gate can
+// say "these are two different measurements" instead of subtracting one from the other.
+const prodWidth = prod.viewport?.width ?? null;
+const previewWidth = preview.viewport?.width ?? null;
+const widthMismatch = prodWidth !== null && previewWidth !== null && prodWidth !== previewWidth;
+const widthNotices = [];
+if (widthMismatch) {
+  widthNotices.push(
+    `the reference was measured at ${prodWidth}px and this build at ${previewWidth}px; the page counts and the element comparison are skipped because they would compare two different layouts`,
+  );
+}
+
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
 // The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
@@ -98,6 +126,23 @@ for (const page of preview.pages) {
   const beforeBelow = before ? before.below : 0;
   const beforeElements = before ? before.elements : 0;
   const beforeAxe = axeByPath[page.path];
+  // Measured less of this page than the reference did. Checked before the below-floor rules
+  // because it answers a different question: not "is this text legible" but "is this the page".
+  if (!widthMismatch && beforeElements >= 5 && typeof page.elements === "number") {
+    const ratio = page.elements / beforeElements;
+    if (ratio < SHRINK_FAIL_RATIO) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `measured ${page.elements} element(s) against ${beforeElements} in the reference - ${Math.round(ratio * 100)}% of the page, so this is not the page that was measured before`,
+      });
+      rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+      continue;
+    }
+    if (ratio < SHRINK_NOTICE_RATIO) {
+      shrinkNotices.push({ path: page.path, beforeElements, afterElements: page.elements, ratio });
+    }
+  }
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
@@ -165,7 +210,7 @@ for (const page of preview.pages) {
     baselineGap.push(page.path);
     continue;
   }
-  if (page.elements < Math.round(beforeElements * 0.95)) {
+  if (!widthMismatch && page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
     continue;
   }
@@ -174,11 +219,13 @@ for (const page of preview.pages) {
   // the preview rendered as much as it follows the change, and on 2026-12-13 two unrelated
   // branches reported the same deltas down to the element counts. Comparing keys asks the
   // question a colour change is answerable for: did this element get worse?
-  const elements = compareElements({
-    before: ratiosByPath[page.path],
-    after: page.elementRatios,
-    floor: preview.floor ?? 4.5,
-  });
+  const elements = widthMismatch
+    ? { mode: "different-viewport" }
+    : compareElements({
+        before: ratiosByPath[page.path],
+        after: page.elementRatios,
+        floor: preview.floor ?? 4.5,
+      });
   if (elements.mode === "elements") {
     // A key is the section heading plus the element's text, and a page can repeat that text.
     // The comparison then pairs occurrences in document order, which is positional rather than
@@ -261,12 +308,34 @@ for (const page of preview.pages) {
 }
 
 const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
-console.log(`[contrast-gate] ${rows.length} pages compared against production`);
+// A page the host refused and a page that measured badly must never look alike in the summary.
+// On 2026-12-16 one run recorded "/en/hadith: refused by the host (HTTP 403); not measured" and
+// another recorded a WORSE verdict for the same path; both are facts about the run, and the first
+// is not a comparison at all. The count goes in the first line, not in a per-route note.
+const refusedPages = (preview.pages ?? []).filter((page) => page.unmeasured && page.refused).map((page) => page.path);
+const unreadPages = (preview.pages ?? []).filter((page) => page.unmeasured && !page.refused).map((page) => page.path);
+console.log(
+  `[contrast-gate] ${rows.length} pages compared against production` +
+    (refusedPages.length ? `; ${refusedPages.length} refused by the host and not measured: ${refusedPages.join(", ")}` : "") +
+    (unreadPages.length ? `; ${unreadPages.length} could not be read: ${unreadPages.join(", ")}` : ""),
+);
+if (refusedPages.length) {
+  console.log(
+    "[contrast-gate] a refused page is not a measured page and is not a pass: the host answered before the site did, which says nothing about the build",
+  );
+}
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
   const judged = verdictByPath.get(row.path);
-  const mark = baselineGap.includes(row.path)
-    ? "gap"
+  // A page the reference never measured is not a delta. "0 -> 48" reads as a regression from a
+  // clean page, and that 0 is what an empty baseline says, not what production measured: on
+  // 2026-12-17 four admin pages were printed as WORSE on their first sighting ever, which is a
+  // verdict the comparison could not have reached. NEW says what it is.
+  const firstSighting = row.beforeElements < 5 && row.afterBelow > 0;
+  const mark = firstSighting
+    ? "NEW"
+    : baselineGap.includes(row.path)
+      ? "gap"
     : judged === "within-tolerance"
       ? "tolerated"
       : judged === "contested"
@@ -276,7 +345,11 @@ for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && 
           : delta < 0
             ? "better"
             : "same";
-  console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
+  console.log(
+    firstSighting
+      ? `  ${mark.padEnd(6)} ${row.path}: never measured before -> ${row.afterBelow} below 4.5:1 (${row.afterElements} elements)`
+      : `  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`,
+  );
 }
 if (baselineGap.length) {
   console.log(`[contrast-gate] baseline gap, reported and not failed: ${baselineGap.join(", ")}`);
@@ -322,10 +395,27 @@ if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
   }
 }
 
+for (const line of widthNotices) console.log(`  ${line}`);
+if (shrinkNotices.length) {
+  for (const item of shrinkNotices) {
+    console.log(
+      `  measured-less ${item.path}: ${item.afterElements} element(s) against ${item.beforeElements} (${Math.round(item.ratio * 100)}%). Under ${Math.round(SHRINK_NOTICE_RATIO * 100)}% is a notice, under ${Math.round(SHRINK_FAIL_RATIO * 100)}% is a failure.`,
+    );
+  }
+}
 if (regressions.length) {
-  console.error(`[contrast-gate] FAILED: ${regressions.length} page(s) worse than production`);
+  // The same distinction as the row table: a page the reference never measured is a first
+  // sighting, and calling it "worse than production" claims a comparison that never happened.
+  const firstSightings = regressions.filter((item) => item.reason?.startsWith("absent from the reference"));
+  const worse = regressions.length - firstSightings.length;
+  const parts = [worse ? `${worse} page(s) worse than production` : "", firstSightings.length ? `${firstSightings.length} page(s) never measured before` : ""].filter(Boolean);
+  console.error(`[contrast-gate] FAILED: ${parts.join(", ")}`);
   for (const item of regressions) {
-    console.error(`  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`);
+    console.error(
+      firstSightings.includes(item)
+        ? `  NEW    ${item.path}: never measured before, ${item.below} below the floor`
+        : `  WORSE  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`,
+    );
   }
   process.exit(1);
 }

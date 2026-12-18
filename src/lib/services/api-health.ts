@@ -3,6 +3,7 @@ import { assertSupabaseConnection } from '@/lib/supabase/server';
 import { getYoutubeSyncHealth } from '@/features/videos/integrations/youtube';
 
 import { createSupabaseHealthCheck, type ApiHealthCheck } from "@/lib/services/api-health-status";
+import { checkGeminiKeyHealth } from "@/lib/services/gemini-key-health";
 
 export type { ApiHealthCheck, ApiHealthStatus } from "@/lib/services/api-health-status";
 
@@ -23,20 +24,10 @@ export async function runApiHealthChecks(): Promise<ApiHealthCheck[]> {
       const connected = await assertSupabaseConnection();
       return createSupabaseHealthCheck(connected);
     }),
-    timed('Gemini Quran/Voice AI', async () => {
-      const hasGeminiKey = Boolean(
-        serverEnv.GEMINI_API_KEY?.trim() ||
-        process.env.GEMINI_API_KEY?.trim() ||
-        Array.from({ length: 30 }, (_, index) => process.env[`GEMINI_API_KEY_${index + 1}`]?.trim()).some(Boolean),
-      );
-      return {
-        name: 'Gemini Quran/Voice AI',
-        status: 'warning',
-        message: hasGeminiKey
-          ? 'A Gemini API key is configured. Live generation is intentionally not invoked by health checks to avoid quota consumption.'
-          : 'No Gemini API key is configured; AI features may use static fallback responses.',
-      };
-    }),
+    // One real request a day, cached: a configured-but-revoked key has to read as a
+    // failure, because on 2026-12-16 it read as configured for eight hours while every
+    // generation was refused.
+    timed('Gemini Quran/Voice AI', () => checkGeminiKeyHealth()),
     timed('YouTube channel API', async () => {
       const health = await getYoutubeSyncHealth();
       if (!health.configured) {

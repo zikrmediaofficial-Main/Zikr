@@ -1,0 +1,51 @@
+/**
+ * Which render rejections are content gaps rather than transient failures.
+ *
+ * The worker retries a rejected request up to its attempt limit and then records
+ * «failed». That is right for a render that timed out or a provider that returned a
+ * 500: the next attempt may work. It is wrong for a rejection that is a property of
+ * the row itself.
+ *
+ * On 18 December a story request with no published source was attempted three times
+ * over two hours and landed as «فاشل» with "Template generation failed" on the panel
+ * and the real reason buried in error_details. A missing source cannot appear on the
+ * third attempt. Retrying it cost three renders, and the panel then said "system
+ * fault" about a content gap, which is the difference between a thing someone can act
+ * on and a thing they retry.
+ *
+ * So a rejection that names a source gap is terminal, and it gets its own state -
+ * `needs_source` - because "needs a source" and "failed" are different sentences to
+ * the person reading them.
+ */
+export type RejectionVerdict = {
+  /** True when retrying cannot change the answer. */
+  terminal: boolean;
+  /** The state to record when the verdict has one of its own. */
+  status: "needs_source" | null;
+  /** What the panel should say, in the admin's words. Null when the verdict adds nothing. */
+  summary: string | null;
+};
+
+/** The worker's own two ways of saying "this row has no usable source". */
+const SOURCE_GAP_PATTERNS = [
+  /a selected, published source is required/i,
+  /source is missing, unpublished, unreferenced, or has no recorded grade/i,
+];
+
+export function classifyRequestRejection(
+  message: string,
+  input?: { title?: string | null },
+): RejectionVerdict {
+  const text = String(message ?? "");
+  if (!SOURCE_GAP_PATTERNS.some((pattern) => pattern.test(text))) {
+    return { terminal: false, status: null, summary: null };
+  }
+  const title = String(input?.title ?? "").trim();
+  return {
+    terminal: true,
+    status: "needs_source",
+    summary: title
+      ? `طلب «${title}» بحاجة إلى مصدر منشور: لم يُحدَّد له مصدر منشور، فلا يمكن توليده. اختر النص من مكتبة المصادر ثم أعد الإرسال.`
+      : "الطلب بحاجة إلى مصدر منشور: لم يُحدَّد له مصدر، فلا يمكن توليده. اختر النص من مكتبة المصادر ثم أعد الإرسال.",
+  };
+}

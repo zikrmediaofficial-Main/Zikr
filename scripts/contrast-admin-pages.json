@@ -1,13 +1,22 @@
 {
-  "note": "Admin routes the contrast sweep measures, kept separate from the public page list so an admin-only change cannot fail a public page and a public regression cannot hide behind the panel. The panel is behind a Supabase session; the sweep reads it from SWEEP_SESSION_COOKIE and refuses to run these pages without one.",
+  "note": "Admin routes the contrast sweep measures, kept separate from the public page list so an admin-only change cannot fail a public page and a public regression cannot hide behind the panel. The panel is behind a Supabase session; the sweep reads it from SWEEP_SESSION_COOKIE and refuses to run these pages without one. Every route here must be a page that exists and renders: a route that 404s or redirects is counted as coverage it is not, which is worse than a shorter list. /admin/videos was in this list and has never existed - the video area is /admin/video - and the whole video area was missing while it was being rebuilt. scripts/tests/admin-video-read-area.test.ts now fails if a video page is not in this list.",
   "pages": [
     "/admin",
     "/admin/analytics",
     "/admin/content",
     "/admin/kids",
     "/admin/audio",
-    "/admin/videos",
     "/admin/sections",
-    "/admin/automation"
+    "/admin/automation",
+    "/admin/video",
+    "/admin/video/control-centre",
+    "/admin/video/requests",
+    "/admin/video/studio",
+    "/admin/video/studio/curated",
+    "/admin/video/clips",
+    "/admin/video/templates",
+    "/admin/video/qa",
+    "/admin/video/performance",
+    "/admin/video/library"
   ]
 }

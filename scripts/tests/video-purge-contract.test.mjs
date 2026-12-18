@@ -181,7 +181,7 @@ assert.ok(
 const lockAcquisitionPosition = route.indexOf("const lockToken = randomUUID()");
 const pausePosition = route.indexOf("await pauseVideoAutomation()");
 assert.ok(
-  lockAcquisitionPosition >= 0 && lockAcquisitionPosition < pausePosition && route.includes("if (!lockAcquired)"),
+  lockAcquisitionPosition >= 0 && lockAcquisitionPosition < pausePosition && route.includes("if (!lock.ok)"),
   "the purge lock must be acquired before automation is paused, and concurrent purge requests must be rejected.",
 );
 assert.ok(route.includes("if (purgeLockToken)") && route.includes("await releasePurgeLock(purgeLockToken)"), "purge failures must attempt to release only the lock owned by this request.");

@@ -32,7 +32,7 @@ assert.equal(parseCustomVideoSpaces(JSON.stringify(Array.from({ length: 8 }, (_,
 
 const config = getVideoEngineConfig({ ...process.env,
   VIDEO_FREE_ONLY: "true",
-  VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
+  VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template",
   CLIP_LIBRARY_ENABLED: "true",
   HF_VIDEO_CUSTOM_SPACES: JSON.stringify([{ space: "example/wan-free", variant: "wan2_2_fast_extended", enabled: true }]),
 });
@@ -53,14 +53,13 @@ const scheduledFreeProviderConfig = getVideoEngineConfig({
   VIDEO_FREE_ONLY: "true",
   VIDEO_AI_ENABLED: "true",
   HF_WAN_VIDEO_ENABLED: "true",
-  HF_LTX_FAST_VIDEO_ENABLED: "true",
   VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
   CLIP_LIBRARY_ENABLED: "true", 
 });
 assert.equal(scheduledFreeProviderConfig.freeOnly, true);
-assert.equal(scheduledFreeProviderConfig.hfLtxFastEnabled, true);
 assert.equal(scheduledFreeProviderConfig.hfWanEnabled, true);
-assert.ok(scheduledFreeProviderConfig.order.includes("hf_ltx_fast"));
+// LTX was removed on 2026-12-16: an unread licence is not a provider.
+assert.equal((scheduledFreeProviderConfig.order as readonly string[]).includes("hf_ltx_fast"), false);
 assert.ok(scheduledFreeProviderConfig.order.includes("hf_wan"));
 assert.ok(scheduledFreeProviderConfig.order.includes("clip_library"));
 assert.ok(scheduledFreeProviderConfig.order.includes("template"));
@@ -78,20 +77,33 @@ assert.equal(
 // panel was getting wrong: it reported every generator off while the worker had LTX Fast on. The
 // intent this held is unchanged and is asserted against the new shape: nothing may be labelled
 // enabled while the switch that governs it is off.
+// The panel no longer decides enablement itself: every row carries the dry-run verdict for that
+// provider, and the dry run applies the AI switch. So a custom Space can be listed while the
+// switch is off and still cannot be labelled as something that would run.
 assert.ok(
-  /const customNames = config\.aiEnabled\s*\n?\s*\? config\.customSpaces/.test(visualsPageSource),
-  "Admin visuals must not label custom providers enabled while the global AI switch is off",
+  visualsPageSource.includes("explainProviderRouting") && visualsPageSource.includes("dryRun?.wouldRun"),
+  "Admin visuals must label each provider from its own dry-run verdict, which is where the AI switch is applied",
 );
+// comfyui and free_api were removed on 2026-12-16: neither could work in this deployment
+// (no GPU host, no endpoint) and neither had produced a clip. The panel must not carry a row
+// for them at all, which is stronger than gating them.
 for (const provider of ["comfyui", "free_api"]) {
-  assert.ok(
-    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS.aiEnabled &&`),
-    `Admin visuals must gate ${provider} on the worker's AI switch, not the site's environment`,
+  assert.equal(
+    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS`),
+    false,
+    `the visuals panel must not carry a ${provider} row: the provider was removed`,
   );
 }
 // The two Hugging Face providers were retired: hf_ltx_fast had produced nothing in
 // eleven days and hf_wan never at all. The panel must not carry a row for a
 // generator that never runs, which is a stronger guarantee than gating it.
-for (const provider of ["hf_ltx_fast", "hf_wan"]) {
+// hf_wan was wired on 2026-12-16: the adapter and the flag existed while the router had no entry
+// for it, so the panel must carry the row and say whether it would run.
+assert.ok(
+  visualsPageSource.includes("readWorkerReportedFlags"),
+  "Admin visuals must list providers from what the worker reported, not from a hard-coded mirror",
+);
+for (const provider of ["hf_ltx_fast"]) {
   assert.ok(
     !visualsPageSource.includes(`${provider}:`),
     `Admin visuals must not carry a row for the retired provider ${provider}`,

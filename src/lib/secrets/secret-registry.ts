@@ -39,6 +39,12 @@ export type SecretDefinition = {
   neverStore?: boolean;
   /** Set false for a value the login sync must not copy out of the environment. */
   syncFromEnvironment?: boolean;
+  /**
+   * Read by an operator's shell or a script, never by the running app. "Missing" on the panel is
+   * the right state for one of these, so the row says so instead of reading as a broken key - a
+   * red missing badge on a key that is missing on purpose is how a healthy panel starts looking ill.
+   */
+  operatorOnly?: boolean;
 };
 
 export const SECRET_GROUPS: { id: SecretGroup; label: string }[] = [
@@ -319,6 +325,14 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     testable: true,
   },
   {
+    key: "FACEBOOK_LOGIN_CONFIG_ID",
+    label: "معرّف تكوين تسجيل الدخول لفيسبوك",
+    group: "social",
+    description: "تطبيق Meta من نوع Business يسجّل الدخول عبر تكوين مسمّى: يُرسل هذا المعرّف كـ config_id بدلًا من scope، وهو ما يمنح التطبيق أصول الصفحة. بدونه تُمنح الصلاحيات وحدها ولا تعود أي صفحة.",
+    required: false,
+    testable: false,
+  },
+  {
     key: "GITHUB_TOKEN",
     label: "توكن جيتهاب",
     group: "publishing",
@@ -360,30 +374,6 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     required: false,
     testable: false,
     publicAtBuild: true,
-  },
-  {
-    key: "FREE_VIDEO_PROVIDER_URL",
-    label: "عنوان مزوّد الفيديو",
-    group: "video",
-    description: "خدمة توليد الفيديو البديلة.",
-    required: false,
-    testable: true,
-  },
-  {
-    key: "FREE_VIDEO_PROVIDER_TOKEN",
-    label: "توكن مزوّد الفيديو",
-    group: "video",
-    description: "توكن تلك الخدمة.",
-    required: false,
-    testable: false,
-  },
-  {
-    key: "COMFYUI_BASE_URL",
-    label: "عنوان ComfyUI",
-    group: "video",
-    description: "خادم التوليد المحلي.",
-    required: false,
-    testable: true,
   },
   {
     key: "AUTH_CALLBACK_URL",
@@ -472,6 +462,7 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     description: "يستخدمه سكربت ضبط حماية الحافة ليتجاوز حدود الطلبات أثناء التطبيق.",
     required: false,
     testable: false,
+    operatorOnly: true,
   },
   {
     key: "ZIKR_SECRETS_KEY",

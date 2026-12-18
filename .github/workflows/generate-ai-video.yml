@@ -1,10 +1,23 @@
 name: ZIKR Autonomous AI Video Worker
 
 on:
-  # GitHub Actions is the sole production owner for recurring video generation.
+  # The Worker in workers/cron-trigger dispatches this workflow at 03:17, 09:17, 15:17 and
+  # 21:17Z, and it is punctual: measured 2026-12-16, its dispatch landed at 09:20:25Z while the
+  # scheduled fire that day produced its own run at 10:08:29Z with zero claims.
+  #
+  # GitHub's fires were late rather than dropped - 21:17Z arrived at 22:37:48Z, 03:17Z at
+  # 03:59:10Z, 09:17Z at 10:08:29Z - so four of them were four duplicates of a punctual
+  # dispatch, at the cost of Actions minutes and a runs list nobody can read.
+  #
+  # What is left is one daily fire as a fallback, not a cadence. The Worker is an admin route
+  # on Cloudflare, and if it breaks nothing dispatches at all: one fire a day means a broken
+  # Worker degrades to daily publishing instead of silent nothing, and the admin dashboard
+  # already flags a failed last run inside that day. Deleting the schedule entirely would make
+  # the Worker a single point of failure for the whole video pipeline.
+  #
   # Publishing is intentionally handled by a separate GitHub workflow.
   schedule:
-    - cron: "17 3,9,15,21 * * *"
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       batch_size:
@@ -122,17 +135,13 @@ jobs:
       AUTO_VIDEO_URGENT: ${{ inputs.urgent || 'false' }}
       VIDEO_DAILY_LIMIT: "24"
       VIDEO_AUTOMATION_DRY_RUN: "false"
-      VIDEO_AI_ENABLED: "false"
+      VIDEO_AI_ENABLED: "true"
       VIDEO_AI_ATTEMPTS_PER_RUN: "4"
-      VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"
-      FREE_VIDEO_PROVIDER_ENABLED: "false"
-      COMFYUI_ENABLED: "false"
-      HF_WAN_VIDEO_ENABLED: "false"
-      HF_LTX_FAST_VIDEO_ENABLED: "false"
+      VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"
+      HF_WAN_VIDEO_ENABLED: "true"
       HF_VIDEO_PROVIDER_TIMEOUT_MS: "150000"
       VIDEO_WORKER_BATCH_SIZE: "2"
       HF_WAN_SPACE: "zerogpu-aoti/wan2-2-fp8da-aoti-faster"
-      HF_LTX_FAST_SPACE: "Lightricks/ltx-video-distilled"
       ARABIC_TTS_VENV: ${{ github.workspace }}/.automation-venv
       ARABIC_TTS_PROFILE: "hadith_male_msa"
       ARABIC_TTS_PYTHON: ${{ github.workspace }}/.automation-venv/bin/python
@@ -337,8 +346,16 @@ jobs:
   # pins, proves the library that actually loads, then draws one caption frame per category and
   # uploads them. It touches no queue, renders no video and publishes nothing: its only output is
   # seven frames a person looks at before Arabic video is allowed to publish again.
+  # Runs on every run, not only when a human dispatches with an input set. A proof job behind an input is
+  # not a proof: it reads as «skipped» on every scheduled run, and skipped beside a failed run reads as
+  # «it was skipped because something broke», which is worse than either. The Quality Gate measures where
+  # the caption lands (#999); this measures whether the marks are on their letters, per category, which is
+  # a different question and the one that shipped a detached verse once.
+  #
+  # Note for whoever reads a failure log: «E: Failed to fetch https://packages.microsoft.com/... 403
+  # Forbidden» appears while this job installs packages. It is that apt repo refusing, not this
+  # workflow, and it does not fail the run.
   caption-render-check:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.caption_render_check == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

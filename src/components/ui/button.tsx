@@ -7,14 +7,17 @@ type Variant = "primary" | "secondary" | "ghost" | "outline";
 type Size = "sm" | "md" | "lg" | "icon";
 
 const variantStyles: Record<Variant, string> = {
-  primary: "bg-brand-gold text-brand-emeraldDeep hover:bg-brand-goldSoft",
+  primary:
+    "bg-brand-gold text-brand-emeraldDeep hover:bg-brand-goldSoft disabled:opacity-50",
   // on-dark: the fill is deep green, so the cream text must stay cream. Without it
   // the page-wide cream-to-ink override turned this text into ink on deep green,
   // which measured 1.68:1 on «نسخ التقييم» and «مسح».
   secondary:
-    "on-dark bg-brand-emerald text-brand-cream border border-brand-gold/50 hover:bg-brand-emeraldDeep",
-  ghost: "text-brand-gold hover:bg-brand-gold/10",
-  outline: "border border-brand-gold/50 text-brand-gold hover:bg-brand-gold/10",
+    "on-dark bg-brand-emerald text-brand-cream border border-brand-gold/50 hover:bg-brand-emeraldDeep disabled:opacity-50",
+  ghost:
+    "text-brand-gold hover:bg-brand-gold/10 disabled:opacity-100 disabled:text-brand-cream/60",
+  outline:
+    "border border-brand-gold/50 text-brand-gold hover:bg-brand-gold/10 disabled:opacity-100 disabled:border-brand-gold/25 disabled:text-brand-cream/60",
 };
 
 const sizeStyles: Record<Size, string> = {
@@ -25,7 +28,7 @@ const sizeStyles: Record<Size, string> = {
 };
 
 const baseStyles =
-  "inline-flex items-center justify-center rounded-xl font-semibold transition disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center rounded-xl font-semibold transition disabled:pointer-events-none";
 
 type CommonButtonProps = {
   variant?: Variant;

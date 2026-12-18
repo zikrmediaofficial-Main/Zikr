@@ -1,4 +1,20 @@
 {
   "$comment": "A failed post-deploy load check blocks deploys of any commit that contains it, because a rollback cannot undo a commit on main. A fixing commit clears it here with a reason, so the fix is deployable by construction and a silent skip is impossible. An entry without a reason clears nothing.",
-  "clears": []
+  "clears": [
+    {
+      "sha": "18d2f8428084efee3acee8ae4aa636b1f4f7da20",
+      "reason": "The load check recorded a failure for this commit that did not happen: its rollback job was skipped and nothing was reverted, and the deploy job itself completed successfully with the post-deploy load check passing. Recorded here so the fix commits on top of it are deployable; #720 fixes the two causes (multi-line output written as one line, and a deploy run whose deploy job never ran being judged).",
+      "clearedAt": "2026-12-16"
+    },
+    {
+      "sha": "27bfb9a054d4b6bd84b9d0cb1fba13c3fe90b9d6",
+      "reason": "The load check that rolled this commit back measured the edge, not the site. Nine routes answered Cloudflare's bot-protection block page to the GitHub runner - the check's own output says 'this says nothing about the Worker' - and the rollback job reverted 27bfb9a0 to d596a59c at 12:50Z over that. Nothing about this commit failed: the deploy itself completed green, the routes it touched answer normally to a browser, and the run that undid it was postdeploy-load-check 49799173934. Cleared so the fix on top of it is deployable, and the fix is the check itself: an edge challenge is now inconclusive rather than a failure, and cannot trigger a rollback.",
+      "clearedAt": "2026-12-16"
+    },
+    {
+      "sha": "024000cfa2a47180b132b56580514fc9095d91c1",
+      "reason": "The load check that rolled this commit back measured the edge, not the site. Run 49819632898 (postdeploy-load-check), job load-check, step \"Burst check\" failed at 14:34Z on five routes, all answering 403 with Cloudflare's block page: /profile, /hadith/bukhari/3649, /hadith/muslim/3510, /en/hadith/ibnmajah/3834 and /en/dua/zikr-dua-quran-002201. The run's own per-route class block recorded them as \"challenge\": 1, and /profile is in that list - a route the runner must reach through the edge before any Worker runs - which places the challenge in front of the Worker rather than inside it. The rollback job then restored Worker version f8cd27cd (8ce55d6c's build) at 14:34:45Z. The two probes that failed were the redirect contract and the detail routes, and neither asked the classifier; #783 routes both through it, so a challenge or a throttle there is now inconclusive and cannot fail the run or trigger a rollback, while a 1102 and a 404 still fail. Cleared so the fix on top of it is deployable.",
+      "clearedAt": "2026-12-16"
+    }
+  ]
 }

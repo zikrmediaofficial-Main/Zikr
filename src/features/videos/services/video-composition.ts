@@ -24,6 +24,12 @@ type CompositionPreset = {
   bodyY: number;
   contrast: number;
   saturation: number;
+  /**
+   * A category's own caption size as a fraction of the frame height, when the look's default is too
+   * small for the content. Quran only today; everything else falls back to the look. It belongs on
+   * the preset because the preset is what carries it to the renderer.
+   */
+  captionHeightFraction?: number;
 };
 
 export type VideoCompositionProfile = CompositionPreset & {
@@ -42,6 +48,11 @@ export type VideoCompositionProfile = CompositionPreset & {
   linesPerPage: number;
   titleFontSize: number;
   bodyFontSize: number;
+  /**
+   * A category's own caption size, as a fraction of the frame height, when the full-frame look's
+   * default is too small for the content. Quran only today; everything else falls back to the look.
+   */
+  captionHeightFraction?: number;
   cameraPath: VideoCameraPath;
   zoomIncrement: number;
   fontFamily: "Noto Naskh Arabic" | "Noto Sans Arabic" | "Amiri";
@@ -62,10 +73,19 @@ const PRESETS: Record<VideoCompositionKey, CompositionPreset> = {
     panelHex: "06130F",
     panelOpacity: 0.62,
     panelX: 0.095, panelY: 0.295, panelWidth: 0.81, panelHeight: 0.43,
-    lineCharsVertical: 26, lineCharsHorizontal: 48,
+    // 34 characters a line, not 26. The wrap is a character count and the pages are planned from it,
+    // so this is the value that decides how many pages a chapter takes - the font size does not touch
+    // pagination at all. At 34 Al-Jumu'ah is 13 pages with one ayah across a page boundary; at 26 it
+    // was 22 pages with five. 34 characters at this size is about 388 px of a 1080-wide frame.
+    lineCharsVertical: 34, lineCharsHorizontal: 48,
     linesPerPageVertical: 3, linesPerPageHorizontal: 2,
     titleSizeVertical: 48, titleSizeHorizontal: 39,
     bodySizeVertical: 64, bodySizeHorizontal: 50,
+    // The verse is drawn at 2.8125% of the frame height - 54 px on a 1920-tall frame - rather than the
+    // full-frame look's 1.8%. Measured on a rendered frame: 35 px put a line at 1.9% of the height,
+    // which is about half what a phone wants, and 54 px puts it at 2.9%, inside the three-to-four
+    // percent band. Quran only: the other categories keep the look's own fraction.
+    captionHeightFraction: 0.028125,
     bodyY: 0.515, contrast: 1.10, saturation: 1.04,
   },
   hadith: {
@@ -547,6 +567,7 @@ export function resolveVideoComposition(input: {
     linesPerPage: isVertical ? preset.linesPerPageVertical : preset.linesPerPageHorizontal,
     titleFontSize: isVertical ? preset.titleSizeVertical : preset.titleSizeHorizontal,
     bodyFontSize: isVertical ? preset.bodySizeVertical : preset.bodySizeHorizontal,
+    ...(preset.captionHeightFraction != null ? { captionHeightFraction: preset.captionHeightFraction } : {}),
     cameraPath,
     zoomIncrement,
     fontFamily,
@@ -589,6 +610,31 @@ export function resolveCaptionBandRatio(
   const topRatio = Math.max(0, anchor - half);
   const bottomRatio = Math.min(1, anchor + half);
   return { topRatio, bottomRatio };
+}
+
+/**
+ * The widest share of the frame the burned-in text screen may ever be told to ignore.
+ *
+ * The exclusion exists so our own card is not mistaken for someone else's burned-in caption. It must
+ * never become a way to switch the screen off: a composition that asks for a band covering most of
+ * the picture gets half of it, centred where it asked, and the rest of the frame keeps being
+ * screened. Measured 2026-12-17: our own dhikr card sits well inside half the frame, so the clamp
+ * costs the legitimate case nothing.
+ */
+export const MAX_EXCLUDED_BAND_SPAN = 0.5;
+
+/** Keep an excluded band inside the frame and inside MAX_EXCLUDED_BAND_SPAN. */
+export function clampCaptionBand(band: { topRatio: number; bottomRatio: number }): { topRatio: number; bottomRatio: number } {
+  const top = Math.min(1, Math.max(0, Number.isFinite(band.topRatio) ? band.topRatio : 0));
+  const bottom = Math.min(1, Math.max(0, Number.isFinite(band.bottomRatio) ? band.bottomRatio : 0));
+  if (bottom <= top) return { topRatio: top, bottomRatio: top };
+  if (bottom - top <= MAX_EXCLUDED_BAND_SPAN) return { topRatio: top, bottomRatio: bottom };
+  const centre = (top + bottom) / 2;
+  const half = MAX_EXCLUDED_BAND_SPAN / 2;
+  return {
+    topRatio: Math.max(0, Math.min(1 - MAX_EXCLUDED_BAND_SPAN, centre - half)),
+    bottomRatio: Math.min(1, Math.max(MAX_EXCLUDED_BAND_SPAN, centre + half)),
+  };
 }
 
 export function planCaptionTimings(

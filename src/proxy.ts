@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
+import { carriesSupabaseSession, withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { stampTiming } from "@/lib/observability/route-timing";
+import { getPublicEnv } from "@/lib/env";
 import { deploymentEnvironment } from "@/lib/deployment-environment";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/wird/memorization"];
@@ -47,6 +50,8 @@ function nextWithPathHeader(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  const startedAt = performance.now();
+  const marks: Array<[string, number]> = [];
   const { pathname } = request.nextUrl;
 
   // Keep every production request on the canonical public origin so browser
@@ -90,7 +95,20 @@ export async function proxy(request: NextRequest) {
   // asset. Free-plan analytics cannot separate them, so the class travels with the response and
   // whoever counts requests reads it from here rather than guessing.
   response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
+  // A request with no Supabase session cookie cannot belong to a signed-in user, so the
+  // session read - and the client built before it - is pure cost there. On /auth/login,
+  // which is no-store, that cost lands on the request that has to start a cold isolate.
+  // A stale, expired or malformed token still counts as a session and is still read.
+  const publicEnv = getPublicEnv();
+  const carriesSession = carriesSupabaseSession(request.cookies.getAll(), publicEnv.NEXT_PUBLIC_SUPABASE_URL ?? "");
+  if (!carriesSession) {
+    const done = stampTiming(response, startedAt, marks, false);
+    return isProtected ? redirectToLogin(request, done) : done;
+  }
+
+  const clientStart = performance.now();
   const { supabase, configured } = createMiddlewareClient(request, response);
+  marks.push(["client", performance.now() - clientStart]);
 
   if (!configured || !supabase) {
     return isProtected ? redirectToLogin(request, response) : response;
@@ -100,6 +118,7 @@ export async function proxy(request: NextRequest) {
   // The refreshed session cookies are written onto `response` by the
   // cookie callbacks inside createMiddlewareClient.
   let user = null;
+  const sessionStart = performance.now();
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -107,6 +126,7 @@ export async function proxy(request: NextRequest) {
     // Malformed or stale cookies must not turn every request into a 500.
     user = null;
   }
+  marks.push(["session", performance.now() - sessionStart]);
 
   if (!user && isProtected) {
     return redirectToLogin(request, response);
@@ -121,8 +141,29 @@ export async function proxy(request: NextRequest) {
     );
   }
 
+  // A refreshed session must reach the handler on THIS request. The headers above were
+  // snapshotted before the refresh ran, so the handler's own client read the expired token,
+  // resolved anonymous, and answered 401 to a signed-in admin. Rebuild the forwarded headers
+  // from the cookie store the refresh wrote to, and keep the Set-Cookie headers on the
+  // replacement response. One handler run, with the right cookie - not a retry.
+  if (user) {
+    const forwardedHeaders = withRefreshedCookies(request.headers, request.cookies.getAll());
+    forwardedHeaders.set("x-zikr-pathname", pathname);
+    const forwardedCsp = withCsp(forwardedHeaders);
+    const forwarded = NextResponse.next({ request: { headers: forwardedHeaders } });
+    forwarded.headers.set("Content-Security-Policy", forwardedCsp);
+    forwarded.headers.set(
+      "x-zikr-request-class",
+      classifyRequest({ pathname, search: request.nextUrl.search, headers: request.headers }),
+    );
+    // Stamped in place: stampTiming returns the response it was given, so the
+    // replacement this hands back is still the one carrying the refreshed cookies.
+    stampTiming(forwarded, startedAt, marks, true);
+    return copyResponseCookies(response, forwarded);
+  }
+
   // Return the same `response` so Set-Cookie headers are forwarded
-  return response;
+  return stampTiming(response, startedAt, marks, true);
 }
 
 export const config = {

@@ -1,0 +1,23 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const pw=fs.readFileSync('/tmp/sweep-pass.txt','utf8').trim();
+const b=await chromium.launch({headless:true,args:['--disable-blink-features=AutomationControlled']});
+const ctx=await b.newContext({viewport:{width:1280,height:900},userAgent:UA,locale:'ar'});
+const p=await ctx.newPage();
+await p.goto('https://zikrmediaofficial.dpdns.org/auth/login',{waitUntil:'domcontentloaded',timeout:60000});
+await p.waitForTimeout(2500);
+await p.fill('input[type=email]','admin-sweep@zikrmediaofficial.dpdns.org');
+await p.fill('input[type=password]',pw);
+await Promise.all([p.waitForLoadState('domcontentloaded'), p.click('button[type=submit]')]);
+await p.waitForTimeout(6000);
+console.log('after login url', p.url().slice(0,90));
+await p.goto('https://zikrmediaofficial.dpdns.org/admin',{waitUntil:'domcontentloaded',timeout:60000});
+await p.waitForTimeout(3500);
+console.log('admin url', p.url().slice(0,90), 'title', (await p.title()).slice(0,60));
+console.log('body', (await p.evaluate(()=>document.body.innerText)).slice(0,160).replace(/\s+/g,' '));
+const cookies=await ctx.cookies();
+const auth=cookies.find(c=>/auth-token/.test(c.name));
+if(auth){fs.writeFileSync('/tmp/session-cookie-sweep.txt',auth.value);console.log('cookie saved len',auth.value.length);}
+await p.screenshot({path:'/downloads/walk/sweep-probe.png'});
+await b.close();

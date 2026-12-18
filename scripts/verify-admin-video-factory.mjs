@@ -252,6 +252,14 @@ if (!permissions.includes("'video.delete'")) failures.push("video.delete permiss
 if (!permissions.includes("'video.manage', 'video.delete'")) failures.push("video_manager role must own video permissions");
 
 const hub = read("src/app/(ar)/admin/video/page.tsx");
+// The hub is now a dashboard of eight cards and the studio owns its own doors, so a
+// destination is reachable if any of the hub's surfaces names it. The single config is where
+// the studio's doors and panels are declared; reading it here keeps this check about
+// reachability instead of about which file the link was typed into.
+const studioGroupsSource = read("src/features/admin/video-studio/config/studio-groups.ts");
+const studioPageSource = read("src/app/(ar)/admin/video/studio/page.tsx");
+const adminNavigation = read("src/features/admin/config/navigation.ts");
+const hubSurfaces = [hub, studioPageSource, studioGroupsSource, adminNavigation].join("\n");
 for (const [href, route] of [
   ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
   ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
@@ -261,7 +269,7 @@ for (const [href, route] of [
   ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
   ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
 ]) {
-  if (!hub.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
+  if (!hubSurfaces.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
 }
 
@@ -287,11 +295,13 @@ for (const retiredPath of retiredAdminPages) {
 }
 
 const page = read("src/app/(ar)/admin/video/studio/page.tsx");
-if (!page.includes('requireAdminPermission("video.manage")')) failures.push("Video Studio admin page must require video.manage");
+// The studio renders on the area's read permission and its writes keep manage. The page gate is the
+// read one; the generation routes are asserted separately below, and they still require video.manage.
+if (!page.includes('requireAdminPermission("video.read")')) failures.push("Video Studio admin page must require video.read to render");
 
 const canonicalQueue = read("src/app/(ar)/admin/video/requests/page.tsx");
 if (!canonicalQueue.includes("AdminVideoRequestsClient")) failures.push("Video Factory queue must render the feature-owned queue client");
-if (!canonicalQueue.includes('requireAdminPermission("video.manage")')) failures.push("Video Factory queue must require video.manage");
+if (!canonicalQueue.includes('requireAdminPermission("video.read")')) failures.push("Video Factory queue must require video.read to render; its decisions keep video.manage");
 const socialClient = read("src/app/(ar)/admin/social/social-client.tsx");
 if (socialClient.includes('href="/admin/video-requests"') || socialClient.includes('href="/admin/videos"')) {
   failures.push("Video review links must target the canonical /admin/video/requests page, not a missing route");
@@ -312,7 +322,9 @@ for (const adminPage of [
   "src/app/(ar)/admin/audio/quran/page.tsx",
 ]) {
   const source = read(adminPage);
-  if (!source.includes('requireAdminPermission("video.manage")') && !source.includes('requireAdminPermission("audio.manage")')) {
+  const rendersOnRead = source.includes('requireAdminPermission("video.read")');
+  const rendersOnAudio = source.includes('requireAdminPermission("audio.manage")');
+  if (!rendersOnRead && !rendersOnAudio) {
     failures.push(`${adminPage} must be protected by its canonical admin permission`);
   }
 }
@@ -330,11 +342,12 @@ for (const [panelId, modulePath] of [
   if (!studioClientRoute.includes(modulePath)) {
     failures.push(`Video Studio must mount the ${panelId} panel from feature ownership: ${modulePath}`);
   }
-  if (!studioClientRoute.includes(`id: "${panelId}"`)) {
+  if (!studioGroupsSource.includes(`id: "${panelId}"`)) {
     failures.push(`Video Studio panel tab is missing its id: ${panelId}`);
   }
 }
-if (!studioClientRoute.includes('id: "create"')) failures.push("Video Studio must keep the creation panel as the first tab");
+const firstTab = (studioGroupsSource.match(/tabs:\s*\[\s*\{\s*id:\s*"([a-z-]+)"/) ?? [])[1];
+if (firstTab !== "create") failures.push("Video Studio must keep the creation panel as the first tab");
 if (!studioClientRoute.includes('@/features/admin/video-studio/components/admin-video-studio-client')) failures.push("Video Studio must import its client from feature ownership");
 if (!canonicalQueue.includes('@/features/admin/video-requests/components/admin-video-requests-client')) failures.push("Video Requests page must import its client from feature ownership");
 if (existsSync("src/app/(ar)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");
@@ -389,17 +402,49 @@ if (!worker.includes("source_hash: rendered.sourceHash") || !worker.includes("co
 }
 const generationWorkflow = read(".github/workflows/generate-ai-video.yml");
 const providerTypes = read("src/features/videos/providers/types.ts");
-if (
-  !generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') ||
-  !generationWorkflow.includes('VIDEO_AI_ENABLED: "false"') ||
-  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') ||
-  !generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') ||
-  !generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') ||
-  !providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())")
-) {
-  failures.push("scheduled video generation must explicitly disable the Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
+const budgetSource = read("src/features/videos/providers/free-gpu-budget.ts");
+const adapterSource = read("src/features/videos/providers/hf-space-provider.ts");
+const budgetMigration = read("supabase/migrations/20261216170000_video_free_gpu_budget.sql");
+const videoWorkerSource = read("scripts/jobs/template-video-automation.ts");
+
+// What the scheduled worker promises, as three clauses that can each fail on their own.
+// It used to promise the opposite of clause 1 - the generative providers explicitly off -
+// and that was right while they produced nothing. The owner changed it on 2026-12-16:
+// every generator either works or is gone, and a generator that is wired and permanently
+// switched off is neither. The promise is now that they are available, that the free GPU
+// budget stops them when the day is spent, and that the four excluded categories never
+// reach a generative provider at all.
+const providersAvailable =
+  generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') &&
+  generationWorkflow.includes('VIDEO_AI_ENABLED: "true"') &&
+  generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "true"') &&
+  generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"') &&
+  generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') &&
+  // Paid Gemini planning stays off in free-only mode even with the switch on.
+  generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') &&
+  providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())");
+
+const budgetRefusesWhenSpent =
+  adapterSource.includes("reserveFreeGpuSeconds") &&
+  budgetSource.includes("daily free GPU budget spent, resets at") &&
+  budgetSource.includes("no free GPU call was made") &&
+  budgetMigration.includes("reserve_video_free_gpu_seconds") &&
+  budgetMigration.includes("on conflict (budget_day) do update");
+
+const exclusionBeforeRouter = (() => {
+  const exclusion = videoWorkerSource.indexOf('!["quran", "hadith", "dua", "adhkar"].includes(String(request.category))');
+  const router = videoWorkerSource.indexOf("createVideoProviderRouter(");
+  return exclusion >= 0 && router > exclusion;
+})();
+
+if (!providersAvailable) {
+  failures.push("scheduled video generation must ship with the generative providers available: AI on, hf_wan on, the order hf_wan,clip_library,template, and paid Gemini planning still off in free-only mode");
+}
+if (!budgetRefusesWhenSpent) {
+  failures.push("the free GPU budget must refuse a call before it is made and say so in words the panel can show: a provider failure invites a retry, a spent budget with a reset hour does not");
+}
+if (!exclusionBeforeRouter) {
+  failures.push("quran, hadith, dua and adhkar must be excluded before the provider router is built, not filtered inside it");
 }
 const leaseWrappedSocialEnqueue = /await\s+withLeaseHeartbeat\s*\(\s*\(signal\)\s*=>\s*queueSocialItems\s*\(\s*request\s*,\s*rendered\.videoUrl\s*,\s*signal\s*\)\s*,?\s*\)/.test(worker);
 if (!/async\s+function\s+queueSocialItems\s*\(/.test(worker) ||
@@ -508,14 +553,17 @@ for (const token of [
 if (approvalRoute.includes("publishedInternally: true") || approvalRoute.includes("catalogPublished: true")) {
   failures.push("Admin approval must not claim that the internal content-publishing queue has already published the video");
 }
-const internalVideoMediaValidation = contentPublisher.match(
-  /const parsed = new URL\(mediaUrl\);([\s\S]*?)\n\s*\} catch \{/,
-)?.[1] ?? "";
+// The Cloudinary ownership and media-state checks moved into the canonical predicate in
+// video-media-contract; the publisher must still call it and the predicate must still refuse
+// retired media, so both halves are asserted where they now live.
+const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
 if (!contentPublisher.includes("content_publish_queue") ||
     !contentPublisher.includes("inspectVideoQueueItemApproval") ||
     !contentPublisher.includes("!approval.approved") ||
-    !internalVideoMediaValidation.includes('metadata.mediaState !== "purged"') ||
-    !internalVideoMediaValidation.includes('metadata.mediaState !== "unlinked"') ||
+    !contentPublisher.includes("isApprovedZikrOwnedCloudinaryMedia(metadata)") ||
+    !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
+    !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
+    !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||
     !contentPublisher.includes("row.published !== false")) {
   failures.push("Internal video publication must remain behind the scheduled content queue's QA and media-state checks");
 }

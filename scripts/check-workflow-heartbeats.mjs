@@ -42,6 +42,9 @@ export const WATCHDOG_TARGETS = Object.freeze([
   { workflow: "storage-retention.yml", name: "Storage retention", maxGapMinutes: 26 * 60 },
   { workflow: "sync-social-insights.yml", name: "Social insights sync", maxGapMinutes: 26 * 60 },
   { workflow: "supabase-production-health.yml", name: "Supabase production health", maxGapMinutes: 26 * 60 },
+  // Daily since 2026-12-17. A weekly sweep reported a migration as missing for a week after
+  // production had applied it, so the answer it gave was about the day it ran, not about now.
+  { workflow: "migration-coverage-full-sweep.yml", name: "Migration coverage sweep", maxGapMinutes: 26 * 60 },
   { workflow: "audit-video-media.yml", name: "Published video media audit", maxGapMinutes: 26 * 60, inputs: { confirmation: "RUN_MEDIA_AUDIT" } },
 ]);
 

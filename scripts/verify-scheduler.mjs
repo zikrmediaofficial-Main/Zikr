@@ -11,7 +11,14 @@ const read = (path) => {
 };
 
 const workflow = read(".github/workflows/generate-ai-video.yml");
-if (!workflow.includes('cron: "17 3,9,15,21 * * *"')) failures.push("GitHub video worker must own the four-times-daily production schedule");
+// A scheduled fire, not that exact one: the Worker in workers/cron-trigger dispatches the four
+// slots punctually, GitHub's fires arrived 42 to 103 minutes late and duplicated them, and what is
+// left here is one daily fallback so a broken Worker route degrades to daily publishing rather than
+// silence. The hours and their count are scripts/tests/cron-trigger-video-slot.test.mjs's
+// invariant, because that file reads both the workflow and the Worker.
+if (!/^\s{2}schedule:\s*$/m.test(workflow) || !/^\s*-\s*cron:\s*"/m.test(workflow)) {
+  failures.push("GitHub video worker must keep a scheduled production fallback: with none, a broken Worker route stops publishing silently");
+}
 if (workflow.includes("\n  push:")) failures.push("production video generation must not start automatically on source pushes");
 if (!workflow.includes("if: github.ref == 'refs/heads/main'")) failures.push("video worker must restrict production secrets to main");
 if (!workflow.includes("environment: production")) failures.push("video worker must use the existing production-secret environment");

@@ -91,8 +91,12 @@ const facebookOAuthPolicy = readFileSync(
   "utf8",
 );
 assert.match(facebookConnect, /requireAdminApi\("social.manage"\)/);
-assert.ok(facebookConnect.includes("dialog/oauth"));
-assert.ok(facebookConnect.includes("FACEBOOK_REQUESTED_PERMISSIONS.join"));
+// The dialog URL moved into the shared builder when the business-type login configuration landed, so
+// the contract follows it there: the builder names the dialog and asks for the requested permissions on
+// the classic path, and the route goes through the builder rather than building its own URL.
+assert.ok(facebookConnect.includes("buildFacebookLoginDialogUrl("));
+assert.ok(facebookOAuthPolicy.includes("dialog/oauth"));
+assert.ok(facebookOAuthPolicy.includes("FACEBOOK_REQUESTED_PERMISSIONS"));
 assert.match(facebookOAuthPolicy, /pages_manage_posts/);
 assert.match(facebookOAuthPolicy, /read_insights/);
 assert.doesNotMatch(facebookConnect, /pages_manage_engagement/);

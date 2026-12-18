@@ -322,6 +322,34 @@ export function resolveCatalogThumbnail(
   return fallbackThumbnail;
 }
 
+/**
+ * ZIKR-owned media is media ZIKR produced and hosts itself. The video factory is
+ * one way a film becomes ZIKR-owned; the clay lane is another. Every row written
+ * before the ownership flag existed carries the factory generator marker, so that
+ * marker keeps counting. The flag exists so a row can record its real provenance
+ * without claiming the factory generated it, and it changes nothing else: the URL,
+ * the media state and the audience are still checked where they always were.
+ */
+export function isZikrOwnedMedia(metadata: Record<string, unknown>): boolean {
+  return metadata.generator === "zikr_internal_video_factory" || metadata.zikrOwnedMedia === true;
+}
+
+/** The Cloudinary master of a ZIKR-owned film, as the publication gate measures it. */
+export function isApprovedZikrOwnedCloudinaryMedia(metadata: Record<string, unknown>): boolean {
+  const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl : "";
+  try {
+    const parsed = new URL(mediaUrl);
+    return parsed.protocol === "https:" &&
+      parsed.hostname === "res.cloudinary.com" &&
+      parsed.pathname.includes("/video/upload/") &&
+      isZikrOwnedMedia(metadata) &&
+      metadata.mediaState !== "purged" &&
+      metadata.mediaState !== "unlinked";
+  } catch {
+    return false;
+  }
+}
+
 export function isUnlinkedInternalVideoMedia(row: Record<string, unknown>): boolean {
   const metadata = metadataFor(row);
   return metadata.generator === "zikr_internal_video_factory" && metadata.mediaState === "unlinked";

@@ -1,0 +1,303 @@
+name: promo-library-upload
+
+# The only way the campaign films get onto Cloudinary, and the only way the manifest gets written.
+#
+# Dispatch only, on purpose. It uploads twenty files to a free-tier account and rewrites a manifest
+# in the repository; neither belongs on a push, a schedule or a pull request. Nothing else in the
+# repository can run it either: the three Cloudinary values exist as repository secrets, and a
+# secret's value is readable only inside a workflow run, so a script that needs them needs this file
+# to be executable at all.
+#
+# The order this enforces is the point. scripts/upload-promo-library.mjs reads the account's usage
+# first and refuses to start if the batch does not fit, uploads sequentially, stops at the first
+# failure, and writes a manifest containing only what Cloudinary returned. The commit step then
+# records that manifest and prints the sha, so the manifest in the tree can be traced to the run
+# that produced it without opening this tab.
+#
+# A green run means all twenty files are on Cloudinary and the manifest names them. A partial upload
+# is red, because a half-full library that reports success is the failure mode this exists against.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_dir:
+        description: Directory holding the campaign mp4s, relative to the repository root
+        required: true
+        default: public/promos
+        type: string
+      dry_run:
+        description: Print the batch and upload nothing
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      rows_only:
+        description: Write the missing request rows for films already on Cloudinary, and upload nothing
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      source_url:
+        description: Optional. Fetch this mp4 into the runner and upload it from there, for a film that lives outside the repository
+        required: false
+        default: ""
+        type: string
+      only:
+        description: Optional. Upload only the film whose slug matches this, instead of the whole directory
+        required: false
+        default: ""
+        type: string
+      asset_only:
+        description: Optional. With source_url, put the file on Cloudinary and print its secure_url and public_id, writing no manifest and no request row
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      asset_public_id:
+        description: Optional. The Cloudinary public_id for asset_only, without extension
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zikr-promo-library-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload the films, then write the manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout the dispatched branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # A master rendered on a sandbox cannot reach a runner: attachments between lanes cap at
+      # 20 MB and there is no shared disk. So a film that lives elsewhere is fetched here, into the
+      # same directory shape the uploader already reads, and nothing about the upload changes.
+      - name: Fetch the film named by source_url
+        if: inputs.source_url != ''
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          ONLY: ${{ inputs.only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$ONLY" ]; then
+            echo "::error::source_url needs a slug in 'only', because the file name is what becomes the film's identity and an empty one would land under a made-up name."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/promos"
+          target="$RUNNER_TEMP/promos/$ONLY.mp4"
+          code=$(curl -sSL -m 900 -o "$target" -w '%{http_code}' "$SOURCE_URL")
+          if [ "$code" != "200" ]; then
+            echo "::error::the source_url did not return 200 (HTTP $code), so there is nothing to upload."
+            exit 1
+          fi
+          size=$(wc -c < "$target")
+          echo "fetched $ONLY.mp4: $size bytes from source_url" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -lt 100000 ]; then
+            echo "::error::the fetched file is $size bytes, which is not a video. A 404 page saved with a .mp4 name is the failure this refuses."
+            exit 1
+          fi
+          if ! head -c 12 "$target" | grep -qa "ftyp"; then
+            echo "::error::the fetched file does not start with an mp4 ftyp box, so it is not an mp4 whatever its name says."
+            exit 1
+          fi
+
+      # A programme episode is not a promo: it has no entry in the promo manifest, so the uploader
+      # below has nothing to plan and would correctly do nothing. This puts the file on Cloudinary
+      # and prints what Cloudinary returned - the secure_url and the public_id - and writes no
+      # manifest and no request row, because the film's row is written separately with its caption.
+      - name: Put the file on Cloudinary and report what it returned
+        if: inputs.asset_only == 'true' && inputs.source_url != ''
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          ONLY: ${{ inputs.only }}
+          ASSET_PUBLIC_ID: ${{ inputs.asset_public_id }}
+          FETCHED_FILE: ${{ runner.temp }}/promos/${{ inputs.only }}.mp4
+          PUBLIC_ID: ${{ inputs.asset_public_id || inputs.only }}
+          FILE: ${{ runner.temp }}/promos/${{ inputs.only }}.mp4
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "$FETCHED_FILE" ]; then
+            echo "::error::asset_only needs source_url to have fetched a file first; $FETCHED_FILE is not there."
+            exit 1
+          fi
+          public_id="${ASSET_PUBLIC_ID:-$ONLY}"
+          node --input-type=module -e '
+            import { createHash } from "node:crypto";
+            import { readFileSync } from "node:fs";
+            const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+            const key = process.env.CLOUDINARY_API_KEY;
+            const secret = process.env.CLOUDINARY_API_SECRET;
+            const publicId = process.env.PUBLIC_ID;
+            const timestamp = Math.floor(Date.now() / 1000);
+            const params = { public_id: publicId, timestamp };
+            const toSign = Object.keys(params).sort().map((k) => k + "=" + params[k]).join("&");
+            const signature = createHash("sha1").update(toSign + secret).digest("hex");
+            const form = new FormData();
+            form.append("file", new Blob([readFileSync(process.env.FILE)]), process.env.FILE.split("/").pop());
+            form.append("api_key", key);
+            form.append("timestamp", String(timestamp));
+            form.append("public_id", publicId);
+            form.append("signature", signature);
+            const response = await fetch("https://api.cloudinary.com/v1_1/" + cloud + "/video/upload", { method: "POST", body: form });
+            const payload = await response.json();
+            if (!response.ok || !payload.secure_url) {
+              console.error("::error::Cloudinary refused the upload: " + JSON.stringify(payload).slice(0, 400));
+              process.exit(1);
+            }
+            console.log("secure_url: " + payload.secure_url);
+            console.log("public_id: " + payload.public_id);
+            console.log("bytes: " + payload.bytes + ", duration: " + payload.duration + " s, format: " + payload.format);
+            console.log("::notice::uploaded " + payload.public_id + " (" + payload.bytes + " bytes)");
+          ' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Upload
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          # The URL is a repository variable in this repo, not a secret - the quality gate reads it
+          # the same way. Without this fallback the first rows-only run had an empty SUPABASE_URL
+          # and would have failed one step later with "SUPABASE_URL مطلوبة".
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SOURCE_DIR: ${{ inputs.source_dir }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ROWS_ONLY: ${{ inputs.rows_only }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          ONLY: ${{ inputs.only }}
+          FETCHED_DIR: ${{ runner.temp }}/promos
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -n "$SOURCE_URL" ]; then
+            # The fetched file is the input; the manifest and the request rows are still written by
+            # the same script, and cloudinary_ready is still set by the media audit that probes the
+            # asset, not by this step.
+            args=(--source-dir "$FETCHED_DIR" --only "$ONLY")
+          else
+            args=(--source-dir "$SOURCE_DIR")
+          fi
+          if [ -n "$ONLY" ] && [ -z "$SOURCE_URL" ]; then args+=(--only "$ONLY"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$ROWS_ONLY" = "true" ]; then
+            # The repair path: the films are on Cloudinary and the rows are missing. The script
+            # fetches each delivery URL and hashes the bytes it gets, so a row is written against
+            # what is actually served. The commit below is still the only thing that changes.
+            args+=(--rows-only --renderer-commit "$GITHUB_SHA")
+          fi
+          set +e
+          node scripts/upload-promo-library.mjs "${args[@]}" 2>&1 | tee /tmp/upload.log
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### promo library upload"
+            echo ""
+            echo "- source: \`$SOURCE_DIR\`"
+            echo "- dry run: \`$DRY_RUN\`"
+            echo "- rows only: \`$ROWS_ONLY\`"
+            echo "- script exit: \`$code\`"
+            echo ""
+            echo '```'
+            cat /tmp/upload.log
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          exit "$code"
+
+      # In rows-only mode nothing is uploaded, so "every item is on Cloudinary" is a verdict about
+      # a thing that mode did not do. The run that proved it: ten rows written, "تم. 10 سجلًا
+      # مكتوبًا", then this step failed with "10 of 10 items are not on Cloudinary". The rows-only
+      # verdict is that every item now carries a request row.
+      - name: Every item must carry a request row, and the manifest must say so
+        if: inputs.dry_run != 'true' && inputs.rows_only == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const manifest = JSON.parse(readFileSync("src/features/promos/data/promo-library.json", "utf8"));
+            const items = Array.isArray(manifest.items) ? manifest.items : [];
+            const missing = items.filter((item) => !item?.request_id).map((item) => item?.slug ?? "unknown");
+            console.log("items: " + items.length + ", without a request row: " + missing.length);
+            for (const slug of missing) console.log("::error::" + slug + " has no request_id, so its card still says the row is missing");
+            if (missing.length > 0) process.exit(1);
+          ' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Every item must be uploaded, and the manifest must say so
+        if: inputs.dry_run != 'true' && inputs.rows_only != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const manifest = JSON.parse(readFileSync("src/features/promos/data/promo-library.json", "utf8"));
+            const items = Array.isArray(manifest.items) ? manifest.items : [];
+            const lines = [];
+            let bad = 0;
+            for (const item of items) {
+              const video = item?.cloudinary?.video?.public_id;
+              const wantsSilent = item?.has_silent_master !== false;
+              const silent = item?.cloudinary?.silent?.public_id;
+              const status = item?.status;
+              const missing = !video || (wantsSilent && !silent);
+              if (status !== "ready" || missing) {
+                bad += 1;
+                lines.push("::error::" + (item?.slug ?? "unknown") + " is " + status +
+                  " with video " + (video ?? "none") + " and silent " + (silent ?? "none"));
+              } else {
+                lines.push(item.slug + " -> " + video + (silent ? " (+ silent)" : ""));
+              }
+            }
+            for (const line of lines) console.log(line);
+            console.log("items: " + items.length + ", not uploaded: " + bad);
+            if (bad > 0) {
+              console.log("::error::" + bad + " of " + items.length + " items are not on Cloudinary. A green run means all of them are.");
+              process.exit(1);
+            }
+          ' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Commit the manifest the upload wrote
+        if: inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- src/features/promos/data/promo-library.json; then
+            echo "::error::the upload reported success but the manifest did not change. Either every item was already uploaded or the write did not happen; both need a person to look."
+            exit 1
+          fi
+          git config user.name "zikr-promo-upload"
+          git config user.email "promo-upload@zikrmediaofficial.dpdns.org"
+          git add src/features/promos/data/promo-library.json
+          git commit -m "chore(promos): the manifest Cloudinary's upload returned"
+          git push origin "HEAD:${{ github.ref_name }}"
+          sha=$(git rev-parse HEAD)
+          {
+            echo "### manifest committed"
+            echo ""
+            echo "- commit: \`$sha\`"
+            echo "- branch: \`${{ github.ref_name }}\`"
+            echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "manifest committed as $sha on ${{ github.ref_name }}"

@@ -1,4 +1,4 @@
-import { MAX_AUTO_VIDEO_SECONDS } from "./render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS } from "./render-duration";
 
 export type VideoResolution = "1080x1920" | "1920x1080";
 
@@ -65,8 +65,12 @@ export function measuredRequestDurationSeconds(renderedDuration: unknown): numbe
 }
 
 export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS): number {
+  // The quran films record up to QURAN_MAX_VIDEO_SECONDS (90) because a chapter is one film and the
+  // Reels surface allows it; every other standard video records up to 60. Without this line the
+  // catalog write throws on any quran film longer than a minute, failing a render that was made.
   const maxAllowed = maxDurationSeconds === 135 ? 135
     : maxDurationSeconds === 120 ? 120
+    : maxDurationSeconds === QURAN_MAX_VIDEO_SECONDS ? QURAN_MAX_VIDEO_SECONDS
     : MAX_AUTO_VIDEO_SECONDS;
   const duration = Number(renderedDuration);
   if (!Number.isFinite(duration) || duration <= 0 || duration > maxAllowed) {

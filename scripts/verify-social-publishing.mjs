@@ -33,6 +33,7 @@ const kidsVideoPublication = read("src/features/videos/services/kids-video-publi
 const videoCatalogPolicy = read("src/features/social/services/video-catalog-publication-policy.ts");
 const kidsCatalogReconciliationPolicy = read("src/features/social/services/kids-social-catalog-reconciliation.ts");
 const backgroundJobSettings = read("src/features/videos/services/background-job-settings.ts");
+const purgeLeaseModule = read("src/features/videos/services/video-purge-lease.ts");
 const videoAutomation = read("src/features/videos/services/video-automation.ts");
 const socialWorkflow = read(".github/workflows/publish-social.yml");
 const videoWorkflow = read(".github/workflows/generate-ai-video.yml");
@@ -316,10 +317,15 @@ if (!youtubeCatalogSync.includes('typeof row.updated_at !== "string"') ||
     youtubeCatalogSync.includes('(expectedUpdatedAt ? "&updated_at=eq."')) {
   failures.push("YouTube catalog reference writes must require an exact valid updated_at revision");
 }
-if (!socialWorker.includes("isVideoPurgeLockResponseActive(rows)") ||
+// The lock is a lease now, so the contract moved: the worker must date it, block on an unreadable row exactly as
+// it blocked on a malformed boolean, and treat only an expired lease as free. Asserting the old helper by name
+// would have passed while the worker read the lock in a way that could no longer tell "stuck" from "busy".
+if (!socialWorker.includes("readPurgeLease(rows)") ||
+    !socialWorker.includes("purgeLeaseBlocksGeneration(lease)") ||
     socialWorker.includes("rows?.[0]?.value") ||
+    !purgeLeaseModule.includes('return { state: "unreadable", ageMinutes: null, description };') ||
     !backgroundJobSettings.includes("export function isVideoPurgeLockResponseActive(")) {
-  failures.push("the social publisher must fail closed when the video-purge lock response is malformed");
+  failures.push("the social publisher must fail closed when the video-purge lock response is malformed: an unreadable lease blocks, and only an expired one is free");
 }
 if (!socialPublishingService.includes("created_at=gte.${createdSince}") ||
     (socialPublishingService.match(/resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/g) ?? []).length < 2) {
@@ -482,8 +488,11 @@ if (facebookConnect.includes("pages_manage_engagement") || facebookCallback.incl
 if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
     !facebookConnect.includes('requireAdminStepUpApi("social.publish"') ||
     !facebookConnect.includes('createSignedOAuthState(auth.profile.id, "facebook")') ||
-     !facebookConnect.includes("dialog/oauth") ||
-    !facebookConnect.includes("FACEBOOK_REQUESTED_PERMISSIONS.join") ||
+     // The dialog URL and its scope moved into the shared builder when the business-type login
+     // configuration landed; the route now composes it through buildFacebookLoginDialogUrl.
+     !facebookConnect.includes("buildFacebookLoginDialogUrl(") ||
+    !facebookOAuthPolicy.includes("dialog/oauth") ||
+    !facebookOAuthPolicy.includes("FACEBOOK_REQUESTED_PERMISSIONS") ||
     !facebookOAuthPolicy.includes("pages_manage_posts") ||
     facebookConnect.includes("FACEBOOK_INTEGRATION_RETIRED")) {
   failures.push("Facebook OAuth connect must start a scoped Meta Page authorization flow");

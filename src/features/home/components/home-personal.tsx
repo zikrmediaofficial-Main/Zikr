@@ -7,6 +7,7 @@ import { readBookmark, readPosition, type ReadingPosition } from '@/features/qur
 import { loginHrefFor } from '@/lib/auth/login-path';
 import { useEffect, useState } from 'react';
 import { CARD_PAPER } from './card-grammar';
+import { SectionHeader, SECTION_EYEBROW } from '@/components/ui/section-header';
 
 type Locale = 'ar' | 'en';
 
@@ -58,13 +59,16 @@ export function HomePersonal({ locale }: { locale: Locale }) {
 
   // Today's count against today's target, not the khatma percentage: the two
   // measure different things, and pairing them reads as one broken number.
-  const wirdValue = wird.loaded
-    ? (wird.state.dailyTarget > 0
-        ? (isEnglish
-            ? `${wird.state.todayCount} of ${wird.state.dailyTarget}`
-            : `${wird.state.todayCount} من ${wird.state.dailyTarget}`)
-        : (isEnglish ? 'Set your portion' : 'حدّد وردك'))
-    : (isEnglish ? 'Loading…' : 'جاري التحميل…');
+  //
+  // The count lives on the device, so the prerendered card has no number to print.
+  // It used to print "Loading…" there, which a reader without JavaScript read
+  // forever; it now starts on the same empty state a reader with no portion set
+  // sees, and the count replaces it once the hook has read the store.
+  const wirdValue = wird.loaded && wird.state.dailyTarget > 0
+    ? (isEnglish
+        ? `${wird.state.todayCount} of ${wird.state.dailyTarget}`
+        : `${wird.state.todayCount} من ${wird.state.dailyTarget}`)
+    : (isEnglish ? 'Set your portion' : 'حدّد وردك');
   const wirdMeta = wird.loaded
     ? (wird.state.dailyTarget > 0
         ? (wird.todayRemaining > 0
@@ -100,18 +104,17 @@ export function HomePersonal({ locale }: { locale: Locale }) {
       className="border-b border-brand-gold/15 px-3 py-8 sm:px-4 sm:py-10"
     >
       <div className="mx-auto w-full max-w-6xl">
-        <div className="flex flex-col gap-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#74551a]">
-            {isEnglish ? 'For you today' : 'لك اليوم'}
-          </p>
-          <h2 id="personal-heading" className="text-2xl font-bold text-[#12211c] sm:text-3xl">
-            {greeting ?? (isEnglish ? 'Welcome' : 'أهلًا بك')}
-          </h2>
-        </div>
+        <SectionHeader
+          eyebrow={isEnglish ? 'For you today' : 'لك اليوم'}
+          title={greeting ?? (isEnglish ? 'Welcome' : 'أهلًا بك')}
+          id="personal-heading"
+          spacing="tight"
+          dir={isEnglish ? 'ltr' : 'rtl'}
+        />
         <div className="mt-5 grid gap-2 sm:grid-cols-3 sm:gap-3">
           {cards.map((card) => (
             <Link key={card.key} href={card.href} className={CARD_PAPER}>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#74551a]">{card.title}</span>
+              <span className={SECTION_EYEBROW}>{card.title}</span>
               <span className="mt-2 block text-lg font-bold text-[#12211c]">{card.value}</span>
               <span className="mt-1 block text-xs text-[#3d4a45]">{card.meta}</span>
             </Link>

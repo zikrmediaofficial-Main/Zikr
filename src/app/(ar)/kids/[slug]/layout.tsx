@@ -32,7 +32,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       path: `/kids/${slug}`,
     });
   }
-  const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
+  // This route prerenders the registry games, so a content slug is rendered on demand inside
+  // a static generation context. A no-store read there does not make the render dynamic - it
+  // throws "Page changed from static to dynamic at runtime" (DYNAMIC_SERVER_USAGE), which is
+  // what answered /kids/<content-slug> with the error boundary on 2026-12-17. The read is
+  // cacheable instead, so the context stays valid and the deploy and the cache tags carry a
+  // change. noStore() was the bailout, not the cure: it is the dynamic API being called inside
+  // a static context.
+  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
   if (!item) {
     return {
       ...pageMetadata({
@@ -63,7 +70,11 @@ export default async function KidsSlugLayout({
 }) {
   const { slug } = await params;
   if (registryGame(slug)) return <>{children}</>;
-  const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
+  // Same reason as generateMetadata: this renders inside a static context (the route has
+  // generateStaticParams for the registry games), so the read is cacheable and there is no
+  // noStore() here - that call was the DYNAMIC_SERVER_USAGE bailout itself. The client
+  // withdraws an unpublished page after paint in any case.
+  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
   if (!item) notFound();
   return <>{children}</>;
 }

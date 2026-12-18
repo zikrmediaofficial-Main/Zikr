@@ -8,10 +8,15 @@
  * has to appear in the page the site actually serves. If a row was edited and no deploy
  * followed, the page still shows the old text and this fails.
  *
+ * A page the edge answered with its own document instead of serving it was not measured at
+ * all: that is inconclusive, not stale. Calling it stale was a false failure with real
+ * consequences - the same shape as the rollback the load check caused on 2026-12-16.
+ *
  * Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... STATIC_BASE_URL=https://... \
  *        node scripts/check-static-freshness.mjs
  */
 import { readFileSync, existsSync } from "node:fs";
+import { classify, reportEdgeVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const CONFIG = process.env.STATIC_PAGES_FILE ?? "scripts/static-pages.json";
@@ -44,6 +49,8 @@ const rest = async (path) => {
 
 let checked = 0;
 const failures = [];
+// Pages the edge answered instead of the site. They are neither fresh nor stale.
+const inconclusive = [];
 const CONCURRENCY = Number(process.env.FRESHNESS_CONCURRENCY ?? "8");
 
 async function mapLimit(items, limit, worker) {
@@ -71,11 +78,21 @@ for (const rule of rules) {
     const route = rule.route.replace(`{${keyColumn}}`, String(key));
     const url = `${BASE}${route}`;
     const response = await fetch(url, { headers: { "user-agent": "zikr-freshness-check" }, redirect: "follow" });
-    if (!response.ok) {
-      failures.push({ route, reason: `http ${response.status}` });
+    const html = await response.text();
+    const verdict = classify({
+      status: response.status,
+      mitigated: response.headers.get("cf-mitigated") ?? "",
+      title: titleOf(html),
+      body: html.slice(0, 4000),
+    });
+    if (verdict === "challenge" || verdict === "throttled") {
+      inconclusive.push(`${route}: the edge answered ${response.status} "${titleOf(html)}" instead of the page, so it was not compared with its row`);
       return;
     }
-    const html = await response.text();
+    if (verdict !== "ok" && verdict !== "redirected") {
+      failures.push({ route, reason: `http ${response.status} (${verdict})` });
+      return;
+    }
     const probe = String(row[rule.probe] ?? "").trim();
     checked += 1;
     // Arabic text is compared without its diacritics: the row and the rendered page can differ
@@ -99,10 +116,22 @@ for (const rule of rules) {
   });
 }
 
-console.log(`[freshness] checked ${checked} published pages against their rows, ${failures.length} disagree`);
+console.log(
+  `[freshness] checked ${checked} published pages against their rows, ${failures.length} disagree, ${inconclusive.length} not measured`,
+);
 for (const failure of failures.slice(0, 20)) console.error(`  ${failure.route}: ${failure.reason}`);
 if (failures.length > 0) {
-  console.error(`[freshness] FAILED: ${failures.length} page(s) no longer match their source row; a deploy is overdue`);
-  process.exit(1);
+  console.error(`[freshness] ${failures.length} page(s) no longer match their source row; a deploy is overdue`);
 }
-console.log("[freshness] ok: every published page matches its source row");
+const code = reportEdgeVerdict(
+  "[freshness]",
+  {
+    problems: failures.map((failure) => `${failure.route}: ${failure.reason}`),
+    inconclusive,
+  },
+  {},
+);
+if (code === 0 && failures.length === 0 && inconclusive.length === 0) {
+  console.log("[freshness] ok: every published page matches its source row");
+}
+process.exit(code);

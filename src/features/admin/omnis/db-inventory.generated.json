@@ -1,6 +1,6 @@
 {
- "migrationCount": 598,
- "latestMigration": "20261217100000_kids_level_catalog",
+ "migrationCount": 609,
+ "latestMigration": "20261217220000_content_cache_version",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -227,6 +227,13 @@
    "dropped": false
   },
   {
+   "table": "content_cache_version",
+   "createdIn": "20261217220000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
    "table": "content_library",
    "createdIn": "20260901105000",
    "rls": true,
@@ -266,6 +273,13 @@
    "createdIn": "20261003090000",
    "rls": true,
    "policies": 2,
+   "dropped": false
+  },
+  {
+   "table": "creator_publish_accounts",
+   "createdIn": "20261216021500",
+   "rls": true,
+   "policies": 0,
    "dropped": false
   },
   {
@@ -1335,6 +1349,18 @@
    "path": "/api/prayer-times",
    "methods": [
     "GET"
+   ]
+  },
+  {
+   "path": "/api/profile/tiktok/connect",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/profile/tiktok/disconnect",
+   "methods": [
+    "POST"
    ]
   },
   {

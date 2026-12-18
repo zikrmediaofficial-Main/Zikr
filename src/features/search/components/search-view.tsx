@@ -52,6 +52,7 @@ const LABELS = {
     sampled: (count: number) =>
       `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أخرى خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
+    unavailable: 'البحث غير متاح الآن. لم نستطع الوصول إلى الفهرس، وحاول مرة أخرى بعد قليل.',
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
   },
@@ -66,6 +67,7 @@ const LABELS = {
     sampled: (count: number) =>
       `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have more matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
+    unavailable: 'Search is not available right now: we could not reach the index. Please try again in a moment.',
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
   },
@@ -85,10 +87,17 @@ export function SearchView({
   query,
   results,
   capped = false,
+  unavailable = false,
 }: {
   query: string;
   results: PublicSearchResult[];
   capped?: boolean;
+  /**
+   * True when the index did not answer. It is not the same as "no results": telling a reader
+   * there are no matches when the search never ran is the kind of plausible-but-wrong answer
+   * that makes them trust the site less than an honest failure does.
+   */
+  unavailable?: boolean;
 }) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
@@ -163,7 +172,13 @@ export function SearchView({
         </section>
       )}
 
-      {searched && results.length === 0 && (
+      {searched && unavailable && (
+        <Card className="text-center p-8 space-y-2">
+          <p className="text-brand-cream/60">{copy.unavailable}</p>
+        </Card>
+      )}
+
+      {searched && !unavailable && results.length === 0 && (
         <Card className="text-center p-8 space-y-2">
           <p className="text-brand-cream/60">{copy.noResults(trimmedQuery)}</p>
         </Card>
@@ -183,9 +198,12 @@ export function SearchView({
             </p>
           )}
           <div className="grid gap-3">
-            {results.map((result) => (
-              <Link key={`${result.type}-${result.id}`} href={result.href}>
-                <Card className="p-5 flex items-center gap-4 hover:border-brand-gold/50 cursor-pointer transition-all">
+            {results.map((result) => {
+              // A result with no href has nowhere to go, and it says so by being text rather than a
+              // link: no chevron, no pointer, no hover. A result that linked to the index looked
+              // right and took the reader somewhere they did not ask for.
+              const card = (
+                <Card className={`p-5 flex items-center gap-4 transition-all ${result.href ? "hover:border-brand-gold/50 cursor-pointer" : ""}`}>
                   <Badge variant="outline" className="shrink-0 border-brand-gold/60 bg-brand-gold/15 text-xs text-brand-gold">
                     {resultLabel(result, isEnglish)}
                   </Badge>
@@ -193,22 +211,27 @@ export function SearchView({
                     <h3 className="font-semibold text-brand-cream truncate">{result.title}</h3>
                     <p className="text-sm text-brand-cream/50 truncate">{result.subtitle}</p>
                   </div>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    className={`w-4 h-4 text-brand-gold/60 shrink-0 ${isEnglish ? '' : 'rotate-180'}`}
-                    aria-hidden="true"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
+                  {result.href && (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      className={`w-4 h-4 text-brand-gold/60 shrink-0 ${isEnglish ? '' : 'rotate-180'}`}
+                      aria-hidden="true"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  )}
                 </Card>
-              </Link>
-            ))}
+              );
+              return result.href
+                ? <Link key={`${result.type}-${result.id}`} href={result.href}>{card}</Link>
+                : <div key={`${result.type}-${result.id}`}>{card}</div>;
+            })}
           </div>
         </section>
       )}

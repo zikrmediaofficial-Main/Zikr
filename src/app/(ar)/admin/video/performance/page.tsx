@@ -33,7 +33,7 @@ async function readRows<T>(path: string): Promise<{ rows: T[]; ok: boolean }> {
 }
 
 export default async function AdminVideoPerformancePage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
 
   const requestsRes = await readRows<HookExperimentRequestRow>(
     "/rest/v1/video_generation_requests?content->>hookStyle=in.(question,reflection,action)&select=id,content&order=created_at.desc&limit=400",

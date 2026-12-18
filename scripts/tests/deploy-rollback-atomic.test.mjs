@@ -3,24 +3,27 @@
 // for chunk hashes that only the new public asset set serves, and /admin answered the global
 // error boundary with "ChunkLoadError". A rollback that leaves a pair inconsistent is worse
 // than the failure it was reacting to.
+//
+// On 2026-12-14 a second defect arrived in the same step: it restored both Workers and reported
+// success while the failed build stayed live, because `wrangler rollback` picks "the previous
+// version" and the commit stamp had created a second version of the same build after the upload.
+//
+// This test holds the properties, not the commands: both Workers move together, the target is the
+// deployment the last green run recorded, and a rollback that did not change the live version is
+// a failure. The behaviour of the script itself is in last-good-deployment.test.mjs.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const workflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+const script = readFileSync("scripts/last-good-deployment.mjs", "utf8");
 
 const start = workflow.indexOf("- name: Roll back when the deploy fails");
 assert.ok(start > 0, "the deploy workflow must keep a rollback step");
 const step = workflow.slice(start, workflow.indexOf("- name: Post-deploy load check", start));
 assert.ok(step.length > 0, "the rollback step must be followed by the load check");
 
-assert.match(step, /wrangler rollback --name zikr /, "the rollback must restore the public Worker");
-assert.match(step, /wrangler rollback --name zikr-admin /, "the rollback must restore the admin Worker too");
-
-const publicAt = step.indexOf("--name zikr ");
-const adminAt = step.indexOf("--name zikr-admin ");
-assert.ok(publicAt < adminAt, "the public Worker rolls back first, then the admin Worker, so the pair ends on one build");
-
+// The target is named, not inferred from what happens to be deployed before it.
 assert.match(
   step,
   /if \[ "\$admin_rollback_ok" -ne 1 \]; then\n(?:.*\n){0,3}?\s*echo "::error::The public Worker rolled back but the admin Worker did not/,

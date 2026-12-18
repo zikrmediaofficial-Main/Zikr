@@ -23,6 +23,10 @@ name: postdeploy-load-check
 # unpinned rollback then rolls back B - a deploy nobody judged - and can split the public and admin
 # Workers. So the check pins its target from the triggering run's `deploy-versions` artifact, reads
 # the live pair, and only sweeps or rolls back when the two agree.
+# The title carries the commit this run judges. For a workflow_run run, the run's own headSha is the
+# default branch's tip when the event fired, not the deploy's commit - and that is the sha a deploy
+# block must name. Read by scripts/deploy-known-bad.mjs.
+run-name: "load check ${{ github.event.workflow_run.head_sha || github.sha }}"
 on:
   workflow_run:
     workflows: ["deploy-cloudflare"]
@@ -83,6 +87,12 @@ jobs:
 
       - name: Read what the site serves now
         if: steps.record.outputs.state == 'pinned'
+        env:
+          # wrangler cannot read a deployment without these, and without them the read returns no
+          # version ids at all: the check then reports "cannot pin" and fails, which on 2026-12-16
+          # was read as a site problem when it was a missing credential on this step.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           commit=$(curl -sS -H "x-zikr-ci-smoke: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}" \

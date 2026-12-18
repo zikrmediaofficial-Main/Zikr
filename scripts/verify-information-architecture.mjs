@@ -62,7 +62,7 @@ if (!sitemap.includes('getKidsContent("ar")')) {
 if (!audioPage.includes("path: '/audio'")) {
   failures.push('Audio hub must expose page-level canonical metadata.');
 }
-if (!kidsDetailLayout.includes('getKidsContentBySlug(slug, "ar")') ||
+if (!kidsDetailLayout.includes('getKidsContentBySlug(slug, "ar"') ||
     !kidsContentService.includes('published=eq.true&is_active=eq.true') ||
     !kidsContentData.includes('content_ar: row.content_ar ?? row.summary_ar')) {
   failures.push('Kids detail metadata must use the visibility-aware Kids resolver and map the live kids_content.summary_ar column.');

@@ -1,13 +1,20 @@
+// The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
+// happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
+// loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
+// spawn. The renderer is the process that runs it, so the setup belongs here.
+import "../../src/lib/ffmpeg-path";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
+import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
+import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,9 +30,11 @@ import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/ser
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
-import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
+import { listVideoSources, resolveQuranChapterSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
+import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
+import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
@@ -39,14 +48,46 @@ import { resolveSocialPublishCutoff } from "../../src/features/social/services/f
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
-import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
+import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
+import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
+import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
+import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
-import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
-import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
+import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
+import {
+  TRUE_PEAK_CEILING_DBFS,
+  TRUE_PEAK_MEASUREMENT_MARGIN_DB,
+  exceedsTruePeakCeiling,
+  parseLoudnormTruePeakDbfs,
+} from "../../src/features/videos/services/video-audio-peak";
+import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
-import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
+import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, sameSurahDifferentWindowRow, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import {
+  quranNextUnfilmedWindow,
+  quranWindowFromContent,
+  quranWindowId,
+  type QuranWindow,
+} from "../../src/features/videos/services/quran-window-identity";
+import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import {
+  autoApprovalContentPatch,
+  decideFromRender,
+  factsFromRenderContent,
+  videoAutoApprovalEnabled,
+} from "../../src/features/videos/services/video-auto-approval-wiring";
+import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
+import { measureFilmMotion } from "../../src/features/videos/services/film-motion";
+import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
+import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -57,8 +98,9 @@ import {
 } from "../../src/features/videos/data/promotional-video-campaign";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
+import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
 import { SHOW_TOPIC_BACKGROUNDS, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
-import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
+import { hadyEpisodeSourceId, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
@@ -74,7 +116,8 @@ import { mergePublishedCatalogRefresh } from "../../src/features/videos/services
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
-import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
+import { isVideoAutomationEnabled } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
@@ -102,7 +145,6 @@ import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/prov
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
 import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
-import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
@@ -120,6 +162,7 @@ import {
   measureFrameDiversity,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
+  mediaDurationLimitFor,
   VIDEO_FRAME_DIVERSITY_ENGINE,
   VIDEO_FRAME_DIVERSITY_VERSION,
   type SampledFrame,
@@ -129,13 +172,14 @@ import {
 import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
-import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
-import { HADY_REVIEW } from "../../src/features/videos/data/hady-episodes";
+import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
+import { resolveHadyEpisodeReview } from "../../src/features/videos/services/hady-episode-review";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -161,12 +205,14 @@ function videoOperationSignal(signal: AbortSignal | undefined, timeoutMs: number
 
 async function isVideoGenerationPaused(signal?: AbortSignal): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value",
+    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value,updated_at,description",
       signal ? { signal } : undefined,
     );
     const settings = Object.fromEntries((rows ?? []).map(row => [row.key, row.value]));
-    return isVideoPurgeInProgress(settings.video_purge_in_progress) || !isVideoAutomationEnabled(settings.video_automation_enabled);
+    const lease = readPurgeLease((rows ?? []).filter(row => row.key === "video_purge_in_progress"));
+    if (lease.state !== "clear") console.log("[video-worker] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease) || !isVideoAutomationEnabled(settings.video_automation_enabled);
   } catch (error) {
     throwIfVideoLeaseAborted(signal);
     console.error("[video-worker] Could not verify the production video-generation lock:", error);
@@ -239,6 +285,13 @@ let aiAttemptsUsed = 0;
  * than written as null, so the column keeps meaning "made for a slot".
  */
 const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
+/**
+ * A Facebook Reel stops at 90 seconds. A film longer than this still publishes to the Page, as an
+ * ordinary video: the surface changes, the publication does not. It is a constant here because it is
+ * a fact about the destination, and the routing reads the film's own duration against it.
+ */
+const FACEBOOK_REEL_MAX_SECONDS = 90;
+
 const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
@@ -426,7 +479,8 @@ async function quranVersesFor(surah: number, fromAyah: number, toAyah: number): 
  * Write why a branch skipped a slot. Quiet on any screen the owner reads, loud in the record: a branch
  * that skips for a week should be a query, not a mystery discovered by noticing nothing was made.
  */
-async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[] }): Promise<void> {
+async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[]; publishSlotId?: string | null }): Promise<void> {
+  const slotId = input.publishSlotId ?? (PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? PUBLISH_SLOT_ID : null);
   try {
     await supabaseServerAdminRequest("/rest/v1/video_branch_skips", {
       method: "POST",
@@ -436,7 +490,7 @@ async function recordBranchSkip(input: { branch: string; automationKey: string; 
         automation_key: input.automationKey,
         reason_ar: input.reasonAr,
         refused_ids: input.refusedIds,
-        ...(PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {}),
+        ...(slotId ? { publish_slot_id: slotId } : {}),
       }),
     });
   } catch (error) {
@@ -446,6 +500,44 @@ async function recordBranchSkip(input: { branch: string; automationKey: string; 
 
 function publishSlotStamp(): { publish_slot_id?: string } {
   return PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {};
+}
+
+/** The publish slot a Cairo minute belongs to, resolved once per run. */
+const publishSlotIdByMinute = new Map<number, string | null>();
+
+async function resolvePublishSlotIdForMinute(minuteOfDay: number): Promise<string | null> {
+  if (publishSlotIdByMinute.has(minuteOfDay)) return publishSlotIdByMinute.get(minuteOfDay) ?? null;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      `/rest/v1/video_publish_slots?minute_of_day=eq.${minuteOfDay}&select=id&limit=1`,
+    );
+    const id = rows?.[0]?.id ?? null;
+    publishSlotIdByMinute.set(minuteOfDay, id);
+    return id;
+  } catch (error) {
+    console.warn(
+      "[template-video] Could not resolve the publish slot for minute " + minuteOfDay + ":",
+      error instanceof Error ? error.message : error,
+    );
+    publishSlotIdByMinute.set(minuteOfDay, null);
+    return null;
+  }
+}
+
+/**
+ * The publish slot the rows of this run are being made for.
+ *
+ * The scheduler hands over PUBLISH_SLOT_ID when it dispatches, but the four cron windows do not, and
+ * those are what run today. A row with no publish_slot_id is invisible on the control centre's slot
+ * cards, which read their rows through that foreign key: four films a day were being made while all
+ * four cards said no row existed for the time. When the id is not handed over it is resolved from the
+ * Cairo minute the row is scheduled to publish at, so the card describes the slot the row is for.
+ */
+async function publishSlotStampFor(minuteOfDay: number | null): Promise<{ publish_slot_id?: string }> {
+  if (PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID)) return { publish_slot_id: PUBLISH_SLOT_ID };
+  if (minuteOfDay === null || !Number.isInteger(minuteOfDay)) return {};
+  const id = await resolvePublishSlotIdForMinute(minuteOfDay);
+  return id ? { publish_slot_id: id } : {};
 }
 
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
@@ -530,9 +622,26 @@ async function captureGeneratedScene(input: {
         rights_reviewed_at: new Date().toISOString(),
       }),
     });
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: {
+        outcome: "stored",
+        topic: record.topic,
+        mood: record.mood,
+        public_id: uploaded.publicId,
+        at: new Date().toISOString(),
+      },
+    };
     console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
   } catch (error) {
-    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+    // Still not fatal - a render that succeeded must not be failed by the shelf - but no longer silent:
+    // the reason lands on the request row, where the queue shows it instead of only the job log.
+    const reason = error instanceof Error ? error.message : String(error);
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: { outcome: "failed", reason: reason.slice(0, 300), at: new Date().toISOString() },
+    };
+    console.warn("[video-worker] Scene capture failed: " + reason);
   }
 }
 
@@ -1034,6 +1143,65 @@ async function renderBackground(temp: string, scene: AiVideoPlan["scene"], width
 }
 
 
+/**
+ * The background store, read once per process.
+ *
+ * It is a file rather than a table because it has to be reviewable: every plate in it carries its measured
+ * motion score and the licence line its provenance supports, and a plate that does not move is refused by
+ * the rule rather than by whoever happens to look.
+ */
+let backgroundStoreCache: BackgroundStore | null = null;
+function loadBackgroundStore(): BackgroundStore {
+  if (backgroundStoreCache) return backgroundStoreCache;
+  const raw = readFileSync(path.join(process.cwd(), "src/features/videos/data/background-store.json"), "utf8");
+  backgroundStoreCache = JSON.parse(raw) as BackgroundStore;
+  return backgroundStoreCache;
+}
+
+/** The store's topic for a request: the category, except that a kids audience wins. */
+function backgroundTopicFor(request: GeneratedRequest): string {
+  if (request.content?.audience === "kids") return "kids";
+  return String(request.category ?? "general");
+}
+
+/**
+ * The background of a full-frame film: three or four plates crossfading, so the drift has something to
+ * travel across for the whole film instead of running out of picture after ten seconds.
+ *
+ * The plates are joined with a one-second crossfade each and the result is looped by the caller's own
+ * `-stream_loop -1`, so the film's length does not have to match the sequence's.
+ */
+async function renderSequenceBackground(
+  temp: string,
+  platePaths: readonly string[],
+  width: number,
+  height: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (platePaths.length < 2) throw new Error("A background sequence needs at least two plates.");
+  const perPlate = 8;
+  const fade = 1;
+  const args: string[] = ["-y", "-loglevel", "error"];
+  for (const platePath of platePaths) {
+    args.push("-loop", "1", "-t", String(perPlate), "-i", platePath);
+  }
+  const chain: string[] = [];
+  platePaths.forEach((_, index) => {
+    chain.push(`[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30[v${index}]`);
+  });
+  let last = "v0";
+  for (let index = 1; index < platePaths.length; index += 1) {
+    const offset = index * (perPlate - fade);
+    chain.push(`[${last}][v${index}]xfade=transition=fade:duration=${fade}:offset=${offset}[x${index}]`);
+    last = `x${index}`;
+  }
+  chain.push(`[${last}]format=yuv420p[out]`);
+  const output = path.join(temp, "sequence-background.mp4");
+  args.push("-filter_complex", chain.join(";"), "-map", "[out]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", output);
+  await execFileAsync("ffmpeg", args, { maxBuffer: 32 * 1024 * 1024, signal });
+  return output;
+}
+
 async function renderStoryboardBackground(
   temp: string,
   storyboard: VideoStoryboard,
@@ -1149,6 +1317,8 @@ export type TechnicalQaOptions = {
   excludedTextBands?: readonly ExcludedBand[];
   /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
   maxDurationSeconds?: number;
+  /** The class the row declared, so the snapshot records a measurement and not an assumption. */
+  lengthClass?: "short" | "long" | "unknown";
   /**
    * Which text screen applies, decided once by renderProvenance/textScreenFor. Third-party footage
    * keeps the negative screen; our own art asserts that its captions are present and in the band.
@@ -1284,7 +1454,18 @@ export async function createVideoTechnicalQaSnapshot(
     // Our own film: the meaningful assertion is that the captions are there and inside the band we
     // recorded. Absence outside the band is not evidence of anything on our own generated art.
     if (!options.captionBand) {
-      reject("caption-band", "P08 caption band QA could not run: this render recorded no caption band to assert against.", { canaryId }, ["no caption band recorded"]);
+      // «I have nothing to assert against» is not «this film is bad». A missing band is a pipeline gap:
+      // the render did not record the geometry its own QA needs, so the film was never measured. Naming it
+      // as a caption-band rejection sent two Badr films to the wrong investigation on 2026-12-18 - the
+      // films were fine and the artefact was absent.
+      reject(
+        "caption-band-missing",
+        "P08 caption band QA could not run: the render recorded no caption band, so this film was never measured. " +
+          "That is a pipeline gap rather than a content failure - the band is written into the request at render time " +
+          "and this row has none, which means it was rendered before the band was recorded or by a path that skipped it.",
+        { canaryId },
+        ["no caption band recorded"],
+      );
     }
     const captionReport = detectCaptionsInBand(textFrames, options.captionBand);
     if (!captionReport.passed) {
@@ -1308,7 +1489,7 @@ export async function createVideoTechnicalQaSnapshot(
   }
   const snapshot: QaSnapshot = {
     ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
-    envelope: { maxDurationSeconds },
+    envelope: { maxDurationSeconds, ...(options.lengthClass ? { lengthClass: options.lengthClass } : {}) },
     textScreen,
   };
   if (!verifyQaSnapshot(snapshot)) {
@@ -1405,7 +1586,7 @@ function assTimestamp(seconds: number) {
     String(wholeSeconds).padStart(2, "0") + "." + String(centiseconds).padStart(2, "0");
 }
 
-function makeAss(
+export function makeAss(
   text: string,
   title: string,
   sourceUrl: string,
@@ -1418,12 +1599,30 @@ function makeAss(
   openingSeed = "",
   hookStyle: VideoHookStyle = "balanced",
   hookLine?: string,
+  // The row, for the one thing the composition cannot know: the ayahs of a quran film, so its
+  // pages break between verses. Optional, because every other category has no ayah list and a
+  // quran row seeded before this carries none either.
+  request?: { id?: string; content?: Record<string, unknown> | null },
+  // The film's own duration ceiling, so the caption builder measures the audio against the limit
+  // this film was given rather than a constant that predates long chapters.
+  maxDurationSeconds?: number,
 ) {
   const { width, height } = composition;
   const playResX = width;
   const playResY = height;
   const titleSize = composition.titleFontSize;
-  const verseSize = composition.bodyFontSize;
+  // The look the films that got watched actually have: a small caption at the bottom instead of a big
+  // block in the middle of a card. Switched off, this is the size the template has always drawn.
+  const look = fullFrameLook();
+  // A category may name its own caption size; the quran verse does, because the look's 1.8% of the
+  // height is about half what a phone wants for a verse that is the whole point of the film.
+  const verseSize = look.enabled
+    ? composition.captionHeightFraction != null
+      ? Math.max(18, Math.round(height * composition.captionHeightFraction))
+      : fullFrameCaptionSize(height, look)
+    : composition.bodyFontSize;
+  const verseAlignment = look.enabled ? 2 : 5;
+  const verseMarginV = look.enabled ? fullFrameCaptionMargin(height, look) : 190;
   const sourceSize = composition.sourceCardStyle === "compact"
     ? (composition.isVertical ? 18 : 16)
     : (composition.isVertical ? 23 : 20);
@@ -1438,10 +1637,29 @@ function makeAss(
   const sourceOutline = composition.sourceCardStyle === "standard" ? 8 : 1;
   const sourceOutlineColour = composition.sourceCardStyle === "standard" ? "&H7007110E" : "&H00101513";
   const sourceShadow = composition.sourceCardStyle === "standard" ? 0 : 1;
+  // A quran film breaks its pages between ayahs, so no verse is cut in two. The ayahs travel on the row; a
+  // row that carries none (every other category, and any quran row seeded before this) falls back to the
+  // word-count paginator, which is what it always did.
+  const rowAyahs = Array.isArray(request?.content?.quranAyahs)
+    ? (request.content.quranAyahs as Array<{ ayahNumber?: unknown; text?: unknown }>)
+        .map((ayah) => ({ ayahNumber: Number(ayah.ayahNumber) || 0, text: typeof ayah.text === "string" ? ayah.text : "" }))
+        .filter((ayah) => ayah.text.trim().length > 0)
+    : [];
+  const ayahPagePlan = rowAyahs.length
+    ? planAyahPages(rowAyahs, { lineChars: composition.lineChars, linesPerPage: composition.linesPerPage })
+    : null;
+  if (ayahPagePlan?.splitAyahs.length) {
+    // Not fatal, and not silent: an ayah too long for a page is drawn across two, and the row says so.
+    console.warn(
+      `[template-video] ${request?.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request?.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
+    );
+  }
   const captionTrack = buildVerifiedVideoCaptionTrack({
     approvedText: text,
     audioDurationSeconds: audioDuration,
     composition,
+    pages: ayahPagePlan?.pages,
+    maxDurationSeconds,
   });
   const textPages = captionTrack.pages;
   // The last page holds until the video ends. The panel is the verse's backdrop, not an end
@@ -1451,10 +1669,28 @@ function makeAss(
   const captionCues = captionTrack.cues.map((cue, index, cues) =>
     index === cues.length - 1 ? { ...cue, end: Math.max(cue.end, duration) } : cue);
   const bodyFont = composition.fontFamily;
+  // A continuation page has to say which ayah it continues, the way a mushaf marks the verse on the
+  // page it runs onto. Without it, page ten of a long ayah reads as the start of a new verse.
+  const continuationEvents = (ayahPagePlan?.pageAyahs ?? []).flatMap((page, index) => {
+    const cue = captionCues[index];
+    if (!page.continuation || !cue) return [];
+    return [
+      "Dialogue: 7," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
+      ",Continuation,,0,0,0,,{\\fad(180,180)\\an5\\pos(" + composition.bodyX + "," +
+      Math.round(composition.bodyAnchorY - verseSize * 1.9) + ")}" +
+      assEscape(RLM + "تكملة الآية " + toArabicIndic(page.ayahNumber)),
+    ];
+  });
+  // The verse is placed by the look, not by the style alone: an explicit \an5\pos overrides the style's
+  // alignment and margin, which is why the full-frame look's caption placement never took effect - the
+  // motion half of it did, the caption half was defeated by this line. With the look on, the block is
+  // anchored to the bottom and sits at the look's own margin, so the picture keeps its top two thirds.
+  const verseAnchor = look.enabled
+    ? "\\an2\\pos(" + composition.bodyX + "," + (height - fullFrameCaptionMargin(height, look)) + ")"
+    : "\\an5\\pos(" + composition.bodyX + "," + composition.bodyAnchorY + ")";
   const textEvents = captionCues.map((cue) =>
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
-    ",Verse,,0,0,0,,{\\fad(180,180)\\an5\\pos(" +
-    composition.bodyX + "," + composition.bodyAnchorY + ")}" + assEscape(cue.text),
+    ",Verse,,0,0,0,,{\\fad(180,180)" + verseAnchor + "}" + assEscape(cue.text),
   );
   const badge = assEscape(categoryLabel(category, audience));
   const source = assEscape(RLM + "المصدر: " + displaySource(sourceUrl));
@@ -1467,7 +1703,13 @@ function makeAss(
     "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
     "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ...textEvents,
-    "Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source,
+    ...continuationEvents,
+    // A quran film names its source twice on the end card - Tanzil for the text, Quran Foundation
+    // for the recording - and the line here would name a third party: the host the verse link points
+    // at, labelled «المصدر». Naming the route as the source is the same mistake as crediting the audio
+    // host for the text, and three attributions for one ayah make a card read like a legal document.
+    // Every other category keeps it: for a hadith, sunnah.com is the source in the plain sense.
+    ...(category === "quran" ? [] : ["Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source]),
   ];
   if (reflectionText) {
     events.push(
@@ -1493,6 +1735,20 @@ function makeAss(
       "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
       ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.975) + ")}" + endCardCredit,
     );
+    // The credit above names the audio host. The text on the card is Tanzil's, under CC BY 3.0, which
+    // asks for the source and a link wherever the text travels - and a frame travels without its
+    // caption when someone re-uploads it. One line, above the audio credit, so both owners are named
+    // on the surface that leaves the app. See docs/quran/TEXT_RIGHTS_RECORD_2026-12-18.md.
+    // Latin only, deliberately. An Arabic label beside Latin text makes the line's layout depend on
+    // bidi, which renders correctly in one font at one size and breaks quietly when either changes.
+    // A licence notice should be the least ambiguous line in the film, not the most finely tuned.
+    const textCredit = assEscape(
+      "Tanzil Quran Text (Uthmani) 1.1 — tanzil.net — CC BY 3.0",
+    );
+    events.push(
+      "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.944) + ")}" + textCredit,
+    );
   }
   return [
     "[Script Info]",
@@ -1508,7 +1764,9 @@ function makeAss(
     "Style: Badge," + baseFont + ",24," + composition.accentAss + ",&H00000000,&H00101513,&H9807110E,1,0,0,0,100,100,0,0,1,2,2,8,60,60,120,1",
     "Style: Hook," + baseFont + "," + (composition.isVertical ? 29 : 24) + ",&H00FFFFFF,&H00000000,&H00101513,&H6A07110E,1,0,0,0,100,100,0,0,1,1,1,8,70,70,165,1",
     "Style: Title," + baseFont + "," + titleSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7007110E,1,0,0,0,100,100,0,0,1,2,2,8,70,70,215,1",
-    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + ",5,100,100,190,1",
+    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + "," + verseAlignment + ",100,100," + verseMarginV + ",1",
+    // Small and quiet, above the verse block: it says which ayah a continuation page is carrying.
+    "Style: Continuation," + bodyFont + "," + Math.max(22, Math.round(verseSize * 0.7)) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,90,90,0,1",
     "Style: Source," + baseFont + "," + sourceSize + ",&H00D8C8A6,&H00000000," + sourceOutlineColour + ",&H00000000,0,0,0,0,100,100,0,0," + sourceBorderStyle + "," + sourceOutline + "," + sourceShadow + ",2,70,70,105,1",
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
@@ -1550,48 +1808,114 @@ async function getSurahName(surahId: number) {
  * twelve films and it is deliberate. Returning null is the honest end of the category
  * rather than a repeat of it, and the caller skips the quran slot without failing the run.
  */
+/**
+ * The next bundled surah with no film yet, or null when every bundled surah is filmed.
+ *
+ * A row is not a film. This counted every request whose sourceId named a surah, whatever its status, so a
+ * render that failed burned that surah permanently: the surah was never offered again, nothing was made for
+ * it, and the only trace was a failed row nobody was looking at. The identity used here is now the one the
+ * publishing gates already use - a completed render that produced a file - so a failed render is a surah
+ * that still needs a film rather than one that is finished.
+ */
 async function nextBundledQuranSurah(): Promise<number | null> {
+  const window = await nextBundledQuranWindow();
+  return window?.surahId ?? null;
+}
+
+/**
+ * The next passage to film, as a window rather than a chapter.
+ *
+ * This used to answer "which chapter", and it decided by looking for the id `quran:N:1`. That id is only
+ * ever written by the whole-chapter path, so the moment one chapter is filmed in parts the inventory stops
+ * seeing it and re-films a chapter that is already out. The inventory now reads what each finished film
+ * actually covers and answers with the ayahs that are still unfilmed, which is the same answer for every
+ * row written before windows existed - those rows are whole chapters, and they read as whole chapters.
+ */
+async function nextBundledQuranWindow(reserved: readonly QuranWindow[] = []): Promise<QuranWindow | null> {
   const FILM_PAGE = 2000;
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: unknown } | null }>>(
-      `/rest/v1/video_generation_requests?category=eq.quran&select=content&limit=${FILM_PAGE}`,
-    );
+    const rows = await supabaseServerAdminRequest<
+      Array<{ status?: string | null; video_url?: string | null; content?: Record<string, unknown> | null }>
+    >(`/rest/v1/video_generation_requests?category=eq.quran&select=content,status,video_url&limit=${FILM_PAGE}`);
     if ((rows ?? []).length >= FILM_PAGE) {
       console.warn("[video-worker] quran film inventory hit its page limit; not guessing which bundled surahs are unfilmed.");
       return null;
     }
-    const filmed = new Set<string>();
+    const filmed: QuranWindow[] = [];
     for (const row of rows ?? []) {
-      const sourceId = row.content?.sourceId;
-      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
+      const completed = String(row.status ?? "") === "completed";
+      const hasFile = typeof row.video_url === "string" && row.video_url.trim().length > 0;
+      if (!completed || !hasFile) continue;
+      const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+      if (window) filmed.push(window);
     }
-    for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
-      if (!filmed.has(`quran:${surahId}:1`)) return surahId;
-    }
-    return null;
+    // One window at a time, the widest the splitter will accept without the operator's acceptance. The
+    // planner and the alignment gate decide what the recording can really be cut into; this only says
+    // which ayahs are not filmed yet.
+    return quranNextUnfilmedWindow({
+      surahIds: BUNDLED_QURAN_SURAH_IDS,
+      ayahCountOf: bundledQuranAyahCount,
+      filmed,
+      maxAyahsPerWindow: 2,
+      // The windows already spoken for on the day this film will publish, so the second film of a day is
+      // the next passage of the same chapter rather than a repeat or a jump.
+      reserved,
+    });
   } catch (error) {
     console.warn("[video-worker] bundled quran inventory unavailable:", error instanceof Error ? error.message : error);
     return null;
   }
 }
 
-/** The name, ayah count and card text for one bundled surah. */
+/** Windows this run has already seeded for a Cairo day, before their queue rows exist. */
+const seededWindowsByDay = new Map<string, QuranWindow[]>();
+
+/**
+ * The windows already spoken for on one Cairo day: the rows queued for it, and the films this run has
+ * seeded for it but not yet queued.
+ */
+async function quranWindowsSpokenFor(dayKey: string, signal?: AbortSignal): Promise<QuranWindow[]> {
+  const queued = (await quranQueueRowsForDay(dayKey, signal))
+    .map((row) => row.window ?? null)
+    .filter((window): window is QuranWindow => window !== null);
+  return [...queued, ...(seededWindowsByDay.get(dayKey) ?? [])];
+}
+
+/**
+ * The name, ayah count, card text and the surah's own words for one bundled surah.
+ *
+ * `bodyText` is what the film draws. The card text (name and range) was the whole of it from 2026-12-15,
+ * when a verse drawn with detached marks was refused and the body was removed rather than fixed; the mark
+ * gate now seats marks and measures every render, so the words come back. `ayahs` travels with the row so
+ * the render can break pages between verses instead of counting words.
+ */
 async function bundledQuranSurahContent(
   surahId: number,
-): Promise<{ surahName: string; ayahCount: number; cardText: string } | null> {
+): Promise<{
+  surahName: string;
+  ayahCount: number;
+  cardText: string;
+  bodyText: string;
+  ayahs: Array<{ ayahNumber: number; text: string }>;
+} | null> {
   if (!bundledQuranAudioUrl(surahId)) return null;
   const surahName = await getSurahName(surahId);
   const rows = await supabaseServerAdminRequest<QuranRow[]>(
     `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${surahId}&order=ayah_number.asc&limit=300`,
   );
-  const texts = (rows ?? [])
-    .map((row) => (row.text_uthmani || row.text_ar || "").replace(/\s+/gu, " ").trim())
-    .filter(Boolean);
-  const ayahCount = texts.length || bundledQuranAyahCount(surahId) || 0;
+  const ayahs = (rows ?? [])
+    .map((row) => ({
+      ayahNumber: Number(row.ayah_number) || 0,
+      text: (row.text_uthmani || row.text_ar || "").replace(/\s+/gu, " ").trim(),
+    }))
+    .filter((ayah) => ayah.text.length > 0);
+  const ayahCount = ayahs.length || bundledQuranAyahCount(surahId) || 0;
   return {
     surahName,
     ayahCount,
     cardText: bundledQuranCardText({ surahNameAr: surahName, ayahCount }),
+    bodyText: quranFilmBodyText(ayahs),
+    ayahs,
   };
 }
 
@@ -1602,7 +1926,7 @@ function isBundledQuranAudio(content: Record<string, unknown>): boolean {
 
 async function getHadithRow(index: number): Promise<HadithRow> {
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
   );
   const eligible = (rows ?? []).filter((row) => row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim());
   if (!eligible.length) throw new Error("No short published hadith with a recorded grade is available.");
@@ -1627,24 +1951,98 @@ async function getFridayQuranRow(): Promise<QuranRow> {
   return row;
 }
 
-async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
+/**
+ * How long a source filmed for a Friday slot stays out of the pool.
+ *
+ * The Friday programme used to pick by position: the hadith was always `eligible[0]`, and the two dua
+ * slots were `slot - 2`, so the same hadith was filmed on 4, 11 and 18 December and the same two duas
+ * on 4 and 11. The content-hash guard then refused the repeats, which is it doing its job - the pick was
+ * the defect. A source is now out of the pool for three Fridays after it has been filmed.
+ */
+const FRIDAY_SOURCE_REUSE_DAYS = 21;
+
+/**
+ * The narration a film can carry, in characters, from the render's own ceiling.
+ *
+ * The picker used a flat 360-character bound that was never calibrated to it: on 2026-12-18 a
+ * 334-character Friday hadith needed 30.6 seconds with the tail against a 30.0-second ceiling and the
+ * render refused it. That is 11.2 characters a second, and this uses 11 - the pessimistic side - so a
+ * candidate that passes the picker is not then refused by the render. It reads autoFilmMaxSeconds(),
+ * so it follows AUTO_VIDEO_MAX_SECONDS rather than a copy of the number.
+ */
+function narrationCharacterBudget(): number {
+  return Math.floor(Math.max(1, autoFilmMaxSeconds() - 0.8) * 11);
+}
+
+type FridayPick<T> =
+  | { row: T; reasonAr?: undefined; detail?: undefined }
+  | { row: null; reasonAr: string; detail: string };
+
+/** The source ids a Friday branch has filmed inside the reuse window. */
+async function fridaySourcesFilmedRecently(branch: "dua" | "hadith"): Promise<Set<string>> {
+  const since = new Date(Date.now() - FRIDAY_SOURCE_REUSE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: string; curatedSourceId?: string } | null }>>(
+    `/rest/v1/video_generation_requests?select=content&automation_key=like.${branch === "dua" ? "friday-dua" : "friday-hadith"}*&created_at=gte.${encodeURIComponent(since)}&limit=200`,
+  );
+  const filmed = new Set<string>();
+  for (const row of rows ?? []) {
+    const id = row.content?.sourceId ?? row.content?.curatedSourceId;
+    if (typeof id === "string" && id) filmed.add(id);
+  }
+  return filmed;
+}
+
+async function getFridayHadithRow(dayIndex: number): Promise<FridayPick<HadithRow>> {
   // Search the library server-side: the Friday hadiths are a handful among thousands,
   // so scanning only the oldest rows never reached them and the whole run failed.
+  //
+  // This is a substring match, so it is served by hadiths_text_ar_trgm_idx (migration
+  // 20261218070000) and by nothing else. Before that index the statement was a sequential scan of
+  // all 36,370 rows: 8,648 ms warm and 35,603 ms cold, against the 8 s statement_timeout the REST
+  // role carries. On 2026-12-18 it was cancelled with 57014 at 03:22:05Z and 03:54:00Z, seeding
+  // threw on it, and both of the day's runs produced zero films. It is now 17 ms.
   const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
-  const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
-  );
+  let rows: HadithRow[];
+  try {
+    rows = await supabaseServerAdminRequest<HadithRow[]>(
+      `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+    );
+  } catch (error) {
+    // A failed Friday search costs the slot its Friday-specific hadith, not the day its films. The
+    // slot is skipped with the reason recorded against it, and the failure is named on the run as an
+    // annotation so a slow or broken query stays visible instead of being absorbed: this is a
+    // recorded refusal, not a swallowed error. Zero films on 2026-12-18 is what the other shape cost.
+    const reason = error instanceof Error ? error.message : String(error);
+    return { row: null, reasonAr: "تعذّر البحث عن حديث الجمعة في المكتبة؛ الفتحة تُتخطى ولا يُنشر حديث عام مكانها.", detail: `the Friday hadith search failed (${reason})` };
+  }
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
   );
-  // A missing Friday-specific hadith must not stop the day's program: fall back to the
-  // verified daily hadith so the slot still ships with a sourced, graded narration.
-  if (!eligible.length) return getHadithRow(fallbackIndex);
-  return eligible[0];
+  if (!eligible.length) {
+    return { row: null, reasonAr: "لا يوجد حديث منشور عن يوم الجمعة بدرجة مسجّلة في المكتبة.", detail: "no published Friday hadith with a recorded grade is in the library" };
+  }
+  // Least recently filmed first, then rotated by the day, so the slot does not open on the same
+  // hadith every Friday the way it did on 4, 11 and 18 December.
+  const filmed = await fridaySourcesFilmedRecently("hadith");
+  const ordered = [...eligible].sort((a, b) => Number(filmed.has(a.id)) - Number(filmed.has(b.id)));
+  const offset = ((dayIndex % ordered.length) + ordered.length) % ordered.length;
+  const rotated = [...ordered.slice(offset), ...ordered.slice(0, offset)];
+  const budget = narrationCharacterBudget();
+  const fits = rotated.find((row) => row.text_ar.trim().length <= budget);
+  if (!fits) {
+    // Refusing is the point: the ceiling is a measurement, not something to widen to fit the content.
+    const shortest = rotated.reduce((best, row) => (row.text_ar.trim().length < best.text_ar.trim().length ? row : best), rotated[0]);
+    return {
+      row: null,
+      reasonAr: `لا يوجد حديث جمعة يناسب مدة الفيديو: أقصر حديث متاح ${shortest.text_ar.trim().length} حرفًا والميزانية ${budget} حرفًا عند سقف ${autoFilmMaxSeconds()} ثانية. تحتاج المكتبة حديثًا أقصر أو قرارًا بمدة أطول.`,
+      detail: `no Friday hadith fits the slot: the shortest of ${rotated.length} is ${shortest.text_ar.trim().length} characters against a ${budget}-character budget at the ${autoFilmMaxSeconds()}-second ceiling`,
+    };
+  }
+  return { row: fits };
 }
 
-async function getFridayDuaRow(index: number): Promise<DuaRow> {
+async function getFridayDuaRow(slotIndex: number): Promise<FridayPick<DuaRow>> {
   const rows = await supabaseServerAdminRequest<DuaRow[]>(
     "/rest/v1/duas?select=id,slug,title_ar,text_ar,occasion_ar,source_ar&published=eq.true&source_ar=not.is.null&order=created_at.asc&limit=500",
   );
@@ -1652,7 +2050,18 @@ async function getFridayDuaRow(index: number): Promise<DuaRow> {
     row.text_ar.trim().length >= 8 && row.text_ar.length <= 360 && row.source_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة)/.test([row.title_ar, row.occasion_ar, row.text_ar].filter(Boolean).join(" ")),
   );
-  if (eligible.length) return eligible[index % eligible.length];
+  if (eligible.length) {
+    const filmed = await fridaySourcesFilmedRecently("dua");
+    const fresh = eligible.filter((row) => !filmed.has(row.id));
+    if (!fresh.length) {
+      return {
+        row: null,
+        reasonAr: `كل أدعية الجمعة في المكتبة (${eligible.length}) صُوّرت خلال ${FRIDAY_SOURCE_REUSE_DAYS} يومًا، والفتحة لا تعيد المحتوى نفسه. تحتاج المكتبة دعاء جمعة جديدًا.`,
+        detail: `all ${eligible.length} Friday duas in the library were filmed within the last ${FRIDAY_SOURCE_REUSE_DAYS} days`,
+      };
+    }
+    return { row: fresh[slotIndex % fresh.length] };
+  }
   // These are explicitly editorial, general supplications—not attributed hadith.
   const editorialFridayDuas: DuaRow[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
     id: item.id,
@@ -1662,7 +2071,20 @@ async function getFridayDuaRow(index: number): Promise<DuaRow> {
     occasion_ar: item.occasionAr,
     source_ar: item.sourceAr,
   }));
-  return editorialFridayDuas[index % editorialFridayDuas.length];
+  // The library holds no Friday dua at all - all 48 published duas with a source mention nothing of
+  // the day - so these two editorial entries are the whole pool. They are still picked by what has not
+  // been filmed recently, and when both have been, the slot is skipped and named rather than repeating
+  // a film the content-hash guard is going to refuse anyway.
+  const filmed = await fridaySourcesFilmedRecently("dua");
+  const fresh = editorialFridayDuas.filter((row) => !filmed.has(row.id));
+  if (!fresh.length) {
+    return {
+      row: null,
+      reasonAr: `لا يوجد دعاء جمعة جديد: المكتبة لا تحتوي أي دعاء ليوم الجمعة، والبديلان التحريريان صُوّرا خلال ${FRIDAY_SOURCE_REUSE_DAYS} يومًا. تحتاج المكتبة أدعية جمعة حقيقية بمصدر.`,
+      detail: `the duas library has no Friday dua and both editorial stand-ins were filmed within the last ${FRIDAY_SOURCE_REUSE_DAYS} days`,
+    };
+  }
+  return { row: fresh[slotIndex % fresh.length] };
 }
 
 async function findByAutomationKey(table: string, key: string) {
@@ -1843,13 +2265,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-/**
- * Weekly "دقيقتين مع هادي" episode. It seeds only on Thursdays (UTC), only after the previous episode
- * completed, and only when a human reviewer has been recorded in HADY_REVIEW. Without that record
- * nothing is created, so an unreviewed religious script can never reach the renderer.
- */
 async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
-  if (!HADY_REVIEW || !HADY_REVIEW.reviewer.trim() || !Number.isFinite(Date.parse(HADY_REVIEW.reviewedAt))) return 0;
   if (now.getUTCDay() !== 4) return 0;
   const week = isoWeekKey(now);
   if (!week) return 0;
@@ -1876,17 +2292,23 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   }
   const background = backgroundForTheme(episode.theme);
   const ids = ["hook", "advice", "story", "reflection", "closing"] as const;
-  const review = { status: "approved" as const, reviewer: HADY_REVIEW.reviewer, reviewedAt: HADY_REVIEW.reviewedAt };
+  const segments = ids.map((id, index) => ({
+    id,
+    text: episode[id],
+    ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
+  }));
+  const approval = resolveHadyEpisodeReview(HADY_EPISODE_REVIEWS, episode.week, segments, hadyEpisodeSourceId(segments));
+  if (!approval.approved) {
+    console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
+    return 0;
+  }
+  const review = approval.review;
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,
     theme: episode.theme,
     background,
-    segments: ids.map((id, index) => ({
-      id,
-      text: episode[id],
-      ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
-    })),
+    segments,
     review,
   } as HadyEpisode;
   const known = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));
@@ -2074,6 +2496,18 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
+/**
+ * How many times the social handoff may fail before the row stops being retried.
+ *
+ * A transient failure - a fetch that timed out, a provider that answered 5xx - deserves a few tries.
+ * A deterministic one does not: "spawn ffmpeg ENOENT" cannot become true on the same runner, and a
+ * render whose caption font was substituted will draw the same boxes every time. Those stop after
+ * one attempt, with the reason recorded once, instead of spending five attempts on a gate that
+ * cannot pass.
+ */
+const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
+const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
+
 export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
   ? [0, 3, 0, 3] as const
   : [0, 1, 2, 3, 4, 5] as const;
@@ -2085,26 +2519,47 @@ function cairoDateKeyFor(value: Date): string {
   }).format(value);
 }
 
+/**
+ * The Cairo wall-clock minute of an instant.
+ *
+ * Used to ask whether a time a row names is a time the schedule actually holds. The timezone database
+ * answers, not an offset constant: Egypt observes daylight saving again, so a flat +2h reads every summer
+ * hour wrong and would make a correct schedule look like one that does not contain its own slots.
+ */
+function cairoMinuteOfDayFor(value: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value);
+  const pick = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  // Some engines answer "24" at midnight when hourCycle is h23.
+  return (pick("hour") % 24) * 60 + pick("minute");
+}
+
 function isCairoFriday(value: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
 }
 
+/** The publish moments the programme schedule can express in one Cairo day. */
+const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
+const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
+
 function programScheduledAtForSlot(slot: number, friday = false): string {
-  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
-  const date = formatter.format(new Date());
+  const date = cairoDateKeyFor(new Date());
   const [year, month, day] = date.split("-").map(Number);
-  const times = friday
-    ? ([[8, 0], [11, 30], [13, 30], [16, 0]] as const)
-    : ([[8, 0], [6, 30], [20, 0], [18, 0]] as const);
+  const times = friday ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
   const [hour, minute] = times[slot] ?? times[0];
-  // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
-  return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
+  // Egypt observes daylight saving again, so Cairo is UTC+03:00 from the last Friday of April to the
+  // last Thursday of October. This used to subtract a flat two hours, which put every programme row an
+  // hour late in summer; the slot matcher then accepted it as the same slot, so nothing reported it.
+  // The conversion is the publisher's own, so the worker and the publisher cannot disagree.
+  return cairoWallClockToUtc({ year, month, day, hour, minute }).toISOString();
 }
 
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
-  options: { allTypes?: boolean } = {},
+  options: { allTypes?: boolean; signal?: AbortSignal } = {},
 ) {
+  const signal = options.signal;
   const allTypes = options.allTypes === true;
   const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
@@ -2118,6 +2573,11 @@ export async function seedAutomatedVideoRequests(
   // Rows refused because the text is a note about the video rather than content for it. Counted and
   // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
   let refusedAsBrief = 0;
+  // A slot whose Cairo-day automation key already exists is skipped on purpose: the key is what stops
+  // two windows from making the same film twice. It used to be skipped silently, which made a window
+  // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
+  // "Seeded 0" carries its reason.
+  let duplicateSlots = 0;
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
@@ -2171,8 +2631,21 @@ export async function seedAutomatedVideoRequests(
   // An all-types batch is defined by type coverage, so it seeds one request per
   // type and is not paced down to the rotating short-form ceiling. Dedupe keys
   // still prevent a second request for the same type on the same day.
+  // The publish schedule, not the daily target, is the real ceiling on an all-types batch:
+  // programScheduledAtForSlot can name exactly PROGRAM_PUBLISH_SLOTS moments in a Cairo day, and the
+  // publisher's own VIDEO_PUBLISH_SLOTS names the same four. A target above that many slots is not
+  // expressible - a row seeded for a fifth slot would carry a publish time the schedule cannot name.
+  // So the seed is capped here and the mismatch is printed, instead of a number in the admin reading
+  // as if it ran while nothing can publish at the times it implies.
+  const expressiblePublishSlots = Math.min(PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length);
+  const seedBudget = Math.max(0, dailyTarget - alreadySeededToday);
+  if (allTypes && dailyTarget > expressiblePublishSlots) {
+    console.log(
+      `[video-worker] Daily target ${dailyTarget} exceeds the ${expressiblePublishSlots} publish slots the schedule can express; seeding at most ${expressiblePublishSlots} per Cairo day.`,
+    );
+  }
   const allowed = allTypes
-    ? ALL_TYPE_VIDEO_MODES.length
+    ? Math.max(0, Math.min(ALL_TYPE_VIDEO_MODES.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
   // An empty catalogue here means the Cairo day's quota is already spent, so no
   // template selection was loaded. Seed nothing instead of failing the run: a
@@ -2182,6 +2655,18 @@ export async function seedAutomatedVideoRequests(
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
+    // The quota ordinal drifts as the day fills (it is the highest automation-key suffix + 1), so it
+    // must not be used to name a publish moment: past the schedule's length it silently fell back to
+    // 08:00. An all-types batch seeds in schedule order, so the batch index is the slot it publishes in.
+    const publishSlot = allTypes ? i : slot;
+    // The Cairo wall-clock minute this row is made to publish at, and the slot row it belongs to.
+    // Both come from the publish time, never from `slot`: `slot` is dailyQuota.nextSlot + i, an ordinal
+    // that moves when any earlier row exists in the Cairo day, so reading the time of day from it made the
+    // morning film publish in the evening branch on a day that already had a row.
+    const publishTimes = fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
+    const [publishHour, publishMinuteOfHour] = publishTimes[publishSlot] ?? publishTimes[0];
+    const publishMinuteOfDay = publishHour * 60 + publishMinuteOfHour;
+    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
     const mode = allTypes
       ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
@@ -2195,36 +2680,123 @@ export async function seedAutomatedVideoRequests(
 
     if (mode === 0) {
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
-      const quranSlot = seriesProgram ? (slot === 2 ? 1 : 0) : slot;
+      // Which of the day's two Quran films this is, taken from the position in the batch, not from the
+      // drifting quota ordinal: with the ordinal, one earlier row in the Cairo day gave both Quran slots the
+      // same ordinal, so the second one collided with the first and was skipped as a duplicate.
+      const quranSlot = seriesProgram ? (publishSlot === 2 ? 1 : 0) : publishSlot;
       const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
       key = fridayProgramEnabled
         ? `friday-quran:${cairoDateKeyFor(now)}`
         : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The quran category films one whole short surah from the bundled CC0 recitation.
       // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
       // no ayah timings exist for it, and the card names the surah it plays.
+      // The switch decides whether this slot asks for a window or a whole chapter, and it is the only
+      // place that decision is made: QURAN_WINDOW_FILMS=off puts the slot back on whole chapters.
+      const seedDayKey = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const requestedWindow =
+        !fridayProgramEnabled && quranWindowFilmsEnabled()
+          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
+          : null;
       const requestedSurahId = fridayProgramEnabled
         ? (await getFridayQuranRow()).surah_id
-        : await nextBundledQuranSurah();
+        : requestedWindow?.surahId ?? (await nextBundledQuranSurah());
       const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
       if (!surahContent || requestedSurahId === null) {
-        console.log("[video-worker] no bundled surah is unfilmed; skipping the quran slot rather than publishing a repeat.");
+        // A slot with nothing to film is the owner's business, not a log line. The control centre reads
+        // video_branch_skips through publish_slot_id and prints the reason on the slot card, so the skip is
+        // recorded against the slot this run is preparing.
+        //
+        // The two ways to get here are different problems and used to print the same sentence. A null
+        // surahId means every bundled chapter is spoken for. A chapter that resolves but has no bundled
+        // recording is a missing file, not a shortage: the Friday slot asks for Al-Jumu'ah by name
+        // (chapter 62), 62 was not in BUNDLED_QURAN_AUDIO, and on 2026-12-18 that printed "no bundled surah
+        // is unfilmed" - which was false, because 13 of the 20 bundled chapters had no film at all. The
+        // reason a skip names is the whole point of recording it, so it names the one that happened.
+        //
+        // The general sentence counts the list instead of typing a number: it said twelve while
+        // twenty-one chapters were bundled, so the card the owner reads was wrong twice over.
+        const missingRecording = requestedSurahId !== null && !surahContent;
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: missingRecording
+            ? `لا توجد تلاوة محفوظة لسورة رقم ${requestedSurahId} في المستودع، فلا يمكن تصويرها. تحتاج الفتحة تلاوة لهذه السورة أو سورة أخرى بدلًا منها.`
+            : `لا توجد سورة متاحة لهذه الفتحة: السور المحفوظة في المستودع (${BUNDLED_QURAN_SURAH_IDS.length}) صُوّرت كلها مرة واحدة. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(
+          missingRecording
+            ? `[video-worker] surah ${requestedSurahId} has no bundled recording, so ${key} cannot be filmed; the slot is skipped and the reason is recorded for the control centre.`
+            : `[video-worker] all ${BUNDLED_QURAN_SURAH_IDS.length} bundled surahs are filmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`,
+        );
         continue;
       }
       const surahId = requestedSurahId;
       const reciter = bundledQuranReciterForRender();
       const sourceUrl = `https://quran.com/${surahId}`;
       const bundledAudioUrl = bundledQuranAudioUrl(surahId);
+      // A window with measured timings becomes a film of those ayahs. A chapter without timings stays one
+      // film: the splitter never estimates a boundary, so there is nothing to split it on.
+      const filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });
+      const filmWindow = filmPlan.kind === "window" ? filmPlan.window : null;
+      const cardText = filmWindow
+        ? quranAyahWindowCardText({ surahNameAr: surahContent.surahName, fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah })
+        // Both ends of the range through the one formatter. This used to write a literal Arabic-Indic one
+        // and then the raw count, so every whole-chapter film published with one Arabic-Indic number and
+        // one Latin one in the same phrase - «الآيات ١-7» on the Al-Ma'un film of 2026-12-18.
+        : `سورة ${surahContent.surahName} — الآيات ${toArabicIndic(1)}-${toArabicIndic(surahContent.ayahCount)}`;
+      // The card draws this body verbatim, so the body has to BE the verse before a row exists. Seven
+      // khatmah rows were seeded between 15 and 17 December with the card label in that field and no
+      // ayahs at all - each film showed its own title twice and no verse, and five of them published
+      // before anyone looked at a frame. The render refuses such a row now, but only if it is rendered
+      // again, and a seed that writes unrenderable rows is a factory that fails silently.
+      const filmBody = resolveQuranFilmBody({
+        surahId,
+        cardText,
+        bodyText: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
+        ayahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+      });
+      if (!filmBody.ok) {
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: filmBody.reasonAr,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refusing to seed a quran film whose body is not its verse: ${filmBody.reasonAr}`);
+        continue;
+      }
       payload = {
-        title: `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`,
-        description: `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
+        title: cardText,
+        description: filmWindow
+          ? `${cardText} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`
+          : `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
         category: "quran",
         content: {
           renderer: "template",
           type: "quran",
           sourceType: "quran",
-          sourceId: `quran:${surahId}:1`,
+          sourceId: filmWindow ? quranWindowId(filmWindow) : `quran:${surahId}:1`,
+          ...(filmWindow
+            ? {
+                quranWindow: { fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah },
+                fromAyah: filmWindow.fromAyah,
+                toAyah: filmWindow.toAyah,
+                // The render cuts the bundled recording to these two numbers, so the film plays the ayahs
+                // its card names rather than the whole chapter under a narrower label.
+                audioStartMs: filmPlan.kind === "window" ? filmPlan.startMs : null,
+                audioEndMs: filmPlan.kind === "window" ? filmPlan.endMs : null,
+                cardText,
+              }
+            : {}),
           sourceUrl,
           sourceLabel: `القرآن الكريم — سورة ${surahContent.surahName} كاملة — ${quranReciterAttribution(reciter)} (${BUNDLED_QURAN_RECITER.licence})`,
           reciterCode: reciter.code,
@@ -2233,18 +2805,29 @@ export async function seedAutomatedVideoRequests(
           reciterSource: writableQuranReciterSource(reciter),
           reciterLicence: BUNDLED_QURAN_RECITER.licence,
           reciterLicenceUrl: BUNDLED_QURAN_RECITER.licenceUrl,
+          // The declaration the recitation gate reads at publish. The bundled set is one source's set,
+          // and the register says which: naming it here is what lets the gate check the source and the
+          // chapter band instead of holding the film for declaring nothing.
+          recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID,
+          recitationChapters: [surahId],
           surahId,
-          ayahNumber: 1,
-          textAr: surahContent.cardText,
+          ayahNumber: filmWindow ? filmWindow.fromAyah : 1,
+          textAr: filmBody.textAr,
+          // The verses travel with the row so the render breaks pages between them, not on a word count.
+          quranAyahs: filmBody.quranAyahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
+          // A chapter longer than the short-format envelope IS a long-form film, and it says so on
+          // its own row rather than leaving the publish side to infer it from the category. The
+          // envelope stays dumb and the film stays honest: envelopeForRender reads this flag.
+          ...((bundledQuranDurationSeconds(surahId) ?? 0) > 135 ? { longForm: true } : {}),
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "quran_reciter",
           ...(fridayProgramEnabled
-            ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true }
-            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
+            ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(publishSlot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2252,8 +2835,25 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
+      let row: HadithRow;
+      if (fridayProgramEnabled) {
+        const pick = await getFridayHadithRow(day);
+        if (!pick.row) {
+          // A slot with nothing to film is the owner's business, not a log line: the control centre
+          // reads video_branch_skips through publish_slot_id and prints the reason on the slot card.
+          await recordBranchSkip({ branch: "hadith", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
+          continue;
+        }
+        row = pick.row;
+      } else {
+        row = await getHadithRow(day * 16 + slot);
+      }
       // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
       // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
       // label so the reader can find the hadith there.
@@ -2276,7 +2876,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2284,8 +2884,23 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 2) {
       key = fridayProgramEnabled ? `friday-dua:${cairoDateKeyFor(now)}:${slot}` : `dua:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
+      let row: DuaRow;
+      if (fridayProgramEnabled) {
+        const pick = await getFridayDuaRow(slot - 2);
+        if (!pick.row) {
+          await recordBranchSkip({ branch: "dua", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
+          continue;
+        }
+        row = pick.row;
+      } else {
+        row = await getDuaRow(day * 16 + slot);
+      }
       const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
         ? `${siteUrl()}/adhkar`
         : `${siteUrl()}/dua/${row.slug}`;
@@ -2307,7 +2922,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "documentary_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2315,9 +2930,16 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 3) {
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
-      const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
+      // Morning and evening come from the clock this row publishes at, not from the quota ordinal. The
+      // ordinal moves when any earlier row exists in the Cairo day, and one earlier row was enough to put
+      // the morning adhkar film in the evening branch and the evening film in the morning one.
+      const adhkarType = seriesProgram ? (publishMinuteOfDay < 12 * 60 ? "morning" : "evening") : "general";
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("adhkar");
       // Both mechanisms are kept here on purpose, and neither is folded into the other.
       //
@@ -2354,7 +2976,7 @@ export async function seedAutomatedVideoRequests(
         console.warn(`[template-video] No narratable adhkar sources for ${key}; skipping this slot rather than narrating a note.`);
         continue;
       }
-      const row = pool[pickAdhkarSlotIndex(pool as never, day, slot, adhkarType)];
+      const row = pool[pickAdhkarSlotIndex(pool as never, day, publishSlot, adhkarType)];
       // The card draws row.text. If that is a sentence about the video rather than the dhikr, fail
       // here, where the request is still a row and nothing has been drawn.
       assertAdhkarCardText(String((row as { text?: unknown }).text ?? ""), key);
@@ -2380,7 +3002,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slot) } : {}),
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(publishSlot) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2388,7 +3010,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 4) {
       key = `story:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("story");
       // A curated story entry's `text` is a production brief, and narrating it is the defect that put
       // eleven briefs on the adhkar branch. So a curated entry is only usable once it points at the span
@@ -2464,7 +3090,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 5) {
       key = `kids-series:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const kidsSlotsPerDay = Math.max(1, Math.ceil(Math.max(1, dailyTarget - 5) / 7));
       const daysSinceFactoryLaunch = Math.max(0, day - KIDS_SERIES_START_DAY_INDEX);
       const episodeSequence = daysSinceFactoryLaunch * kidsSlotsPerDay + Math.floor(slot / 7) + 1;
@@ -2528,7 +3158,11 @@ export async function seedAutomatedVideoRequests(
         "ابدأ بخطوة صغيرة اليوم، ثم كررها غدًا؛ الاستمرارية في العادات النافعة تصنع فرقًا كبيرًا.",
       ];
       key = `other:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
       // offset blindly used to hand the unique content hash a text it had already seen, and the guard
       // refused the row - which is a slot with no video rather than a slot with a different one.
@@ -2565,12 +3199,113 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    // A quran film draws its body from the row's text. Rows seeded before 2026-12-18 carried the card
+    // label there instead of the verses, so the Al-Ma'un film of that morning drew «سورة الماعون، الآيات
+    // ١-٧» in the verse panel under the same words as its title: the title twice and no ayah anywhere.
+    // The verses travel with the row now, and a quran row without them is refused rather than rendered
+    // with the only text it has.
+    if (String(content.type) === "quran" && !(Array.isArray(content.quranAyahs) && content.quranAyahs.length > 0)) {
+      await recordBranchSkip({
+        branch: "quran",
+        automationKey: key,
+        reasonAr: "لا آيات على الطلب: نص الفيلم عنوان البطاقة لا آيات السورة، فالبطاقة كانت ستكرّر العنوان بلا آية.",
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refusing a quran film whose row carries no ayahs; its body would be the card title again.`);
+      continue;
+    }
+    if (content.quranWindow && typeof content.audioStartMs === "number" && typeof content.audioEndMs === "number") {
+      // One line per film, naming the passage and the length, so the first window film can be checked in
+      // the run log instead of by watching the channel.
+      const windowLabel = String(content.sourceId ?? "");
+      const filmSeconds = (content.audioEndMs - content.audioStartMs) / 1000;
+      const windowAyahs = Array.isArray(content.quranAyahs) ? content.quranAyahs.length : 0;
+      console.log(
+        `[video-worker] quran film ${windowLabel} (${filmSeconds.toFixed(1)}s, ${windowAyahs} ayahs, ${String(payload.title ?? "")}) for ${key}`,
+      );
+      const windowDay = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const seeded = seededWindowsByDay.get(windowDay) ?? [];
+      seeded.push({ surahId: Number(content.surahId), fromAyah: Number(content.fromAyah), toAyah: Number(content.toAyah) });
+      seededWindowsByDay.set(windowDay, seeded);
+    }
     // Eleven published adhkar videos narrated a production brief because the source's text field held a
     // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
     const narrationVerdict = checkNarrationText(text);
     if (narrationVerdict.brief) {
       refusedAsBrief += 1;
       console.warn(`[template-video] Refusing ${key}: ${narrationVerdict.reasonAr}`);
+      continue;
+    }
+    // Both limits the render enforces, checked where the row is made rather than where it is refused.
+    // On 2026-12-18 the queue carried two rows that could not pass: one whose narration needed 30.6
+    // seconds against a 30.0-second ceiling, and one whose storyboard duration fell outside its class
+    // range. The consumer refused them correctly and the producer kept making more of the same, which
+    // is how a queue fills with work that cannot run.
+    // A row with no source can never render, and the queue will hold it and refuse it every run. cb68798e
+    // proved that for six days: a manually produced episode with a video_url and no sourceId, picked up
+    // and refused on every pass, and the only reason anyone noticed was the owner seeing the failure
+    // email. A row that already has its video is complete work, not work to do.
+    const payloadContent = payload.content as Record<string, unknown>;
+    if (!payloadContent.sourceId && !payloadContent.curatedSourceId && !payloadContent.videoUrl) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: "الطلب بلا مصدر: لا يوجد sourceId ولا curatedSourceId ولا فيديو جاهز، فالصف لا يُنشأ بدل أن يُرفض عند كل تشغيل.",
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - no source and no finished video, so the row could never render.`);
+      continue;
+    }
+    // A quran row whose text is the card label is a film that says «سورة العصر، الآيات ١-٣» where the
+    // surah should be. Seven rows were seeded that way before 2026-12-18 and five of them reached the
+    // channel; the renderer drew exactly what it was given, which is why fixing the drawing changed
+    // nothing. The verse has to arrive with the row, and a label arriving instead is refused here.
+    if (String(payload.category) === "quran") {
+      const declaredText = String((payload.content as Record<string, unknown>).textAr ?? "").trim();
+      const looksLikeLabel = /^سورة\s/u.test(declaredText) && declaredText.length < 40;
+      if (!declaredText || looksLikeLabel) {
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: !declaredText
+            ? "الطلب بلا نص آيات: الصف يحمل عنوانًا فقط ولا آيات، فالصف لا يُنشأ."
+            : `نص الطلب عنوان لا آيات («${declaredText}»، ${declaredText.length} حرفًا). النص يجب أن يأتي من آيات السورة نفسها التي تأتي منها الأوقات.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refused at creation - the quran row carries a label (${declaredText.length} chars) where the verses belong.`);
+        continue;
+      }
+    }
+    const classCeilingSeconds = String(payload.category) === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
+    const plannedSeconds = String(payload.category) === "quran" && Number.isFinite(Number(content.surahId))
+      ? (bundledQuranDurationSeconds(Number(content.surahId)) ?? (Number(payload.duration) || TARGET_VIDEO_SECONDS))
+      : Number(payload.duration) || TARGET_VIDEO_SECONDS;
+    if (plannedSeconds > classCeilingSeconds) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: `مدة الفيلم ${Math.round(plannedSeconds)} ثانية تتجاوز سقف هذه الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ بدل أن يُرفض عند التصيير.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - the film would run ${Math.round(plannedSeconds)}s against a ${classCeilingSeconds}s ceiling for ${String(payload.category)}.`);
+      continue;
+    }
+    // The narration's own length, at the measured 11 characters a second: the render refuses a film whose
+    // audio outgrows its ceiling, and this is the same arithmetic done before the work exists.
+    const estimatedNarrationSeconds = text.trim().length / 11;
+    if (String(payload.category) !== "quran" && estimatedNarrationSeconds > classCeilingSeconds) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: `التعليق يحتاج نحو ${estimatedNarrationSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - the narration needs about ${estimatedNarrationSeconds.toFixed(1)}s against a ${classCeilingSeconds}s ceiling.`);
       continue;
     }
     if (!templateCatalog.candidates.length) {
@@ -2601,7 +3336,7 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
-          ...publishSlotStamp(),
+          ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
@@ -2621,6 +3356,51 @@ export async function seedAutomatedVideoRequests(
     console.warn(
       `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
     );
+  }
+  console.log(
+    `[video-worker] Seeding decision: cairoDay=${day} target=${dailyTarget} alreadyToday=${dailyQuota.reservedCount} ` +
+      `allowed=${allowed} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
+  );
+  // A run that creates nothing must not read as healthy. When a slot is still ahead today and no row
+  // is prepared for it, that is the fact that let 18:00 and 20:00 go by on 2026-12-17 with every run
+  // green: the run said created=0 and nothing else, and the slot was simply empty. Name the slots, and
+  // record the skip against each one so the control centre's card carries the reason instead of
+  // reading ناقص with no explanation.
+  if (created === 0) {
+    try {
+      const [preparedRows, scheduleSlots] = await Promise.all([
+        supabaseServerAdminRequest<Array<{ scheduled_at: string | null }>>(
+          "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial,processing,published)" +
+            `&scheduled_at=gte.${encodeURIComponent(quotaWindow.startIso)}&scheduled_at=lt.${encodeURIComponent(quotaWindow.nextStartIso)}` +
+            "&select=scheduled_at&limit=200",
+        ),
+        loadVideoPublishSlots().catch(() => []),
+      ]);
+      const emptySlots = unpreparedSlotsAheadToday({ now, slots: scheduleSlots, rows: preparedRows ?? [] });
+      if (emptySlots.length) {
+        console.warn(
+          `[video-worker] created=0 while ${emptySlots.length} slot(s) are still ahead today and unprepared: ` +
+            emptySlots.map((slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`).join(", ") +
+            ". Each of them is recorded against its slot for the control centre.",
+        );
+        for (const slot of emptySlots) {
+          const stamp = await publishSlotStampFor(slot.hour * 60 + slot.minute);
+          await recordBranchSkip({
+            branch: "schedule",
+            automationKey: `unprepared-slot:${cairoDateKeyFor(now)}:${slot.hour}:${slot.minute}`,
+            reasonAr:
+              "انتهت جولة التوليد دون إنشاء أي فيلم، وهذه الفتحة ما زالت أمامنا اليوم ولم يُجهَّز لها صف. السبب مسجَّل هنا بدل أن تمرّ الفتحة فارغة دون أن يعرفها أحد.",
+            refusedIds: [],
+            publishSlotId: stamp.publish_slot_id ?? null,
+          });
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "[video-worker] Could not report the slots this run left unprepared:",
+        error instanceof Error ? error.message : error,
+      );
+    }
   }
   return created;
 }
@@ -2661,11 +3441,8 @@ export type AiVideoPlanOptions = {
 };
 
 /** NFC plus invisible bidi and zero-width marks removed, for exact text comparison. */
-function comparableSourceText(value: string) {
-  return value
-    .normalize("NFC")
-    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F\u2060\u2066-\u2069\u202A-\u202E]/g, "");
-}
+// comparableSourceText now lives in video-source-text-gate so the gate and the re-validation pass
+// compare the same way: NFC, no zero-width characters, no Arabic diacritics.
 
 export async function generateAiVideoPlan(
   request: GeneratedRequest,
@@ -2843,9 +3620,68 @@ function contentAudioKind(request: GeneratedRequest, audioUrl: string) {
   return "arabic_tts_narration";
 }
 
-export async function validateSourceContent(request: GeneratedRequest) {
+/**
+ * Bring a request's text up to date with the curated source it names.
+ *
+ * A request is written once and stores the text it was written with. When an editor later
+ * corrects the source - which is exactly what happened on 2026-12-17, when several adhkar
+ * entries were rewritten - the stored text no longer matches the published source, the
+ * narration gate refuses the render, and the request sits at three attempts with no retry
+ * path that can ever pass. A retry replays the stored content, so it fails identically.
+ *
+ * This re-reads the source before the gate runs. It only touches requests that name a curated
+ * entry, and only when the text actually differs, and it says so in the log: a silent rewrite
+ * of what a request says would be worse than the failure it fixes.
+ */
+export function refreshRequestTextFromCuratedSource(
+  request: GeneratedRequest,
+  options: { onlyWhenBlank?: boolean } = {},
+): boolean {
   const content = request.content || {};
-  const text = contentText(request);
+  if (options.onlyWhenBlank) {
+    // contentText falls back to the description, so a request whose text fields are blank still
+    // reads as having text. Ask the stored fields directly: blank means the source must supply it.
+    const storedFields = ["textAr", "text", "script", "prompt", "narration"]
+      .map((key) => content[key])
+      .filter((value): value is string => typeof value === "string" && Boolean(value.trim()));
+    if (storedFields.length > 0) return false;
+  }
+  const id =
+    typeof content.curatedSourceId === "string" && content.curatedSourceId.trim()
+      ? content.curatedSourceId.trim()
+      : typeof content.sourceId === "string"
+        ? content.sourceId.trim()
+        : "";
+  if (!id) return false;
+  const curated = resolveCuratedVideoSource(id);
+  if (!curated) return false;
+  // A story entry whose prose was never read against its span is not usable, whatever it says. The check
+  // is on the ENTRY rather than on the film, because the film can only be as right as its source.
+  const storyCheck = validateStoryEntryForUse(curated);
+  if (!storyCheck.ok) throw new Error(`story video rejected: ${storyCheck.reason}`);
+  const current = resolveComparableSourceText(curated);
+  if (!current) return false;
+  const stored = contentText(request);
+  if (stored === current) return false;
+  request.content = { ...content, textAr: current, text: current };
+  console.log(
+    "[template-video] Refreshed the request text from its curated source:",
+    id,
+    `stored ${stored.length} character(s), source ${current.length}`,
+  );
+  return true;
+}
+
+export async function validateSourceContent(request: GeneratedRequest) {
+  let content = request.content || {};
+  let text = contentText(request);
+  if (refreshRequestTextFromCuratedSource(request, { onlyWhenBlank: true })) {
+    // A curated entry that carries its text through a corpus pointer was written into the request
+    // as empty, so the request reads as textless even though its source has text. Resolve it here
+    // instead of refusing a request whose source is fine.
+    content = request.content || {};
+    text = contentText(request);
+  }
   if (!text) throw new Error("Template video requires text/script/narration content.");
   if (content.workflow === "hady-program") {
     const episode = content.hadyEpisode as HadyEpisode | undefined;
@@ -2948,9 +3784,82 @@ export async function validateSourceContent(request: GeneratedRequest) {
       if (Number.isInteger(surahId) && Number.isInteger(ayahNumber)) sourceId = `quran:${surahId}:${ayahNumber}`;
     }
     if (!sourceId) throw new Error(`${request.category} video rejected: a selected, published source is required.`);
-    const source = (await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId);
-    if (!source || source.category !== request.category) throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
-    if (comparableSourceText(text) !== comparableSourceText(source.text)) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // A whole-chapter quran film plays the chapter and names no window, so it does not need a measured
+    // ayah boundary; a window film does, because it cuts the recording at one. Until this exemption
+    // existed, every chapter outside the fourteen with timings was unfilmable for a reason that had
+    // nothing to do with whether it could be filmed - the Friday surah, 62, among them. The rule lives
+    // in resolveQuranChapterSource so it reads as a rule rather than as an absence.
+    const wholeChapterQuran = request.category === "quran" &&
+      !content.quranWindow &&
+      typeof content.audioStartMs !== "number" &&
+      Number.isInteger(Number(content.surahId));
+    const source = wholeChapterQuran
+      ? await resolveQuranChapterSource(Number(content.surahId))
+      : ((await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId));
+    if (!source || source.category !== request.category) {
+      // Name the cause. This message used to list four possibilities and be true of none of them: the
+      // Friday film was refused because chapter 62 has no measured timings, and the refusal said the
+      // source was missing or ungraded. A refusal that lists possibilities costs an hour every time it
+      // fires.
+      if (request.category === "quran") {
+        const detail = await resolveQuranSourceDetail(Number(content.surahId), Number(content.ayahNumber) || 1);
+        throw new Error(
+          "quran video rejected: " +
+            (detail.ok
+              ? "the chapter resolves but the film's own text does not match it"
+              : `${detail.failure.message} (${detail.failure.reason})`),
+        );
+      }
+      throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
+    }
+    // The comparison target comes from resolveComparableSourceText, which resolves a corpus-backed
+    // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
+    // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
+    if (!narrationMatchesSourceText(text, resolveComparableSourceText(source))) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // A hadith film's text is checked against the corpus it claims, not only against the row it was built
+    // from: the row can be edited after the fact, and the corpus is what a viewer would check. The verdict
+    // is written onto the request so the record says which row the words were verified against rather
+    // than that something, somewhere, approved them.
+    if (request.category === "hadith") {
+      const verification = await verifyHadithAgainstCorpus(text);
+      if (!verification.ok) throw new Error(`hadith video rejected: ${verification.reason}`);
+      request.content = {
+        ...(request.content ?? {}),
+        hadithVerification: {
+          corpusId: verification.id,
+          reference: verification.ref,
+          grade: verification.grade,
+          exact: verification.exact,
+          verifiedAt: new Date().toISOString(),
+          // Named rather than implied: an exact match is the whole hadith, a contained one is a segment of
+          // a longer row. A record that says "verified" for both is the shape this replaces.
+          scope: verification.exact ? "whole-row" : "segment-of-row",
+        },
+      };
+      console.log(
+        `[template-video] hadith verification ${request.id}: ${verification.exact ? "exact" : "segment of"} row ${verification.id}` +
+          (verification.ref ? ` (${verification.ref})` : "") + (verification.grade ? `, grade ${verification.grade}` : ""),
+      );
+    }
+    // The same register the publish side reads, read here too and for the same reason: a render is work
+    // and a published film is a claim. #719 put the check on the way out and it held ten rows on
+    // 2026-12-18; this puts it on the way in, so a film whose audio we cannot name and show a licence for
+    // costs a refused request instead of a wasted render. It reads the repo's own register file - this
+    // runs in Node on a GitHub Actions runner, so there is no deploy-time copy and no cache to drift.
+    const recitationSourceId = typeof content.recitationSourceId === "string" ? content.recitationSourceId : null;
+    const playedAudio = [content.audioUrl, source.audioUrl]
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+    // Only a film that PLAYS a recitation is in the register's scope, and that is the same test the
+    // publish side uses: a declared recitation source, or the bundled recording. A dua or a hadith is a
+    // TTS narration and has no register entry to check - the first version of this gate sent
+    // "editorial-friday-dua-mercy" to a register that lists recitations, and refused a Friday dua for
+    // having no licence on audio it does not use.
+    const playsRecitation = Boolean(recitationSourceId) ||
+      playedAudio.some((url) => url.startsWith("bundled-quran://"));
+    if (playsRecitation) {
+      const rights = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: playedAudio });
+      if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
+    }
     const isCanonicalKidsSeriesSource =
       source.category === "story" &&
       "audience" in source &&
@@ -2981,8 +3890,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
       } : { sourceType: request.category }),
       sourceUrl: source.sourceUrl,
       sourceLabel: source.sourceLabel,
-      textAr: source.text,
-      text: source.text,
+      // The entry's own `text` is empty for every corpus-backed adhkar row - the dhikr lives
+      // behind the corpus pointer - so writing it built requests with no text at all, and the
+      // render then refused them for being textless. The request carries the resolved dhikr.
+      textAr: resolveComparableSourceText(source) ?? source.text,
+      text: resolveComparableSourceText(source) ?? source.text,
       ...(source.grade ? { gradeAr: source.grade } : {}),
       ...(source.audioUrl ? { audioUrl: source.audioUrl } : {}),
     };
@@ -3065,6 +3977,35 @@ async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   const peakDb = maximum ? Number(maximum[1]) : Number.NEGATIVE_INFINITY;
   if (!Number.isFinite(peakDb) || peakDb < -50) {
     throw new Error("Rendered audio is silent or too quiet; refusing to mark the video complete.");
+  }
+  // A film that peaks at or above full scale is a defect in published content, not a preference:
+  // on a recitation it is clipping. The render asks loudnorm for -1.5 dBTP, but an encoder can
+  // overshoot the target it was given, so the delivered file is measured instead of trusted.
+  // True peak, not sample peak: the overshoot that matters is between samples and a sample-peak
+  // reading cannot see it.
+  const { stderr: peakStderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-i", pathname, "-vn",
+    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-",
+  ], { maxBuffer: 4 * 1024 * 1024, signal });
+  // Measured, not trusted, and measured finely enough for the ceiling: ebur128's summary prints one
+  // decimal, so -0.97 read as "-1.0" and passed a -1.0 limit it was over. loudnorm's JSON reports
+  // the same true peak at two decimals, and the comparison carries an explicit margin.
+  const truePeakDb = parseLoudnormTruePeakDbfs(peakStderr);
+  if (truePeakDb === null) {
+    throw new Error(
+      "تعذّر قراءة ذروة الصوت في الملف الناتج، ويُرفض الفيلم بدل نشره بلا قياس. تحقق من سجل ffmpeg ثم أعد التوليد.",
+    );
+  }
+  if (exceedsTruePeakCeiling(truePeakDb)) {
+    throw new Error(
+      "الملف الصوتي للفيلم يبلغ ذروته " +
+        truePeakDb.toFixed(2) +
+        " dBFS، وهو عند الحد المسموح " +
+        TRUE_PEAK_CEILING_DBFS.toFixed(1) +
+        " dBFS أو أعلى منه (بهامش قياس " +
+        TRUE_PEAK_MEASUREMENT_MARGIN_DB.toFixed(2) +
+        " dB)؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
+    );
   }
 }
 
@@ -3169,7 +4110,25 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     isHadyProgram ||
     isProphetStoryRequest ||
     request.content?.workflow === "promo-campaign";
-  const maxDurationSeconds = isHadyProgram ? 135 : isLaylProgram ? 120 : MAX_AUTO_VIDEO_SECONDS;
+  // Five ceilings, five reasons, and they are deliberately not one number:
+  //   Hady 135 and Layl 120 - server-authorized long-form programmes.
+  //   story 90 - a whole arc; al-Qasas alone runs from the river to the sea, and cutting it to a
+  //   verse card's cap drops the verse people remember.
+  //   quran 90 - a chapter has to stay whole enough to be recognised, and Reels stops at 90.
+  //   everything else - autoFilmMaxSeconds(), 30 by default, because length is what ordered the
+  //   views on 2026-12-17: 25 seconds or less had a median of 28.5 views against 3.0 above it.
+  const maxDurationSeconds = isHadyProgram
+    ? 135
+    : isLaylProgram
+      ? 120
+      : request.category === "story"
+        ? STORY_AUTO_VIDEO_SECONDS
+        : request.category === "quran"
+          ? QURAN_MAX_VIDEO_SECONDS
+          : autoFilmMaxSeconds();
+  // Before the gate, not after it: a source corrected since the request was written would
+  // otherwise fail the narration comparison forever, and a retry replays the stored text.
+  refreshRequestTextFromCuratedSource(request);
   await validateSourceContent(request);
   throwIfVideoLeaseAborted(signal);
   const boundTemplate = await bindTemplateVersion(request);
@@ -3179,7 +4138,11 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   // The card body is not the narration. For adhkar the headline is the dhikr and the card carries
   // the count and the reference, so the middle of the video adds something instead of repeating
   // the top. Everything else draws the narration itself.
-  const text = request.category === "adhkar"
+  // A hadith row is the whole report, isnad included, and the card used to draw the chain before it
+  // reached the hadith. The card draws the matn; the row keeps its text.
+  const text = request.category === "hadith"
+    ? hadithCardText(contentText(request), String(request.id ?? request.title ?? "hadith request"))
+    : request.category === "adhkar"
     ? adhkarCardCaption({
       count: Number(request.content?.countAr ?? request.content?.count ?? 1),
       reference: typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "",
@@ -3405,11 +4368,9 @@ const assPath = temp + "/captions.ass";
     const ttsRate = audioPolicy.ttsRate;
     const ttsPitch = audioPolicy.ttsPitch;
 
+    // LTX is gone: its licence was never read, so a row hint naming it cannot select a provider.
     const preferredProvider =
-      request.content.aiProviderHint === "hf_ltx_fast" ||
-      request.content.aiProviderHint === "hf_wan"
-        ? (request.content.aiProviderHint as "hf_ltx_fast" | "hf_wan")
-        : undefined;
+      request.content.aiProviderHint === "hf_wan" ? ("hf_wan" as const) : undefined;
     const clipLibraryEnabled = engineConfig().clipLibraryEnabled;
     const preferredClipId =
       typeof request.content?.preferredClipId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.content.preferredClipId)
@@ -3445,7 +4406,11 @@ const assPath = temp + "/captions.ass";
           error: "The existing template renderer is handled by this worker.",
         }),
         process.env,
-        { clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null },
+        {
+          clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null,
+          // Kids films never take the ZeroGPU exemption: the free quota is a budget, not a guarantee.
+          kidsOnly: request.content?.audience === "kids",
+        },
       );
       const aiResult = await router.generate({
         requestId: request.id,
@@ -3510,15 +4475,11 @@ const assPath = temp + "/captions.ass";
         const remoteVideoUrls = (aiResult.videoUrls && aiResult.videoUrls.length > 0
           ? aiResult.videoUrls
           : [aiResult.videoUrl])
-          .map((url) => aiResult.provider === "free_api"
-            ? resolveFreeVideoProviderDownloadUrl(
-                url,
-                process.env.FREE_VIDEO_PROVIDER_URL ?? "",
-                process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
-              )
-            : aiResult.provider === "clip_library"
-              ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
-              : null);
+          // The free_api branch went with the provider: what remains can only be the clip
+          // library, whose URLs must be our own Cloudinary host.
+          .map((url) => aiResult.provider === "clip_library"
+            ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
+            : null);
         if (remoteVideoUrls.length === 0 || remoteVideoUrls.some((url) => !url)) {
           throw new Error("Video provider returned a URL outside its configured HTTPS media allowlist.");
         }
@@ -3619,7 +4580,33 @@ const assPath = temp + "/captions.ass";
         if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
           throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
         }
-        await writeFile(audioPath, bundledBytes);
+        // A window film plays part of the chapter recording, cut at the measured boundary the splitter
+        // planned. It re-encodes rather than stream-copying, and that is measured rather than assumed:
+        // stream copy at a seek leaves a 623-sample fragment of a 1152-sample frame at the head, while the
+        // encode lands exactly on the requested length and opens on the same short priming frame the
+        // bundled file itself opens with. The head is silence either way (-51 dB for the first 0.35s), so
+        // the fragment is inaudible - but a film should start on a frame, not inside one.
+        const windowStartMs = Number(request.content?.audioStartMs);
+        const windowEndMs = Number(request.content?.audioEndMs);
+        const isWindowFilm =
+          Number.isFinite(windowStartMs) && Number.isFinite(windowEndMs) && windowEndMs > windowStartMs;
+        if (isWindowFilm) {
+          await execFileAsync(
+            "ffmpeg",
+            [
+              "-y", "-loglevel", "error",
+              "-ss", (windowStartMs / 1000).toFixed(3),
+              "-t", ((windowEndMs - windowStartMs) / 1000).toFixed(3),
+              "-i", bundledAudioPath,
+              "-c:a", "libmp3lame",
+              "-q:a", "2",
+              audioPath,
+            ],
+            { signal, timeout: 120_000 },
+          );
+        } else {
+          await writeFile(audioPath, bundledBytes);
+        }
       } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
@@ -3671,6 +4658,9 @@ const assPath = temp + "/captions.ass";
           category: request.category,
           audience: request.content?.audience === "kids" ? "kids" : "general",
           durationSeconds: duration,
+          // The film's own ceiling, not a constant: a quran chapter may run to 300 seconds and an
+          // adhkar film is still held to 135.
+          maxDurationSeconds,
           assetTopic: resolveVideoAssetTopic({
             category: request.category,
             audience: request.content?.audience === "kids" ? "kids" : "general",
@@ -3699,11 +4689,34 @@ const assPath = temp + "/captions.ass";
           String(request.content?.aiProvider ?? "unknown") + ").",
       );
     }
-    const backgroundPath = aiVideoPath || (
-      storyboard
-        ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
-        : await renderBackground(temp, scene, width, height, request.content, signal)
-    );
+    // The full-frame look draws its picture from the background store. A topic with no usable sequence
+    // keeps the existing background path rather than falling back to a flat plate: a film that looks like
+    // today is better than a film that looks still.
+    const backgroundSequence: BackgroundSequence | null = fullFrameLook().enabled
+      ? pickSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id)
+      : null;
+    if (backgroundSequence) {
+      console.log(
+        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
+      );
+    }
+    const backgroundPath = backgroundSequence
+      ? await renderSequenceBackground(
+          temp,
+          backgroundSequence.plateIds.map((id) => {
+            const plate = loadBackgroundStore().plates.find((candidate) => candidate.id === id);
+            if (!plate) throw new Error("Background sequence names a plate the store does not hold: " + id);
+            return path.join(process.cwd(), plate.path);
+          }),
+          width,
+          height,
+          signal,
+        )
+      : aiVideoPath || (
+          storyboard
+            ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
+            : await renderBackground(temp, scene, width, height, request.content, signal)
+        );
     // Record the background the render actually drew, so the publish gate reviews
     // the shipped asset instead of a stale template pin.
     const renderedBackgroundKey = aiVideoPath
@@ -3715,7 +4728,9 @@ const assPath = temp + "/captions.ass";
       renderedAssetKey: renderedBackgroundKey,
       pinnedAssetKey: typeof request.content?.templateAssetKey === "string" ? request.content.templateAssetKey : null,
     });
-    const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
+    // With the picture filling the frame there is nowhere to hide a flat background, so the look renders
+    // the scene plate through the same storyboard path the programmes use instead of a plain fill.
+    const animatedBackground = Boolean(backgroundSequence) || (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
     throwIfVideoLeaseAborted(signal);
     // The studio can send a per-video look without pinning a template version, so the
     // override is read from the request itself and wins over the template's own block.
@@ -3764,6 +4779,8 @@ const assPath = temp + "/captions.ass";
           ? request.content.hookStyle
           : "balanced",
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
+        request,
+        maxDurationSeconds,
       ),
       "utf8",
     );
@@ -3892,25 +4909,85 @@ const assPath = temp + "/captions.ass";
     const accentX = panelX + Math.round(panelW * 0.055);
     const accentY = panelY + Math.round(panelH * 0.075);
     const accentW = Math.max(24, Math.round(panelW * 0.28));
-    const cameraX = composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
-    const cameraY = composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // The full-frame look carries its own drift, measured rather than inherited: a slow zoom alone leaves a
+    // flat plate looking still, so the frame also travels across the picture while it zooms.
+    const fullFrame = fullFrameLook();
+    // The camera's clock is the FILM's length, not a fixed frame count. `min(on/300,1)` reached the end
+    // of its travel at ten seconds, so a 285-second film drifted for ten of them; the triangle wave runs
+    // for the whole film and never pins at either end. Measured on the first long film: 8.8% of pixels
+    // changing at 0:30, 0.0% at 3:20 and 0.0% at 4:30.
+    const filmFrames = Math.max(30, Math.round(duration * 30));
+    const motionCycle = lookMotionCycleExpression(filmFrames);
+    const cameraX = fullFrame.enabled
+      ? `(${fullFrame.panFromX}+${(fullFrame.panToX - fullFrame.panFromX).toFixed(3)}*${motionCycle})`
+      : composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    const cameraY = fullFrame.enabled
+      ? `(${fullFrame.panFromY}+${(fullFrame.panToY - fullFrame.panFromY).toFixed(3)}*${motionCycle})`
+      : composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
+    // read as frozen. The full-frame look steps the zoom per frame so consecutive frames differ.
+    const look = fullFrameLook();
+    const zoomStep = look.enabled ? look.zoomStepPerFrame : composition.zoomIncrement;
+    const zoomCeiling = look.enabled ? look.zoomMax : 1.06;
+    // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
+    // it reset to 1 each frame and the frame never moved - which is exactly the "frozen card" the
+    // measurement found. Driving the zoom from the output frame number moves every frame by construction.
+    // The zoom follows the same cycle, so it travels its whole range over the film instead of reaching
+    // the ceiling in the first two seconds and stopping there.
+    const zoomExpression = look.enabled
+      ? "(1+" + (zoomCeiling - 1).toFixed(3) + "*" + motionCycle + ")"
+      : "min(1+" + zoomStep + "*on," + zoomCeiling + ")";
     const cameraFilter =
-      "zoompan=z='min(zoom+" + composition.zoomIncrement + ",1.06)':x='(iw-iw/zoom)*" +
+      "zoompan=z='" + zoomExpression + "':x='(iw-iw/zoom)*" +
       cameraX + "':y='(ih-ih/zoom)*" + cameraY +
       "':d=1:s=" + width + "x" + height + ":fps=30";
+    // A storyboard film has a camera too. This branch used to stop at scale and crop, so every quran,
+    // adhan and story film - the ones with a storyboard - was drawn on a completely still plate: the
+    // only movement in them was the crossfade between plates, which is why the measurement found 8.8% at
+    // 0:30 where a cut happens and 0.0% everywhere else. The camera runs ACROSS the whole film rather
+    // than resetting per plate, because a reset at each crossfade makes the picture lurch at every cut
+    // while a continuous drift reads as one shot of the world behind the verse.
     const sourceFilter = storyboard
-      ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1`
+      ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
       : aiVideoPath || animatedBackground
         ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
         : cameraFilter;
+    // The card is a rectangle covering 41% of the height with the picture behind it and empty space around
+    // it. The full-frame look drops the card and keeps only a scrim under the caption, so the picture is
+    // the frame rather than a picture inside a box.
+    const scrimTop = Math.round(height * (1 - look.scrimHeightFraction));
+    // Two bands rather than one: a hard edge across the picture reads as a bug, so the scrim steps in at
+    // half strength before it settles.
+    const scrimFeatherTop = Math.max(0, scrimTop - Math.round(height * 0.06));
+    // The scrim is a RAMP, not two steps. Two bands left a hard horizontal line at the top of the
+    // feather - a step at 40% opacity and then a jump to full - which reads as a UI bar laid across the
+    // photograph rather than depth behind the words. Thirty-two thin slices interpolate the same range,
+    // so the edge is gone and the cost is a few more drawboxes on one frame, not a per-pixel expression.
+    const scrimSlices = 32;
+    const scrimBoxes: string[] = [];
+    for (let slice = 0; slice < scrimSlices; slice += 1) {
+      const from = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * slice) / scrimSlices);
+      const to = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * (slice + 1)) / scrimSlices);
+      if (to <= from) continue;
+      // The alpha eases from nothing at the top to full at the band, so the ramp is continuous.
+      const progress = (slice + 1) / scrimSlices;
+      const alpha = (look.scrimOpacity * (0.25 + 0.75 * progress)).toFixed(3);
+      scrimBoxes.push(`drawbox=x=0:y=${from}:w=${width}:h=${to - from}:color=black@${alpha}:t=fill`);
+    }
+    scrimBoxes.push(`drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`);
+    const panelBoxes = look.enabled
+      ? scrimBoxes
+      : [
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
+          `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
+          `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+        ];
     const filter = [
       sourceFilter,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
-      `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
-      `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+      ...panelBoxes,
       "eq=contrast=" + composition.contrast + ":saturation=" + composition.saturation + ":brightness=0.00",
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
@@ -3947,6 +5024,17 @@ const assPath = temp + "/captions.ass";
     ];
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
+    // The look promises motion, so the delivered film is measured for it - across its whole length, and
+    // on its lowest sampled second rather than its average. The first long film made under the look moved
+    // for two seconds and sat still for 283; a mean would have called that acceptable.
+    if (look.enabled) {
+      const motion = measureFilmMotion(outputPath, renderedDurationSeconds);
+      if (!motion.ok) throw new Error(`Film rejected at render: ${motion.reason}`);
+      console.log(
+        `[template-video] motion ${request.id}: lowest ${(motion.minimum * 100).toFixed(1)}% of pixels changed across ` +
+          `${motion.samples.length} sampled seconds of ${renderedDurationSeconds.toFixed(1)}s`,
+      );
+    }
     await assertAudibleAudio(outputPath, signal);
     await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
@@ -3967,12 +5055,19 @@ const assPath = temp + "/captions.ass";
     // Generated provider or clip-library footage can genuinely carry burned-in
     // captions; a project template background cannot, so its findings are warnings.
     // Layl draws its own captions into a band this composition computes. That band is our
-    // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
-    // Every other render keeps the full provider screen with no exclusion.
+    // layer, not footage, so the burned-in text screen ignores exactly it.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
-    const provenance = renderProvenance(request);
-    const textScreen = textScreenFor(provenance);
-    const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
+    // A clip that has been screened and cleared does not get re-litigated by the negative screen on
+    // every render; an unscreened or flagged one still does. See clip-library-text-screen-trust.
+    const textScreen = await textScreenForRender(request);
+    // Every render draws its own card, and every card sits in a band this composition computes.
+    // That band is our layer too, not footage, so the negative screen gets it as well - otherwise a
+    // render that took clip footage screens its own card as someone else's burned-in caption and
+    // refuses a correct film. Measured 2026-12-17 on a published dhikr render: 2 of 6 sampled frames
+    // carry the card, and the same render passes when the lettering is down on the sampled frames,
+    // which is why this read as an intermittent failure rather than a wall. Clamped so the
+    // exclusion can never grow into switching the screen off.
+    const ownCaptionBand = clampCaptionBand(resolveCaptionBandRatio(composition));
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
       request.id,
@@ -3980,10 +5075,10 @@ const assPath = temp + "/captions.ass";
       signal,
       {
         visualMode: aiVideoPath ? "provider" : "template",
-        excludedTextBands: captionBand ? [captionBand] : undefined,
+        excludedTextBands: captionBand ? [captionBand, ownCaptionBand] : [ownCaptionBand],
         maxDurationSeconds,
         textScreen,
-        captionBand: ownCaptionBand ?? undefined,
+        captionBand: ownCaptionBand,
       },
     );
     request.content = {
@@ -3992,7 +5087,13 @@ const assPath = temp + "/captions.ass";
       videoTechnicalQaStatus: "passed",
       // The band this render drew its captions into, recorded so a later measurement of the same
       // file screens it the same way instead of reading our captions as burned-in footage.
-      captionBand: captionBand ?? null,
+      //
+      // It records ownCaptionBand - the band the QA actually asserted against - rather than captionBand,
+      // which is the Layl composition's band and null for every other film. Writing the null meant every
+      // non-Layl render recorded «no caption band», and the revalidation then rejected its own film with
+      // «this render recorded no caption band to assert against»: a QA that could not run reporting a
+      // conclusion it had not reached.
+      captionBand: ownCaptionBand,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -4087,7 +5188,7 @@ export function buildAutomatedVideoQaChecklist(
     contentHash: string;
     templateVersion: string;
   },
-): VideoApprovalChecklist {
+): VideoApprovalChecklist & { visualFailures: string[] } {
   const content = request.content ?? {};
   const audio = content.audio && typeof content.audio === "object"
     ? content.audio as Record<string, unknown>
@@ -4262,24 +5363,52 @@ export function buildAutomatedVideoQaChecklist(
     technicalQa.version === VIDEO_FRAME_DIVERSITY_VERSION &&
     verifyQaSnapshot(technicalQa) &&
     technicalQa.report?.passed === true &&
-    isVideoMediaFactsValid(technicalQa.media),
+    // The snapshot's own envelope, not the default: a long-form film is measured against the limit it
+    // was rendered for. Without this the validator fell back to the 135-second ordinary cap, so a
+    // 285-second film's media facts were "invalid" and the whole visual check failed on a duration the
+    // render had already been granted. This is the sixth per-class ceiling found in one day, and the
+    // first one that made a gate report a visual failure.
+    isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor(technicalQa.envelope)),
   );
   const renderDuration = Number(render.durationSeconds);
-  const maximumReviewedDuration = isLaylProgram ? 120 : isVerifiedHadyEditorial ? 135 : 60;
+  // The QA's own duration ceiling, per class. It was 60 for everything that was not Layl or Hady, so a
+  // 285-second quran film - a length #981 made legal and the storyboard ceiling already follows - came back
+  // with visualsReviewed false and the publish held, with the reason reading as a visual problem rather
+  // than a length one. This is the same defect as the 135 ceiling in the storyboard: a limit left behind
+  // when the class ceiling moved.
+  const maximumReviewedDuration = isLaylProgram
+    ? 120
+    : isVerifiedHadyEditorial
+      ? 135
+      : request.category === "quran"
+        ? QURAN_MAX_VIDEO_SECONDS
+        : 60;
   const resolutionValid = render.resolution === "1080x1920" || render.resolution === "1920x1080";
   const visualTheme = typeof content.visualTheme === "string" ? content.visualTheme : "";
   const visualThemeReviewed = visualTheme
     ? isVideoTemplateAssetAllowedForAudience(visualTheme as VideoTemplateAsset, visualAudience)
     : allowedScenes.has(rendered.scene);
-  const visualsReviewed = technicalQaPassed &&
-    visualThemeReviewed &&
-    allowedScenes.has(rendered.scene) &&
-    allowedMotions.has(String(render.motion)) &&
-    render.aiVisualPolicyVersion === AI_VISUAL_POLICY_VERSION &&
-    typeof render.composition === "string" && Boolean(render.composition.trim()) &&
-    providerAllowed && clipLibraryRightsReviewed && cloudinaryVerified && resolutionValid &&
-    Number.isFinite(renderDuration) && renderDuration >= 1 && renderDuration <= maximumReviewedDuration &&
-    rendered.templateVersion === render.templateVersion;
+  // A single boolean named «visualsReviewed» cannot say WHY. On 2026-12-18 a 285-second film came back
+  // with it false and the only way to find out which of twelve conditions failed was to read the source -
+  // and the first answer I gave was wrong, because I picked the condition that looked most likely rather
+  // than the one that was. So the conditions are named, and the QA record carries the ones that failed.
+  const visualConditions: Record<string, boolean> = {
+    technicalQaPassed,
+    visualThemeReviewed,
+    sceneAllowed: allowedScenes.has(rendered.scene),
+    motionAllowed: allowedMotions.has(String(render.motion)),
+    visualPolicyVersionCurrent: render.aiVisualPolicyVersion === AI_VISUAL_POLICY_VERSION,
+    compositionNamed: typeof render.composition === "string" && Boolean(render.composition.trim()),
+    providerAllowed,
+    clipLibraryRightsReviewed,
+    cloudinaryVerified,
+    resolutionValid,
+    durationWithinReviewedCeiling:
+      Number.isFinite(renderDuration) && renderDuration >= 1 && renderDuration <= maximumReviewedDuration,
+    templateVersionCurrent: rendered.templateVersion === render.templateVersion,
+  };
+  const visualFailures = Object.entries(visualConditions).filter(([, ok]) => !ok).map(([name]) => name);
+  const visualsReviewed = visualFailures.length === 0;
 
   const narration = contentText(request);
   const narrationQuality = evaluateArabicNarrationText(narration, category);
@@ -4330,6 +5459,7 @@ export function buildAutomatedVideoQaChecklist(
     visualsReviewed,
     captionsReviewed,
     rightsReviewed,
+    visualFailures,
   };
 }
 
@@ -4398,10 +5528,17 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
       });
     }
   }
+  // The source line and the trailing link used to name the same origin twice whenever the content carried no
+  // source URL: the disclosure fell back to our own origin as "المصدر", and the trailing link printed it again
+  // with a path. Two link lines on one origin is exactly what the repair job removes, so the generator was
+  // writing the repair job's candidates - two captions a day - and no description ever named the retired host.
+  // The trailing link is now skipped when the caption already links the canonical origin, which is the same
+  // rule the repair applies. The disclosure call keeps its shape, because the audience-aware rule it carries
+  // (kids and editorial copy may not claim an external source) is pinned by its own test and unchanged.
   const sourceDisclosureLine = resolveVideoSourceDisclosureLine(content, contentSourceUrl(request));
-  // Source-backed videos already name the public URL on the source line, so
-  // appending the bare link again printed the same URL twice in every caption.
-  const linkLine = sourceDisclosureLine.includes(publicUrl) ? "" : publicUrl;
+  const linkLine = linkOriginsIn(sourceDisclosureLine).includes(canonicalPublicOrigin().toLowerCase())
+    ? ""
+    : publicUrl;
   return [
     hook,
     request.title.trim(),
@@ -4728,7 +5865,7 @@ async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : MAX_AUTO_VIDEO_SECONDS),
+    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds()),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,
@@ -4895,6 +6032,52 @@ async function findSocialQueueByAutomationKey(key: string, signal?: AbortSignal)
   return rows?.[0] ?? null;
 }
 
+/** The surah a request films, when it films one. */
+function quranSurahIdOf(request: GeneratedRequest): number | null {
+  const raw = (request.content as Record<string, unknown> | null | undefined)?.surahId;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/**
+ * The quran queue rows that publish on one Cairo day, with the surah each one films.
+ *
+ * The queue row stores the request id rather than the surah, so the surah comes from the generation request.
+ * Both reads are bounded: a Cairo day holds a handful of films, so 200 is the shape of a day, not of the
+ * table. A row whose request cannot be read keeps a null surah and is ignored by the conflict rule rather
+ * than being guessed at.
+ */
+async function quranQueueRowsForDay(dayKey: string, signal?: AbortSignal): Promise<QuranQueueRow[]> {
+  throwIfVideoLeaseAborted(signal);
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; content_id: string | null; scheduled_at: string | null }>>(
+    "/rest/v1/social_publish_queue?content_type=eq.quran_video&status=in.(queued,partial,processing,published)&scheduled_at=not.is.null&select=id,content_id,scheduled_at&limit=200",
+    signal ? { signal } : undefined,
+  );
+  const sameDay = (rows ?? []).filter((row) => cairoDayKey(row.scheduled_at) === dayKey);
+  const ids = [...new Set(sameDay.map((row) => row.content_id).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return [];
+  const requests = await supabaseServerAdminRequest<Array<{ id: string; content: Record<string, unknown> | null }>>(
+    `/rest/v1/video_generation_requests?id=in.(${ids.map((id) => encodeURIComponent(id)).join(",")})&select=id,content&limit=200`,
+    signal ? { signal } : undefined,
+  );
+  const surahById = new Map<string, number>();
+  const windowById = new Map<string, QuranWindow>();
+  for (const row of requests ?? []) {
+    const surah = Number(row.content?.surahId);
+    if (Number.isInteger(surah) && surah > 0) surahById.set(row.id, surah);
+    // A row that names its ayahs is matched by its passage, not only by its surah: two windows of one
+    // chapter are two films, and the day rule has to see which one it is looking at.
+    const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+    if (window) windowById.set(row.id, window);
+  }
+  return sameDay.map((row) => ({
+    id: row.id,
+    scheduled_at: row.scheduled_at,
+    surahId: row.content_id ? surahById.get(row.content_id) ?? null : null,
+    window: row.content_id ? windowById.get(row.content_id) ?? null : null,
+  }));
+}
+
 /**
  * A caption that renders as empty boxes must not reach a publish queue.
  *
@@ -4936,12 +6119,40 @@ async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal
         "Nothing was queued for publishing.",
       );
     }
+  } catch (error) {
+    // A runner without the binary is not a verdict on the render. It happened on 2026-12-16 in the
+    // social publisher, whose job never installed ffmpeg: the handoff for request 4806ab4f failed
+    // with "spawn ffmpeg ENOENT" at 16:46:29Z and the request sat in processing behind a finished
+    // video. The message names the missing binary and the fix instead of leaving the next reader to
+    // infer both from an errno.
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      throw new Error(
+        "Caption glyph gate could not run: this runner has no ffmpeg on PATH, so no frame was read " +
+        "and nothing was queued. Install ffmpeg in the workflow that runs this job.",
+      );
+    }
+    throw error;
   } finally {
     await rm(framePath, { force: true }).catch(() => {});
   }
 }
 
-async function queueSocialItems(request: GeneratedRequest, videoUrl: string, signal?: AbortSignal): Promise<"queued" | "not_required"> {
+/**
+ * Queue a generated request's social rows: the caption, the credit line, the platforms, the slot.
+ *
+ * Exported, and it takes an explicit scheduledAt, because this is the only thing in the repository
+ * that turns an approved video into a queue row. It used to be reachable only from the render path,
+ * which is why 52 approved films with a video_url and no queue row could never be published by
+ * anything: a row was a by-product of the run that had just rendered it, and nothing else could
+ * make one. A backfill calls this with the request's own id and video_url and gets a row that is
+ * indistinguishable from a worker's, because it is the same function that wrote the worker's.
+ */
+export async function queueSocialItems(
+  request: GeneratedRequest,
+  videoUrl: string,
+  signal?: AbortSignal,
+  options?: { scheduledAt?: string },
+): Promise<"queued" | "not_required"> {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
     throwIfVideoLeaseAborted(signal);
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
@@ -5029,14 +6240,31 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     facebookSkipReason = "owner decision: template renders are not sent to Facebook";
     console.info(`[template-video] Facebook skipped for ${request.id}: template renders are not sent to Facebook (owner decision).`);
   } else if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
-    targets.push(content.videoFormat === "horizontal" ? "facebook" : "facebook_reels");
+    // A Reel stops at 90 seconds; a longer film still reaches the same Page, as an ordinary video.
+    // The surface is chosen from the film's own length rather than from the slot or the programme, so
+    // one rule covers every category: a two-minute recitation is not a Reel, and it is not dropped
+    // either. request.duration is the rendered length, written back by the render, not the target.
+    const filmSeconds = Number(request.duration);
+    const longerThanAReel = Number.isFinite(filmSeconds) && filmSeconds > FACEBOOK_REEL_MAX_SECONDS;
+    if (longerThanAReel) {
+      console.info(
+        `[template-video] ${request.id} is ${filmSeconds}s, longer than a Reel's ${FACEBOOK_REEL_MAX_SECONDS}s ceiling: publishing to Facebook as an ordinary video, not facebook_reels.`,
+      );
+    }
+    targets.push(content.videoFormat === "horizontal" || longerThanAReel ? "facebook" : "facebook_reels");
   } else {
     facebookSkipReason = "no enabled Facebook Page credential is stored, so the row carries YouTube only until the channel is configured";
   }
   if (!targets.length) return "not_required";
 
   const socialKey = `${key}:social-video`;
-  const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string) => {
+  const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string, notBefore?: string) => {
+    // The schedule is the table the control centre edits, not a constant. A run that cannot read it
+    // throws here, before anything is queued, rather than publishing on times nobody can see.
+    const publishSlots = await loadVideoPublishSlots();
+    // `notBefore` is how a film that may not publish today asks for tomorrow: the reservation is made as if
+    // the clock had reached the start of that day, so the answer is the first slot of the day it may use.
+    const now = notBefore ? new Date(notBefore) : new Date();
     const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
     const excluded = excludeQueueId ? "&id=neq." + encodeURIComponent(excludeQueueId) : "";
     const rows = await adminRequest<VideoPublishScheduleRow[]>(
@@ -5051,38 +6279,75 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     const programSlot = content.type === "quran" || content.type === "adhkar" || content.fridayProgram === true
       ? new Date(String(content.programScheduledAt ?? ""))
       : null;
-    if (
-      (promoSlot || programSlot) &&
-      Number.isFinite((promoSlot || programSlot)!.getTime()) &&
-      canReserveVideoPublishAt({
-        scheduledAt: (promoSlot || programSlot)!,
-        now: new Date(),
-        rows: rows ?? [],
-        targetPlatforms: queueTargets,
-        minimumLeadMinutes: 15,
-      })
-    ) return (promoSlot || programSlot)!.toISOString();
+    // A time the schedule does not hold is not a time the owner can see, so it is not a time this
+    // publisher will use. On 2026-12-18 a Friday programme row was due at 16:00 Cairo - one of the
+    // programme's four hours and none of the schedule's (06:30, 08:00, 18:00, 20:00) - so the control
+    // centre could never have shown that publish. canReserveVideoPublishAt accepted it because it only
+    // asks whether the slot is free, not whether the schedule contains it. The table is what the owner
+    // edits, so the table wins and the row falls through to the next safe slot below.
+    const namedSlot = promoSlot ?? programSlot;
+    if (!notBefore && namedSlot && Number.isFinite(namedSlot.getTime())) {
+      const namedMinute = cairoMinuteOfDayFor(namedSlot);
+      const scheduleHoldsIt = publishSlots.some((slot) => slot.hour * 60 + slot.minute === namedMinute);
+      if (!scheduleHoldsIt) {
+        const clock = `${String(Math.floor(namedMinute / 60)).padStart(2, "0")}:${String(namedMinute % 60).padStart(2, "0")}`;
+        console.info(
+          `[template-video] ${request.id} names ${clock} Cairo, which video_publish_slots does not hold; the row takes the next safe slot rather than publishing at an hour the control centre cannot show.`,
+        );
+      } else if (
+        canReserveVideoPublishAt({
+          scheduledAt: namedSlot,
+          now,
+          rows: rows ?? [],
+          targetPlatforms: queueTargets,
+          slots: publishSlots,
+          minimumLeadMinutes: 15,
+        })
+      ) {
+        return namedSlot.toISOString();
+      }
+    }
 
     const scheduledAt = resolveNextVideoPublishAt({
-      now: new Date(),
+      now,
       rows: rows ?? [],
       targetPlatforms: queueTargets,
+      slots: publishSlots,
       minimumLeadMinutes: 15,
       searchDays: 60,
     });
     if (!scheduledAt) throw new Error("No safe Cairo publishing slot is available for the requested social platforms.");
     return scheduledAt;
   };
+  // Nothing leaves the pipeline pointing at a host that no longer serves the app. The link repair job cleans
+  // about 108 descriptions a day and the generator was putting two back, which is a leak being mopped: the
+  // repair is right, but it must not be the first place a retired host is noticed. This runs on the caption
+  // as it is queued, so a writer that still emits one is corrected before the row exists, and the log names
+  // it rather than leaving the next day's repair to discover it.
+  const enqueueCaption = (caption: string): string => {
+    try {
+      const repair = repairPublishedDescription({ description: caption, canonicalOrigin: canonicalPublicOrigin() });
+      if (repair.changed) {
+        console.warn(
+          `[template-video] ${request.id} caption was repaired before queueing: ${repair.hostReplacements} retired host link(s), ${repair.duplicateLinksRemoved} duplicate link line(s).`,
+        );
+      }
+      return repair.description;
+    } catch (error) {
+      console.warn(`[template-video] ${request.id} caption link check did not run: ${error instanceof Error ? error.message : String(error)}`);
+      return caption;
+    }
+  };
   const buildQueuePayload = (queueTargets: string[], queueAutomationKey: string, scheduledAt: string) => ({
     content_type: `${request.category || "content"}_video`,
     content_id: request.id,
     title: request.title,
-    body: [
+    body: enqueueCaption([
       buildAutomatedSocialCaption(request, `${siteUrl()}${publicPath}`),
       content.audience === "kids" && typeof content.seriesTitle === "string"
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
-    ].filter(Boolean).join("\n\n"),
+    ].filter(Boolean).join("\n\n")),
     video_url: mediaUrl,
     target_platforms: queueTargets,
     status: "queued",
@@ -5120,7 +6385,38 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
   const existing = await findSocialQueueByAutomationKey(socialKey, signal);
 
   if (!existing) {
-    const scheduledAt = await reserveScheduledAt(targets);
+    let scheduledAt = options?.scheduledAt ?? (await reserveScheduledAt(targets));
+    // One Cairo day publishes one film of a surah. Two paths film the same surah - the worker's bundled
+    // recitation and a manual per-ayah film - and both films may exist, but the day's other slot is for a
+    // different surah, not a second cut of this one. The film is not thrown away: it moves to the first slot
+    // of the next day, because a film with no queue row is the stock that could never be published at all.
+    const surahId = request.category === "quran" ? quranSurahIdOf(request) : null;
+    if (surahId !== null) {
+      const dayKey = cairoDayKey(scheduledAt);
+      const window = quranWindowFromContent(request.content, bundledQuranAyahCount);
+      const dayRows = dayKey ? await quranQueueRowsForDay(dayKey, signal) : [];
+      const clash = dayKey ? conflictingQuranWindowRow(dayRows, { surahId, window }, dayKey) : null;
+      if (clash && dayKey) {
+        const nextDay = nextCairoDayStart(dayKey);
+        if (nextDay) {
+          const moved = await reserveScheduledAt(targets, undefined, nextDay);
+          console.info(
+            `[template-video] ${describeQuranDayClash(clash)} (queue row ${clash.rowId}); ${window ? quranWindowId(window) : `surah ${surahId}`} (${request.id}) moves to ${moved} rather than publishing the same passage twice in one Cairo day.`,
+          );
+          scheduledAt = moved;
+        }
+      } else if (dayKey && window) {
+        // Another window of the same surah on the same day is allowed: it is the next passage, not a
+        // duplicate. Nothing moves, and the line is here so the day rule's decision is visible - with the
+        // seed loop emitting windows, this is the only place anyone can see that it allowed it on purpose.
+        const neighbour = sameSurahDifferentWindowRow(dayRows, { surahId, window }, dayKey);
+        if (neighbour) {
+          console.info(
+            `[template-video] ${quranWindowId(window)} publishes on ${dayKey} alongside ${neighbour.window ? quranWindowId(neighbour.window) : `surah ${surahId}`} (queue row ${neighbour.id}); two windows of surah ${surahId} are two passages, which the day rule allows.`,
+          );
+        }
+      }
+    }
     await adminRequest("/rest/v1/social_publish_queue", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
@@ -5373,7 +6669,9 @@ export async function recoverPendingVideoSocialQueueEnqueues(
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
     if (!leaseUpdatedAt) throw new VideoSocialQueueLeaseLostError(request.id);
-    let leaseContent = claimed.content ?? claimContent;
+    // The claim's own shape does not carry the attempt counter, so the lease body is typed as what it
+    // is - the row's content record - rather than the narrower literal the claim happened to write.
+    let leaseContent: Record<string, unknown> = claimed.content ?? claimContent;
 
     const patchWithLease = async (patch: Record<string, unknown>) => {
       const leaseFilter = buildVideoSocialQueueRecoveryLeaseFilter(
@@ -5439,14 +6737,26 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);
+      // A handoff that cannot succeed must stop trying. Before this counter the social publisher's
+      // fifteen-minute cron re-stamped the same row for ever: 4806ab4f sat from 00:04 to 16:46 with
+      // "spawn ffmpeg ENOENT" rewritten every quarter hour, and the log read like activity while
+      // nothing rendered. After SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS the row leaves the pending state
+      // the recovery queries select, says once why it stopped, and goes quiet - recoverable by an
+      // admin retry, not by a cron.
+      const attempts = Number(leaseContent.socialQueueEnqueueAttempts ?? 0) + 1;
+      const attemptLimit = SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC.test(message) ? 1 : SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS;
+      const gaveUp = attempts >= attemptLimit;
       try {
         await patchWithLease({
           content: {
             ...leaseContent,
-            socialQueueEnqueueStatus: "pending",
+            socialQueueEnqueueStatus: gaveUp ? "failed" : "pending",
+            socialQueueEnqueueAttempts: attempts,
             socialQueueEnqueueLastError: message.slice(0, 500),
           },
-          error_message: "Social queue enqueue pending",
+          error_message: gaveUp
+            ? `Social queue handoff gave up after ${attempts} attempt${attempts === 1 ? "" : "s"}`
+            : "Social queue enqueue pending",
           error_details: message.slice(0, 2000),
         });
       } catch (leaseError) {
@@ -5458,7 +6768,11 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         throw leaseError;
       }
       deferred += 1;
-      console.error(`[template-video] Social queue handoff remains pending for ${request.id}:`, message);
+      if (gaveUp) {
+        console.error(`[template-video] Social queue handoff stopped for ${request.id} after ${attempts} attempts; an admin retry is required:`, message);
+      } else {
+        console.error(`[template-video] Social queue handoff remains pending for ${request.id} (attempt ${attempts}/${attemptLimit}):`, message);
+      }
     }
   }
   return { recovered, deferred };
@@ -5488,12 +6802,27 @@ export async function revalidateLegacyRendersWithP08(
       "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
+  // The P08 screen measures the caption geometry the FACTORY drew, so a film the factory did not draw
+  // cannot be screened by it. A handmade episode carries no `render` block and no composition, which is
+  // why the caption band was absent and the QA reported «this render recorded no caption band to assert
+  // against» on two Badr films on 2026-12-18: they are produced films sitting in a pass that measures
+  // renders. Skipping them is the honest answer - screening them as provider footage is a different
+  // question with a different screen, not this one.
+  const isFactoryRender = (content: Record<string, unknown> | null): boolean => {
+    const render = content && typeof content === "object" ? (content as Record<string, unknown>).render : null;
+    return Boolean(render && typeof render === "object" && !Array.isArray(render));
+  };
   let passed = 0;
   let requeued = 0;
   let failed = 0;
   for (const row of rows ?? []) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
+    // A produced episode is screened for everything that can be measured on a finished file - duration,
+    // resolution, audio peak and mean, frame diversity, burned-in text - but not for a caption band it has
+    // no composition to derive. Skipping it entirely would trade a false rejection for no check at all,
+    // which is harder to notice; skipping only the band assertion keeps the measurement.
+    const factoryRender = isFactoryRender(row.content);
     const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
     try {
       const response = await fetch(row.video_url);
@@ -5503,15 +6832,21 @@ export async function revalidateLegacyRendersWithP08(
       await writeFile(filePath, bytes);
       // A stored film is screened the way the render that made it was screened, and which screen
       // that is comes from whose footage it is rather than from this pass deciding again.
-      const provenance = renderProvenance(row);
-      const textScreen = textScreenFor(provenance);
+      const textScreen = factoryRender ? await textScreenForRender(row) : "provider-negative";
       const recordedBands = captionBandFromContent(row.content);
+      // The envelope comes from what the row declares. A row that declares nothing is measured
+      // against the ordinary envelope and says so, rather than being quietly filed as a short.
+      const envelope = envelopeForRender(row);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
         excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
-        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+        maxDurationSeconds: envelope.maxDurationSeconds,
+        lengthClass: envelope.lengthClass,
         textScreen,
-        captionBand: recordedBands?.[0],
+        // A produced episode has no band to assert against, so it is screened as footage: the negative
+        // screen asks «is there burned-in text where footage should be», which is a question about the file
+        // rather than about a composition this pipeline never had.
+        captionBand: factoryRender ? recordedBands?.[0] : undefined,
       });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
@@ -5534,8 +6869,10 @@ export async function revalidateLegacyRendersWithP08(
         const band = recordedBands?.[0];
         console.log(
           "[template-video] P08 revalidation passed for " + row.id +
-            ": screen=" + textScreen +
+            ": " + (factoryRender ? "factory render" : "produced episode (no render record, band not asserted)") +
+            " screen=" + textScreen +
             " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
+            " class=" + String(snapshot.envelope?.lengthClass ?? "undeclared") +
             " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
             " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
         );
@@ -5577,6 +6914,53 @@ export async function revalidateLegacyRendersWithP08(
   return { checked, passed, requeued, failed };
 }
 
+
+/**
+ * Give a claimed row back when a throw escapes the row loop.
+ *
+ * Two throws can escape it: a claim that came back without a row version, and a lease write that
+ * failed for a reason other than losing the lease. Both used to leave the row in processing until
+ * the next run's stale pass, thirty minutes later. The release is best effort and never replaces the
+ * original error: if it cannot write, the stale pass still recovers the row.
+ */
+async function releaseClaimedRowAfterUnrecoverableThrow(
+  request: { id: string; generation_attempts?: number | null },
+  leaseUpdatedAt: string | null,
+  leaseVideoUrl: string | null,
+  error: unknown,
+): Promise<void> {
+  const attempts = (request.generation_attempts ?? 0) + 1;
+  const terminal = attempts >= engineConfig().maxRetries;
+  try {
+    const result = await releaseClaimedRowAfterThrow({
+      requestId: request.id,
+      leaseUpdatedAt,
+      leaseVideoUrl,
+      attempts,
+      terminal,
+      nextRetryAt: terminal ? null : new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString(),
+      message: error instanceof Error ? error.message : String(error),
+      patch: (filter, body) => supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/video_generation_requests?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify(body),
+        },
+      ),
+    });
+    if (result.released) {
+      console.warn(
+        `[template-video] Released claim ${request.id} after a throw: status=${result.status} attempts=${attempts}` +
+          (result.blind ? " (blind filter: the claim returned no row version)" : ""),
+      );
+    } else {
+      console.warn(`[template-video] Could not release claim ${request.id} after a throw (${result.why}); the stale pass will recover it.`);
+    }
+  } catch (releaseError) {
+    console.error(`[template-video] Release after a throw failed for ${request.id}; the stale pass will recover it:`, releaseError);
+  }
+}
 
 /** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
 const CLAIM_SLOW_MS = 1500;
@@ -5744,7 +7128,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
-    if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+    if (!claimUpdatedAt) {
+      const missingLease = new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+      await releaseClaimedRowAfterUnrecoverableThrow(request, null, null, missingLease);
+      throw missingLease;
+    }
     // The row's own master at claim time, resolved by the same function the lease itself starts from, so the
     // pause-lock release and the post-claim writes cannot disagree about what the row holds.
     const claimVideoUrl = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
@@ -5854,7 +7242,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       await applyHookExperiment(request);
       const rendered = await withLeaseHeartbeat((signal) => renderVideo(request, signal));
       stageTimer.mark("render");
-      const qaChecks = buildAutomatedVideoQaChecklist(request, rendered);
+      const qaChecklist = buildAutomatedVideoQaChecklist(request, rendered);
+      // The five checks plus the named reasons behind the visual one, so a blocked QA says which
+      // condition failed instead of which check was false.
+      const { visualFailures: qaVisualFailures, ...qaChecks } = qaChecklist;
       const qaReviewedAt = new Date().toISOString();
       const isKidsVideo = request.content.audience === "kids";
       const kidsVideoQaStatus = isKidsVideo
@@ -5863,7 +7254,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           ? "passed"
           : "blocked"
         : null;
-      const qaApproval = createAutomatedVideoQaApproval({
+      // Who decides that this film may publish. Off (the default), nothing here changes and the QA checklist
+      // decides as before. On, the predicate decides from measurements, and a refusal fails the film here with
+      // the gate and the number that failed it - it does not go to a queue that only a person could empty.
+      const autoApproval = videoAutoApprovalEnabled()
+        ? decideFromRender(
+            factsFromRenderContent({
+              title: request.title,
+              description: request.description ?? "",
+              content: request.content,
+              renderDurationMs: rendered.renderDurationMs,
+            }),
+          )
+        : null;
+      const qaApproval = autoApproval && !autoApproval.approved ? null : createAutomatedVideoQaApproval({
         snapshot: {
           category: request.category,
           sourceHash: rendered.sourceHash,
@@ -5880,6 +7284,21 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         reviewedAt: qaReviewedAt,
       });
       const missingQaChecks = REQUIRED_VIDEO_APPROVAL_CHECKS.filter((key) => qaChecks[key] !== true);
+      // A missing check is not always what it is named. When the only reason «visualsReviewed» is false is
+      // that the film is longer than this class's reviewed ceiling, saying «the picture was not checked»
+      // sends the next person to look at the picture. It happened on the first 285-second film: the QA
+      // reported a visual problem and the truth was a 60-second constant that never moved.
+      const renderedDurationSeconds = Number(
+        (request.content.render as Record<string, unknown> | undefined)?.durationSeconds ?? Number.NaN,
+      );
+      const reviewedCeilingSeconds = request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
+      const durationOverReviewedCeiling =
+        !qaChecks.visualsReviewed &&
+        Number.isFinite(renderedDurationSeconds) &&
+        renderedDurationSeconds > reviewedCeilingSeconds;
+      const qaBlockReason = durationOverReviewedCeiling
+        ? `مدة الفيلم ${renderedDurationSeconds.toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${reviewedCeilingSeconds} ثانية. رُفض الفيلم لطوله لا لصورته.`
+        : null;
       const engagement = {
         openingHook: resolveDeterministicVideoHook({
           id: request.id,
@@ -5901,6 +7320,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? {
             ...request.content,
             ...qaApproval,
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             // Kids suitability is a website taxonomy, not a platform restriction.
             // Every generated ZIKR video is distributed to the general social audience.
             platformAudience: "general",
@@ -5914,6 +7334,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         : {
             ...request.content,
             ...(isKidsVideo ? { kidsVideoQaStatus: "blocked" } : {}),
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             approvalStatus: "qa_failed",
             approvalReviewerId: null,
             approvalReviewedAt: null,
@@ -5932,6 +7353,8 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               reviewedAt: qaReviewedAt,
               checks: qaChecks,
               missingChecks: missingQaChecks,
+              visualFailures: qaVisualFailures,
+              blockReason: qaBlockReason,
               engagement,
             },
           };
@@ -6080,7 +7503,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       }
 
       if (!qaApproval) {
-        console.warn(`[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}`);
+        console.warn(
+          `[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}` +
+            (qaBlockReason ? ` - ${qaBlockReason}` : ""),
+        );
       }
       if (qaApproval) {
         await patchProcessingRequestWithLease({});
@@ -6092,6 +7518,21 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // Persist the generated media pointer and a handoff marker before the
       // optional social enqueue. The processing row protects the asset from
       // purge until the queue reference is durable or the handoff is recovered.
+      // Which kind of empty this render leaves the shelf in. The provider that ran is recorded with the
+      // reason it made nothing to keep, so a quiet shelf reads as "nothing generated" rather than as a
+      // shelf nobody can find, and a failed write reads as a failure.
+      const renderProvider = typeof request.content?.aiProvider === "string" ? request.content.aiProvider : "template";
+      if (!isSceneCaptureRecorded(request.content)) {
+        request.content = {
+          ...request.content,
+          sceneCapture: {
+            outcome: "skipped",
+            provider: renderProvider,
+            reason: sceneCaptureSkipReason(renderProvider),
+            at: new Date().toISOString(),
+          },
+        };
+      }
       request.content = {
         ...bindRenderAssetsToContent(request.content),
         socialQueueEnqueueStatus: "processing",
@@ -6211,7 +7652,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? String((request.content.ai as { scene?: unknown }).scene)
         : deterministicScene(request);
       const attempts = (request.generation_attempts ?? 0) + 1;
-      const terminalStatus = attempts >= engineConfig().maxRetries ? "failed" : "retry_wait";
+      // A content gap is not a transient failure. Retrying a row that has no published
+      // source costs three renders and then says «فاشل» about something a person can fix
+      // in a minute, so it is recorded terminally, in its own state, with the reason in
+      // the panel's own words instead of under a retry count.
+      const verdict = classifyRequestRejection(message, { title: request.title });
+      const terminalStatus = verdict.status ?? (attempts >= engineConfig().maxRetries ? "failed" : "retry_wait");
       try {
         await patchProcessingRequestWithLease({
           status: terminalStatus,
@@ -6220,7 +7666,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           generation_attempts: attempts,
           next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
           last_attempt_at: new Date().toISOString(),
-          error_message: "Template generation failed",
+          error_message: verdict.summary ?? "Template generation failed",
           error_details: message.slice(0, 2000),
         });
         failed += 1;
@@ -6230,6 +7676,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           console.warn(`[template-video] Did not overwrite a newer queue owner after failure for ${request.id}.`);
           continue;
         }
+        await releaseClaimedRowAfterUnrecoverableThrow(request, leaseUpdatedAt, leaseVideoUrl, leaseError);
         throw leaseError;
       }
       console.error(`[template-video] Failed ${request.id}: ${message}`);

@@ -4,12 +4,15 @@ name: ZIKR Quality Gate
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  # Every branch, not only main. On 12 December the pull_request event stopped
-  # firing altogether: two pushes to settings-hub at 00:24 and 00:25 UTC produced
-  # no run, while a hand dispatch on the same commit did. A branch whose gate
-  # never ran must not be able to report a green, and the cost of the duplicate
-  # run when both events do fire is minutes against a regression on main.
+  # main only. This used to fire on every branch, so that a branch whose pull_request event
+  # never fired still got a run - but the gate job below is guarded to main and to pull requests,
+  # so a feature-branch push produced a run that read green while the gate inside it was skipped.
+  # A green that means "did not run" is worse than no run at all. The lane that actually does
+  # work on a branch push - workflow validation, lint and types - now lives in
+  # .github/workflows/branch-push-lint.yml, with the same job name, and this trigger keeps only
+  # the run the release reads: the one on main.
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +39,11 @@ jobs:
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # A gate build never reads the database for the article catalogue. It serves the committed
+      # catalogue and the 30-day age rule is what keeps that honest; the refresh workflow is the
+      # only reader. On 2026-12-18 the gate was reading ~1,200 PostgREST pages per build, twice per
+      # run, ~370 runs a day, and the project ran out of the free tier's disk IO burst budget.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
@@ -94,6 +102,19 @@ jobs:
           node --version
           pnpm --version
 
+      # The caption-position test measures the rendered frame rather than the ASS string, because a
+      # style and an explicit \pos disagreed for nine hours and only the pixels showed it. That needs
+      # ffmpeg, and a test that silently skips without it would be the guard-that-never-runs again.
+      - name: Install ffmpeg for the frame measurement
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
       - name: Install dependencies
         shell: bash
         run: |
@@ -106,16 +127,18 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
         timeout-minutes: 15
 
-      - name: Verify content bundles match their sources
+      # The bundles are generated, not authored: the Worker cannot walk the repository, so the build
+      # writes them and the runtime reads what the build wrote. This step used to also compare the
+      # freshly generated files against a committed copy and fail when they differed, which made every
+      # content PR carry a regenerated generated file. Two content PRs touching unrelated articles then
+      # conflicted on article-files.json, and the conflict was resolved by regenerating the file rather
+      # than by anything a reviewer could read. The comparison tested a copy against itself, so it goes;
+      # the generation stays, because the tests below and the build both need the file to exist.
+      - name: Generate the content bundles
         shell: bash
         run: |
           set -euo pipefail
           node scripts/build-content-bundles.mjs
-          if ! git diff --quiet -- public/content-bundles; then
-            echo "::error::public/content-bundles is stale. Run: node scripts/build-content-bundles.mjs and commit the result."
-            git --no-pager diff --stat -- public/content-bundles
-            exit 1
-          fi
         timeout-minutes: 5
 
       # These two guards read source only and ran exclusively in the deploy job until
@@ -141,6 +164,24 @@ jobs:
       # it is skipped. Three scheduled workflows have been failing on every fire that way.
       - name: Workflow setup-node steps can find pnpm
         run: node scripts/verify-workflow-setup-node.mjs
+
+      # The contrast net's own proof. It used to live in deploy-cloudflare.yml, in a `guard-proof` job gated
+      # on a non-main workflow_dispatch - a condition no run in this repo has ever met, so the proof existed
+      # and never executed. On 2026-12-16 the deploy-step audit found it by name and failed #715 with it.
+      # It runs here because pull requests are where runs happen, and it still proves the step that ships:
+      # the assertion is extracted from the deploy workflow rather than restated.
+      - name: "Contrast guard-proof: the net refuses a sweep that measured nothing"
+        run: node scripts/contrast-guard-proof.mjs
+
+      # A name that reads like a guarantee and executes nothing. Four were found by hand in two days -
+      # a guard-proof job gated on a condition no run met, a --require-fresh flag never read, an
+      # EXPECTED_WORKER_NAME set and read by nothing, a sync that records nothing when it does nothing -
+      # and a survey found the rest. This freezes the four surfaces where a name is declared and
+      # something else has to read it: workflow env, workflow inputs, job outputs, and the runtime
+      # variable registry. Every one of them is clean today; the check is here so that when one stops
+      # being clean, it is the commit that did it that goes red, not a report three weeks later.
+      - name: "Every declared env var, input, output and registry key has a reader"
+        run: node scripts/verify-declared-names-have-readers.mjs
 
 
       - name: Verify Kids result trigger against PostgreSQL 17
@@ -300,6 +341,14 @@ jobs:
         run: node scripts/resource-gate.mjs deps
         timeout-minutes: 3
 
+      - name: Install ripgrep
+        # build-scoped-cache.test.ts scans the source with rg, deliberately: a hand-rolled walker over
+        # the tree would be slower and would quietly scan less. The runner image does not carry it, so
+        # on 2026-12-17 the suite died with spawnSync rg ENOENT. The test now fails with an explicit
+        # "ripgrep is required for this test" message; this step is what stops it getting that far.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+        timeout-minutes: 3
+
       - name: Run canonical source and architecture gate
         shell: bash
         # deploy:steps:check compares the step names in deploy-cloudflare.yml against the steps the
@@ -342,14 +391,53 @@ jobs:
   # the pull request instead. The deploy step keeps its check as the last line rather than being
   # the first one to notice. It runs beside the suite rather than inside it, because it needs a
   # production build and the pull-request suite does not do one.
+  live-database:
+    # The one file in scripts/tests that reads the production database, and the reason the rest of
+    # the suite no longer has to. On 2026-12-18 Supabase's origin stopped accepting connections and
+    # returned zero bytes for over an hour; this test went red on every pull request for a reason
+    # that was about Supabase, not about the change, and it froze the merge of the fix for the
+    # build's own database dependency. The check is still real and still red when the two copies of
+    # an English body disagree - it is simply not one of the two checks main requires, so a database
+    # outage costs the evidence and not the ability to ship. A snapshot was the other option and it
+    # is worse: it only compares drift when somebody refreshes the snapshot.
+    name: "ZIKR / Live database (needs the database; reports, does not block merge)"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The seed and the mirror carry the same English body
+        run: node scripts/tests/english-body-mirrors.test.mjs
+
   static-pages:
     name: "ZIKR / Static pages match the build"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # Pull requests only, deliberately. On a push to main this job built a second full copy of a
+    # build the deploy was about to run anyway: 52 of the 84 builds in a measured hour were this
+    # job on main pushes, and each one walks every content table in the database (about 1,200
+    # PostgREST requests per build, measured server-side). The deploy runs the same build and then
+    # the empty-state guard and verify-public-bundle before it uploads anything, so a broken main
+    # still ships nothing; the signal moves from a red gate to a red deploy run. Accepted loss, on
+    # the record: a breakage that exists only in the merge commit is caught at deploy time rather
+    # than before merge, and main keeps no per-push status for this check.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # TEMPORARY: makes the Supabase REST helper print how many times the build actually reached
+      # PostgREST per path, so one build answers whether the fetch cache is being used at all.
+      # Remove with the patch that reads its output; it does nothing unless this is set.
+      ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # Same as the gate job: a build serves the committed catalogue, and the refresh workflow is
+      # the only thing that reads the database for it.
+      ARTICLE_CATALOGUE_SOURCE: committed
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
@@ -432,87 +520,3 @@ jobs:
             exit 1
           fi
           echo "--- both directions held on the real tree ---"
-
-  # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
-  # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
-  # all. It runs lint and types only.
-  #
-  # It used to publish under the canonical name, ZIKR / Quality Gate, and that made the checks
-  # list unreadable: on 2026-12-13 pull request #441 showed a green ZIKR / Quality Gate beside a
-  # red one on the same commit, which read as a contradiction and was not one. The green was this
-  # lane, which never runs the tests; the red was the pull-request gate, which found a test
-  # pinned to a line of source that had legitimately changed shape. Telling them apart took
-  # opening two run pages. A check whose name does not say what it checked is a check nobody can
-  # read, so this one now says what it does and the canonical name stays with the gate that runs
-  # the suite.
-  #
-  # Is the workaround still needed? Measured on 2026-12-13: the last twelve pull request heads
-  # all had a pull_request run of this workflow, so the event fires. What this lane still covers
-  # is the window before a pull request exists, when a pushed branch gets lint and types and the
-  # pull-request gate has nothing to run against. That is worth twenty minutes of runner time on
-  # a branch nobody has opened yet; it is not worth a second name that looks like the first.
-  verify-push:
-    name: "ZIKR / Lint and types (branch push)"
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Validate all GitHub Actions workflows
-        shell: bash
-        run: bash scripts/verify-workflow-syntax.sh
-        timeout-minutes: 3
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-          run_install: false
-
-      - name: Setup Node 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          pnpm config set fetch-retries 5
-          pnpm config set fetch-timeout 120000
-          pnpm config set fetch-retry-mintimeout 20000
-          pnpm config set fetch-retry-maxtimeout 120000
-          pnpm config set network-concurrency 8
-          pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
-        timeout-minutes: 15
-
-      # db-inventory.generated.json is derived and gitignored, and the type step imports it.
-      - name: Generate db inventory
-        shell: bash
-        run: node scripts/generate-db-inventory.mjs
-        timeout-minutes: 2
-
-      - name: Lint
-        shell: bash
-        run: pnpm lint
-        timeout-minutes: 10
-
-      - name: Type-check
-        shell: bash
-        run: pnpm check
-        timeout-minutes: 10
-
-      - name: Report push-lane scope
-        if: success()
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "QUALITY_GATE=PASSED_PUSH (lint and types on a branch push; the full suite runs on the pull request and on main)"

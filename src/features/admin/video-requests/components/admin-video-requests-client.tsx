@@ -11,11 +11,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
+import { VideoApprovalPanel } from "@/features/admin/video-requests/components/video-approval-panel";
 import type { VideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
 
-type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled";
+type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source";
 type QueueFilter = "all" | "review" | Status;
 type ApprovalCheckKey = "sourceVerified" | "audioReviewed" | "visualsReviewed" | "captionsReviewed" | "rightsReviewed";
 
@@ -113,12 +114,13 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
         </section>
       );
     }
-    return (
-      <section className="mt-5 rounded-2xl border border-amber-300/15 bg-amber-300/5 p-4">
-        <h3 className="font-semibold text-amber-100">فحص P08</h3>
-        <p className="mt-2 text-sm leading-6 text-brand-cream/60">لا يوجد تقرير P08 لهذا الطلب؛ قد يكون رندرًا قديمًا سبق دمج بوابة الفحص الفني.</p>
-      </section>
-    );
+    // A check that did not exist when the record was made cannot be missing from it.
+    // The gate throws before any render state is written, so a render made after it has
+    // either a report or a rejection; "neither" therefore means the record predates the
+    // gate. Saying "no P08 report" over such a record tells a reader that something is
+    // missing when nothing is, on finished work - so this panel is not rendered at all.
+    // The rejection and report branches above are the only cases with something to say.
+    return null;
   }
   const approved = qa.status === "passed" && qa.passed;
   return (
@@ -167,13 +169,20 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
     </section>
   );
 }
-const APPROVAL_CHECKS: ReadonlyArray<{ key: ApprovalCheckKey; label: string }> = [
-  { key: "sourceVerified", label: "راجعت المصدر الأصلي وتطابق النص معه." },
-  { key: "audioReviewed", label: "استمعت إلى الصوت وتأكدت من وضوحه ومناسبته." },
-  { key: "visualsReviewed", label: "راجعت المشاهد والتزمت بالهوية وسياسة المحتوى." },
-  { key: "captionsReviewed", label: "راجعت الترجمة والعناوين وعدم وجود أخطاء ظاهرة." },
-  { key: "rightsReviewed", label: "تحققت من حقوق استخدام الصوت والصور والعناصر." },
+// `label` is the sentence the reviewer ticks; `short` is the one word used when the
+// surface has to name what is still missing, because that sentence is read at a glance.
+const APPROVAL_CHECKS: ReadonlyArray<{ key: ApprovalCheckKey; label: string; short: string }> = [
+  { key: "sourceVerified", label: "راجعت المصدر الأصلي وتطابق النص معه.", short: "المصدر" },
+  { key: "audioReviewed", label: "استمعت إلى الصوت وتأكدت من وضوحه ومناسبته.", short: "الصوت" },
+  { key: "visualsReviewed", label: "راجعت المشاهد والتزمت بالهوية وسياسة المحتوى.", short: "الصورة" },
+  { key: "captionsReviewed", label: "راجعت الترجمة والعناوين وعدم وجود أخطاء ظاهرة.", short: "الترجمة" },
+  { key: "rightsReviewed", label: "تحققت من حقوق استخدام الصوت والصور والعناصر.", short: "الحقوق" },
 ];
+function approvalProgress(checks: Record<ApprovalCheckKey, boolean>) {
+  const done = APPROVAL_CHECKS.filter((check) => checks[check.key]).length;
+  const missing = APPROVAL_CHECKS.filter((check) => !checks[check.key]).map((check) => check.short);
+  return { done, total: APPROVAL_CHECKS.length, missing };
+}
 function isContentApproved(content: unknown): boolean {
   if (!content || typeof content !== "object" || Array.isArray(content)) return false;
   const record = content as Record<string, unknown>;
@@ -231,6 +240,32 @@ function isReadyForAutomatedKidsApproval(content: unknown): boolean {
     review.reviewedAt === reviewAt &&
     Number.isFinite(Date.parse(reviewAt)) &&
     requiredChecks.every((key) => qaChecks?.[key] === true && review[key] === true);
+}
+
+/**
+ * What the render did about keeping its scene.
+ *
+ * Read off the request's own content, written by the worker at completion. Without it the queue shows
+ * a finished video and says nothing about the shelf, so "nothing was generated" and "the save failed"
+ * both read as an empty library.
+ */
+function readSceneCapture(content: unknown): { label: string; tone: string } | null {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const record = (content as Record<string, unknown>).sceneCapture;
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  const entry = record as Record<string, unknown>;
+  const outcome = typeof entry.outcome === "string" ? entry.outcome : "";
+  const reason = typeof entry.reason === "string" ? entry.reason : "";
+  const provider = typeof entry.provider === "string" ? entry.provider : "";
+  if (outcome === "stored") return { label: "المشهد محفوظ في المكتبة", tone: "text-emerald-300" };
+  if (outcome === "failed") return { label: "حفظ المشهد فشل" + (reason ? ": " + reason : ""), tone: "text-red-300" };
+  if (outcome === "skipped") {
+    return {
+      label: "لا مشهد محفوظ" + (provider ? " — " + provider : "") + (reason ? ": " + reason : ""),
+      tone: "text-brand-cream/45",
+    };
+  }
+  return null;
 }
 
 function isKidsVideoContent(content: unknown): boolean {
@@ -296,15 +331,23 @@ const STATUS_LABELS: Record<Status, string> = {
   retry_wait: "إعادة المحاولة لاحقًا",
   failed: "فشل",
   cancelled: "ملغى",
+  needs_source: "بحاجة إلى مصدر",
 };
 
 const STATUS_CLASSES: Record<Status, string> = {
   pending: "border-amber-500/25 bg-amber-500/10 text-amber-300",
   processing: "border-sky-500/25 bg-sky-500/10 text-sky-300",
   completed: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  retry_wait: "border-violet-500/25 bg-violet-500/10 text-violet-300",
+  // A solid pill rather than a tinted one: the tinted violet-300 reads at 1.62:1 on the light card
+  // this page renders (ink rgb(196,180,255) on rgb(243,237,255), measured 2026-12-18 on
+  // /admin/video/requests), and a tint that only works on a dark surface is a badge that disappears
+  // wherever the surface changes. White on violet-700 reads on both.
+  retry_wait: "border-violet-800 bg-violet-700 text-white",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",
   cancelled: "border-slate-500/25 bg-slate-500/10 text-slate-300",
+  // Solid for the same reason as retry_wait above: a tinted amber on the light card this
+  // page renders is a badge that disappears. White on amber-700 reads on both surfaces.
+  needs_source: "border-amber-800 bg-amber-700 text-white",
 };
 
 function getProjectDeletionForUi(value: unknown): Record<string, unknown> {
@@ -332,6 +375,8 @@ function hasProjectVideoCopyForUi(request: VideoGenerationRequest): boolean {
 type AdminVideoRequestsClientProps = {
   canManageKids: boolean;
   canDelete?: boolean;
+  /** Resolved on the server from video.manage. The queue is readable without it; its decisions are not. */
+  canManage?: boolean;
   reviewOnly?: boolean;
   /**
    * The queue is one list with filters, not a list per route: /review opens this
@@ -341,7 +386,7 @@ type AdminVideoRequestsClientProps = {
   initialFilter?: QueueFilter;
 };
 
-export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, reviewOnly = false, initialFilter }: AdminVideoRequestsClientProps) {
+export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, canManage = false, reviewOnly = false, initialFilter }: AdminVideoRequestsClientProps) {
   const [requests, setRequests] = useState<VideoGenerationRequest[]>([]);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState<number | null>(null);
@@ -358,16 +403,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [details, setDetails] = useState<VideoGenerationRequest | null>(null);
-  const [approvalChecks, setApprovalChecks] = useState<Record<ApprovalCheckKey, boolean>>({
-    sourceVerified: false, audioReviewed: false, visualsReviewed: false, captionsReviewed: false, rightsReviewed: false,
-  });
 
   const PAGE_SIZE = 200;
   const load = useCallback(async (targetPage = 0) => {
     const safePage = Number.isFinite(targetPage) && targetPage > 0 ? Math.floor(targetPage) : 0;
     setLoading(true);
-    setSelectedIds(new Set());
-    setSelectedReviewIds(new Set());
+    // A refresh must not discard work any more than a filter may. The selections survive a
+    // reload; anything they refer to that is no longer visible is counted under the filter
+    // tiles, and both destructive paths intersect with the visible lists before acting, so a
+    // stale id can never be executed. Only an actual destructive action clears a selection.
     setError("");
     try {
       const response = await fetch(`/api/admin/videos?limit=${PAGE_SIZE}&offset=${safePage * PAGE_SIZE}`, { cache: "no-store" });
@@ -401,7 +445,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       retry_wait: requests.filter((r) => r.status === "retry_wait").length,
       failed: requests.filter((r) => r.status === "failed").length,
       cancelled: requests.filter((r) => r.status === "cancelled").length,
-      review: requests.filter((r) => r.stale_processing || (r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)) || r.status === "failed" || r.status === "cancelled").length,
+      needs_source: requests.filter((r) => r.status === "needs_source").length,
+      review: requests.filter((r) => r.stale_processing || (r.status === "completed" && Boolean(r.video_url) && !isContentApproved(r.content)) || r.status === "failed" || r.status === "cancelled" || r.status === "needs_source").length,
     }),
     [requests, total],
   );
@@ -428,6 +473,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   });
   const reviewEligibleIds = new Set(reviewEligibleVisible.map((request) => request.id));
   const selectedReviewVisibleCount = reviewEligibleVisible.filter((request) => selectedReviewIds.has(request.id)).length;
+  const hiddenSelectedCount = Math.max(0, selectedIds.size - selectedVisibleCount);
+  const hiddenReviewSelectedCount = Math.max(0, selectedReviewIds.size - selectedReviewVisibleCount);
 
   useEffect(() => {
     if (selectAllReviewRef.current) {
@@ -441,9 +488,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   }, [eligibleVisible.length, selectedVisibleCount]);
 
   function applyFilter(nextFilter: QueueFilter) {
+    // A filter changes what you are looking at; it must not throw away what you picked.
+    // It used to clear both selections here, so tapping a status tile looked like the
+    // action had run and been reset: the options closed, the selection vanished, and no
+    // request was ever sent. Selections now survive a filter change, and anything that is
+    // selected but no longer visible is counted and said out loud below the tiles.
+    // Both destructive paths already intersect with the visible lists before acting
+    // (deleteSelected line ~501, approveSelectedForPublishing line ~649), so a selection
+    // that is out of sight can never be executed by accident.
     setFilter(nextFilter);
-    setSelectedIds(new Set());
-    setSelectedReviewIds(new Set());
     // Keep the filter in the URL so the current view survives a refresh and can
     // be sent to someone. history.replaceState avoids a server round trip and a
     // re-render of the list the user is already looking at.
@@ -620,7 +673,18 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
   async function approveSelectedForPublishing() {
     const selected = reviewEligibleVisible.filter((request) => selectedReviewIds.has(request.id));
-    if (!selected.length || busyId || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])) return;
+    if (busyId) return;
+    if (!selected.length) {
+      setError("لم يُحدَّد أي فيديو للمراجعة.");
+      setMessage("");
+      return;
+    }
+    const missingBatchChecks = APPROVAL_CHECKS.filter((check) => !batchApprovalChecks[check.key]);
+    if (missingBatchChecks.length > 0) {
+      setError("لم يُسجَّل الاعتماد: لم تُعلَّم هذه الفحوص بعد — " + missingBatchChecks.map((check) => check.short).join("، ") + ".");
+      setMessage("");
+      return;
+    }
     if (!window.confirm(`تأكيد أنك شاهدت وراجعت كل فيديو عام محدد كاملًا، واستمعت للصوت، وراجعت المصدر والترجمة والحقوق؟ سيتم إرسال ${selected.length} طلب اعتماد فرديًا. فيديوهات الأطفال لا تدخل هذا المسار؛ اعتمادها آلي فقط.`)) return;
 
     setError(""); setMessage("");
@@ -637,6 +701,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         const data = await response.json().catch(() => ({}));
         if (!response.ok && data.error === "step_up_required" && redirectToAdminStepUp(data.nextPath)) return;
         if (!response.ok) throw new Error(data.error || "تعذر اعتماد الفيديو.");
+        if (data?.ok !== true) throw new Error("رد الخادم لم يؤكد الاعتماد.");
         approved.push(item.title);
       } catch (cause) {
         failures.push(`${item.title}: ${cause instanceof Error ? cause.message : "تعذر الاعتماد"}`);
@@ -675,7 +740,6 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       const response = await fetch(`/api/admin/videos/${encodeURIComponent(id)}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "تعذر تحميل التفاصيل.");
-      setApprovalChecks({ sourceVerified: false, audioReviewed: false, visualsReviewed: false, captionsReviewed: false, rightsReviewed: false });
       setDetails(data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر تحميل التفاصيل.");
@@ -684,57 +748,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     }
   }
 
-  async function approveForPublishing() {
-    if (!details || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])) return;
-    setBusyId(details.id); setError(""); setMessage("");
-    try {
-      const response = await fetch("/api/admin/video-generation", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: details.id, action: "approve_publish", qaChecklist: approvalChecks }),
-      });
-      const responseData = await response.json().catch(() => ({}));
-      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
-      if (!response.ok) throw new Error(responseData.error || "تعذر اعتماد الفيديو للنشر.");
-      setMessage("تم تسجيل مراجعة الفيديو العام. سيُعاد فحص المصدر والوسائط قبل أي نشر مجدول؛ فيديوهات الأطفال تعتمد آليًا فقط.");
-      setDetails(null); await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "تعذر اعتماد الفيديو للنشر.");
-    } finally { setBusyId(null); }
-  }
 
-  // Owner override: the owner presses this himself for one request the automated
-  // checks stopped. The confirm names exactly what will be skipped and the reason
-  // is recorded with the approval in the audit log.
-  async function ownerApproveOverride() {
-    if (!details) return;
-    const skipped = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]).map((check) => check.label);
-    const kidsSkipped = details.content && typeof details.content === "object" && !Array.isArray(details.content)
-      ? (details.content as Record<string, unknown>).audience === "kids"
-      : false;
-    const warning = [
-      "اعتماد المالك اليدوي: الفحص التلقائي مش هيحكم على الفيديو ده.",
-      skipped.length ? `الفحوص التي ستُتخطى: ${skipped.join("، ")}.` : "كل الفحوص المعلَّمة مكتملة، لكن الاعتماد هيتم يدويًا منك.",
-      kidsSkipped ? "تنبيه: الفيديو ده محتوى أطفال، وفحص أمان الأطفال التلقائي مش هيوقف النشر بعد الاعتماد اليدوي." : "",
-      "العملية هتتسجل باسمك في سجل الإدارة. تكمل؟",
-    ].filter(Boolean).join("\n");
-    if (!window.confirm(warning)) return;
-    const reason = window.prompt("اكتب سبب الاعتماد اليدوي (هيتسجل في السجل):", "");
-    if (!reason || reason.trim().length < 3) return;
-    setBusyId(details.id); setError(""); setMessage("");
-    try {
-      const response = await fetch("/api/admin/video-generation", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: details.id, action: "owner_approve", confirm: true, reason: reason.trim() }),
-      });
-      const responseData = await response.json().catch(() => ({}));
-      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
-      if (!response.ok) throw new Error(responseData.error || "تعذر الاعتماد اليدوي.");
-      setMessage("تم الاعتماد اليدوي من المالك وتسجيله في سجل الإدارة. سيُنشر الفيديو في أول موعد متاح.");
-      setDetails(null); await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "تعذر الاعتماد اليدوي.");
-    } finally { setBusyId(null); }
-  }
+
+
 
   return (
     <Container className="space-y-7 py-10 text-right" dir="rtl">
@@ -749,7 +765,6 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <a href="#voices" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">الأصوات</a>
           <span className="mx-1 h-6 w-px bg-brand-gold/10" aria-hidden="true" />
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">استوديو الإنشاء</Link>
-          <Link href="/admin/video/review" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">المراجعة والاعتماد</Link>
           <Link href="/admin/social" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">النشر الاجتماعي</Link>
           <Link href="/admin/automation" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">التشغيل الآلي</Link>
         </div>
@@ -763,9 +778,17 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/20">استوديو إنشاء الفيديو</Link>
           <Link href="/admin/social" className="rounded-xl border border-emerald-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-emerald-400/10">مركز النشر</Link>
-          <Link href={reviewOnly ? "/admin/video/requests" : "/admin/video/review"} className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-amber-400/10">
-            {reviewOnly ? "كل طلبات الفيديو" : "طلبات تحتاج مراجعة"}
-          </Link>
+          {/* The other link to /admin/video/review, which does not exist. This one is the
+              header control a person reaches first, so it was the likeliest press: it
+              navigated to a page-not-found and sent nothing. It filters this page instead. */}
+          <button
+            type="button"
+            aria-pressed={filter === "review"}
+            onClick={() => applyFilter(filter === "review" ? "all" : "review")}
+            className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-amber-400/10"
+          >
+            {filter === "review" ? "كل طلبات الفيديو" : "طلبات تحتاج مراجعة"}
+          </button>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>تحديث</Button>
         </div>
       </header>
@@ -794,24 +817,39 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       {message && <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/85">{message}</div>}
 
       <section id="queue" className="grid grid-cols-2 gap-3 md:grid-cols-6 scroll-mt-24">
-        <button type="button" onClick={() => applyFilter("review")} className={`rounded-2xl border p-4 text-right transition ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}>
+        <button type="button" aria-pressed={filter === "review"} onClick={() => applyFilter("review")} className={`rounded-2xl border p-4 text-right transition ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}>
+          <span className="block text-[10px] uppercase tracking-widest text-brand-cream/30">فلتر</span>
           <span className="text-xs text-brand-cream/45">مراجعة المتوقفة</span>
           <span className="mt-1 block text-2xl font-bold text-brand-gold">{counts.review}</span>
         </button>
-        {(["all", "pending", "processing", "retry_wait", "completed", "failed", "cancelled"] as const).map((status) => (
+        {(["all", "pending", "processing", "retry_wait", "completed", "failed", "needs_source", "cancelled"] as const).map((status) => (
           <button
             key={status}
             type="button"
+            aria-pressed={filter === status}
             onClick={() => applyFilter(status)}
             className={`rounded-2xl border p-4 text-right transition ${filter === status ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}
           >
+            <span className="block text-[10px] uppercase tracking-widest text-brand-cream/30">فلتر</span>
             <span className="text-xs text-brand-cream/45">{status === "all" ? "إجمالي" : STATUS_LABELS[status]}</span>
             <span className="mt-1 block text-2xl font-bold text-brand-gold">{counts[status]}</span>
           </button>
         ))}
       </section>
 
-      {reviewEligibleVisible.length > 0 && (
+      {(hiddenSelectedCount > 0 || hiddenReviewSelectedCount > 0) && (
+        <p role="status" className="text-xs leading-6 text-amber-200/85">
+          {hiddenSelectedCount > 0 && <>محدَّد خارج الفلتر للحذف: {hiddenSelectedCount}. </>}
+          {hiddenReviewSelectedCount > 0 && <>محدَّد خارج الفلتر للمراجعة: {hiddenReviewSelectedCount}. </>}
+          التحديد محفوظ؛ لا يُنفَّذ على ما لا تراه.
+        </p>
+      )}
+
+      {/* The review section used to disappear entirely when no visible row was eligible, which
+          leaves a person looking at a page that offers no review and no reason - and pressing a
+          control named «المراجعة» then produces nothing at all. It is always drawn now, and when
+          there is nothing to review it says so in one line instead of rendering blank. */}
+      {(
         <Card className="space-y-4 border-sky-400/20 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -856,15 +894,32 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               </label>
             ))}
           </div>
+          {reviewEligibleVisible.length === 0 && (
+            <p role="status" className="rounded-xl border border-brand-gold/10 bg-black/15 p-3 text-xs leading-6 text-brand-cream/60">
+              لا يوجد في هذه الصفحة فيديو مكتمل ينتظر مراجعة بشرية. الفيديو المعتمد يظهر في سجل المكتبة، وفيديو الأطفال يُعتمد آليًا بعد فحوصه.
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-brand-cream/45">المحدد للمراجعة: {selectedReviewVisibleCount}</span>
             <Button
               variant="primary"
-              disabled={!selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
+              disabled={!canManage || !selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
               onClick={() => void approveSelectedForPublishing()}
             >
               مراجعة واعتماد المحدد ({selectedReviewVisibleCount})
             </Button>
+            {(() => {
+              const progress = approvalProgress(batchApprovalChecks);
+              if (!selectedReviewVisibleCount) return <span className="text-xs text-amber-200/85">حدّد فيديو واحدًا على الأقل من القائمة أولًا.</span>;
+              return (
+                <span className="text-xs text-brand-cream/70">
+                  <span className={progress.missing.length ? "font-semibold text-amber-200/90" : "font-semibold text-emerald-200/90"}>
+                    {progress.done} من {progress.total}
+                  </span>
+                  {progress.missing.length ? " — لم يتبقَّ: " + progress.missing.join("، ") + "." : " — الاعتماد جاهز."}
+                </span>
+              );
+            })()}
           </div>
         </Card>
       )}
@@ -968,6 +1023,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     <span>الفئة: {request.category}</span>
                     <span>{formatAdminDateTime(request.created_at, { locale: "ar-EG-u-nu-latn" })}</span>
                     {request.stale_processing && <span className="text-amber-300">متوقف: تجاوز مهلة العامل</span>}
+                    {(() => {
+                      const scene = readSceneCapture(request.content);
+                      return scene ? <span className={scene.tone}>{scene.label}</span> : null;
+                    })()}
                     {request.video_url && <a href={request.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">فتح الفيديو</a>}
                     {/* The record page takes the video's id or the request's: this list only holds the second,
                         and a page nobody can reach from here is a page nobody reads. */}
@@ -978,13 +1037,13 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" disabled={busyId === request.id} onClick={() => void openDetails(request.id)}>التفاصيل</Button>
-                  {request.status === "completed" && request.video_url && !isContentApproved(request.content) &&
+                  {canManage && request.status === "completed" && request.video_url && !isContentApproved(request.content) &&
                     isGeneralAudienceVideoRequest(request.content) && (
                       <Button variant="primary" disabled={busyId === request.id} onClick={() => void openDetails(request.id)}>
                         مراجعة واعتماد الفيديو العام
                       </Button>
                     )}
-                  {request.status === "failed" && (() => {
+                  {canManage && request.status === "failed" && (() => {
                     const retryAudience = resolveVideoRequestAudience(request.content);
                     const canRetry = retryAudience.ok && (retryAudience.audience !== "kids" || canManageKids);
                     return canRetry ? <Button variant="primary" disabled={busyId === request.id} onClick={() => void retry(request.id)}>{busyId === request.id ? "جاري التنفيذ…" : "إعادة المحاولة"}</Button> : null;
@@ -1083,6 +1142,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <h2 className="text-xl font-bold text-brand-gold">تفاصيل عملية التوليد</h2>
               <Button variant="outline" onClick={() => setDetails(null)}>إغلاق</Button>
             </div>
+            {/* A refusal inside this dialog used to land in the page-level banner at the top of
+                the screen, behind a fixed z-50 scrim: every failure - 403, 500, validation, a
+                redirect that did not fire - looked exactly like a press that did nothing. The
+                dialog reports its own outcome now, at the top, where the person already is. */}
+            {error && <div role="alert" className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">{error}</div>}
+            {message && <div role="status" className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/85">{message}</div>}
             <dl className="mt-5 grid gap-4 sm:grid-cols-2 text-sm">
               <div><dt className="text-ink-faint">المعرف</dt><dd className="mt-1 break-all font-mono text-brand-cream/75">{details.id}</dd></div>
               <div><dt className="text-ink-faint">الحالة</dt><dd className="mt-1 text-brand-cream/75">{details.status}</dd></div>
@@ -1092,16 +1157,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <div><dt className="text-ink-faint">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{formatAdminDateTime(details.updated_at, { locale: "ar-EG-u-nu-latn" })}</dd></div>
             </dl>
             <VideoTechnicalQaPanel content={details.content} errorText={details.error_details ?? details.error_message ?? null} />
-            {details.video_url && (
-              <div className="mt-5 space-y-3">
-                <video controls preload="metadata" src={details.video_url} className="max-h-[55vh] w-full rounded-xl border border-brand-gold/15 bg-black" aria-label="معاينة الفيديو قبل النشر">
-                  المتصفح لا يدعم تشغيل الفيديو.
-                </video>
-                <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl border border-emerald-500/20 px-4 py-2 text-sm text-emerald-300">فتح ملف الفيديو</a>
-              </div>
-            )}
             {details.status === "completed" && details.video_url && (
               <section className="mt-6 space-y-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-5">
+                {/* Above the player on purpose: the checks are a requirement, and a requirement
+                    below a video inside a max-h-[90vh] scroll box is one a phone never reaches. */}
                 {isContentApproved(details.content) ? (
                   <div role="status" className="font-semibold text-emerald-200">
                     {isKidsVideoContent(details.content)
@@ -1114,28 +1173,21 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                   </div>
                 ) : (
                   <>
-                    <h3 className="text-lg font-bold text-brand-gold">مراجعة واعتماد الفيديو العام</h3>
-                    <p className="text-sm leading-6 text-brand-cream/60">شاهد الفيديو كاملًا واستمع إلى الصوت، ثم استكمل الفحوص اللازمة قبل تسجيل الاعتماد.</p>
-                    <div className="space-y-3">
-                      {APPROVAL_CHECKS.map((check) => (
-                        <label key={check.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3 text-sm leading-6 text-brand-cream/80">
-                          <input type="checkbox" checked={approvalChecks[check.key]} onChange={(event) => setApprovalChecks((current) => ({ ...current, [check.key]: event.target.checked }))} className="mt-1 h-4 w-4 accent-amber-300" />
-                          <span>{check.label}</span>
-                        </label>
-                      ))}
-                    </div>
-                    <Button variant="primary" disabled={busyId === details.id || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])} onClick={() => void approveForPublishing()}>
-                      {busyId === details.id ? "جاري تسجيل الاعتماد…" : "اعتماد الفيديو للنشر"}
-                    </Button>
-                    <div className="mt-4 rounded-xl border border-red-400/25 bg-red-500/10 p-4">
-                      <p className="text-xs leading-5 text-red-200/80">اعتماد المالك اليدوي يتخطى الفحوص الآلية لهذا الفيديو فقط، وبيتسجل باسمك في سجل الإدارة. استخدمه لما تكون راجعت الفيديو بنفسك.</p>
-                      <Button variant="outline" disabled={busyId === details.id} onClick={() => void ownerApproveOverride()}>
-                        {busyId === details.id ? "جاري الاعتماد اليدوي…" : "اعتماد المالك (يدوي)"}
-                      </Button>
-                    </div>
+                    {/* One implementation of the approval flow, shared with the video's own page.
+                        The block this replaces was the second copy, and two copies of one flow
+                        drift until someone presses the one that is behind. */}
+                    <VideoApprovalPanel requestId={details.id} />
                   </>
                 )}
               </section>
+            )}
+            {details.video_url && (
+              <div className="mt-5 space-y-3">
+                <video controls preload="metadata" src={details.video_url} className="max-h-[55vh] w-full rounded-xl border border-brand-gold/15 bg-black" aria-label="معاينة الفيديو قبل النشر">
+                  المتصفح لا يدعم تشغيل الفيديو.
+                </video>
+                <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl border border-emerald-500/20 px-4 py-2 text-sm text-emerald-300">فتح ملف الفيديو</a>
+              </div>
             )}
             {details.content !== null && details.content !== undefined ? <pre className="mt-5 overflow-auto rounded-xl border border-brand-gold/10 bg-black/30 p-4 text-xs text-brand-cream/55">{JSON.stringify(details.content, null, 2)}</pre> : null}
           </Card>

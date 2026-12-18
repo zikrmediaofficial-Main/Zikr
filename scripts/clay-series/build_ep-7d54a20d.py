@@ -142,6 +142,14 @@ def stage_audio(spec):
     for i, seg in enumerate(spec["segments"], start=1):
         seg_start = t
         for kind, key in seg["items"]:
+            if kind == "p":
+                # A written pause, [ "p", seconds ]. It exists so a beat the script marks as a pause
+                # survives into the mix instead of being flattened by whatever reads the line.
+                pw = work / ("pause-%s.wav" % key)
+                if not pw.exists():
+                    silence(float(key), pw)
+                parts.append(pw); t += float(key)
+                continue
             if kind == "n":
                 src = NARR_DIR / ("narr-%02d.wav" % int(key))
                 a = work / ("n%s.wav" % key)
@@ -153,6 +161,16 @@ def stage_audio(spec):
                         silence(max(2.0, len(spec["narration"][str(key)].split()) / 2.25 + 0.6), a)
                     print("  (placeholder silence for narration %s)" % key)
                 text, style = esc(spec["narration"][str(key)]), "Narr"
+            elif kind == "vt":
+                # A verse shown in its own silent window: the text is on screen and the
+                # narrator is not speaking. This is the no-recitation form of the "vtop"
+                # item, for an episode that quotes the verse without cutting audio to it.
+                v = spec["verses"][key]
+                a = work / ("%s.wav" % key)
+                if not a.exists():
+                    silence(float(v.get("seconds", 7.0)), a)
+                text = esc(v["text"]) + "\\N{\\fs34\\c&H00B8D8E8}" + esc(v["label"])
+                style = "Quran"
             else:
                 v = spec["verses"][key]
                 raw = work / ("%s-raw.wav" % key)
@@ -166,7 +184,11 @@ def stage_audio(spec):
             d = dur(a)
             parts.append(a); events.append((t, t + d, style, text))
             t += d
-            parts.append(gap); t += GAP
+            # Where the gap goes is a property of the film, not a taste: the آدم build of 15 December
+            # put one after a spoken line and none between two verse windows, which is why its shot
+            # of three windows is exactly the sum of the three. "all" is the older behaviour.
+            if spec.get("gap_after", "all") != "narration" or kind == "n":
+                parts.append(gap); t += GAP
         rows.append({"i": i, "img": seg["img"], "cam": seg["cam"], "start": round(seg_start, 3),
                      "dur": round(t - seg_start, 3)})
     tail = work / "tail.wav"; silence(TAIL, tail); parts.append(tail); t += TAIL
@@ -229,6 +251,69 @@ def stage_clips(spec, a, b):
         print("clip %02d ok %.2fs" % (r["i"], d), flush=True)
 
 
+def piece_captions(src, offset, out):
+    """Write the caption file for one piece of a film, and say what it did to it.
+
+    A piece encoded with -ss starts at zero, so a caption file written for the whole film draws
+    every line early by the seek. This writes the file for that piece alone, with the times moved
+    back by the offset and anything that falls before the piece dropped - and it prints the counts,
+    because a build that rewrites captions silently cannot be checked by a person afterwards.
+    """
+    def parse(x):
+        h, m, s = x.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(s)
+
+    def stamp(sec):
+        sec = max(sec, 0.0)
+        return "%d:%02d:%05.2f" % (int(sec // 3600), int((sec % 3600) // 60), sec % 60)
+
+    lines, kept, dropped = [], 0, 0
+    for line in pathlib.Path(src).read_text().splitlines():
+        if line.startswith("Dialogue:"):
+            f = line.split(",", 9)
+            a, b = parse(f[1]) - offset, parse(f[2]) - offset
+            if b <= 0:
+                dropped += 1
+                continue
+            f[1], f[2] = stamp(a), stamp(b)
+            lines.append(",".join(f))
+            kept += 1
+        else:
+            lines.append(line)
+    pathlib.Path(out).write_text("\n".join(lines) + "\n")
+    print("captions for the piece at %.2fs: kept %d dropped %d -> %s"
+          % (offset, kept, dropped, pathlib.Path(out).name), flush=True)
+    return kept
+
+
+def encode_in_pieces(silent, audio, captions, piece_seconds, encode, out, fps):
+    """Encode a film in pieces of piece_seconds, each with its own caption file, then join them."""
+    work = pathlib.Path(silent).parent
+    span = dur(silent)
+    pieces, start, n = [], 0.0, 0
+    while start < span - 0.05:
+        n += 1
+        length = min(piece_seconds, span - start)
+        cap = work / ("captions-piece-%02d.ass" % n)
+        piece_captions(captions, start, cap)
+        piece = work / ("piece-%02d.mp4" % n)
+        run([FF, "-y", "-hide_banner", "-loglevel", "error",
+             "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(silent),
+             "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(audio),
+             "-vf", "ass=%s" % cap] + encode + [str(piece)])
+        # a killed encode keeps its filename: a piece is only reusable if it is its window
+        if abs(dur(piece) - length) > 0.25:
+            sys.exit("REFUSING: piece %d is %.2fs and its window is %.2fs" % (n, dur(piece), length))
+        pieces.append(piece)
+        start += length
+    plist = work / "pieces.txt"
+    plist.write_text("".join("file '%s'\n" % x for x in pieces))
+    run([FF, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+         "-i", str(plist), "-c", "copy", str(out)])
+    print("encoded %d pieces of %.0fs -> %.2fs" % (len(pieces), piece_seconds, dur(out)))
+    return pieces
+
+
 def stage_final(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -249,12 +334,19 @@ def stage_final(spec):
     run([FF, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(silent)])
     final = pathlib.Path(spec["out"])
     raw = work / "final-raw.mp4"
-    run([FF, "-y", "-hide_banner", "-loglevel", "error", "-i", str(silent), "-i", str(work / "episode.wav"),
-         "-vf", "ass=%s" % str(work / "captions.ass"),
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "1800k", "-bufsize", "3600k",
-         "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(spec["fps"]),
-         "-c:a", "aac", "-b:a", "80k", "-ar", "48000", "-ac", "1",
-         "-shortest", "-movflags", "+faststart", str(raw)])
+    encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "1800k", "-bufsize", "3600k",
+              "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(spec["fps"]),
+              "-c:a", "aac", "-b:a", "80k", "-ar", "48000", "-ac", "1",
+              "-shortest", "-movflags", "+faststart"]
+    # "piece_seconds" splits the encode. A long film can outlast the box it is built on, and a
+    # piece encoded from a seek needs its own caption file - so every piece gets one, written to
+    # disk where a person can read it, and the build prints what it kept and dropped.
+    piece_seconds = float(spec.get("piece_seconds") or 0)
+    if piece_seconds <= 0:
+        run([FF, "-y", "-hide_banner", "-loglevel", "error", "-i", str(silent), "-i", str(work / "episode.wav"),
+             "-vf", "ass=%s" % str(work / "captions.ass")] + encode + [str(raw)])
+    else:
+        encode_in_pieces(silent, work / "episode.wav", work / "captions.ass", piece_seconds, encode, raw, spec["fps"])
     # clear any mark_film chunk cache for this stem: a re-render must never reuse
     # the previous run's marked chunks (silent failure: looks finished, wrong marking)
     for stale in pathlib.Path("/tmp/fr/work").glob(raw.stem + "-*"):
@@ -262,6 +354,57 @@ def stage_final(spec):
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "chunks"])
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "finish"])
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), spec["series_ar"]))
+
+
+def stage_piece(spec, index):
+    """Encode one piece of the final film, so a long film can be built in calls that fit.
+
+    A piece is only reusable if it is its window: the encode is checked against the length it was
+    cut for before it is kept, because a killed encode leaves a file that looks finished.
+    """
+    global CURRENT_SPEC
+    CURRENT_SPEC = spec
+    gate_check(spec)
+    work = EP / ("work-" + spec["id"])
+    silent = work / "video.mp4"
+    encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "1800k", "-bufsize", "3600k",
+              "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(spec["fps"]),
+              "-c:a", "aac", "-b:a", "80k", "-ar", "48000", "-ac", "1",
+              "-shortest", "-movflags", "+faststart"]
+    piece_seconds = float(spec.get("piece_seconds") or 0)
+    if piece_seconds <= 0:
+        sys.exit("no piece_seconds in the manifest: build the film in one pass instead")
+    span = dur(silent)
+    start = (index - 1) * piece_seconds
+    if start >= span:
+        sys.exit("piece %d starts past the end of a %.2fs film" % (index, span))
+    length = min(piece_seconds, span - start)
+    cap = work / ("captions-piece-%02d.ass" % index)
+    piece_captions(work / "captions.ass", start, cap)
+    piece = work / ("piece-%02d.mp4" % index)
+    run([FF, "-y", "-hide_banner", "-loglevel", "error",
+         "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(silent),
+         "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(work / "episode.wav"),
+         "-vf", "ass=%s" % cap] + encode + [str(piece)])
+    if abs(dur(piece) - length) > 0.25:
+        sys.exit("REFUSING: piece %d is %.2fs and its window is %.2fs" % (index, dur(piece), length))
+    print("piece %02d ok %.2fs (window %.2fs) -> %s" % (index, dur(piece), length, piece.name))
+
+
+def stage_join(spec):
+    work = EP / ("work-" + spec["id"])
+    pieces = sorted(work.glob("piece-*.mp4"))
+    if not pieces:
+        sys.exit("no pieces to join")
+    plist = work / "pieces.txt"
+    plist.write_text("".join("file '%s'\n" % x for x in pieces))
+    raw = work / (str(spec["id"]) + "-final-raw.mp4")
+    run([FF, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+         "-i", str(plist), "-c", "copy", str(raw)])
+    total = json.load(open(work / "timeline.json"))["total"]
+    print("joined %d pieces -> %.2fs (timeline %.2fs)" % (len(pieces), dur(raw), total))
+    if abs(dur(raw) - total) > 0.5:
+        sys.exit("REFUSING: the joined film is %.2fs and the timeline is %.2fs" % (dur(raw), total))
 
 
 if __name__ == "__main__":
@@ -273,5 +416,9 @@ if __name__ == "__main__":
         stage_clips(spec, int(sys.argv[3]), int(sys.argv[4]))
     elif cmd == "final":
         stage_final(spec)
+    elif cmd == "piece":
+        stage_piece(spec, int(sys.argv[3]))
+    elif cmd == "join":
+        stage_join(spec)
     else:
         stage_audio(spec); stage_clips(spec, 1, len(spec["segments"])); stage_final(spec)

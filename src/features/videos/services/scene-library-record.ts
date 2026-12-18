@@ -7,6 +7,7 @@
  * drift make matching rot within a month and a wrong reuse is worse than a new scene.
  */
 
+import { ROUTED_SCENE_PROVIDERS } from "@/features/videos/providers/provider-router";
 import { createHash } from "node:crypto";
 
 import { VIDEO_TEMPLATE_ASSETS, type VideoTemplateAsset } from "./template-config";
@@ -67,8 +68,10 @@ export type GeneratedSceneRecord = {
  * generated scene would duplicate it and misstate its provenance as ours outright.
  */
 export function shouldCaptureGeneratedScene(provider: string): boolean {
-  return provider === "hf_ltx_fast" || provider === "hf_wan" || provider === "comfyui" || provider === "free_api" ||
-    /^hf_custom_[1-5]$/.test(provider);
+  // Read the router rather than restate it: hf_ltx_fast and hf_wan are retired and no longer routed,
+  // and a guard that still accepted them claimed to capture scenes nothing would produce. The custom
+  // Spaces are routed by name pattern, not by the factories map.
+  return ROUTED_SCENE_PROVIDERS.includes(provider) || /^hf_custom_[1-5]$/.test(provider);
 }
 
 /** A theme tag is only a tag when it comes from the closed vocabulary the renderer draws from. */
@@ -142,4 +145,41 @@ export function buildGeneratedSceneRecord(input: GeneratedSceneInput): Generated
 /** Whether a stored row is a generated scene rather than a manually added, reviewed clip. */
 export function isGeneratedScene(row: { origin?: unknown }): boolean {
   return row.origin === "generated";
+}
+
+/**
+ * What happened when this render tried to keep its scene.
+ *
+ * A shelf that is empty because nothing generated a scene and a shelf that is empty because saving
+ * fails look identical from every screen. The render therefore writes its own outcome on the request
+ * row it already owns: stored, skipped with the provider that ran and why it produced nothing to keep,
+ * or failed with the reason. The completion write persists it, so this costs no extra request.
+ */
+export type SceneCaptureOutcome =
+  | { outcome: "stored"; topic: string; mood: string; public_id: string; at: string }
+  | { outcome: "skipped"; provider: string; reason: string; at: string }
+  | { outcome: "failed"; reason: string; at: string };
+
+export function isSceneCaptureRecorded(content: unknown): boolean {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return false;
+  const record = (content as Record<string, unknown>).sceneCapture;
+  return Boolean(record && typeof record === "object" && !Array.isArray(record));
+}
+
+/**
+ * Why this provider produced no scene worth keeping.
+ *
+ * The answer is per provider rather than one sentence for all of them: "no scene-producing provider
+ * ran" is a status, and the reason it did not is the diagnosis. A retired provider, a missing base URL
+ * and a provider whose clips are already rows are three different things to fix, or not to fix.
+ */
+export function sceneCaptureSkipReason(provider: string): string {
+  const name = provider.trim().toLowerCase();
+  if (name === "template") return "قالب FFmpeg يركّب المشهد من ألواح موجودة ولا ينتج مشهدًا جديدًا يُحفظ.";
+  if (name === "clip_library") return "مكتبة المقاطع تعيد صفوفًا محفوظة أصلًا؛ حفظها ثانية يكرّرها ويخالف مصدرها.";
+  if (name === "comfyui") return "ComfyUI لا يعمل: لا يوجد COMFYUI_BASE_URL في بيئة العامل.";
+  if (name === "free_api") return "مزوّد Free API لا يعمل: لا توجد نقطة نهاية مضبوطة له.";
+  if (name === "hf_ltx_fast" || name === "hf_wan") return "هذا المزوّد متقاعد ولم يعد يُوجَّه إليه الطلب.";
+  if (/^hf_custom_[1-5]$/.test(name)) return "مساحة Hugging Face المخصصة غير مهيّأة في بيئة العامل.";
+  return "المزوّد " + provider + " لا ينتج مشهدًا يُحفظ.";
 }

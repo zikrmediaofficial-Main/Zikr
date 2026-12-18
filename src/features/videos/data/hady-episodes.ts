@@ -25,10 +25,34 @@ const open = HADY_SHOW.signature.openingAr;
 const close = HADY_SHOW.signature.closingAr;
 
 /**
- * Production approval is deliberately NOT recorded here. A human reviewer must read the scripts and
- * record their name and time before any episode is seeded for rendering.
+ * One approval, for one episode.
+ *
+ * There used to be a single `HADY_REVIEW` constant, and recording it approved all eight scripts at
+ * once: a reviewer who read three was attesting to eight, and nothing in the record said which text
+ * they had seen. This names the week it covers, who approved it, when, and what they were shown -
+ * including a digest of the script text, so editing the script after approval voids the approval
+ * instead of silently inheriting it.
+ *
+ * Nothing is approved here. An empty list approves nothing, and silence is not consent.
  */
-export const HADY_REVIEW: { reviewer: string; reviewedAt: string } | null = null;
+export type HadyEpisodeReviewRecord = {
+  /** The only episode this approval covers. It approves that week and no other. */
+  week: number;
+  reviewer: string;
+  /** ISO instant the human finished reviewing. */
+  reviewedAt: string;
+  /** What they were shown, so the approval cannot drift away from the text it was given for. */
+  shown: {
+    /** SHA-256 of the exact script text: the episode's segments joined in render order. */
+    scriptSha256: string;
+    /** Where that text was shown to them, e.g. a document id or a file path. */
+    artifact: string;
+    /** The source reference the episode recites, so the approval covers the source as well. */
+    sourceId: string;
+  };
+};
+
+export const HADY_EPISODE_REVIEWS: readonly HadyEpisodeReviewRecord[] = [];
 
 export const HADY_EPISODES: readonly HadyScriptedEpisode[] = [
   {
@@ -41,7 +65,7 @@ export const HADY_EPISODES: readonly HadyScriptedEpisode[] = [
     hook: `${open} تعالى نسأل سؤال بسيط: هو الصبر إننا نقعد ساكتين ونستنى الأزمة تعدّي؟ النهارده هنتكلم عن الصبر الحقيقي، وعن راجل مرّ بأصعب ابتلاء، ومع كده ما سابش باب ربنا.`,
     advice: "كلنا بنمر بفترات تقيلة، صحة أو شغل أو فلوس، وساعتها بنحس إن الدنيا وقفت. والغلط إننا نفتكر إن الصبر معناه نكتم ونتحمل لوحدنا. الصبر إنك تكمّل يومك بقدر ما تقدر، وتحافظ على صلاتك وكلامك الحلو مع اللي حواليك، وتفضل تطلب من ربنا. خلّي بالك، الشكوى لربنا مش ضعف، دي أقرب حاجة للقلب. جرّب النهارده تفتح قلبك له في دعوة صادقة، وبعدها كمّل شغلك بهدوء.",
     story: "في القرآن حكاية نبي الله أيوب عليه السلام. الله ابتلاه في جسمه بمرض شديد، وكمان فقد أهله وماله وولده، حسب ما جاء في تفسير الآية. تخيّل بقى حجم التعب ده كله مرة واحدة. ومع كده القرآن مش بيحكي عن حد اشتكى من ربنا أو يئس. أيوب صبر، وفي الآخر نادى ربه وقال له معنى جميل: إني أصابني الضر، وأنت أرحم الراحمين. جملة قصيرة، من غير تهويل ولا طلبات كتير. والنتيجة؟ ربنا استجاب له وكشف عنه الضر، وردّ عليه أهله وزوّده رحمة منه، وجعله قدوة لكل صابر. يعني الصبر هنا كان ثبات، وكان دعاء كمان، وكان ثقة إن ربنا مش بيسيب حد ناداه. وكمان القرآن بيقول إن الحكاية دي تذكرة للعابدين.",
-    reflection: "لو إنت دلوقتي في وقت صعب، افتكر إن أيوب ما استناش الفرج بإيده فاضية، هو دعا وكمّل ومشي مع ربنا. مش لازم تبقى قوي طول الوقت. المهم تفضل راجع لربنا كل ما تتعب، وتقول له اللي في قلبك، وهو أرحم بيك من أي حد.",
+    reflection: "لو إنت دلوقتي في وقت صعب، افتكر إن أيوب نادى ربه، والقرآن حكى عنه الدعاء. مش لازم تبقى قوي طول الوقت. المهم تفضل راجع لربنا كل ما تتعب، وتقول له اللي في قلبك، وهو أرحم بيك من أي حد.",
     closing: `خد نفس عميق، وادعي بكلمة صادقة النهارده، واطلب الفرج من غير ما تقطع الأمل، ومش لازم تعرف الباقي كله، سيبه على ربنا، وكمّل أي حاجة حلوة بدأتها. ${close}`,
   },
   {

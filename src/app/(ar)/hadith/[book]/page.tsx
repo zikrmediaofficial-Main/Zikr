@@ -159,7 +159,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
           </nav>
         ) : null}
       </div>
-        <HadithSourceNote locale={locale} />
+        <HadithSourceNote locale={locale} source={result?.source} />
     </DetailShell>
   );
 }

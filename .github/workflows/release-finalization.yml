@@ -40,7 +40,10 @@ jobs:
       name: production
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      EXPECTED_WORKER_NAME: zikr
+      # EXPECTED_WORKER_NAME used to sit here and nothing read it: the step that verifies the Worker
+      # pins the name itself as EXPECTED_SCRIPT_NAME, which scripts/tests/release-gate-contract.test.mjs
+      # requires it to do ("the readiness gate must verify the production Worker, not any Worker"). The
+      # dead duplicate is removed rather than rewired - the guarantee was already made, once.
       EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
       PGSSLMODE: require
     steps:
@@ -585,6 +588,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           EXPECTED_COMMIT_SHA: ${{ github.sha }}
           EXPECTED_SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
+          # The name comes from the job's own EXPECTED_WORKER_NAME, which until now was set and read by
+          # nothing: the step hard-coded the same value a second time, so the variable looked like a
+          # guarantee and made none. One name, in the job, read here - a wrong name fails the release at
+          # the Cloudflare lookup, naming the script it looked for.
           EXPECTED_SCRIPT_NAME: zikr
         run: node scripts/verify-cloudflare-deployment-ready.mjs
 

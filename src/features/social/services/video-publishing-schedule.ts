@@ -1,4 +1,14 @@
 export const VIDEO_PUBLISH_TIME_ZONE = "Africa/Cairo";
+/**
+ * The four Cairo publish times, as the SEED of the schedule - not as the schedule.
+ *
+ * The schedule is the video_publish_slots table: the control centre edits it and the publisher reads
+ * it. This constant exists so the seed has one written source (supabase/migrations/
+ * 20261216193000_seed_video_publish_slots.sql) and so scripts/tests/publish-slots-seed.test.ts can
+ * hold the two together. Nothing that decides a publish time may read it: every function below takes
+ * the slots as a required argument, so a caller that forgets to load the table fails to compile
+ * rather than quietly publishing on a constant nobody can edit.
+ */
 export const VIDEO_PUBLISH_SLOTS = [
   // Four posts a day (raised from two on 2026-12-01 at the owner's request, Telegram 44995136),
   // spread across late morning to evening Cairo time and aligned with the publisher's
@@ -9,7 +19,31 @@ export const VIDEO_PUBLISH_SLOTS = [
   { hour: 18, minute: 0 },
   { hour: 20, minute: 0 },
 ] as const;
+/**
+ * The per-platform daily cap when the caller passes no schedule size.
+ *
+ * This was the cap itself, and that was the defect: the schedule is the table the control centre
+ * edits, so a fifth slot added there changed the times the page showed and nothing else. Every
+ * platform was already at four by the time the fifth slot was reached, so the fifth could never be
+ * reserved. The cap now comes from the schedule the caller actually passed (resolveDailyPlatformLimit),
+ * and this constant is only the fallback for a caller that passes none.
+ */
 export const VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT = VIDEO_PUBLISH_SLOTS.length;
+
+/**
+ * How many films one platform may publish in a Cairo day: the size of the schedule in force.
+ *
+ * A slot the owner adds is a slot that can be reserved, and a slot the owner removes lowers the cap,
+ * without either of them needing this file to change.
+ */
+function resolveDailyPlatformLimit(
+  requested: number | undefined,
+  slots: readonly VideoPublishSlot[],
+): number {
+  const fallback = slots.length > 0 ? slots.length : VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT;
+  const value = Math.floor(Number(requested ?? fallback));
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
 const SLOT_MATCH_TOLERANCE_MS = 90 * 60 * 1000;
 const VALID_TARGETS = new Set(["youtube", "facebook_reels", "facebook"]);
 
@@ -44,7 +78,16 @@ function localDateParts(value: Date, dayOffset = 0) {
   return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() };
 }
 
-function cairoLocalTimeToUtc(parts: { year: number; month: number; day: number; hour: number; minute: number }): Date {
+/**
+ * The instant a Cairo wall-clock time falls on.
+ *
+ * Exported because the video worker schedules programme rows itself and used to subtract a flat two
+ * hours: Egypt observes daylight saving again, so from the last Friday of April to the last Thursday of
+ * October Cairo is UTC+03:00 and every programme row was an hour late, which the slot matcher then
+ * accepted as the same slot. One conversion, so the worker and the publisher cannot disagree about what
+ * 06:30 means.
+ */
+export function cairoWallClockToUtc(parts: { year: number; month: number; day: number; hour: number; minute: number }): Date {
   const desiredWallClock = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
   let candidate = desiredWallClock;
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -64,13 +107,39 @@ function cairoDateKey(value: Date): string {
   return [String(parts.year).padStart(4, "0"), String(parts.month).padStart(2, "0"), String(parts.day).padStart(2, "0")].join("-");
 }
 
-function nearestSlotIndex(value: Date): number | null {
+/** One publish time, in Cairo wall-clock hours and minutes, as video_publish_slots stores it. */
+export type VideoPublishSlot = {
+  hour: number;
+  minute: number;
+  /**
+   * The weekdays this slot runs on, 0 = Sunday. Omitted means every day.
+   *
+   * The schedule can hold a slot that belongs to one day: the Friday programme publishes at 11:30, 13:30
+   * and 16:00, and those are not times a Tuesday film may take. Without this field the reservation would
+   * offer them on every day and the control centre would label a Tuesday publish with a Friday slot.
+   */
+  daysOfWeek?: readonly number[];
+};
+
+/** Whether a slot runs on this weekday (0 = Sunday). A slot with no day list runs every day. */
+function slotAppliesOnDay(slot: VideoPublishSlot, weekday: number): boolean {
+  const days = slot.daysOfWeek;
+  if (!days || days.length === 0) return true;
+  return days.includes(weekday);
+}
+
+/** The weekday of a Cairo calendar date, without a date library. */
+function weekdayOfDate(year: number, month: number, day: number): number {
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+function nearestSlotIndex(value: Date, slots: readonly VideoPublishSlot[]): number | null {
   const parts = zonedParts(value);
   let nearestIndex = -1;
   let nearestDistance = Number.POSITIVE_INFINITY;
-  for (let index = 0; index < VIDEO_PUBLISH_SLOTS.length; index += 1) {
-    const slot = VIDEO_PUBLISH_SLOTS[index];
-    const scheduled = cairoLocalTimeToUtc({ ...parts, hour: slot.hour, minute: slot.minute });
+  for (let index = 0; index < slots.length; index += 1) {
+    const slot = slots[index];
+    const scheduled = cairoWallClockToUtc({ ...parts, hour: slot.hour, minute: slot.minute });
     const distance = Math.abs(scheduled.getTime() - value.getTime());
     if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
   }
@@ -96,16 +165,23 @@ export function resolveNextVideoPublishAt(input: {
   now?: Date;
   rows: readonly VideoPublishScheduleRow[];
   targetPlatforms: readonly string[];
+  /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
+  slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
   searchDays?: number;
+  /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
+  dailyPlatformLimit?: number;
 }): string | null {
   const now = input.now ?? new Date();
   if (!Number.isFinite(now.getTime()) || input.targetPlatforms.length === 0) return null;
   const platforms = [...new Set(input.targetPlatforms)];
   if (platforms.some((platform) => !VALID_TARGETS.has(platform))) return null;
 
-  const reservedSlots = new Set<string>();
-  const dailyPlatformCounts = new Map<string, number>();
+  // What a Cairo day has used, per platform: which of its slots are taken, and how many rows will
+  // publish outside the grid at all. Counting distinct slots rather than rows is the difference
+  // between "this day is full" and "this day had three films go out in the 08:00 window".
+  const reservedSlotsByDay = new Map<string, Set<number>>();
+  const offSlotRowsByDay = new Map<string, number>();
   for (const row of input.rows) {
     if (!["queued", "partial", "processing", "published"].includes(row.status)) continue;
     const completedPlatforms = completedPlatformsForRow(row);
@@ -116,13 +192,20 @@ export function resolveNextVideoPublishAt(input: {
       // retry/scheduled slot. This avoids throttling YouTube while Reels waits.
       const at = rowReservationTime(row, completedPlatforms.has(platform));
       if (!at) continue;
-      const dayKey = cairoDateKey(at);
-      const slotIndex = nearestSlotIndex(at);
-      const dailyKey = platform + ":" + dayKey;
-      dailyPlatformCounts.set(dailyKey, (dailyPlatformCounts.get(dailyKey) ?? 0) + 1);
-      if (slotIndex !== null) reservedSlots.add(platform + ":" + dayKey + ":" + slotIndex);
+      const dayPlatformKey = platform + ":" + cairoDateKey(at);
+      const slotIndex = nearestSlotIndex(at, input.slots);
+      if (slotIndex === null) {
+        offSlotRowsByDay.set(dayPlatformKey, (offSlotRowsByDay.get(dayPlatformKey) ?? 0) + 1);
+        continue;
+      }
+      const taken = reservedSlotsByDay.get(dayPlatformKey) ?? new Set<number>();
+      taken.add(slotIndex);
+      reservedSlotsByDay.set(dayPlatformKey, taken);
     }
   }
+  /** Rows a platform has already spent on this Cairo day: distinct slots taken, plus off-grid rows. */
+  const usedByPlatformOnDay = (platform: string, dayKey: string): number =>
+    (reservedSlotsByDay.get(platform + ":" + dayKey)?.size ?? 0) + (offSlotRowsByDay.get(platform + ":" + dayKey) ?? 0);
 
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 31)));
@@ -134,15 +217,28 @@ export function resolveNextVideoPublishAt(input: {
       String(localDate.month).padStart(2, "0"),
       String(localDate.day).padStart(2, "0"),
     ].join("-");
-    for (let slotIndex = 0; slotIndex < VIDEO_PUBLISH_SLOTS.length; slotIndex += 1) {
-      const slot = VIDEO_PUBLISH_SLOTS[slotIndex];
-      const instant = cairoLocalTimeToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
+    // Capacity is the number of the schedule's slots that run on this weekday, so a Thursday is not
+    // credited with the three Friday hours and a Friday is not short of them.
+    const slotsToday = input.slots.filter((slot) => slotAppliesOnDay(slot, weekdayOfDate(localDate.year, localDate.month, localDate.day)));
+    const capacity = resolveDailyPlatformLimit(input.dailyPlatformLimit, slotsToday.length ? slotsToday : input.slots);
+    for (let slotIndex = 0; slotIndex < input.slots.length; slotIndex += 1) {
+      const slot = input.slots[slotIndex];
+      if (!slotAppliesOnDay(slot, weekdayOfDate(localDate.year, localDate.month, localDate.day))) continue;
+      const instant = cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
       if (instant.getTime() < earliest) continue;
-      const slotKey = dayKey + ":" + slotIndex;
-      const underDailyLimit = platforms.every((platform) =>
-        (dailyPlatformCounts.get(platform + ":" + dayKey) ?? 0) < VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT,
-      );
-      if (underDailyLimit && platforms.every((platform) => !reservedSlots.has(platform + ":" + slotKey))) {
+      // A free slot is free. A whole Cairo day used to be vetoed as soon as the per-platform row count
+      // for that day reached the size of the schedule, even when most of its slots were still empty: on
+      // 2026-12-17 four rows all mapped to the 06:30 and 08:00 slots (three of them published at 09:01,
+      // 09:16 and 09:31 after deferral slides, inside the ninety-minute slot tolerance), the count read
+      // four of four, and every film made that morning skipped the still-free 18:00 and 20:00 and was
+      // allocated to 18 December. Those two slots then had no row, and no publisher repair could have
+      // published them.
+      //
+      // Capacity is still the schedule's own size, and a row that publishes off the grid still spends
+      // one of the day's places, so a day of manual off-slot videos is still full. What changed is that
+      // three films in the 08:00 window are one slot, not three.
+      const dayHasRoom = platforms.every((platform) => usedByPlatformOnDay(platform, dayKey) < capacity);
+      if (dayHasRoom && platforms.every((platform) => !reservedSlotsByDay.get(platform + ":" + dayKey)?.has(slotIndex))) {
         return instant.toISOString();
       }
     }
@@ -157,7 +253,11 @@ export function canReserveVideoPublishAt(input: {
   now?: Date;
   rows: readonly VideoPublishScheduleRow[];
   targetPlatforms: readonly string[];
+  /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
+  slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
+  /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
+  dailyPlatformLimit?: number;
 }): boolean {
   const now = input.now ?? new Date();
   const scheduled = input.scheduledAt instanceof Date ? input.scheduledAt : new Date(input.scheduledAt);
@@ -167,8 +267,15 @@ export function canReserveVideoPublishAt(input: {
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   if (scheduled.getTime() < now.getTime() + leadMs) return false;
 
+  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
   const dayKey = cairoDateKey(scheduled);
-  const candidateSlot = nearestSlotIndex(scheduled);
+  const candidateSlot = nearestSlotIndex(scheduled, input.slots);
+  // A time that lands on a slot belonging to another day is not this row's slot, however free it is. The
+  // Friday programme's 16:00 is a real publish time and a wrong one for a Tuesday.
+  if (candidateSlot !== null) {
+    const parts = zonedParts(scheduled);
+    if (!slotAppliesOnDay(input.slots[candidateSlot], weekdayOfDate(parts.year, parts.month, parts.day))) return false;
+  }
   const dailyCounts = new Map<string, number>();
   const occupiedPlatforms = new Set<string>();
   for (const row of input.rows) {
@@ -179,13 +286,13 @@ export function canReserveVideoPublishAt(input: {
       const at = rowReservationTime(row, completedPlatforms.has(platform));
       if (!at || cairoDateKey(at) !== dayKey) continue;
       const sameWindow = Math.abs(at.getTime() - scheduled.getTime()) < SLOT_MATCH_TOLERANCE_MS;
-      const slotIndex = nearestSlotIndex(at);
+      const slotIndex = nearestSlotIndex(at, input.slots);
       dailyCounts.set(platform, (dailyCounts.get(platform) ?? 0) + 1);
       if (sameWindow || (candidateSlot !== null && slotIndex === candidateSlot)) occupiedPlatforms.add(platform);
     }
   }
   return platforms.every((platform) =>
-    (dailyCounts.get(platform) ?? 0) < VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT &&
+    (dailyCounts.get(platform) ?? 0) < dailyLimit &&
     !occupiedPlatforms.has(platform),
   );
 }
@@ -204,4 +311,38 @@ export function shouldRebalanceDueVideoRow(scheduledAt: string | null | undefine
   if (!Number.isFinite(due)) return true;
   if (due > now.getTime()) return false;
   return now.getTime() - due > VIDEO_SLOT_CLAIM_GRACE_MS;
+}
+
+/**
+ * The first publish moment the schedule holds after `now`.
+ *
+ * This exists for rows that decline: a declined row used to be moved six hours forward from the
+ * moment of the decline, which produces times like 09:01 and 22:47 Cairo that no slot contains.
+ * A row moved to the next slot keeps the schedule honest, and the weekday filter travels with the
+ * slot so a Friday programme hour is never offered on a Tuesday.
+ *
+ * Returns null when the schedule is empty or holds nothing inside the search window; the caller
+ * decides what that means rather than receiving a guessed time.
+ */
+export function nextPublishSlotAfter(input: {
+  now: Date;
+  slots: readonly VideoPublishSlot[];
+  searchDays?: number;
+}): string | null {
+  const now = input.now;
+  const slots = input.slots;
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || slots.length === 0) return null;
+  const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 8)));
+  for (let dayOffset = 0; dayOffset < searchDays; dayOffset += 1) {
+    const localDate = localDateParts(now, dayOffset);
+    const weekday = weekdayOfDate(localDate.year, localDate.month, localDate.day);
+    const instants = slots
+      .filter((slot) => slotAppliesOnDay(slot, weekday))
+      .map((slot) => cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute }))
+      .sort((left, right) => left.getTime() - right.getTime());
+    for (const instant of instants) {
+      if (instant.getTime() > now.getTime()) return instant.toISOString();
+    }
+  }
+  return null;
 }

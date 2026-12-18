@@ -198,6 +198,15 @@ try {
   // The English header did: its action cluster ended 18px past a 390px viewport, and because
   // the page has no horizontal scroll the Sign in button was simply cut off. Desktop was
   // clean, Arabic was clean, so only a measurement at phone width on an English page sees it.
+  //
+  // The other direction cost a night's red for nothing: /en/kids carries a decorative sky
+  // blob that ends 96px past a 390px viewport inside an overflow-hidden section. The page
+  // does not scroll, nothing is cut off, and no reader can reach it - but a bounding-box
+  // check called it a defect every night, and a guard that reports a box the page never
+  // shows teaches people to ignore it. So an element past the edge is skipped only when all
+  // of it is true: a clipping ancestor hides the part past the edge, it holds no text, it
+  // holds nothing interactive or media, and it is pointer-events none or aria-hidden. A
+  // button that is cut off fails every one of those and still fails this check.
   for (const path of ["/en", "/en/kids"]) {
     await goto(path);
     const overflowProblem = await pageProblem();
@@ -210,6 +219,18 @@ try {
         }
         return false;
       };
+      const clipped = (el) => {
+        for (let node = el.parentElement; node; node = node.parentElement) {
+          if (/(hidden|clip)/.test(getComputedStyle(node).overflowX)) return true;
+        }
+        return false;
+      };
+      const CONTENT = "a,button,input,select,textarea,img,svg,canvas,video,iframe";
+      const decorative = (el) => {
+        if ((el.innerText || "").trim().length > 0) return false;
+        if (el.matches(CONTENT) || el.querySelector(CONTENT)) return false;
+        return getComputedStyle(el).pointerEvents === "none" || el.getAttribute("aria-hidden") === "true";
+      };
       const offenders = [];
       for (const el of document.querySelectorAll("body *")) {
         const rect = el.getBoundingClientRect();
@@ -217,6 +238,7 @@ try {
         const style = getComputedStyle(el);
         if (style.visibility === "hidden" || style.opacity === "0") continue;
         if (scrollable(el)) continue;
+        if (clipped(el) && decorative(el)) continue;
         offenders.push(el.tagName.toLowerCase() + "." + (el.className || "").toString().split(" ").slice(0, 2).join(".") + " right=" + Math.round(rect.right));
       }
       return { vw, scrollWidth: document.documentElement.scrollWidth, offenders: offenders.slice(0, 5), count: offenders.length };
@@ -224,8 +246,17 @@ try {
     if (!overflow) {
       check(path + " rendered for the overflow check", false, 'the page did not render: "' + overflowProblem + '"');
     } else {
+      // Whether the page actually scrolls sideways is a different fact from whether an
+      // element's box crosses the edge, and the failure message says both so the next
+      // reader does not have to open the page to find out which one it is.
+      check(
+        path + " does not scroll sideways at phone width",
+        overflow.scrollWidth <= overflow.vw + 1,
+        `the document is ${overflow.scrollWidth}px wide in a ${overflow.vw}px viewport`,
+      );
       check(path + " keeps every element inside the phone viewport", overflow.count === 0, overflow.count + " past " + overflow.vw + "px: " + overflow.offenders.join(", "));
-    }  }
+    }
+  }
 
   // 4. A search that cannot match anything must say so instead of rendering a blank page.
   await goto("/search?q=zzzqqqxx");

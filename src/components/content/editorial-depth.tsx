@@ -851,8 +851,9 @@ function getGenericEditorialPage(pathname: string): EditorialPage | null {
   }
   // These pages already contain a full, purpose-built primary experience and
   // receive their own treatment where needed; suppress the generic footer guide.
-  // The homepage already receives its focused guide from ContentExpansion.
-  // Suppress this generic block there to avoid two long guides stacked together.
+  // The homepage carries no editorial guide: ContentExpansion renders only its
+  // sources aside there. Keep this generic block suppressed rather than stacking
+  // a long guide at the foot of a page that has none.
   if (normalized === '/' || normalized === '/about' || normalized === '/contact') return null;
 
   // Utility pages render a dedicated guide through EditorialUtilityDepth.

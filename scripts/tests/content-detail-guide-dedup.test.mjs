@@ -7,7 +7,9 @@ const utility = readFileSync("src/components/content/editorial-utility-depth.tsx
 
 assert.match(editorial, /normalized === '\/about' \|\| normalized === '\/contact'/);
 assert.ok(editorial.includes("if (normalized === '/' || normalized === '/about' || normalized === '/contact') return null;"), "the homepage must not render duplicate editorial guide blocks");
-assert.ok(expansion.includes("  '/': page("), "the homepage retains its focused ContentExpansion guide");
+assert.ok(expansion.includes("  '/': referencesOnly(["), "the homepage keeps the sources aside and no guide");
+assert.ok(!expansion.includes("'دليل البدء'"), "the homepage getting-started guide stays removed");
+assert.ok(!expansion.includes("'Getting started'"), "the English homepage guide stays removed");
 assert.ok(editorial.includes("const dedicatedUtilityGuideRoutes = new Set(["));
 assert.ok(editorial.includes("if (dedicatedUtilityGuideRoutes.has(normalized)) return null;"));
 for (const route of ["/prayer-times", "/qibla", "/tasbeeh", "/wird/memorization", "/wird"]) {

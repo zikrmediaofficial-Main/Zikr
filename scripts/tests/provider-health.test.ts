@@ -20,21 +20,26 @@ assert.ok(!wan.lastError!.includes("hf.space"));
 assert.equal(out.find((p) => p.provider === "template")!.successRate, 100);
 assert.equal(sanitizeProviderError(null), null);
 assert.deepEqual(missingSecretNames({ A: "x", B: " " }, ["A", "B", "C"]), ["B", "C"]);
-// The admin provider list must report the worker's real state. Reading the Vercel
-// environment made every worker provider look stopped while Hugging Face providers
-// were producing videos (owner screenshots 47283972/47283973).
+// The admin provider list must report the worker's real state. It used to read the Vercel
+// environment, which made every worker provider look stopped while Hugging Face providers were
+// producing videos (owner screenshots 47283972/47283973). It then read WORKER_VIDEO_FLAGS, a
+// hard-coded mirror of the workflow, which is how it came to report hf_wan as enabled while the
+// router had no entry for it. It now reads what the worker reported on its last run.
 const section = readFileSync("src/features/videos/components/provider-health-section.tsx", "utf8");
-assert.match(section, /import \{ WORKER_VIDEO_FLAGS \} from "@\/features\/videos\/providers\/worker-flags";/);
-for (const provider of ["hf_wan", "hf_ltx_fast", "comfyui", "free_api"]) {
-  assert.match(
-    section,
-    new RegExp("    " + provider + ": WORKER_VIDEO_FLAGS\\.aiEnabled && WORKER_VIDEO_FLAGS\\."),
-    provider + " must read the worker flag mirror, not the site environment",
-  );
-}
-assert.match(section, /clip_library: WORKER_VIDEO_FLAGS\.clipLibraryEnabled/);
+assert.match(section, /import \{ readWorkerReportedFlags \} from "@\/features\/videos\/providers\/worker-reported-flags";/);
+assert.ok(
+  !section.includes("WORKER_VIDEO_FLAGS"),
+  "the health list must read the worker's own report, not a checked-in mirror that can disagree with the router",
+);
+assert.match(section, /const flags = await readWorkerReportedFlags\(\)/);
+assert.match(section, /hf_wan: flags\.aiEnabled && flags\.hfWanEnabled/);
+assert.match(section, /clip_library: flags\.clipLibraryEnabled/);
 assert.ok(!/clip_library: engine\.clipLibraryEnabled/.test(section), "the site environment must not decide clip-library availability");
-assert.match(section, /الهدف اليومي الحالي للعامل: \{WORKER_VIDEO_FLAGS\.dailyLimit\}/);
+assert.match(section, /الهدف اليومي الحالي للعامل: \{flags\.dailyLimit\}/);
 assert.ok(!/engine\.dailyLimit/.test(section), "the admin dashboard must not show the Vercel daily limit as the worker limit");
 assert.ok(!/hf_wan: engine\.hfWanEnabled/.test(section), "the site environment must not decide provider availability");
+assert.ok(
+  section.includes("flags.ageMinutes") && section.includes("لم يبلّغ العامل بعد"),
+  "a worker that has never reported must be said out loud rather than papered over with the mirror",
+);
 console.log("provider-health tests passed");

@@ -4,8 +4,6 @@ import { execFileSync } from "node:child_process";
 const required = [
   "src/features/videos/providers/types.ts",
   "src/features/videos/providers/template-provider.ts",
-  "src/features/videos/providers/comfyui-provider.ts",
-  "src/features/videos/providers/free-api-provider.ts",
   "src/features/videos/providers/hf-space-provider.ts",
   "src/features/videos/providers/provider-router.ts",
   "src/features/videos/providers/content-hash.ts",
@@ -18,7 +16,7 @@ for (const file of required) {
 }
 
 const types = readFileSync("src/features/videos/providers/types.ts", "utf8");
-for (const token of ["hf_wan", "hf_ltx_fast", "preferredProvider", "hfWanEnabled", "hfLtxFastEnabled"]) {
+for (const token of ["hf_wan", "preferredProvider", "hfWanEnabled"]) {
   if (!types.includes(token)) throw new Error("Video provider configuration missing " + token);
 }
 
@@ -42,17 +40,15 @@ if (!workflow.includes("VIDEO_PROVIDER_ORDER")) {
 // in ten days; that was never a decision to stop publishing, so the check must not read
 // "AI off" as "delivery off".
 const providerOrderPinned =
-  workflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') &&
+  workflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"') &&
   workflow.includes('CLIP_LIBRARY_ENABLED: "true"') &&
   workflow.includes('BACKGROUND_JOB_TARGET: "videos"');
 const aiGenerationMode =
   workflow.includes('VIDEO_AI_ENABLED: "true"') &&
-  workflow.includes('HF_WAN_VIDEO_ENABLED: "true"') &&
-  workflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "true"');
+  workflow.includes('HF_WAN_VIDEO_ENABLED: "true"');
 const clipLibraryGenerationMode =
   workflow.includes('VIDEO_AI_ENABLED: "false"') &&
-  workflow.includes('HF_WAN_VIDEO_ENABLED: "false"') &&
-  workflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"');
+  workflow.includes('HF_WAN_VIDEO_ENABLED: "false"');
 const internalGenerationMode =
   providerOrderPinned && (aiGenerationMode || clipLibraryGenerationMode);
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");

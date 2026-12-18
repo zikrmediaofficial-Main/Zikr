@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 
 import {
-  QURAN_COLLECTIONS,
+  collectionHasNoFilmablePick,
+  filmableQuranCollections,
   QURAN_COLLECTION_GROUPS,
   quranAyahLabel,
   recommendedPick,
@@ -40,12 +41,21 @@ export default function QuranVersePicker({
 }: Props) {
   const [group, setGroup] = useState<QuranCollectionGroupId>("situation");
   const [openId, setOpenId] = useState<string>(() => {
-    const first = QURAN_COLLECTIONS.find((collection) => collection.group === "situation");
+    const first = filmableQuranCollections().find(
+      (collection) => collection.group === "situation" && !collectionHasNoFilmablePick(collection),
+    );
     return first?.id ?? "";
   });
 
   const collections = useMemo(
-    () => QURAN_COLLECTIONS.filter((collection) => collection.group === group),
+    // Only verses whose surah has a bundled recitation can become a film, so the picker offers those and
+    // nothing else. The filter lives in filmableQuranCollections() so this list and the matcher's cannot
+    // drift apart again. A shelf with nothing to offer is dropped here: it used to reach the grid, and
+    // labelling its recommended verse - which is nothing - crashed the module.
+    () =>
+      filmableQuranCollections().filter(
+        (collection) => collection.group === group && !collectionHasNoFilmablePick(collection),
+      ),
     [group]
   );
   const openCollection = collections.find((collection) => collection.id === openId) ?? null;
@@ -71,7 +81,9 @@ export default function QuranVersePicker({
               aria-selected={active}
               onClick={() => {
                 setGroup(item.id);
-                const first = QURAN_COLLECTIONS.find((collection) => collection.group === item.id);
+                const first = filmableQuranCollections().find(
+                  (collection) => collection.group === item.id && !collectionHasNoFilmablePick(collection),
+                );
                 setOpenId(first?.id ?? "");
               }}
               className="rounded-xl border px-3 py-2.5 text-right transition"
@@ -93,6 +105,12 @@ export default function QuranVersePicker({
           );
         })}
       </div>
+
+      {collections.length === 0 && (
+        <p className="rounded-xl border px-3 py-2.5 text-xs leading-6" style={{ borderColor: "var(--s-line)", color: "var(--s-ink-faint)" }}>
+          هذه المجموعة كلها آيات من سور بلا تلاوة محفوظة بعد، فلا يوجد فيها ما يمكن تصويره الآن.
+        </p>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-2">
         {collections.map((collection) => {
@@ -131,7 +149,7 @@ export default function QuranVersePicker({
                   <span className="mt-0.5 block text-[11px] leading-5" style={{ color: "var(--s-ink-faint)" }}>
                     {collection.hint}
                   </span>
-                  {!open && (
+                  {!open && recommended && (
                     <span className="mt-1 block text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
                       المقترح: {quranAyahLabel(recommended)}
                     </span>

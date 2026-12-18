@@ -30,20 +30,22 @@ export function AuthNavActions() {
   // reports is the un-prefixed one.
   const loginHref = loginHrefFor(pathname, isEnglish ? 'en' : 'ar');
 
-  if (view === "skeleton") {
-    // A live wait: hold the slot instead of showing a "sign in" label that would be wrong for
-    // a signed-in visitor. Only a live wait gets this - see nav-auth-view.ts.
-    return (
-      <span
-        aria-hidden="true"
-        className="inline-block h-9 w-20 animate-pulse rounded-md bg-brand-gold/10"
-      />
-    );
-  }
+  // NO SKELETON. The header is part of the prerendered shell, so the server cannot know the
+  // visitor - which is exactly why this control used to be a pulsing box until JavaScript
+  // resolved it. On 2026-12-18 production served two `animate-pulse` spans and NO sign-in link
+  // with script disabled, on both / and /en: a reader without JavaScript had no way in at all.
+  //
+  // The sign-in link is the honest default - the overwhelming majority of header renders are
+  // signed-out readers - and the client replaces it with the account controls the moment it
+  // knows better. A signed-in visitor sees the link for that same moment they used to see a
+  // grey box, and a reader without script keeps the one control they need.
 
+  // The sign-in control is on every page, so a prefetched link costs a Worker invocation for
+  // every signed-out reader who never opens the form. It is reached by a click, so it is not
+  // prefetched.
   if (view === "sign-in" || !user) {
     return (
-      <Button href={loginHref} className="text-sm">
+      <Button href={loginHref} prefetch={false} className="text-sm">
         {isEnglish ? 'Sign in' : 'تسجيل الدخول'}
       </Button>
     );

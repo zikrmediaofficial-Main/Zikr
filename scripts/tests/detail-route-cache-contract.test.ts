@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import {
   CACHEABLE_DETAIL_ROOTS,
   CACHEABLE_HUBS,
+  KIDS_CONTENT_SLUG_PREFIXES,
   cacheablePublicPath,
   carriesReaderIdentity,
 } from "../../src/lib/worker-cache-policy";
@@ -37,17 +38,24 @@ assert.deepEqual(
 );
 
 assert.deepEqual(
-  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth]),
+  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),
   [
-    ["/hadith/", 2], ["/en/hadith/", 2],
-    ["/dua/", 1], ["/en/dua/", 1],
-    ["/videos/", 1], ["/en/videos/", 1],
-    ["/companions/", 1], ["/en/companions/", 1],
-    ["/prophets/", 1], ["/en/prophets/", 1],
-    ["/library/", 2], ["/en/library/", 2],
-    ["/duas/", 1], ["/en/duas/", 1],
+    ["/hadith/", 2, null], ["/en/hadith/", 2, null],
+    ["/dua/", 1, null], ["/en/dua/", 1, null],
+    ["/videos/", 1, null], ["/en/videos/", 1, null],
+    ["/companions/", 1, null], ["/en/companions/", 1, null],
+    ["/prophets/", 1, null], ["/en/prophets/", 1, null],
+    ["/library/", 2, null], ["/en/library/", 2, null],
+    ["/duas/", 1, null], ["/en/duas/", 1, null],
+    ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
   ],
   "the detail roots and their depths must be exactly these",
+);
+
+assert.deepEqual(
+  [...KIDS_CONTENT_SLUG_PREFIXES],
+  ["story-", "game-", "quiz-", "activity-", "zikr-kids-", "memorize-"],
+  "the kids cache admits these six content families and nothing else",
 );
 
 // Every hub is admitted, and the trailing-slash form of it is admitted too.
@@ -57,9 +65,14 @@ for (const hub of CACHEABLE_HUBS) {
 }
 
 // Every root is admitted at every depth it declares, in both trees.
-for (const { root, maxDepth } of CACHEABLE_DETAIL_ROOTS) {
+for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
   for (let depth = 1; depth <= maxDepth; depth += 1) {
-    const path = root + Array.from({ length: depth }, (_, i) => `seg${i + 1}`).join("/");
+    // A root with a slug allowlist only admits paths whose first segment matches one of the
+    // prefixes, so the synthetic slug has to be a prefix match for the depth case to mean
+    // anything.
+    const first = slugPrefixes ? `${slugPrefixes[0]}seg1` : "seg1";
+    const segments = [first, ...Array.from({ length: depth - 1 }, (_, i) => `seg${i + 2}`)];
+    const path = root + segments.join("/");
     assert.equal(cacheablePublicPath(path), true, `${path} is within ${root} at depth ${depth}`);
   }
 }
@@ -73,8 +86,39 @@ for (const path of [
   "/library/fiqh/zakat",
   "/videos/scene-one",
   "/prophets/nuh",
+  // The kids content pages, one case per family, all measured at 100% 5xx in the error-rate
+  // guard on 2026-12-17 before the cache covered them.
+  "/kids/story-sharing-water",
+  "/kids/game-salah-times",
+  "/kids/quiz-prophets",
+  "/kids/activity-kindness-calendar",
+  "/kids/zikr-kids-03",
+  "/kids/zikr-kids-expansion-15",
+  "/kids/memorize-al-falaq",
+  "/en/kids/story-sharing-water",
 ]) {
   assert.equal(cacheablePublicPath(path), true, `${path} must be cacheable`);
+}
+
+// ── The kids siblings that must never be cached ──────────────────────────────
+// /kids/<slug> is one wildcard route, so a depth alone would admit every sibling of the
+// content pages. These render a child's own state; a shared cache holding one of them is a
+// worse bug than the 1102 this cache exists to prevent.
+for (const path of [
+  "/kids/parent-dashboard",
+  "/kids/progress",
+  "/kids/achievements",
+  "/kids/audio",
+  "/kids/puzzle",
+  "/kids/videos",
+  "/kids/games",
+  "/kids/adventures",
+  "/en/kids/parent-dashboard",
+  "/en/kids/progress",
+  // A deeper kids route is not a content page either.
+  "/kids/videos/scene-one",
+]) {
+  assert.equal(cacheablePublicPath(path), false, `${path} renders per reader or is not a content page and must never be cached`);
 }
 
 // ── The refused set, one case per class ──────────────────────────────────────

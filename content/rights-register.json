@@ -1,0 +1,583 @@
+{
+  "note": "The rights register behind /licences. This file is the only source of the page: every row here is rendered, and no row is written by hand in the page component. A row carries a state and the record's own sentence; it never turns a state into a licence name. Adding a source means adding a row, and scripts/build-rights-register.mjs fails the build when a row has no state, a state has no sentence, or a licence file in public/fonts has no row.",
+  "updated": "2026-12-17",
+  "notLegalAdvice": {
+    "ar": "هذه الصفحة تسجّل قرارات المنصة ومصادرها، وليست استشارة قانونية.",
+    "en": "This page records the platform's decisions and its sources. It is not legal advice."
+  },
+  "states": {
+    "cleared": {
+      "ar": "مُصرَّح",
+      "en": "Cleared"
+    },
+    "blocked": {
+      "ar": "محجوب",
+      "en": "Blocked"
+    },
+    "held": {
+      "ar": "موقوف",
+      "en": "Held"
+    },
+    "under-review": {
+      "ar": "تحت المراجعة",
+      "en": "Under review"
+    },
+    "provenance-only": {
+      "ar": "المصدر معروف والترخيص غير مسجَّل",
+      "en": "Provenance recorded, terms not recorded"
+    },
+    "unrecorded": {
+      "ar": "غير مسجَّل",
+      "en": "Unrecorded"
+    }
+  },
+  "rows": [
+    {
+      "id": "font-amiri",
+      "kind": "font",
+      "state": "cleared",
+      "name": {
+        "ar": "خط أميري",
+        "en": "Amiri typeface"
+      },
+      "what": {
+        "ar": "الخط العربي المستخدم في النصوص القرآنية والآيات.",
+        "en": "The Arabic typeface used for Quranic text and verses."
+      },
+      "source": {
+        "ar": "ملف الخط داخل المستودع: public/fonts/Amiri-Regular.ttf",
+        "en": "Font file inside the repository: public/fonts/Amiri-Regular.ttf"
+      },
+      "licence": {
+        "id": "OFL-1.1",
+        "label": {
+          "ar": "رخصة الخطوط الحرة المفتوحة 1.1",
+          "en": "SIL Open Font License 1.1"
+        },
+        "url": "https://openfontlicense.org/open-font-license-official-text/"
+      },
+      "stateSentence": {
+        "ar": "نص الرخصة محفوظ مع الملف نفسه في المستودع.",
+        "en": "The licence text is kept beside the file in the repository."
+      },
+      "covers": {
+        "ar": "الاستخدام والتضمين وإعادة التوزيع، بما في ذلك داخل منتج تجاري.",
+        "en": "Use, embedding and redistribution, including inside a commercial product."
+      },
+      "limits": {
+        "ar": "لا يجوز بيع الخط منفردًا، ولا استخدام اسمه المحجوز في اسم منتج مشتق.",
+        "en": "The font may not be sold on its own, and its reserved name may not be used for a derived product."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/mushaf",
+          "label": {
+            "ar": "المصحف",
+            "en": "The mushaf"
+          }
+        }
+      ],
+      "record": {
+        "path": "public/fonts/Amiri-OFL.txt",
+        "date": null
+      }
+    },
+    {
+      "id": "font-noto-kufi",
+      "kind": "font",
+      "state": "cleared",
+      "name": {
+        "ar": "خط نوتو كوفي العربي",
+        "en": "Noto Kufi Arabic"
+      },
+      "what": {
+        "ar": "خط العناوين والواجهة.",
+        "en": "The typeface used for headings and interface text."
+      },
+      "source": {
+        "ar": "ملف الخط داخل المستودع: public/fonts/NotoKufiArabic-Medium.ttf",
+        "en": "Font file inside the repository: public/fonts/NotoKufiArabic-Medium.ttf"
+      },
+      "licence": {
+        "id": "OFL-1.1",
+        "label": {
+          "ar": "رخصة الخطوط الحرة المفتوحة 1.1",
+          "en": "SIL Open Font License 1.1"
+        },
+        "url": "https://openfontlicense.org/open-font-license-official-text/"
+      },
+      "stateSentence": {
+        "ar": "نص الرخصة محفوظ مع الملف نفسه في المستودع.",
+        "en": "The licence text is kept beside the file in the repository."
+      },
+      "covers": {
+        "ar": "الاستخدام والتضمين وإعادة التوزيع.",
+        "en": "Use, embedding and redistribution."
+      },
+      "limits": {
+        "ar": "لا يجوز بيع الخط منفردًا.",
+        "en": "The font may not be sold on its own."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/",
+          "label": {
+            "ar": "واجهة الموقع",
+            "en": "The site interface"
+          }
+        }
+      ],
+      "record": {
+        "path": "public/fonts/NotoKufiArabic-OFL.txt",
+        "date": null
+      }
+    },
+    {
+      "id": "font-noto-naskh",
+      "kind": "font",
+      "state": "cleared",
+      "name": {
+        "ar": "خط نوتو نسخ العربي",
+        "en": "Noto Naskh Arabic"
+      },
+      "what": {
+        "ar": "خط النصوص الطويلة والمقالات.",
+        "en": "The typeface used for long-form text and articles."
+      },
+      "source": {
+        "ar": "ملف الخط داخل المستودع: public/fonts/NotoNaskhArabic-*.ttf",
+        "en": "Font file inside the repository: public/fonts/NotoNaskhArabic-*.ttf"
+      },
+      "licence": {
+        "id": "OFL-1.1",
+        "label": {
+          "ar": "رخصة الخطوط الحرة المفتوحة 1.1",
+          "en": "SIL Open Font License 1.1"
+        },
+        "url": "https://openfontlicense.org/open-font-license-official-text/"
+      },
+      "stateSentence": {
+        "ar": "نص الرخصة محفوظ مع الملف نفسه في المستودع.",
+        "en": "The licence text is kept beside the file in the repository."
+      },
+      "covers": {
+        "ar": "الاستخدام والتضمين وإعادة التوزيع.",
+        "en": "Use, embedding and redistribution."
+      },
+      "limits": {
+        "ar": "لا يجوز بيع الخط منفردًا.",
+        "en": "The font may not be sold on its own."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/library",
+          "label": {
+            "ar": "المكتبة",
+            "en": "The library"
+          }
+        }
+      ],
+      "record": {
+        "path": "public/fonts/NotoNaskhArabic-OFL.txt",
+        "date": null
+      }
+    },
+    {
+      "id": "font-noto-sans",
+      "kind": "font",
+      "state": "cleared",
+      "name": {
+        "ar": "خط نوتو سانس العربي",
+        "en": "Noto Sans Arabic"
+      },
+      "what": {
+        "ar": "الخط المستخدم في ترجمة وكابشن الفيديوهات.",
+        "en": "The typeface used for captions burned into the films."
+      },
+      "source": {
+        "ar": "ملف الخط داخل المستودع: public/fonts/NotoSansArabic-Regular.ttf",
+        "en": "Font file inside the repository: public/fonts/NotoSansArabic-Regular.ttf"
+      },
+      "licence": {
+        "id": "OFL-1.1",
+        "label": {
+          "ar": "رخصة الخطوط الحرة المفتوحة 1.1",
+          "en": "SIL Open Font License 1.1"
+        },
+        "url": "https://openfontlicense.org/open-font-license-official-text/"
+      },
+      "stateSentence": {
+        "ar": "نص الرخصة محفوظ مع الملف نفسه في المستودع.",
+        "en": "The licence text is kept beside the file in the repository."
+      },
+      "covers": {
+        "ar": "الاستخدام والتضمين وإعادة التوزيع، بما في ذلك داخل الفيديو.",
+        "en": "Use, embedding and redistribution, including inside the films."
+      },
+      "limits": {
+        "ar": "لا يجوز بيع الخط منفردًا.",
+        "en": "The font may not be sold on its own."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/videos",
+          "label": {
+            "ar": "الفيديوهات",
+            "en": "The films"
+          }
+        }
+      ],
+      "record": {
+        "path": "public/fonts/NotoSansArabic-OFL.txt",
+        "date": null
+      }
+    },
+    {
+      "id": "osm-data",
+      "kind": "map",
+      "state": "cleared",
+      "name": {
+        "ar": "بيانات خرائط OpenStreetMap",
+        "en": "OpenStreetMap map data"
+      },
+      "what": {
+        "ar": "بيانات الشوارع والمباني المستخدمة في مواقيت الصلاة وفي لعبة تاكسي الإسكندرية.",
+        "en": "Street and building data used on the prayer-times page and in the Alexandria taxi game."
+      },
+      "source": {
+        "ar": "openstreetmap.org ومقتطف محلي داخل المستودع.",
+        "en": "openstreetmap.org, and a local extract inside the repository."
+      },
+      "licence": {
+        "id": "ODbL-1.0",
+        "label": {
+          "ar": "رخصة قاعدة البيانات المفتوحة 1.0",
+          "en": "Open Database License 1.0"
+        },
+        "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+      },
+      "stateSentence": {
+        "ar": "الإسناد مطلوب ويظهر على الصفحات التي تستخدم البيانات.",
+        "en": "Attribution is required and is rendered on the pages that use the data."
+      },
+      "covers": {
+        "ar": "الاستخدام والنسخ والتوزيع مع الإسناد وبقاء قاعدة البيانات المشتقة تحت الرخصة نفسها.",
+        "en": "Use, copying and distribution, with attribution, and a derived database kept under the same licence."
+      },
+      "limits": {
+        "ar": "لا يجوز استخدام البيانات دون ذكر المصدر، ولا إخفاء الرخصة عن المشتقات.",
+        "en": "The data may not be used without the credit, and the licence may not be hidden from derived data."
+      },
+      "credit": {
+        "required": true,
+        "line": {
+          "ar": "© مساهمو OpenStreetMap",
+          "en": "© OpenStreetMap contributors"
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/prayer-times",
+          "label": {
+            "ar": "مواقيت الصلاة",
+            "en": "Prayer times"
+          }
+        },
+        {
+          "href": "/kids/alexandria-taxi",
+          "label": {
+            "ar": "لعبة تاكسي الإسكندرية",
+            "en": "The Alexandria taxi game"
+          }
+        }
+      ],
+      "record": {
+        "path": "src/components/location/openstreetmap-attribution.tsx",
+        "date": null
+      }
+    },
+    {
+      "id": "hadith-text",
+      "kind": "text",
+      "state": "provenance-only",
+      "name": {
+        "ar": "نصوص الحديث",
+        "en": "The hadith text"
+      },
+      "what": {
+        "ar": "كتب الحديث التسعة المعروضة على الموقع.",
+        "en": "The nine hadith books served on the site."
+      },
+      "source": {
+        "ar": "مصدر كل صف مذكور في حقل المرجع الخاص به: أغلبها من hadith-api بإحالة إلى sunnah.com، وبعضها من Open-Hadith-Data، وثلاثة من dorar.net.",
+        "en": "Each row's own reference field names its source: most from hadith-api citing sunnah.com, some from Open-Hadith-Data, three from dorar.net."
+      },
+      "licence": null,
+      "stateSentence": {
+        "ar": "نحن نسجّل من أين جاء كل صف، ولا نسجّل بعد شروط استخدام النص في كل مصدر. الصفحة تقول ذلك بدل أن تخمّن رخصة.",
+        "en": "We record where every row came from. We do not yet record the terms each source sets for its text, and this page says so instead of guessing a licence."
+      },
+      "covers": {
+        "ar": "المصدر والإسناد كما هو مذكور في السجل.",
+        "en": "The provenance and the citation, as the record states them."
+      },
+      "limits": {
+        "ar": "لا يُنشر النص بغير مرجعه، ولا تُنسب إليه إضافة من عندنا.",
+        "en": "The text is not published without its reference, and nothing of ours is attributed to it."
+      },
+      "credit": {
+        "required": true,
+        "line": {
+          "ar": "كل صفحة حديث تعرض مرجعها وكتابها.",
+          "en": "Every hadith page shows its reference and its book."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/hadith",
+          "label": {
+            "ar": "الحديث الشريف",
+            "en": "Hadith"
+          }
+        }
+      ],
+      "record": {
+        "path": "docs/HADITH_SOURCE_AND_RIGHTS_RECORD_2026-12-12.md",
+        "date": "2026-12-16"
+      }
+    },
+    {
+      "id": "recitation-audio",
+      "kind": "audio",
+      "state": "under-review",
+      "name": {
+        "ar": "تلاوات القرآن في الفيديوهات",
+        "en": "Quran recitation in the films"
+      },
+      "what": {
+        "ar": "الصوت القرآني الذي تُبنى عليه الأفلام.",
+        "en": "The recitation the films are built on."
+      },
+      "source": {
+        "ar": "سجل الحقوق الصوتي بتاريخ 12 ديسمبر 2026.",
+        "en": "The audio rights record of 12 December 2026."
+      },
+      "licence": {
+        "id": "CC0-1.0",
+        "label": {
+          "ar": "CC0 1.0 (حسب السجل)",
+          "en": "CC0 1.0, as the record states"
+        },
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "stateSentence": {
+        "ar": "السجل المكتوب في 12 ديسمبر 2026 يقول إن كل فيلم يستخدم تسجيل عاقب عزيز بترخيص CC0. القياس على فيلمين منشورين لا يطابق ذلك: الفيلمان يستخدمان تلاوة مختلفة، ولا يطابق مقطع من سورة الصافات تسجيل عاقب عزيز. لذلك هذه الحالة تحت المراجعة، ولا نعرضها كترخيص مؤكد.",
+        "en": "The record written on 12 December 2026 says every film uses Aaqib Azeez's recording under CC0. Measurement on two published films does not match it: those two films play a different recitation, and a chapter 37 passage does not match Aaqib Azeez's recording. The position is therefore under review, and this page does not present it as a settled licence."
+      },
+      "covers": {
+        "ar": "ما يقوله السجل عن الترخيص والمدى، مع التحفظ أعلاه.",
+        "en": "What the record states about the licence and its coverage, with the reservation above."
+      },
+      "limits": {
+        "ar": "لا يُستخدم أي تسجيل لا يمكن إثبات ترخيصه. وفيلمان منشوران لا يطابقان هذه القاعدة وهما ما زالا متاحين: «الغزوات — الحلقة ١: بدر الكبرى» و«أنبياء الله — الحلقة ١: يونس عليه السلام». كلاهما يستخدم تلاوة لعبد الباسط عبد الصمد عليها مطالبة حقوقية من طرف ثالث، ولا يسمّي أي سجل في سجل الحقوق هذا التسجيل، ولا نستطيع إثبات المصدر الذي جاء منه. لم نُنزلهما، وهذه الصفحة تعدهما استثناءً لا حالة مطابقة.",
+        "en": "No recording is used whose licence cannot be shown. Two published films do not meet that rule and are still public: «الغزوات — الحلقة ١: بدر الكبرى» and «أنبياء الله — الحلقة ١: يونس عليه السلام». Both play a recitation by Abdul Basit Abdus Samad that carries a third-party rights claim, no entry in the register names that recording, and we cannot show which source it came from. We have not taken them down; this page counts them as an exception, not as compliant."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "السجل يقول إن الرخصة لا تفرض إسنادًا، والمنصة تذكر القارئ في كل فيلم.",
+          "en": "The record says the licence requires no credit; the platform names the reciter on every film anyway."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/videos",
+          "label": {
+            "ar": "الفيديوهات",
+            "en": "The films"
+          }
+        }
+      ],
+      "record": {
+        "path": "docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md",
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "own-visuals",
+      "kind": "video",
+      "state": "cleared",
+      "name": {
+        "ar": "المشاهد المرئية والتعليق الصوتي",
+        "en": "Our own visuals and narration"
+      },
+      "what": {
+        "ar": "المشاهد المرئية في الفيديوهات والتعليق الصوتي الذي ليس تلاوة.",
+        "en": "The visuals in the films, and the narration that is not recitation."
+      },
+      "source": {
+        "ar": "إنتاج المنصة.",
+        "en": "Produced by the platform."
+      },
+      "licence": null,
+      "stateSentence": {
+        "ar": "من إنتاجنا، ولا نستخدم مقاطع أو موسيقى من مصادر غير مرخّصة.",
+        "en": "Our own production. We use no clips or music from unlicensed sources."
+      },
+      "covers": {
+        "ar": "كل ما تنتجه المنصة بنفسها.",
+        "en": "Everything the platform produces itself."
+      },
+      "limits": {
+        "ar": "لا يظهر الأنبياء ولا الصحابة ولا الملائكة بأي صورة بشرية.",
+        "en": "No prophet, companion or angel is shown in human form."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/videos",
+          "label": {
+            "ar": "الفيديوهات",
+            "en": "The films"
+          }
+        }
+      ],
+      "record": {
+        "path": "src/components/video/video-rights-copy.ts",
+        "date": null
+      }
+    },
+    {
+      "id": "generated-media",
+      "kind": "video",
+      "state": "cleared",
+      "name": {
+        "ar": "مشاهد وتعليق مولَّد بأدوات",
+        "en": "Generated scenes and narration"
+      },
+      "what": {
+        "ar": "قد تُستخدم أدوات توليد في المشاهد المرئية وفي التعليق الصوتي.",
+        "en": "Generation tools may be used for scenes and for narration."
+      },
+      "source": {
+        "ar": "أدوات توليد تعمل لحساب المنصة.",
+        "en": "Generation tools operated for the platform."
+      },
+      "licence": null,
+      "stateSentence": {
+        "ar": "مولَّد لحساب المنصة، ويُعلن في وصف الفيديو. النص الديني مقفل من مصدر منشور، ولا يُنشئ الذكاء الاصطناعي آية ولا حديثًا ولا ينسب قولًا إلى عالم أو كتاب بغير أصله.",
+        "en": "Generated for the platform and disclosed in the film's description. Religious text is locked to a published source: no verse or hadith is invented, and no statement is attributed to a scholar or a book without its origin."
+      },
+      "covers": {
+        "ar": "المشاهد والتعليق غير الديني.",
+        "en": "Scenes, and narration that is not religious text."
+      },
+      "limits": {
+        "ar": "لا يُولَّد نص قرآني أو حديثي، ولا يُنسب قول.",
+        "en": "No Quranic or hadith text is generated, and no saying is attributed."
+      },
+      "credit": {
+        "required": false,
+        "line": {
+          "ar": "لا يلزم إسناد.",
+          "en": "No attribution required."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/videos",
+          "label": {
+            "ar": "الفيديوهات",
+            "en": "The films"
+          }
+        }
+      ],
+      "record": {
+        "path": "src/components/video/video-rights-copy.ts",
+        "date": null
+      }
+    }
+  ],
+  "qualityRules": [
+    {
+      "id": "tajweed-band",
+      "title": {
+        "ar": "قاعدة جودة، وليست شرطًا في الترخيص",
+        "en": "A quality rule, not a licence condition"
+      },
+      "body": {
+        "ar": "السجل يستبعد الفصول 3 و8-32 و67 من تسجيلات عاقب عزيز لأن القارئ ذكر أنه يعيد تسجيلها لتصحيح أخطاء تجويد. هذا اختيار في الجودة، ولا يمنعه الترخيص.",
+        "en": "The record excludes chapters 3, 8-32 and 67 of Aaqib Azeez's recordings because the reciter states he is re-recording them to correct tajweed mistakes. That is a quality choice; the licence does not forbid them."
+      }
+    },
+    {
+      "id": "figures",
+      "title": {
+        "ar": "قاعدة تحرير في الصورة",
+        "en": "An editorial rule about images"
+      },
+      "body": {
+        "ar": "لا يظهر الأنبياء ولا الصحابة ولا الملائكة بأي صورة بشرية؛ يظهرون كأضواء أو رموز فقط.",
+        "en": "No prophet, companion or angel appears in human form; they appear as light or symbols only."
+      }
+    }
+  ],
+  "notYetCovered": {
+    "heading": {
+      "ar": "ما لا تغطيه هذه الصفحة بعد",
+      "en": "What this page does not cover yet"
+    },
+    "body": {
+      "ar": "نحن نعرف من أين جاءت الخطوط والخرائط والحديث، ولا نعرف بعد كل ما يخصّ الصوت. هذه الصفحة تقول ذلك صريحًا بدل أن تدّعي أنها تغطي كل شيء.",
+      "en": "We know where the typefaces, the map data and the hadith text come from. We do not yet know everything about the sound. This page says so plainly rather than implying it covers everything."
+    },
+    "items": [
+      {
+        "ar": "التلاوة في كل فيلم منشور: لا تستطيع هذه الصفحة أن تقول لك بعد أي تسجيل تسمعه في فيلم بعينه.",
+        "en": "The recitation in each published film: this page cannot yet tell you which recording you are hearing in a given film."
+      },
+      {
+        "ar": "الملفات الصوتية المفردة: لكل ملف صوتي نستخدمه سجل مستقل لم يُضَف بعد.",
+        "en": "The individual sound files: each file we use needs its own record, and that record is not added yet."
+      },
+      {
+        "ar": "الصور الفوتوغرافية والأصول المرئية المستوردة من خارج المنصة.",
+        "en": "Photographs and visual assets imported from outside the platform."
+      }
+    ]
+  }
+}

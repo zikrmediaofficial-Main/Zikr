@@ -46,6 +46,8 @@ export class FacebookReelsInsightsApiError extends Error {
   }
 }
 
+export type FacebookReelsInsightFailureReason = { code: string; message: string; count: number };
+
 export type FacebookReelsInsightsSyncResult = {
   configured: boolean;
   reason?: "not_connected" | "permission_missing" | "connection_unavailable";
@@ -53,6 +55,8 @@ export type FacebookReelsInsightsSyncResult = {
   fetched: number;
   updated: number;
   failed: number;
+  /** The most common causes behind `failed`, biggest first, at most three. */
+  failureReasons?: FacebookReelsInsightFailureReason[];
 };
 
 export const FACEBOOK_REELS_INSIGHT_METRICS = [
@@ -134,15 +138,19 @@ export function resolveFacebookReelVideoIdFromPagePostsPayload(
 
 let pagePostVideoIndexCache: {
   pageId: string;
-  promise: Promise<Map<string, string>>;
+  promise: Promise<Map<string, string | null>>;
 } | null = null;
 
 async function loadFacebookPagePostVideoIndex(
   pageId: string,
   pageAccessToken: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, string | null>> {
   const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION?.trim() || "v26.0";
-  const index = new Map<string, string>();
+  // A post that is in the window but carries no numeric media or target id is recorded as a
+  // null value rather than skipped. "Not in the window" and "in the window with nothing to
+  // resolve" are different answers, and a resolver that cannot tell them apart sends whoever
+  // reads the log to the wrong end of the problem.
+  const index = new Map<string, string | null>();
   let after: string | null = null;
 
   for (let page = 0; page < 5; page += 1) {
@@ -179,7 +187,6 @@ async function loadFacebookPagePostVideoIndex(
       for (const row of payload.data) {
         if (!isRecord(row) || typeof row.id !== "string") continue;
         const videoId = resolveFacebookReelVideoIdFromPagePostsPayload({ data: [row] }, row.id);
-        if (!videoId) continue;
         const normalizedId = row.id.trim().split("_").pop() ?? row.id.trim();
         index.set(normalizedId, videoId);
         index.set(row.id.trim(), videoId);
@@ -197,17 +204,22 @@ async function resolveFacebookReelVideoIdFromPost(
   postId: string,
   pageId: string,
   pageAccessToken: string,
-): Promise<string | null> {
+): Promise<{ videoId: string | null; reason: "not-in-page-post-window" | "in-window-without-a-video-id" | null }> {
   if (!pagePostVideoIndexCache || pagePostVideoIndexCache.pageId !== pageId) {
     pagePostVideoIndexCache = {
       pageId,
       promise: loadFacebookPagePostVideoIndex(pageId, pageAccessToken),
     };
   }
+  const cache = pagePostVideoIndexCache;
   try {
-    const index = await pagePostVideoIndexCache.promise;
+    const index = await cache.promise;
     const normalizedId = postId.trim().split("_").pop() ?? postId.trim();
-    return index.get(postId.trim()) ?? index.get(normalizedId) ?? null;
+    const key = index.has(postId.trim()) ? postId.trim() : index.has(normalizedId) ? normalizedId : null;
+    if (key === null) return { videoId: null, reason: "not-in-page-post-window" as const };
+    const videoId = index.get(key) ?? null;
+    if (!videoId) return { videoId: null, reason: "in-window-without-a-video-id" as const };
+    return { videoId, reason: null };
   } catch (error) {
     pagePostVideoIndexCache = null;
     throw error;
@@ -415,6 +427,10 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
   let fetched = 0;
   let updated = 0;
   let failed = 0;
+  // Why each item failed, counted by cause. The run fails on any provider failure, and a
+  // failure that says only "details are in the log" makes every reader open a log to learn
+  // the same one thing seventeen times. The cause is the part that gets fixed.
+  const failureReasons = new Map<string, { code: string; message: string; count: number }>();
 
   for (let index = 0; index < candidates.length; index += 4) {
     const group = candidates.slice(index, index + 4);
@@ -429,13 +445,22 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
           const isPostIdMismatch = providerError?.code === 12 ||
             /singular statuses API is deprecated/i.test(providerError?.message ?? "");
           if (!isPostIdMismatch) throw error;
-          const resolvedVideoId = await resolveFacebookReelVideoIdFromPost(
+          const resolution = await resolveFacebookReelVideoIdFromPost(
             candidate.videoId,
             credential.page_id,
             credential.page_access_token,
           );
-          if (!resolvedVideoId || resolvedVideoId === candidate.videoId) throw error;
-          videoId = resolvedVideoId;
+          if (!resolution.videoId || resolution.videoId === candidate.videoId) {
+            // Which of the two it is decides where the fix belongs: the listing window, or the
+            // payload the listing returns.
+            console.error(
+              "[social-worker] Facebook Reel post could not be resolved to a video id:",
+              resolution.reason ?? "resolver-returned-the-same-id",
+              "post=" + candidate.videoId,
+            );
+            throw error;
+          }
+          videoId = resolution.videoId;
           metrics = await fetchReelInsights(videoId, credential.page_access_token);
         }
         return { candidate: { ...candidate, videoId }, metrics, error: false };
@@ -448,6 +473,12 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
           providerError?.subcode ? "subcode=" + providerError.subcode : "",
           providerError?.type ? "type=" + providerError.type : "",
         );
+        const code = providerError?.code !== undefined ? String(providerError.code) : "unknown";
+        const message = (error instanceof Error ? error.message : "Unknown Meta insights error").slice(0, 160);
+        const key = code + "|" + message;
+        const tally = failureReasons.get(key) ?? { code, message, count: 0 };
+        tally.count += 1;
+        failureReasons.set(key, tally);
         return { candidate, metrics: {}, error: true };
       }
     }));
@@ -490,7 +521,16 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
   }
 
   await writeSocialInsightsScanCursor("facebook_reels", nextCursor);
-  return { configured: true, candidates: candidates.length, fetched, updated, failed };
+  return {
+    configured: true,
+    candidates: candidates.length,
+    fetched,
+    updated,
+    failed,
+    // The three most common causes, biggest first: enough to say what broke without
+    // turning the summary into a log.
+    failureReasons: [...failureReasons.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+  };
 }
 
 export type FacebookPageAudienceSnapshot = {

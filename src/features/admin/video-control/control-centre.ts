@@ -6,6 +6,7 @@ import {
   type PublishLead,
 } from "@/features/videos/services/publish-lead";
 import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
+import { readPurgeLease, type PurgeLease } from "@/features/videos/services/video-purge-lease";
 
 /**
  * The control centre's numbers, gathered in one place so the screen holds no rules.
@@ -48,8 +49,10 @@ export type SwitchView = {
   value: boolean | number | null;
   /** When the switch last moved, on the Cairo clock, in words. Empty when no version row exists. */
   lastChangeAtAr: string;
-  /** Why it moved, as recorded on the version row. Empty when there is no row or no reason. */
-  lastChangeReasonAr: string;
+  /** What kind of change it was, from the version row's own `operation`. */
+  lastChangeOperationAr: string;
+  /** Who made it, resolved to a name when the row carries an actor. */
+  lastChangeActorAr: string;
   sourceAr: string;
 };
 
@@ -68,8 +71,10 @@ function termEquationAr(term: { key: "renders" | "repair" | "margin"; minutes: n
 export type ControlCentre = {
   switches: Section<SwitchView[]>;
   slots: Section<SlotView[]>;
-  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }>;
+  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string>; skipReasonAr: string }>;
   counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
+  /** The purge lock, read as a lease with an age. Derived from the settings read below, so it costs no extra view. */
+  purgeLease: Section<PurgeLease>;
   schedulerNoteAr: string;
 };
 
@@ -185,12 +190,47 @@ export function cairoStampAr(iso: string | null | undefined): string {
   return `${date}، ${time} بتوقيت القاهرة`;
 }
 
+/**
+ * What kind of change a version row records.
+ *
+ * The table's own word is `operation`, and the rows that exist today are almost all `baseline`: the value was
+ * seeded, nobody changed it. Rendering that as nothing at all is how a screen ends up saying "no recorded
+ * change" over eleven recorded rows, so each kind is named, and an unknown one is printed as itself rather
+ * than swallowed.
+ */
+export function versionOperationAr(operation: string | null | undefined): string {
+  const value = (operation ?? "").trim().toLowerCase();
+  if (!value) return "تغيير بلا نوع مسجّل";
+  if (value === "baseline") return "تغيير أساسي";
+  if (value === "update" || value === "updated" || value === "set") return "تحديث";
+  if (value === "revert" || value === "reverted" || value === "rollback") return "رجوع";
+  if (value === "delete" || value === "deleted") return "حذف";
+  if (value === "create" || value === "created" || value === "insert") return "إنشاء";
+  return (operation ?? "").trim();
+}
+
+/**
+ * Who made a change, as far as the row knows.
+ *
+ * The column is `actor_user_id` and it is null on every baseline row, because a seed has no author. A screen
+ * that invented a name there would be worse than one that says so; a screen that showed nothing would be
+ * claiming nothing happened. So: the name when one resolves, the id when only the id exists, and otherwise
+ * the plain sentence.
+ */
+export function versionActorAr(name: string | null | undefined, id: string | null | undefined): string {
+  const clean = (name ?? "").trim();
+  if (clean) return clean;
+  if (id) return `مستخدم ${id.slice(0, 8)}`;
+  return "بلا فاعل مسجّل";
+}
+
 /** How a switch reads: the value, when it last changed, and where the number comes from. */
 function switchFromSetting(
   key: string,
   labelAr: string,
   row: { value: unknown } | undefined,
-  version: { created_at: string | null; reason: string | null } | undefined,
+  version: { created_at: string | null; operation: string | null; actor_user_id: string | null } | undefined,
+  actorNames: Map<string, string>,
 ): SwitchView {
   const raw = row?.value;
   const value = typeof raw === "boolean" || typeof raw === "number" ? raw : raw == null ? null : String(raw);
@@ -199,7 +239,10 @@ function switchFromSetting(
     labelAr,
     value: value as boolean | number | null,
     lastChangeAtAr: cairoStampAr(version?.created_at),
-    lastChangeReasonAr: version?.reason ?? "",
+    lastChangeOperationAr: version ? versionOperationAr(version.operation) : "",
+    lastChangeActorAr: version
+      ? versionActorAr(version.actor_user_id ? actorNames.get(version.actor_user_id) : null, version.actor_user_id)
+      : "",
     sourceAr: `admin_settings.${key}`,
   };
 }
@@ -211,7 +254,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   // own skips through the foreign keys, so the per-slot detail costs nothing extra; the queue is read once
   // for the counts and the p90.
   const [settingsRead, versionsRead, slotsRead, queueRead] = await Promise.all([
-    supabase.from("admin_settings").select("key,value").in("key", [
+    supabase.from("admin_settings").select("key,value,updated_at,description").in("key", [
       "video_automation_enabled",
       "video_automation_auto_publish",
       "video_automation_daily_target",
@@ -221,13 +264,19 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       "video_automation_batch_size",
       "video_automation_repair_delay_minutes",
       "video_automation_render_p90_seconds",
+      // The purge lock. It is read here rather than in a fifth request because the whole point of showing it
+      // is that a stuck lock is the reason a pipeline has produced nothing, and a reason the page cannot read
+      // is a reason the page cannot give.
+      "video_purge_in_progress",
     ])
-      // Seven keys, and the bound says so: a settings read that could return the table is how a page view
+      // Eight keys, and the bound says so: a settings read that could return the table is how a page view
       // starts costing more every time someone adds a setting.
       .limit(12),
     supabase
       .from("admin_setting_versions")
-      .select("setting_key,created_at,reason")
+      // The real columns. It read `reason`, which this table has never had: PostgREST answered 42703, the
+      // failed read became an empty list, and every switch rendered «لا يوجد تغيير مسجّل» over eleven rows.
+      .select("setting_key,created_at,operation,actor_user_id")
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
@@ -253,23 +302,57 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     const rows = (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>;
     const versions = versionsRead.error
       ? []
-      : ((versionsRead.data ?? []) as Array<{ setting_key: string; created_at: string | null; reason: string | null }>);
+      : ((versionsRead.data ?? []) as Array<{
+          setting_key: string;
+          created_at: string | null;
+          operation: string | null;
+          actor_user_id: string | null;
+        }>);
     const latest = (key: string) => versions.find((version) => version.setting_key === key);
     const pick = (key: string) => rows.find((row) => row.key === key);
+    // One extra read, and only when a row actually names an actor to resolve. There is no foreign key from
+    // actor_user_id to profiles, so PostgREST cannot embed the name; the alternative was showing an id where
+    // the owner asked for a person. This page is behind admin auth, so no crawler turns it into invocations,
+    // and on today's rows every actor is null, so the read never happens.
+    const actorIds = [...new Set(versions.map((version) => version.actor_user_id).filter((id): id is string => Boolean(id)))];
+    const actorNames = new Map<string, string>();
+    if (actorIds.length) {
+      const people = await supabase.from("profiles").select("id,display_name,email").in("id", actorIds.slice(0, 12));
+      for (const person of (people.data ?? []) as Array<{ id: string; display_name: string | null; email: string | null }>) {
+        const name = (person.display_name ?? "").trim() || (person.email ?? "").trim();
+        if (name) actorNames.set(person.id, name);
+      }
+    }
     switches = {
       state: "ok",
       value: [
-        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled")),
-        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish")),
-        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target")),
+        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled"), actorNames),
+        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish"), actorNames),
+        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target"), actorNames),
         switchFromSetting(
           "video_automation_lead_margin_minutes",
           "هامش القرار (دقائق)",
           pick("video_automation_lead_margin_minutes"),
           latest("video_automation_lead_margin_minutes"),
+          actorNames,
         ),
       ],
     };
+  }
+
+  // ---- purge lease ------------------------------------------------------------------------------
+  // The lock that stops generation while generated media is being purged, dated. Nothing used to read its age,
+  // so a purge that crashed between acquire and release held the pipeline for ever and the page showed nothing:
+  // the first a person heard of it was a refusal on a switch, saying "the purge is running" whether the lock was
+  // nine seconds or nine hours old. Derived from the settings read above, so it costs no extra view.
+  let purgeLease: Section<PurgeLease>;
+  if (settingsRead.error) {
+    purgeLease = { state: "unreadable", reasonAr: `تعذر قراءة قفل التنظيف: ${message(settingsRead.error)}` };
+  } else {
+    const leaseRows = ((settingsRead.data ?? []) as Array<{ key: string; value: unknown; updated_at?: string | null; description?: string | null }>)
+      .filter((row) => row.key === "video_purge_in_progress")
+      .map((row) => ({ value: row.value, updated_at: row.updated_at ?? undefined, description: row.description ?? undefined }));
+    purgeLease = { state: "ok", value: readPurgeLease(leaseRows) };
   }
 
   // ---- derived lead ---------------------------------------------------------------------------
@@ -366,7 +449,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   // ---- lead, with the next slot it serves ------------------------------------------------------
   // The list is already in the order things happen, so the nearest enabled slot is the first one.
   const nextSlot = slots.state === "ok" ? slots.value.find((slot) => slot.enabled) : undefined;
-  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }> = {
+  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string>; skipReasonAr: string }> = {
     state: "ok",
     value: {
       ...lead,
@@ -387,6 +470,14 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       nextSlotAr: nextSlot
         ? `أقرب وقت: ${nextSlot.dayLabelAr} ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
         : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
+      skipReasonAr: (() => {
+        if (slots.state !== "ok") return "";
+        const latest = slots.value
+          .map((slot) => slot.skip)
+          .filter((skip): skip is NonNullable<typeof skip> => Boolean(skip))
+          .sort((a, b) => ((a.createdAt ?? "") < (b.createdAt ?? "") ? 1 : -1))[0];
+        return latest ? `آخر تخطٍّ (${latest.branch}): ${latest.reasonAr}` : "";
+      })(),
     },
   };
 
@@ -403,12 +494,24 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   const skipCount = slots.state === "ok" ? slots.value.filter((slot) => slot.skip).length : 0;
   if (slots.state === "ok") {
     counts.push({ labelAr: "أوقات لها تخطٍّ مسجّل", value: skipCount, sourceAr: "video_branch_skips (ضمن أوقات النشر)" });
+    // A branch that stops and writes a reason nobody reads is a branch that stops. The quran slots run
+    // out first - a fixed set of bundled chapters, one film each - so their skips get a number of their
+    // own next to «فشل», and the reason is put on the lead line rather than left in the table.
+    const quranSkips = slots.value.filter((slot) => slot.skip?.branch === "quran").length;
+    if (quranSkips > 0) {
+      counts.push({
+        labelAr: "أوقات قرآن متوقفة (لا تلاوة متاحة)",
+        value: quranSkips,
+        sourceAr: "video_branch_skips · branch=quran",
+      });
+    }
   }
 
   return {
     switches,
     slots,
     lead: leadSection,
+    purgeLease,
     counts: counts.length
       ? { state: "ok", value: counts }
       : { state: "unreadable", reasonAr: "لم تُقرأ أي طاولة عدّ، فلا توجد أرقام تُعرض." },

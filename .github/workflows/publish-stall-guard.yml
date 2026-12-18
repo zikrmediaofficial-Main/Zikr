@@ -40,6 +40,14 @@ on:
         options:
           - "false"
           - "true"
+      force_stall:
+        description: "Treat the queue as stalled so the alarm path runs. Honoured only alongside issue_only, so it cannot page anyone and never touches the queue."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
       alert_dry_run:
         description: "Report which alert channels are configured without sending anything."
         required: false
@@ -69,6 +77,13 @@ jobs:
   # STALL issue six times an hour, and a guard people turn off is worse than a guard that
   # runs twice an hour. So a fire inside thirty minutes of the last completed run exits
   # here. It fails open: if the run list cannot be read, the guard runs.
+  #
+  # A skipped fire is not an alarm that did not fire, and the two must never be read as the
+  # same thing. On 2026-12-16 a dispatch with issue_only and force_stall went green with no
+  # issue because this job skipped it - the hourly run had started 20.7 minutes earlier - and
+  # the guard itself never executed. So when a dispatch opens nothing, read this job's output
+  # first: "this fire is skipped" means the alarm was never asked, and only a run that reached
+  # the guard can say the alarm is quiet.
   recent:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,6 +130,7 @@ jobs:
       STALL_SILENCE_HOURS: "14"
       STALL_ALERT_DRY_RUN: ${{ inputs.alert_dry_run || 'false' }}
       STALL_ALERT_ISSUE_ONLY: ${{ inputs.issue_only || 'false' }}
+      STALL_ALERT_FORCE_STALL: ${{ inputs.force_stall || 'false' }}
 
     steps:
       - name: Checkout main

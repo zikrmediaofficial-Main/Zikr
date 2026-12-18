@@ -47,10 +47,67 @@ const CACHE_TTL_SECONDS = 86400;
  * one value. A 24-hour entry that cannot be purged is wrong in a way nobody reports: the
  * page is simply stale and the reader assumes the site is. Publishing bumps the token; the
  * TTL is the backstop, not the mechanism.
+ *
+ * The token is a number in public.content_cache_version, not a secret. The purge route that
+ * used to be the invalidation story needed CACHE_PURGE_SECRET, which the Worker has and the
+ * repository does not, so it was never called and the TTL was the only expiry in practice.
+ * A row the publisher can bump with the service role needs no secret to distribute.
  */
-function cacheVersion(env: Record<string, unknown>): string {
+function staticCacheVersion(env: Record<string, unknown>): string {
   const raw = env.CACHE_VERSION;
   return typeof raw === "string" && /^[A-Za-z0-9._-]{1,32}$/.test(raw) ? raw : "1";
+}
+
+/** How long one isolate may reuse the version it read. A bump lands within this window. */
+const VERSION_READ_TTL_MS = 60_000;
+let versionMemo: { token: string; readAt: number } | null = null;
+
+async function readDatabaseCacheVersion(env: Record<string, unknown>): Promise<string | null> {
+  const url = env.SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (typeof url !== "string" || typeof key !== "string" || !url || !key) return null;
+  try {
+    const response = await fetch(
+      `${url.replace(/\/$/, "")}/rest/v1/content_cache_version?id=eq.public-pages&select=version`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" } },
+    );
+    if (!response.ok) {
+      console.error(`[cache] cache-version read answered HTTP ${response.status}; serving from the static token until it recovers`);
+      return null;
+    }
+    const rows = (await response.json()) as Array<{ version?: number | string }>;
+    const version = rows?.[0]?.version;
+    if (version === undefined || version === null) {
+      console.error("[cache] cache-version row is missing; serving from the static token");
+      return null;
+    }
+    return String(version);
+  } catch (error) {
+    console.error("[cache] cache-version read failed:", error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
+/**
+ * The token the cache key uses: the static var plus the row's value.
+ *
+ * Falling back to the static token keeps pages serving when the read fails, but it is said
+ * out loud every time: a version read that has been failing for an hour is a cache that
+ * quietly stopped invalidating, and an invisible fallback is how the TTL became the only
+ * invalidation story in the first place.
+ */
+async function cacheVersion(env: Record<string, unknown>): Promise<string> {
+  const base = staticCacheVersion(env);
+  const now = Date.now();
+  if (versionMemo && now - versionMemo.readAt < VERSION_READ_TTL_MS) return versionMemo.token;
+  const database = await readDatabaseCacheVersion(env);
+  if (database === null) {
+    console.error("[cache] falling back to the static cache token: a publish will not retire cached pages until the version read recovers");
+    return base;
+  }
+  const token = `${base}.${database}`;
+  versionMemo = { token, readAt: now };
+  return token;
 }
 
 function cacheKeyFor(url: URL, version: string): Request {
@@ -112,7 +169,7 @@ async function servePublicWithCache(
   // The key is the full URL plus the version token: the English tree is a different
   // pathname and the query string is part of what renders, so neither can be dropped
   // without serving the wrong HTML.
-  const key = cacheKeyFor(url, cacheVersion(env));
+  const key = cacheKeyFor(url, await cacheVersion(env));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
 
   try {
@@ -186,7 +243,7 @@ async function handlePurge(
   }
 
   const cache = caches.default;
-  const version = cacheVersion(env);
+  const version = await cacheVersion(env);
   let purged = 0;
   for (const entry of paths) {
     if (typeof entry !== "string" || !entry.startsWith("/")) continue;

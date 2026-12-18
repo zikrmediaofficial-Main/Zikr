@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { CHALLENGE_TITLES, classify, exitCodeFor, loadCheckVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
@@ -104,33 +105,40 @@ const REDIRECT_CONTRACTS = [
   { from: "/profile", to: `${PUBLIC_DOMAIN}/auth/login?next=%2Fprofile` },
 ];
 
-// Titles a challenge page uses. Cloudflare's interstitial is not an app failure and
-// not a pass either: the run fails and names it.
-const CHALLENGE_TITLES = [
-  "just a moment",
-  "attention required",
-  "checking your browser",
-  "verify you are human",
-  "access denied",
-];
 
 // Our own rate limiter, not the site. The zone allows 200 requests per 10 seconds per IP and
 // answers the rest with this page; a deploy probe that spends its budget on page loads then
 // reads the limiter's answer as the site's. On 2026-12-13 that failed two deploys in a row on
 // commits whose pages answered 200 for everyone else, and printed p95 == slowest at 25,119ms
 // twice, which was the probe's own ceiling and not a latency at all.
-const RATE_LIMIT_MARKERS = [
-  "temporarily rate limited",
-  "you are being rate limited",
-  "error 1015",
-];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A request with no ceiling is a hang, and a hang is worse than a failure. Every request below
+// carries its own ceiling, and a request that runs out of time is recorded against its route
+// instead of stopping the run.
+//
+// The record of how this arrived, corrected: on 2026-12-17 run 49992055519 was cancelled 77
+// seconds into its burst step, on a stale snapshot that made it look like a two-hour hang. It
+// had not hung - comparable runs take about seven minutes - and no run has ever reached this
+// job's own 30-minute timeout. The ceiling stands on its own merits; the hang it was added for
+// did not happen. See docs/defect-classes.md, "Reading a run, not a snapshot".
+const REQUEST_TIMEOUT_MS = 30_000;
+const fetchWithTimeout = async (url, init = {}) => {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  } catch (error) {
+    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+    const wrapped = new Error(timedOut ? `no answer within ${REQUEST_TIMEOUT_MS}ms` : String(error));
+    wrapped.timedOut = timedOut;
+    throw wrapped;
+  }
+};
 
 async function waitForDevtools(port) {
   for (let attempt = 0; attempt < 80; attempt += 1) {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/version`);
+      const res = await fetchWithTimeout(`http://127.0.0.1:${port}/json/version`);
       if (res.ok) return;
     } catch {
       /* not up yet */
@@ -207,7 +215,7 @@ function connect(url) {
 }
 
 async function openTab() {
-  const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" });
+  const res = await fetchWithTimeout(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" });
   const target = await res.json();
   const cdp = await connect(target.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
@@ -300,17 +308,6 @@ async function loadPage(tab, url) {
   };
 }
 
-function classify(record) {
-  const haystack = `${record.title ?? ""}\n${record.body ?? ""}`.toLowerCase();
-  const challenge = CHALLENGE_TITLES.some((marker) => haystack.includes(marker));
-  if (record.status === null) return "unreachable";
-  if (record.status === 429 || RATE_LIMIT_MARKERS.some((marker) => haystack.includes(marker))) return "throttled";
-  if (record.status >= 500) return "worker";
-  if (challenge) return "challenge";
-  if (record.status >= 200 && record.status < 300) return "ok";
-  if (record.status >= 300 && record.status < 400) return "redirected";
-  return "edge";
-}
 
 const percentile = (values, p) => {
   if (values.length === 0) return 0;
@@ -320,6 +317,9 @@ const percentile = (values, p) => {
 
 const summary = [];
 const problems = [];
+// Failures caused only by the edge challenging the runner. These say nothing about the Worker, so
+// they cannot fail the check - and they cannot pass it either: the run ends inconclusive.
+const inconclusive = [];
 let routeCount = 0;
 let unmeasuredRoutes = 0;
 
@@ -328,7 +328,7 @@ async function apiProbe() {
   // Worker itself.
   const started = Date.now();
   try {
-    const res = await fetch(`${base}/api/health`, { redirect: "manual" });
+    const res = await fetchWithTimeout(`${base}/api/health`, { redirect: "manual" });
     const body = await res.text();
     let commit = null;
     try {
@@ -364,7 +364,7 @@ async function detailRouteResults() {
   for (const path of DETAIL_ROUTES) {
     const started = Date.now();
     try {
-      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const res = await fetchWithTimeout(`${base}${path}`, { redirect: "manual" });
       const body = await res.text();
       // 1102 arrives as 503 with a seventeen byte plain-text body, not as our error page, so
       // it is named here rather than left to look like an application 5xx.
@@ -374,10 +374,17 @@ async function detailRouteResults() {
         status: res.status,
         ms: Date.now() - started,
         resourceLimit,
-        body: resourceLimit ? "error code: 1102" : body.slice(0, 120),
+        // What answered, not only what status it sent: a challenge on a detail route is the edge
+        // talking, and this probe failing on one rolled 024000cf back at 14:34Z on 2026-12-16.
+        title: titleOf(body),
+        mitigated: res.headers.get("cf-mitigated") ?? "",
+        body: resourceLimit ? "error code: 1102" : body.slice(0, 4000),
       });
     } catch (error) {
-      results.push({ path, status: 0, ms: Date.now() - started, error: String(error).slice(0, 120) });
+      // A route that never answered is a failure with its name on it, not a hang and not a zero
+      // that reads as an unexplained status.
+      if (error?.timedOut) problems.push(`${path}: ${error.message} - the route did not answer, so this deploy has no reading for it`);
+      results.push({ path, status: 0, ms: Date.now() - started, title: "", mitigated: "", body: "", error: String(error).slice(0, 120), timedOut: Boolean(error?.timedOut) });
     }
   }
   return results;
@@ -385,7 +392,7 @@ async function detailRouteResults() {
 
 async function publicDomainProbe() {
   try {
-    const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
+    const res = await fetchWithTimeout(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
     const body = await res.text();
     const challenged = res.status === 403 || /just a moment|challenge-platform|attention required/i.test(body);
     const throttled = res.status === 429 || /temporarily rate limited|error 1015/i.test(body);
@@ -495,7 +502,7 @@ try {
     }
     if (byClass.challenge) {
       const title = records.find((record) => classify(record) === "challenge")?.title ?? "";
-      problems.push(`${route}: the edge challenge answered ${byClass.challenge} page load(s) with title "${title}" — Bot Fight Mode challenged the runner, so this says nothing about the Worker`);
+      inconclusive.push(`${route}: the edge challenge answered ${byClass.challenge} page load(s) with title "${title}" — Bot Fight Mode challenged the runner, so this says nothing about the Worker`);
     }
     if (byClass.redirected) {
       const target = records.find((record) => classify(record) === "redirected")?.finalUrl ?? "";
@@ -514,7 +521,9 @@ try {
         `load check: ${route} was not measured — the zone rate limiter answered all ${records.length} page load(s) with 429${retriedAfterThrottle ? ", after one retry in a fresh window" : ""}. This is the probe's own throttle, not a site failure.`,
       );
     } else if (ok === 0) {
-      problems.push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
+      // If every attempt was challenged, nothing reached the Worker and there is no verdict to give.
+      const onlyChallenges = (byClass.challenge ?? 0) === records.length;
+      (onlyChallenges ? inconclusive : problems).push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
     }
   }
 
@@ -543,15 +552,20 @@ async function redirectContractResults() {
       // A string URL, so this request goes out through ci-fetch-header.mjs like every other
       // check. Until 2026-12-12 the wrapper was dropping that header and this contract read a
       // 403 from the bot rules as a broken redirect.
-      const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
+      const res = await fetchWithTimeout(`${base}${contract.from}`, { redirect: "manual" });
+      const body = await res.text();
       results.push({
         ...contract,
         status: res.status,
         location: res.headers.get("location"),
         ms: Date.now() - started,
+        // What answered, so a challenge here can be told from a broken redirect.
+        title: titleOf(body),
+        mitigated: res.headers.get("cf-mitigated") ?? "",
+        body: body.slice(0, 4000),
       });
     } catch (error) {
-      results.push({ ...contract, status: 0, location: null, error: String(error).slice(0, 120) });
+      results.push({ ...contract, status: 0, location: null, title: "", mitigated: "", body: "", error: String(error).slice(0, 120) });
     }
   }
   return results;
@@ -577,6 +591,12 @@ await sleep(Number(flag("pause-before-redirects", 12000)));
 const redirects = await redirectContractResults();
 for (const entry of redirects) {
   if (entry.status >= 300 && entry.status < 400 && landsOn(entry.location) === entry.to) continue;
+  // Same rule as the detail routes: a challenge is the edge, not a broken redirect.
+  const verdict = classify({ status: entry.status, title: entry.title ?? "", mitigated: entry.mitigated ?? "", body: entry.body ?? "" });
+  if (verdict === "challenge" || verdict === "throttled") {
+    inconclusive.push(`${entry.from}: the edge answered ${entry.status} instead of the redirect (${verdict}), so this contract was not measured`);
+    continue;
+  }
   problems.push(
     `${entry.from}: answered ${entry.status || "no response"}${entry.location ? ` with location ${entry.location}` : ""}${entry.error ? ` (${entry.error})` : ""} — a signed-out visit must redirect to ${entry.to}`,
   );
@@ -591,8 +611,19 @@ for (const entry of detailRoutes) {
     continue;
   }
   if (entry.status !== 200) {
+    // The edge answering is not this route failing. This probe did not ask the classifier until
+    // 2026-12-16, and a Cloudflare challenge on /hadith/muslim/3510 failed the run and rolled
+    // 024000cf back to 8ce55d6c at 14:34Z - the second false rollback of the day, from the same
+    // cause one probe further along.
+    const verdict = classify(entry);
+    if (verdict === "challenge" || verdict === "throttled") {
+      inconclusive.push(
+        `${entry.path}: the edge answered ${entry.status} "${entry.title}" instead of the route (${verdict}), so this detail route was not measured`,
+      );
+      continue;
+    }
     problems.push(
-      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""}${entry.body ? ` — the response said ${JSON.stringify(entry.body)}` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
+      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""}${entry.body ? ` — the response said ${JSON.stringify(entry.body.slice(0, 120))}` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
     );
   }
 }
@@ -621,9 +652,24 @@ if (publicDomain.wall !== "none") {
   );
 }
 
-if (problems.length > 0) {
+
+const verdict = loadCheckVerdict({ problems, inconclusive });
+
+if (verdict === "failed") {
   for (const problem of problems) console.error(`load check FAILED: ${problem}`);
-  process.exit(1);
+  process.exit(exitCodeFor({ problems, inconclusive }));
+}
+
+if (verdict === "inconclusive") {
+  // Not a pass and not a failure: the edge answered instead of the site, so this run measured the
+  // edge. It must not fail, because a rollback triggered by Cloudflare's bot protection undoes a
+  // good deploy and leaves a green run behind it - which is what happened on 2026-12-16 at 12:50Z,
+  // when 27bfb9a0 was rolled back to d596a59c over nine challenged routes.
+  for (const note of inconclusive) console.error(`load check inconclusive: ${note}`);
+  console.log(
+    `load check INCONCLUSIVE: ${inconclusive.length} request(s) challenged by the edge, no conclusion about the Worker. Nothing is rolled back on this result.`,
+  );
+  process.exit(exitCodeFor({ problems, inconclusive }));
 }
 
 const slowest = Math.max(...summary.map((entry) => entry.p95Ms ?? 0));

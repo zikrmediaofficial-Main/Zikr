@@ -1,14 +1,17 @@
-import { persistVideoAutomationAudit, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
+import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
+import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/template-video-automation";
 import { processScheduledContent } from "./jobs/content-publishing";
-import { processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
+import { listOverdueVideoQueueRows, processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
+import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
 import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
-import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../src/features/videos/services/background-job-settings";
+import { isVideoAutomationEnabled } from "../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../src/features/videos/services/video-purge-lease";
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
 import { notifyNewQueueFailures } from "./jobs/admin-queue-alerts";
 import { planOccasionReminderDeliveries } from "../src/features/occasions/services/occasion-reminder-delivery";
@@ -195,11 +198,13 @@ const VIDEO_DRY_RUN = (process.env.VIDEO_AUTOMATION_DRY_RUN ?? "true").toLowerCa
 
 async function isVideoGenerationPaused(): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value",
+    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value,updated_at,description",
     );
     const values = Object.fromEntries((rows ?? []).map(row => [row.key, row.value]));
-    return isVideoPurgeInProgress(values.video_purge_in_progress) || !isVideoAutomationEnabled(values.video_automation_enabled);
+    const lease = readPurgeLease((rows ?? []).filter(row => row.key === "video_purge_in_progress"));
+    if (lease.state !== "clear") console.log("[background-jobs] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease) || !isVideoAutomationEnabled(values.video_automation_enabled);
   } catch (error) {
     console.error("[background-jobs] Could not verify the live video-generation lock; failing closed:", error);
     return true;
@@ -381,6 +386,23 @@ async function processSocial(settings: VideoAutomationSettings) {
     enabledPlatforms: result.enabledPlatforms,
     catalogReconciliation,
   }));
+  // A pass that ends green while a row sits past due is the shape that let the queue stall for hours on
+  // 2026-12-18. The site queue got its verdict in #950; this is the same one for the social queue, and it
+  // fails the run rather than describing the problem. The queue read lives in the social module, which owns
+  // the queue and is allowed to read it.
+  const overdue = await listOverdueVideoQueueRows();
+  if (overdue.length) {
+    for (const row of overdue) {
+      console.error(
+        "::error::[background-jobs] social row past due and still " + row.status + ": " + row.id +
+          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      );
+    }
+    throw new Error(
+      "The social pass left " + overdue.length + " row(s) past due by more than 90 minutes and still queued; " +
+        "each one is named above with its own reason.",
+    );
+  }
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }
 
@@ -422,6 +444,21 @@ async function recordAutomationRun(summary: RunAuditSummary, claimAudit: VideoCl
       generator: "multi-provider-free-ai",
       urgentRunRequestedAt: summary.urgentRunRequestedAt,
       claimAudit,
+      // What this run actually had switched on, written down where the admin panel can read it.
+      // The panel cannot see the worker's environment, and a hard-coded mirror of the workflow is
+      // how it came to report hf_wan as enabled while the router had no entry for it. The router's
+      // own list travels with the flags so the panel reports routes, not intentions.
+      workerFlags: {
+        order: config.order,
+        aiEnabled: config.aiEnabled,
+        hfWanEnabled: config.hfWanEnabled,
+        clipLibraryEnabled: config.clipLibraryEnabled,
+        dryRun: config.dryRun,
+        dailyLimit: config.dailyLimit,
+        freeOnly: config.freeOnly,
+        routedSceneProviders: [...ROUTED_SCENE_PROVIDERS],
+        reportedAt: new Date().toISOString(),
+      },
     },
   }, claimAudit.runId);
 }
@@ -536,7 +573,14 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
   }, null, 2));
 
   if (insightsFailed > 0) {
-    throw new Error(`Social insights sync completed with ${insightsFailed} provider failure(s); details are recorded in the worker log.`);
+    // The cause goes in the sentence. The run used to say the details were in the worker log,
+    // which meant every reader of a red run opened the log to learn the same one thing
+    // seventeen times - on 2026-12-17, seventeen copies of "(#12) singular statuses API is
+    // deprecated". The count is the size of the problem; the cause is the thing to fix.
+    const causes = describeInsightFailures(insights);
+    throw new RunVerdictError(
+      `Social insights sync completed with ${insightsFailed} provider failure(s)${causes ? `: ${causes}` : ""}.`,
+    );
   }
 
   const outcome = evaluateBackgroundJobOutcome({
@@ -551,11 +595,19 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     );
   }
   if (outcome.shouldFailRun) {
-    throw new Error(`Background jobs completed with ${outcome.fatalFailureCount} fatal failure(s); per-item video failures remain recorded in the run audit.`);
+    // Every claimed row has already been written back by this point: this throw is the run's own
+    // verdict on rows that failed, not an abandoned claim. It carries that meaning into the audit.
+    throw new RunFailedAfterFinishingError(
+      outcome.fatalFailureCount,
+      `Background jobs completed with ${outcome.fatalFailureCount} fatal failure(s); per-item video failures remain recorded in the run audit.`,
+    );
   }
 }
 
 main().catch(error => {
-  console.error("[background-jobs] Run failed:", error);
+  // A verdict gets its sentence; anything else keeps its stack, because there the stack is
+  // the only thing that says where it broke.
+  const isVerdict = error instanceof RunVerdictError || error instanceof RunFailedAfterFinishingError;
+  console.error("[background-jobs] Run failed:", isVerdict ? error.message : error);
   process.exit(1);
 });

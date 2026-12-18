@@ -1,7 +1,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
-import { resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
-import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
+import { isApprovedZikrOwnedCloudinaryMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
 type QueueItem = { id: string; content_table: string; content_id: string; scheduled_at: string; updated_at: string };
@@ -10,10 +10,12 @@ const CONTENT_TABLES = new Set(["articles", "stories", "competitions", "memoriza
 
 async function isVideoPurgeInProgress(): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value&limit=1",
+    const rows = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
     );
-    return isVideoPurgeLockResponseActive(rows);
+    const lease = readPurgeLease(rows);
+    if (lease.state !== "clear") console.log("[content-publishing] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease);
   } catch (error) {
     console.error("[content-publishing] Could not verify the video purge lock; holding video publication.", error);
     return true;
@@ -131,19 +133,7 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const automatedQa = metadata.automatedVideoQa && typeof metadata.automatedVideoQa === "object" && !Array.isArray(metadata.automatedVideoQa)
     ? metadata.automatedVideoQa as Record<string, unknown>
     : {};
-  let approvedCloudinaryMedia = false;
-  try {
-    const parsed = new URL(mediaUrl);
-    approvedCloudinaryMedia =
-      parsed.protocol === "https:" &&
-      parsed.hostname === "res.cloudinary.com" &&
-      parsed.pathname.includes("/video/upload/") &&
-      metadata.generator === "zikr_internal_video_factory" &&
-      metadata.mediaState !== "purged" &&
-      metadata.mediaState !== "unlinked";
-  } catch {
-    approvedCloudinaryMedia = false;
-  }
+  const approvedCloudinaryMedia = isApprovedZikrOwnedCloudinaryMedia(metadata);
 
   const requests = requestId
     ? await supabaseServerAdminRequest<Array<{
@@ -223,6 +213,9 @@ export async function processScheduledContent(limit = 20) {
   );
   let claimedCount = 0;
   let published = 0;
+  // What was published, by table and row, so the caller can purge exactly the pages that
+  // changed. Counts alone cannot: the cache is purged by path, and a path comes from a row.
+  const publishedItems: Array<{ table: string; id: string }> = [];
   for (const item of rows ?? []) {
     if (item.content_table === "videos" && await isVideoPurgeInProgress()) continue;
     if (!CONTENT_TABLES.has(item.content_table)) {
@@ -313,6 +306,7 @@ export async function processScheduledContent(limit = 20) {
 
       contentPublished = false;
       published += 1;
+      publishedItems.push({ table: item.content_table, id: item.content_id });
     } catch (error) {
       if (contentPublished) {
         let currentQueue: Array<{ status: string }> | null = null;
@@ -344,5 +338,5 @@ export async function processScheduledContent(limit = 20) {
       ).catch(() => {});
     }
   }
-  return { claimed: claimedCount, published };
+  return { claimed: claimedCount, published, publishedItems };
 }

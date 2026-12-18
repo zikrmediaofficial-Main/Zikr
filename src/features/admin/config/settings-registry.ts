@@ -312,22 +312,7 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     missingValuePolicy: "documented-fallback",
     revalidatePaths: ["/admin/automation", "/admin/video/control"],
   },
-  {
-    editable: true,
-    key: "video_automation_first_slot_overnight",
-    label: "توليد أول موعد في اليوم من الليلة السابقة",
-    description: "يمنح أول موعد نشر نافذة واسعة بدل مقدّم محسوب ضيق، دون قائمة مواعيد ثانية.",
-    category: "video",
-    owner: "Video Operations",
-    dependencies: ["publish-lead", "video-publish-scheduler", "supabase.admin_settings"],
-    permission: "system.manage",
-    stepUpPolicy: "always",
-    storage: "public.admin_settings",
-    valueType: "boolean",
-    runtimeFallback: true,
-    missingValuePolicy: "documented-fallback",
-    revalidatePaths: ["/admin/automation", "/admin/video/control"],
-  },
+
   {
     editable: false,
     key: "android_release_operation",

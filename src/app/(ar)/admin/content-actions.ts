@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -65,6 +65,9 @@ function invalidatePublicContentCache(table: ManagedContentTable): void {
     revalidatePath("/sitemap.xml");
     revalidatePath("/sitemap-index.xml");
     revalidatePath("/sitemap-content/[id]", "page");
+    // The entries are cached under this tag; without it a publish would leave the sitemap serving
+    // the previous list until the next deploy.
+    revalidateTag("sitemap", "max");
   }
 }
 

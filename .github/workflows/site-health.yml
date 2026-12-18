@@ -224,6 +224,11 @@ jobs:
 
       - name: Close the health issue on a green check
         if: steps.probe.outputs.verdict == 'ok'
+        env:
+          # gh api exits 4 without a token, and this step ran on every healthy check: the probes
+          # answered ok, the decision said "both probes answered normally", and the run still went
+          # red here. Six runs in a row were red on a healthy site because of it.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
@@ -244,6 +249,20 @@ jobs:
           fi
           echo "::error::Site health check: ${{ steps.probe.outputs.verdict }} (worker ${{ steps.probe.outputs.worker_code }}, root ${{ steps.probe.outputs.root_code }}) - ${{ steps.decision.outputs.reason }}"
           exit 1
+
+      # Production trailing main is a state this job is already in the best position to see: it holds
+      # the served commit and it runs every fifteen minutes. Reporting it and leaving it is half a
+      # mechanism, so the dispatch lives here rather than in a second scheduled job reading the same
+      # endpoint for the same fact - two watchers would leave the next person guessing which one owns
+      # production. The guards are in the script: never stack on a deploy already queued or running,
+      # never retry a failed one from here, and always log what it saw and what it did.
+      - name: Deploy when production is behind main
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/ci/deploy-drift-watch.mjs
 
       - name: Note a filtered probe without failing
         if: steps.probe.outputs.verdict == 'edge_challenge'

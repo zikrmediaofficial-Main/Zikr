@@ -51,7 +51,10 @@ async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
  const [ayahs,surahs,hadiths,books,duas,stories,sections,prophets,library,articles,companionStories,companions,kidsStories]=await Promise.all([
   read<Row>("/rest/v1/quran_ayahs?select=id,surah_id,ayah_number,text_ar,text_uthmani&order=id.asc&limit=250&offset="+ayahOffset),
   read<Row>("/rest/v1/quran_surahs?select=id,name_ar,slug&limit=114"),
-  read<Row>("/rest/v1/hadiths?select=id,text_ar,narrator_ar,grade_ar,ref,hadith_number,book_id&published=eq.true&grade_ar=not.is.null&order=created_at.desc&limit=150&offset="+hadithOffset),
+  // `is.true`, not `eq.true`: hadiths_source_picker_idx is a partial index whose predicate is
+  // `published is true and grade_ar is not null`, and `published = true` cannot prove it. With the
+  // `is` form this read is one index scan; with `eq` it reads and sorts the whole 36,370-row table.
+  read<Row>("/rest/v1/hadiths?select=id,text_ar,narrator_ar,grade_ar,ref,hadith_number,book_id&published=is.true&grade_ar=not.is.null&order=created_at.desc&limit=150&offset="+hadithOffset),
   read<Row>("/rest/v1/hadith_books?select=id,name_ar&limit=150"),
   read<Row>("/rest/v1/duas?select=id,title_ar,text_ar,source_ar,slug&published=eq.true&limit=150"),
   read<Row>("/rest/v1/stories?select=id,title,summary,content,slug&published=eq.true&is_approved=eq.true&user_id=is.null&limit=100"),

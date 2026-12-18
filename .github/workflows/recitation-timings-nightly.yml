@@ -42,16 +42,23 @@ jobs:
             --rate 1.5 --concurrency 2 --retries 4
 
       - name: Commit the allowlist when it changed
+        # The measurement above can take four hours. Two things can move in that time, and only
+        # one of them is git's problem: main can move (a rebase fixes that), or the inputs the
+        # measurement depends on can move (a rebase does not fix that - it would publish an
+        # allowlist for a corpus that no longer exists). The script pins those inputs by digest
+        # before it writes anything, compares them against the rebased tip, and refuses on drift.
         run: |
-          if git diff --quiet -- src/features/quran/data/recitation-timings-allowlist.json; then
-            echo "allowlist unchanged"
-            exit 0
-          fi
-          git config user.name "ZIKR timing verifier"
-          git config user.email "actions@users.noreply.github.com"
-          git add src/features/quran/data/recitation-timings-allowlist.json
-          git commit -m "chore(quran): refresh the verified recitation timing allowlist"
-          git push
+          set -euo pipefail
+          node scripts/quran/commit-timing-allowlist.mjs \
+            --allowlist src/features/quran/data/recitation-timings-allowlist.json \
+            --input public/offline-content/v1/quran_audio.json \
+            --input public/offline-content/v1/quran_reciters.json \
+            --input public/mushaf/reciters.json \
+            --input public/mushaf/pages \
+            --input src/features/quran/services/recitation-timings.ts \
+            --input src/features/quran/utils/quran-tokenise.mjs \
+            --input scripts/quran/verify-recitation-timings.mjs \
+            --message "chore(quran): refresh the verified recitation timing allowlist"
 
       - uses: actions/upload-artifact@v5
         if: always()

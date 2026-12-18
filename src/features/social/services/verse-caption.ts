@@ -8,6 +8,8 @@
  * canonical host.
  */
 
+import { quranTextCreditAr } from "./quran-text-credit";
+
 export const QURAN_CREDIT_TERMS_URL =
   "https://api-docs.quran.foundation/legal/developer-terms/";
 export const QURAN_CREDIT_TERMS_CHECKED_AT = "2026-12-13";
@@ -27,12 +29,18 @@ export const QURAN_CREDIT_TERMS_CHECKED_AT = "2026-12-13";
  * The wording is not invented. This exact string is already live in the descriptions of eighteen
  * published videos (measured 2026-12-13 01:59 EET from the public pages), so there is one credit
  * shape in the world to check rather than two.
+ *
+ * One word changed on 2026-12-18: it used to open «النص والتلاوة:» - text and recitation - which
+ * claimed the TEXT for Quran Foundation. The text we render is Tanzil's, under CC BY 3.0, so the
+ * line now credits the recitation only and the text credit is a line of its own below it. A credit
+ * that names the wrong party is the defect this module exists to prevent, and it was naming one.
  */
 export function verseCaptionCredit(reciterNameAr?: string | null): string {
   const name = (reciterNameAr ?? "").replace(/\s+/gu, " ").trim();
-  return name
-    ? `النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: ${name}`
-    : "النص والتلاوة: Quran data provided by Quran Foundation (quran.com).";
+  const recitation = name
+    ? `التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: ${name}`
+    : "التلاوة: Quran data provided by Quran Foundation (quran.com).";
+  return [recitation, quranTextCreditAr()].join("\n");
 }
 export const VERSE_CAPTION_TAGS = "#القرآن_الكريم #تدبر";
 

@@ -1,0 +1,14 @@
+{
+  "src/lib/i18n/server.ts": "The cookies() call is in getVisitorLocale(), which no page or layout calls; pages use getRequestLocale(), which reads only the locale slot set from the URL tree. Measured on the served build: /hadith/abudawud with Cookie: zikr-locale=en renders the same Arabic document, 10,032 characters, identical to the response without the cookie.",
+  "src/lib/supabase/server.ts": "This module defines the session client and its readers. Reaching it is not itself a read; the entries below are the files that call it. It stays baselined so the guard covers the module a future caller would import.",
+  "src/features/site-content/services/site-content.ts": "Imports createClient for a published-content read whose RLS answer is the same for every reader; not a session read at the call site.",
+  "src/app/(ar)/auth/login/page.tsx": "Reads next/headers for the request origin on a route that is never cached (private, no-store, outside the allowlist); listed because the guard walks the hub files it is imported from.",
+  "src/features/profile/components/connected-accounts.tsx": "Client component rendered inside the profile tree; no server render reaches its session call.",
+  "src/features/favorites/services/favorites.ts": "Reads the session for per-reader favourites. This is the reason the cookie rule stays in worker.ts: the nav or a page can reach it, so a cached copy would be another reader's.",
+  "src/features/memorization/services/progress.ts": "Reads the session for per-reader progress. Same reason as favourites.",
+  "src/features/plans/services/plan-store.ts": "Reads the session for per-reader plans. Same reason as favourites.",
+  "src/features/profile/services/profile.ts": "Reads the session for the reader's profile. Same reason as favourites.",
+  "src/features/settings/services/user-settings.ts": "Reads the session for per-reader settings. Same reason as favourites.",
+  "src/features/spiritual-ai/private-items/store.ts": "Reads the session for private items. Same reason as favourites.",
+  "src/lib/auth-enhanced.ts": "Wraps the session client for guards and actions; reachable from the auth tree."
+}

@@ -13,6 +13,7 @@
  * network and cannot quietly start measuring a different file.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   MEDIA_MAX_DURATION_SECONDS,
@@ -22,7 +23,7 @@ import {
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
 import { detectBurnedInText, detectCaptionsInBand, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { captionBandFromContent, envelopeForRender, renderLengthClass } from "../../src/features/videos/services/legacy-render-envelope";
 import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 
 const WIDTH = 96;
@@ -124,10 +125,45 @@ assert.equal(mediaDurationLimitFor({ maxDurationSeconds: MEDIA_MAX_LONG_FORM_SEC
 assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 100_000 }), MEDIA_MAX_DURATION_SECONDS, "no snapshot can ask for an arbitrary envelope");
 assert.equal(mediaDurationLimitFor(undefined), MEDIA_MAX_DURATION_SECONDS);
 
-assert.equal(isLongFormRender({ template_version: "claymation-manual-v1" }), true);
-assert.equal(isLongFormRender({ template_version: "claymation-manual-v2" }), true);
-assert.equal(isLongFormRender({ template_version: "template-v12", content: { longForm: true } }), true);
-assert.equal(isLongFormRender({ template_version: "template-v12" }), false, "an ordinary template render keeps the 135-second envelope");
-assert.equal(isLongFormRender({}), false);
+assert.equal(envelopeForRender({ template_version: "claymation-manual-v1" }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(envelopeForRender({ template_version: "claymation-manual-v2" }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(envelopeForRender({ template_version: "template-v12", content: { longForm: true } }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(
+  envelopeForRender({ template_version: "template-v12" }).maxDurationSeconds,
+  MEDIA_MAX_DURATION_SECONDS,
+  "an ordinary template render keeps the 135-second envelope",
+);
+assert.equal(envelopeForRender({}).maxDurationSeconds, MEDIA_MAX_DURATION_SECONDS);
+
+// Absent is a third answer, not "short": it is measured against the stricter envelope AND recorded
+// as undeclared, so a reader can tell a film declared short from one that never said.
+assert.equal(renderLengthClass({ template_version: "template-v12" }), "unknown", "no flag and no long-form version is unknown");
+assert.equal(renderLengthClass({ template_version: "clay-lane-v2" }), "unknown", "a producer name is not a declaration");
+assert.equal(renderLengthClass({ content: { longForm: false } }), "short", "a declared short is short");
+assert.equal(renderLengthClass({ content: { longForm: "yes" } }), "unknown", "a non-boolean flag is not a declaration");
+assert.equal(envelopeForRender({ template_version: "clay-lane-v2" }).lengthClass, "unknown");
+assert.equal(
+  envelopeForRender({ template_version: "clay-lane-v2" }).maxDurationSeconds,
+  MEDIA_MAX_DURATION_SECONDS,
+  "an undeclared class does not inherit the long-form allowance",
+);
 
 console.log("p08-envelope-controls: our captions pass, foreign lettering still fails, and only long-form films get the long-form limit");
+
+// The approval path must measure a film against the envelope it was rendered for. It used to call the
+// validator with the ordinary 135-second cap regardless, so a 285-second film - granted 300 by its own
+// envelope, and rendered legally - came back with invalid media facts, which failed the technical check,
+// which failed the visual check, which blocked the publish with «visualsReviewed: false». Six per-class
+// ceilings were found in one day; this was the one that made a gate report a visual failure.
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(
+  worker.includes("isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor(technicalQa.envelope))"),
+  "the approval must validate media facts against the snapshot's own envelope",
+);
+assert.ok(
+  worker.includes("mediaDurationLimitFor,"),
+  "and it must import the resolver rather than reading the envelope by hand",
+);
+assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 300 }), MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 9999 }), MEDIA_MAX_DURATION_SECONDS, "an arbitrary widening is not allowed");
+console.log("P08 envelope: the approval measures a film against the envelope it was rendered for.");

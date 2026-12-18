@@ -149,6 +149,7 @@ export const SITE_CATALOG: CatalogGroup[] = [
       { href: '/audio', ar: 'الصوتيات', en: 'Audio', descriptionAr: 'مشغل موحد للمقاطع مع مصدر واضح.', descriptionEn: 'Unified audio library with source labels.', icon: 'Headphones', tone: 'media' },
       { href: '/tawasheeh', ar: 'التواشيح والشعر', en: 'Tawasheeh & Poetry', descriptionAr: 'التواشيح الدينية والشعر الإسلامي في مكان واحد.', descriptionEn: 'Devotional tawasheeh and Islamic poetry in one place.', icon: 'Music2', tone: 'media' },
       { href: '/videos', ar: 'الفيديوهات', en: 'Videos', descriptionAr: 'محتوى مرئي مرتب حسب الموضوع.', descriptionEn: 'Topic-organized video content.', icon: 'Video', tone: 'media' },
+      { href: '/layl', ar: 'دقيقتين مع ليل', en: 'Two Minutes with Layl', descriptionAr: 'برنامج قصير عن القرآن والذكر والصلاة والأخلاق، بمصدر مكتوب لكل حلقة.', descriptionEn: 'A short programme on the Quran, remembrance, prayer and character, with a written source for every episode.', icon: 'MoonStar', tone: 'media' },
     ],
   },
   {

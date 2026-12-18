@@ -86,6 +86,7 @@ export async function libraryScreen(nav) {
   const node = el(`<section>${header(t("library"), isAr() ? "محفوظة على الجهاز" : "Stored on the device")}
     <button class="search" data-go="search" style="text-align:start;color:var(--paper-mute)">${t("searchPlaceholder")}</button>
     <div class="list">
+      <button class="list-row" data-go="tiyar"><span class="num">✧</span><span class="grow"><span class="title">${t("tiyar")}</span><span class="sub">${num(meta.tiyar || 0)} ${t("tiyarCards")} · ${t("tiyarSub")}</span></span>${chev}</button>
       <button class="list-row" data-go="mushaf"><span class="num">❖</span><span class="grow"><span class="title">${t("mushaf")}</span><span class="sub">${num(meta.mushafPages || 604)} ${t("mushafUnit")} · ${t("mushafSub")}</span></span>${chev}</button>
       <button class="list-row" data-go="duas"><span class="num">◌</span><span class="grow"><span class="title">${t("duas")}</span><span class="sub">${num(meta.duas)}</span></span>${chev}</button>
       <button class="list-row" data-go="hadith"><span class="num">✽</span><span class="grow"><span class="title">${t("hadith")}</span><span class="sub">${num(meta.hadith)} · ${num(meta.hadithBooks)} ${t("collections")}</span></span>${chev}</button>

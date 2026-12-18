@@ -181,7 +181,11 @@ export async function AdminPlatformCommandCenter() {
         </div>
         <div className="mt-6 grid gap-2 border-t border-brand-gold/10 pt-4 sm:grid-cols-3">
           <div className="flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-paper-sunk px-3 py-2.5 text-xs text-ink">
-            <Radio size={15} /> <span>حالة البيانات: {dataStatus}</span>
+            {/* The mark has to read as a mark: at 15px in the text colour the radio
+                glyph's dot between two arcs looks like an ellipsis, and on a chip whose
+                whole meaning is "the data is live" an ellipsis reads as "unknown". */}
+            <Radio size={15} className="text-emerald-600" aria-hidden="true" />{" "}
+            <span>حالة البيانات: {dataStatus}</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
@@ -249,7 +253,7 @@ export async function AdminPlatformCommandCenter() {
             key={metric.key}
             className={`rounded-2xl border p-5 ${metric.tone === "danger" ? "border-red-500/25 bg-red-500/10 text-brand-cream/85" : metric.tone === "warning" ? "border-amber-500/20 bg-amber-500/5 text-brand-cream/85" : metric.tone === "success" ? "border-emerald-500/20 bg-emerald-500/5 text-brand-cream/85" : "border-brand-gold/10 bg-black/15 text-brand-cream"}`}
           >
-            <p className="text-xs opacity-60">{metric.label}</p>
+            <p className="text-xs text-brand-cream/60">{metric.label}</p>
             <p className="mt-2 text-3xl font-bold tabular-nums">{metric.value === null ? "غير متاح" : metric.value.toLocaleString("ar-EG-u-nu-latn")}</p>
           </div>
         ))}

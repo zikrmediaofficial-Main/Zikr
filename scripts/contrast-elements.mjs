@@ -100,6 +100,11 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
           threshold,
           backdrop: backdropOf(item),
           backdropBefore: backdropOf(prior),
+          // What the element is, and the picture of the box that was measured. A verdict that
+          // names only a label and a colour pair cannot be told apart from a bad measurement.
+          tag: item.tag ?? null,
+          classes: item.classes ?? null,
+          crop: item.crop ?? null,
         };
         if (crossing <= tolerance) contested.push(element);
         else regressions.push(element);
