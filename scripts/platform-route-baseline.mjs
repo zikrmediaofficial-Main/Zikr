@@ -49,7 +49,10 @@ export const EXPECTED_PLATFORM_PAGES = 253;
 // The newest three are the video publish-slot APIs the control centre dispatches through.
 // The two added on 2026-12-16 are /api/profile/tiktok/connect and /api/profile/tiktok/disconnect,
 // the creator's own TikTok link, which needs a route rather than a Server Action for the same reason.
-export const EXPECTED_PLATFORM_APIS = 107;
+// 109: the promo-render route (which starts a render) and the manual-episode placement route both
+// arrived today. The number is the count of handlers the audit must find, so it moves with a route
+// rather than being a coincidence.
+export const EXPECTED_PLATFORM_APIS = 109;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

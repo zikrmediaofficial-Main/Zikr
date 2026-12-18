@@ -32,8 +32,11 @@ on:
         required: true
         type: string
 
+# contents: write because a DRAFT release is invisible to a read-only token - GitHub only shows
+# drafts to users with push access. The workflow reads one asset and writes nothing; the wider token
+# is what lets it see the draft at all, and publishing stays a human action.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   upload:

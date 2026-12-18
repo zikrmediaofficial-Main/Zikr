@@ -140,6 +140,11 @@ const CANONICAL_API_GUARDS = {
   // permission; kids.manage is enforced only when the stored request is Kids.
   "src/app/api/admin/videos/[id]/retry/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/video/requests/[id]/master/route.ts POST": ["video.manage"],
+  // Placing a handmade film needs the step-up that governs video work AND the permission that
+  // governs publishing, because the row it writes is what the social publishers act on. The GET is
+  // the same pair: it reports placement state, which is publishing state.
+  "src/app/api/admin/video/manual-episode/route.ts POST": ["video.manage", "social.publish"],
+  "src/app/api/admin/video/manual-episode/route.ts GET": ["video.manage", "social.publish"],
   "src/app/api/admin/video/switches/route.ts POST": ["video.manage"],
   "src/app/api/admin/video/slots/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/[id]/route.ts GET": ["video.manage", "kids.manage"],
@@ -151,6 +156,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/videos/create/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/upload/route.ts POST": ["video.manage"],
+  "src/app/api/admin/videos/promo-render/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/upload/route.ts GET": [],
   "src/app/api/admin/youtube-facebook/register-media/route.ts POST": ["media.manage"],
   "src/app/api/admin/youtube-facebook/upload-url/route.ts POST": ["media.manage"],

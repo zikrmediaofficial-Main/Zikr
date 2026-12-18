@@ -20,6 +20,7 @@ import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 import { HADY_EPISODE_REVIEWS, HADY_EPISODES } from "@/features/videos/data/hady-episodes";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
+import { RenderPromoButton } from "@/features/admin/video-library/render-promo-button";
 import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
 import { NextKidsEpisodeButton } from "@/features/admin/video-library/next-kids-episode-button";
 
@@ -170,6 +171,7 @@ export default async function VideoLibraryPage() {
                     height={film.height}
                     durationSeconds={film.durationSeconds}
                   />}
+                  {access.canManage && <RenderPromoButton slug={film.slug} />}
                 </div>
               </article>
             ))}
