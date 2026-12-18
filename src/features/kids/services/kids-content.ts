@@ -93,7 +93,21 @@ async function getDatabaseKidsContent(): Promise<KidsDatabaseState> {
   return { configured: true, items, knownSlugs };
 }
 
-async function getDatabaseKidsContentBySlug(slug: string): Promise<{
+type KidsReadCache = { cacheable?: boolean };
+
+/**
+ * A route with generateStaticParams renders inside a static context, and a no-store read
+ * there is a bailout error rather than a read - that is what turned every Arabic kids
+ * content slug into a 500 from 2026-12-15 23:00Z. The 404 guard in the layout still needs
+ * the row, so the layout asks for a cacheable read. It carries no time-based revalidate:
+ * on this deployment that would make the route ISR and put every view on a Worker
+ * invocation, so the deploy and the cache tags carry the change instead.
+ */
+function cacheInit(cache?: KidsReadCache) {
+  return cache?.cacheable ? { cache: "force-cache" as const } : {};
+}
+
+async function getDatabaseKidsContentBySlug(slug: string, cache?: KidsReadCache): Promise<{
   configured: boolean;
   item: KidsItem | null;
   knownSlugs: Set<string> | null;
@@ -111,14 +125,14 @@ async function getDatabaseKidsContentBySlug(slug: string): Promise<{
         // with no retry is enough for a healthy database and short enough that a
         // sick one cannot take the Worker with it. The client falls back to the
         // bundled content at four seconds.
-        { timeoutMs: 3_000, retries: 0 },
+        { timeoutMs: 3_000, retries: 0, ...cacheInit(cache) },
       ),
       "Kids public content detail query",
     )),
     Promise.resolve().then(async () => requireSupabaseRows<KidsVisibilityDbRow>(
       await supabaseServerAdminRequest<unknown>(
         `/rest/v1/kids_content?select=slug&slug=eq.${encodedSlug}&limit=1`,
-        { timeoutMs: 3_000, retries: 0 },
+        { timeoutMs: 3_000, retries: 0, ...cacheInit(cache) },
       ),
       "Kids detail visibility query",
     )),
@@ -174,12 +188,13 @@ export async function getKidsContent(locale?: Locale): Promise<KidsItem[]> {
 export async function getKidsContentBySlug(
   slug: string,
   locale?: Locale,
+  cache?: KidsReadCache,
 ): Promise<KidsItem | null> {
   const activeLocale = locale ?? await getRequestLocale();
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) return null;
 
-  const database = await getDatabaseKidsContentBySlug(cleanSlug);
+  const database = await getDatabaseKidsContentBySlug(cleanSlug, cache);
   if (!database.configured) {
     const fallback = FALLBACK_KIDS_CONTENT.find((item) => item.slug.toLowerCase() === cleanSlug) ?? null;
     if (!fallback || !isKidsContentPubliclyVisible(fallback)) return null;

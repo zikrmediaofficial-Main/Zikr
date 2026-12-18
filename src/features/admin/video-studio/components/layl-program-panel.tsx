@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
+import { buildLaylEpisodeRequestBody } from "@/features/videos/services/layl-program-schedule";
 import {
   LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME,
   type LaylEpisode,
@@ -92,22 +93,7 @@ export default function LaylProgramPanel() {
       const response = await fetch("/api/admin/videos/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: LAYL_PROGRAM_TITLE + " | الموسم الأول | الحلقة " + activeEpisode.number + ": " + activeEpisode.title,
-          description: activeEpisode.description,
-          category: "other",
-          narration,
-          content: {
-            workflow: "layl-program", seriesId: LAYL_PROGRAM_ID, seriesTitle: LAYL_PROGRAM_TITLE,
-            seasonNumber: 1, episodeNumber: activeEpisode.number, episodeTitle: activeEpisode.title,
-            voiceProfile: LAYL_VOICE_PROFILE, language: "ar-EG", audience: "general",
-            contentFormat: "weekly_program_episode", videoFormat: "vertical", resolution: "1080x1920",
-            visualTheme: LAYL_VISUAL_THEME, visualBackground: activeEpisode.visualBackground, sourceType: "editorial",
-            sourceLabel: activeEpisode.referenceLabel, sourceUrl: activeEpisode.referenceUrl,
-            editorialNote: activeEpisode.editorialNote,
-            approvalStatus: "awaiting_human_review",
-          },
-        }),
+        body: JSON.stringify(buildLaylEpisodeRequestBody(activeEpisode, narration)),
       });
       const payload = await response.json().catch(() => ({}));
       if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;

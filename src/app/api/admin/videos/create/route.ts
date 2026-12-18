@@ -6,6 +6,11 @@ import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
+import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
+import { manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
+import { ADHKAR_EDITORIAL_BRIEFS } from "@/features/videos/data/adhkar-editorial-briefs";
+import { resolveComparableSourceText } from "@/features/videos/services/video-source-text-gate";
 import { resolveVideoSource } from "@/features/videos/services/video-sources";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -23,7 +28,7 @@ import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@/features/videos/shows/topic-backgrounds";
-import { validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
+import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
 import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
@@ -199,7 +204,51 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      narration = source.text;
+      // Ayah 1 of a bundled surah is the id the resolver reports for every ayah of that surah, and the film it
+      // builds is the whole surah from the licensed recording the worker already films. On 2026-12-17
+      // thirty-six quran films were completed, thirty of them on ayah 1, and the only ayah carrying two films
+      // was al-Fatiha 1:1; each was valid on its own, so no gate caught them. The rule and its reasoning live
+      // in quran-manual-film-policy.ts, and every surah outside the twelve stays open.
+      if (category === "quran") {
+        const reference = /^quran:(\d+):(\d+)$/.exec(source.id);
+        const refusal = reference
+          ? manualQuranFilmRefusal({ surahId: Number(reference[1]), ayahNumber: Number(reference[2]) })
+          : null;
+        if (refusal) {
+          return NextResponse.json(
+            { error: refusal },
+            { status: 422, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      }
+      // The seed resolves a corpus-backed adhkar entry to the dhikr itself and refuses an editorial
+      // brief before a row exists (dropEditorialAdhkarSources, assertAdhkarCardText). This route is
+      // the other door to the same table and did neither: on 2026-12-16 it wrote an adhkar request
+      // whose card text was the source's brief or empty, and the worker refused it at render time
+      // after the operator had been told the request was created. Both doors now call the same
+      // functions, so they cannot disagree about what the card will draw.
+      let sourceText: string = source.text ?? "";
+      if (category === "adhkar") {
+        try {
+          assertNotEditorialAdhkarSource(
+            { id: source.id, text: source.text },
+            ADHKAR_EDITORIAL_BRIEFS,
+            "هذا المصدر",
+          );
+          sourceText = resolveComparableSourceText(source);
+          assertAdhkarCardText(sourceText, String(source.id ?? "adhkar request"));
+        } catch (error) {
+          return NextResponse.json(
+            {
+              error:
+                "لا يمكن إنشاء فيديو أذكار من هذا المصدر: " +
+                (error instanceof Error ? error.message : String(error)),
+            },
+            { status: 422 }
+          );
+        }
+      }
+      narration = sourceText;
       content = {
         ...content,
         type: category,
@@ -207,9 +256,9 @@ export async function POST(request: NextRequest) {
         sourceId: source.id,
         sourceUrl: source.sourceUrl,
         sourceLabel: source.sourceLabel,
-        textAr: source.text,
-        text: source.text,
-        prompt: source.text,
+        textAr: sourceText,
+        text: sourceText,
+        prompt: sourceText,
         aiMode: "source_locked",
         sourceVerifiedAtRequest: true,
         audience: source.audience ?? "general",
@@ -233,6 +282,21 @@ export async function POST(request: NextRequest) {
           ? {
               surahId: Number(source.id.split(":")[1]),
               ayahNumber: Number(source.id.split(":")[2]),
+            }
+          : {}),
+        // A quran source that knows its measured boundaries is a verse, not the chapter. The render cuts
+        // the bundled recording to these two numbers, which is the same pair of content fields the worker
+        // writes for its own window films - one film spec, two callers, so a manual verse and an automatic
+        // window cannot diverge in what they draw or how they cut.
+        ...(category === "quran" && source.window
+          ? {
+              quranWindow: { fromAyah: source.window.fromAyah, toAyah: source.window.toAyah },
+              fromAyah: source.window.fromAyah,
+              toAyah: source.window.toAyah,
+              audioStartMs: source.audioStartMs ?? null,
+              audioEndMs: source.audioEndMs ?? null,
+              cardText: source.cardText ?? null,
+              quranAyahs: [{ ayahNumber: source.window.fromAyah, text: sourceText }],
             }
           : {}),
       };
@@ -468,10 +532,18 @@ export async function POST(request: NextRequest) {
         theme,
         background: backgroundForTheme(theme as keyof typeof SHOW_TOPIC_BACKGROUNDS),
         segments,
+        // The approval names what the reviewer approved: the digest of these segments as they will be
+        // read, the source they recite, and where the text was shown. Editing the script afterwards
+        // changes the digest and the approval stops covering it.
         review: {
           status: "approved" as const,
           reviewer: auth.profile.id,
           reviewedAt: new Date().toISOString(),
+          shown: {
+            scriptSha256: hadyScriptSha256(segments),
+            artifact: "admin create route: the submitted segments, reviewed before submission",
+            sourceId: verifiedSource.id,
+          },
         },
       } as HadyEpisode;
       const knownBackgrounds = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));

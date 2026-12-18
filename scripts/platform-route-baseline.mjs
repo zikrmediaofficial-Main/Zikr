@@ -7,6 +7,8 @@
 // The one added is /tafsir/[juz]: the 30 juz reading pages.
 // The two added are /about/founder and its English mirror, the founder page inside the
 // platform section.
+// The two added are /layl, the Layl programme page, and its English mirror.
+// The two added are /licences, the sources and licences page, and its English mirror.
 // Both route discovery and project-integrity checks import this single source of truth.
 // The taxonomy moves consolidate two page entries; the founder pages remain.
 
@@ -24,7 +26,9 @@
 // The newest two are the video control centre's slot pages and their English mirror.
 // The newest two are the English request and recovery pages, so the sign-in surface exists in
 // both trees rather than only in Arabic.
-export const EXPECTED_PLATFORM_PAGES = 248;
+// The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
+// backgrounds and programme episodes with publish, use and next-episode actions.
+export const EXPECTED_PLATFORM_PAGES = 253;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
@@ -43,7 +47,12 @@ export const EXPECTED_PLATFORM_PAGES = 248;
 // bookmark now call instead of a Server Action: a page carrying an action cannot be published as
 // a static file, and /mushaf and /quran were the only content pages the deploy refused for it.
 // The newest three are the video publish-slot APIs the control centre dispatches through.
-export const EXPECTED_PLATFORM_APIS = 105;
+// The two added on 2026-12-16 are /api/profile/tiktok/connect and /api/profile/tiktok/disconnect,
+// the creator's own TikTok link, which needs a route rather than a Server Action for the same reason.
+// 109: the promo-render route (which starts a render) and the manual-episode placement route both
+// arrived today. The number is the count of handlers the audit must find, so it moves with a route
+// rather than being a coincidence.
+export const EXPECTED_PLATFORM_APIS = 109;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

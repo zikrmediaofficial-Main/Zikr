@@ -1,0 +1,269 @@
+name: cf-analytics
+
+# Manual only, read-only, no deploy path. Two questions that kept being answered with "we would need
+# a zone token":
+#
+#   1. what a Worker invocation costs in CPU, per script. The plan's GraphQL schema does not serve
+#      cpuTimeP50 (refused by name on 2026-12-16), so this workflow reports requests and errors and
+#      says plainly that it cannot answer the CPU question; the Observability step is what tries;
+#   2. whether a burst of /_next/static requests returned 4xx in a given minute, which is the one
+#      open question about the /editorial-policy error boundary on 2026-12-15 around 15:35 Cairo.
+#
+# It uses the CLOUDFLARE_API_TOKEN the deploy already holds and the zone id the repository already
+# carries as a variable, so nothing new is needed. The GraphQL API answers both datasets; if a
+# dataset or field is not available on this plan, the raw response is printed rather than swallowed.
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Start of the window, ISO 8601 UTC (default: 24 hours before now)"
+        required: false
+        type: string
+        default: ""
+      until:
+        description: "End of the window, ISO 8601 UTC (default: now)"
+        required: false
+        type: string
+        default: ""
+      script:
+        description: "Worker script name for the CPU query"
+        required: false
+        type: string
+        default: "zikr"
+      path_prefix:
+        description: "Request path prefix for the status query. `_like` needs wildcards: /_next/static alone matches one exact path and returns nothing."
+        required: false
+        type: string
+        default: "/_next/static%"
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Worker requests and errors (this plan serves no CPU percentiles)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          echo "window $since .. $until, script $SCRIPT"
+          jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors subrequests}dimensions{scriptName datetime}}}}}",
+            variables: {acct:$acct, since:$since, until:$until, script:$script}
+          }' > /tmp/cpu.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/cpu.json -o /tmp/cpu-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/cpu-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/cpu-out.json)"
+            exit 1
+          fi
+          jq . /tmp/cpu-out.json
+          # The plan's GraphQL schema has no cpuTimeP50 on workersInvocationsAdaptive: the API
+          # refuses the field by name. Measured on 2026-12-16 (run 49784674580): "unknown field
+          # cpuTimeP50". The query asks only for what this plan serves, and the step says what it
+          # cannot answer rather than printing a zero, which would read as "no CPU used".
+          echo "CPU percentiles: not available on this plan's GraphQL schema (unknown field cpuTimeP50). This step reports requests, errors and subrequests, not CPU. Per-invocation CPU lives in Workers Observability, which the last step of this job reads."
+          echo "--- request rows ---"
+          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.datetime) requests=\(.sum.requests) errors=\(.sum.errors) subrequests=\(.sum.subrequests)"' /tmp/cpu-out.json
+
+      - name: Invocation outcomes, so the rejection rate sits beside the percentiles
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors}dimensions{status}}}}}",
+            variables: {acct:$acct, since:$since, until:$until, script:$script}
+          }' > /tmp/outcomes.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/outcomes.json -o /tmp/outcomes-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/outcomes-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/outcomes-out.json)"
+            exit 1
+          fi
+          jq . /tmp/outcomes-out.json > /tmp/outcomes-pretty.json
+          head -60 /tmp/outcomes-pretty.json
+          echo "--- outcome rows ---"
+          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.status) requests=\(.sum.requests) errors=\(.sum.errors)"' /tmp/outcomes-out.json
+
+      - name: CPU by route, if this plan serves it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          jq -n --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" '{
+            query: "query($zone:String!,$since:Time!,$until:Time!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:200,filter:{datetime_geq:$since,datetime_leq:$until},orderBy:[count_DESC]){count dimensions{clientRequestPath}}}}}",
+            variables: {zone:$zone, since:$since, until:$until}
+          }' > /tmp/routecpu.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/routecpu.json -o /tmp/routecpu-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/routecpu-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/routecpu-out.json)"
+            exit 1
+          fi
+          jq . /tmp/routecpu-out.json > /tmp/routecpu-pretty.json
+          head -40 /tmp/routecpu-pretty.json
+          # httpRequestsAdaptiveGroups has no cpuTime: the field is refused by name, which is the
+          # answer to "can the zone dataset break CPU down by route" - it cannot. Workers
+          # Observability is the surface that carries per-invocation CPU with a request URL.
+          echo "CPU by route: not available from the zone dataset - httpRequestsAdaptiveGroups serves no cpuTime field on this plan, so this step reports request counts by path and nothing about CPU. Per-invocation CPU lives in Workers Observability, which the last step of this job reads."
+          echo "--- route request counts ---"
+          jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.clientRequestPath) count=\(.count)"' /tmp/routecpu-out.json
+
+      - name: Per-route CPU from Workers Observability, discovering its own field names
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          from_ms=$(( $(date -u -d "$since" +%s) * 1000 ))
+          to_ms=$(( $(date -u -d "$until" +%s) * 1000 ))
+          echo "telemetry window $since .. $until, script $SCRIPT"
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/observability/telemetry"
+
+          # The zone dataset has no CPU. This dataset does, but its field names are not something I
+          # am willing to guess: a wrong key here returns a clean empty result, which is the exact
+          # failure this workflow now refuses. So ask the API what its keys are called first, and
+          # build the query from the answer.
+          for needle in cpu url script; do
+            jq -n --argjson from "$from_ms" --argjson to "$to_ms" --arg n "$needle" \
+              '{datasets:[], keyNeedle:{value:$n, matchCase:false}, from:$from, to:$to}' > "/tmp/tk-$needle.json"
+            code=$(curl -sS -o "/tmp/tk-$needle-out.json" -w '%{http_code}' -X POST "$base/keys" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+              --data-binary "@/tmp/tk-$needle.json")
+            echo "--- keys matching '$needle' (HTTP $code) ---"
+            head -c 3000 "/tmp/tk-$needle-out.json"; echo
+            if [ "$code" != "200" ]; then
+              echo "::error::the telemetry keys endpoint answered HTTP $code - this token cannot read Workers Observability. Nothing below can be read as 'no data'."
+              exit 1
+            fi
+          done
+
+          cpu_key=$(jq -r '[.. | objects | (.key // empty) | strings | select(test("cpu";"i"))] | first // empty' /tmp/tk-cpu-out.json)
+          url_key=$(jq -r '[.. | objects | (.key // empty) | strings | select(test("request\\.(url|path)";"i"))] | first // empty' /tmp/tk-url-out.json)
+          script_key=$(jq -r '[.. | objects | (.key // empty) | strings | select(test("scriptName";"i"))] | first // empty' /tmp/tk-script-out.json)
+          echo "chosen cpu=$cpu_key url=$url_key script=$script_key"
+          if [ -z "$cpu_key" ] || [ -z "$url_key" ]; then
+            echo "::error::the keys endpoint did not offer a CPU key and a request-URL key (cpu='$cpu_key' url='$url_key'). The candidate names are printed above; build the query from those rather than from an assumption."
+            exit 1
+          fi
+
+          filters='[]'
+          if [ -n "$script_key" ]; then
+            filters=$(jq -cn --arg k "$script_key" --arg v "$SCRIPT" '[{key:$k, operation:"eq", type:"string", value:$v}]')
+          else
+            echo "note: no scriptName key offered; this is account-wide, and zikr-admin shares the account"
+          fi
+          # Which calculation operators this query schema accepts is not documented anywhere this
+          # step can read: "p50" was refused on 2026-12-16 with `invalid_union ... discriminator:
+          # operator, No matching discriminator` (run 49838879572). So the step asks in order and
+          # keeps the first operator set that answers, printing which one did. If none answers, it
+          # says CPU-by-route is not available from this endpoint instead of printing a zero.
+          try_ops() {
+            local label="$1" calcs="$2"
+            jq -n --argjson from "$from_ms" --argjson to "$to_ms" \
+                  --arg url "$url_key" --argjson filters "$filters" --argjson calcs "$calcs" '{
+              queryId: "zikr-route-cpu",
+              timeframe: {from:$from, to:$to},
+              view: "calculations",
+              ignoreSeries: true,
+              limit: 40,
+              parameters: {
+                datasets: [],
+                filters: $filters,
+                calculations: $calcs,
+                groupBys: [{type:"string", value:$url}],
+                orderBy: {value:"invocations", order:"desc"}
+              }
+            }' > /tmp/telemetry.json
+            code=$(curl -sS -o /tmp/telemetry-out.json -w '%{http_code}' -X POST "$base/query" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+              --data-binary @/tmp/telemetry.json)
+            echo "--- telemetry query with $label (HTTP $code) ---"
+            head -c 1500 /tmp/telemetry-out.json; echo
+            [ "$code" = "200" ] && ! jq -e '.success == false' /tmp/telemetry-out.json > /dev/null 2>&1
+          }
+
+          calcs_avg=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"avg",alias:"cpu_avg_ms",key:$cpu,keyType:"number"}]')
+          calcs_median=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"median",alias:"cpu_median_ms",key:$cpu,keyType:"number"}]')
+          calcs_p50=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"p50",alias:"cpu_p50_ms",key:$cpu,keyType:"number"},{operator:"p99",alias:"cpu_p99_ms",key:$cpu,keyType:"number"}]')
+          calcs_count=$(jq -cn '[{operator:"count",alias:"invocations"}]')
+
+          used=""
+          if try_ops "avg" "$calcs_avg"; then used="avg"; 
+          elif try_ops "median" "$calcs_median"; then used="median"
+          elif try_ops "p50 and p99" "$calcs_p50"; then used="p50"
+          elif try_ops "count only" "$calcs_count"; then used="count"
+          else
+            echo "::error::the telemetry query refused every calculation operator this step tried (avg, median, p50/p99, count). The bodies above are the evidence; this is not a no-data answer."
+            exit 1
+          fi
+          echo "CPU calculation this endpoint answered with: $used"
+          if [ "$used" = "count" ]; then
+            echo "CPU by route: not available from Workers Observability either - it answered the count of invocations and refused every CPU operator tried. This step reports request counts per route and no CPU number."
+          fi
+          echo "--- per-route rows ---"
+          jq -r '(.result.run.calculations // .result.calculations // []) as $rows
+                 | if ($rows | length) == 0 then "no rows extracted - the raw body above is the evidence" else
+                   ($rows[] | "\(.groupBy // .group // .key // "?") invocations=\(.invocations // .count) cpu_avg=\(.cpu_avg_ms // "n/a") cpu_median=\(.cpu_median_ms // "n/a") cpuP50=\(.cpu_p50_ms // "n/a") cpuP99=\(.cpu_p99_ms // "n/a")") end' /tmp/telemetry-out.json
+
+      - name: Requests by status for a path prefix
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          PREFIX: ${{ inputs.path_prefix }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          jq -n --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" --arg prefix "$PREFIX" '{
+            query: "query($zone:String!,$since:Time!,$until:Time!,$prefix:String!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:200,filter:{datetime_geq:$since,datetime_leq:$until,clientRequestPath_like:$prefix},orderBy:[count_DESC]){count dimensions{clientRequestPath edgeResponseStatus datetime}}}}}",
+            variables: {zone:$zone, since:$since, until:$until, prefix:$prefix}
+          }' > /tmp/http.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/http.json -o /tmp/http-out.json
+          # Print a bounded slice to a file first: piping jq into head closes the pipe, jq dies on
+          # SIGPIPE, and pipefail then fails the step after the query had already answered.
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/http-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/http-out.json)"
+            exit 1
+          fi
+          jq . /tmp/http-out.json > /tmp/http-pretty.json
+          head -60 /tmp/http-pretty.json
+          echo "--- path rows ---"
+          jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.datetime) \(.dimensions.edgeResponseStatus) \(.count) \(.dimensions.clientRequestPath)"' /tmp/http-out.json

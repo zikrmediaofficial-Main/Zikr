@@ -27,7 +27,7 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
-import { readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +37,10 @@ import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
-import { settleVerdict } from "./contrast-instruments.mjs";
+import { contentVerdict, settleVerdict } from "./contrast-instruments.mjs";
+
+/** Where a failing element's own picture is written, so a verdict carries its evidence. */
+const CROP_DIR = process.env.SWEEP_CROP_DIR || join(tmpdir(), "contrast-crops");
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -173,6 +176,37 @@ const STAMP = () => {
     return "section" + index;
   };
   const meta = [];
+  // Hidden on purpose is not a contrast result. A closed <details> still lays its content out, so
+  // the element has a box and a colour, and on 2026-12-17 the sweep measured cream ink against the
+  // cream page around the panel: 6 on /admin/video/studio and 2 on /admin/kids, none of them
+  // visible to a person, and all 8 reported as failures. They are counted and named instead of
+  // being measured, and instead of being dropped in silence.
+  const hiddenAncestor = (el) => {
+    const closed = el.closest("details:not([open])");
+    if (closed) {
+      const summary = closed.querySelector("summary");
+      if (!summary || !summary.contains(el)) return "closed details";
+    }
+    if (el.closest("[hidden]")) return "[hidden]";
+    if (el.closest('[aria-hidden="true"]')) return "aria-hidden";
+    return null;
+  };
+  // The element's own opacity times every ancestor's, up to the root. A computed colour does not
+  // carry opacity: a disabled button at 0.72 painting cream over a dark card declares cream and
+  // paints cream at 72%, and the ink-presence check then refuses an element that is simply faded.
+  // The product travels with the element so the declared ink can be faded the same way the page
+  // fades it.
+  const opacityProduct = (el) => {
+    let product = 1;
+    let node = el;
+    while (node) {
+      const value = parseFloat(getComputedStyle(node).opacity);
+      if (Number.isFinite(value)) product *= value;
+      node = node.parentElement;
+    }
+    return Math.max(0, Math.min(1, product));
+  };
+  const hidden = [];
   let idx = 0;
   for (const el of main.querySelectorAll("p,span,h1,h2,h3,li,a,button")) {
     if (el.children.length > 0) continue;
@@ -182,12 +216,28 @@ const STAMP = () => {
     if (rect.width < 24 || rect.height < 10) continue;
     const style = getComputedStyle(el);
     if (style.visibility === "hidden") continue;
+    const hiddenBy = hiddenAncestor(el);
+    if (hiddenBy) {
+      hidden.push({ text: text.slice(0, 44), why: hiddenBy });
+      continue;
+    }
     el.setAttribute("data-sweep-idx", String(idx));
     const owner = el.closest("section");
     meta.push({
       idx: idx++,
       text: text.slice(0, 44),
+      // What the element IS, not only what it says. A verdict that names a label and a colour
+      // pair cannot be told apart from a measurement artifact: on 2026-12-16 a WORSE verdict
+      // reported "Go to search" at 1.51 on rgb(188,198,186), a colour that appears nowhere in
+      // the source, and two people went looking for a regression the tree could not produce.
+      // The tag and the class list are what make the next red a five-minute read.
+      tag: el.tagName.toLowerCase(),
+      classes: (typeof el.className === "string" ? el.className : "").slice(0, 240),
       color: toRgba(style.color),
+      // Opacity multiplies down the tree, and a computed colour does not carry it. The product of
+      // every ancestor's opacity (the element's own included) is what fades the ink, so it travels
+      // with the element and is folded into the declared ink before the presence check.
+      opacity: opacityProduct(el),
       // WCAG AA asks 4.5:1 of normal text and 3:1 of large text, which is 18pt (24px) or 14pt
       // (18.66px) when bold. Applying 4.5 to a page of large gold display type fails text that
       // is legible and conformant, so the threshold is computed from the element itself.
@@ -198,6 +248,7 @@ const STAMP = () => {
   }
   return {
     meta,
+    hidden,
     sections: sections.map((section, index) => ({ label: labelOf(section, index) })),
     scrollHeight: document.body.scrollHeight,
   };
@@ -227,7 +278,28 @@ if (!(await acquireLock())) process.exit(3);
 process.on("exit", releaseLock);
 process.on("SIGINT", () => { releaseLock(); process.exit(130); });
 
-const browser = await chromium.launch();
+// The admin surface is behind a session, and this is the one place a session enters the sweep.
+// Everything else about the run is identical, so an admin page is measured with the same floor and
+// the same pixel sampling as a public one. Without a session the panel answers with its login page,
+// which measures as a handful of clean elements - so a caller that asks for admin pages without a
+// cookie is refused rather than quietly measuring the login screen and calling the panel clean.
+// The refusal happens before the browser is launched: it is a question about the request, not about
+// the page, and it must be answerable without Chromium.
+const SESSION_COOKIE = (process.env.SWEEP_SESSION_COOKIE ?? "").trim();
+const ADMIN_PAGES = (process.env.SWEEP_ADMIN_PAGES ?? "").trim().length > 0;
+if (ADMIN_PAGES && !SESSION_COOKIE) {
+  console.error(
+    "[contrast] admin pages were requested but SWEEP_SESSION_COOKIE is empty; refusing to measure a login page and call it the panel",
+  );
+  process.exit(2);
+}
+
+// SWEEP_CHROME points the sweep at a browser this machine already has. The bundled headless
+// shell is the default; a runner or a workstation with only a system Chrome can still measure,
+// which is what makes the fixture check runnable outside CI.
+const browser = await chromium.launch(
+  process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : {},
+);
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
 const context = await browser.newContext({
@@ -235,6 +307,16 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
   ...(Object.keys(HEADERS).length ? { extraHTTPHeaders: HEADERS } : {}),
 });
+if (SESSION_COOKIE) {
+  const url = new URL(BASE);
+  const cookies = SESSION_COOKIE.split(";")
+    .map((pair) => {
+      const index = pair.indexOf("=");
+      return { name: pair.slice(0, index).trim(), value: pair.slice(index + 1).trim(), domain: url.hostname, path: "/" };
+    })
+    .filter((cookie) => cookie.name);
+  await context.addCookies(cookies);
+}
 let page = await context.newPage();
 const ATTEMPTS = 4;
 const SLOW_ATTEMPTS = 2;
@@ -245,6 +327,10 @@ const PAGE_BUDGET_MS = 90_000;
 // abandoned. The video grid's thumbnails settle well inside it, and a page that has not settled
 // by then is not going to.
 const SETTLE_TIMEOUT_MS = 8_000;
+// How long the CONTENT may keep arriving after the shell is up. The two pages that fooled settle()
+// on 2026-12-17 resolved their data within a second or two of the shell; six seconds is generous
+// for that and short enough that a page which never resolves is named instead of measured.
+const CONTENT_TIMEOUT_MS = 6_000;
 const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
@@ -399,19 +485,41 @@ for (const target of SWEEP_TARGETS) {
       }
     };
     await settle();
-    // Wait for the text to stop arriving, not merely for it to have started: a page that has
-    // painted its shell reports a handful of elements and then grows. Three consecutive quiet
-    // samples, or ten samples, whichever comes first.
+    // Fonts and images are not the content. Two admin pages - the dashboard and the video request
+    // queue - were measured at 34 and 50 elements on one build and 196 and 1156 on the previous
+    // one, on bytes that changed neither page: both fill from a data read that resolves after the
+    // shell paints, and a skeleton table has no pending image for settle() to wait on. So give the
+    // network a bounded moment to go quiet, then require the element count to hold still, and
+    // treat a page that still declares [data-contrast-pending] as unfinished rather than clean.
+    await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
+    const contentStartedAt = Date.now();
     let stamped = await page.evaluate(STAMP);
     let stable = 0;
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       await page.waitForTimeout(500);
       const next = await page.evaluate(STAMP);
-      stable = next.meta.length === stamped.meta.length ? stable + 1 : 0;
+      const pendingMarker = await page
+        .evaluate(() => document.querySelector("[data-contrast-pending]") !== null)
+        .catch(() => false);
+      stable = next.meta.length === stamped.meta.length && !pendingMarker ? stable + 1 : 0;
       stamped = next;
-      if (stable >= 3) break;
+      const verdict = contentVerdict({
+        quietSamples: stable,
+        pendingMarker,
+        waitedMs: Date.now() - contentStartedAt,
+        timeoutMs: CONTENT_TIMEOUT_MS,
+      });
+      if (verdict.settled) return stamped;
+      if (Date.now() - contentStartedAt >= CONTENT_TIMEOUT_MS) {
+        // Not a pass. The page never finished arriving, so nothing measured on it counts.
+        const unfinished = new Error(`the page never finished arriving: ${verdict.reason}`);
+        unfinished.unsettled = true;
+        throw unfinished;
+      }
     }
-    return stamped;
+    const unfinished = new Error("the page never finished arriving: the element count was still moving");
+    unfinished.unsettled = true;
+    throw unfinished;
   };
   const pageStartedAt = Date.now();
   const isSlowFailure = (error) => {
@@ -494,15 +602,30 @@ for (const target of SWEEP_TARGETS) {
   // resolved silently, because a gate that believes one instrument alone either blocks a
   // correct page or waves a broken one through.
   const record = (box, meta, slice) => {
-    const sample = measureElement(slice, box, meta.color);
+    const sample = measureElement(slice, box, meta.color, meta.opacity ?? 1);
     if (!sample) return false;
     // The ink and the surface have to describe the same element. When they do not, the box we
     // sampled is not the element's box - a stale rect against a fresh screenshot - and the
     // ratio is a number about two different places on the page. It is not a pass and it is not
     // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
     // this is the shape that rolled back a good deploy: the correct ink against the page paper.
-    if (sample.verified === false) {
-      unverified.push({ idx: box.idx, text: meta.text, section: meta.section, ink: sample.ink, bg: sample.bg, inkDistance: sample.inkDistance });
+    if (sample.verified === false || sample.lowCoverage) {
+      // Two ways a box is not a reading: the ink the browser declared is not in it, or the colour
+      // it did find is a sliver rather than the surface (the rounded-button case, 2026-12-17).
+      unverified.push({
+        idx: box.idx,
+        text: meta.text,
+        section: meta.section,
+        ink: sample.ink,
+        bg: sample.bg,
+        inkDistance: sample.inkDistance,
+        coverage: Number(sample.coverage.toFixed(2)),
+        why: sample.lowCoverage
+          ? "the colour it measured covers a sliver of the box, not the surface"
+          : sample.degenerate
+            ? "the ink and its surface composite to the same colour, so there is nothing to measure"
+            : "the box did not contain the ink it was measured with",
+      });
       return false;
     }
     seen.add(box.idx);
@@ -522,6 +645,8 @@ for (const target of SWEEP_TARGETS) {
       threshold,
       fontSize: meta.fontSize,
       text: meta.text,
+      tag: meta.tag,
+      classes: meta.classes,
       ratio: Number(sample.ratio.toFixed(2)),
       pixelRatio: Number(sample.pixelRatio.toFixed(2)),
       bg: sample.bg,
@@ -534,6 +659,24 @@ for (const target of SWEEP_TARGETS) {
       surfaceCoverage: Number(sample.coverage.toFixed(2)),
       inkDistance: sample.inkDistance,
     };
+    // A failing element leaves its own picture. The number says how dark it read; the crop says
+    // what was read, which is the only way to tell a pale control from a pale scrim over a dark
+    // one after the run has finished.
+    if (inkLow && pixelLow) {
+      try {
+        const width = Math.max(1, Math.round(box.width));
+        const height = Math.max(1, Math.round(box.height));
+        const crop = new PNG({ width, height });
+        PNG.bitblt(slice, crop, Math.round(box.x), Math.round(box.y), width, height, 0, 0);
+        mkdirSync(CROP_DIR, { recursive: true });
+        const file = join(CROP_DIR, `${path.replace(/[^a-z0-9]+/gi, "_")}-${box.idx}.png`);
+        writeFileSync(file, PNG.sync.write(crop));
+        row.crop = file;
+      } catch (error) {
+        row.crop = null;
+        row.cropError = String(error).slice(0, 160);
+      }
+    }
     elementRatios.push(row);
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
@@ -608,11 +751,26 @@ for (const target of SWEEP_TARGETS) {
   // disagreement is a page worth a human look rather than a number to argue about.
   let axeBelow = null;
   let axeIncomplete = null;
+  let axeNodes = [];
   let axeError = null;
   try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
     const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+    // Named, not counted. A count of four is a finding nobody can examine: the run that reported it
+    // is the only place those four ever existed, so the person who asked for the verdict cannot get
+    // one. Each node carries the selector, the text, the colours axe resolved and its ratio.
+    const describeAxeNode = (node, verdict) => ({
+      verdict,
+      selector: Array.isArray(node.target) ? node.target.join(" ") : String(node.target ?? ""),
+      text: String(node.html ?? "").replace(/\s+/g, " ").slice(0, 160),
+      failureSummary: String(node.failureSummary ?? "").replace(/\s+/g, " ").slice(0, 240),
+      ...(node.any?.[0]?.data ? { axeData: node.any[0].data } : {}),
+    });
+    axeNodes = [
+      ...axe.violations.flatMap((violation) => violation.nodes.map((node) => describeAxeNode(node, "below"))),
+      ...axe.incomplete.flatMap((item) => item.nodes.map((node) => describeAxeNode(node, "incomplete"))),
+    ];
     axeBelow = axe.violations.flatMap((violation) => violation.nodes).length;
     axeIncomplete = axe.incomplete.flatMap((item) => item.nodes).length;
   } catch (error) {
@@ -630,6 +788,8 @@ for (const target of SWEEP_TARGETS) {
     path,
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
+    hiddenElements: (stamped.hidden ?? []).length,
+    hiddenDetail: (stamped.hidden ?? []).slice(0, 20),
     unverifiedElements: unverified.length,
     unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
@@ -646,16 +806,30 @@ for (const target of SWEEP_TARGETS) {
     emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),
     axeBelow,
     axeIncomplete,
+    axeNodes,
     axeError,
   });
   console.log(
     `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below by both methods — normal text below ${FLOOR}:1: ${belowNormal}, large text below ${LARGE_FLOOR}:1: ${belowLarge} (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
   );
+  // Four lines per page that has any, rather than a count nobody can examine.
+  for (const node of axeNodes) {
+    const data = node.axeData ?? {};
+    console.log(
+      `    axe ${node.verdict}: ${node.selector} — "${node.text}"` +
+        (data.contrastRatio ? ` ratio ${data.contrastRatio}:1 (fg ${data.fgColor} bg ${data.bgColor}, ${data.fontSize} ${data.fontWeight})` : "") +
+        (node.failureSummary ? ` | ${node.failureSummary}` : ""),
+    );
+  }
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
   }
+  if ((stamped.hidden ?? []).length > 0) {
+    // Counted, never silently zero: hidden content is where a defect would otherwise go to die.
+    console.log(`[contrast] ${path}: ${stamped.hidden.length} element(s) not measured (hidden) - inside a closed details, [hidden] or aria-hidden, named in the artifact`);
+  }
   if (unverified.length > 0) {
-    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, named in the artifact`);
+    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, or did not carry one surface, named in the artifact`);
   }
   if (axeBelow !== null && axeBelow !== agreed.length) {
     console.log(`[contrast] ${path}: the two methods disagree (both-agree ${agreed.length}, axe ${axeBelow}); this page needs a human look`);
@@ -719,7 +893,20 @@ if (JSON_OUT) {
   // The artifact carries the same three-state answer the console does, so a later reader does
   // not have to infer "could not measure" from a count.
   const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages });
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict: { ...verdict, kind: kindForArtifact } }, null, 2));
+  // The viewport goes in the artifact. A sweep that says "clean" without recording the width it
+  // measured is the same defect as a deploy that reports success without deploying: the number
+  // survives being read by someone else, and it does not say what it is a number about. Two
+  // invocations (the deploy runs one at a time today) are then distinguishable in the artifact
+  // instead of only in the log nobody keeps.
+  writeFileSync(JSON_OUT, JSON.stringify({
+    floor: FLOOR,
+    viewport: { width: WIDTH, sliceHeight: SLICE },
+    base: BASE,
+    pages: perPage,
+    unmeasured,
+    notHtml: nonHtmlPages,
+    verdict: { ...verdict, kind: kindForArtifact },
+  }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
@@ -737,7 +924,16 @@ if (fixtureMisses.length > 0) {
 }
 if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {
-  console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
+  // One verdict, stated once. The page list and the consequence are printed together, and the
+  // consequence is read from the same verdict that decides the exit code, so this line cannot
+  // say "not fatal" about a page the run is failing on.
+  const overLimit = finalVerdict.reasons.some((reason) => reason.includes("could not be read, above the"));
+  const named = unmeasured.map((entry) => entry.path).join(", ");
+  console.warn(
+    overLimit
+      ? `[contrast] unmeasured and fatal this run: ${named} (${unmeasured.length} of ${SWEEP_TARGETS.length} pages asked for, above the ${finalVerdict.limit}-page tolerance)`
+      : `[contrast] unmeasured, recorded, and tolerated this run: ${named} (${unmeasured.length} of ${SWEEP_TARGETS.length} pages asked for, within the ${finalVerdict.limit}-page tolerance)`,
+  );
 }
 if (problems.length > 0) {
   // Two verdicts, because they are two different things. "unmeasured" means the host refused

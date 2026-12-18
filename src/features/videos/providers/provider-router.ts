@@ -1,7 +1,5 @@
 import { ClipLibraryVideoProvider } from "./clip-library-provider";
 import type { ClipLibraryStore } from "./clip-library";
-import { ComfyUIVideoProvider } from "./comfyui-provider";
-import { FreeApiVideoProvider } from "./free-api-provider";
 import { HuggingFaceSpaceVideoProvider } from "./hf-space-provider";
 import {
   getVideoEngineConfig,
@@ -22,19 +20,65 @@ import { TemplateVideoProvider } from "./template-provider";
  * names are deliberately not written here.
  */
 export const SCENE_PROVIDER_FACTORIES: Record<string, (env: NodeJS.ProcessEnv) => VideoProvider> = {
-  comfyui: env => new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
-  free_api: () => new FreeApiVideoProvider(),
+  // hf_wan belongs here deliberately. The adapter and HF_WAN_VIDEO_ENABLED both existed while this
+  // record was empty, so the flag could be switched on and change nothing: the router found no
+  // provider under the name and skipped it before any call. A flag that looks wired and is not is
+  // the worst of the three states, so the name is now a real route. The budget pre-flight that
+  // stops the call when the day's free GPU is spent lives in the adapter, where the call is made.
+  hf_wan: () => new HuggingFaceSpaceVideoProvider("wan2_2_fast", { name: "hf_wan" }),
 };
 
 /** Names of the providers the router can actually route to and that produce their own scene. */
 export const ROUTED_SCENE_PROVIDERS: readonly string[] = Object.keys(SCENE_PROVIDER_FACTORIES);
+
+/**
+ * Why a candidate provider would be skipped, or null when it would be tried.
+ *
+ * The router and the admin dry-run both call this, so the panel cannot report a different decision
+ * from the one the worker takes. Before it existed the panel read a hard-coded flag mirror and
+ * claimed hf_wan was enabled while this record had no entry for it.
+ */
+export function sceneProviderSkipReason(input: {
+  name: string;
+  config: ReturnType<typeof getVideoEngineConfig>;
+  /** Whether the router actually built a provider under this name. */
+  hasProvider: boolean;
+  /** Custom Spaces are routed by name at runtime and are not in the record above. */
+  isCustomFreeSpace: boolean;
+  /** Kids content keeps the stricter rule: free-only means nothing that can bill, quota or no quota. */
+  kidsOnly?: boolean;
+}): string | null {
+  const { name, config, hasProvider, isCustomFreeSpace } = input;
+  // Kids content does not take the ZeroGPU exemption below. A pipeline that generates children's films
+  // on a schedule must not be able to spend the owner's money, and "ZeroGPU is free until the quota runs
+  // out" is not a guarantee about what happens when it does.
+  if (config.freeOnly && input.kidsOnly && !["template", "clip_library"].includes(name) && !isCustomFreeSpace) {
+    return "free-only mode permits the local renderer and the clip library only for kids content";
+  }
+  // Free-only mode means "nothing here can bill". The built-in public Space runs on the free
+  // ZeroGPU quota, which is what this mode is for; before hf_wan was routed the allowlist named
+  // only the renderer and the clip library, so free-only would have skipped it even with a factory
+  // and its flag on. A custom Space keeps the exemption it already had.
+  if (config.freeOnly && !["template", "clip_library", "hf_wan"].includes(name) && !isCustomFreeSpace) {
+    return "free-only mode permits the public Spaces and the local renderer only";
+  }
+  if (name === "clip_library" && !config.clipLibraryEnabled) return "the clip library is switched off";
+  // The clip library serves finished manual clips and calls no AI service, so the AI switch does not gate it.
+  if (!config.aiEnabled && name !== "template" && name !== "clip_library") {
+    return "AI generation is switched off for the worker";
+  }
+  if (!hasProvider) {
+    return "the router has no factory for this name, so the flag that names it cannot do anything";
+  }
+  return null;
+}
 
 export function createVideoProviderRouter(
   templateRenderer: (
     input: VideoGenerationInput,
   ) => Promise<VideoGenerationResult>,
   env = process.env,
-  options: { clipStore?: ClipLibraryStore | null } = {},
+  options: { clipStore?: ClipLibraryStore | null; kidsOnly?: boolean } = {},
 ) {
   const config = getVideoEngineConfig(env);
   const providers: Partial<Record<string, VideoProvider>> = {
@@ -67,14 +111,18 @@ export function createVideoProviderRouter(
         // Free-only mode permits public Hugging Face Spaces and the local FFmpeg renderer only.
         // Unknown/custom endpoints may have separate billing, so they require explicit opt-in.
         const isCustomFreeSpace = config.customSpaces.some((entry) => entry.name === name);
-        if (config.freeOnly && !["template", "clip_library"].includes(name) && !isCustomFreeSpace) continue;
-        if (name === "comfyui" && !config.comfyUiEnabled) continue;
-        if (name === "free_api" && !config.freeApiEnabled) continue;
-        if (name === "clip_library" && !config.clipLibraryEnabled) continue;
-        // The clip library serves finished manual clips and calls no AI service, so the AI switch does not gate it.
-        if (!config.aiEnabled && name !== "template" && name !== "clip_library") continue;
-
         const provider = providers[name];
+        const skipReason = sceneProviderSkipReason({
+          name,
+          config,
+          hasProvider: Boolean(provider),
+          kidsOnly: options.kidsOnly === true,
+          isCustomFreeSpace,
+        });
+        if (skipReason) {
+          console.warn("[video-provider-router] Skipping " + name + ": " + skipReason);
+          continue;
+        }
         if (!provider) continue;
         let available = false;
         try {

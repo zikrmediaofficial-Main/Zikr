@@ -1,3 +1,5 @@
+import { QURAN_AYAH_TIMINGS } from "@/features/videos/services/quran-ayah-windows";
+import { bundledQuranAudioUrl } from "@/features/videos/services/bundled-quran-audio";
 /**
  * مجموعات آيات جاهزة لاختيار آية في استوديو الفيديو.
  *
@@ -43,6 +45,18 @@ export type QuranCollection = {
   title: string;
   /** Who this collection is for, so the operator can match a real request. */
   hint: string;
+  /**
+   * The words a person types when this is the moment they mean, in MSA and in
+   * Egyptian Arabic. They are matched by src/features/videos/data/quran-collection-match.ts
+   * and they are the only reason a typed situation can land on this shelf, so they
+   * are written to be read: a person can look at this list and see why «قلقان على
+   * ابني» reaches «القلق وعدم الطمأنينة», and change it if it reaches the wrong one.
+   *
+   * A keyword is matched, never a verse: the collection is the suggestion, and the
+   * verse inside it is still a curated pick whose reference is checked against the
+   * mushaf. Nothing here can put Quranic text into a video that a person did not choose.
+   */
+  keywords: readonly string[];
   picks: QuranCollectionPick[];
 };
 
@@ -106,6 +120,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "عند الضيق والكرب",
     hint: "لمن يمر بضغط لا يرى له مخرجًا.",
+    keywords: ["ضيق", "كرب", "هم", "غم", "ضغط", "مخرج", "مشكلة", "مشاكل", "أزمة", "ضايق", "مضايق", "زنقة", "مأزق", "ورطة", "مسدود", "كتمة", "اختناق", "مفيش حل", "الدنيا ضايقة", "مخنوق", "قافل", "مش لاقي حل", "مكروب", "حاجة تقفل"],
     picks: [
       {
         surahId: 94,
@@ -130,6 +145,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "عند الخوف",
     hint: "لمن يخاف من نتيجة أو من قادم لا يعرفه.",
+    keywords: ["خوف", "خايف", "خايفة", "رعب", "فزع", "تهديد", "خطر", "مجهول", "مرعوب", "خايف من بكرة", "خايف على", "خوف من المستقبل", "نتيجة مش مضمونة", "قلقان من"],
     picks: [
       {
         surahId: 3,
@@ -154,6 +170,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "عند الحزن والفقد",
     hint: "لمن فقد شيئًا أو شخصًا، أو يمر بحزن لا يجد له تفسيرًا.",
+    keywords: ["حزن", "حزين", "حزينة", "زعل", "زعلان", "فقد", "فقدت", "فقدان", "موت", "وفاة", "مات", "فراق", "بكاء", "دموع", "انكسار", "مكسور", "مبكي", "زعلان قوي"],
     picks: [
       {
         surahId: 9,
@@ -178,6 +195,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "عند المرض",
     hint: "لمن هو مريض أو يزور مريضًا.",
+    keywords: ["مرض", "مريض", "مريضة", "علاج", "مستشفى", "عملية", "وجع", "ألم", "شفاء", "تعب صحي", "صحة", "زيارة مريض", "وجعان", "داخل المستشفى", "تعبان صحيا"],
     picks: [
       {
         surahId: 26,
@@ -197,6 +215,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "بعد الذنب والندم",
     hint: "لمن عاد إلى ذنب ويظن أن الباب أُغلق.",
+    keywords: ["ذنب", "معصية", "ندم", "نادم", "توبة", "أتوب", "غلط", "غلطة", "بعدت عن الله", "تقصير", "باب مغلق", "رجوع إلى الله", "عملت غلط", "تايب", "مش قادر أبص لنفسي"],
     picks: [
       {
         surahId: 39,
@@ -221,6 +240,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "situation",
     title: "عند قرار تحتار فيه",
     hint: "لمن يقف أمام اختيار ولا يعرف أي طريق يسلك.",
+    keywords: ["قرار", "اختيار", "حيرة", "محتار", "احتار", "أي طريق", "ماذا أفعل", "إيه أعمل", "استخارة", "تردد", "خيارين", "أختار", "أروح فين", "أختار إيه", "مش عارف أعمل إيه"],
     picks: [
       {
         surahId: 3,
@@ -247,6 +267,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "feeling",
     title: "القلق وعدم الطمأنينة",
     hint: "لقلب مضطرب لا يعرف من أين يبدأ الهدوء.",
+    keywords: ["قلق", "قلقان", "قلقانة", "قلقان على", "توتر", "مضطرب", "طمأنينة", "راحة بال", "وسواس", "اضطراب", "متوتر", "مش مرتاح", "بال مش طايق", "حاسس بضيق"],
     picks: [
       {
         surahId: 13,
@@ -266,6 +287,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "feeling",
     title: "الوحدة",
     hint: "لمن يشعر أن لا أحد يسمعه.",
+    keywords: ["وحدة", "وحيد", "لوحدي", "مفيش حد", "محدش بيسمعني", "عزلة", "غربة", "انطواء", "محدش معايا", "حاسس بوحدة", "مفيش حد فاهمني"],
     picks: [
       {
         surahId: 50,
@@ -285,6 +307,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "feeling",
     title: "الامتنان والسعادة",
     hint: "لفيديو شكر بعد خير وصل، أو تذكير بنعمة قائمة.",
+    keywords: ["امتنان", "شكر", "شكرًا", "سعادة", "فرح", "فرحان", "مبسوط", "نعمة", "فضل", "حمد", "نجاح", "تخرج", "خير وصل", "الحمد لله", "ربنا كرمني", "فرحان قوي"],
     picks: [
       {
         surahId: 14,
@@ -304,6 +327,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "feeling",
     title: "التعب والإنهاك",
     hint: "لمن أنهكه يومه أو سنة كاملة.",
+    keywords: ["تعب", "تعبان", "إنهاك", "إرهاق", "مرهق", "مجهد", "مش قادر", "ضغط شغل", "سهر", "يوم طويل", "احتراق", "مهدود", "خلاص تعبت", "مش قادر أكمل"],
     picks: [
       {
         surahId: 2,
@@ -323,6 +347,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "feeling",
     title: "الرجاء والرجوع",
     hint: "لمن كاد يفقد الأمل ويحتاج بابًا مفتوحًا.",
+    keywords: ["أمل", "رجاء", "يأس", "يائس", "فقدان الأمل", "باب مفتوح", "بداية جديدة", "تفاؤل", "رجوع", "مش شايف أمل", "محتاج أبدأ من جديد", "أمل جديد"],
     picks: [
       {
         surahId: 12,
@@ -344,6 +369,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "الصباح",
     hint: "فيديو يفتح يوم المتابع قبل أن يبدأ.",
+    keywords: ["صباح", "الصبح", "أول اليوم", "بداية اليوم", "بكرة الصبح", "أول ما أصحى", "صباح الخير"],
     picks: [
       {
         surahId: 30,
@@ -363,6 +389,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "المساء",
     hint: "فيديو إغلاق يوم وتهدئة قبل الليل.",
+    keywords: ["مساء", "المغرب", "آخر اليوم", "قبل الليل", "غروب", "بعد المغرب", "مساء الخير", "بالعشية"],
     picks: [
       {
         surahId: 30,
@@ -382,6 +409,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "الليل وقبل النوم",
     hint: "فيديو يُشاهد في آخر اليوم.",
+    keywords: ["ليل", "قبل النوم", "النوم", "آخر الليل", "تهدئة", "قبل ما أنام", "مش قادر أنام", "السهرة"],
     picks: [
       {
         surahId: 32,
@@ -406,6 +434,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "الفجر",
     hint: "فيديو يرافق أذان الفجر.",
+    keywords: ["فجر", "أذان الفجر", "قبل الفجر", "صلاة الفجر", "سحور"],
     picks: [
       {
         surahId: 17,
@@ -425,6 +454,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "الجمعة",
     hint: "فيديو خميس مساءً أو جمعة صباحًا.",
+    keywords: ["جمعة", "خطبة", "خميس", "صلاة الجمعة", "يوم الجمعة", "خطبة الجمعة"],
     picks: [
       {
         surahId: 62,
@@ -439,6 +469,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "time",
     title: "رمضان",
     hint: "محتوى موسمي قبل الشهر وخلاله.",
+    keywords: ["رمضان", "صيام", "صوم", "إفطار", "تراويح", "العشر الأواخر", "ليلة القدر", "عيد الفطر", "صايم", "فاطر"],
     picks: [
       {
         surahId: 2,
@@ -600,6 +631,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "الرزق والتوكل",
     hint: "لفيديو عن العمل والسعي والرزق.",
+    keywords: ["رزق", "توكل", "عمل", "شغل", "وظيفة", "سعي", "فلوس", "بركة", "كسب", "حلال", "تجارة", "استثمار", "مفيش شغل", "قعدة البيت", "الشغل وقف"],
     picks: [
       {
         surahId: 65,
@@ -619,6 +651,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "الصبر",
     hint: "فيديو تعليمي عن معنى الصبر لا عن مكسبه فقط.",
+    keywords: ["صبر", "صابر", "اصبر", "احتساب", "صبر جميل", "تحمل", "صبري خلص", "مش قادر أستحمل"],
     picks: [
       {
         surahId: 2,
@@ -643,6 +676,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "الدعاء والقرب",
     hint: "فيديو يعلم كيف يدعو، لا ماذا يقول فقط.",
+    keywords: ["دعاء", "أدعية", "قرب", "مناجاة", "ذكر", "تسبيح", "سبحة", "أدعي", "دعوة", "بقرب من ربنا"],
     picks: [
       {
         surahId: 2,
@@ -662,6 +696,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "بر الوالدين",
     hint: "محتوى عائلي ومواسم زيارة الأهل.",
+    keywords: ["والدين", "أمي", "أبي", "بر", "أم", "أب", "عائلة", "أسرة", "صلة الرحم", "زيارة الأهل", "أهلي", "أبويا", "الوالدين"],
     picks: [
       {
         surahId: 17,
@@ -681,6 +716,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "العدل والإحسان",
     hint: "فيديو قيمي أو مناسباتي عن التعامل بين الناس.",
+    keywords: ["عدل", "ظلم", "إحسان", "حقوق", "تعامل", "إنصاف", "ميزان", "ظالم", "مظلوم", "حقي ضايع"],
     picks: [
       {
         surahId: 16,
@@ -705,6 +741,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "العلم",
     hint: "محتوى تعليمي أو بداية عام دراسي.",
+    keywords: ["علم", "تعلم", "دراسة", "مدرسة", "جامعة", "طالب", "معلم", "امتحان", "العام الدراسي", "معرفة", "مذاكرة", "امتحانات"],
     picks: [
       {
         surahId: 20,
@@ -724,6 +761,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "العفو والإصلاح",
     hint: "فيديو عن الخلافات داخل الأسرة أو العمل.",
+    keywords: ["عفو", "مسامحة", "سامح", "إصلاح", "خلاف", "خلافات", "قطيعة", "صلح", "مقاطعة", "زعل بين", "أسامح", "سامحني", "قطع بعض"],
     picks: [
       {
         surahId: 42,
@@ -748,6 +786,7 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
     group: "topic",
     title: "التوحيد",
     hint: "أساس يُعاد تقديمه كل فترة.",
+    keywords: ["توحيد", "عقيدة", "إيمان", "شرك", "أساس", "عبودية", "أساس الدين"],
     picks: [
       {
         surahId: 112,
@@ -764,13 +803,59 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
   },
 ];
 
-export function listQuranCollections(group: QuranCollectionGroupId): QuranCollection[] {
-  return QURAN_COLLECTIONS.filter((collection) => collection.group === group);
+/**
+ * The collections a picker may show: only verses whose surah has a bundled recitation.
+ *
+ * Measured on this list before the filter: 86 picks, 86 verses present in the store, and 82 of them
+ * impossible to film because their surah has no recording. Offering them made the page look healthy and
+ * failed one click later with a message blaming the verse. The filter is here, at the source of the list,
+ * so every consumer inherits it rather than each one remembering to ask.
+ *
+ * A collection whose every pick is filtered out stays in the list with no picks, so a page can say in its
+ * own words that this situation has nothing available yet instead of showing an empty box that looks broken.
+ * A caller that puts one on a shelf has to handle "no pick": recommendedPick() answers null for it, which
+ * is what the studio's picker failed to do on 2026-12-18.
+ */
+export function filmableQuranCollections(): QuranCollection[] {
+  return QURAN_COLLECTIONS.map((collection) => ({
+    ...collection,
+    // A pick is offered only when we hold a recording AND the verse has a measured start and end in it.
+    // Anything else would be an estimated cut, which this path refuses rather than guesses.
+    // A pick is offered only when we hold the recording AND the verse has a measured start and end in it.
+    // Either one alone promises a film the resolver cannot make: no file means nothing to cut, and no measured
+    // boundary means the only way to cut would be to guess.
+    picks: collection.picks.filter(
+      (pick) =>
+        bundledQuranAudioUrl(pick.surahId) !== null &&
+        (QURAN_AYAH_TIMINGS.get(pick.surahId) ?? []).some((entry) => entry.ayahNumber === pick.ayahNumber),
+    ),
+  }));
 }
 
-export function recommendedPick(collection: QuranCollection): QuranCollectionPick {
+/**
+ * The shelves a group can actually put in front of an operator: filmable, and holding at least one verse to
+ * offer. A shelf with no pick has no recommended verse, so drawing one on a grid means drawing a shelf that
+ * cannot answer - which is how the studio's step 2 closed the whole video module.
+ */
+export function listQuranCollections(group: QuranCollectionGroupId): QuranCollection[] {
+  return filmableQuranCollections().filter(
+    (collection) => collection.group === group && !collectionHasNoFilmablePick(collection),
+  );
+}
+
+/** True when every pick of this collection was filtered out for want of a recording. */
+export function collectionHasNoFilmablePick(collection: QuranCollection): boolean {
+  return collection.picks.length === 0;
+}
+
+/**
+ * The verse a shelf recommends, or null when the shelf has none left after the filmable filter. Nullable on
+ * purpose: the type used to promise a pick it could not always return, and the one caller that believed it
+ * threw inside a render and closed the admin module.
+ */
+export function recommendedPick(collection: QuranCollection): QuranCollectionPick | null {
   return (
-    collection.picks.find((pick) => pick.recommended) ?? collection.picks[0]
+    collection.picks.find((pick) => pick.recommended) ?? collection.picks[0] ?? null
   );
 }
 

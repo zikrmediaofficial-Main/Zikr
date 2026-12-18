@@ -1,9 +1,9 @@
 import "server-only";
 import { formatAdminDate } from "@/features/admin/lib/format-date";
 
-import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources } from "./analytics-completeness";
+import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources, periodTotalFromBuckets } from "./analytics-completeness";
 import { unstable_cache } from "next/cache";
-import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { createAdminClient, supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 export interface TopArticle {
   id: string;
@@ -25,9 +25,13 @@ export type AdminAnalytics = {
   /** Exact page views in the window, from the count-only read. Null when that read failed. */
   dashboardVisitsTotal: number | null;
   activityByDay: Array<{ label: string; count: number }>;
+  /** Whether the bars are counted exactly (per bucket) or summed from the 500-row sample. */
+  activitySource: "exact" | "sample";
   routeViews: Array<{ route: string; views: number }>;
   templatePerformance: TemplatePerformance[];
   templatePerformanceAvailable: boolean;
+  /** Whether the per-scene request counts are totals over every row or counts from the 1,000-row sample. */
+  templateTotalsSource: "exact" | "sample";
   unavailable: string[];
   /** Sources whose query hit its row limit, so their numbers are lower bounds. */
   partial: string[];
@@ -111,6 +115,49 @@ export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
 export function resolveAnalyticsRange(value: unknown): AnalyticsRange {
   const parsed = Number(value);
   return (ANALYTICS_RANGES as readonly number[]).includes(parsed) ? (parsed as AnalyticsRange) : 7;
+}
+
+async function exactDailyPageViews(periodStart: string, bucketDays: number): Promise<Map<number, number> | null> {
+  try {
+    const { data, error } = await createAdminClient().rpc("admin_page_views_daily", {
+      p_start: periodStart,
+      p_bucket_days: bucketDays,
+    });
+    if (error || !Array.isArray(data)) return null;
+    const buckets = new Map<number, number>();
+    for (const row of data as Array<{ bucket_start: string; views: number | string }>) {
+      const at = Date.parse(row.bucket_start);
+      if (Number.isFinite(at)) buckets.set(at, Number(row.views) || 0);
+    }
+    return buckets;
+  } catch {
+    return null;
+  }
+}
+
+async function exactSceneTotals(): Promise<Map<string, { total: number; completed: number; failed: number; active: number }> | null> {
+  try {
+    const { data, error } = await createAdminClient().rpc("video_generation_scene_totals");
+    if (error || !Array.isArray(data)) return null;
+    const totals = new Map<string, { total: number; completed: number; failed: number; active: number }>();
+    for (const row of data as Array<{
+      scene: string;
+      total_requests: number | string;
+      completed_requests: number | string;
+      failed_requests: number | string;
+      active_requests: number | string;
+    }>) {
+      totals.set(String(row.scene).trim(), {
+        total: Number(row.total_requests) || 0,
+        completed: Number(row.completed_requests) || 0,
+        failed: Number(row.failed_requests) || 0,
+        active: Number(row.active_requests) || 0,
+      });
+    }
+    return totals;
+  } catch {
+    return null;
+  }
 }
 
 export async function getAdminAnalytics(rangeDays: AnalyticsRange = 7): Promise<AdminAnalytics> {
@@ -228,6 +275,17 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
     if (dayMap.has(key)) dayMap.set(key, (dayMap.get(key) ?? 0) + 1);
   }
 
+  const [exactBuckets, exactScenes] = await Promise.all([
+    exactDailyPageViews(periodStart, bucketDays),
+    exactSceneTotals(),
+  ]);
+  if (exactBuckets) {
+    for (const key of [...dayMap.keys()]) dayMap.set(key, exactBuckets.get(key) ?? 0);
+  }
+  // One count for both the tile and the bars: a second count over the same
+  // predicate at a second instant is how the tile and its own bars disagreed by one.
+  const exactPageViewTotal = periodTotalFromBuckets(exactBuckets);
+
   const templateMap = new Map<string, { total: number; completed: number; failed: number; active: number; durations: number[] }>();
   for (const row of templateRes.rows) {
     const scene = row.scene.trim();
@@ -241,6 +299,16 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
       current.durations.push(row.render_duration_ms as number);
     }
     templateMap.set(scene, current);
+  }
+  if (exactScenes) {
+    for (const [scene, totals] of exactScenes) {
+      const current = templateMap.get(scene) ?? { total: 0, completed: 0, failed: 0, active: 0, durations: [] };
+      current.total = totals.total;
+      current.completed = totals.completed;
+      current.failed = totals.failed;
+      current.active = totals.active;
+      templateMap.set(scene, current);
+    }
   }
   const templatePerformance = [...templateMap.entries()]
     .map(([scene, value]) => ({
@@ -268,7 +336,8 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
     userCount,
     activeUsers,
     dashboardVisits: viewsRes.ok ? recentViews.length : null,
-    dashboardVisitsTotal: viewsRes.ok ? pageViewsTotal : null,
+    dashboardVisitsTotal: exactPageViewTotal ?? (viewsRes.ok ? pageViewsTotal : null),
+    activitySource: exactBuckets ? "exact" : "sample",
     activityByDay: [...dayMap.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([key, count]) => ({
@@ -284,11 +353,14 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
       .map(([route, views]) => ({ route, views })),
     templatePerformance,
     templatePerformanceAvailable: templateRes.ok,
+    templateTotalsSource: exactScenes ? "exact" : "sample",
     unavailable,
     partial: partialSources({
       pageViews: { ok: viewsRes.ok, count: viewsRes.rows.length },
       auditEvents: { ok: auditRes.ok, count: auditRes.rows.length },
       videoRequests: { ok: templateRes.ok, count: templateRes.rows.length },
+      // The samples still supply the shape; the totals come from the aggregates when they answered.
+      exact: { pageViews: Boolean(exactBuckets), videoRequests: Boolean(exactScenes) },
     }),
     truncated: {
       pageViews: viewsRes.ok && isTruncated(viewsRes.rows.length, ANALYTICS_ROW_LIMITS.pageViews),

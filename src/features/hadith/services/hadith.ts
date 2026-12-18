@@ -2,6 +2,7 @@ import "server-only";
 import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
+import { hadithRowCollectionName, hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -49,6 +50,7 @@ type DbHadithBook = {
   name_en: string;
   hadith_count: number | null;
   coverage_note?: string | null;
+  source?: string | null;
 };
 
 type DbHadith = {
@@ -58,8 +60,8 @@ type DbHadith = {
   ref: string | null;
   grade_ar?: string | null;
   grade_en?: string | null;
-  /** Present when the query asked for it; a search result needs it to build its own link. */
-  hadith_books?: { slug: string } | null;
+  /** Present when the query asked for it; a search result needs it to build its own link and title. */
+  hadith_books?: { slug: string; name_ar?: string | null } | null;
 };
 
 
@@ -131,12 +133,22 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
 // second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
 // silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
 // non-empty string is a slug here; anything else means "this row did not come with its book".
-function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
+export function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
   const english = hadith.text_en?.trim() || undefined;
-  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
+  // The collection arrives two ways and only one of them used to be read. The query selects
+  // `hadith_books(slug)`, so PostgREST hands it back nested on the row - and every call site
+  // passes nothing for the second argument, which means the nested slug was the only copy we
+  // ever had and nothing looked at it. A search result therefore carried no collection, and
+  // hadithResultHref sent every result to "/hadith", the index: the fix in #646 was correct and
+  // inert, and its test passed because it tested the helper rather than a row.
+  const slug = hadithRowCollectionSlug(hadith, bookSlug);
+  // The collection's own name, so a search result can be titled «صحيح البخاري — حديث ٧٣٢٤» instead
+  // of showing the chain of narrators as if it were a heading.
+  const bookNameAr = hadithRowCollectionName(hadith);
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
     ...(slug ? { bookSlug: slug } : {}),
+    ...(bookNameAr ? { bookNameAr } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
@@ -398,7 +410,7 @@ async function getHadithBookImpl(
 
   recordHadithReadAttempt();
   const dbBooks = await readSupabase<DbHadithBook[]>(
-    `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&slug=eq.${encodeURIComponent(clean)}&limit=1`,
+    `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note,source&slug=eq.${encodeURIComponent(clean)}&limit=1`,
   );
   if (dbBooks === null) {
     const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
@@ -437,6 +449,7 @@ async function getHadithBookImpl(
         total,
         pagination,
         coverageNote: dbBooks[0].coverage_note?.trim() || undefined,
+        source: dbBooks[0].source?.trim() || undefined,
         data: localizedData,
       };
     }
@@ -511,7 +524,7 @@ export async function searchHadithWithSource(
   if (!safeQuery) return { rows: [], source: "database" };
   recordHadithReadAttempt();
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug,name_ar)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
@@ -565,3 +578,28 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
 // will do. cache() scopes the memoization to a single request and never across them.
 export const getHadithBook = cache(getHadithBookImpl);
 export const getHadithByNumber = cache(getHadithByNumberImpl);
+
+/**
+ * The hadith pages a build will prerender, in the same window the sitemap covers.
+ *
+ * One thousand, not the 36,370 published rows: the REST layer caps a response at 1,000 anyway, and
+ * the point of the first step is to move pages that already have a sitemap URL off the Worker rather
+ * than to add URLs. Widening is a separate decision that needs the build cost and the crawl numbers.
+ */
+export const HADITH_PRERENDER_LIMIT = 1000;
+
+export type HadithPrerenderTarget = { book: string; id: string };
+
+export async function getHadithPrerenderTargets(
+  limit: number = HADITH_PRERENDER_LIMIT,
+): Promise<HadithPrerenderTarget[]> {
+  // Ordered by id, the primary key: the same thousand rows come back on every fetch, so a build's
+  // prerender set is stable and the query stays on the index.
+  const rows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
+    `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${limit}`,
+  ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
+  return rows
+    .filter((row) => row.hadith_books?.slug && row.hadith_number)
+    .map((row) => ({ book: row.hadith_books!.slug, id: String(row.hadith_number) }));
+}
+

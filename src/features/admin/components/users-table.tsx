@@ -27,6 +27,7 @@ const ROLE_LABELS: Record<AdminRole, string> = {
   content_manager: "مدير محتوى",
   editor: "محرر",
   video_manager: "مدير فيديو",
+  video_reader: "قارئ الفيديو",
   social_manager: "مدير نشر اجتماعي",
   moderator: "مشرف",
   seo_manager: "مدير SEO",

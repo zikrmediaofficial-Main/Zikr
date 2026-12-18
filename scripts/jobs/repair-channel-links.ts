@@ -12,8 +12,11 @@
  * Three rules it keeps:
  *  - most-watched first, so a pass that stops early has fixed the videos a
  *    visitor is most likely to land on;
- *  - uploads first: it reserves the documented 1,600 units for every pending
- *    YouTube upload plus a margin, and refuses to spend into that reserve;
+ *  - uploads first: it reserves 1,600 units for every YouTube upload that can
+ *    still spend quota before the current quota day ends, plus a margin, and
+ *    refuses to spend into that reserve. Uploads scheduled past the reset belong
+ *    to the next quota day and do not reserve today's (see
+ *    upload-quota-reserve.ts for why this is a boundary and not a 24-hour window);
  *  - link lines only: a video whose description would change by anything else is
  *    skipped and listed rather than rewritten.
  *
@@ -27,12 +30,11 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
+import { reserveForUploads, type QueuedUploadRow } from "../../src/features/social/services/upload-quota-reserve";
 import { describeChange, repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
 
 const CHANNEL_ID = "UCIq_kU6XE1WuEmQXKaGF6ow";
 const UPDATE_QUOTA_UNITS = 50;
-const UPLOAD_QUOTA_UNITS = 1_600;
-const RESERVE_MARGIN_UNITS = 400;
 const LIST_BATCH_SIZE = 50;
 
 type Video = {
@@ -54,7 +56,12 @@ type Summary = {
   quotaSpent: number;
   quotaBudget: number;
   reservedForUploads: number;
+  /** Every queued YouTube row the queue returned, reserved or not. */
   pendingUploads: number;
+  /** How many of those can still spend upload quota before the quota day ends. */
+  uploadsReservingQuota: number;
+  quotaDayEndsAt: string;
+  uploadsNotReserved: Array<{ id: string; reason: string }>;
 };
 
 function bounded(name: string, fallback: number, min: number, max: number) {
@@ -88,12 +95,11 @@ async function accessToken(): Promise<string> {
   return payload.access_token;
 }
 
-/** How many YouTube uploads the queue still owes today: each one costs 1,600 units. */
-async function pendingUploadCount(): Promise<number> {
-  const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
-    "/rest/v1/social_publish_queue?status=in.(queued,processing)&target_platforms=cs.%7Byoutube%7D&select=id&limit=200",
+/** The queue rows that could still spend upload quota, for the reserve calculation. */
+async function queuedUploadRows(): Promise<QueuedUploadRow[]> {
+  return supabaseServerAdminRequest<QueuedUploadRow[]>(
+    "/rest/v1/social_publish_queue?status=in.(queued,processing)&target_platforms=cs.%7Byoutube%7D&select=id,status,scheduled_at,published_at,metadata&limit=200",
   );
-  return rows.length;
 }
 
 async function channelVideoIds(token: string): Promise<string[]> {
@@ -175,8 +181,9 @@ async function main(): Promise<Summary> {
   const canonicalOrigin = canonicalPublicOrigin();
   const dryRun = (process.env.REPAIR_LINK_DRY_RUN ?? "").trim().toLowerCase() === "true";
   const quotaBudget = bounded("REPAIR_LINK_QUOTA_UNITS", 9_000, UPDATE_QUOTA_UNITS, 10_000);
-  const pendingUploads = await pendingUploadCount();
-  const reservedForUploads = pendingUploads * UPLOAD_QUOTA_UNITS + RESERVE_MARGIN_UNITS;
+  const pendingUploads = await queuedUploadRows();
+  const reserve = reserveForUploads(pendingUploads, new Date());
+  const reservedForUploads = reserve.reservedForUploads;
   const spendable = Math.max(0, quotaBudget - reservedForUploads);
   const maxUpdates = Math.floor(spendable / UPDATE_QUOTA_UNITS);
 
@@ -193,7 +200,10 @@ async function main(): Promise<Summary> {
     quotaSpent: 0,
     quotaBudget,
     reservedForUploads,
-    pendingUploads,
+    pendingUploads: reserve.seen,
+    uploadsReservingQuota: reserve.reserving,
+    quotaDayEndsAt: reserve.quotaDayEndsAt,
+    uploadsNotReserved: reserve.ignored,
   };
 
   if (maxUpdates === 0) {

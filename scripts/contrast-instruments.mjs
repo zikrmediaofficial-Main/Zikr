@@ -110,5 +110,32 @@ export function describeDelta(element) {
   // A key that matches more than one element is paired by occurrence, so the line has to say
   // which occurrence it is: five badges under one heading are five lines, not one repeated.
   const occurrence = Number.isInteger(element?.occurrence) ? `#${element.occurrence}` : "";
-  return `"${element?.key}${occurrence}" ${before} -> ${after}`;
+  // What the element is and where its picture is, so the next reader does not have to hunt a
+  // colour that may exist nowhere in the source. A label and a colour pair is a verdict; a tag,
+  // a class list and a crop is a fact.
+  const what = element?.tag
+    ? ` <${element.tag}${element.classes ? ` class="${String(element.classes).slice(0, 120)}"` : ""}>`
+    : "";
+  const crop = element?.crop ? ` [crop ${element.crop}]` : "";
+  return `"${element?.key}${occurrence}"${what} ${before} -> ${after}${crop}`;
 }
+
+/**
+ * Whether a page's CONTENT has finished arriving, as distinct from its fonts and images.
+ *
+ * On 2026-12-17 two admin pages - the dashboard and the video request queue - were measured at 34
+ * and 50 elements on one build and 196 and 1156 on the previous one, on bytes that changed neither
+ * page. Both render their rows from a data read that resolves after the shell paints. The settle
+ * check above waits for fonts and viewport images, and a skeleton table has neither pending, so
+ * the page looked settled at four percent of its content and was judged clean.
+ *
+ * So content readiness needs its own verdict, and its own way of failing: a page that never stops
+ * growing, or that keeps a `[data-contrast-pending]` marker, is UNMEASURED. It is never a pass.
+ * An unmeasured page that reads as clean is the same defect wearing a different hat.
+ */
+export const contentVerdict = ({ quietSamples = 0, pendingMarker = false, waitedMs = 0, timeoutMs = 6000 }) => {
+  if (pendingMarker) return { settled: false, reason: "the page still declares data pending ([data-contrast-pending])" };
+  if (quietSamples >= 3) return { settled: true, reason: "three consecutive samples with the same element count" };
+  if (waitedMs >= timeoutMs) return { settled: false, reason: `the element count was still moving after ${Math.round(waitedMs / 100) / 10}s` };
+  return { settled: false, reason: "still sampling" };
+};

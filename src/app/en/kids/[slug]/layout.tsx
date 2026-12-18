@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_noStore as noStore } from "next/cache";
 import { kidsDetailMetadata } from "@/features/kids/services/kids-detail-metadata";
 
 /**
@@ -16,6 +17,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  // The Arabic tree explains this at length: a content slug reads the database during the
+  // render, and the build prerenders the registry games in the same route, so without this the
+  // read throws "Page changed from static to dynamic at runtime" and the page answers 500.
+  noStore();
   return kidsDetailMetadata(slug, "en");
 }
 

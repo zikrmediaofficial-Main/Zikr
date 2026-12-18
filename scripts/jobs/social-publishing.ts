@@ -1,6 +1,7 @@
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -12,27 +13,30 @@ import {
 } from "../../src/features/social/services/social-queue-auto-deletion";
 import { isKidsCatalogReconciliationEnabled } from "../../src/features/social/services/kids-social-catalog-reconciliation";
 import { getFacebookProfileSyncFailureCount } from "../../src/features/social/services/social-insights-sync-status";
-import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { recoverPendingVideoSocialQueueEnqueues } from "./template-video-automation";
 import {
   resolveNextVideoPublishAt,
   shouldRebalanceDueVideoRow,
   type VideoPublishScheduleRow,
 } from "../../src/features/social/services/video-publishing-schedule";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   claimPendingSocialPublishItems,
   markVideoApprovalHolds,
-  processSocialPublishItem,
+  processSocialPublishItemAndRetireCache,
   retryPendingPublishedVideoCleanup,
   reconcilePublishedKidsVideoCatalog,
 } from "../../src/features/social/services/social-publishing";
 
 async function isVideoPurgeInProgress(): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value&limit=1",
+    const rows = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
     );
-    return isVideoPurgeLockResponseActive(rows);
+    const lease = readPurgeLease(rows);
+    if (lease.state !== "clear") console.log("[social-worker] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease);
   } catch (error) {
     console.error("[social-worker] Could not verify the video purge lock; failing closed:", error);
     return true;
@@ -161,12 +165,17 @@ async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number;
   );
   let rescheduled = 0;
   let failed = 0;
+  // Read once, before the loop: the schedule is a table, and a rebalance pass that cannot read it
+  // must fail loudly rather than move rows onto default times. Loaded only when there is work, so a
+  // quiet tick costs nothing.
+  const publishSlots = dueRows.length ? await loadVideoPublishSlots() : [];
 
   for (const row of dueRows) {
     const nextScheduledAt = resolveNextVideoPublishAt({
       now,
       rows: occupiedRows.filter((candidate) => candidate.id !== row.id),
       targetPlatforms: (row.target_platforms ?? []).filter((platform) => !(row.completed_platforms ?? []).includes(platform)),
+      slots: publishSlots,
       minimumLeadMinutes: 15,
       searchDays: 60,
     });
@@ -307,10 +316,77 @@ export async function deadLetterSafeFailedQueueRows(now = new Date()) {
   return { scanned: rows.length, selected: selected.length, deleted, stale, uncertain, failed: false };
 }
 
+/**
+ * The video rows that are past due and still queued.
+ *
+ * The verdict belongs here rather than in the background runner, because this module owns the queue:
+ * the runner is not allowed to read social rows at all (verify-scheduler enforces it), and a pass that
+ * ends green while a row sits past due is the shape that let the queue stall for hours on 2026-12-18.
+ * The publisher took the rows, held them, and reported approvalBlocked:2 with no verdict anywhere.
+ */
+export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Array<{
+  id: string;
+  title: string | null;
+  scheduledAt: string | null;
+  status: string;
+  reason: string;
+}>> {
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    title: string | null;
+    scheduled_at: string | null;
+    status: string;
+    error_message: string | null;
+  }>>(
+    "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial)" +
+      "&scheduled_at=lte." + encodeURIComponent(new Date(Date.now() - graceMinutes * 60_000).toISOString()) +
+      "&select=id,title,scheduled_at,status,error_message&order=scheduled_at.asc&limit=20",
+  );
+  return (rows ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    scheduledAt: row.scheduled_at,
+    status: row.status,
+    reason: row.error_message?.trim() || "no reason recorded on the row",
+  }));
+}
+
+/**
+ * Keep YouTube inside its daily quota by deferring, not by failing.
+ *
+ * An upload is 1,600 units against 10,000 a day, so nine films cannot fit whatever the queue does with
+ * them. When the day's budget is spent, every row that still wants YouTube moves to the next quota day
+ * with its reason on it. A film deferred a day is invisible; a film that dies on a quota error at its
+ * slot is what the owner sees.
+ */
+async function enforceYoutubeUploadQuota(): Promise<void> {
+  const dayStart = youtubeQuotaDayStart(new Date());
+  const used = await youtubeUploadsUsedSince(dayStart);
+  if (youtubeUploadsRemaining({ used }) > 0) return;
+  const nextDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const moved = await deferYoutubeLegToNextQuotaDay({
+    nextDayStart,
+    reason:
+      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day is spent (${used} uploaded since the Pacific midnight); ` +
+      `the YouTube leg moves to the next quota day while the film's other platforms publish now. ` +
+      `The provider allows ${YOUTUBE_PROVIDER_UPLOADS_PER_DAY} uploads a day, so this is our choice, not its limit`,
+  });
+  if (moved > 0) {
+    console.log(`[social-worker] YouTube quota cap: ${used} uploads spent today, ${moved} row(s) deferred to ${nextDayStart.toISOString()}.`);
+  }
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");
     return { processed: 0, succeeded: 0, deferred: 0, authBlocked: 0, approvalBlocked: 0, failed: 0, purgeLocked: true };
+  }
+  // The quota cap is checked before anything is claimed, so a row is never half-published into a
+  // budget that cannot pay for it.
+  try {
+    await enforceYoutubeUploadQuota();
+  } catch (error) {
+    console.error("[social-worker] Could not apply the YouTube quota cap; continuing:", error);
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
   const deadLettering = await deadLetterSafeFailedQueueRows();
@@ -370,7 +446,7 @@ export async function processSocialPublishQueue(limit = 10) {
   let failed = 0;
 
   for (const item of items) {
-    const outcome = await processSocialPublishItem(item, { alreadyClaimed: true, enabledPlatforms });
+    const outcome = await processSocialPublishItemAndRetireCache(item, { alreadyClaimed: true, enabledPlatforms });
     if (outcome === "published") succeeded += 1;
     else if (outcome === "deferred") deferred += 1;
     else if (outcome === "auth_blocked") authBlocked += 1;

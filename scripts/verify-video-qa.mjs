@@ -200,6 +200,7 @@ for (const token of ["workflow: \"kids-series\"", "workflow: \"promo-campaign\""
 // mount: every family must be a tab that renders its own generator, and none of them
 // may go back to being a collapsed section inside the create panel.
 const studioPage = read("src/app/(ar)/admin/video/studio/page.tsx");
+const studioGroupsSource = read("src/features/admin/video-studio/config/studio-groups.ts");
 for (const [label, component] of [
   ["ليل", "<LaylProgramPanel />"],
   ["هادي", "<HadyGenerator />"],
@@ -208,7 +209,11 @@ for (const [label, component] of [
   ["قصص الأطفال", "<KidsGenerator />"],
   ["الحملات", "<PromoGenerator />"],
 ]) {
-  if (!studioPage.includes(`label: "${label}"`)) failures.push(`specialized video generator missing a studio tab: ${label}`);
+  // The studio's tab row is declared in studio-groups.ts since the studio was grouped into
+  // three groups; a generator is a tab when the single config declares its label. The labels
+  // are unchanged (ليل، هادي، قصص الأنبياء، قصص الأنبياء بالصلصال، قصص الأطفال، الحملات) -
+  // only the file that declares them moved, so this check follows the declaration.
+  if (!studioGroupsSource.includes(`label: "${label}"`)) failures.push(`specialized video generator missing a studio tab: ${label}`);
   if (!studioPage.includes(component)) failures.push(`specialized video generator tab renders nothing: ${label}`);
 }
 const createPanel = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");

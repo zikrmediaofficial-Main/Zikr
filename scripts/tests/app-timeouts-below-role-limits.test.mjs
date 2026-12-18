@@ -20,7 +20,7 @@
  * change, this file changes with them, and that is the point: the pair is a decision, recorded.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Which role a call runs as decides the limit. PostgREST sets the role from the key:
@@ -44,6 +44,7 @@ function walk(dir, out = []) {
 }
 
 const offenders = [];
+const seen = new Map();
 let checked = 0;
 
 for (const path of walk("src")) {
@@ -63,9 +64,21 @@ for (const path of walk("src")) {
     checked += 1;
     if (!(raw < limit)) {
       const line = source.slice(0, match.index).split("\n").length;
-      offenders.push(
-        `${path}:${line}  timeoutMs ${raw}ms is not below ${namedFunction ? `${namedFunction}'s ${limit}ms` : `${role}'s ${limit}ms`}`,
-      );
+      const judgement = namedFunction ? `${namedFunction}'s ${limit}ms` : `${role}'s ${limit}ms`;
+      // The key is the finding, not its line. A keyed-by-line ratchet reds whenever unrelated lines
+      // are added above an offender, which teaches everyone to rewrite the baseline without reading
+      // it - and a guard nobody reads is a ritual. The line stays in the message, where it is useful.
+      //
+      // The occurrence number keeps the count honest: three identical offenders in one file are three
+      // entries, so adding a fourth is still caught. It counts in source order, so adding lines above
+      // them does not renumber anything.
+      const base = `${path}  timeoutMs ${raw}ms is not below ${judgement}`;
+      const occurrence = (seen.get(base) ?? 0) + 1;
+      seen.set(base, occurrence);
+      offenders.push({
+        key: occurrence === 1 ? base : `${base} (occurrence ${occurrence})`,
+        message: `${path}:${line}  timeoutMs ${raw}ms is not below ${judgement}${occurrence === 1 ? "" : ` (occurrence ${occurrence})`}`,
+      });
     }
   }
 }
@@ -79,7 +92,7 @@ assert.ok(checked > 0, "no request timeouts were found — the scan is looking i
 const BASELINE_PATH = "scripts/app-timeouts-baseline.json";
 if (process.argv.includes("--write-baseline")) {
   const { writeFileSync } = await import("node:fs");
-  writeFileSync(BASELINE_PATH, JSON.stringify([...new Set(offenders)].sort(), null, 2) + "\n");
+  writeFileSync(BASELINE_PATH, JSON.stringify([...new Set(offenders.map((finding) => finding.key))].sort(), null, 2) + "\n");
   console.log(`recorded ${offenders.length} offender(s) in ${BASELINE_PATH}`);
   process.exit(0);
 }
@@ -90,17 +103,27 @@ try {
   baseline = [];
 }
 const known = new Set(baseline);
-const added = offenders.filter((line) => !known.has(line));
-const fixed = baseline.filter((line) => !offenders.includes(line));
+const offenderKeys = new Set(offenders.map((finding) => finding.key));
+const added = offenders.filter((finding) => !known.has(finding.key));
+const fixed = baseline.filter((key) => !offenderKeys.has(key));
 
-if (fixed.length > 0) {
-  console.log(`  ${fixed.length} recorded offender(s) no longer offend — remove them from ${BASELINE_PATH}:`);
-  for (const line of fixed.slice(0, 10)) console.log(`    ${line}`);
-}
+// The ratchet fails closed in both directions. A new offender is red, and a recorded offender
+// that has stopped offending is red too, because a baseline entry nobody removes becomes a
+// permanent exemption. The entry leaves in the change that fixed it, alongside that fix - never
+// on its own, deleted to turn this green.
+const summary = `app-timeouts ratchet: ${offenders.length} recorded of ${checked} timeout(s) scanned, ${fixed.length} fixed since the baseline`;
+console.log(summary);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+
 assert.deepEqual(
   added,
   [],
-  `a new app timeout above the layer that enforces one is decoration:\n${added.join("\n")}`,
+  `a new app timeout above the layer that enforces one is decoration:\n${added.map((finding) => finding.message).join("\n")}`,
+);
+assert.equal(
+  fixed.length,
+  0,
+  `${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:\n${fixed.join("\n")}`,
 );
 
 console.log(

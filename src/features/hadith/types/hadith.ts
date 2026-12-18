@@ -19,6 +19,8 @@ export interface Hadith {
    * hadith by searching could not reach our own copy of it.
    */
   bookSlug?: string;
+  /** The collection's Arabic name, when the row carried it: a search result titles itself with it. */
+  bookNameAr?: string;
   arab?: string;
   english?: string;
   id?: string;
@@ -100,6 +102,11 @@ export interface HadithResponse<T> {
   name: string;
   slug: string;
   total: number;
+  /**
+   * The book's stored `source` line, which names the provenances that book actually holds. Absent
+   * when the page was served from a fallback that never read the book row.
+   */
+  source?: string;
   pagination?: PaginationMeta;
   /** Set when the collection is only partly available in the open source. */
   coverageNote?: string;

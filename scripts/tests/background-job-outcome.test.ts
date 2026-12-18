@@ -170,9 +170,10 @@ assert.match(backgroundRunnerSource, /import \{[^}]*isSameRunNowRequest[^}]*\} f
 const adminSystemActionsSource = readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8");
 const templateVideoWorkerSource = readFileSync(resolve(process.cwd(), "scripts/jobs/template-video-automation.ts"), "utf8");
 const videoPurgeRouteSource = readFileSync(resolve(process.cwd(), "src/app/api/admin/video-purge/route.ts"), "utf8");
-assert.match(backgroundRunnerSource, /isVideoPurgeInProgress\(values\.video_purge_in_progress\) \|\| !isVideoAutomationEnabled\(values\.video_automation_enabled\)/, "a missing or malformed live enable flag must stop an in-flight background video worker");
-assert.match(templateVideoWorkerSource, /isVideoPurgeInProgress\(settings\.video_purge_in_progress\) \|\| !isVideoAutomationEnabled\(settings\.video_automation_enabled\)/, "the direct video worker must use the same fail-closed live lock policy");
-assert.match(adminSystemActionsSource, /if \(isVideoPurgeLockResponseActive\(purgeRows\)\)/, "video settings must not change while a purge lock is active or malformed");
+assert.match(backgroundRunnerSource, /purgeLeaseBlocksGeneration\(lease\) \|\| !isVideoAutomationEnabled\(values\.video_automation_enabled\)/, "a missing or malformed live enable flag must stop an in-flight background video worker");
+assert.match(templateVideoWorkerSource, /purgeLeaseBlocksGeneration\(lease\) \|\| !isVideoAutomationEnabled\(settings\.video_automation_enabled\)/, "the direct video worker must use the same fail-closed live lock policy");
+assert.match(adminSystemActionsSource, /const lease = readPurgeLease\(purgeRows\)/, "video settings must read the purge lock as a dated lease, not a boolean");
+assert.match(adminSystemActionsSource, /if \(purgeLeaseBlocksGeneration\(lease\)\)/, "video settings must not change while an unexpired or unreadable purge lease is held");
 assert.match(adminSystemActionsSource, /if \(!isVideoAutomationEnabled\(configuredEnabled\)\)/, "Run Now must not dispatch when the Admin enable flag is missing or invalid");
 assert.match(videoPurgeRouteSource, /return isVideoAutomationEnabled\(rows\?\.\[0\]\?\.value\)/, "purge restoration must preserve a missing or legacy-false automation setting as disabled");
 assert.match(adminSystemActionsSource, /requestId: randomUUID\(\)/, "each Run Now request must have a unique identity");
@@ -190,12 +191,12 @@ for (const [workerName, workerSource] of [
 ] as const) {
   assert.match(
     workerSource,
-    /import \{ isVideoPurgeLockResponseActive \} from ["']\.\.\/\.\.\/src\/features\/videos\/services\/background-job-settings["']/,
+    /import \{ describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease \} from ["']\.\.\/\.\.\/src\/features\/videos\/services\/video-purge-lease["']/,
     `${workerName} must import the shared fail-closed purge-lock policy`,
   );
   assert.match(
     workerSource,
-    /return isVideoPurgeLockResponseActive\(rows\)/,
+    /return purgeLeaseBlocksGeneration\(lease\)/,
     `${workerName} must fail closed for null or malformed purge-lock values`,
   );
   assert.doesNotMatch(

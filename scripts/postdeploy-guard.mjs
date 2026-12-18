@@ -15,8 +15,15 @@
  *      specifically when Cloudflare serves it. The workflow rolls back to the
  *      previous version when this exits non-zero.
  *
+ * A response the edge answered with its own document - a 403 challenge, a 1020
+ * block - is not the site and says nothing about the Worker, so it neither passes
+ * this check nor fails it: the run ends inconclusive and nothing is rolled back.
+ * Before that distinction existed this check called any status under 500 healthy,
+ * which meant a challenge page passed it silently.
+ *
  * Usage: node scripts/postdeploy-guard.mjs https://<site-host> [--warm-only]
  */
+import { classify, partition, reportEdgeVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const base = (process.argv[2] || process.env.GUARD_BASE_URL || "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
@@ -68,10 +75,14 @@ async function get(path) {
       ms: Date.now() - started,
       cache: res.headers.get("x-nextjs-cache") ?? res.headers.get("cf-cache-status") ?? "",
       limited: res.status >= 500 && /1102|exceeded resource limits|worker exceeded/i.test(body),
-      body: res.status >= 500 ? body.slice(0, 400) : "",
+      // The whole body, not only a 5xx one: the classifier has to be able to tell the edge's
+      // document from ours, and a challenge arrives with a 200-shaped body of its own.
+      mitigated: res.headers.get("cf-mitigated") ?? "",
+      title: titleOf(body),
+      body: body.slice(0, 4000),
     };
   } catch (error) {
-    return { path, status: 0, ms: Date.now() - started, cache: "", limited: false, error: String(error) };
+    return { path, status: 0, ms: Date.now() - started, cache: "", limited: false, mitigated: "", title: "", body: "", error: String(error) };
   }
 }
 
@@ -119,7 +130,13 @@ const warmStart = Date.now();
 await pool(unique, async (path) => {
   for (let attempt = 1; attempt <= WARM_ATTEMPTS; attempt += 1) {
     const result = await get(path);
-    if (result.status > 0 && result.status < 500) return result;
+    const verdict = classify(result);
+    // A warmed route is one the site answered. A retry only helps a Worker that is still starting:
+    // a challenge never reached the Worker, and repeating it spends the zone's rate limit on the
+    // same refusal.
+    if (verdict === "ok" || verdict === "redirected" || verdict === "challenge" || verdict === "throttled") {
+      return result;
+    }
     await sleep(750 * attempt);
   }
   return null;
@@ -136,20 +153,23 @@ const checked = await pool(unique, async (path) => {
   let last = null;
   for (let attempt = 1; attempt <= CHECK_ATTEMPTS; attempt += 1) {
     last = await get(path);
-    if (last.status > 0 && last.status < 500) return last;
+    const verdict = classify(last);
+    if (verdict === "ok" || verdict === "redirected" || verdict === "challenge" || verdict === "throttled") return last;
     await sleep(1500 * attempt);
   }
   return last;
 }, CONCURRENCY);
 
-for (const result of checked) {
-  if (result.status >= 500 || result.status === 0) failures.push(result);
-}
+const split = partition(checked);
+for (const result of split.failed) failures.push(result);
+const edgeNotes = split.challenged.map(
+  (result) => `${result.path}: the edge answered ${result.status} "${result.title}" instead of the site (${result.verdict})`,
+);
 
 const slow = checked.filter((r) => r.ms > 2500).map((r) => `${r.path} ${r.ms}ms`);
 const hits = checked.filter((r) => /HIT|STALE/i.test(r.cache)).length;
 
-console.log(`[guard] checked ${checked.length} routes: ${checked.length - failures.length} ok, ${failures.length} failing, ${hits} cache hits, ${slow.length} slower than 2.5s`);
+console.log(`[guard] checked ${checked.length} routes: ${split.answered.length} ok, ${failures.length} failing, ${edgeNotes.length} answered by the edge, ${hits} cache hits, ${slow.length} slower than 2.5s`);
 if (slow.length) console.log(`[guard] slow: ${slow.join(", ")}`);
 
 if (failures.length) {
@@ -161,4 +181,6 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log("[guard] post-deploy health OK");
+const code = reportEdgeVerdict("[guard]", { problems: [], inconclusive: edgeNotes }, { rollback: true });
+if (edgeNotes.length === 0) console.log("[guard] post-deploy health OK");
+process.exit(code);

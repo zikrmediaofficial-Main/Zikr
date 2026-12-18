@@ -9,6 +9,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadVideoDetail, type ApprovalState, type SourceReviewState } from "@/features/admin/video-detail/video-detail";
+import { VideoApprovalPanel } from "@/features/admin/video-requests/components/video-approval-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 export default async function AdminVideoDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const { id } = await params;
   const result = await loadVideoDetail(id);
 
@@ -107,6 +108,11 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
           )}
         </div>
       </section>
+
+      {/* The approve action belongs on the page that shows one video. It was only in the
+          queue's review dialog, so a person who came here to approve the video they were
+          reading found a badge and nothing to press. */}
+      {detail.approval.state !== "reviewed" && <VideoApprovalPanel requestId={id} />}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">لماذا لم يُنشر، أو لماذا يُنشر</h2>

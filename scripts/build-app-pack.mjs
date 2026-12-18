@@ -421,6 +421,39 @@ bytes.mushaf = mushafBytes;
 // without walking 604 files: every lookup is a direct fetch of a known path.
 bytes["mushaf-index"] = write("mushaf/index.json", { total: mushafPages.length, pages: mushafPages, surahs: mushafBundle.index.surahs });
 
+// --- تيار الذكر -----------------------------------------------------------
+// Source: src/features/tiyar/feed.generated.json — the same committed file the website
+// renders. The pack copies it instead of regenerating it, and that is deliberate: the
+// feed already carries its own staleness gate (`build-tiyar-feed.mjs --check` runs in the
+// web prebuild and fails when the committed file drifts from the corpus), so copying
+// keeps one source of truth and keeps a release from depending on a live database and a
+// network. Regenerating here would add a second generation path, not remove one.
+//
+// `--require-fresh` was passed by the Android workflow and the CircleCI job while nothing
+// in this script read it, so the flag did nothing and a stale feed could ship quietly.
+// It is read here now: a feed older than the offline snapshot it was built from fails the
+// build, and the message names the command that fixes it.
+const FEED_PATH = process.env.TIYAR_FEED_PATH || "src/features/tiyar/feed.generated.json";
+const requireFresh = process.argv.includes("--require-fresh");
+if (!existsSync(FEED_PATH)) {
+  throw new Error(`tiyar feed missing: ${FEED_PATH}. Run node scripts/build-tiyar-feed.mjs.`);
+}
+const feedFile = JSON.parse(readFileSync(FEED_PATH, "utf8"));
+const feedItems = Array.isArray(feedFile.items) ? feedFile.items : [];
+if (!feedItems.length) throw new Error(`tiyar feed has no cards: ${FEED_PATH}`);
+if (requireFresh) {
+  const feedAt = Date.parse(feedFile.generatedAt || "");
+  const snapshotAt = Date.parse(manifest.generatedAt || "");
+  if (!Number.isFinite(feedAt)) throw new Error(`tiyar feed has no usable generatedAt: ${FEED_PATH}`);
+  if (Number.isFinite(snapshotAt) && feedAt < snapshotAt) {
+    throw new Error(
+      `tiyar feed is stale: built ${feedFile.generatedAt}, the offline snapshot is ${manifest.generatedAt}. ` +
+        `Run node scripts/build-tiyar-feed.mjs and commit the result.`,
+    );
+  }
+}
+bytes.tiyar = write("tiyar.json", { generatedAt: feedFile.generatedAt, name: feedFile.name, items: feedItems });
+
 const total = Object.values(bytes).reduce((sum, v) => (typeof v === "number" ? sum + v : sum), 0);
 write("meta.json", {
   version: manifest.version,
@@ -439,6 +472,9 @@ write("meta.json", {
   battles: published(battleRows).length,
   conquests: published(conquestRows).length,
   mushafPages: mushafPages.length,
+  // The library row that opens تيار prints this number, so it comes from the cards
+  // the screen actually renders.
+  tiyar: feedItems.length,
   bytes,
   totalBytes: total,
 });

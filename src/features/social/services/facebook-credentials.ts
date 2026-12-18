@@ -189,11 +189,30 @@ export async function getOptionalFacebookPageCredentials(
   }
 }
 
-function classifyGraphFailure(code: string | null, message: string): {
+export function classifyGraphFailure(code: string | null, message: string, subcode: string | null = null): {
   status: "reauthorization_required" | "permission_error" | "error";
   safeMessage: string;
 } {
   const normalized = message.toLowerCase();
+  // An archived Meta app answers every call with code 200 and subcode 5258004. That is not a missing
+  // Page permission, and telling the operator to reconnect and re-grant sends him to a screen that
+  // cannot fix it: on 2026-12-16 the Zikr app was archived, the health check wrote permission_error
+  // from that answer, and every enqueue refused for the rest of the day while the Page token was
+  // still valid and had all four publishing permissions. Classified first, and as "error" rather
+  // than permission_error, so a health state that says "could not verify" does not stop the
+  // publisher from trying and recording Meta's real answer on the queue row.
+  if (
+    subcode === "5258004" ||
+    normalized.includes("api access deactivated") ||
+    normalized.includes("unarchive")
+  ) {
+    return {
+      status: "error",
+      safeMessage:
+        "تطبيق Meta الخاص بذكر مؤرشف أو معطّل، ولذلك يرفض Graph API كل طلب بغض النظر عن صلاحيات الصفحة. " +
+        "افتح developers.facebook.com ثم My Apps وأعد تنشيط التطبيق (Unarchive). إعادة ربط الصفحة لن تحل المشكلة قبل ذلك.",
+    };
+  }
   if (
     code === "190" ||
     normalized.includes("session has expired") ||
@@ -336,12 +355,17 @@ export async function getFacebookPageConnectionHealth(): Promise<FacebookConnect
     const body = (await response.json().catch(() => ({}))) as {
       id?: unknown;
       name?: unknown;
-      error?: { code?: unknown; message?: unknown };
+      error?: { code?: unknown; message?: unknown; error_subcode?: unknown };
     };
 
     if (!response.ok || body.error || String(body.id ?? "") !== stored.page_id) {
       const code = body.error?.code == null ? null : String(body.error.code);
-      const result = classifyGraphFailure(code, String(body.error?.message ?? ""));
+      const subcode = (body.error as { error_subcode?: unknown } | undefined)?.error_subcode;
+      const result = classifyGraphFailure(
+        code,
+        String(body.error?.message ?? ""),
+        subcode == null ? null : String(subcode),
+      );
       await persistValidation(stored, result.status, result.safeMessage, code);
       return {
         ...base,

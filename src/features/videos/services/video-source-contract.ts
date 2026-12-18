@@ -1,3 +1,5 @@
+import { canonicalPublicOrigin } from "@/lib/site";
+
 const ORIGINAL_KIDS_FICTION_DISCLOSURE = "قصة تربوية خيالية أصلية من ذِكر — ليست آية أو حديثًا أو واقعة تاريخية.";
 const ORIGINAL_EDITORIAL_DISCLOSURE = "محتوى تحريري أصلي من منصة ذِكر — غير منسوب إلى آية أو حديث.";
 
@@ -63,7 +65,14 @@ export function filterGeneralStorySources<T extends {
   });
 }
 
-/** Keep original fiction/editorial copy from claiming an external source URL. */
+/**
+ * The source line a reader sees under a film, or the label when there is no source to name.
+ *
+ * Our own origin is not a source. When the content carried no sourceUrl the caller fell back to the site
+ * origin, so the caption read "المصدر: <our homepage>" - a film telling the reader that a verse came from a
+ * place it did not. A line that names us is worse than no line at all, so a fallback on our own origin is
+ * treated as no source and the label speaks instead.
+ */
 export function resolveVideoSourceDisclosureLine(content: unknown, fallbackSourceUrl: string): string {
   const record = asRecord(content);
   const sourceType = normalizeMarker(record.sourceType);
@@ -71,7 +80,19 @@ export function resolveVideoSourceDisclosureLine(content: unknown, fallbackSourc
   if (isOriginalKidsFiction(record)) return resolveOriginalKidsFictionSourceLabel(sourceLabel);
   if (sourceType === "editorial" || sourceType === "marketing") return resolveOriginalEditorialSourceLabel(sourceLabel);
   const sourceUrl = fallbackSourceUrl.trim();
-  return sourceUrl ? "المصدر: " + sourceUrl : sourceLabel ?? "";
+  if (!sourceUrl || namesOurOwnOrigin(sourceUrl)) return sourceLabel ?? "";
+  return "المصدر: " + sourceUrl;
+}
+
+/** True when a URL points at this app rather than at a source a film could be quoting. */
+function namesOurOwnOrigin(value: string): boolean {
+  try {
+    const own = new URL(canonicalPublicOrigin());
+    const candidate = new URL(value);
+    return candidate.origin.toLowerCase() === own.origin.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export function resolveKidsVideoPublicDisclosure(

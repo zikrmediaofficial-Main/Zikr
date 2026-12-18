@@ -11,7 +11,27 @@
  * Method, per text element: the background is the most common colour inside the element's
  * own box in a real screenshot; the text colour is the pixel farthest from that background
  * in the same box; the contrast is the WCAG ratio between them.
+ *
+ * A THIN GLYPH READS BELOW ITS DECLARED COLOUR, and that is a false positive to know about
+ * rather than a defect to chase. A 12px "/" has almost no solid core: the darkest pixel in its
+ * box is ink blended with the paper behind it. On 2026-12-17 the admin breadcrumb separators
+ * computed 5.92:1 from `ink-faint` and measured 2.85 and 3.11:1 from their pixels, on every
+ * admin route, while the words either side of them measured their declared ratios. So when a
+ * one- or two-character element lands just under the floor, check whether it is a thin glyph
+ * before you change its colour: if it is, the honest options are to darken it until its blended
+ * core clears (what #832 did, three elements, no instrument change) or to measure it against its
+ * declared ink instead of its edge pixels - and that second one moves every number this module
+ * has ever produced, so it is a decision, not a fix.
  */
+
+// The least share of a box a colour must cover to be treated as the surface behind the text.
+//
+// Not a quarter: on 2026-12-15 the /en/prophets-style card was genuinely a 15% surface under a
+// 70% glyph blend, and a quarter-floor would refuse that real reading. The rounded button on
+// /en/hadith on 2026-12-17 recorded 3%, which is a corner, not a surface. Ten percent separates
+// the two cases this instrument has actually seen, and the number is written down here so the
+// next person can move it with the evidence in front of them.
+export const SURFACE_COVERAGE_FLOOR = 0.1;
 
 export const linear = (value) => {
   const c = value / 255;
@@ -101,7 +121,15 @@ export const measureBox = (png, box, ink = null) => {
   }
   if (!fg) return null;
   const coverage = bgCount / total;
-  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5, colors: counts };
+  // A colour that covers a sliver of the box is not the surface the element sits on. On
+  // 2026-12-17 the /en/hadith "Go to search" button - cream on a deep green fill with a 12px
+  // radius - was reported as cream on rgb(228,225,218) at 1.14:1, with a coverage of 0.03: the
+  // sweep had picked the light card visible through the rounded corners, because the dominant
+  // colour was glyph-contaminated and the fallback took the most common colour far from the ink,
+  // which was that sliver. The button measures 7.95:1. So a chosen surface under a quarter of
+  // the box is refused rather than turned into a failure: it is not a reading about a surface.
+  const lowCoverage = coverage < SURFACE_COVERAGE_FLOOR;
+  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, lowCoverage, straddles: coverage < 0.5, colors: counts };
 };
 
 /**
@@ -168,16 +196,42 @@ export const composite = (fg, bg) => {
  * The pure pixel ratio is kept beside it as a second opinion, and reported when the two
  * disagree.
  */
-export const measureElement = (png, box, color) => {
+export const measureElement = (png, box, color, opacity = 1) => {
   const declaredInk = Array.isArray(color) && color.length >= 3 && color.every((value) => typeof value === "number")
     ? color.slice(0, 3)
     : null;
   const pixel = measureBox(png, box, declaredInk);
   if (!pixel) return null;
   if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
-    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
+    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, lowCoverage: pixel.lowCoverage, straddles: pixel.straddles };
   }
-  const ink = composite(color, pixel.bg);
+  // The computed colour is the ink the element declares, not the ink the page paints. An ancestor
+  // with `opacity` fades the whole subtree, and a computed colour does not carry that: a disabled
+  // button at 0.72 painting cream over a dark card declares cream and paints cream at 72%. Measured
+  // on 2026-12-17, that is exactly what refused five elements on the video studio - the ink-presence
+  // check was right to refuse, because the box did not contain the ink it declared.
+  //
+  // So the declared ink is faded by the element's own opacity times every ancestor's, before the
+  // presence check. The rule that refuses an ink the box does not contain is unchanged and stays
+  // where it is: this only changes which ink is declared.
+  const flat = composite(color, pixel.bg);
+  const fade = Number.isFinite(opacity) && opacity >= 0 && opacity < 1 ? opacity : 1;
+  const ink = fade === 1 ? flat : [
+    Math.round(flat[0] * fade + pixel.bg[0] * (1 - fade)),
+    Math.round(flat[1] * fade + pixel.bg[1] * (1 - fade)),
+    Math.round(flat[2] * fade + pixel.bg[2] * (1 - fade)),
+  ];
+  // A folded ink that lands on its own surface is not a faint reading, it is the absence of one:
+  // there is no text to measure, and a ratio between two nearly identical colours says nothing
+  // about legibility. It is refused rather than passed or failed, so the fade cannot be a route to
+  // a green sweep.
+  const inkToSurface = Math.sqrt(
+    (ink[0] - pixel.bg[0]) ** 2 + (ink[1] - pixel.bg[1]) ** 2 + (ink[2] - pixel.bg[2]) ** 2,
+  );
+  // Only a fade can make the ink land on its own surface. At full opacity an ink equal to the
+  // surface is a real 1:1 element and must be reported as below the floor, not turned into an
+  // unverified one - refusing it would be a way for the worst possible colour to escape the count.
+  const degenerate = fade < 1 && inkToSurface <= INK_PRESENCE_TOLERANCE;
   const presence = inkPresence(pixel.colors, ink);
   return {
     bg: pixel.bg,
@@ -187,11 +241,16 @@ export const measureElement = (png, box, color) => {
     ratio: contrastRatio(ink, pixel.bg),
     pixelRatio: pixel.ratio,
     coverage: pixel.coverage,
+    lowCoverage: pixel.lowCoverage,
     straddles: pixel.straddles,
     // `verified` is not "the ratio is good". It is "the ink and the surface describe the same
     // element". A measurement that cannot say that is not a pass and not a failure.
-    verified: presence ? presence.present : null,
+    verified: degenerate ? false : presence ? presence.present : null,
     inkDistance: presence ? presence.nearest : null,
+    // Named separately from `verified` so the artifact can say why: an ink that composites onto its
+    // own surface is a different failure from an ink the box does not contain.
+    degenerate,
+    opacity: fade,
   };
 };
 
@@ -219,6 +278,11 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
     reasons.push(`${entry.path} measured clean in the baseline and could not be read now`);
   }
 
+  // A page that cannot be measured fails the sweep. The fraction is the tolerance for a big sweep -
+  // ten percent - and on a small one it collapses to zero, which is the right direction: the admin
+  // surface asks for 8 pages and floor(8 * 0.1) is 0, so one unread page fails. A floor of one was
+  // tried and removed on 2026-12-17: it let a page through unlooked at, which is the same defect as
+  // an instrument reporting a pass it never measured.
   const limit = Math.floor(asked.length * tolerance);
   if (unread.length > limit) {
     reasons.push(`${unread.length} of ${asked.length} pages could not be read, above the ${limit}-page tolerance`);

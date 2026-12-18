@@ -69,3 +69,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISH_LOG: /tmp/publish.log
         run: node scripts/ci/rebuild-after-publish.mjs
+
+      # The Worker caches public content pages for 24 hours and keys them on a version token
+      # it reads from public.content_cache_version. Bumping that row retires every cached
+      # page, and each re-renders on its next request. No secret is involved: the publisher
+      # writes the row with the service role it already has.
+      - name: Retire the cache and warm the pages this run changed
+        if: always()
+        env:
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          PUBLISHED_ITEMS: /tmp/published-items.json
+        run: node scripts/ci/refresh-published-pages.mjs

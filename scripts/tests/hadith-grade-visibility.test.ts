@@ -18,7 +18,13 @@ assert.equal(cleanHadithGrade("   "), undefined);
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 const publicSelects = service.match(/\/rest\/v1\/hadiths\?select=[^`"]+/g) ?? [];
 assert.ok(publicSelects.length >= 2, "expected the public hadith queries");
-for (const query of publicSelects) {
+// The prerender target list names ids and nothing else: it feeds the build's path list, not a page, so a
+// grade there would be a column fetched only to be thrown away. Every query that can reach a reader still
+// has to carry grade_ar, and the display queries are asserted to still exist.
+const TARGET_LIST = /^\/rest\/v1\/hadiths\?select=hadith_number,hadith_books\(slug\)&published=eq\.true&order=id\.asc&limit=/;
+const displaySelects = publicSelects.filter((query) => !TARGET_LIST.test(query));
+assert.ok(displaySelects.length >= 1, "expected at least one query that reaches a reader");
+for (const query of displaySelects) {
   assert.ok(query.includes("grade_ar"), `public hadith query must select grade_ar: ${query}`);
   assert.ok(query.includes("grade_en"), `public hadith query must select grade_en: ${query}`);
 }

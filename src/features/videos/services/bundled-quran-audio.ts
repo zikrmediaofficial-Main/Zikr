@@ -17,6 +17,9 @@
  * would let the category go back to one ayah per film. Until then this is the ceiling.
  */
 
+import { quranTextCreditAr } from "@/features/social/services/quran-text-credit";
+import { toArabicIndic } from "@/features/videos/services/arabic-numerals";
+
 export const BUNDLED_QURAN_RECITER = {
   code: "AaqibAzeez",
   nameAr: "عاقب عزيز",
@@ -54,17 +57,92 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 112, file: "audio/quran/112.mp3", durationSeconds: 25.4433, ayahCount: 4 },
   { surahId: 113, file: "audio/quran/113.mp3", durationSeconds: 38.7396, ayahCount: 5 },
   { surahId: 114, file: "audio/quran/114.mp3", durationSeconds: 43.8073, ayahCount: 6 },
+  // Added with the 90-second quran ceiling: same CC0 set, same reciter, measured from the Commons
+  // file itself and recorded in approved-sources.json under bundled_copy.
+  { surahId: 93, file: "audio/quran/093.mp3", durationSeconds: 82.416, ayahCount: 11 },
+  { surahId: 94, file: "audio/quran/094.mp3", durationSeconds: 50.86, ayahCount: 8 },
+  { surahId: 95, file: "audio/quran/095.mp3", durationSeconds: 75.703, ayahCount: 8 },
+  // Al-Qadr, 52.637 seconds measured from the committed file. It was the last chapter in this CC0
+  // set that fitted the old 90-second ceiling; the ceiling is 300 now and the chapters that were
+  // out of reach are in the block below. Its Mujawwad sibling is promo-only; the promo rule is per
+  // FILE, so this one is filmable and that one is not.
+  { surahId: 97, file: "audio/quran/097.mp3", durationSeconds: 52.637, ayahCount: 5 },
+  { surahId: 99, file: "audio/quran/099.mp3", durationSeconds: 71.758, ayahCount: 8 },
+  { surahId: 100, file: "audio/quran/100.mp3", durationSeconds: 78.994, ayahCount: 11 },
+  { surahId: 101, file: "audio/quran/101.mp3", durationSeconds: 73.874, ayahCount: 11 },
+  { surahId: 102, file: "audio/quran/102.mp3", durationSeconds: 58.828, ayahCount: 8 },
+  { surahId: 104, file: "audio/quran/104.mp3", durationSeconds: 61.936, ayahCount: 9 },
+  // Added with the 300-second quran ceiling, which #954 set from this set's own measured durations:
+  // 300 and not 240 because Al-Jumu'ah measures 285.048 s and the Friday slot asks for it by name.
+  // Every duration below is measured from the committed file, and every file is registered per file
+  // and SHA-1 in approved-sources.json under whole_surah_files, with its own record in
+  // docs/audio/QURAN_BUNDLED_BATCH_*.md.
+  //
+  // Al-Jumu'ah 62 and Al-Munafiqun 63 are at the end of this list. They were held out until the film
+  // drew an ayah marker on a continuation page: their ayahs run past two pages at 26x3, and measured on
+  // 2026-12-18 page 10 of Al-Jumu'ah was the last line of ayah 5 with nothing on it saying so. The marker
+  // landed, and the two chapters are named ayah by ayah in AYAHS_DRAWN_ACROSS_PAGES so the exception
+  // stays a list rather than a rule. Al-Jumu'ah is the chapter the Friday slot asks for by name, so until
+  // these two lines existed that slot could not film at all.
+  // Al-Balad 90 and Al-Bayyina 98 were the last two of the sixteen and are in the block above: fetched on
+  // the second attempt, when Wikimedia's rate limit lifted.
+  { surahId: 75, file: "audio/quran/075.mp3", durationSeconds: 291.004, ayahCount: 40 },
+  { surahId: 80, file: "audio/quran/080.mp3", durationSeconds: 246.753, ayahCount: 42 },
+  { surahId: 81, file: "audio/quran/081.mp3", durationSeconds: 195.161, ayahCount: 29 },
+  { surahId: 82, file: "audio/quran/082.mp3", durationSeconds: 146.359, ayahCount: 19 },
+  { surahId: 84, file: "audio/quran/084.mp3", durationSeconds: 200.908, ayahCount: 25 },
+  { surahId: 85, file: "audio/quran/085.mp3", durationSeconds: 174.576, ayahCount: 22 },
+  { surahId: 86, file: "audio/quran/086.mp3", durationSeconds: 117.055, ayahCount: 17 },
+  { surahId: 87, file: "audio/quran/087.mp3", durationSeconds: 126.198, ayahCount: 19 },
+  { surahId: 88, file: "audio/quran/088.mp3", durationSeconds: 157.858, ayahCount: 26 },
+  { surahId: 89, file: "audio/quran/089.mp3", durationSeconds: 239.935, ayahCount: 30 },
+  { surahId: 90, file: "audio/quran/090.mp3", durationSeconds: 149.211, ayahCount: 20 },
+  { surahId: 91, file: "audio/quran/091.mp3", durationSeconds: 108.904, ayahCount: 15 },
+  { surahId: 92, file: "audio/quran/092.mp3", durationSeconds: 147.827, ayahCount: 21 },
+  { surahId: 96, file: "audio/quran/096.mp3", durationSeconds: 125.858, ayahCount: 19 },
+  { surahId: 98, file: "audio/quran/098.mp3", durationSeconds: 148.193, ayahCount: 8 },
+  { surahId: 62, file: "audio/quran/062.mp3", durationSeconds: 285.048125, ayahCount: 11 },
+  { surahId: 63, file: "audio/quran/063.mp3", durationSeconds: 293.486, ayahCount: 11 },
 ] as const;
 
 /**
- * Surah 104 is bundled but excluded: the file runs 61.9 seconds, and resolveRenderDuration
- * refuses anything over MAX_AUTO_VIDEO_SECONDS (60) plus the 0.8 second tail. Adding it back
- * needs a shorter recording or a higher ceiling, not a code change here.
+ * Nothing is bundled and excluded today. 104 used to be: it runs 61.9 seconds against the old
+ * 60-second ceiling, and the 90-second quran ceiling made it filmable. An entry here is for a
+ * chapter that is in the checkout but must not be filmed at all.
  */
-export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [104] as const;
+export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [] as const;
 
 /** The surah ids the quran category may film today, in mushaf order. */
 export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.map((surah) => surah.surahId);
+
+/**
+ * Files held for the promo library only.
+ *
+ * The rule is per FILE, not per chapter, and that is the same rule the licence register uses: a
+ * recording is what carries a licence, so a recording is what carries a use. The films may not use
+ * any file listed here - a film recites the whole chapter, these are Mujawwad takes that run past
+ * the ceiling, and resolveRenderDuration would refuse the render. A chapter may still be filmable
+ * from a different file: Al-Qadr 97 is, from its 52.6-second Murattal recording, while its
+ * Mujawwad take below stays in the promo library. This list says which FILES a film may not use;
+ * whether a chapter is filmable is decided by BUNDLED_QURAN_AUDIO and the ceiling, never here, so a
+ * chapter can have a promo take below and a filmable recording elsewhere in the same store. They are
+ * in the same store because the promos
+ * cut a twenty-second bed out of the same CC0 recording, and one store means one provenance.
+ * Adding one of these FILES to the filmable list would give the worker a file that refuses at
+ * render time - the test below is what catches it.
+ *
+ * Al-Ahzab, Az-Zumar and Ar-Rahman are not vendored: their chapter files are 78.9, 66.5 and
+ * 27.3 MB against a repository size gate of 34 MB. Their beds were cut from the same Commons
+ * files and the manifest records the file URL for each.
+ */
+export const PROMO_ONLY_QURAN_AUDIO: readonly { surahId: number; file: string; style: string }[] = [
+  { surahId: 96, file: "audio/quran/096-mujawwad.mp3", style: "Mujawwad" },
+  { surahId: 97, file: "audio/quran/097-mujawwad.mp3", style: "Mujawwad" },
+];
+
+export function promoOnlyQuranFile(surahId: number): string | null {
+  return PROMO_ONLY_QURAN_AUDIO.find((entry) => entry.surahId === surahId)?.file ?? null;
+}
 
 const BY_SURAH = new Map(BUNDLED_QURAN_AUDIO.map((surah) => [surah.surahId, surah]));
 
@@ -123,14 +201,25 @@ export function bundledQuranCardText(input: {
   surahNameAr: string;
   ayahCount: number;
 }): string {
+  // Both ends of the range go through the one formatter. This used to write a literal ١ and then
+  // `toLocaleString("ar-EG")` for the other end, which produced «الآيات ١-7» on a published film: the
+  // first number Arabic-Indic, the second Latin, in the same phrase. #942 fixed exactly this shape
+  // everywhere it looked, and missed the range because it formatted a standalone number.
   const last = Math.max(1, input.ayahCount);
-  return `سورة ${input.surahNameAr}، الآيات ١-${last.toLocaleString("ar-EG")}`;
+  return `سورة ${input.surahNameAr}، الآيات ${toArabicIndic(1)}-${toArabicIndic(last)}`;
 }
 
-/** The credit that travels with a bundled recitation, in the video and in the caption. */
+/**
+ * The credit that travels with a bundled recitation, in the video and in the caption.
+ *
+ * Two licences, two lines, because they are two different rights: the recording is Aaqib Azeez CC0, and the text
+ * being recited is Tanzil's under CC BY 3.0. Crediting the reciter alone left the text unattributed, which is the
+ * condition of the licence we render it under.
+ */
 export function bundledQuranCaptionCredit(): string {
-  return (
+  return [
     `التلاوة: ${BUNDLED_QURAN_RECITER.nameAr} — ${BUNDLED_QURAN_RECITER.licence} ` +
-    `(${BUNDLED_QURAN_RECITER.licenceUrl})`
-  );
+      `(${BUNDLED_QURAN_RECITER.licenceUrl})`,
+    quranTextCreditAr(),
+  ].join("\n");
 }

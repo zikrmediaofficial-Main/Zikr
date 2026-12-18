@@ -67,9 +67,28 @@ test("the banner's bottom edge clears the bar and a gap", () => {
 
 test("the page reserves the banner's height so it does not cover the last row of content", () => {
   assert.match(banner, /document\.body\.style\.paddingBottom/, "the banner must reserve space on the body while it is up");
+  // The reservation used to be the constant 5.5rem. At 390px the Arabic sentence wraps to three
+  // lines and the banner is taller than that, so the difference covered the last card. The
+  // property is that the reserved space is the banner's own measured height plus the bar's
+  // published height - not that any particular number is written in the file.
   assert.match(
     banner,
-    /paddingBottom\s*=\s*["'`]calc\(5\.5rem \+ var\(--zikr-mobile-nav-h/,
-    "the reserved space must include the bar's published height",
+    /getBoundingClientRect\(\)\.height/,
+    "the reserved space must come from measuring the banner, not from a constant",
+  );
+  assert.match(
+    banner,
+    /paddingBottom\s*=\s*`calc\(\$\{Math\.ceil\(height\)\}px \+ var\(--zikr-mobile-nav-h,\s*0px\)/,
+    "the reserved space must be the measured height plus the bar's published height",
+  );
+  assert.doesNotMatch(
+    banner,
+    /paddingBottom\s*=\s*["'`]calc\(5\.5rem/,
+    "a fixed guess is what covered the last card: the reservation may not go back to a constant",
+  );
+  assert.match(
+    banner,
+    /if \(height > 0\)/,
+    "a zero height means the banner has not laid out yet; reserving nothing would flash the last row under it",
   );
 });

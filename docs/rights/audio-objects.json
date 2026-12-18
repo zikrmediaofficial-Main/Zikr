@@ -1,0 +1,72 @@
+[
+ {
+  "sha256": "b1c8af52f385172128f26463cf34c5b62b9c1c047ff701f277e02ba97cf11fc0",
+  "bytes": 340556,
+  "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/003123.mp3",
+  "asset_id": "recitation.quran-foundation",
+  "reciter_code": "AbdulBasetMurattal",
+  "fetched_at": "2026-12-18",
+  "note": "also served byte-identically at https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/003123.mp3 - one master, two covered hosts",
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "ae0ed934a773c7070d29ae6dd78f0877cf80a992274e1919e0aefba5b8deacae",
+  "bytes": 180687,
+  "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/037146.mp3",
+  "asset_id": "recitation.quran-foundation",
+  "reciter_code": "AbdulBasetMurattal",
+  "fetched_at": "2026-12-18",
+  "note": "same file at everyayah.com/data/Abdul_Basit_Murattal_192kbps/037146.mp3",
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "a2e9eba0e1dc44f3fc82decdf2934603cbc22c8e53f6ac97354c020ad1b7cadc",
+  "bytes": 274726,
+  "source_url": "https://verses.quran.com/Alafasy/mp3/008009.mp3",
+  "asset_id": "recitation.quran-foundation",
+  "reciter_code": "Alafasy",
+  "fetched_at": "2026-12-18",
+  "note": "the recording four آية اليوم shorts were verified against",
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "f5ffb9112e97a9e266cd84d497e7301aea02914ee6efdacb1efda75adeddf405",
+  "bytes": 180687,
+  "source_url": "https://verses.quran.com/Alafasy/mp3/037146.mp3",
+  "asset_id": "recitation.quran-foundation",
+  "reciter_code": "Alafasy",
+  "fetched_at": "2026-12-18",
+  "note": null,
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "50d2aab883402f7590e6514d1d2ca134993b51143e9db40656f59f513334492c",
+  "bytes": 358737,
+  "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/008009.mp3",
+  "asset_id": "recitation.quran-foundation",
+  "reciter_code": "AbdulBasetMurattal",
+  "fetched_at": "2026-12-18",
+  "note": null,
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "653ef77487978c7a07ea2451af6da07f0c593a8055b93931e291aeea68af1fec",
+  "bytes": 61007472,
+  "source_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Chapter_37%2C_As-Saaffat_%28Murattal%29_-_Recitation_of_the_Holy_Qur%27an.mp3",
+  "asset_id": "recitation.aaqib-azeez",
+  "reciter_code": "AaqibAzeez",
+  "fetched_at": "2026-12-18",
+  "note": "chapter 37, CC0; the host is cleared but this asset is per file, so the hash is what clears it",
+  "obtained_via": "direct"
+ },
+ {
+  "sha256": "c576f1943f9624924329d82577dad75c5f22e147464cefe0c697dfb2538964d5",
+  "bytes": 113729,
+  "source_url": "https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/001005.mp3",
+  "asset_id": "recitation.quranicaudio",
+  "reciter_code": "Husary",
+  "fetched_at": "2026-12-18",
+  "note": "a blocked host on purpose: the index must refuse this object, and the old hardcoded allowlist passed it",
+  "obtained_via": "direct"
+ }
+]

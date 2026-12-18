@@ -16,7 +16,31 @@ const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const REQUEST_TIMEOUT_MS = 15_000;
 
-export type PublicVideoMetrics = { views: number | null; likes: number | null };
+export type PublicVideoMetrics = {
+  views: number | null;
+  likes: number | null;
+  /** The player's own verdict on this video: "OK" when it plays for a signed-out reader. */
+  playability: string | null;
+};
+
+/**
+ * Statuses that mean "this video is not available to a signed-out reader" rather than
+ * "the read failed". A private, removed, age-restricted or members-only video answers
+ * with one of these; the page is fine and the video is not, which is a fact about the
+ * video and not a provider outage.
+ */
+const NOT_PUBLICLY_PLAYABLE = new Set([
+  "LOGIN_REQUIRED",
+  "UNPLAYABLE",
+  "ERROR",
+  "CONTENT_CHECK_REQUIRED",
+  "AGE_CHECK_REQUIRED",
+  "AGE_VERIFICATION_REQUIRED",
+]);
+
+export function isNotPubliclyPlayable(playability: string | null): boolean {
+  return playability != null && NOT_PUBLICLY_PLAYABLE.has(playability);
+}
 
 function toCount(raw: string | undefined): number | null {
   if (!raw) return null;
@@ -69,7 +93,8 @@ export async function fetchPublicVideoMetrics(videoId: string): Promise<PublicVi
   const html = await fetchPage(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`);
   const views = toCount(html.match(/"viewCount":"(\d+)"/)?.[1]);
   const likes = toCount(html.match(/"likeCount":"(\d+)"/)?.[1]);
-  return { views, likes };
+  const playability = html.match(/"playabilityStatus":\{"status":"([A-Z_]+)"/)?.[1] ?? null;
+  return { views, likes, playability };
 }
 
 /** The subscriber line the channel page prints for anyone. */

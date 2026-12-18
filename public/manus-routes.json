@@ -190,6 +190,9 @@
       "path": "/admin/video/control-centre"
     },
     {
+      "path": "/admin/video/library"
+    },
+    {
       "path": "/admin/video/performance"
     },
     {
@@ -376,6 +379,9 @@
       "path": "/en/knowledge"
     },
     {
+      "path": "/en/layl"
+    },
+    {
       "path": "/en/lessons"
     },
     {
@@ -398,6 +404,9 @@
     },
     {
       "path": "/en/library/shelf/:shelf"
+    },
+    {
+      "path": "/en/licences"
     },
     {
       "path": "/en/mushaf"
@@ -586,6 +595,9 @@
       "path": "/knowledge"
     },
     {
+      "path": "/layl"
+    },
+    {
       "path": "/lessons"
     },
     {
@@ -608,6 +620,9 @@
     },
     {
       "path": "/library/shelf/:shelf"
+    },
+    {
+      "path": "/licences"
     },
     {
       "path": "/mushaf"

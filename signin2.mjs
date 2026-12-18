@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const link = fs.readFileSync('/tmp/action-link3.txt','utf8').trim();
+const b = await chromium.launch({ headless: true, args: ['--disable-blink-features=AutomationControlled'] });
+const ctx = await b.newContext({ viewport:{width:1280,height:900}, userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', locale:'en-US' });
+const p = await ctx.newPage();
+await p.goto(link, { waitUntil:'domcontentloaded', timeout:60000 });
+await p.waitForTimeout(6000);
+console.log('c1', (await ctx.cookies()).map(c=>c.name+':'+c.value.length).join(' | '));
+const r = await p.goto('https://zikrmediaofficial.dpdns.org/admin', { waitUntil:'domcontentloaded', timeout:60000 });
+await p.waitForTimeout(4000);
+console.log('admin', r && r.status(), p.url().slice(0,90));
+console.log('c2', (await ctx.cookies()).map(c=>c.name+':'+c.value.length).join(' | '));
+console.log('body', (await p.evaluate(()=>document.body.innerText)).slice(0,200).replace(/\s+/g,' '));
+await p.screenshot({path:'/downloads/walk/admin-probe.png'});
+fs.writeFileSync('/tmp/storage.json', JSON.stringify(await ctx.storageState()));
+await b.close();

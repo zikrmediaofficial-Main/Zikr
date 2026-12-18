@@ -7,6 +7,7 @@ import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
 import { getStories } from "@/features/stories/services/stories";
 import { hadithResultHref } from "@/features/search/services/hadith-result-link";
+import { hadithSearchTitle } from "@/features/search/public-search-results";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
@@ -64,7 +65,7 @@ const surahNameAr = (surahNumber: number): string =>
 function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[] {
   return results.map((result) => {
     if (result.type !== "surah") return result;
-    const match = /^\/quran\/(\d{1,3})/.exec(result.href);
+    const match = result.href ? /^\/quran\/(\d{1,3})/.exec(result.href) : null;
     const surah = match ? fallbackSurahs.find((row) => row.id === Number(match[1])) : undefined;
     if (!surah) return result;
     return {
@@ -125,10 +126,16 @@ async function legacyGlobalSearch(
       id: `hadith-${item.id ?? item.number}`,
       type: "hadith",
       labelAr: "حديث",
-      title: item.arab?.slice(0, 90) || `حديث ${item.number}`,
-      subtitle: item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`,
-      // Our own copy, at its own address. "/hadith" made the result uncitable and dropped the
-      // reader on the index; a result that cannot reach the hadith it names is not a result.
+      // The title is the collection and the number; the text moves to the snippet, which is where a
+      // reader looks for text. It used to be the first 90 characters of the row, which for most of
+      // the corpus is the chain of narrators: «حَدَّثَنَا سُلَيْمَانُ بْنُ حَرْبٍ، حَدَّثَنَا حَمَّادٌ...»
+      // shown where a heading belongs. hadithSearchTitle still trims the chain where the boundary
+      // is visible, and where it is not the snippet shows the text as it is rather than guessing.
+      title: item.bookNameAr ? `${item.bookNameAr} — حديث ${item.number}` : `حديث ${item.number}`,
+      subtitle: hadithSearchTitle(item.arab ?? "") || (item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`),
+      // Our own copy, at its own address. A result that cannot name its collection gets no link at
+      // all rather than one to "/hadith": a wrong destination that looks right is worse than an
+      // honest gap the reader can see.
       href: hadithResultHref(item),
     });
   }
@@ -248,7 +255,13 @@ async function legacyGlobalSearch(
 }
 
 
-type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean };
+/**
+ * `null` means there is no index to ask - a build with no database configuration, which answers
+ * from the repository instead. `failed` means there IS an index and it did not answer: a timeout,
+ * a 5xx, a payload we cannot read. The two are not the same and must not share a branch, because
+ * the answer to a failure is not the repository-wide search below.
+ */
+type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean; failed?: boolean };
 
 async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
@@ -259,7 +272,11 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
       {
         method: "POST",
         body: JSON.stringify({ p_query: query, p_limit: 40 }),
-        timeoutMs: 12_000,
+        // 5 seconds, to match the function's own statement_timeout (20261218190000). A client timeout
+        // longer than the server's is not a timeout, it is a way of guaranteeing the reader sees an
+        // error: the call was measured at 13.58 s against a 12 s limit on 2026-12-18, so whether it
+        // failed or limped through depended on the day.
+        timeoutMs: 5_000,
         retries: 0,
         cache: "no-store",
       },
@@ -277,12 +294,12 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
     );
     return { results: mapped, capped };
   } catch (error) {
-    console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
-    return null;
+    console.error("[search] Indexed Supabase search failed:", error);
+    return { results: [], capped: false, failed: true };
   }
 }
 
-export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
+export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean; unavailable?: boolean };
 
 /**
  * The page needs one thing the API does not: whether the answer came from a sample.
@@ -303,11 +320,22 @@ export async function searchPage(
     searchIndexedContent(cleanQuery),
     searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
   ]);
+  if (indexed !== null && indexed.failed) {
+    // The index did not answer, and the expensive thing to do here is what this function used to
+    // do: fan out to hadith, duas, prophets, companions, stories, articles, scholars and the
+    // content library IN ONE REQUEST. A request that is already in trouble then costs several
+    // times what a healthy one costs, and the Worker dies of CPU - which is the 1102 that readers
+    // were seeing. A failure path must never be more expensive than the success path, so this one
+    // returns nothing and says so.
+    console.error("[search] The index did not answer; returning an empty result rather than the repository-wide fallback.");
+    return { results: [], capped: false, unavailable: true };
+  }
+
   if (indexed !== null) {
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
-    const knownHrefs = new Set(indexedResults.map((item) => item.href));
-    const bundledArticles = getBundledLongformArticles("ar")
+    const knownHrefs = new Set(indexedResults.flatMap((item) => (item.href ? [item.href] : [])));
+    const bundledArticles = (await getBundledLongformArticles("ar"))
       .filter((article) => {
         const matches = [
           article.title,
@@ -333,7 +361,8 @@ export async function searchPage(
     };
   }
 
-  // The corpus path reads whole files, so nothing there is capped and there is nothing to say.
+  // No index configured: a build that answers from the repository. The corpus path reads whole
+  // files, so nothing there is capped and there is nothing to say.
   return { results: normalizeSurahRows(await legacyGlobalSearch(cleanQuery, locale)), capped: false };
 }
 

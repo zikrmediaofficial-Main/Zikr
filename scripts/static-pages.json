@@ -1,5 +1,5 @@
 {
-  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
+  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row. A page whose content is read from the database changes at publish, not at deploy, so it belongs here only if a publish forces a rebuild and a deploy; while the deploy push trigger is held, it does not, which is why the database-backed families are not on this list and why dropping their timers would freeze a publish until somebody deploys by hand. /dua, /en/dua and /duas read the duas table, which no publisher and no admin surface writes: its 50 rows last changed 2026-11-22, so a du'a reaches the page on the next deploy and there is nothing to rebuild for. /library and /en/library read articles, which the content publisher does write; publish-site-content.yml already dispatches a deploy when it published anything, with the debounce in scripts/ci/rebuild-after-publish.mjs (one deploy per publisher run, never stacked), so a published article reaches these two pages within one deploy. All five were measured before this change: 17 Dec 00:00-08:00Z, 189 of 706 requests answered 504 (27%), against 0 of 448 on the two routes already published here (/kids, /hadith).",
   "pages": [
     "/kids",
     "/about",
@@ -15,8 +15,13 @@
     "/en/mushaf",
     "/hadith",
     "/en/hadith",
+    "/dua",
+    "/duas",
+    "/library",
     "/en/about",
     "/en/about/founder",
+    "/en/dua",
+    "/en/library",
     "/en/terms",
     "/en/privacy",
     "/en/editorial-policy",
@@ -55,7 +60,7 @@
       "table": "prophets",
       "route": "/en/prophets/{slug}",
       "key": "slug",
-      "probe": "name_ar"
+      "probe": "name_en"
     }
   ],
   "excluded": {

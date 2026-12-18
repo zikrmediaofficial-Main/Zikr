@@ -23,14 +23,21 @@
  */
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
+import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 
-type QueueRow = { id: string; title: string | null; scheduled_at: string };
+type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
 type FailedRow = { id: string; title?: string | null; status?: string | null; updated_at?: string | null; metadata?: unknown };
 
 export type StallInput = {
-  queued: Array<{ id: string; scheduled_at: string; title?: string | null }>;
+  // scheduled_at is nullable in the table: a queued row may carry no scheduled time at all, and
+  // such a row is never overdue here. That is one reason an empty lateRows cannot be read as health.
+  // metadata travels with the row so the rule can see a deferral history: a declined row keeps its
+  // place in the queue and moves its time forward, which is why it is invisible to a rule that only
+  // reads scheduled_at.
+  queued: Array<{ id: string; scheduled_at: string | null; title?: string | null; metadata?: unknown }>;
   now: number;
   graceMinutes: number;
   silenceHours: number;
@@ -42,14 +49,262 @@ export type StallInput = {
  * due for longer than the grace period is a stall, and a queue that has not
  * published anything for longer than the silence window is a stall too. An
  * empty queue is never a stall: there is nothing to publish.
+ *
+ * The rule also says WHICH stall it is, because the two have different owners:
+ *
+ *   publisher_stuck - rows are past due and still queued, so the publisher is not draining what it
+ *                     was given. Somebody has to look at the publisher.
+ *   nothing_due     - nothing is past due. The publisher was right to publish nothing, and the
+ *                     fault is upstream: the pipeline is not producing rows to publish.
+ *
+ * AN EMPTY lateRows IS NOT HEALTH. The publisher can decline a slot without failing the row: it
+ * pushes scheduled_at six hours forward and keeps the row queued (markSlotDeferred in
+ * social-publishing.ts). A row treated that way comes due, slides, comes due again, and is never
+ * more than 90 minutes past due, so lateRows stays empty for as long as the deferral continues.
+ * That is how publishing went 24 hours with three queued rows, nothing overdue, and a guard that
+ * reported nothing due every hour. Read deferredQueuedRows and earliestQueuedScheduledAt beside
+ * lateRows, and read a move in earliestQueuedScheduledAt between two checks as the signature.
  */
+export type StallKind = "publisher_stuck" | "publisher_declining" | "nothing_due" | "healthy";
+
+/**
+ * How long a queue may go without publishing anything while rows are being declined before that is
+ * a stall. Six hours is exactly how far a declined row is pushed, so six hours with a decline in the
+ * queue and nothing published is one full deferral cycle that produced nothing.
+ */
+export const DEFERRAL_SILENCE_HOURS = 6;
+
+/** True when the publisher has declined this row at least once and pushed it forward. */
+function carriesDeferral(row: { metadata?: unknown }): boolean {
+  const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as { deferredSlots?: unknown }) : null;
+  const slots = metadata?.deferredSlots;
+  return Array.isArray(slots) && slots.length > 0;
+}
+
+/**
+ * The earliest scheduled_at among queued rows, or null when no queued row carries a scheduled time.
+ * A value that moves forward six hours between hourly reads is the deferral signature.
+ */
+export function earliestQueuedScheduledAt(queued: readonly QueueRow[]): string | null {
+  let earliest = Number.POSITIVE_INFINITY;
+  for (const row of queued) {
+    if (!row.scheduled_at) continue;
+    const at = Date.parse(row.scheduled_at);
+    if (Number.isFinite(at) && at < earliest) earliest = at;
+  }
+  return Number.isFinite(earliest) ? new Date(earliest).toISOString() : null;
+}
+
+/**
+ * The queued rows that point at nothing: no video_url, or the media census marked them
+ * sourceMediaMissing. The publisher's approval gate skips these silently (social-publishing.ts:
+ * `if (!item.content_id || !item.video_url) continue`), so they are never claimed, never deferred,
+ * and never overdue - they just sit in the count. On 2026-12-17 three of these read as a publisher
+ * stall for nine hours after their media was retired at 02:26Z.
+ */
+export function retiredQueuedRows(queued: readonly QueueRow[]): QueueRow[] {
+  return queued.filter((row) => {
+    const videoUrl = typeof row.video_url === "string" ? row.video_url.trim() : "";
+    return videoUrl.length === 0 || row.metadata?.sourceMediaMissing === true;
+  });
+}
+
+/**
+ * How many queued rows carry a deferral history in metadata.deferredSlots.
+ *
+ * Non-zero means the publisher declined a slot at least once for that row and pushed it forward.
+ * lateRows empty beside a non-zero count here is the deferral, not a healthy queue.
+ */
+export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
+  return queued.filter((row) => {
+    const slots = row.metadata?.deferredSlots;
+    return Array.isArray(slots) && slots.length > 0;
+  }).length;
+}
+
+/**
+ * A publish slot as video_publish_slots holds it: minute_of_day in Africa/Cairo, and the weekdays it
+ * belongs to (empty or all seven means every day).
+ */
+export type PublishSlot = { hour: number; minute: number; daysOfWeek?: readonly number[] };
+
+/** A queue row, reduced to what slot coverage needs. Status is deliberately not part of it. */
+export type SlotRow = { id?: string; scheduled_at?: string | null; status?: string | null };
+
+/**
+ * SLOTS THAT PASSED WITH NOTHING SCHEDULED FOR THEM ARE A DIFFERENT FAILURE FROM A STALL, and the
+ * lateness rule cannot see them. On 2026-12-18 the Friday 16:00 Cairo slot produced nothing: no row
+ * was overdue, so the guard was green, and the channel went quiet with every light green. A guard
+ * that measures lateness answers "was something due and not published" and stays silent on "was
+ * anything due at all". This answers the second question, separately, with its own issue title.
+ *
+ * The unit is the slot, not the row: a row scheduled for a slot counts as covering it whatever its
+ * status, because a published row has left the queue and would otherwise read as an empty slot.
+ */
+export const SLOT_TITLE_PREFIX = "STALL: a publish slot passed with no row";
+
+/**
+ * A guard that could not read the queue is not a guard that found nothing.
+ *
+ * This title exists because on 2026-12-18 the queue read aborted, the script died with "Failed to
+ * run: This operation was aborted", and for that run the alarm was dark with no issue, no annotation
+ * and no sentence saying so. Three verdicts now, three titles: publishing stopped, a slot passed
+ * empty, and the guard could not read.
+ */
+export const UNREADABLE_TITLE_PREFIX = "STALL: the guard could not read the queue";
+
+/** The sentence a run prints when its own read failed. Kept pure so it can be asserted. */
+export function describeUnreadableQueue(detail: string): string {
+  return (
+    "The stall guard could not read the publish queue (" + detail + "). It has no verdict: this is " +
+    "not a stall and not a healthy queue, and no STALL issue is closed on it. Check the database and " +
+    "the next run will report normally."
+  );
+}
+
+type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
+
+/** The wall clock in `timeZone` at that instant, as numbers. */
+export function zonedParts(ms: number, timeZone: string): ZonedParts {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(ms));
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  // Intl renders midnight as 24 in some engines; either way it is the same day's first hour.
+  const hour = value("hour") % 24;
+  return { year: value("year"), month: value("month"), day: value("day"), hour, minute: value("minute"), second: value("second") };
+}
+
+/** Minutes the zone is ahead of UTC at that instant (Cairo is 120, or 180 under summer time). */
+export function offsetMinutes(ms: number, timeZone: string): number {
+  const parts = zonedParts(ms, timeZone);
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return Math.round((asUtc - ms) / 60_000);
+}
+
+/** The UTC instant of a local wall-clock time. Two passes settle a daylight-saving boundary. */
+export function instantForLocal(
+  year: number,
+  month: number,
+  day: number,
+  minutesOfDay: number,
+  timeZone: string,
+): number {
+  const asIfUtc = Date.UTC(year, month - 1, day, 0, 0, 0) + minutesOfDay * 60_000;
+  let instant = asIfUtc - offsetMinutes(asIfUtc, timeZone) * 60_000;
+  instant = asIfUtc - offsetMinutes(instant, timeZone) * 60_000;
+  return instant;
+}
+
+/** Every slot occurrence inside [fromMs, toMs], oldest first. */
+export function slotOccurrences(
+  slots: readonly PublishSlot[],
+  fromMs: number,
+  toMs: number,
+  timeZone: string,
+): Array<{ at: number; minutesOfDay: number }> {
+  const occurrences: Array<{ at: number; minutesOfDay: number }> = [];
+  if (!slots.length || !(toMs >= fromMs)) return occurrences;
+  // Walk local calendar days from a day before the window to a day after it: a slot at 23:50 Cairo is
+  // 21:50Z, and a window edge in UTC is never the same day as its local date.
+  const first = zonedParts(fromMs - 36 * 3_600_000, timeZone);
+  const startDay = Date.UTC(first.year, first.month - 1, first.day);
+  for (let dayOffset = 0; dayOffset < 5; dayOffset += 1) {
+    const day = new Date(startDay + dayOffset * 86_400_000);
+    const year = day.getUTCFullYear();
+    const month = day.getUTCMonth() + 1;
+    const date = day.getUTCDate();
+    const weekday = day.getUTCDay();
+    for (const slot of slots) {
+      const days = slot.daysOfWeek;
+      if (days && days.length > 0 && days.length < 7 && !days.includes(weekday)) continue;
+      const minutesOfDay = slot.hour * 60 + slot.minute;
+      const at = instantForLocal(year, month, date, minutesOfDay, timeZone);
+      if (at < fromMs || at > toMs) continue;
+      occurrences.push({ at, minutesOfDay });
+    }
+  }
+  return occurrences.sort((left, right) => left.at - right.at);
+}
+
+/**
+ * The slot occurrences in the window that no queue row covers, with the row count each one had.
+ * A row covers a slot when its scheduled_at is within the tolerance of the slot time, whatever the
+ * row's status - a published row has left the queue and still proves the slot was filled.
+ */
+export function uncoveredSlots(input: {
+  slots: readonly PublishSlot[];
+  rows: readonly SlotRow[];
+  fromMs: number;
+  toMs: number;
+  timeZone: string;
+  toleranceMinutes?: number;
+}): Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> {
+  const toleranceMs = (input.toleranceMinutes ?? 5) * 60_000;
+  const occurrences = slotOccurrences(input.slots, input.fromMs, input.toMs, input.timeZone);
+  const uncovered: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> = [];
+  for (const occurrence of occurrences) {
+    let rowsAtSlot = 0;
+    for (const row of input.rows) {
+      if (!row.scheduled_at) continue;
+      const at = Date.parse(row.scheduled_at);
+      if (Number.isFinite(at) && Math.abs(at - occurrence.at) <= toleranceMs) rowsAtSlot += 1;
+    }
+    if (rowsAtSlot === 0) uncovered.push({ at: new Date(occurrence.at).toISOString(), minutesOfDay: occurrence.minutesOfDay, rowsAtSlot });
+  }
+  return uncovered;
+}
+
+/** "16:00" for minute 960, so an issue title reads like a clock. */
+export function clockLabel(minutesOfDay: number): string {
+  const hour = Math.floor(minutesOfDay / 60);
+  const minute = minutesOfDay % 60;
+  return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+}
+
 export function evaluateStall(input: StallInput) {
   const lateRows = input.queued.filter(
-    (row) => Date.parse(row.scheduled_at) < input.now - input.graceMinutes * 60_000,
+    (row) => Boolean(row.scheduled_at) && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
   );
   const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
-  const silentQueue = input.queued.length > 0 && silenceMs > input.silenceHours * 3_600_000;
-  return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue };
+  // The silence rule asks whether anything is waiting to go out now. A row scheduled for tomorrow is not
+  // waiting - the scheduler works ahead, and on 2026-12-17 five rows were created for 18-19 December in one
+  // run - so only rows due inside the grace window count. A row an hour out is still waiting; a row two days
+  // out is the scheduler's business, and counting it made a quiet channel look busy for the wrong reason.
+  const waitingRows = input.queued.filter((row) => {
+    // A declined row is waiting by definition: the publisher pushed its time forward, so reading the
+    // new time would say it is scheduled ahead and nothing is holding the channel. It is holding it.
+    if (carriesDeferral(row)) return true;
+    const at = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
+    // No readable time is nothing holding it back, so it counts.
+    if (!Number.isFinite(at)) return true;
+    return at <= input.now + input.graceMinutes * 60_000;
+  });
+  const silentQueue = waitingRows.length > 0 && silenceMs > input.silenceHours * 3_600_000;
+  const deferredRows = input.queued.filter((row) => carriesDeferral(row));
+  const decliningQueue = deferredRows.length > 0 && silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000;
+  const kind: StallKind = lateRows.length > 0
+    ? "publisher_stuck"
+    : decliningQueue
+      ? "publisher_declining"
+      : silentQueue
+        ? "nothing_due"
+        : "healthy";
+  return {
+    lateRows,
+    waitingRows,
+    deferredRows,
+    silenceMs,
+    stalled: lateRows.length > 0 || silentQueue || decliningQueue,
+    kind,
+  };
 }
 
 export type AuthFailure = { rowId: string; platform: string; error: string };
@@ -206,13 +461,13 @@ async function githubFetch(path: string, init: RequestInit = {}) {
  * One issue, not one per hour: reuse the open STALL issue and comment on it.
  * The workflow's own GITHUB_TOKEN opens it, so no extra secret is needed.
  */
-export async function openOrUpdateStallIssue(title: string, body: string) {
+export async function openOrUpdateStallIssue(title: string, body: string, titlePrefix: string = STALL_TITLE_PREFIX) {
   const env = githubEnv();
   if (!env) return "issue: no GitHub token or repository in the environment";
   try {
     const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
     const open = listing ? ((await listing.json()) as Array<{ number: number; title: string }>) : [];
-    const existing = open.find((issue) => issue.title.startsWith(STALL_TITLE_PREFIX));
+    const existing = open.find((issue) => issue.title.startsWith(titlePrefix));
     if (existing) {
       await githubFetch("/issues/" + existing.number + "/comments", { method: "POST", body: JSON.stringify({ body }) });
       return "issue: commented on #" + existing.number;
@@ -226,13 +481,13 @@ export async function openOrUpdateStallIssue(title: string, body: string) {
 }
 
 /** A green check closes the STALL issue, so the next stall opens a fresh one. */
-export async function closeStallIssues(comment: string) {
+export async function closeStallIssues(comment: string, titlePrefix: string = STALL_TITLE_PREFIX) {
   const env = githubEnv();
   if (!env) return "issue: no GitHub token or repository in the environment";
   try {
     const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
     const open = listing ? ((await listing.json()) as Array<{ number: number; title: string }>) : [];
-    const stalls = open.filter((issue) => issue.title.startsWith(STALL_TITLE_PREFIX));
+    const stalls = open.filter((issue) => issue.title.startsWith(titlePrefix));
     for (const issue of stalls) {
       await githubFetch("/issues/" + issue.number + "/comments", { method: "POST", body: JSON.stringify({ body: comment }) });
       await githubFetch("/issues/" + issue.number, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
@@ -269,12 +524,55 @@ async function main() {
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
   const now = Date.now();
 
-  const queued = await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at&order=scheduled_at.asc&limit=20",
-  );
-  const recent = await supabaseServerAdminRequest<PublishedRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
-  );
+  // The two reads the whole verdict rests on. They used to be bare awaits, so a database that could
+  // not be reached ended the run with an uncaught abort: "Failed to run: This operation was aborted",
+  // exit 1, and nothing else. On 2026-12-18 that is exactly what the guard did while the database was
+  // answering 522 - the alarm was dark for a whole run, and the run said only that it had crashed.
+  // A guard that cannot read the queue has no verdict, and it must say that in its own name.
+  let queued: QueueRow[];
+  let recent: PublishedRow[];
+  try {
+    queued = await supabaseServerAdminRequest<QueueRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
+    );
+    recent = await supabaseServerAdminRequest<PublishedRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = describeUnreadableQueue(detail);
+    console.error("[publish-stall-guard] " + message);
+    // An annotation is the one channel that reaches the run page without a log read, and it is the
+    // channel this failure lacked. The issue is the record; the annotation is the alarm.
+    console.log("::error::" + message);
+    const issueResult = await openOrUpdateStallIssue(
+      UNREADABLE_TITLE_PREFIX + " (" + new Date(now).toISOString().slice(0, 16) + "Z)",
+      [
+        message,
+        "",
+        "- Error: " + detail,
+        "- This is not a stall and not a health check. The guard has no verdict because it could not read the queue.",
+        "- Any STALL issue already open is left open: with no reading, closing it would be a false all-clear.",
+        "- The next run that can read the queue will report normally and close this issue.",
+      ].join("\n"),
+      UNREADABLE_TITLE_PREFIX,
+    );
+    console.log("[publish-stall-guard] " + issueResult);
+    process.exitCode = 1;
+    return;
+  }
+  // Rows that can never publish are retired rather than left queued, and they are counted here so
+  // "nothing has published in 27 hours" can never again be caused by rows that will never publish. The
+  // read is caught: a failure here must not hold the stall rule back.
+  let retiredRows: Array<{ id: string }> = [];
+  try {
+    retiredRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      "/rest/v1/social_publish_queue?status=eq.retired&select=id&order=updated_at.desc&limit=50",
+    );
+  } catch (error) {
+    console.log("[publish-stall-guard] retired-row count skipped: the read did not complete ("
+      + (error instanceof Error ? error.message : String(error)) + ")");
+  }
   // A rejected credential shows up on the failed attempt, minutes after the attempt, instead of
   // after STALL_GRACE_MINUTES. The read is caught: a failure here is no reason to hold the stall
   // rule back, so the run continues with the stall evidence alone and says the auth read failed.
@@ -291,8 +589,75 @@ async function main() {
   }
   const authFailures = findAuthClassFailures(failedRows);
 
+  // Slot coverage, read separately from the stall rule and never folded into its verdict. A slot that
+  // passed with no row scheduled for it is the failure the lateness rule cannot see: on 2026-12-18 the
+  // Friday 16:00 Cairo slot produced nothing, nothing was overdue, and the guard was green.
+  const slotLookbackHours = positive("SLOT_LOOKBACK_HOURS", 24);
+  const slotTimeZone = "Africa/Cairo";
+  const slotToleranceMinutes = positive("SLOT_TOLERANCE_MINUTES", 5);
+  const slotFrom = now - slotLookbackHours * 3_600_000;
+  let slotCoverage: {
+    slotsChecked: number;
+    lookbackHours: number;
+    toleranceMinutes: number;
+    occurrences: number;
+    uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }>;
+    latestSlotAt: string | null;
+    latestSlotUncovered: boolean;
+    readError: string | null;
+  } = {
+    slotsChecked: 0,
+    lookbackHours: slotLookbackHours,
+    toleranceMinutes: slotToleranceMinutes,
+    occurrences: 0,
+    uncoveredSlots: [],
+    latestSlotAt: null,
+    latestSlotUncovered: false,
+    readError: null,
+  };
+  try {
+    const slots = await loadVideoPublishSlots();
+    const slotRows = await supabaseServerAdminRequest<SlotRow[]>(
+      "/rest/v1/social_publish_queue?select=id,scheduled_at,status&scheduled_at=gte." + encodeURIComponent(new Date(slotFrom).toISOString())
+      + "&scheduled_at=lte." + encodeURIComponent(new Date(now).toISOString()) + "&order=scheduled_at.asc&limit=200",
+    );
+    const occurrences = slotOccurrences(slots, slotFrom, now, slotTimeZone);
+    const uncovered = uncoveredSlots({
+      slots,
+      rows: slotRows,
+      fromMs: slotFrom,
+      toMs: now,
+      timeZone: slotTimeZone,
+      toleranceMinutes: slotToleranceMinutes,
+    });
+    const latest = occurrences.length ? occurrences[occurrences.length - 1] : null;
+    slotCoverage = {
+      ...slotCoverage,
+      slotsChecked: slots.length,
+      occurrences: occurrences.length,
+      uncoveredSlots: uncovered,
+      latestSlotAt: latest ? new Date(latest.at).toISOString() : null,
+      latestSlotUncovered: Boolean(latest && uncovered.some((slot) => slot.at === new Date(latest.at).toISOString())),
+    };
+  } catch (error) {
+    // A schedule or queue read that fails must not turn into a claim about the calendar.
+    slotCoverage.readError = error instanceof Error ? error.message : String(error);
+    console.log("[publish-stall-guard] slot coverage skipped: the schedule or queue read did not complete (" + slotCoverage.readError + ")");
+  }
+
+  // The read worked, so an earlier "could not read" issue is answered. It is closed here rather than
+  // in the stall branch, because either verdict - stalled or healthy - proves the read happened.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const unreadableClosed = await closeStallIssues(
+      "The guard could read the publish queue again at " + new Date(now).toISOString() + ". Closing.",
+      UNREADABLE_TITLE_PREFIX,
+    );
+    if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
+  }
+
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const { lateRows, silenceMs, stalled } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const { lateRows, silenceMs, stalled, kind } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const retired = retiredQueuedRows(queued);
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
 
   const channels = {
@@ -310,12 +675,19 @@ async function main() {
     silenceHours,
     authLookbackHours,
     queuedRows: queued.length,
+    retiredRows: retiredRows.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
+    earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
+    deferredQueuedRows: countDeferredQueuedRows(queued),
+    retiredQueuedRows: retired.length,
+    retiredRowIds: retired.slice(0, 10).map((row) => row.id),
     lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
     hoursSincePublish,
     channels,
     stalled,
+    stallKind: kind,
     authFailures,
+    slotCoverage,
   };
   console.log("[publish-stall-guard] " + JSON.stringify(report));
 
@@ -325,11 +697,87 @@ async function main() {
       ? "no publish in " + (hoursSincePublish ?? "an unknown number of") + " hours"
       : null;
   const authReason = describeAuthFailures(authFailures);
-  const reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+  let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+  const kindLine = kind === "publisher_stuck"
+    ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
+    : kind === "publisher_declining"
+      ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
+        + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The slots are being declined, not published."
+    : kind === "nothing_due"
+      ? "nothing due - no row is past due, so the publisher was right to publish nothing. "
+        + (retired.length > 0
+          ? retired.length + " queued row(s) point at no media, so the publisher cannot offer them; that is a retired row, not a producer fault."
+          : report.deferredQueuedRows > 0
+            ? "The publisher is declining slots: " + report.deferredQueuedRows + " queued row(s) carry a deferral history. Read the reason on those rows before looking for a producer fault."
+            : "The pipeline is not producing rows. Look upstream, at the renderer.")
+      : "healthy - nothing past due and publishing is inside the silence window.";
+
+  // A forced stall exists only to prove the alarm, and it is honoured only alongside issue_only,
+  // so it can never page anyone and never touches the queue. Grace minutes cannot manufacture a
+  // late row, and seeding one in production would put a fake obligation in the real database, so
+  // this is the only way to exercise the POST and the dedup that the alarm depends on.
+  const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
+  const forceStall = (process.env.STALL_ALERT_FORCE_STALL ?? "").trim().toLowerCase() === "true" && issueOnly;
+  if (forceStall && !reason) {
+    reason = "forced stall (STALL_ALERT_FORCE_STALL, honoured only with STALL_ALERT_ISSUE_ONLY)";
+  }
+
+  const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
+
+  // The second alarm, kept apart from the stall one on purpose: its own title, its own issue, its own
+  // verdict. One open issue that carries the running list of empty slots, updated in place, so a thin
+  // calendar cannot produce four issues a day and get the alarm muted.
+  if (slotCoverage.readError) {
+    console.log("[publish-stall-guard] slot alarm not evaluated: " + slotCoverage.readError);
+  } else if (slotCoverage.latestSlotUncovered) {
+    const latest = slotCoverage.latestSlotAt as string;
+    const latestMinutes = slotCoverage.uncoveredSlots.find((slot) => slot.at === latest)?.minutesOfDay ?? 0;
+    const slotTitle = SLOT_TITLE_PREFIX + " (" + clockLabel(latestMinutes) + " Cairo, " + latest.slice(0, 10) + ")";
+    const slotBody = [
+      "A publish slot passed and no row was ever scheduled for it, at " + new Date(now).toISOString() + ".",
+      "",
+      "This is not a publisher stall: nothing was due, so the publisher was right to publish nothing. It is the calendar, and the fault is upstream of the publisher.",
+      "",
+      "- Slot that passed empty: " + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + " (" + latest + ")",
+      "- Every slot in the last " + slotLookbackHours + " hours: " + slotCoverage.occurrences + " (" + slotCoverage.slotsChecked + " slot times in the schedule)",
+      "- Empty among them: " + slotCoverage.uncoveredSlots.length,
+      "- How this is measured: a slot is covered when a queue row carries a scheduled_at within " + slotToleranceMinutes + " minutes of it, whatever the row's status - a published row has left the queue and still proves the slot was filled.",
+      "",
+      "Empty slots in the last " + slotLookbackHours + " hours, oldest first:",
+      // Each line says what was measured and nothing more: an empty slot has no row, and WHY it has no
+      // row is not known here. A declined row moves its scheduled_at six hours forward and leaves the slot
+      // empty, so this line is true for a decline too, and it will say so once the row's deferral history
+      // is read. Naming a cause the guard has not measured is how a green light became untrustworthy.
+      ...slotCoverage.uncoveredSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - cause not determined"),
+      "",
+      "```json",
+      JSON.stringify(slotCoverage, null, 2),
+      "```",
+      "",
+      "This issue closes itself when the most recent slot is covered again. One issue, updated in place, not one per slot.",
+    ].join("\n");
+    const slotResult = dryRun
+      ? "slot issue: dry run, not opened"
+      : await openOrUpdateStallIssue(slotTitle, slotBody, SLOT_TITLE_PREFIX);
+    console.log("[publish-stall-guard] " + slotResult);
+    console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + ".");
+    process.exitCode = 1;
+  } else {
+    const closed = dryRun
+      ? "slot issue: dry run, not closed"
+      : await closeStallIssues(
+        "Slot coverage at " + new Date(now).toISOString() + ": the most recent slot ("
+        + (slotCoverage.latestSlotAt ?? "none in the window") + ") has a row scheduled for it. Closing.",
+        SLOT_TITLE_PREFIX,
+      );
+    console.log("[publish-stall-guard] " + closed);
+  }
 
   if (!reason) {
     const closed = await closeStallIssues(
-      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, none overdue, no rejected credential in the last "
+      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, "
+      + (retiredRows.length ? retiredRows.length + " retired (status retired, kept for the record), " : "")
+      + report.deferredQueuedRows + " deferred, " + retired.length + " queued with no media, none overdue, no rejected credential in the last "
       + authLookbackHours + " hours, last publish " + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
     );
     console.log("[publish-stall-guard] " + closed);
@@ -341,6 +789,12 @@ async function main() {
     "",
     "Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "Queued rows: " + queued.length + (lateRows.length ? " (" + lateRows.length + " overdue)" : ""),
+    "Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
+    "Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
+    ...(retiredRows.length ? ["Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
+    ...(retired.length
+      ? ["Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
+      : []),
     ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
     ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
     ...(authFailures.length ? ["Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
@@ -349,11 +803,8 @@ async function main() {
       ? "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look."
       : "No publisher run was requested: a rejected credential is not fixed by a retry. Reconnect it and the next attempt will say whether it took.",
   ];
-  const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
-  // Proves the alarm without touching production: the issue opens, nothing is sent and no
-  // publisher run is requested. The next green guard run closes the issue by itself, so the
-  // test leaves nothing behind.
-  const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
+
+  // issueOnly is read above, next to the forced stall it guards.
   const titleDetail = lateRows[0]?.id
     ?? (authFailures[0] ? authFailures[0].platform + " credential" : "no overdue row");
   const issueTitle = STALL_TITLE_PREFIX + " (" + titleDetail + ")";
@@ -365,15 +816,26 @@ async function main() {
     "```",
     "",
     "- Reason: " + reason,
+    ...(forceStall ? ["", "This is a forced test of the alarm. Publishing is not known to be stalled; the next green guard run closes this issue by itself."] : []),
     "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
+    "- Kind: " + kindLine,
     "- Queued rows: " + queued.length,
+    "- Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
+    "- Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
+    "- Read an empty overdue list with care: a deferred row is pushed six hours forward each time it comes due, so it never becomes overdue. Check whether the earliest queued row moved before calling the queue healthy.",
+    ...(retiredRows.length ? ["- Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
+    ...(retired.length
+      ? ["- Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". This is not a publisher stall: the publisher cannot offer these rows until their media is restored or the rows are closed."]
+      : []),
     ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
     ...authFailures.map((failure) => "- Row `" + failure.rowId + "`: " + failure.platform + " rejected the credential (" + failure.error + ")"),
     ...(authFailures.length ? ["", "Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",
-    stalledReason
-      ? "One publisher run has been requested. This issue closes itself on the next green guard run."
-      : "A rejected credential is not fixed by a retry, so no publisher run was requested. This issue closes itself once no attempt has failed on the credential inside the lookback window.",
+    forceStall
+      ? "This is a forced test of the alarm, so no publisher run was requested. This issue closes itself on the next green guard run."
+      : stalledReason
+        ? "One publisher run has been requested. This issue closes itself on the next green guard run."
+        : "A rejected credential is not fixed by a retry, so no publisher run was requested. This issue closes itself once no attempt has failed on the credential inside the lookback window.",
   ].join("\n");
 
   const subject = "[ZIKR] Publishing " + (stalledReason ? "stalled: " : "needs attention: ") + reason;

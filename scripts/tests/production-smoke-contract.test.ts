@@ -196,6 +196,35 @@ assert.ok(
   "a challenged response must be named as such in the smoke failure, so the next reader is not sent hunting for an app bug",
 );
 
+// The sign-in control must be in the served document and painted where a visitor can press it.
+// Two ways this check could pass while proving nothing, both measured on 2026-12-18: an assertion
+// on getClientRects().length passes the drawer's own auth link while it is laid out off-canvas
+// inside a closed <details> (x = -50 on /en), and a challenge page carries no link at all, so a
+// refused read has to be reported as a refused read rather than as a missing control.
+assert.ok(
+  postdeploySmoke.includes("rect.left >= 0 && rect.right <= window.innerWidth"),
+  "the no-script sign-in check must require the control inside the viewport, not merely client rects",
+);
+assert.ok(
+  postdeploySmoke.includes("served HTML could not be read"),
+  "a refused read of the served HTML must fail as a refused read, never as a page missing the sign-in link",
+);
+assert.ok(
+  postdeploySmoke.includes('href="${href}') && postdeploySmoke.includes('{ route: "/en", href: "/en/auth/login" }'),
+  "both locales must be checked, and the link must be found by its href rather than by its label",
+);
+assert.ok(
+  postdeploySmoke.includes("Emulation.setScriptExecutionDisabled"),
+  "the sign-in check must run with script disabled: a hydrated page proves nothing about a visitor without JavaScript",
+);
+// And the smoke must measure the commit the site serves, not the branch it was dispatched from: a
+// green run on a commit nobody is running says nothing about visitors.
+assert.ok(
+  postdeploySmoke.includes("/api/health") &&
+    postdeploySmoke.includes("every check below would measure code nobody is running"),
+  "the smoke must refuse to check a commit other than the one this run deployed",
+);
+
 // The load check told the same lie: it reported "zero 5xx, passed" while every one of
 // its 700 burst requests was a 403 challenge page, so the burst never reached the Worker.
 const loadCheck = readFileSync("scripts/load-check.mjs", "utf8");
@@ -227,12 +256,27 @@ assert.ok(
 // requests with 200 in the same twenty minutes and 18 of the 20 429s came from the runner
 // itself. It printed p95 == slowest at 25,119ms on both commits, which is the probe's own
 // ceiling and not a latency. A check that fails every deploy cannot report a real failure.
+// The verdicts moved into a classifier module so every check that asks the site can share them.
+// The contract follows the fact rather than the file it used to live in: the load check must still
+// get its answer from a shared classifier, and that classifier must still give the zone's own rate
+// limiter a class of its own. Naming the file here would fail on a rename and pass on a check that
+// stopped classifying at all.
+const loadCheckClassifier = /import\s*\{[^}]+\}\s*from\s*"\.\/lib\/([\w-]+)\.mjs"/.exec(loadCheck);
 assert.ok(
-  loadCheck.includes("RATE_LIMIT_MARKERS"),
-  "the load check must name our own rate limiter's answer as a throttle, not as the edge answering",
+  loadCheckClassifier,
+  "the load check must take its verdicts from a shared classifier module, not decide them inline",
+);
+const classifierSource = readFileSync(`scripts/lib/${loadCheckClassifier[1]}.mjs`, "utf8");
+assert.ok(
+  loadCheck.includes("classify("),
+  "the load check must classify what came back before it calls anything a failure",
 );
 assert.ok(
-  loadCheck.includes('"throttled"'),
+  classifierSource.includes("RATE_LIMIT_MARKERS"),
+  "the classifier must name our own rate limiter's answer as a throttle, not as the edge answering",
+);
+assert.ok(
+  classifierSource.includes('"throttled"'),
   "a 429 from the zone limiter is its own class: neither the site failing nor a pass",
 );
 assert.match(

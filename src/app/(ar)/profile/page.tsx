@@ -11,6 +11,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { AvatarUpload } from "@/features/profile/components/avatar-upload";
+import { ConnectedAccountsCard } from "@/features/profile/components/connected-accounts";
 import { getCurrentSettings } from "@/features/settings/services/user-settings";
 import { SettingsHub } from "@/features/settings/components/settings-hub";
 import { DEFAULT_SETTINGS } from "@/features/settings/services/settings-document";
@@ -202,6 +203,8 @@ export default async function ProfilePage({
           </div>
         </div>
       </Card>
+
+      <ConnectedAccountsCard />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="space-y-4">

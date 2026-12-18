@@ -7,6 +7,22 @@ absent from a diff instead of invisibly absent from a sentence.
 Three states, one line each: **queued** (has a slot), **held** (has a reason on the same line),
 **untriaged** (exists, not yet read - judge by the change, not by whether the diff applies).
 
+## What is in here, counted (2026-12-16)
+
+324 table rows, and that number is not 324 decisions. Counted from this file:
+
+| section | rows | what the state cells say |
+|---|---|---|
+| Merged today (15 December) | 11 | merged, with the merge commit |
+| In the queue, in order | 47 | 28 untriaged, 1 queued, 1 superseded, and the rest open or merged with their own words |
+| Patches named for the queue | 10 | 7 queued, 1 superseded, 1 needs a re-cut, 1 needs a rebase |
+| Patches on disk | 196 | no verdict at all - an inventory of what arrived, generated 2026-12-15 19:48 EET |
+| Open PRs not yet placed | 60 | unplaced, except one queued and one held |
+
+The 196 on-disk rows are the real triage debt, and they age: that list is a snapshot from
+2026-12-15 19:48 EET, not a standing statement about what is on disk now. Re-generate it or delete
+it, but do not read it as a queue.
+
 ## Merged today (15 December), newest first
 
 Verified means the deploy for that commit completed green and the site was checked by behaviour with
@@ -45,7 +61,7 @@ column: anything that says "untriaged" has not been read.
 | #642 | site-health monitor can alert again | f19dbc6c | open | after #670 |
 | prerender trio | guard, then timer, then the CI job that proves the guard | patches on disk | not PRs yet | after #642; open as PRs, one merge, four-file scope check |
 | decision-free set | prefetch=false on header and mobile sign-in links; dua/[slug] decorative revalidate | not started | not a branch | after the trio |
-| one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | present on main | needs a PR | after #635 |
+| one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | removed | done, with the deploy-known-bad fix | #635 |
 | #542 | video control centre + five slot migrations | 0134f87e | open, conflicted | rebased after #650; NOT merged until the user has seen it |
 | name-presence check | a PR touching deploy-cloudflare.yml fails when the step name appears in no green run | **built as #679** | merged 2b70a494 | fails OPEN with a loud note; the sample is bounded at five runs and every run is named |
 | #683 | app parity branch: history shelf, prophet page, mushaf page | app/web-parity db9d79cf | open, outside the merge order | app-side only, no deploy verification; merges behind #669; branch stays alive for later slices |
@@ -63,7 +79,7 @@ column: anything that says "untriaged" has not been read.
 | #652 | the dua page renders the source it already had | 75fc5fb8 | open | untriaged; red gate, diagnosed as a test asserting the old behaviour |
 | #651 | the taxi HUD reads the ride's own stage count | 0fc40568 | open | overlaps #670 - whichever lands first, close the other |
 | #649 | move continue-reading off the server action so /quran can be static | f0caa48e | open | untriaged; prerequisite for the prerender timer patch |
-| #644 | serve the تيار pose stills as AVIF with a WebP source | be8e4724 | open | the tiyar pose conversion, already a PR |
+| #644 | serve the تيار pose stills as AVIF with a WebP source - pose-conversion, supersedes patch `tiyar-pose-avif-2c51c8ba` | be8e4724 | open | the tiyar pose conversion, already a PR; anyone holding the patch finds it by this row |
 | #643 | a one-item group opens its item from the mobile drawer | 55ad7b58 | open | untriaged |
 | #641 | refactor(admin): a failed read has no rows to read | e60d55d5 | open | untriaged |
 | #639 | feat(library): bake the database shelf into the catalogue | c910e901 | open | untriaged; the seven unshelved articles depend on it |
@@ -395,3 +411,83 @@ the state that lost #635 and the kids-games change on 15 December.
 | #73 | ca607749 | test(contrast): measure the admin surface separately, without the sess |
 | #68 | 3adb4f0a | fix(prophets): raise the card tint so the gold text clears the floor |
 
+
+## How a branch works here (2026-12-16)
+
+Six long-lived area branches, each holding the work for one part of the app. A change lands on
+the branch for the part it belongs to; a new branch per change is what left 25 names behind
+today that nobody could account for.
+
+| branch | what lives in it |
+| --- | --- |
+| `area/site` | the pages: homepage, search, hadith, quran, prophets, library, kids - and the content data itself |
+| `area/feed` | tiyar |
+| `area/studio` | video generation, promo, the publish queue |
+| `area/admin` | the admin surfaces and the control centre |
+| `area/brand` | the mark, the art, identity, avatars |
+| `area/infra` | deploy, workflows, guards, CI, and the native shell (android, ios, capacitor, push) |
+
+Two branches were deleted on 2026-12-16 for reasons worth keeping in the log:
+
+- `test/thumbnail-default-negative` was a negative fixture: it flipped the thumbnail scope to
+  "all" and stripped steps out of `quality-gate.yml` to prove the new guard fires. Its content was
+  deliberately wrong and must never be read later as a fix. It was removed for being correct.
+- `feat/home-rebuild` was a four-day-old revert of the homepage, deleted rather than merged.
+
+Content data lives in `area/site`, and that is a rule, not a folder: the studio renders what the
+site serves, so a studio change that edits the rows looks local and is not. It goes through site
+first.
+
+Kids is inside site and is the largest thing there. It splits out the day site needs a rebase per
+merge because two streams are in it, not before.
+
+### Seven things that are true here and are not true of git in general
+
+1. **A branch name is not evidence of what it holds.** `test/thumbnail-default-negative` sounds
+   like a test and is a negative fixture whose whole content is a reverted guard.
+   `feat/home-rebuild` was 581 lines and would have reverted main. Read the diff against main
+   before deciding, every time.
+
+2. **Ancestry cannot answer "merged".** Every merge to main is a squash, so the branch commit is
+   never an ancestor of main and `git merge-base --is-ancestor` says every branch is unmerged.
+   Use the PR that carried it.
+
+3. **A fetch without `--prune` shows deleted branches as live.** The repository deletes a head
+   branch when its PR merges. On 2026-12-16 a stale tracking list said 44 branches when the remote
+   had 19. Check `gh api repos/{owner}/{repo}/branches` or fetch with `--prune` before counting.
+
+4. **An area branch reaches main only through a pull request, never a direct push - and an area
+   branch is written to the same way.** Which lane covers what: a push to a branch runs the
+   insurance job only - workflow syntax, db inventory, lint and type-check - while a pull request
+   runs the full suite. So a change merged locally into an area branch and pushed gets lint and
+   types and nothing else; the same change arriving as a PR into the area gets everything. On
+   2026-12-16 the adhkar render driver arrived by direct push, so the first run that saw its
+   content-model break was a later PR against a base nobody had tested.
+
+   The rule is the route, not a workflow line: adding the suite to pushes on `area/*` would run it
+   twice for every area change, because a PR merged into an area produces a push event to that
+   branch - the duplication `quality-gate.yml` already refuses at a cost of 590 runs and 2,727
+   minutes in the repository's first three days.
+
+5. **A whole-file checkout from an old branch is a revert with a merge's clothes on.** `git checkout
+   <branch> -- <file>` takes the file, not the change. On 2026-12-16 that brought 532 lines of an
+   older `template-video-automation.ts` into an area branch and deleted main's QA-only refusal
+   ordering; the gate caught it because the test pins a property - the refusal must come before the
+   catalog row is touched - rather than a wording. Take the hunk, not the file.
+
+6. **A branch whose diff is mostly deletions against main is a revert, not a change.** `feat/home-rebuild`
+   was 581 lines and would have un-shipped three merges: it deleted main's home title,
+   `HomeEssentials`, `HomePersonal`, the card-grammar module, the catalog anchor and the prefetch
+   comment, and put back an older `HomeHeroArt`. 511 lines deleted, 184 added. Line count said it
+   carried work main lacked; the diff said it carried work main had already replaced. Read the
+   direction of the diff, not its size.
+
+7. **A rebase before each merge is the price, not a broken gate.** Area branches fall behind, the
+   gate fails on the generated baselines (db inventory, route inventory) until they are rebased,
+   and that is the check working. An area merge that fails its post-deploy load check is bisected,
+   not excused: clearing a failed batch in `docs/release/load-check-clear.json` is not a route.
+
+Merge an area branch when it has something coherent, not when it is finished: main becomes one
+squash commit per area merge, so a batch that holds a week of work is a batch that cannot be
+bisected. Merging and deleting are one step - `gh pr merge --squash --delete-branch` - so a
+finished branch cannot be left behind.

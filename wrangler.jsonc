@@ -40,11 +40,17 @@
     "ALLOWED_HOSTS": "zikrmediaofficial.dpdns.org,preview.zikrmediaofficial.dpdns.org",
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
     "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
-    // Cache version token for the Worker-side public page cache (worker.ts). Every cached
-    // entry's key carries it, so changing this one value retires the whole cache at the
-    // next deploy. Publishing normally purges by path through /api/internal/cache/purge
-    // instead, which needs CACHE_PURGE_SECRET set as a secret; until that secret exists the
-    // purge route answers 404 and the 24h TTL is the only expiry.
+    // The Worker reads one row with this - the page cache's version token in
+    // public.content_cache_version. It is the public anon key, the same value
+    // wrangler.admin.jsonc already commits for this project, and row-level security limits
+    // it to a number. Without it the Worker cannot read the token and says so on every
+    // request while it falls back to the static one.
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw",
+    // The static half of the Worker-side page cache's version token (worker.ts). The other
+    // half is a number in public.content_cache_version, which the publisher bumps on every
+    // publish; changing this value retires the cache at the next deploy as well. The purge
+    // route still exists but needs a secret the repository does not have, so the row is the
+    // mechanism and the TTL is the backstop.
     "CACHE_VERSION": "1"
   },
   "observability": {

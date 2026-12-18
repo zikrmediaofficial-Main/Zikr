@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import { getAllScholars } from "@/features/scholars/services/scholars";
 import { getHadithBooks } from "@/features/hadith/services/hadith";
 import { getStories } from "@/features/stories/services/stories";
@@ -13,7 +14,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
-import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
+import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
 import type { Surah } from "@/features/quran/types/quran";
 import type { Scholar } from "@/features/scholars/types/scholars";
 import type { HadithBook } from "@/features/hadith/types/hadith";
@@ -26,7 +27,7 @@ import { surahHref } from "@/lib/content/surah-pages";
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type SlugRow = { slug: string };
 
-const MIN_INDEXABLE_EDITORIAL_CHARS = PUBLIC_CONTENT_THRESHOLDS.article;
+
 const MIN_INDEXABLE_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 
 export const dynamic = "force-dynamic";
@@ -100,7 +101,20 @@ function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sit
   return uniqueRoutes(entries);
 }
 
-export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+/**
+ * The entries, built once and cached, because building them is what a crawler was paying for.
+ *
+ * Measured on the served build 2026-12-16: /sitemap.xml took 4.01 s of wall time for 1.46 MB and the
+ * content shard 1.72 s for 483 KB, on a route that rebuilt 3,020 entries with about thirteen database
+ * reads on every request - and three concurrent requests were enough to take it to a Cloudflare 1102,
+ * Worker CPU exceeded. A crawler asks in parallel by nature.
+ *
+ * No time-based revalidate, for the reason written down in site-content.ts: a fetch-level revalidate
+ * turns the route into ISR, which is generated on demand rather than prerendered. These entries change
+ * when content is published, and the publish paths already revalidate the sitemap paths; the tag below
+ * is what makes the cache follow them.
+ */
+async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = siteConfigRoutes().map(appRoute => route(appRoute.path === "/" ? "" : appRoute.path, {
     changeFrequency: appRoute.sitemap.changeFrequency,
     priority: appRoute.sitemap.priority,
@@ -135,10 +149,12 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // on the index. Ordering by hadith_number instead is both slow (a sort over
     // 36,370 published rows) and unstable, because that number repeats across
     // books and the ties break differently on each request.
+    type HadithSitemapRow = { hadith_number: string; updated_at: string | null; hadith_books: { slug: string } | null };
+
     const HADITH_DETAIL_LIMIT = 1000;
-    const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
-      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
-    ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
+    const hadithDetailRows = await supabaseServerAnonRequest<HadithSitemapRow[]>(
+      `/rest/v1/hadiths?select=hadith_number,updated_at,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
+    ).catch((): HadithSitemapRow[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
       ...surahs.map((surah: Surah) => route(surahHref(surah.number), { changeFrequency: "monthly", priority: 0.8 })),
@@ -146,10 +162,19 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...hadithDetailRows
         .filter((row) => row.hadith_books?.slug && row.hadith_number)
-        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { changeFrequency: "yearly", priority: 0.6 })),
+        .map((row) =>
+          route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, {
+            // The row's own updated_at, not a build time: it tells a crawler which of the thousand
+            // hadith URLs in this window actually changed. Absent only when the row has no value,
+            // and a lastmod is then omitted rather than invented.
+            ...(row.updated_at ? { lastModified: new Date(row.updated_at) } : {}),
+            changeFrequency: "yearly",
+            priority: 0.6,
+          }),
+        ),
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
-        .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
+        .filter(article => hasRealEditorialBody(article.content))
         .map(article => route(`/library/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
@@ -189,6 +214,20 @@ export async function getSitemapShardCount(): Promise<number> {
   const entries = await getSitemapEntries();
   return getSitemapShardCountForEntryCount(entries.length);
 }
+
+/**
+ * The tag above is what makes the cache follow a publish; this adds a bound on top of it, not instead
+ * of it. The earlier note rejected a TIME-based revalidate because a fetch-level revalidate turns the
+ * route into ISR - that reasoning is about the route, and it still holds. This option is the cache's
+ * own expiry: if a publish path ever fails to revalidate the tag, or an isolate holds entries that no
+ * publish has touched, the entries still rebuild on a clock rather than living as long as the isolate
+ * does. Six hours is chosen against a crawler that asks in parallel: at worst a new article waits six
+ * hours in the sitemap, and the tag means it normally waits none.
+ */
+export const getSitemapEntries = unstable_cache(buildSitemapEntries, ["sitemap-entries-v1"], {
+  tags: ["sitemap"],
+  revalidate: 60 * 60 * 6,
+});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return getSitemapShard(await getSitemapEntries(), 0);

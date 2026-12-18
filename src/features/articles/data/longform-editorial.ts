@@ -39,6 +39,64 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://quran.com/3/97", title_ar: "القرآن الكريم: آل عمران 97 — الحج إلى البيت", source_type: "القرآن الكريم" },
       ],
     },
+    content_en: `Al-Bukhari and Muslim report, on the authority of Abdullah ibn Umar, may God be pleased with him, that the Prophet ﷺ said: "Islam is based on five: the testimony that there is no god but God and that Muhammad is the Messenger of God, the establishing of prayer, the giving of zakat, the pilgrimage to the House, and the fast of Ramadan."
+
+The image of a building carries a meaning worth pausing on. These five are not the whole of the religion, but they are the foundation everything above them stands on. Whoever takes care of the foundation finds it easy to build on top of it: character, dealings with people, knowledge, good work. Whoever neglects it is left with whatever stands above, unsteady, however fine it looks from the outside.
+
+### The first pillar: the two testimonies
+
+To bear witness that there is no god but God and that Muhammad is the Messenger of God. The first half means setting God alone apart in worship, in reverence and in supplication. The second means believing that Muhammad ﷺ is God's Messenger and that the sound way of worship is the one he brought. The testimony is not a sentence said once and forgotten. It is a declaration of the direction of a whole life: what I worship, whom I follow, and by what measure I judge things. Its effect therefore shows in small details, in truthfulness of speech, in honesty at work and in humility in dealing with people, because someone who knows that God sees him has no need of another watcher.
+
+### The second pillar: prayer
+
+God commanded it in many places in the Quran, among them His saying in Surat al-Baqarah:
+
+> And establish prayer and give zakāh and bow with those who bow [in worship and obedience].
+> — Quran 2:43, Sahih International
+
+A Muslim prays five times in a day and a night: Fajr, Dhuhr, Asr, Maghrib and Isha. They divide the day into stations at which a person returns to his Lord and reviews himself. One practical benefit is that prayer teaches order: the time is fixed, purity beforehand is required, and the row and the congregation teach equality. The most common mistake people make is to postpone the prayer on the excuse of being busy until its time has gone. The better course is to make the prayer the fixed point in the schedule and arrange the work around it, not the other way round.
+
+### The third pillar: zakat
+
+It is a set right in wealth, paid to those entitled to it once the wealth reaches the threshold and a full year has passed over it, with its conditions. It is not a favour from the rich. It is worship, and it is the right of the poor and the needy in the wealth of the wealthy, and it purifies the wealth and the self of stinginess. Zakat benefits the whole of society because it narrows the gap between people and protects the dignity of the one in need. It differs from voluntary charity in that the first is an obligation with a fixed amount and conditions, while the second is open according to what a person can afford. The details of the calculation and the threshold should be asked of a reliable body or people of knowledge, because they change with the kind of wealth and its price.
+
+### The fourth pillar: the fast of Ramadan
+
+God says in Surat al-Baqarah:
+
+> O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous.
+> — Quran 2:183, Sahih International
+
+The highest purpose of the fast is not hunger in itself but the building of God-consciousness: a person trains himself to restrain his desires, his speech and his habits. The one fasting abstains from food, drink and what breaks the fast from the first light of dawn until the sun sets, and keeps his tongue, his hearing and his sight from what God has forbidden. Many people find the month of fasting a chance to put their habits back in order: sleep, food, reading, and their relationship with their family. Among the common mistakes of fasting is turning it into a month of late nights and excess in food after sunset, so that its purpose as training is lost.
+
+### The fifth pillar: the pilgrimage to the House
+
+God says in Surat Al Imran:
+
+> And [due] to Allāh from the people is a pilgrimage to the House - for whoever is able to find thereto a way.
+> — Quran 3:97, Sahih International
+
+The pilgrimage is the obligation of a lifetime on whoever is able to make the journey in body and in wealth. It includes defined acts in Mecca and at the sacred sites, among them entering the state of consecration, the circling of the House, the walking between Safa and Marwa, and standing at Arafah. In it there is a clear picture of equality, as Muslims from every country gather in one garment, in one place, towards one purpose. The pilgrimage is not a tourist journey, and so whoever intends it needs to learn its rites before travelling and to prepare himself in body, in wealth and in mind.
+
+### The pillars are one structure, not a list of options
+
+The five are interlocking, not a menu. Each one addresses a side of the person. The two testimonies put belief right. Prayer puts a person's relationship with his Lord right every day. Zakat puts his relationship with his wealth and his community right. Fasting disciplines the self and its appetites. The pilgrimage brings together detachment, sacrifice and unity. It therefore does not hold that a great many voluntary acts make up for leaving the obligatory ones, nor that performing the obligatory ones as a form is enough without character. Worship that does not change behaviour needs reviewing, not abandoning.
+
+### Three questions to ask yourself from time to time
+
+Do I perform the obligatory acts at their time and in the right way? Do I know the meaning of what I say and do in worship, or do I perform it without attention? And has the effect of worship shown in how I deal with my family, my colleagues and my neighbours? If the answer to the third is weak, that is a sign that the worship still needs a greater presence of heart.
+
+### For the beginner
+
+Do not try to put everything right in one week. Begin by making the prayers steady at their times, then learn the meaning of what you recite in them, then set the matter of your zakat and your fasting out in a clear plan, and take for yourself a teacher or a reliable book to ask when you need to. The religion is taken gradually and with understanding, and the Prophet ﷺ said that the deeds most beloved to God are the most constant, even if few. Steadiness on a little that is correct is better than a great surge that stops after a few days.
+
+### References
+
+- Sahih al-Bukhari 8, the five pillars, on the authority of Ibn Umar: sunnah.com/bukhari:8
+- Quran 2:43, 2:183 and 3:97, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 6464, the most constant of deeds: sunnah.com/bukhari:6464
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API; the hadith text is from the Sunnah.com English translation of Sahih al-Bukhari. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar; detailed questions on zakat thresholds, travel and illness in fasting, and the rites of the pilgrimage should be taken to people of knowledge in your country.`,
     content_ar: `روى البخاري ومسلم عن عبد الله بن عمر رضي الله عنهما أن النبي ﷺ قال إن الإسلام بُني على خمس: الشهادتان، وإقام الصلاة، وإيتاء الزكاة، وحج البيت، وصوم رمضان. وتشبيه الإسلام بالبناء يكشف معنى مهماً: هذه الخمس ليست كل الدين، لكنها الأساس الذي يقوم عليه كل ما فوقه. فمن أحسن العناية بالأساس سهل عليه أن يبني فوقه الأخلاق والمعاملات والعلم والعمل الصالح، ومن ضيّعه بقي ما فوقه بلا ثبات مهما بدا جميلاً من الخارج.
 
 الركن الأول: الشهادتان. أن يشهد الإنسان أن لا إله إلا الله وأن محمداً رسول الله. الجزء الأول يعني إفراد الله وحده بالعبادة والتعظيم والدعاء، والجزء الثاني يعني الإيمان بأن محمداً ﷺ رسول الله وأن طريق العبادة الصحيح هو ما جاء به. والشهادة ليست كلمة تُقال مرة واحدة ثم تُنسى، بل هي إعلان توجه كامل للحياة: ماذا أعبد، ومن أتبع، وبأي ميزان أحكم على الأمور؟ ولهذا فإن أثرها يظهر في تفاصيل صغيرة، كالصدق في الكلام والأمانة في العمل والتواضع في التعامل، لأن من علم أن الله يراه لم يحتج إلى رقيب آخر.
@@ -148,6 +206,69 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://sunnah.com/bukhari:1923", title_ar: "صحيح البخاري، حديث 1923: تسحروا فإن في السحور بركة", source_type: "السنة النبوية" },
       ],
     },
+    content_en: `Ramadan is a month in which people's daily habits change a great deal: the times of eating, sleeping, working and worship. Whoever enters the month without preparation spends the first days trying to adapt, and part of the opportunity goes. Whoever prepares weeks ahead enters it with the fast already light on him and his resolve for worship already firm. What follows is a practical plan across the main sides of preparation, with the reminder that detailed rulings are taken from people of knowledge.
+
+### First: understand what the month is for
+
+God says in Surat al-Baqarah:
+
+> O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous.
+> — Quran 2:183, Sahih International
+
+And He says of the month itself:
+
+> The month of Ramaḍān [is that] in which was revealed the Qur’ān, a guidance for the people and clear proofs of guidance and criterion.
+> — Quran 2:185, Sahih International
+
+So the fast has two large purposes: building God-consciousness by restraining the self, and renewing the relationship with the Quran. Once a person keeps those two in front of him, judging his days becomes easy. Did I grow in restraint of my tongue, my anger and my habits? Did I grow closer to the Quran? If not, then the matter may be a busyness with appearances, with food and late nights.
+
+### Second: prepare the body
+
+Whoever wants to make the first days lighter can cut back on excess coffee and sugar before the month, bring his sleep into order gradually, and learn moderation in food. Those with chronic illness, those who take medicine regularly, and pregnant and nursing women should ask their doctor and people of knowledge before the month about their own case, because God has set the concession for those with a valid excuse. It is wrong for a person to burden himself with what harms him, and equally wrong to take the concession of not fasting without an excuse.
+
+Al-Bukhari reports that the Prophet ﷺ commanded the suhur and said that there is blessing in it, so it should not be left. A few dates, water or light food is enough.
+
+### Third: organise the time
+
+Preparation succeeds when a person writes down a realistic schedule. Divide your day into blocks: work and study, rest, and worship. Set a fixed time for reading the Quran after a particular prayer, and estimate what you can manage in pages so that reading does not turn into a race for numbers. If you want to complete the whole Quran, work out the daily portion, and remember that understanding and reflection matter more than speed. Cut what can be cut of distractions, especially the phone, which takes hours out of a fasting person's day without his noticing.
+
+### Fourth: the night prayer and the tarawih
+
+The tarawih prayer is one of the well-known rites of Ramadan, and each person chooses what he can keep up. Whoever prays with the imam until he finishes has a great reward, and whoever cannot should at least not leave the night prayer altogether. A family can agree a shared time for prayer and reading, so that the young feel the worth of the month and learn worship by example. It helps to choose a nearby mosque that is easy on you, so that the effort is not spent on travel and crowding.
+
+### Fifth: the last ten nights
+
+The last ten nights of Ramadan are set apart by the Night of Decree, of which God says:
+
+> The Night of Decree is better than a thousand months.
+> — Quran 97:3, Sahih International
+
+It has come in the Sunnah that it is to be looked for in the odd nights of the last ten. Many Muslims therefore increase in worship in them: night prayer, reading, supplication and seeking forgiveness. What matters is that a person does not neglect worship in the rest of the month, and does not tie the reward to a single night. Whoever passes these days with a present heart takes from them a good that is not measured by the quantity of acts alone.
+
+### Sixth: charity and zakat al-fitr
+
+Ramadan is a month of generosity, so it is good to set aside a monthly amount for charity and to think of feeding a fasting person or supporting someone in need. Zakat al-fitr is due from a Muslim at the end of the month, and it is given as food from the staple of the country before the Eid prayer, as the sound reports have it. It is better to give it well before the Eid so that it reaches those entitled to it in time. It is part of what the month is for: mutual support and comforting the poor.
+
+### Seventh: guard the tongue and the conduct
+
+The real fast includes abstaining from backbiting, lying, pointless argument and mistreating people. When a fasting person remembers, before he answers someone who provokes him, that he is fasting, that helps him hold his temper. Many people find that Ramadan teaches them how to be calm and how to bear pressure, and that is among the greatest fruits of the fast when its effect continues after the month.
+
+### Eighth: after Ramadan
+
+Preparation should not stop at the edge of the month. Choose one habit or two that you want to stay with you afterwards, such as a small daily portion of Quran, or fasting on Mondays and Thursdays, or one night of prayer each week, and give each a simple plan you can keep up. The deeds most beloved to God are the most constant, even if few, as the report has it. A believer does not worship God in one month only; he makes the month a station for putting the course of his life right.
+
+### In short
+
+Ramadan is an opportunity for whoever takes it, and the plan does not have to be perfect. It is enough that it be honest, realistic and gradual. Whoever cannot manage some of the acts should hold to what he can and ask his Lord for success, and should ask people of knowledge about individual rulings on travel, illness, making up missed fasts and expiation. This article is general guidance and not a fatwa.
+
+### References
+
+- Quran 2:183, 2:185 and 97:3, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 1923, on the suhur: sunnah.com/bukhari:1923
+- Sahih al-Bukhari 1503, on zakat al-fitr: sunnah.com/bukhari:1503
+- Sahih al-Bukhari 6464, on the most constant of deeds: sunnah.com/bukhari:6464
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation of Sahih al-Bukhari. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar; questions on illness, travel, pregnancy and the amount of zakat al-fitr should be taken to people of knowledge in your country.`,
     content_ar: `رمضان شهر تتغير فيه عادات الناس اليومية تغيراً كبيراً: مواعيد الأكل والنوم والعمل والعبادة. ومن يدخل الشهر بلا استعداد يقضي الأيام الأولى في محاولة التكيف، فيفوته جزء من الفرصة. أما من يستعد قبل قدوم الشهر بأسابيع فيدخله وقد خفّ عليه الصيام وقوي عزمه على العبادة. وهذا المقال يقدم خطة عملية للاستعداد من الجوانب الرئيسية، مع التنبيه إلى أن الأحكام التفصيلية تؤخذ من أهل العلم.
 
 أولاً: فهم المقصد. يقول الله تعالى في سورة البقرة إن الصيام كُتب على المؤمنين لعلهم يتقون، ويقول إن شهر رمضان هو الذي أنزل فيه القرآن هدى للناس. فللصيام مقصدان كبيران: بناء التقوى بضبط النفس، وتجديد العلاقة بالقرآن. وإذا جعل الإنسان هذين المقصدين أمام عينيه سهل عليه أن يحكم على أيامه: هل ازداد ضبطاً للسانه وغضبه وعاداته؟ هل ازداد قرباً من القرآن؟ فإن لم يكن، فلعل الأمر انشغال بالشكليات من طعام وسهر.
@@ -186,6 +307,74 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://sunnah.com/muslim:482", title_ar: "صحيح مسلم، حديث 482: أقرب ما يكون العبد من ربه وهو ساجد", source_type: "السنة النبوية" },
       ],
     },
+    content_en: `God says at the opening of Surat al-Muminun:
+
+> Certainly will the believers have succeeded: They who are during their prayer humbly intent
+> — Quran 23:1-2, Sahih International
+
+The word in the verse is khushu. In the language it means stillness and humility, and in the prayer it means a present heart, limbs at rest, and a sense of the greatness of the One before whom the worshipper stands. The prayer is not movements performed quickly. It is a meeting with God that asks for preparation and attention. God commanded that prayer be established for His remembrance, saying to Moses in Surat Ta-Ha:
+
+> Indeed, I am Allāh. There is no deity except Me, so worship Me and establish prayer for My remembrance.
+> — Quran 20:14, Sahih International
+
+The remembrance of God is the spirit of the prayer.
+
+### Why it matters
+
+Scholars say that the validity of the prayer hangs on its pillars and its outward conditions, while its perfection and its fruit hang on presence and understanding. A person may therefore perform his prayers at their times without full khushu: the prayer is valid, but he denies himself its fruit in refining his conduct and giving him calm. God says in Surat al-Ankabut:
+
+> Recite, [O Muḥammad], what has been revealed to you of the Book and establish prayer. Indeed, prayer prohibits immorality and wrongdoing, and the remembrance of Allāh is greater.
+> — Quran 29:45, Sahih International
+
+If we do not find that effect, the thing to review is the way we pray, not to be surprised at the result.
+
+### Speed is the first cause
+
+Al-Bukhari and Muslim report the story of the man who entered the mosque and prayed quickly. The Prophet ﷺ told him to go back and pray, because he had not prayed, and he repeated it three times. Then he taught him to be at rest in his bowing, his prostration, his standing and his sitting. That teaches us that tranquillity is a pillar of the prayer. Whoever learns to settle a little in each position finds that his heart settles with him. What is asked is not an exhausting length, but that each limb come to rest in its place before moving on.
+
+### Common obstacles
+
+The mind being taken up with work and worries. Poor preparation. A great many distractions, from the phone or noise. And not understanding the meaning of what is recited in the prayer. Each of these has a practical remedy.
+
+### Before the prayer
+
+Take a few minutes of quiet after the call to prayer. Perform the ablution without hurrying, and bring to mind that you are purifying yourself to meet your Lord. Turn the phone off or put it on silent away from you. Choose a quiet place where you can. If you have something urgent, finish it before entering the prayer, and if food is on the table and you are very hungry, do not enter with a distracted self. Try to come to the prayer a little early rather than arriving out of breath, because coming early gives you room for remembrance and readiness.
+
+### During the prayer
+
+Concentrate on the meaning of the words of the Fatihah. The Fatihah is a dialogue between the servant and his Lord, as the sacred report in Sahih Muslim has it, and once you understand its meanings your presence changes. Then learn the meanings of the short surahs and of the words you say in bowing and prostration. You can vary the surahs you recite so that the recitation does not become mechanical. Look at the place of your prostration, keep your movement little, and do not turn aside.
+
+In prostration in particular, the Prophet ﷺ said, as reported in Sahih Muslim, that the servant is never closer to his Lord than when he is prostrating, so let him supplicate much. Take the prostration as a place for an honest supplication in your own language.
+
+### When thoughts wander
+
+Do not despair. A wandering mind is normal and happens to everyone. What matters is not to give in to it: each time you notice, bring your focus back to the verse or the remembrance you are saying. One mistake is to think that every distraction invalidates the prayer or proves weak faith, so that a person falls into despair and gives up the effort. The right course is to continue and to train more. Khushu is acquired by practice, as every skill is.
+
+### In daily life
+
+Khushu is helped by cutting down on disobedience and on excessive amusement, because what fills the heart outside the prayer comes with it into the prayer. It is helped by reading the Quran with reflection outside the prayer, so that the verses become familiar to him. And it is helped by asking God for what the Quran asks for, the establishing of prayer and success in it.
+
+### A small weekly aim
+
+Set yourself one small aim each week: one week to concentrate on being at rest in the bowing and the prostration, one week to learn the explanation of a short surah you recite, one week to try praying at an earlier time with more quiet. If you pray with your family, give a minute after the prayer to remembrance and to asking one another what each of you understood. These small habits add up over time and build a better relationship with the prayer.
+
+### In short
+
+Khushu is a gift the believer asks of his Lord and works for the causes of. The prayer is a daily station that puts the heart back in order. God says in Surat al-Baqarah:
+
+> And seek help through patience and prayer; and indeed, it is difficult except for the humbly submissive [to Allāh]
+> — Quran 2:45, Sahih International
+
+Whoever strives with himself in it finds its fruit: calm and strength. If you find the difficulty very heavy, or tiring whisperings, ask reliable people of knowledge, and do not load yourself with more than you can bear.
+
+### References
+
+- Quran 23:1-2, 20:14, 29:45 and 2:45, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 793, the man who prayed hastily: sunnah.com/bukhari:793
+- Sahih Muslim 395, the Fatihah as a dialogue between the servant and his Lord: sunnah.com/muslim:395
+- Sahih Muslim 482, supplication in prostration: sunnah.com/muslim:482
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar; detailed questions should be taken to people of knowledge.`,
     content_ar: `قال الله تعالى في أول سورة المؤمنون إن المؤمنين قد أفلحوا، ثم وصف أول صفاتهم بأنهم في صلاتهم خاشعون. والخشوع في اللغة السكون والتذلل، وفي الصلاة هو حضور القلب وسكون الجوارح وتعظيم المصلي لمن يقف بين يديه. فالصلاة ليست حركات تؤدى بسرعة، بل لقاء مع الله يحتاج إلى استعداد وانتباه. وقد أمر الله بإقامة الصلاة لذكره فقال لموسى في سورة طه: وأقم الصلاة لذكري، فذكر الله هو روح الصلاة.
 
 ما أهمية الخشوع؟ يقول العلماء إن صحة الصلاة تتعلق بأداء أركانها وشروطها الظاهرة، أما كمالها وثمرتها فتتعلق بالحضور والفهم. ولذلك قد يؤدي إنسان صلواته في وقتها بلا خشوع كامل، فتصح صلاته، لكنه يحرم نفسه من ثمرتها في تهذيب السلوك والطمأنينة. وقد قال الله في سورة العنكبوت إن الصلاة تنهى عن الفحشاء والمنكر. فإذا لم نجد هذا الأثر فعلينا أن نراجع كيفية صلاتنا لا أن نستغرب النتيجة.
@@ -223,6 +412,65 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://sunnah.com/bukhari:5971", title_ar: "صحيح البخاري، حديث 5971: من أحق الناس بحسن صحابتي", source_type: "السنة النبوية" },
       ],
     },
+    content_en: `The Quran places kindness to parents very high, so high that it joins it to the worship of God alone in more than one place:
+
+> And your Lord has decreed that you worship not except Him, and to parents, good treatment. Whether one or both of them reach old age [while] with you, say not to them [so much as], "uff," and do not repel them but speak to them a noble word.
+> — Quran 17:23, Sahih International
+
+That pairing of God's greatest right with the right of parents shows the standing of birr al-walidayn, dutiful kindness to parents, in Islam. The verses that follow set out the details of the conduct: the old age in which parents may become a burden on their children, the command not to say "uff" to them and not to drive them away, to speak to them a noble word, to lower the wing of humility out of mercy, and to supplicate for them:
+
+> And lower to them the wing of humility out of mercy and say, "My Lord, have mercy upon them as they brought me up [when I was] small."
+> — Quran 17:24, Sahih International
+
+In Surat Luqman, God reminds us of what the mother carried:
+
+> And We have enjoined upon man [care] for his parents. His mother carried him, [increasing her] in weakness upon weakness, and his weaning is in two years. Be grateful to Me and to your parents; to Me is the [final] destination.
+> — Quran 31:14, Sahih International
+
+Kindness here is not a bare duty. It is a return for someone who spent his effort on raising you. The same passage sets an important limit: if the parents were to command the worship of something besides God, the child does not obey them, but he still accompanies them in this world with appropriate kindness:
+
+> But if they endeavor to make you associate with Me that of which you have no knowledge, do not obey them but accompany them in [this] world with appropriate kindness
+> — Quran 31:15, Sahih International
+
+A disagreement over belief does not cancel the duty of kindness and good conduct. That shows the balance Islam holds between firmness on what is true and good character towards people.
+
+### In the Sunnah
+
+Al-Bukhari and Muslim report that a man came to the Prophet ﷺ and asked who is most deserving of his good companionship. He said: "Your mother." The man asked, then who? He said: "Your mother." He asked again, then who? He said: "Your mother." He asked a fourth time, and he said: "Your father."
+
+The mother is put first because of the greater effort and tenderness, while the father's right remains whole. Nothing in it diminishes the father; the point is to wake children to the size of the mother's right in particular.
+
+### What kindness looks like in practice
+
+Some people imagine that kindness to parents means spending money on them. The truth is wider than that. It is good speech and a gentle manner, so that the voice is not raised and impatience is not shown. It is time: visiting, calling, and taking an interest in what makes them happy and what worries them. It is listening to their stories even when they repeat them. It is money when they need it, given without reminding them of it. It is physical service in illness and old age, and patience with the change in their tempers. It is supplication for them, for their right guidance and their forgiveness. It is good to take care of their health too, going with them to the doctor and following up their medicine, because that is among the greatest forms of loyalty.
+
+### When life is busy and far away
+
+Whoever lives far from his parents can call them regularly, set a fixed time for a video call, send them what pleases them, and make sure to visit in the holidays. Whoever lives near them should not let nearness become the reason for falling short, but should be present at the occasions and in the hard times. Where there are brothers and sisters, the better course is to cooperate and share the roles instead of arguing over who carries more, because disagreement between siblings hurts the parents a great deal.
+
+### When you disagree with them
+
+The two generations may differ in opinion and in way of life, and parents may ask for something that is hard to carry out. The good conduct in that case is for the son or daughter to explain their position gently, without cutting off the conversation, choosing a suitable time, and trying to find a middle course. If they cannot do what was asked, they apologise with courtesy and do not treat them badly. If what is asked involves disobedience to God, then there is no obedience to a created being in disobedience to the Creator, but kindness in speech and in treatment remains. Where a family disagreement is large, there is no harm in asking a trusted elder of the family to reconcile between them.
+
+### After they have died
+
+Among the important forms of kindness is what comes after death. Muslim reports that the finest act of goodness on the part of a son is to treat kindly the loved ones of his father. So kindness continues through supplication for them and seeking forgiveness for them, through carrying out their bequests in what does not contradict the law, through keeping ties with their relatives and their friends, through giving charity on their behalf, and through the son doing good work whose effect lasts. Some people regret after their parents die that they fell short, and the remedy is to increase in supplication, charity and good work, and to be good to those who remain of their family.
+
+### Where childhood was hard
+
+It should not be forgotten that some people suffered cruelty or neglect from their parents in childhood and may find kindness difficult. Islam has a balanced direction here: the duty of kindness remains according to ability, but a person is not required to expose himself to psychological or physical harm, and he may set suitable limits in dealing with them while continuing in courtesy and supplication. In such cases it is better to consult a scholar or a trusted family counsellor who understands the details of the situation.
+
+### In short
+
+Kindness to parents is a worship that repeats every day in a word, a touch and an attention. It is not an annual occasion. Whoever wants to begin should choose one simple step today: a call he had not intended to make, a visit he had postponed, or an honest supplication for them after the prayer. These small, continuing acts are what build a strong relationship and open the doors of good in this world and the next. Questions about a particular situation should be taken to people of knowledge; this article is general and not an individual fatwa.
+
+### References
+
+- Quran 17:23-24 and 31:14-15, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 5971 and Sahih Muslim 2548, who is most deserving of good companionship: sunnah.com/bukhari:5971 and sunnah.com/muslim:2548
+- Sahih Muslim 2552, kindness to the loved ones of one's father: sunnah.com/muslim:2552
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar.`,
     content_ar: `يضع القرآن الكريم الإحسان إلى الوالدين في مرتبة عالية جداً، حتى إنه يقرنه بتوحيد الله في أكثر من موضع. يقول الله تعالى في سورة الإسراء: وقضى ربك ألا تعبدوا إلا إياه وبالوالدين إحساناً. وهذا القرن بين أعظم حق لله وحق الوالدين يدل على مكانة البر في الإسلام. ثم يبين الله تفاصيل الأدب في الآيات التالية، فيذكر حالة الكبر التي قد يثقل فيها الوالدان على أولادهما، ويأمر بألا نقول لهما أفّ ولا ننهرهما، وأن نقول لهما قولاً كريماً، وأن نخفض لهما جناح الذل من الرحمة، وأن ندعو لهما: ربّ ارحمهما كما ربياني صغيراً.
 
 وفي سورة لقمان يذكّر الله بما تحمّلته الأم من جهد وتعب، فيقول إنها حملته وهناً على وهن، وفصاله في عامين. فالبر هنا ليس واجباً مجرداً، بل ردّ جميل لمن بذل جهده في التربية. وتشير الآية نفسها إلى حدّ مهم: لو أمر الوالدان بالشرك بالله فلا يطيعهما الابن، لكنه يظل يصاحبهما في الدنيا معروفاً. فالخلاف في أمر عقدي لا يلغي واجب الإحسان والأدب في المعاملة. وهذا يدل على سعة التوازن في الإسلام بين الثبات على الحق وحسن الخلق.
@@ -259,6 +507,59 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://sunnah.com/muslim:2999", title_ar: "صحيح مسلم، حديث 2999: عجباً لأمر المؤمن", source_type: "السنة النبوية" },
       ],
     },
+    content_en: `Patience is among the most repeated words in the Quran, and it comes in varied settings: patience in obedience, patience against disobedience, and patience under painful decrees. In the language it means holding back and restraining, and in the religious sense it means holding the self back from panic and complaint and from what does not please God. Whoever reflects on the verses finds that God made patience a means of seeking help:
+
+> O you who have believed, seek help through patience and prayer. Indeed, Allāh is with the patient.
+> — Quran 2:153, Sahih International
+
+Patience, then, is not passive waiting. It is an inner strength the believer draws on against hardship.
+
+### The three kinds
+
+Scholars name three. The first is patience in obedience: that a person hold steady in prayer, fasting and kindness to parents despite laziness and boredom, because obedience needs struggle and continuity. The second is patience against disobedience: that a Muslim keep away from backbiting, lying, unlawful looking and the like when his self calls him to them, and that needs restraint of appetite. The third is patience under affliction: that he bear loss, illness or a setback without complaining against God's decree, while still taking the lawful means to remove the harm. Each kind needs a different training, and a person may be strong in one and weak in another.
+
+God says in Surat al-Baqarah that He tests people with something of fear and hunger and loss of wealth and lives and fruits, and then gives good tidings to the patient:
+
+> Who, when disaster strikes them, say, "Indeed we belong to Allāh, and indeed to Him we will return."
+> — Quran 2:156, Sahih International
+
+Testing is a running law of this life; no one escapes it, and what looks like good may carry harm and the reverse. The believer does not wish for affliction, but when it comes he holds firm and does what is required of him.
+
+Muslim reports that the Prophet ﷺ said that the affair of the believer is wonderful, for all of it is good, and that is for no one but the believer: if something delightful comes to him he is grateful and it is good for him, and if hardship comes to him he is patient and it is good for him.
+
+### Patience does not mean hiding grief
+
+Al-Bukhari reports that the Prophet's eyes shed tears at the death of his son Ibrahim, and that he said: the eyes shed tears and the heart grieves, and we do not say except what pleases our Lord. Grief and weeping are natural mercy and do not contradict patience. What contradicts it is objecting to God's decree, or the wailing and tearing of clothes that the reports forbid, or giving way to despair and abandoning one's duties. The Prophet ﷺ said that patience is at the first stroke of a calamity, meaning that the real steadiness shows in the first moment.
+
+Nor does patience mean leaving work or accepting injustice. Whoever is ill should seek treatment. Whoever is wronged may claim his right by lawful means. Whoever faces a problem should look for its solution. Patience means doing what one can with a steady heart and a tongue that does not complain, and not wasting one's strength on panic. The difference between patience and passivity is that the patient person acts and then relies on God, while the passive one leaves the work and explains it away as fate.
+
+### Training for it day by day
+
+First, through knowledge: to learn that every hardship has an end, that God is with the patient, and that the reward for patience is beyond measure:
+
+> Indeed, the patient will be given their reward without account
+> — Quran 39:10, Sahih International
+
+Second, by managing reactions: when angry, take a deep breath, remember God, change your position, and put the decision off until you are calm. Third, through supplication and prayer, which are among the greatest things help is sought by. Fourth, by reflecting on the stories of the patient, such as Ayyub, peace be upon him, who was tried in his body, his family and his wealth, and was patient. Fifth, through good company that reminds one of God and helps one to bear.
+
+Among the practical exercises is to pick one small situation each day to train in: waiting in a queue calmly, answering an irritating word with a kind one, finishing a heavy piece of work without grumbling. The spiritual muscle grows with steady exercise as the physical one does. It is better to review at the end of the day what went well and what did not, without flogging yourself.
+
+### When the affliction is large
+
+For someone going through a great loss, or a chronic illness: there is no harm in seeking psychological and social support and specialist advice. That does not contradict patience; it is part of taking the means. Severe grief is a human state that needs time and care, and talking to a trusted person or a specialist can help. In Islam people carry one another's burdens, and the one struck by affliction is not left alone.
+
+### In short
+
+Patience is not only a trait we are born with. It is a skill built by learning and struggle, and its fruit is calm in the heart, strength in facing life, and a great reward with God. Whoever wants to go further into its rulings and its manners should turn to reliable works of spiritual refinement and religious learning, and on difficult individual cases should ask people of knowledge and of specialised experience.
+
+### References
+
+- Quran 2:153, 2:155-156 and 39:10, Sahih International, through the Quran.com API.
+- Sahih Muslim 2999, the believer's affair is all good: sunnah.com/muslim:2999
+- Sahih al-Bukhari 1303, the Prophet's tears for Ibrahim: sunnah.com/bukhari:1303
+- Sahih al-Bukhari 1283, patience at the first stroke of a calamity: sunnah.com/bukhari:1283
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar.`,
     content_ar: `الصبر من أكثر الكلمات التي ترددت في القرآن الكريم، وجاء في سياقات متنوعة: صبر على الطاعة، وصبر عن المعصية، وصبر على الأقدار المؤلمة. وهو في اللغة الحبس والمنع، وفي الشرع حبس النفس عن الجزع والتسخط وعن ما لا يرضي الله. ومن يتأمل الآيات يجد أن الله جعل الصبر وسيلة للاستعانة فقال في سورة البقرة: يا أيها الذين آمنوا استعينوا بالصبر والصلاة إن الله مع الصابرين. فالصبر ليس انتظاراً سلبياً، بل قوة داخلية يستعين بها المؤمن على الصعاب.
 
 أنواع الصبر ثلاثة يذكرها العلماء. الأول الصبر على الطاعة: أن يثبت الإنسان على الصلاة والصيام وبر الوالدين رغم الكسل والملل، فالطاعة تحتاج إلى مجاهدة واستمرار. الثاني الصبر عن المعصية: أن يمتنع المسلم عن الغيبة والكذب والنظر الحرام ونحوها حين تدعوه نفسه إليها، وهذا يحتاج إلى ضبط للشهوات. الثالث الصبر على المصائب: أن يتحمل ما يصيبه من فقد أو مرض أو خسارة دون أن يتسخط على قدر الله، مع بذل الأسباب المشروعة في دفع الضرر. وكل نوع منها يحتاج إلى تدريب مختلف، وقد يكون الإنسان قوياً في أحدها ضعيفاً في الآخر.
@@ -294,6 +595,65 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://quran.com/33/21", title_ar: "القرآن الكريم: الأحزاب 21 — لقد كان لكم في رسول الله أسوة حسنة", source_type: "القرآن الكريم" },
       ],
     },
+    content_en: `The prophetic biography is not a historical story told for entertainment. It is the practical application of revelation in the life of one man and one community. God says in Surat al-Ahzab:
+
+> There has certainly been for you in the Messenger of Allāh an excellent pattern for anyone whose hope is in Allāh and the Last Day and [who] remembers Allāh often.
+> — Quran 33:21, Sahih International
+
+When we read the seerah in its stages we understand how the call unfolded, and how the Prophet ﷺ dealt with difficulties and with openings. What follows is a plain timeline of the major events, with the reminder that the details of some dates differ between historians, and that deep reading needs the recognised works of seerah.
+
+### Stage one: before the call
+
+The Prophet ﷺ was born in Mecca in the Year of the Elephant, as is well known among the people of seerah. His father died before his birth or shortly after it, and his mother died while he was small, so his grandfather Abd al-Muttalib took charge of him and then his uncle Abu Talib. He was known among his people for truthfulness and trustworthiness, to the point that they called him al-Sadiq al-Amin, the truthful and the trustworthy. He married Khadijah, may God be pleased with her, and before that he was an honest trader. He used to worship in the cave of Hira before the revelation came to him.
+
+This stage teaches the importance of character before the call. People bore witness to his good character before he called them to anything.
+
+### Stage two: the call in Mecca
+
+The revelation came to him in the cave of Hira when he was forty years old, and the first of the Quran to come down was:
+
+> Recite in the name of your Lord who created
+> — Quran 96:1, Sahih International
+
+He then called to the faith quietly, and Khadijah, Abu Bakr, Ali and Zayd, may God be pleased with them, believed, along with others. Then he was commanded to call openly. Quraysh hardened in harm and in pressure, including the boycott of the clan that lasted years. Some of the Companions migrated to Abyssinia to keep their religion. In the tenth year of the call Khadijah and his uncle Abu Talib died, and it was named the Year of Sorrow. In this period came the night journey and the ascension, in which the prayer was made obligatory.
+
+The lessons of this stage are many: patience under harm, building the community of believers on belief, holding to what is true without violence, and turning to God in hardship.
+
+### Stage three: the migration to Medina
+
+After the two pledges of Aqabah with the people of Medina, God permitted the migration, and the Prophet ﷺ migrated with Abu Bakr al-Siddiq, may God be pleased with him, and reached the city later known as Medina. The migration was the beginning of the Hijri calendar, which the Companions adopted in the caliphate of Umar ibn al-Khattab. The first things the Prophet ﷺ did in Medina were to build the mosque, to pair the emigrants with the helpers of Medina, and to write a document setting the relations between the people of the city.
+
+There is an important lesson in this: building a community begins with worship, brotherhood and organisation before force.
+
+### Stage four: defence
+
+In Medina there were major battles in the context of defending the new community, among them Badr in the second year after the migration, in Ramadan; Uhud in the third year; and the trench, or the confederates, in the fifth year. In these events there are lessons in planning, in consultation, in bearing responsibility and in learning from mistakes. The Muslims took the advice to dig the trench, for example, and the Prophet ﷺ relied on consultation. They learned from Uhud that departing from instructions can lead to loss, but that loss did not destroy the community; it refined it.
+
+### Stage five: Hudaybiyah and the conquest of Mecca
+
+In the sixth year after the migration the Prophet ﷺ set out with his Companions for the lesser pilgrimage, and Quraysh stopped them, and the treaty known as Hudaybiyah was made. Some of the Companions saw its terms as hard on the surface, but God named it a clear conquest:
+
+> Indeed, We have given you, [O Muḥammad], a clear conquest
+> — Quran 48:1, Sahih International
+
+In the truce the call spread and the number entering Islam grew. Then in the eighth year came the conquest of Mecca, and the Prophet ﷺ entered it in humility and pardoned its people after they had driven him out. That is a great lesson in pardon and in merciful leadership.
+
+### Stage six: the farewell pilgrimage and the death
+
+The Prophet ﷺ performed the pilgrimage in the tenth year after the migration, and delivered the farewell sermon in which he entrusted the people with the sanctity of blood, wealth and honour, with the rights of women and with justice between people. He died ﷺ in Medina in the eleventh year after the migration, in the month of Rabi al-Awwal, having delivered the message and discharged the trust. After his death Abu Bakr al-Siddiq, may God be pleased with him, took charge of the affairs of the community, the first of the rightly guided caliphs.
+
+### Making it useful
+
+To benefit from these stages in our own lives we need three things. First, to tie each event to the value it teaches: truthfulness before the call, patience in Mecca, organisation in Medina, pardon at the conquest. Second, to tell the soundly established reports apart from what historians differ over, and to go back to reliable sources instead of relying on stories passed around without a chain. Third, to apply the meanings to our own situation with wisdom, without turning historical events into a licence for rulings made without understanding.
+
+A family can read one stage each week and then discuss a question: which situation did we admire, and how do we put its character into practice in our home? That turns the seerah into a way of life rather than information.
+
+### References
+
+- Quran 33:21, 96:1 and 48:1, Sahih International, through the Quran.com API.
+- The events and their order follow the standard outline of the seerah as it is set out in the recognised works; where historians differ over a date, the article says so rather than choosing one silently.
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa; for detail, turn to the recognised works of seerah and to people of knowledge where something is unclear.`,
     content_ar: `السيرة النبوية ليست قصة تاريخية للتسلية فقط، بل هي تطبيق عملي للوحي في حياة إنسان ومجتمع. قال الله تعالى في سورة الأحزاب: لقد كان لكم في رسول الله أسوة حسنة. وحين نقرأ السيرة بترتيب المراحل نفهم كيف تدرجت الدعوة، وكيف تعامل النبي ﷺ مع الصعوبات والفرص. وهذا المقال يقدم خطاً زمنياً مبسطاً للأحداث الكبرى، مع التنبيه إلى أن تفاصيل التواريخ تختلف أحياناً بين المؤرخين، وأن القراءة العميقة تحتاج إلى كتب السيرة المعتمدة.
 
 المرحلة الأولى: ما قبل البعثة. وُلد النبي ﷺ في مكة المكرمة في عام الفيل كما اشتهر عند أهل السيرة، وتوفي والده قبل ولادته أو بعدها بقليل، وتوفيت أمه وهو صغير، فكفله جده عبد المطلب ثم عمه أبو طالب. وعُرف في قومه بالصدق والأمانة، حتى لقبوه الصادق الأمين. وتزوج من خديجة رضي الله عنها وكان قبل ذلك تاجراً أميناً. وكان يتعبد في غار حراء قبل أن يأتيه الوحي. وهذه المرحلة تعلّمنا أهمية الأخلاق قبل الدعوة، فقد كان الناس يشهدون له بحسن الخلق قبل أن يدعوهم.
@@ -440,6 +800,62 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://quran.com/2/197", title_ar: "القرآن الكريم: البقرة 197 — الحج أشهر معلومات", source_type: "القرآن الكريم" },
       ],
     },
+    content_en: `The pilgrimage is one of the pillars of Islam on whoever is able to make the journey:
+
+> And [due] to Allāh from the people is a pilgrimage to the House - for whoever is able to find thereto a way.
+> — Quran 3:97, Sahih International
+
+The lesser pilgrimage, the umrah, is a visit to the sacred House with particular acts, and it is valid at any time of the year according to the majority. Both are journeys of worship that need learning before travel, because many of the mistakes that happen come from ignorance of the rites. What follows is a plain introduction; the details are taken from the recognised books of rites and from people of knowledge and trusted guides.
+
+### First: preparing before you travel
+
+Ability includes physical ability, financial ability and safety of the road. Part of the preparation is that a person repent of wrongs, return what he has taken unjustly, and settle his debts or leave instructions about them; that he take his parents' permission where that is proper; that he learn the rites; and that he see to his health. It is good to choose upright companions and to carry the medicines and papers he needs.
+
+God says in Surat al-Baqarah:
+
+> Ḥajj is [during] well-known months, so whoever has made ḥajj obligatory upon himself therein [by entering the state of iḥrām], there is [to be for him] no sexual relations and no disobedience and no disputing during ḥajj.
+> — Quran 2:197, Sahih International
+
+These are manners of the self, not paperwork, and they are among the most important preparation.
+
+### Second: the umrah
+
+The one performing umrah does its steps like this. He enters the state of consecration at the appointed boundary he passes, having washed and put perfume on his body before consecration and put on the garments of consecration, which for men are a lower and an upper cloth, and for women a covering garment without a face veil or gloves. Then he intends the umrah and says the talbiyah: "Labbayk Allahumma labbayk." Then he enters the sacred mosque and circles the Kaaba seven times, beginning at the black stone and ending there, with the Kaaba on his left. Then he prays two units of prayer behind the station of Ibrahim if he can. Then he walks between Safa and Marwa seven times, beginning at Safa and ending at Marwa. Then he shaves his head or shortens the hair, and the woman cuts a fingertip's length. With that the umrah is complete.
+
+### Third: the hajj
+
+The hajj has known days in the month of Dhul-Hijjah, and there are three recognised forms: tamattu, which is to perform umrah in the months of hajj, come out of consecration, and then enter consecration for the hajj; qiran; and ifrad. A person asks people of knowledge which suits his case.
+
+On the eighth of Dhul-Hijjah, the day of tarwiyah, the pilgrim enters consecration and goes to Mina and stays there. On the ninth he goes to Arafah, and standing at Arafah is the greatest pillar of the hajj: it has come in the hadith that the hajj is Arafah. There he supplicates, seeks forgiveness, and increases in the talbiyah and in remembrance until sunset. Then he moves to Muzdalifah, spends the night there, and joins the Maghrib and Isha prayers. At dawn on the tenth he stands a while at the sacred site, then sets off for Mina.
+
+### Fourth: the day of the Eid and after it
+
+On the tenth of Dhul-Hijjah the pilgrim throws seven pebbles at the stone of Aqabah, then slaughters a sacrifice if he is performing tamattu or qiran, then shaves or shortens, and comes out of the first state of consecration. Then he goes to Mecca and performs the circling of the visit, and walks between Safa and Marwa if he is performing tamattu. Then he returns to Mina and spends the nights of the days of tashriq there, throwing the three stones each day in order. On leaving Mecca he performs the farewell circling. The rulings on order and on the concessions differ with circumstances, and there is ease for pilgrims in some matters, as people of knowledge have set out.
+
+### Fifth: common mistakes
+
+Among the mistakes are raising the voice and crowding hard in the circling and the throwing in a way that harms people, and the belief that touching the black stone or wiping oneself on the walls of the Kaaba is obligatory. Scholars have said that touching the stone or kissing it is a Sunnah when it is easy, and that it is not permitted to harm anyone by it.
+
+Other mistakes: leaving off learning before the hajj, so that a person omits an obligation or does something forbidden without knowledge; relying on videos or posts that are not reliable for the details of the rites; being taken up with filming instead of worship; and excess in slogans and display.
+
+### Sixth: the spirit of it
+
+The hajj is not movements performed and nothing more. It is a declaration of the oneness of God in the talbiyah, a stripping away of the adornment of this world in the garment of consecration, and an equality of people before their Lord. In it there are lessons in patience, in endurance and in good conduct with people in a crowd. Whoever comes with that understanding has the deeper experience. A pilgrim should come back with his character and his dealings improved, not with a journey whose effects end when he returns.
+
+### Seventh: practical advice
+
+See to health insurance and your medical information. Choose a reliable, licensed operator. Begin now with praying at their times, so that it is not hard for you in a crowd. Put your finances in order and carry a sensible amount that does not tempt you into waste. Do not underestimate training yourself to walk long distances. And whoever is not able to go should not grieve, because for a Muslim the doors of good work are many.
+
+### In short
+
+The hajj and the umrah are a great worship in which ease comes to whoever takes the trouble to learn and is gentle with people. This article is a general introduction, and every pilgrim should go back to a recognised book of rites and a trusted guide, and ask about his own case of illness, pregnancy or particular travel.
+
+### References
+
+- Quran 3:97 and 2:197, Sahih International, through the Quran.com API.
+- Jami at-Tirmidhi 889, "the Hajj is Arafah": sunnah.com/tirmidhi:889
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar; the rites should be learned from people of knowledge and a recognised book of rites.`,
     content_ar: `الحج ركن من أركان الإسلام على من استطاع إليه سبيلاً، قال الله تعالى في سورة آل عمران: ولله على الناس حج البيت من استطاع إليه سبيلا. والعمرة زيارة للبيت الحرام بأعمال مخصوصة وتصح في أي وقت من العام عند الجمهور. وكلاهما رحلة عبادة تحتاج إلى تعلم قبل السفر، لأن كثيراً من الأخطاء تقع بسبب الجهل بالمناسك. وهذا المقال تعريف مبسط، والتفاصيل تؤخذ من كتب المناسك المعتمدة ومن أهل العلم والمرشدين الموثوقين.
 
 أولاً: الاستعداد قبل السفر. تشمل الاستطاعة القدرة البدنية والمالية وأمن الطريق. ومن الاستعداد أن يتوب الإنسان من المعاصي ويرد المظالم ويقضي ديونه أو يوصي بها، وأن يستأذن والديه كما يحسن، وأن يتعلم المناسك، وأن يجهز نفسه صحياً. ويحسن أن يختار رفقة صالحة ويحمل ما يلزم من أدوية وأوراق. وقد قال الله في سورة البقرة إن الحج في أشهر معلومات، وبين أن الحاج يجتنب الرفث والفسوق والجدال، فهذه آداب نفسية مهمة.
@@ -475,6 +891,63 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://sunnah.com/bukhari:2736", title_ar: "صحيح البخاري، حديث 2736: إن لله تسعة وتسعين اسما", source_type: "السنة النبوية" },
       ],
     },
+    content_en: `God says in Surat al-Araf:
+
+> And to Allāh belong the best names, so invoke Him by them.
+> — Quran 7:180, Sahih International
+
+In this verse there is a command to call on God by His beautiful names, which is to say that the one supplicating chooses the name that fits his need. Whoever asks for forgiveness says, "O Ghafur, forgive me." Whoever asks for provision says, "O Razzaq, provide for me." That teaches us that knowing the names is not theoretical culture. It is a key to supplication, to turning towards God, and to attachment to Him.
+
+Al-Bukhari and Muslim report that the Prophet ﷺ said that God has ninety-nine names, and that whoever counts them will enter Paradise. Scholars have differed over how these names are fixed and identified: there is no list set out in the hadith naming them all, and the scholars gathered them from the Quran and the Sunnah by their own reasoning. Nor does the hadith mean that God's names are limited to that number, because God has other names He has kept to His own knowledge. The meaning of counting them, according to scholars, is to memorise the names, understand their meanings, act on what they require, and supplicate by them.
+
+### Some names established in the Quran
+
+The Most Merciful, the Especially Merciful: two names from mercy. The first is the one whose mercy is vast and reaches all creation; the second is the mercy reserved for the believers. Their effect on a person is that he hopes for God's mercy and does not despair of his sins, and that he is merciful to people.
+
+The Forgiving: great in forgiveness, covering sins and passing over them. This name helps a person to repent after a sin and to pardon whoever has wronged him.
+
+The Hearing, the Seeing: He hears every sound and sees everything. Whoever knows these two strives to watch his speech and his action, and at the same time is at rest in the knowledge that God hears his supplication and sees his patience.
+
+The Knowing: the one whose knowledge surrounds everything, so that nothing is hidden from Him. This name brings humility and submission where we do not understand the wisdom, and sincerity in private.
+
+The Provider: the one who provides for His servants. It teaches us to work through the means and to trust that provision is in God's hand, so that we do not fall into the forbidden for fear of poverty.
+
+The Subtle: the one who is gentle with His servants and knows the finest details of things, which helps a person going through hardship to expect a way out from where he does not reckon.
+
+The Wise: He places things where they belong, so we are content with what He has decreed even when its wisdom is hidden from us.
+
+At the end of Surat al-Hashr there is a group of the beautiful names:
+
+> He is Allāh, other than whom there is no deity, the Sovereign, the Pure, the Perfection, the Grantor of Security, the Overseer, the Exalted in Might, the Compeller, the Superior.
+> — Quran 59:23, Sahih International
+
+Reading them and reflecting on their meanings opens the door to understanding the greatness of God. Whoever wants to benefit should read these verses slowly and ask about what he does not understand in a reliable commentary.
+
+### How do we live by the names?
+
+First, by learning their meanings gradually: one name a week, for example, reading its explanation and reflecting on its effect. Second, by supplicating with them in the right places, saying in distress, "O Latif, be gentle with me," and after a sin, "O Ghafur, forgive me." Third, by trying to take on what is fitting for a servant from their meanings: we are merciful to people as we hope for God's mercy, and we pardon as we hope for His pardon, without claiming any of the attributes of lordship.
+
+Fourth, by being on guard against the errors in this subject. Among the important ones is naming God with what He has not named Himself, because God's names are taken from the Book and the sound Sunnah and are not invented by opinion. Among them too is emptying the names of their meaning, or likening God to His creation. The right course is to affirm what God has affirmed for Himself while declaring Him far above any likeness to created things, as He says:
+
+> There is nothing like unto Him, and He is the Hearing, the Seeing.
+> — Quran 42:11, Sahih International
+
+And among them is using the names in charms and in baseless beliefs: the names are called upon in a lawful supplication, not turned into amulets.
+
+### For the family
+
+A family can make learning the names an enjoyable activity: choose one name a day and explain it to the children with a short story, such as a child who lost his way and then called on God as Latif, or a conversation about provision in the light of the name Razzaq. The name of the week can be written on a board at home with its short meaning, and then family members can be asked how they saw its effect in their lives.
+
+### In short
+
+Knowing God through His names is among the greatest of sciences. It deepens faith, increases humility in worship, and opens for the heart the doors of hope, of fear and of love. Whoever wants to go further should study reliable books on the explanation of the beautiful names by recognised scholars, and ask people of knowledge about anything unclear.
+
+### References
+
+- Quran 7:180, 59:23 and 42:11, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 2736 and Sahih Muslim 2677, the ninety-nine names: sunnah.com/bukhari:2736 and sunnah.com/muslim:2677
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar.`,
     content_ar: `يقول الله تعالى في سورة الأعراف: ولله الأسماء الحسنى فادعوه بها. وفي هذه الآية أمر بدعاء الله بأسمائه الحسنى، أي أن يختار الداعي من الأسماء ما يناسب حاجته. فمن طلب المغفرة قال يا غفور اغفر لي، ومن طلب الرزق قال يا رزاق ارزقني. وهذا يعلمنا أن معرفة الأسماء ليست ثقافة نظرية، بل هي مفتاح للدعاء والتوجه والتعلق بالله.
 
 وقد روى البخاري ومسلم أن النبي ﷺ قال إن لله تسعة وتسعين اسماً، من أحصاها دخل الجنة. وقد اختلف العلماء في ضبط هذه الأسماء وتعيينها، فليس في الحديث قائمة منصوصة بها كلها، وإنما جمعها العلماء من القرآن والسنة باجتهاد. ولا يعني الحديث أن أسماء الله محصورة بهذا العدد، فلله أسماء أخرى استأثر بعلمها. ومعنى الإحصاء عند العلماء حفظ الأسماء وفهم معانيها والعمل بمقتضاها والدعاء بها.
@@ -580,6 +1053,63 @@ const baseLongformEditorialArticles: StaticArticle[] = [
         { url: "https://quran.com/25/67", title_ar: "القرآن الكريم: الفرقان 67 — وكان بين ذلك قواما", source_type: "القرآن الكريم" },
       ],
     },
+    content_en: `Among the clearest marks of Islam is the middle course in everything: in worship, in food, in money, in speech. The Quranic direction on spending is plain:
+
+> O children of Adam, take your adornment [i.e., wear your clothing] at every masjid, and eat and drink, but be not excessive. Indeed, He likes not those who commit excess.
+> — Quran 7:31, Sahih International
+
+The verse allows food and drink and forbids going past the limit. Waste is not the specialty of the rich: a person on a limited income can fall into it if he spends on what he does not need, or exposes himself to debt for the sake of refinements. In Surat al-Isra God set out the ruling on squandering:
+
+> And give the relative his right, and [also] the poor and the traveler, and do not spend wastefully. Indeed, the wasteful are brothers of the devils
+> — Quran 17:26-27, Sahih International
+
+Squandering is spending money where it does not belong, or on what is forbidden, and it is worse than mere excess. In the verses that follow, God points to balance:
+
+> And do not make your hand [as] chained to your neck or extend it completely and [thereby] become blamed and insolvent.
+> — Quran 17:29, Sahih International
+
+No stinginess and no excess. And He describes the servants of the Most Merciful in Surat al-Furqan:
+
+> And [they are] those who, when they spend, do so not excessively or sparingly but are ever, between that, [justly] moderate
+> — Quran 25:67, Sahih International
+
+### On food in particular
+
+At-Tirmidhi and Ahmad report that the Prophet ﷺ said that no human being fills a vessel worse than his stomach: a few mouthfuls that keep his back straight are enough for the son of Adam, and if it must be more, then a third for his food, a third for his drink and a third for his breath. That is health guidance and economy guidance at once. It does not mean deprivation. It calls for balance and warns against the fullness that harms the body and wastes the blessing.
+
+### What waste looks like today
+
+Buying a great deal of food and then throwing away a large part of it. Oversized banquets part of which is thrown out. Spending on brands and appearances in search of showing off. Buying new devices without need. Excessive use of water and electricity. Emotional shopping tied to offers and advertising. Among modern waste too are forgotten digital subscriptions paid monthly and never used. All of these are forms of squandering a blessing God has given.
+
+### How to deal with it in practice
+
+The first step is a clear monthly budget that divides income between essentials, saving, charity and extras. The second is planning the shopping list before going to the market and sticking to it. The third is cooking the right quantity and keeping good leftovers for later use, or giving them to those in need instead of throwing them away. The fourth is putting off an unnecessary purchase for three days to test whether the need is real. The fifth is reviewing monthly subscriptions and cancelling what is not used. The sixth is teaching children the value of the blessing by involving them in the planning and encouraging them to save and to give.
+
+Leaving waste does not mean living in narrowness or denying oneself the good things, because God says:
+
+> Say, "Who has forbidden the adornment of Allāh which He has produced for his servants and the good [lawful] things of provision?"
+> — Quran 7:32, Sahih International
+
+A Muslim enjoys what is lawful with moderation and gratitude, and sees the blessing as from God rather than from his own cleverness. Gratitude is among the greatest causes of a blessing remaining, and it shows in the work of handling it well.
+
+### The social side
+
+What is wasted in food and money at banquets and occasions could meet the need of families that go without. When a person remembers that among people there are those who cannot find their food, moderation turns into worship and into solidarity. A Muslim can set aside part of his budget for regular charity, even if it is small, because a little that continues is better than a great deal that stops.
+
+### The opposite error
+
+The error opposite to waste is a severe tightening that denies a person and his family their legitimate right. Islam forbids both ends; what is asked is the middle. The amount of moderation differs from one household to another according to income and need, so each person should weigh his affairs with justice and consult people of knowledge and reliable financial experience on large decisions such as borrowing and investment.
+
+### In short
+
+Moderation is a character that preserves money, health and relationships, and it is a repeated Quranic and prophetic direction. Whoever begins with small steps, such as a shopping list and a simple budget, finds that his life is lighter and the blessing in his money greater. This article is general guidance and does not replace consulting a specialist on complicated financial matters, or asking people of knowledge on the rulings of particular transactions.
+
+### References
+
+- Quran 7:31, 17:26-27, 17:29, 25:67 and 7:32, Sahih International, through the Quran.com API.
+- Jami at-Tirmidhi 2380, on the stomach: sunnah.com/tirmidhi:2380
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar.`,
     content_ar: `من أبرز سمات الإسلام الوسطية والاعتدال في كل شيء: في العبادة والطعام والمال والكلام. وقد جاء التوجيه القرآني واضحاً في الإنفاق، فقال الله تعالى في سورة الأعراف: وكلوا واشربوا ولا تسرفوا إنه لا يحب المسرفين. فالآية تبيح الطعام والشراب وتنهى عن تجاوز الحد. وليس الإسراف خاصاً بالأغنياء، فقد يقع فيه صاحب الدخل المحدود إذا أنفق على ما لا يحتاجه أو عرّض نفسه للديون من أجل الكماليات.
 
 وفي سورة الإسراء بين الله حكم التبذير فقال: ولا تبذر تبذيراً إن المبذرين كانوا إخوان الشياطين. والتبذير إنفاق المال في غير موضعه أو في الحرام، وهو أشد من مجرد الزيادة. وفي الآيات التالية وجه الله إلى التوازن: ولا تجعل يدك مغلولة إلى عنقك ولا تبسطها كل البسط. أي لا بخل ولا إسراف. ثم وصف عباد الرحمن في سورة الفرقان بأنهم إذا أنفقوا لم يسرفوا ولم يقتروا وكان بين ذلك قواماً، أي وسطاً عدلاً.

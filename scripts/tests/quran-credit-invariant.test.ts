@@ -77,6 +77,9 @@ console.log("quran-credit-invariant: all cases pass");
   const abdulBaset = verseCaptionCredit("عبد الباسط عبد الصمد (مرتل)");
   assert.match(alafasy, /Quran Foundation/);
   assert.match(alafasy, /مشاري راشد العفاسي/);
+  // The text credit travels with every reciter's line, because the text does not change with the audio.
+  assert.match(alafasy, /Tanzil/);
+  assert.match(abdulBaset, /Tanzil/);
   assert.match(abdulBaset, /عبد الباسط عبد الصمد/);
   assert.doesNotMatch(abdulBaset, /مشاري راشد العفاسي/);
   assert.notEqual(alafasy, abdulBaset);

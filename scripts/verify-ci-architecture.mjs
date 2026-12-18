@@ -210,7 +210,20 @@ for (const item of workflowNames) {
   seenWorkflowNames.add(item.name);
 }
 
-assert.ok(video.includes('cron: "17 3,9,15,21 * * *"'), "GitHub must own the recurring video generation schedule");
+// The video workflow keeps a schedule, but it is a fallback now rather than the cadence: the
+// Worker in workers/cron-trigger dispatches the four slots punctually and GitHub's fires arrived
+// 42 to 103 minutes late, duplicating them. What this check owns is that GitHub still has a way to
+// start the workflow on its own if the Worker route breaks, and that the Worker can still dispatch
+// it. Which hours, and how many, is the invariant scripts/tests/cron-trigger-video-slot.test.mjs
+// holds, because that is the file that reads both sides.
+assert.ok(
+  /^\s{2}schedule:\s*$/m.test(video) && /^\s*-\s*cron:\s*"/m.test(video),
+  "GitHub must keep a scheduled fire for video generation: with none, a broken Worker route stops publishing silently",
+);
+assert.ok(
+  /^\s{2}workflow_dispatch:\s*$/m.test(video),
+  "the video workflow must keep workflow_dispatch: it is how the Worker starts a run",
+);
 // One dispatcher owns every recurring start. The social publisher lost its own crons when the
 // scheduler watchdog became the only scheduler: four independent timers were firing on the same
 // queue rows, and every tick is a run plus a set of site requests. What must survive is the

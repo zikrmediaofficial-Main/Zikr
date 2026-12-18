@@ -128,7 +128,16 @@ assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\
 assert.ok(worker.includes("episode.referenceLabel === sourceLabel"), "Layl source labels must match the canonical season references");
 assert.ok(worker.includes("episode.referenceUrl === sourceUrl"), "Layl source URLs must match the canonical season references");
 assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE"), "the audio QA gate must require the Egyptian male profile for Layl");
-assert.ok(worker.includes("const maximumReviewedDuration = isLaylProgram ? 120 : isVerifiedHadyEditorial ? 135 : 60"), "the QA duration exception must be limited to verified Layl and Hady episodes");
+// The QA duration exception is per class and stays per class: Layl 120, verified Hady 135, a
+// whole-chapter quran film its own 300-second ceiling, and everything else 60. The point of this
+// assertion is that the exception is SCOPED rather than widened - a blanket raise would let any class
+// run long without a reviewed ceiling, which is how the 60 that refused the first 285-second film got
+// there in the first place.
+assert.ok(worker.includes("const maximumReviewedDuration = isLaylProgram"), "the QA duration exception must stay a per-class decision");
+assert.ok(worker.includes("isVerifiedHadyEditorial"), "verified Hady episodes keep their 135-second ceiling");
+assert.ok(worker.includes('request.category === "quran"'), "a whole-chapter quran film is reviewed at its own class ceiling");
+assert.ok(worker.includes("QURAN_MAX_VIDEO_SECONDS"), "and that ceiling is the quran class constant, not a literal");
+assert.ok(worker.includes(": 60;"), "every other class keeps the 60-second ceiling");
 
 const mascot = readFileSync("public/video/templates/layl.svg", "utf8");
 const character = readFileSync("public/video/templates/layl-character.svg", "utf8");
@@ -146,9 +155,22 @@ const studio = readFileSync("src/app/(ar)/admin/video/studio/page.tsx", "utf8");
 assert.ok(panel.includes("/api/admin/videos/create"), "Layl must submit into the existing production queue");
 assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its actual production queue");
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");
-assert.ok(panel.includes("visualBackground: activeEpisode.visualBackground"), "the admin panel must send the selected episode's visual background");
+// The request body moved into one shared builder in patch 6, so the panel no longer builds the
+// object itself. The property is still enforced where it now lives: the builder must send the
+// selected episode's visual background, and the panel must go through that builder rather than
+// building its own object - which is how two screens start sending different requests.
+const laylSchedule = readFileSync("src/features/videos/services/layl-program-schedule.ts", "utf8");
+assert.ok(laylSchedule.includes("visualBackground: episode.visualBackground"), "the shared Layl request builder must send the selected episode's visual background");
+assert.ok(panel.includes("buildLaylEpisodeRequestBody(activeEpisode, narration)"), "the admin panel must build its request through the shared builder, not its own object");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
-assert.ok(studio.includes('label: "ليل"'), "Layl must be a tab in the studio panel row, not a collapsed section");
+// The tab row's declarations moved into studio-groups.ts when the studio was grouped, so the
+// contract follows the declaration rather than the file it used to sit in: Layl must be a
+// declared panel with its own id and label, and the page must mount it.
+const studioGroups = readFileSync("src/features/admin/video-studio/config/studio-groups.ts", "utf8");
+assert.ok(
+  /\{\s*id:\s*"layl",\s*label:\s*"ليل"/u.test(studioGroups),
+  "Layl must be a tab in the studio panel row, not a collapsed section",
+);
 for (const [label, component] of [
   ["هادي", "<HadyGenerator />"],
   ["قصص الأنبياء", "<ProphetsPanel />"],
@@ -156,7 +178,7 @@ for (const [label, component] of [
   ["قصص الأطفال", "<KidsGenerator />"],
   ["الحملات", "<PromoGenerator />"],
 ] as const) {
-  assert.ok(studio.includes(`label: "${label}"`), `the ${label} family must be a tab in the studio panel row`);
+  assert.ok(studioGroups.includes(`label: "${label}"`), `the ${label} family must be a tab in the studio panel row`);
   assert.ok(studio.includes(component), `the ${label} tab must render its generator`);
 }
 // And the create panel must no longer disown them in a collapsed disclosure.

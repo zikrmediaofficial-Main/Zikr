@@ -139,7 +139,15 @@ assert.match(schedulerSource, /promoScheduledAt: publishSlot\.scheduledAt/);
 assert.match(schedulerSource, /scheduled_at: scheduledAt/);
 assert.match(schedulerSource, /canReserveVideoPublishAt\(\{/);
 assert.match(schedulerSource, /const promoSlot = content\.type === "promotional_product_video"/);
-assert.match(schedulerSource, /\(promoSlot \|\| programSlot\)!\.toISOString\(\)/);
+// The named slot is still what the publisher returns - but only after the schedule is asked
+// whether it holds that minute. Before 2026-12-17 the expression returned whatever hour the row
+// named; a Friday row due at 16:00 Cairo could publish at an hour the control centre never shows.
+assert.match(schedulerSource, /const namedSlot = promoSlot \?\? programSlot;/);
+assert.match(schedulerSource, /const scheduleHoldsIt = publishSlots\.some\(/);
+assert.match(schedulerSource, /return namedSlot\.toISOString\(\);/);
+// The negative matters as much as the positive: the old path reserved whatever time the row
+// named without asking the schedule, and a match on the new return alone would let it come back.
+assert.doesNotMatch(schedulerSource, /\(promoSlot \|\| programSlot\)!/, "a named time must never be reserved without asking whether the schedule holds it");
 assert.match(schedulerSource, /contentText\(request\) === promoConcept\?\.narration/);
 assert.match(schedulerSource, /content\.ctaUrl === `\$\{siteUrl\(\)\}\$\{promoConcept\?\.ctaPath\}`/);
 assert.doesNotMatch(schedulerSource, /selectDailyPromotionalVideoSlots|PROMO_VIDEO_DAILY_TARGET/);

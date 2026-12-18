@@ -36,6 +36,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          # The live classification pass asks the routes with 5xx once, so a 1102 can be named
+          # instead of sitting inside a percentage. The canonical host challenges scripted
+          # clients, so the request carries the header the zone's ruleset skips on.
+          STATIC_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           ERROR_WINDOW_HOURS: "24"
           ERROR_MIN_REQUESTS: "50"
           ERROR_MAX_RATE: "0.02"

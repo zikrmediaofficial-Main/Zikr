@@ -1,15 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { delimiter, resolve } from "node:path";
 import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
-
-// The production video renderer uses a pinned static FFmpeg binary bundled
-// during `prebuild`. Adding its vendor directory to PATH keeps the existing
-// execFile("ffmpeg", ...) call portable across Vercel and Linux workers while
-// preserving the development fallback to a system-installed ffmpeg.
-const bundledFfmpegDir = resolve(process.cwd(), "vendor");
-process.env.PATH = [bundledFfmpegDir, process.env.PATH].filter(Boolean).join(delimiter);
+import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -168,7 +161,99 @@ function waitForRetryDelay(delayMs: number, signal?: AbortSignal): Promise<void>
   });
 }
 
+// TEMPORARY PROBE - delete with the patch that reads its output.
+//
+// The build issues the same content query dozens of times inside one minute, including queries
+// whose caller already asks for force-cache with a tag (getArticles). Two causes fit and the
+// request logs cannot tell them apart: the fetch never reaching Next's fetch cache, or the route
+// being dynamic without declaring it. This counts network fetches per path so one build answers
+// it. It is inert unless ZIKR_FETCH_CACHE_PROBE=1, which only the CI build sets, and it prints
+// nothing in production.
+const fetchCacheProbe =
+  process.env.ZIKR_FETCH_CACHE_PROBE === "1"
+    ? {
+        counts: new Map<string, number>(),
+        distinct: new Map<string, Set<string>>(),
+        directives: new Map<string, string>(),
+        hooked: false,
+      }
+    : null;
+
+function noteFetchCacheProbe(path: string, init?: RestRequestInit) {
+  const probe = fetchCacheProbe;
+  if (!probe) return;
+  const table = path.split("?")[0] || path;
+  probe.counts.set(table, (probe.counts.get(table) ?? 0) + 1);
+  const seen = probe.distinct.get(table) ?? new Set<string>();
+  seen.add(path);
+  probe.distinct.set(table, seen);
+  if (!probe.directives.has(table)) {
+    probe.directives.set(
+      table,
+      [
+        init?.cache ? `cache=${String(init.cache)}` : "cache=default",
+        init?.next?.revalidate !== undefined ? `revalidate=${init.next.revalidate}` : "revalidate=unset",
+        init?.next?.tags?.length ? `tags=${init.next.tags.join(",")}` : "tags=none",
+      ].join(" "),
+    );
+  }
+  if (probe.hooked) return;
+  probe.hooked = true;
+  process.once("exit", () => {
+    const lines = ["[fetch-cache-probe] network fetches per path in this process:"];
+    for (const [table, count] of [...probe.counts.entries()].sort((a, b) => b[1] - a[1])) {
+      lines.push(
+        `[fetch-cache-probe] ${table}: ${count} network fetches over ${probe.distinct.get(table)?.size ?? 0} distinct urls (${probe.directives.get(table) ?? "no directive seen"})`,
+      );
+    }
+    lines.push(
+      "[fetch-cache-probe] fetches minus distinct urls is the number of repeats the fetch cache did not serve",
+    );
+    for (const line of lines) console.log(line);
+    // The step summary is readable from the run page without a token, which is how this gets
+    // back to whoever is reading it; the build log needs repository access.
+    const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+    if (summaryPath) {
+      try {
+        // process.getBuiltinModule, not an import: this module is loaded by the Worker too, and
+        // scripts/verify-server-fs-imports.mjs fails the build for a node:fs import here.
+        const nodeFs = (
+          process as unknown as {
+            getBuiltinModule?: (id: string) => { appendFileSync?: (path: string, data: string) => void };
+          }
+        ).getBuiltinModule?.("node:fs");
+        nodeFs?.appendFileSync?.(
+          summaryPath,
+          ["### Fetch cache probe", "", "```", ...lines, "```", ""].join("\n"),
+        );
+      } catch {
+        // a summary that cannot be written must not change the build
+      }
+    }
+  });
+}
+
+/**
+ * The build-scoped memo sits here, at the one choke point every server read passes through,
+ * because the per-item cost is a property of the request shape rather than of any one service.
+ * A prerendered detail page reads one row by slug, and the same row is read again by the layout,
+ * by the page and by metadata, once per locale. Outside a production build this wrapper is a
+ * pass-through and every request behaves exactly as it did before.
+ */
 async function restRequest<T>(
+  path: string,
+  init?: RestRequestInit,
+  apiKey?: string
+): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method === "GET" && isPerItemRead(path)) {
+    const scope = apiKey ? "service" : "anon";
+    return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
+  }
+  return restRequestUncached<T>(path, init, apiKey);
+}
+
+async function restRequestUncached<T>(
   path: string,
   init?: RestRequestInit,
   apiKey?: string
@@ -180,6 +265,8 @@ async function restRequest<T>(
       "Missing Supabase API key: configure NEXT_PUBLIC_SUPABASE_ANON_KEY for client requests or SUPABASE_SERVICE_ROLE_KEY for admin requests."
     );
   }
+
+  noteFetchCacheProbe(path, init);
 
   // A request path must not outlive the reader's patience. The previous default
   // was 12s with one retry, so a single uncached page could spend 24s (36s at the
@@ -212,6 +299,12 @@ async function restRequest<T>(
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      // Every request from here carries `Authorization: Bearer`, and Next disables its fetch
+      // cache for a request with an authorization header when the route's revalidate is 0
+      // (patch-fetch.js: autoNoCache). So a force-dynamic route cannot cache this read even
+      // when the caller asks for `cache: 'force-cache'` with revalidate 900 - the ~700 content
+      // fetches a build still issues are those routes, and that is a constraint of the anon
+      // key, not a defect to chase.
       const res = await fetch(`${url}${path}`, {
         ...fetchInit,
         headers: {

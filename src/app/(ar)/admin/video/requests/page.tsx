@@ -2,6 +2,8 @@ import { Container } from "@/components/ui/container";
 import AdminVideoRequestsClient from "@/features/admin/video-requests/components/admin-video-requests-client";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
+import { videoAreaAccess } from "@/features/admin/video-control/video-area-access";
+import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +20,17 @@ export default async function AdminVideoRequestsPage({
 }: {
   searchParams?: Promise<{ filter?: string | string[] }>;
 }) {
-  const admin = await requireAdminPermission("video.manage");
+  const admin = await requireAdminPermission("video.read");
+  const access = videoAreaAccess(admin.role);
   const canManageKids = hasAdminPermission(admin.role, "kids.manage");
   const params = (await searchParams) ?? {};
   return (
     <Container className="py-8">
+      {!access.canManage ? <ReadOnlyNote /> : null}
       <AdminVideoRequestsClient
         canManageKids={canManageKids}
-        canDelete={hasAdminPermission(admin.role, "video.delete")}
+        canManage={access.canManage}
+        canDelete={access.canDelete}
         initialFilter={parseFilter(params.filter)}
       />
     </Container>

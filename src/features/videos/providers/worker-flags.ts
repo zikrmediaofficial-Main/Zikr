@@ -4,19 +4,16 @@
  * scripts/tests/worker-flags.test.ts fails if the workflow and this file drift apart.
  */
 export const WORKER_VIDEO_FLAGS = {
-  // The two public Hugging Face Spaces are off because they never produced:
-  // 2 requests on 3 December and nothing in the ten days since, across roughly
-  // forty scheduled runs. The free ZeroGPU quota is 5 minutes of GPU a day and
-  // one LTX call reserves 120s of it, so even a working token buys two clips a
-  // day. A provider that reserves quota and returns nothing is the waste the
-  // owner ruled out; the clip library and the FFmpeg renderer carry production.
-  aiEnabled: false,
-  hfLtxFastEnabled: false,
-  hfWanEnabled: false,
+  // The public Space is on as of 2026-12-16, by the owner's decision that every
+  // generator either works or is gone: a provider that is wired and permanently
+  // switched off is neither. The free ZeroGPU quota is 5 minutes of GPU a day and
+  // one Wan call reserves 120s of it, so the budget pre-flight in the adapter is
+  // what keeps a day to two clips rather than the switch staying down. This mirror
+  // is only a fallback now: the panel reads what the worker reported.
+  aiEnabled: true,
+  hfWanEnabled: true,
   clipLibraryEnabled: true,
-  freeVideoProviderEnabled: false,
-  comfyUiEnabled: false,
   dryRun: false,
   dailyLimit: 24,
-  order: ["hf_ltx_fast", "hf_wan", "clip_library", "template"],
+  order: ["hf_wan", "clip_library", "template"],
 } as const;

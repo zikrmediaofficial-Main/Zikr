@@ -10,6 +10,15 @@
  * large text, on a public page. The badge over a video thumbnail was the same defect one
  * release earlier.
  *
+ * `.surface-light` is the other half of the same rule: it declares that an element that paints
+ * something that looks dark (the admin's `bg-black/15` card wash) is a LIGHT surface, because the
+ * paper remap paints it white and the gold under it is the deep paper gold. On 2026-12-17 the
+ * video cards moved from `on-dark` to `surface-light` for exactly that reason, and this census
+ * called the result five new offenders - it knew one declaration and not the other. Both declare
+ * a surface; only one of them was recognised. What it must never do is stop recognising a surface
+ * that declares nothing: gold on a self-painted dark background with neither class is still the
+ * bug it was written for, and scripts/tests/contrast-gold-on-dark-census.test.mjs holds that.
+ *
  * This is a census, not a guard, and the difference matters. It walks the JSX tags in each file
  * and lists every place gold text sits inside an element that paints its own dark background
  * without declaring `.on-dark`. It cannot tell which of those elements are inside the reading
@@ -61,42 +70,52 @@ const classNameOf = (attrs) => {
 const isDark = (className) => DARK_BG.some((pattern) => pattern.test(className));
 
 const offenders = [];
+// Counted so the ratchet can report a denominator: how much of the tree it actually read.
+let files = 0;
+let tags = 0;
+let candidates = 0;
 
 for (const path of walk("src")) {
+  files += 1;
   const source = readFileSync(path, "utf8");
   const stack = [];
   // Tags only: a regex over JSX open/close markers. Text and expressions are ignored.
   for (const match of source.matchAll(/<(\/?)([A-Za-z][\w.$]*)([^>]*?)(\/?)>/g)) {
     const [, closing, tag, attrs, selfClosing] = match;
+    if (!closing) tags += 1;
     if (closing) {
       stack.pop();
       continue;
     }
     const className = classNameOf(attrs);
-    const declaresOnDark = /(^|\s)on-dark(\s|$)/.test(className);
+    // Either declaration answers the question the census asks: this surface is not the paper.
+    const declaresSurface = /(^|\s)(on-dark|surface-light)(\s|$)/.test(className);
     const paintsDark = isDark(className);
     const hasBareGold = /(^|\s)text-brand-gold(\s|$)/.test(className);
 
     if (hasBareGold) {
+      candidates += 1;
       // The nearest element that paints a dark background, itself included, must declare
       // .on-dark. If nothing paints dark, the paper gold is the right ink and there is no
       // finding.
-      const surface = [...stack].reverse().find((entry) => entry.paintsDark) ?? (paintsDark ? { declaresOnDark } : null);
-      if (surface && !surface.declaresOnDark) {
+      const surface = [...stack].reverse().find((entry) => entry.paintsDark) ?? (paintsDark ? { declaresSurface } : null);
+      if (surface && !surface.declaresSurface) {
         offenders.push({ path, tag, className: className.trim().slice(0, 120) });
       }
     }
 
     if (!selfClosing && !/^(input|img|br|hr|meta|link|source|path|circle|rect|line|polyline|polygon|ellipse|use|stop)$/i.test(tag)) {
-      stack.push({ paintsDark, declaresOnDark });
+      stack.push({ paintsDark, declaresSurface });
     }
   }
 }
 
 
 // --check turns the census into a ratchet: every offender not recorded in the baseline fails
-// the run, and the baseline can only shrink. A census that only prints is a report; this makes
-// it a guard without pretending the 241 unmeasured candidates have been judged.
+// the run, and every recorded offender that has stopped offending fails it too, so the baseline
+// can only shrink and cannot rot. A census that only prints is a report; this makes it a guard
+// without pretending the unmeasured candidates have been judged. It prints one line with its
+// denominator every run, and writes that line to the step summary when it runs in CI.
 const CHECK = process.argv.includes("--check");
 const BASELINE_PATH = "scripts/contrast-gold-on-dark-baseline.json";
 const keyOf = (entry) => `${entry.path}|${entry.tag}|${entry.className}`;
@@ -108,9 +127,20 @@ if (CHECK) {
   const current = offenders.map(keyOf);
   const added = current.filter((key) => !known.has(key));
   const fixed = baseline.filter((key) => !current.includes(key));
+  // The ratchet fails closed in both directions. A new offender is red, and a recorded offender
+  // that has stopped offending is red too, because an entry nobody removes becomes a permanent
+  // exemption. The entry leaves in the change that fixed it, alongside that fix - never on its
+  // own, deleted to turn this green.
+  const summary = `gold-on-dark ratchet: ${baseline.length} recorded of ${candidates} gold-on-dark candidate(s) in ${tags} tag(s) across ${files} file(s), ${fixed.length} fixed since the baseline`;
+  console.log(summary);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+  }
   if (fixed.length > 0) {
-    console.log(`  ${fixed.length} recorded offender(s) no longer offend — remove them from ${BASELINE_PATH}:`);
-    for (const key of fixed.slice(0, 10)) console.log(`    ${key}`);
+    console.error(`Gold-on-dark check failed: ${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:`);
+    for (const key of fixed) console.error(`    ${key}`);
+    process.exit(1);
   }
   if (added.length > 0) {
     console.error(`Gold-on-dark check failed: ${added.length} new element(s) put gold text on a dark surface without .on-dark:`);

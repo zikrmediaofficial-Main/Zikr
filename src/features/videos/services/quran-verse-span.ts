@@ -9,6 +9,8 @@
  * ayah would all change the text or the voice.
  */
 
+import { toArabicIndic } from "./arabic-numerals";
+
 export const QURAN_MIN_NARRATION_SECONDS = 30;
 export const QURAN_MAX_NARRATION_SECONDS = 60;
 /** The automatic extension stops at two ayahs. A third is only ever a choice the operator accepts. */
@@ -69,16 +71,18 @@ export function parseQuranVerseSpan(value: unknown, options?: { acceptedLongerSp
 
 /** The label a person reads: "الشرح 5" or "الشرح 5-6". References stay in Latin digits. */
 export function quranSpanLabel(span: QuranVerseSpan, surahName: string): string {
+  // A label a person reads is Arabic prose, so its numbers are Arabic-Indic. A machine reference keeps
+  // Latin digits, and that is the reference field, not this one.
   return isSingleAyahSpan(span)
-    ? `${surahName} ${span.fromAyah}`
-    : `${surahName} ${span.fromAyah}-${span.toAyah}`;
+    ? `${surahName} ${toArabicIndic(span.fromAyah)}`
+    : `${surahName} ${toArabicIndic(span.fromAyah)}-${toArabicIndic(span.toAyah)}`;
 }
 
 /** The description clause: "الآية 5" or "الآية 5 إلى 6". */
 export function quranSpanAyahClause(span: QuranVerseSpan): string {
   return isSingleAyahSpan(span)
-    ? `الآية ${span.fromAyah}`
-    : `الآية ${span.fromAyah} إلى ${span.toAyah}`;
+    ? `الآية ${toArabicIndic(span.fromAyah)}`
+    : `الآية ${toArabicIndic(span.fromAyah)} إلى ${toArabicIndic(span.toAyah)}`;
 }
 
 export type QuranSpanFit =

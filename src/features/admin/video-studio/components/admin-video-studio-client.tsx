@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
+import QuranSituationMatcher from "./quran-situation-matcher";
 import QuranVersePicker, {
   type QuranVerseSelection,
 } from "@/features/admin/video-studio/components/quran-verse-picker";
@@ -29,13 +30,19 @@ import {
   type VideoAudioDefaultCategory,
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
+import { manualQuranFilmNotice, manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
 import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,
+  recommendedPick,
   type QuranCollection,
   type QuranCollectionPick,
 } from "@/features/videos/data/curated-quran-collections";
+import {
+  deriveRequestText,
+  type QuranCollectionMatch,
+} from "@/features/videos/data/quran-collection-match";
 
 type Category = "quran" | "hadith" | "story" | "dua" | "adhkar" | "other";
 type Format = "horizontal" | "vertical";
@@ -88,12 +95,18 @@ const CATEGORIES: Array<{
   title: string;
   description: string;
   badge: string;
+  /** Set when the manual path cannot make this kind of film at all; the card stays and explains. */
+  unavailable?: string;
 }> = [
   {
     id: "quran",
     title: "فيديو قرآن",
     description: "آية بالنص العثماني وتلاوتها من سجل المصحف.",
     badge: "تلاوة موثقة",
+    // Open again, and for a reason rather than by request: fourteen chapters now carry measured ayah
+    // boundaries, so a verse inside one of them is cut out of the recording at the measured edge instead of
+    // being replaced by the whole chapter. A verse we cannot cut is refused beside the picker with the
+    // sentence the API returns.
   },
   {
     id: "hadith",
@@ -276,9 +289,24 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
 
 export default function AdminVideoStudioClient({
   theme = "dark",
+  publishSlots = null,
+  dailyTarget = null,
 }: {
   /** The admin shell is deep green, so the studio opens dark there. */
   theme?: "dark" | "light";
+  /**
+   * The publish times as the schedule actually runs them, or null when the schedule could not be read.
+   * This used to be VIDEO_PUBLISH_SLOTS - the seed constant, whose own doc comment says nothing that
+   * decides a publish time may read it. The summary printed it under «أربعة مواعيد ثابتة يوميًا», so
+   * the studio showed a constant while the control centre showed the table: two numbers, one schedule.
+   */
+  publishSlots?: string[] | null;
+  /**
+   * video_automation_daily_target - the number the factory reads. The constant below is only the
+   * ceiling; this box used to print «50/50», the ceiling twice, as though it were the quota. Two
+   * numbers for one idea on the same screen, and the one a person could change was not shown at all.
+   */
+  dailyTarget?: number | null;
 }) {
   const [step, setStep] = useState<StepId>("type");
   const [category, setCategory] = useState<Category>("quran");
@@ -355,7 +383,10 @@ export default function AdminVideoStudioClient({
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/admin/video-clips", { cache: "no-store" })
+    // Ask for the approved shelf, ordered the way the worker chooses, instead of filtering the
+    // newest hundred rows in the browser: the filter used to run on a window the generated scenes
+    // filled, so approved clips fell out of the answer without anything saying so.
+    fetch("/api/admin/video-clips?status=approved&order=least-used", { cache: "no-store" })
       .then(res => (res.ok ? res.json() : { clips: [] }))
       .then(data => {
         if (alive && Array.isArray(data.clips))
@@ -724,14 +755,39 @@ export default function AdminVideoStudioClient({
             ? `تم تحميل ${quranAyahLabel(pick)} من مجموعة «${collection.title}».`
             : `تم تحميل ${quranAyahLabel({ surahId, ayahNumber })} من المصحف.`
         );
+        return true;
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "تعذر تحميل الآية من المصدر.");
+        return false;
       } finally {
         setQuranLoadingRef(null);
         setSourceLoading(false);
       }
     },
     [selectSource]
+  );
+
+  /**
+   * One action: a situation goes in, and what comes out is the verse loaded from the mushaf,
+   * a title and description derived from the pick's curated reason, and the review step - where
+   * the operator still presses send. Nothing is created here, and nothing about the verse is
+   * written: the reference is the collection's own curated pick.
+   */
+  const applySituationMatch = useCallback(
+    async (match: QuranCollectionMatch) => {
+      const pick = match.pick ?? recommendedPick(match.collection);
+      if (!pick) {
+        setError("هذه المجموعة ليس فيها آية جاهزة للتصوير بعد. اختر آية من مجموعة أخرى.");
+        return;
+      }
+      const loaded = await loadQuranAyah(pick.surahId, pick.ayahNumber, match.collection, pick);
+      if (!loaded) return;
+      const text = deriveRequestText(match);
+      setTitle(text.title);
+      setDescription(text.description);
+      setStep("send");
+    },
+    [loadQuranAyah]
   );
 
   function chooseAudio(file: File | null) {
@@ -896,17 +952,18 @@ export default function AdminVideoStudioClient({
     setError(null);
     setMessage(null);
     setWarning(null);
+    // A quran pick that cannot be cut is refused here, before the request is sent, with the same sentence the
+    // API returns. A pick that can be cut is not stopped: the source carries its measured window and the
+    // render cuts the verse out of the recording.
+    if (category === "quran" && quranSelection) {
+      const refusal = manualQuranFilmRefusal(quranSelection);
+      if (refusal) return setError(refusal);
+    }
     if (title.trim().length < 3) return setError("اكتب عنوانًا واضحًا للفيديو.");
     if (description.trim().length < 5) return setError("أضف وصفًا موجزًا للفيديو.");
     if (isLocked && !sourceId)
-      return setError(
-        category === "quran"
-          ? "اختر آية من المجموعات الجاهزة أو من الاختيار اليدوي أولًا."
-          : "اختر نصًا منشورًا من قائمة المصادر أولًا."
-      );
+      return setError("اختر نصًا منشورًا من قائمة المصادر أولًا.");
     if (!isLocked && narrationLength < 30) return setError("اكتب رسالة عامة لا تقل عن 30 حرفًا.");
-    if (category === "quran" && audioFile)
-      return setError("لا يمكن استبدال تلاوة الآية بتسجيل صوتي غير مرتبط بها.");
 
     setLoading(true);
     try {
@@ -933,7 +990,7 @@ export default function AdminVideoStudioClient({
               (hookChoices.includes(hookLine) || category === "other" ? hookLine.trim() : "") || undefined,
             templateVersionId: templateVersionId || undefined,
             preferredClipId: preferredClipId || undefined,
-            voiceProfile: category === "quran" ? "quran_reciter" : voiceProfile,
+            voiceProfile,
             language: "ar",
             resolution: format === "vertical" ? "1080x1920" : "1920x1080",
             ...(lookEnabled && Object.keys(lookTuning).length
@@ -955,9 +1012,7 @@ export default function AdminVideoStudioClient({
         setMessage(
           humanAudioUrl
             ? "تم حفظ الطلب بالتسجيل البشري الذي رفعته. سيفحص العامل صلاحية الصوت والفيديو قبل اعتماد الناتج."
-            : category === "quran"
-              ? "تم حفظ الطلب بنص الآية وتلاوتها من المصدر."
-              : "تم حفظ الطلب. سيُستخدم صوت عربي إلكتروني طبيعي ما لم ترفع تسجيلًا بشريًا."
+            : "تم حفظ الطلب. سيُستخدم صوت عربي إلكتروني طبيعي ما لم ترفع تسجيلًا بشريًا."
         );
       } else {
         setWarning(
@@ -996,9 +1051,12 @@ export default function AdminVideoStudioClient({
     }> = [
       {
         category: "quran",
-        title: "تدبر سورة الفاتحة: خريطة العبودية والهداية",
-        description: "إنتاج تعليمي من نص المصحف ومصدر التفسير المرفق.",
-        sourceId: "quran:1:1",
+        // A verse whose chapter has measured boundaries, so the film is that verse cut out of the recording
+        // rather than the whole chapter under a verse's title. Al-Fatiha 1:1 was here and cannot be cut: the
+        // chapter has a recording but no measurements, so the API refuses it with the timing sentence.
+        title: "سورة الإخلاص، الآية ١",
+        description: "فيلم آية من مصحف ذِكر بتلاوة موثقة، مقطوعة عند حدّي الآية المقيسين.",
+        sourceId: "quran:112:1",
       },
     ];
     try {
@@ -1129,13 +1187,16 @@ export default function AdminVideoStudioClient({
         <section aria-label="ملخص التشغيل" className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              الحصة اليومية
+              الهدف اليومي
             </p>
             <p className="mt-1 text-lg font-bold" style={{ color: "var(--s-ink)" }}>
-              {DAILY_SHORT_VIDEO_CAP}/{DAILY_SHORT_VIDEO_CAP}
+              {dailyTarget === null ? "غير مضبوط" : dailyTarget}
+              <span className="ms-1 text-[11px] font-normal" style={{ color: "var(--s-ink-faint)" }}>
+                الحد الأقصى {DAILY_SHORT_VIDEO_CAP}
+              </span>
             </p>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              دفعة الاستوديو لا تتجاوزها
+              القيمة التي يقرأها المصنع، وتُضبط في «المصنع»
             </p>
           </div>
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
@@ -1143,12 +1204,18 @@ export default function AdminVideoStudioClient({
               مواعيد النشر — القاهرة
             </p>
             <p className="mt-1 flex flex-wrap gap-x-2 text-sm font-bold" style={{ color: "var(--s-ink)" }}>
-              {PUBLISH_SLOTS.map(slot => (
-                <span key={slot}>{slot}</span>
-              ))}
+              {publishSlots === null ? (
+                <span style={{ color: "var(--s-warn)" }}>تعذر قراءة المواعيد</span>
+              ) : publishSlots.length === 0 ? (
+                <span style={{ color: "var(--s-warn)" }}>لا موعد مضبوط بعد</span>
+              ) : (
+                publishSlots.map(slot => <span key={slot}>{slot}</span>)
+              )}
             </p>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              أربعة مواعيد ثابتة يوميًا
+              {publishSlots === null
+                ? "من جدول المواعيد، ولم يُقرأ الآن"
+                : `${publishSlots.length} مواعيد من جدول المواعيد نفسه الذي يقرأه المُجدوِل`}
             </p>
           </div>
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
@@ -1208,6 +1275,27 @@ export default function AdminVideoStudioClient({
           className="scroll-mt-24 rounded-2xl border p-4 sm:p-6"
           style={{ ...panelStyle, background: "var(--s-panel)" }}
         >
+          {/* The refusal a source answers with belongs on the step where the pick is made. These sat inside
+              the review step, so a verse that cannot be cut was refused by the route and the screen the
+              operator was looking at said nothing at all. */}
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border px-3 py-2.5 text-sm"
+              style={{ borderColor: "var(--s-bad)", background: "var(--s-bad-bg)", color: "var(--s-bad)" }}
+            >
+              {error}
+            </div>
+          )}
+          {message && (
+            <div
+              role="status"
+              className="mb-4 rounded-lg border px-3 py-2.5 text-sm"
+              style={{ borderColor: "var(--s-good)", background: "var(--s-good-bg)", color: "var(--s-good)" }}
+            >
+              {message}
+            </div>
+          )}
           {step === "type" && (
             <section aria-label="نوع الفيديو" className="space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1221,16 +1309,29 @@ export default function AdminVideoStudioClient({
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {CATEGORIES.map(item => {
                   const active = category === item.id;
+                  const blocked = Boolean(item.unavailable);
                   return (
                     <button
                       key={item.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setCategory(item.id)}
-                      className="flex flex-col rounded-xl border p-3 text-right transition"
+                      aria-disabled={blocked}
+                      disabled={blocked}
+                      onClick={() => {
+                        if (!blocked) setCategory(item.id);
+                      }}
+                      className="flex flex-col rounded-xl border p-3 text-right transition disabled:cursor-not-allowed"
                       style={{
                         borderColor: active ? "var(--s-accent)" : "var(--s-line)",
-                        background: active ? "var(--s-accent-soft)" : "transparent",
+                        // A disabled card reads as disabled by receding, not by fading its text. The
+                        // two candidates were rendered side by side on the live card on 2026-12-17: a
+                        // dashed border read as an empty slot ("nothing here yet"), and a solid border
+                        // in a stronger weight read as emphasis on the option that cannot be used -
+                        // worse than either. A sunk body recedes in the language the rest of the
+                        // studio already uses, and it leaves the ink at full strength, which is what
+                        // the badge and the note need: they measured 3.14:1 and 4.34:1 under the old
+                        // subtree fade, at exactly the moment a person needs to read why.
+                        background: blocked ? "var(--s-panel-sunk)" : active ? "var(--s-accent-soft)" : "transparent",
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -1246,16 +1347,24 @@ export default function AdminVideoStudioClient({
                         </span>
                         <span
                           className="rounded-full border px-2 py-0.5 text-[10px]"
-                          style={{ borderColor: "var(--s-line)", color: "var(--s-ink-faint)" }}
+                          style={{
+                            borderColor: blocked ? "var(--s-line-strong)" : "var(--s-line)",
+                            // The badge is the one line that says why the card cannot be used, and at
+                            // 10px it is the smallest text on the card. It gets the solid ink and a
+                            // sunk chip rather than the faint ink: 58% cream at 10px measured 4.56:1
+                            // before the card's opacity was even counted.
+                            background: blocked ? "var(--s-panel-sunk)" : "transparent",
+                            color: blocked ? "var(--s-ink)" : "var(--s-ink-faint)",
+                          }}
                         >
-                          {item.badge}
+                          {blocked ? "غير متاح الآن" : item.badge}
                         </span>
                       </span>
                       <span className="mt-2 text-sm font-bold" style={{ color: "var(--s-ink)" }}>
                         {item.title}
                       </span>
                       <span className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
-                        {item.description}
+                        {blocked ? item.unavailable : item.description}
                       </span>
                     </button>
                   );
@@ -1285,6 +1394,17 @@ export default function AdminVideoStudioClient({
 
               {category === "quran" && (
                 <div className="space-y-3">
+                  {/* The path films a verse, not a chapter: the pick is cut out of the recording at the
+                      measured boundary. The line says which verses that covers, so a pick that cannot be cut
+                      is understood before it is made. */}
+                  <p
+                    role="status"
+                    className="rounded-xl border px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                    style={{ borderColor: "var(--s-line)" }}
+                  >
+                    فيلم الآية يُقطع من التلاوة عند الحدّ المقيس لبدايتها ونهايتها. السور التي قِيست حدود
+                    آياتها تُصوَّر آيةً آية، وغيرها يُرفض بسبب مكتوب بدل أن يُقدَّر الحدّ.
+                  </p>
                   <div>
                     <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
                       اختر الآية من مجموعة جاهزة
@@ -1294,6 +1414,11 @@ export default function AdminVideoStudioClient({
                       واحدة وتبيّن لماذا تناسب المقام، وتختار غيرها إن أردت.
                     </p>
                   </div>
+                  <QuranSituationMatcher
+                    disabled={sourceLoading || loading}
+                    onApply={applySituationMatch}
+                  />
+
                   <QuranVersePicker
                     selected={quranSelection}
                     loadingRef={quranLoadingRef}
@@ -1317,6 +1442,18 @@ export default function AdminVideoStudioClient({
                       </p>
                     </div>
                   )}
+
+                  {quranSelection && manualQuranFilmNotice(quranSelection) ? (
+                    // Said before the form is filled, not after it is submitted: an ayah the worker already
+                    // films will be refused, and an operator should know that while choosing rather than
+                    // after writing a title. The rule and its reasoning are in quran-manual-film-policy.ts.
+                    <p
+                      role="status"
+                      className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                    >
+                      {manualQuranFilmNotice(quranSelection)}
+                    </p>
+                  ) : null}
 
                   <div className="rounded-xl border" style={{ borderColor: "var(--s-line)" }}>
                     <button
@@ -1375,6 +1512,17 @@ export default function AdminVideoStudioClient({
                       </div>
                     )}
                   </div>
+                </div>
+              )}
+
+              {(category === "hadith" || category === "dua") && (
+                <div
+                  className="rounded-xl border px-3 py-2 text-[11px] leading-6"
+                  style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)", color: "var(--s-ink-soft)" }}
+                >
+                  الاختيار بالموقف غير متاح للحديث والدعاء بعد. المحتوى الموثق منهما قليل جدًا — حديثان
+                  ودعاءان — وأي مطابق على هذا العدد سيجيب دائمًا ويكون مخطئًا في الغالب. اختر الآن من
+                  المحتوى المنشور، والمطابقة بالموقف تأتي بعد أن يكبر المحتوى.
                 </div>
               )}
 
@@ -2277,24 +2425,6 @@ export default function AdminVideoStudioClient({
                   {warning}
                 </div>
               )}
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-lg border px-3 py-2.5 text-sm"
-                  style={{ borderColor: "var(--s-bad)", background: "var(--s-bad-bg)", color: "var(--s-bad)" }}
-                >
-                  {error}
-                </div>
-              )}
-              {message && (
-                <div
-                  role="status"
-                  className="rounded-lg border px-3 py-2.5 text-sm"
-                  style={{ borderColor: "var(--s-good)", background: "var(--s-good-bg)", color: "var(--s-good)" }}
-                >
-                  {message}
-                </div>
-              )}
 
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button
@@ -2362,7 +2492,7 @@ export default function AdminVideoStudioClient({
               خطة الإنتاج والنشر — 14 يومًا
             </span>
             <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              {PUBLISH_SLOTS.length} مواعيد يومية · {MIX_LABELS.length} أنواع في الدورة
+              {publishSlots === null ? "—" : publishSlots.length} مواعيد يومية · {MIX_LABELS.length} أنواع في الدورة
             </span>
           </summary>
           <div className="mt-3 space-y-3">
@@ -2372,7 +2502,7 @@ export default function AdminVideoStudioClient({
               فور اكتمال الرندر، بل ينتظر أقرب موعد شاغر بتوقيت القاهرة.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {PUBLISH_SLOTS.map((slot, index) => (
+              {(publishSlots ?? PUBLISH_SLOTS).map((slot, index) => (
                 <div
                   key={slot}
                   className="rounded-xl border px-3 py-2"

@@ -1,7 +1,12 @@
+import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
+import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
+import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
+import type { VideoPublishSlot } from "@/features/social/services/video-publishing-schedule";
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import {
   fetchPostStatus,
@@ -22,12 +27,15 @@ import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
+import { guardPublishedVideoGlyphs } from "@/features/social/services/published-glyph-gate";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
-import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
+import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
+import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
+import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -61,7 +69,7 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
-  "queued" | "processing" | "published" | "partial" | "failed";
+  "queued" | "processing" | "published" | "partial" | "failed" | "retired";
 
 export interface SocialPublishQueueItem {
   id: string;
@@ -156,7 +164,9 @@ async function markQueueItem(
 }
 
 async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): Promise<boolean> {
-  if (item.content_type !== "clay_video") return true;
+  // isFilmContentType, not a literal: the quran films are ours to assemble too, and the literal made
+  // every one of them skip this gate by construction.
+  if (!isFilmContentType(item.content_type)) return true;
   const content = request?.content;
   const verdict = await checkFilmRecitation({
     contentType: item.content_type,
@@ -166,6 +176,27 @@ async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: 
     storageUrl: getServerEnv().SUPABASE_URL,
     videoUrl: item.video_url,
   });
+  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
+  return verdict.ok;
+}
+
+/**
+ * The rights check at dispatch, which is the call site that matters most.
+ *
+ * The render refuses an unregistered recitation before a film is made, but a row that already exists and is
+ * queued reaches the channel without anyone looking at it again - and that is the case tonight proved we get
+ * wrong. So the same register is read here, on the way out, and a film whose source is not in it is held
+ * with the reason named rather than published and taken down.
+ */
+export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">, request: Pick<VideoPublishRequestSnapshot, "content"> | null): boolean {
+  const content = request?.content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return true;
+  const row = content as Record<string, unknown>;
+  const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
+  const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
+  // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
+  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://"))) return true;
+  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl] });
   if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
   return verdict.ok;
 }
@@ -191,7 +222,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       request: rows?.[0] ?? null,
-    }) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
+    }) && hasApprovedAudioSource(item, rows?.[0] ?? null) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
   } catch (error) {
     console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
     return false;
@@ -564,6 +595,110 @@ export async function getPendingSocialPublishItems(
   }
 }
 
+/**
+ * Close the rows that have already published on every target but are still queued.
+ *
+ * The candidate filter drops a row whose platforms have all succeeded, because there is nothing left to
+ * attempt; that also made the recovery branch that marks such a row published unreachable. Row 76fb0d14 sat
+ * queued for weeks after it uploaded, holding quota for work already done, and the link repair paid for it.
+ *
+ * The sweep runs in the same claim as the retirement sweep and before the candidate query. It reads only
+ * queued rows and writes with a compare-and-set on updated_at, so a row another run is holding is left alone.
+ */
+async function finalizeDeliveredQueueRows(): Promise<number> {
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  let finalized = 0;
+  try {
+    const rows = await supabaseServerAdminRequest<
+      Array<{ id: string; status: string; published_at: string | null; target_platforms: string[] | null; metadata: Record<string, unknown> | null; updated_at: string }>
+    >(
+      `/rest/v1/social_publish_queue?status=eq.queued&created_at=gte.${createdSince}&select=id,status,published_at,target_platforms,metadata,updated_at&order=scheduled_at.asc&limit=${RETIREMENT_SWEEP_LIMIT}`,
+    );
+    for (const row of rows ?? []) {
+      const finalization = deliveredQueueFinalization(row);
+      if (!finalization) continue;
+      await supabaseServerAdminRequest(
+        `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(row.id)}&status=eq.queued&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({
+            status: "published",
+            published_at: finalization.publishedAt,
+            scheduled_at: null,
+            error_message: null,
+            metadata: {
+              ...(row.metadata ?? {}),
+              finalizedAfterDelivery: { at: new Date().toISOString(), platforms: finalization.platforms },
+            },
+          }),
+        },
+      );
+      finalized += 1;
+      console.info(
+        `[social-publishing] ${row.id} was delivered on ${finalization.platforms.join(", ")} but still queued; recorded as published.`,
+      );
+    }
+  } catch (error) {
+    console.error("[social-publishing] Finalization sweep failed; delivered rows stay queued:", error);
+  }
+  return finalized;
+}
+
+/**
+ * Retire the due rows that can never publish, so they stop being counted as work.
+ *
+ * On 2026-12-17 three rows whose media was gone sat at `status: queued` with a null video_url for nine hours.
+ * The publisher skipped them at the platform gate and the stall guard counted them as due work, so the guard,
+ * the channel watch and the owner all read three dead rows as a stopped pipeline. A row that cannot publish is
+ * not waiting; it is retired, with its record kept and the reason on it.
+ *
+ * The sweep runs before the candidate query in the same run that would otherwise skip these rows, and it only
+ * touches rows that are already due. It compares updated_at on the write so a row claimed by another worker
+ * in the same second is left alone, and a failure here never stops publishing: a row that stays queued is the
+ * behaviour we had before this existed.
+ */
+const RETIREMENT_SWEEP_LIMIT = 200;
+
+async function retireUndeliverableQueueRows(): Promise<number> {
+  const now = encodeURIComponent(new Date().toISOString());
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  let retired = 0;
+  try {
+    const rows = await supabaseServerAdminRequest<
+      Array<{ id: string; content_type: string; video_url: string | null; metadata: Record<string, unknown> | null; updated_at: string }>
+    >(
+      `/rest/v1/social_publish_queue?status=eq.queued&or=(scheduled_at.is.null,scheduled_at.lte.${now})&created_at=gte.${createdSince}&select=id,content_type,video_url,metadata,updated_at&order=scheduled_at.asc&limit=${RETIREMENT_SWEEP_LIMIT}`,
+    );
+    for (const row of rows ?? []) {
+      const reason = queueRetirementReason(row);
+      if (!reason) continue;
+      const retiredAt = new Date().toISOString();
+      await supabaseServerAdminRequest(
+        `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(row.id)}&status=eq.queued&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({
+            status: "retired",
+            // The owner reads this column in the panel, so it says what happened and that nothing is pending.
+            error_message:
+              reason === "missing_video_url"
+                ? "الصف لا يحمل ملف فيديو، فلا يمكن نشره. محفوظ للسجل وليس في قائمة الانتظار."
+                : "وسائط المصدر مفقودة، فلا يمكن نشر الصف. محفوظ للسجل وليس في قائمة الانتظار.",
+            metadata: retiredRowMetadata(row.metadata, reason, retiredAt),
+          }),
+        },
+      );
+      retired += 1;
+    }
+  } catch (error) {
+    console.error("[social-publishing] Retirement sweep failed; those rows stay queued:", error);
+  }
+  if (retired > 0) console.info(`[social-publishing] retired ${retired} undeliverable queued row(s)`);
+  return retired;
+}
+
 async function recoverStaleSocialPublishItems() {
   const staleBefore = new Date(Date.now() - 20 * 60_000).toISOString();
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
@@ -677,6 +812,8 @@ export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
 ): Promise<SocialPublishQueueItem[]> {
+  await finalizeDeliveredQueueRows();
+  await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
   const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
@@ -749,6 +886,13 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
 /**
  * Record that a slot declined to publish, without failing it and without spinning: the row keeps
  * its place with a later schedule and the reason on it, so the next slot takes the next candidate.
+ *
+ * The later schedule is the next slot the table holds, not six hours from now. Six hours from now
+ * produced 09:01, 09:16, 09:31 and 22:47 Cairo on 2026-12-17, four publishes on no slot at all,
+ * while the slots they had been reserved for went by green. A row the same reason has declined
+ * MAX_SAME_REASON_DEFERRALS times stops sliding and becomes a failed row, because it is waiting
+ * for a person rather than for a better moment. Every path writes deferralCount and lastDeferral
+ * onto the row, so a decline is countable from the database and not only from log retention.
  */
 async function markSlotDeferred(
   item: SocialPublishQueueItem,
@@ -756,21 +900,59 @@ async function markSlotDeferred(
   reason: string,
 ): Promise<void> {
   const existing = (item.metadata ?? {}) as Record<string, unknown>;
-  const deferrals = Array.isArray(existing.deferredSlots) ? existing.deferredSlots : [];
+  const history = Array.isArray(existing.deferredSlots)
+    ? (existing.deferredSlots as DeferralRecord[])
+    : [];
+  // The schedule is the table the control centre edits, read here for the same reason the
+  // reservation path reads it: a deferral that invents a time invents a publish nobody scheduled.
+  let slots: VideoPublishSlot[] = [];
+  try {
+    slots = await loadVideoPublishSlots();
+  } catch (error) {
+    console.error(
+      "[social-publishing] A deferral could not read the publish schedule, so the row keeps the time it already has:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  const plan = planSlotDeferral({ now: new Date(), slots, kind, deferrals: history });
+  const record: DeferralRecord & { nextSlot?: string; held?: string; escalated?: boolean } = {
+    at: new Date().toISOString(),
+    kind,
+    reason,
+    ...(plan.action === "reschedule" ? { nextSlot: plan.scheduledAt } : {}),
+    ...(plan.action === "hold" ? { held: plan.reason } : {}),
+    ...(plan.action === "escalate" ? { escalated: true } : {}),
+  };
+  const metadata = {
+    ...existing,
+    deferredSlots: [...history, record].slice(-MAX_DEFERRAL_HISTORY),
+    deferralCount: plan.count,
+    lastDeferral: record,
+  };
+  const patch: Record<string, unknown> = { metadata };
+  if (plan.action === "reschedule") {
+    patch.status = "queued";
+    patch.scheduled_at = plan.scheduledAt;
+  } else if (plan.action === "escalate") {
+    patch.status = "failed";
+    patch.error_message = "deferred " + plan.count + " times (" + kind + "): " + reason;
+  }
   await supabaseServerAdminRequest(
     `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(item.id)}`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: "queued",
-        scheduled_at: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
-        metadata: {
-          ...existing,
-          deferredSlots: [...deferrals, { at: new Date().toISOString(), kind, reason }],
-        },
-      }),
+      body: JSON.stringify(patch),
     },
+  );
+  console.info(
+    `[social-publishing] deferral row=${item.id} kind=${kind} count=${plan.count} ` +
+      (plan.action === "reschedule"
+        ? `next=${plan.scheduledAt}`
+        : plan.action === "escalate"
+          ? "escalated=failed"
+          : "held=scheduled_at unchanged") +
+      ` reason=${reason}`,
   );
 }
 
@@ -830,6 +1012,8 @@ async function publishFacebookVideoItem(
     throw new Error(asReel ? "Facebook Reels publishing requires video_url" : "Facebook video publishing requires video_url");
   }
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "facebook");
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const preflight = preflightSlot({
     contentType: item.content_type,
     audioUrls: [quranAudioUrlOf(item)],
@@ -966,6 +1150,10 @@ async function publishYoutubeItem(
 ): Promise<string | { remoteId: string; thumbnail: { set: boolean; error?: string } | null } | null> {
   if (!item.video_url) throw new Error("YouTube publishing requires video_url");
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "youtube");
+  // The render-time gates only cover rows queued after they landed, and they score one
+  // frame. This reads the video that is about to go public, at start, middle and end.
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const env = getServerEnv();
   const refreshToken = await getYouTubeUploadRefreshToken();
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !refreshToken) {
@@ -1090,6 +1278,10 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
   }
 
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
+  // The same gate Facebook and YouTube go through. A master that draws boxes must not
+  // reach a third channel through the door nobody was watching.
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const media = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) });
   if (!media.ok) throw new Error(`TikTok could not read the video file (HTTP ${media.status}).`);
   const bytes = new Uint8Array(await media.arrayBuffer());
@@ -1097,9 +1289,27 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
 
   const creator = await queryCreatorInfo(refreshed.accessToken);
   const privacy = pickPrivacy(creator.privacy_level_options ?? []);
+  // The credit guard runs on every channel, not only the two it was wired into first. A quran film that
+  // reaches TikTok with the text credit missing breaches the same licence the caption is meant to satisfy, and
+  // TikTok is where these films are aimed.
+  let tiktokBody = item.body ?? "";
+  if (isQuranContentType(item.content_type)) {
+    const outcome = repairQuranCredit({
+      caption: tiktokBody,
+      audioUrls: [quranAudioUrlOf(item)],
+      metadataReciter: typeof item.metadata?.reciter === "string" ? item.metadata.reciter : null,
+    });
+    if (outcome.status === "escalate") {
+      throw new Error(`Quran credit escalated (${outcome.kind}): ${outcome.reason}`);
+    }
+    if (outcome.status === "repaired") {
+      tiktokBody = outcome.caption;
+      await recordQuranCreditRepair(item, outcome);
+    }
+  }
   const init = await initVideoPost({
     accessToken: refreshed.accessToken,
-    caption: [item.title, item.body].filter(Boolean).join("\n\n"),
+    caption: [item.title, tiktokBody].filter(Boolean).join("\n\n"),
     totalBytes: bytes.byteLength,
     privacy,
   });
@@ -2099,4 +2309,25 @@ export async function processSocialPublishItem(
   }
   if (hasAuthFailure && !hasNonAuthFailure) return "auth_blocked";
   return "failed";
+}
+
+/**
+ * Every queue item is processed through here, so a published video retires the public cache
+ * exactly once and nothing else does.
+ *
+ * The wrapper exists rather than a call inside the publish branch because a publish has several
+ * ways to succeed - the normal provider path and the recovery path that reuses confirmed provider
+ * results - and the cache is only correct if all of them retire it. It is a wrapper rather than a
+ * call inside each of them so that a failure, a deferral or an approval hold cannot reach it.
+ */
+export async function processSocialPublishItemAndRetireCache(
+  item: SocialPublishQueueItem,
+  options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
+): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+  const outcome = await processSocialPublishItem(item, options);
+  await retireCacheForPublishOutcome(outcome, {
+    contentType: item.content_type,
+    contentId: item.content_id,
+  });
+  return outcome;
 }

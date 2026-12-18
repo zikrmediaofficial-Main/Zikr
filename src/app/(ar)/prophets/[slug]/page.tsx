@@ -155,36 +155,12 @@ export default async function ProphetDetailPage({
             </section>
           )}
 
-          <section
-            aria-labelledby="content-status"
-            className="rounded-2xl border border-brand-gold/15 bg-white/70 p-5"
-          >
-            <h2 id="content-status" className="text-base font-bold text-brand-gold">
-              {t(isEnglish ? "en" : "ar", "prophets.page.content-status")}
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-emeraldDeep/70">
-              <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {storyStatus === "published"
-                  ? (t(isEnglish ? "en" : "ar", "prophets.page.story-content-available"))
-                  : storyStatus === "summary_only"
-                    ? (t(isEnglish ? "en" : "ar", "prophets.page.only-the-profile-is-currently-available"))
-                    : (t(isEnglish ? "en" : "ar", "prophets.page.content-follows-the-publishing-and-review"))
-                }
-              </span>
-              <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {t(isEnglish ? "en" : "ar", "prophets.page.sources-and-references-are-shown-below-whe")}
-              </span>
-            </div>
-          </section>
         {prophet.sections.length > 0 ? (
           <section className="space-y-6" aria-labelledby="prophet-story">
             <div>
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
                 {t(isEnglish ? "en" : "ar", "prophets.page.story-and-content")}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-                {t(isEnglish ? "en" : "ar", "prophets.page.content-is-shown-as-stored-in-the-publishe")}
-              </p>
               {isEnglish && (
                 <p className="mt-1 text-sm leading-7 text-brand-emeraldDeep/60">
                   The source texts below are quoted in their original Arabic; the section

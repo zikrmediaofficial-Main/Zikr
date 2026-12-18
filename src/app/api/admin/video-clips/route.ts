@@ -20,6 +20,7 @@ const SELECT_FIELDS = [
   'width', 'height', 'duration_seconds', 'audio_muted', 'source_kind',
   'rights_license', 'rights_evidence', 'rights_reviewer', 'rights_reviewed_at',
   'status', 'times_used', 'created_at',
+  'text_screen_verdict', 'text_screen_screened_at',
 ].join(',');
 
 type JsonRecord = Record<string, unknown>;
@@ -52,14 +53,38 @@ async function recordClipAudit(action: string, id: string, metadata?: JsonRecord
   );
 }
 
-export async function GET() {
+/**
+ * The shelf, read either as a registry or as a picker.
+ *
+ * The registry (no query) shows what exists, newest first, including the rows waiting for review -
+ * that is the page where a pending clip is approved, so it must see them. The picker asks for
+ * `status=approved` and gets only what the worker would accept, ordered the way the worker chooses
+ * (least used first). Without that filter the endpoint cut its hundred-row window from the whole
+ * table, so scenes written on every render pushed the approved manual clips out of the answer and
+ * the studio silently showed fewer choices than the library held.
+ */
+const PICKER_STATUSES = new Set(['approved', 'pending', 'retired']);
+const PICKER_ORDERS = {
+  newest: 'created_at.desc,id.asc',
+  'least-used': 'times_used.asc,created_at.asc,id.asc',
+} as const;
+
+export async function GET(request: NextRequest) {
   const auth = await requireAdminApi('video.manage');
   if (!auth.ok) return responseError(auth.error, auth.status);
+
+  const params = request.nextUrl.searchParams;
+  const status = (params.get('status') ?? '').trim();
+  const orderKey = (params.get('order') ?? 'newest').trim();
+  if (status && !PICKER_STATUSES.has(status)) return responseError('حالة غير معروفة في طلب مكتبة المقاطع.');
+  if (!(orderKey in PICKER_ORDERS)) return responseError('ترتيب غير معروف في طلب مكتبة المقاطع.');
+  const order = PICKER_ORDERS[orderKey as keyof typeof PICKER_ORDERS];
 
   try {
     const rows = await supabaseServerAdminRequest<ClipLibraryRow[]>(
       '/rest/v1/video_clip_library?select=' + encodeURIComponent(SELECT_FIELDS) +
-        '&order=created_at.desc,id.asc&limit=100',
+        (status ? '&status=eq.' + encodeURIComponent(status) : '') +
+        '&order=' + encodeURIComponent(order) + '&limit=100',
       { method: 'GET', timeoutMs: 12000, retries: 1 },
     );
     return NextResponse.json({ clips: Array.isArray(rows) ? rows : [] }, {

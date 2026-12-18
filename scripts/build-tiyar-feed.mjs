@@ -358,7 +358,9 @@ for (const family of Object.keys(queues)) {
   while (cursor[family] < queues[family].length) feed.push(queues[family][cursor[family]++]);
 }
 
-const TARGET = join(ROOT, "src/features/tiyar/feed.generated.json");
+// TIYAR_FEED_PATH lets a test point the same check at a copy, so the negative case is
+// executed rather than described. Unset, it is the committed feed and nothing changes.
+const TARGET = process.env.TIYAR_FEED_PATH || join(ROOT, "src/features/tiyar/feed.generated.json");
 const generatedFrom = "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)";
 
 /**

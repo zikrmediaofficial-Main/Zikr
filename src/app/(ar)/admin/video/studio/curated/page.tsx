@@ -49,7 +49,7 @@ function Section({ title, description, items }: { title: string; description: st
 }
 
 export default async function CuratedVideoLibraryPage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
 
   return (
     <Container className="space-y-12 py-10 text-right" dir="rtl">

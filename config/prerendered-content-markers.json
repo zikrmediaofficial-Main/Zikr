@@ -1,0 +1,21 @@
+{
+  "$comment": "Empty states that must never be published to the asset layer. A page listed here is served as a file, so a page that rendered one of these would stay wrong until the next deploy. Add an entry before dropping a page's timer; the source field is the component that renders the marker, and scripts/verify-prerendered-content.mjs fails the deploy if the marker stops appearing there (a guard checking for text that can no longer appear is not a guard).",
+  "pages": [
+    {
+      "route": "/quran",
+      "source": "src/features/quran/components/quran-catalog-page.tsx",
+      "markers": [
+        { "label": "empty catalog", "marker": "لا توجد سور متاحة الآن" },
+        { "label": "catalog error", "marker": "حدث خطأ في تحميل السور" }
+      ]
+    },
+    {
+      "route": "/en/quran",
+      "source": "src/features/quran/components/quran-catalog-page.tsx",
+      "markers": [
+        { "label": "empty catalog", "marker": "لا توجد سور متاحة الآن" },
+        { "label": "catalog error", "marker": "حدث خطأ في تحميل السور" }
+      ]
+    }
+  ]
+}

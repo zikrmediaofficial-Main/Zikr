@@ -590,6 +590,9 @@ jobs:
             pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
           no_output_timeout: 20m
       - run:
+          name: Verify the tiyar feed matches the corpus in this checkout
+          command: node scripts/build-tiyar-feed.mjs --check
+      - run:
           name: Verify and build the Android data pack
           command: node scripts/build-app-pack.mjs --require-fresh
       - run:

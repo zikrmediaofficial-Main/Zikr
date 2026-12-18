@@ -428,6 +428,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
               paused={paused}
               restartToken={restartToken}
               onPausedChange={setPaused}
+              onResume={() => setPaused(false)}
+              onRestart={restart}
               onReady={handleStageReady}
               onHud={handleHud}
               onResult={handleResult}

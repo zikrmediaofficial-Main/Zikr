@@ -78,6 +78,16 @@ jobs:
       # The app carries its own library: the pack is generated from the public
       # offline snapshot and copied into the bundle by the Capacitor sync below.
       # Without this step the app would ship without the Quran and hadith data.
+      # The pack watermark answers one question: is the feed older than the snapshot it is
+      # packed with. It cannot answer the other one, and that one is the dangerous case - a
+      # feed regenerated after a card correction, packed with an older snapshot, satisfies the
+      # watermark while carrying cards the website no longer shows. So the corpus is asked
+      # directly, of the exact checkout being released: this rebuilds the feed from the
+      # committed snapshot and compares it to the committed file. No network, no database, so
+      # a release still cannot fail for a reason that has nothing to do with the app.
+      - name: The tiyar feed matches the corpus in this checkout
+        run: node scripts/build-tiyar-feed.mjs --check
+
       - name: Build the in-app data pack
         run: node scripts/build-app-pack.mjs --require-fresh
 

@@ -46,6 +46,10 @@ type WorldGameStageProps = {
   paused: boolean;
   restartToken: number;
   onPausedChange: (paused: boolean) => void;
+  /** Back into a paused game, from the game's own pause menu. */
+  onResume: () => void;
+  /** A fresh round from a game's own pause menu; the shell owns the reset. */
+  onRestart: () => void;
   onReady: (ready: boolean) => void;
   onHud: (hud: WorldHud) => void;
   onResult: (result: WorldHud) => void;
@@ -107,6 +111,8 @@ export function WorldGameStage(props: WorldGameStageProps) {
     paused,
     restartToken,
     onPausedChange,
+    onResume,
+    onRestart,
     onReady,
     onHud,
     onResult,
@@ -196,7 +202,9 @@ export function WorldGameStage(props: WorldGameStageProps) {
     case "letter-lab":
       return <KidsLetterLabGame {...common} />;
     case "alexandria-taxi":
-      return <AlexandriaTaxiGame {...common} />;
+      // The taxi draws its own pause menu: it is Arabic-only, and a child stuck
+      // against a wall needs the way out next to the road, not below the frame.
+      return <AlexandriaTaxiGame {...common} onResume={onResume} onRestart={onRestart} />;
     default:
       return (
         <div className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-6 text-center text-rose-100">

@@ -14,7 +14,18 @@
  *      minutes is noise people learn to ignore.
  */
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/**
+ * How long a dispatched workflow may take to appear in the runs list.
+ *
+ * Ten reads two seconds apart is twenty seconds, which is far longer than GitHub needs to register
+ * a dispatch and short enough that a publisher run is not held up when the dispatch genuinely
+ * failed. The window exists so that "no new run appeared" is a finding rather than a race.
+ */
+const DISPATCH_VISIBILITY_ATTEMPTS = Number(process.env.DISPATCH_VISIBILITY_ATTEMPTS ?? 10);
+const DISPATCH_VISIBILITY_DELAY_MS = Number(process.env.DISPATCH_VISIBILITY_DELAY_MS ?? 2000);
 
 export const ACTIVE_STATUSES = ["queued", "in_progress", "requested", "waiting", "pending"];
 
@@ -52,13 +63,40 @@ function finishedAt(run) {
  * `previousRun` is the publisher's own previous run, so a failure that was already
  * reported is not reported again.
  */
-export function decideDeploy({ published, deploys = [], previousRun = null }) {
+export function decideDeploy({ published, deploys = [], previousRun = null, currentSha = null, publishedAt = null }) {
   const active = deploys.find(run => ACTIVE_STATUSES.includes(run.status));
   if (active) {
+    // The test is TIME, not commit and not status. A deploy carries a publish only if it started after
+    // the publish was written: a build that began before the row existed read a database without it and
+    // will ship a prerender that does not contain it, whatever commit it is building.
+    //
+    // Both wrong answers cost something real on 2026-12-18. "A deploy is running, do not stack" skipped
+    // a publish behind a deploy of an older commit, and the film stayed off /videos for hours. "Same
+    // commit, so it is covered" would have skipped a deploy that started before the row was written and
+    // shipped a build without it - the failure the 2026-12-17 note described.
+    const startedAt = active.created_at ? new Date(active.created_at) : null;
+    const publishedTime = publishedAt ? new Date(publishedAt) : null;
+    const covers = Boolean(
+      startedAt && publishedTime &&
+      Number.isFinite(startedAt.getTime()) && Number.isFinite(publishedTime.getTime()) &&
+      startedAt.getTime() > publishedTime.getTime(),
+    );
+    if (published > 0 && !covers) {
+      return {
+        action: "dispatch",
+        reason: `deploy run ${active.id} (${active.status}${active.head_sha ? ", " + String(active.head_sha).slice(0, 8) : ""}) was created at ${active.created_at ?? "an unknown time"}, which is not after the publish at ${publishedTime ? publishedTime.toISOString() : "an unknown time"}; it cannot carry this publish, so a rebuild is dispatched behind it`,
+        run: active,
+        behindInflight: true,
+      };
+    }
     return {
       action: "skip",
-      reason: `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
+      reason: covers
+        ? `deploy run ${active.id} was created at ${startedAt.toISOString()}, after the publish at ${publishedTime.toISOString()}, so it reads the database with this publish in it`
+        : `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
       run: active,
+      covered: covers,
+      trustedRun: covers ? active : null,
     };
   }
 
@@ -134,6 +172,11 @@ async function github(path, init = {}) {
 }
 
 export async function main() {
+  console.log(`[rebuild-after-publish] start ${new Date().toISOString()} cwd=${process.cwd()} argv1=${process.argv[1] ?? "(none)"}`);
+  await run();
+}
+
+async function run() {
   const repo = process.env.GITHUB_REPOSITORY;
   // Production deploys from main since the trigger moved off the feature branch.
   const branch = process.env.PRODUCTION_BRANCH || "main";
@@ -166,7 +209,15 @@ export async function main() {
     previousRun = null;
   }
 
-  const decision = decideDeploy({ published, deploys: deployRuns.workflow_runs ?? [], previousRun });
+  const decision = decideDeploy({
+    published,
+    deploys: deployRuns.workflow_runs ?? [],
+    previousRun,
+    currentSha: process.env.GITHUB_SHA ?? null,
+    // This step runs after the site publish, so "now" is at or after the moment the rows were written.
+    // A deploy created after it necessarily read a database that contained them.
+    publishedAt: process.env.PUBLISH_COMPLETED_AT || new Date().toISOString(),
+  });
   console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
 
   if (decision.action === "alarm") {
@@ -183,7 +234,16 @@ export async function main() {
 
   if (decision.action === "skip") {
     appendSummary(`### No rebuild\n\n${decision.reason}`);
+    if (decision.covered) {
+      appendSummary(`Deploy run ${decision.run.html_url ?? `run ${decision.run.id}`} carries this publish; no rebuild was needed.`);
+    }
     return;
+  }
+
+  if (decision.behindInflight) {
+    appendSummary(
+      `### Rebuild dispatched behind a running deploy\n\n${decision.reason}\n\nDeploy run: ${decision.run.html_url ?? `run ${decision.run.id}`}`,
+    );
   }
 
   if (process.env.DRY_RUN === "1") {
@@ -191,30 +251,103 @@ export async function main() {
     return;
   }
 
+  const newestBefore = deployRuns.workflow_runs?.[0]?.id ?? null;
+
   await github(`/repos/${repo}/actions/workflows/${deployWorkflow}/dispatches`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ref: branch }),
   });
 
-  // Best effort: name the run we just started so the summary is clickable.
+  // The dispatch request succeeding is not a deploy. This used to be best effort for the link
+  // only: a POST that GitHub accepted while no run started (workflow disabled, permissions
+  // changed) left the publisher green and the pages stale. Read the run list back and require a
+  // new run to be there, so the failure is loud on the run that caused it.
+  //
+  // A dispatched run is not in the list the instant the dispatch returns: GitHub registers it a
+  // second or two later. Reading the list once, immediately, is a race, and on 2026-12-17 it lost
+  // one: the publisher dispatched at 18:01:10, deploy run 50120784684 appeared at 18:01:11, the
+  // single read at 18:01:12 said "no new run appeared", and a run that published one item and
+  // started a deploy was marked failed. So the list is read until the run appears or the window
+  // closes, and only then is "no new run" a finding.
   let url = "";
+  let started = false;
   try {
-    const after = await github(
-      `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
-    ).then(response => response.json());
-    url = after.workflow_runs?.[0]?.html_url ?? "";
-  } catch {
-    // The dispatch already succeeded; a missing link is not a failure.
+    for (let attempt = 0; attempt < DISPATCH_VISIBILITY_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, DISPATCH_VISIBILITY_DELAY_MS));
+      const after = await github(
+        `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
+      ).then(response => response.json());
+      const newest = after.workflow_runs?.[0];
+      started = Boolean(newest) && String(newest.id) !== String(newestBefore ?? "");
+      if (started) {
+        url = newest.html_url ?? "";
+        break;
+      }
+    }
+  } catch (error) {
+    console.error(`::error::dispatched ${deployWorkflow} on ${branch} but could not read the run list back: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (!started) {
+    console.error(
+      `::error::dispatched ${deployWorkflow} on ${branch} after publishing ${published} item${published === 1 ? "" : "s"}, but no new run appeared; the published content is not live`,
+    );
+    appendSummary(`### Rebuild did not start\n\n${decision.reason}\nThe dispatch request was accepted but no new deploy run appeared. Published content is not live.`);
+    process.exitCode = 1;
+    return;
   }
   console.log(`[rebuild-after-publish] dispatched ${deployWorkflow} on ${branch}${url ? ` (${url})` : ""}`);
   appendSummary(`### Rebuild dispatched\n\n${decision.reason}\n${url ? `Deploy run: ${url}` : ""}`);
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (invokedDirectly) {
-  main().catch(error => {
-    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+/**
+ * Whether this file was run as the script, rather than imported by a test.
+ *
+ * It used to compare `import.meta.url` against `file://${process.argv[1]}` as a string. On a runner
+ * whose argv[1] is a relative path, a symlink, or a path with a different case, that comparison is
+ * false and main() never runs: the step exits 0 having done nothing, or fails having said nothing.
+ * A silent no-op is the same shape as the silent failure this file is being fixed for, so the test
+ * is now on the real paths, and it says which case it took.
+ */
+export function describeInvocation(argv1, moduleUrl) {
+  if (!argv1) return { runs: false, reason: "no script argument" };
+  if (moduleUrl === `file://${argv1}`) return { runs: true, reason: "argv matches the module url" };
+  try {
+    const scriptPath = realpathSync(argv1);
+    const modulePath = realpathSync(fileURLToPath(moduleUrl));
+    return scriptPath === modulePath
+      ? { runs: true, reason: "argv resolves to this file" }
+      : { runs: false, reason: `argv resolves to ${scriptPath}, not this file` };
+  } catch (error) {
+    return { runs: false, reason: `argv could not be resolved (${error instanceof Error ? error.message : String(error)})` };
+  }
+}
+
+const invocation = describeInvocation(process.argv[1], import.meta.url);
+if (invocation.runs) {
+  // Every exit path prints its reason, including the paths that think they cannot fail. A step that
+  // ends red with no ::error anywhere forces the next person to reconstruct the night from the queue.
+  // Installed only when this file runs as the script: a test that imports it must keep its own
+  // failures, not have them turned into annotations by a module it loaded.
+  process.on("unhandledRejection", (reason) => {
+    console.error(`::error::rebuild-after-publish hit an unhandled rejection: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
     process.exitCode = 1;
   });
+  process.on("uncaughtException", (error) => {
+    console.error(`::error::rebuild-after-publish hit an uncaught exception: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+  main()
+    .catch(error => {
+      console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    })
+    // Printed on every path, so the log always says how this ended, including a silent zero.
+    .finally(() => console.log(`[rebuild-after-publish] done exit=${process.exitCode ?? 0}`));
+} else if (process.env.GITHUB_ACTIONS === "true") {
+  // Never silent on a runner. An imported module is expected in a test, but a step that did not run
+  // its script must leave a line saying so, or the run page shows a failure with no stated reason.
+  console.log(`[rebuild-after-publish] not run as the script: ${invocation.reason}; nothing was rebuilt`);
 }

@@ -19,10 +19,11 @@ const copy = {
     eyebrow: "الشفافية أولاً",
     heading: "معايير التحرير والمصادر",
     intro:
-      "نوضح هنا كيف نختار المادة المنشورة في ذِكرٌ، وكيف نفرق بين النص المنقول والشرح التعليمي، وكيف يمكن للزائر الإبلاغ عن خطأ أو مصدر غير دقيق.",
+      "نوضح هنا كيف نختار المادة المنشورة في ذِكرٌ، وكيف نفرق بين النص المنقول والشرح التعليمي، وكيف يمكن للزائر الإبلاغ عن خطأ أو مصدر غير دقيق. وكل مصدر نستخدمه وموقفه من الحقوق مذكور في صفحة {{licences}}.",
     contactLabel: "صفحة التواصل",
     privacyLabel: "سياسة الخصوصية",
     termsLabel: "الشروط والأحكام",
+    licencesLabel: "المصادر والتراخيص",
     updated: "آخر تحديث: 5 سبتمبر 2026 — منصة ذِكرٌ",
     blocks: [
       {
@@ -76,10 +77,11 @@ const copy = {
     eyebrow: "Transparency first",
     heading: "Editorial and sourcing standards",
     intro:
-      "This page explains how we choose what ZIKR publishes, how we keep a transmitted text apart from an explanation we wrote, and how a reader can report a mistake or an inaccurate source.",
+      "This page explains how we choose what ZIKR publishes, how we keep a transmitted text apart from an explanation we wrote, and how a reader can report a mistake or an inaccurate source. Every source we use, and the rights position on it, is listed on the {{licences}} page.",
     contactLabel: "the contact page",
     privacyLabel: "the privacy policy",
     termsLabel: "the terms of use",
+    licencesLabel: "sources and licences",
     updated: "Last updated: 5 September 2026 — ZIKR",
     blocks: [
       {
@@ -131,7 +133,7 @@ const copy = {
 type Block = (typeof copy)["ar"]["blocks"][number];
 function withLinks(text: string, locale: Locale): ReactNode {
   const labels = copy[locale];
-  const parts = text.split(/(\{\{contact\}\}|\{\{privacy\}\}|\{\{terms\}\})/g);
+  const parts = text.split(/(\{\{contact\}\}|\{\{privacy\}\}|\{\{terms\}\}|\{\{licences\}\})/g);
   return parts.map((part, index) => {
     if (part === "{{contact}}") {
       return (
@@ -144,6 +146,13 @@ function withLinks(text: string, locale: Locale): ReactNode {
       return (
         <Link key={index} href="/privacy" className="text-brand-gold underline">
           {labels.privacyLabel}
+        </Link>
+      );
+    }
+    if (part === "{{licences}}") {
+      return (
+        <Link key={index} href="/licences" className="text-brand-gold underline">
+          {labels.licencesLabel}
         </Link>
       );
     }

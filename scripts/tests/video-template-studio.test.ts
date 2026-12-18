@@ -306,7 +306,9 @@ assert.match(automation, /source_hash: sourceHashValue/);
 assert.match(automation, /content_hash: contentHashValue/);
 assert.match(automation, /template_version: templateVersion/);
 
-assert.match(adminPage, /requireAdminPermission\("video\.manage"\)/);
+// The page renders on the area's read permission; the template writes keep video.manage on the API
+// side, where this suite already asserts them.
+assert.match(adminPage, /requireAdminPermission\("video\.read"\)/);
 assert.match(adminPage, /TemplateStudioClient/);
 assert.match(studioClient, /create-version/);
 assert.match(studioClient, /approve-version/);

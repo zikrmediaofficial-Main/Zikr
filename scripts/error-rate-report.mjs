@@ -20,23 +20,31 @@ const MIN_REQUESTS = Number(process.env.ERROR_MIN_REQUESTS ?? "20");
 // Our own inspection traffic, named rather than inferred: the cloud browsers egress and the
 // sandbox. Counting it made a 1-in-12 failure rate look like a visitor problem when a visitor
 // saw 1 in 156.
-const OWN_ADDRESSES = (process.env.ERROR_OWN_ADDRESSES ?? "48.46.83.241,18.236.242.196")
+// 172.149.48.196 and 2a06:98c0:3600::103 are the warm's and the headless checks' current egress;
+// on 2026-12-18 they carried 2,764 504s between them, which is most of what the report was calling
+// a reader-facing failure rate. An address list goes stale silently, which is why the user-agent
+// exclusion below exists as well.
+const OWN_ADDRESSES = (process.env.ERROR_OWN_ADDRESSES ?? "48.46.83.241,18.236.242.196,172.149.48.196,2a06:98c0:3600::103")
   .split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 const FAILURE_STATUSES = [499, 500, 502, 503, 504, 429];
 
-if (!TOKEN || !ZONE) {
-  console.error("[error-rate] CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID are required");
-  process.exit(2);
-}
+// Ours by user agent, whatever address it comes from. The warm announces itself, so the report can
+// subtract it without knowing where it ran - and a warm that loses thousands of pages to 504s is a
+// finding about the pages, not about the readers.
+const OWN_AGENT = /^zikr-warm\//i;
+
+// The live classification pass lives in its own module: this file queries the analytics at
+// import time, so nothing can load it in a test.
+import { classifyLive } from "./lib/edge-resource-kill.mjs";
 
 const since = new Date(Date.now() - HOURS * 3600_000).toISOString();
 const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [String!]!) {
   viewer { zones(filter: { zoneTag: $zone }) {
     httpRequestsAdaptiveGroups(limit: 2000, filter: { datetime_geq: $since${ownOnly ? ", clientIP_in: $own" : ""} }, orderBy: [count_DESC]) {
       count
-      dimensions { clientRequestPath edgeResponseStatus }
+      dimensions { clientRequestPath edgeResponseStatus userAgent }
     }
   } }
 }`;
@@ -62,6 +70,7 @@ const groups = await fetchGroups(false);
 
 const byPath = new Map();
 for (const group of groups) {
+  if (OWN_AGENT.test(group.dimensions.userAgent ?? "")) continue;
   const path = group.dimensions.clientRequestPath ?? "?";
   const status = Number(group.dimensions.edgeResponseStatus);
   const entry = byPath.get(path) ?? { path, total: 0, failed: 0, byStatus: {} };
@@ -103,10 +112,38 @@ for (const row of rows.slice(0, 15)) {
   console.log(`  ${(row.rate * 100).toFixed(2)}%  ${row.failed}/${row.total}  ${row.path}  ${statuses}`);
 }
 
+// Name the cause before the verdict: a 1102 is a CPU kill on a page that should render, which
+// is a different job from an origin answering 503, and the percentage cannot tell them apart.
+const suspect = rows
+  .filter((row) => (row.byStatus[502] ?? 0) + (row.byStatus[503] ?? 0) + (row.byStatus[504] ?? 0) > 0)
+  .slice(0, 12)
+  .map((row) => row.path);
+const resourceKills = suspect.length > 0 ? await classifyLive(suspect) : [];
+if (resourceKills.length > 0) {
+  console.error(`[error-rate] 1102: ${resourceKills.length} route(s) answered Cloudflare's "Worker exceeded resource limits" to a live request:`);
+  for (const kill of resourceKills) console.error(`  1102  ${kill.path}  (live status ${kill.status})`);
+}
+
 const breaches = rows.filter((row) => row.rate > MAX_RATE);
 if (MAX_RATE > 0 && breaches.length > 0) {
   console.error(`[error-rate] FAILED: ${breaches.length} route(s) above ${(MAX_RATE * 100).toFixed(2)}% failures`);
   for (const row of breaches.slice(0, 20)) console.error(`  ${(row.rate * 100).toFixed(2)}%  ${row.path}`);
   process.exit(1);
 }
-console.log(`[error-rate] ok: no route above ${(MAX_RATE * 100).toFixed(2)}% failures`);
+// A named 1102 fails the run on its own, even when no route crosses the percentage: one reader
+// on a grey Cloudflare page is a defect whatever the rate says.
+if (resourceKills.length > 0) {
+  console.error(`[error-rate] FAILED: ${resourceKills.length} route(s) served Cloudflare 1102 to a live request`);
+  process.exit(1);
+}
+if (MAX_RATE > 0) {
+  console.log(`[error-rate] ok: no route above ${(MAX_RATE * 100).toFixed(2)}% failures`);
+} else {
+  // No threshold was set, so this run judged nothing. It must not say "ok": on 2026-12-18 it printed
+  // "ok: no route above 0.00% failures" underneath a table whose top fifteen rows were all 100%
+  // failing, which is the sentence that makes a reader stop looking.
+  const failing = rows.filter((row) => row.rate > 0).length;
+  console.log(
+    `[error-rate] no threshold set (ERROR_MAX_RATE), so nothing was judged: ${failing} route(s) above 0% failures in this window, listed above.`,
+  );
+}

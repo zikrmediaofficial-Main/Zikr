@@ -22,7 +22,14 @@ assert.match(job, /if \(sourceLockedVisualCategory && aiVideoPath && request\.co
 assert.match(job, /Source-locked religious content cannot render a generated provider visual/);
 
 const checkAt = job.indexOf("Source-locked religious content cannot render a generated provider visual");
-const backgroundAt = job.indexOf("const backgroundPath = aiVideoPath || (");
+// The branch wrapped the background in a sequence case: `backgroundSequence ? renderSequenceBackground(...)
+// : aiVideoPath || (...)`. The draw now starts at the sequence expression, and main's provider-video
+// expression is still the non-sequence branch, which is asserted below so wrapping it cannot drop it.
+const backgroundAt = job.indexOf("const backgroundPath = backgroundSequence");
+assert.ok(
+  job.includes(": aiVideoPath || ("),
+  "main's provider-video background is still the case a sequence does not replace",
+);
 assert.ok(checkAt > 0 && backgroundAt > checkAt, "the visual guard must run before the background is drawn");
 
 // The publication gate reads the template pin and the visual asset list at the top

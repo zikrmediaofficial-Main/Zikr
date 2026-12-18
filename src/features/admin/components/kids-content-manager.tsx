@@ -203,7 +203,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
     <Container className="space-y-8 py-10 text-right">
       <div className="flex flex-wrap items-center gap-4">
         <Link href="/admin" className="text-brand-gold/60 hover:text-brand-gold text-sm">لوحة التحكم</Link>
-        <span className="text-brand-gold/30">/</span>
+        <span className="text-ink-faint">/</span>
         <h1 className="text-2xl font-bold text-brand-gold">إدارة محتوى الأطفال</h1>
       </div>
 

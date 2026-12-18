@@ -1,6 +1,6 @@
-import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
+import { readWorkerReportedFlags } from "@/features/videos/providers/worker-reported-flags";
 import {
-  missingRequiredSecretNames,
+  missingRequiredSecretNamesResolved,
   summarizeProviderHealth,
   type ProviderRequestRow,
 } from "@/features/videos/services/provider-health";
@@ -24,14 +24,14 @@ async function readRecentRequests(): Promise<{ rows: ProviderRequestRow[]; ok: b
 export async function ProviderHealthSection() {
   const { rows, ok } = await readRecentRequests();
   const health = summarizeProviderHealth(rows);
-  const missing = missingRequiredSecretNames(process.env);
+  const missing = await missingRequiredSecretNamesResolved();
+  // Read what the worker last reported rather than the checked-in mirror: the mirror is how this
+  // panel came to say hf_wan was enabled while the router had no entry for it.
+  const flags = await readWorkerReportedFlags();
   const enabled: Record<string, boolean> = {
     template: true,
-    clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
-    hf_wan: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfWanEnabled,
-    hf_ltx_fast: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfLtxFastEnabled,
-    comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
-    free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
+    clip_library: flags.clipLibraryEnabled,
+    hf_wan: flags.aiEnabled && flags.hfWanEnabled,
   };
 
   return (
@@ -39,10 +39,10 @@ export async function ProviderHealthSection() {
       <header className="space-y-2">
         <h2 className="text-2xl font-bold text-brand-gold">صحة مزودات الفيديو</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي للعامل: {WORKER_VIDEO_FLAGS.dailyLimit} فيديو.
+          قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي للعامل: {flags.dailyLimit} فيديو.
         </p>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          حالة التشغيل من بيئة العامل الفعلية: الترتيب {WORKER_VIDEO_FLAGS.order.join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
+          حالة التشغيل كما أبلغها العامل في آخر تشغيل: الترتيب {flags.order.join(" ← ")} · الحد اليومي {flags.dailyLimit}{flags.source === "worker" ? ` · آخر تقرير قبل ${flags.ageMinutes ?? 0} دقيقة` : " · لم يبلّغ العامل بعد"}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
         </p>
       </header>
 
@@ -51,9 +51,9 @@ export async function ProviderHealthSection() {
       <section className="rounded-2xl border border-brand-gold/10 p-5 text-sm text-brand-cream/70">
         <h2 className="mb-2 font-semibold text-brand-gold">اكتمال الأسرار</h2>
         {missing.length ? (
-          <p>ناقص في بيئة الموقع الحالية: {missing.join("، ")} (قد تكون موجودة في بيئة GitHub Actions فقط).</p>
+          <p>غير متاح للتشغيل: {missing.join("، ")} — لا في الخزنة المشفرة ولا في بيئة الموقع.</p>
         ) : (
-          <p>كل الأسماء المطلوبة موجودة في بيئة الموقع.</p>
+          <p>كل الأسماء المطلوبة متاحة للتشغيل.</p>
         )}
       </section>
 
