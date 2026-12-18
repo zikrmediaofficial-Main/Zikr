@@ -86,7 +86,16 @@ assert.match(memorizationAction, /generateGeminiText\(textFallbackPrompt, 1600, 
 const apiHealthSource = readFileSync('src/lib/services/api-health.ts', 'utf8');
 assert.doesNotMatch(apiHealthSource, /generateGeminiText|generateGeminiFromAudio/,
   'health checks must never trigger live Gemini generation');
-assert.match(apiHealthSource, /Live generation is intentionally not invoked by health checks/);
+
+// The guarantee is that no generation call is made during a health check, not that a sentence
+// saying so is still in the file. Since 2026-12-18 the check asks the models endpoint whether the
+// key answers (a configured-but-revoked key read as healthy for eight hours on 2026-12-16), so the
+// assertion follows the behaviour: whatever the health path calls, it is not a generation call.
+const geminiKeyHealthSource = readFileSync('src/lib/services/gemini-key-health.ts', 'utf8');
+assert.doesNotMatch(geminiKeyHealthSource, /generateGeminiText|generateGeminiFromAudio|generateContent|streamGeminiText/,
+  'the health probe must never invoke generation, only the models endpoint');
+assert.match(geminiKeyHealthSource, /\/v1beta\/models/,
+  'the probe asks the models endpoint, which costs no generation quota');
 
 const geminiClientSource = readFileSync('src/features/spiritual-ai/services/gemini-client.ts', 'utf8');
 assert.match(geminiClientSource, /systemInstruction: systemInstruction\.trim\(\)/);
