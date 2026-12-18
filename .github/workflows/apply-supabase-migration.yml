@@ -82,12 +82,19 @@ jobs:
           # wrong line.
           constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
           indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
+          # Triggers are objects too, and a migration that only creates a trigger is as provable as
+          # one that only adds a constraint - but only if the read-back knows to look in pg_trigger.
+          # Before this, such a file was refused as "creates nothing", which is the same shape as
+          # the ledger read that asked for a column the table did not have: a check whose blindness
+          # reads as a verdict.
+          triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ]; then
-            echo "REFUSED: this file creates no constraint and no index, so this workflow cannot prove"
-            echo "it applied by reading the object back. Extend the read-back step to cover whatever it"
-            echo "does create, rather than accepting a run whose only evidence is a 200."
+          echo "triggers named in the file: ${triggers:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ]; then
+            echo "REFUSED: this file creates no constraint, index or trigger, so this workflow cannot"
+            echo "prove it applied by reading the object back. Extend the read-back step to cover"
+            echo "whatever it does create, rather than accepting a run whose only evidence is a 200."
             exit 1
           fi
 
@@ -211,4 +218,19 @@ jobs:
             if echo "$out" | grep -q '"indisvalid": false'; then echo "ASSERT FAILED: an index is not valid"; exit 1; fi
             if echo "$out" | grep -q '"indisready": false'; then echo "ASSERT FAILED: an index is not ready"; exit 1; fi
             echo "every index the file creates exists, is valid and is ready"
+          fi
+
+          triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
+          if [ -n "$triggers" ]; then
+            in_list=$(printf "'%s'," $triggers | sed 's/,$//')
+            # The trigger's own row, not a 200: which table it fires on, which function it runs, and
+            # whether it is enabled. tgenabled 'O' is the normal state; 'D' is a disabled trigger,
+            # which exists and does nothing - the failure a name check cannot see.
+            out=$(ask_rows "select t.tgname, c.relname as on_table, p.proname as runs_function, t.tgenabled, pg_get_triggerdef(t.oid) as definition from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid where t.tgname in ($in_list) order by 1") || exit 1
+            echo "pg_trigger says: $out"
+            for tg in $triggers; do
+              echo "$out" | grep -q "\"$tg\"" || { echo "ASSERT FAILED: trigger $tg does not exist"; exit 1; }
+            done
+            if echo "$out" | grep -q '"tgenabled": "D"'; then echo "ASSERT FAILED: a trigger this file creates is disabled"; exit 1; fi
+            echo "every trigger the file creates exists on its table and is enabled"
           fi
