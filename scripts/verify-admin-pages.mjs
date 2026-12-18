@@ -181,9 +181,16 @@ if (kidsContentManager.includes('from "./actions"')) {
   failures.push("Shared Kids content manager must not use the stale page-relative actions import.");
 }
 
+// The chrome is one read now: seo and social arrive with the same row as site_experience and
+// section_visibility, instead of four separate getSiteSetting calls per render. The contract is
+// what the page must still produce - the saved seo and social settings, and both metadata blocks -
+// not the name of the helper that fetched them.
 const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
-for (const token of ['getSiteSetting("seo")', 'getSiteSetting("social")', "openGraph:", "twitter:"]) {
+for (const token of ["getChromeSettings()", "chrome.seo", "chrome.social", "openGraph:", "twitter:"]) {
   if (!rootLayout.includes(token)) failures.push(`Root SEO/social metadata contract missing: ${token}`);
+}
+if (rootLayout.includes("getSiteSetting(\"seo\")") || rootLayout.includes("getSiteSetting(\"social\")")) {
+  failures.push("Root metadata must read seo and social from the chrome row, not in separate settings reads.");
 }
 
 const homepage = readFileSync("src/app/(ar)/page.tsx", "utf8");
@@ -213,8 +220,20 @@ if (!nextConfig.includes("media-src") || !nextConfig.includes("https://res.cloud
 }
 
 const shell = readFileSync("src/components/layout/site-shell.tsx", "utf8");
-if (!shell.includes("getSiteSetting('social')") || !shell.includes("<Footer socialLinks")) {
+// Same contract, same strength: the saved social settings reach the footer. They now come from the
+// one chrome read, so the assertion names that read and the fields the footer is given, and it
+// fails if a later edit goes back to a separate settings call for social.
+const footerSocial = ["facebookPageUrl", "youtubeChannelUrl", "instagramUrl", "twitterUrl", "xUrl"];
+if (
+  !shell.includes("getChromeSettings()") ||
+  !shell.includes("chrome.social") ||
+  !shell.includes("<Footer socialLinks") ||
+  footerSocial.some((field) => !shell.includes(`socialSettings?.${field}`))
+) {
   failures.push("Site shell must pass saved social settings into the public footer");
+}
+if (shell.includes("getSiteSetting('social')")) {
+  failures.push("Site shell must read social settings from the chrome row, not in a separate settings read.");
 }
 const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
 for (const token of ["safeExternalUrl", "facebookUrl", "youtubeUrl", 'href="/quran"', 'href="/adhkar"']) {

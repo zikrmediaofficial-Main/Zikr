@@ -30,8 +30,12 @@ assert.match(adminSections, /SITE_CATALOG\.flatMap/, "the admin screen must list
 assert.match(adminSections, /moveSection/, "the admin screen must expose ordering controls");
 assert.match(adminSections, /JSON\.stringify\(\{ visibility: enabled, order \}\)/, "the admin screen must save visibility and ordering together");
 
-assert.match(shell, /getSectionVisibility/, "the site shell must load section visibility once for shared navigation");
-assert.match(shell, /getSectionDisplayOrder/, "the site shell must load section order once");
+// The shell must still load the saved visibility and order once for shared navigation. It now
+// takes them from the one chrome read (getChromeSettings) instead of asking for the
+// section_visibility row twice, so the assertion names the read rather than the two helpers.
+assert.match(shell, /getChromeSettings/, "the site shell must load the chrome settings once, including section visibility");
+assert.match(shell, /sectionVisibilityFrom\(/, "the site shell must derive visibility from the shared setting read");
+assert.match(shell, /sectionOrderFrom\(/, "the site shell must derive section order from the shared setting read");
 assert.match(shell, /<Navbar[^>]*hiddenHrefs=\{hiddenHrefs\}[^>]*sectionOrder=\{sectionOrder\}/, "desktop and mobile navigation must receive saved settings");
 assert.match(shell, /hiddenHrefs=\{hiddenHrefs\} sectionOrder=\{sectionOrder\}/, "the footer must receive saved settings");
 
@@ -51,8 +55,14 @@ assert.match(home, /social-heading/, "homepage must contain social discovery");
 assert.match(home, /safeSocialUrl/, "homepage social destinations must validate HTTPS and allowed hosts");
 
 assert.match(directory, /searchParams/, "public section directory must support server-rendered search and filters");
-assert.match(directory, /getSectionVisibility/, "public section directory must omit disabled sections");
-assert.match(directory, /getSectionDisplayOrder/, "public section directory must honor admin ordering");
+// The directory now takes visibility and order from the one chrome read instead of asking for
+// the section_visibility row itself, so the assertion names the read it uses and the filter it
+// still applies. The behaviour it guards - disabled sections omitted - is the visibleGroups /
+// isSectionVisible filter below, which is unchanged.
+assert.match(directory, /getChromeSettings/, "public section directory must take visibility from the shared chrome read");
+assert.match(directory, /sectionVisibilityFrom\(/, "public section directory must derive visibility from that read");
+assert.match(directory, /visibility\[getCatalogItemKey\(item\.href\)\] !== false/, "public section directory must omit sections the stored visibility hides");
+assert.match(directory, /orderIndex\.get\(getCatalogItemKey/, "public section directory must order by the saved order, taken from the shared chrome read");
 
 assert.match(videos, /instagramUrl/, "media hub must read Instagram");
 assert.match(videos, /xUrl/, "media hub must read X");

@@ -8,12 +8,10 @@ protocol error on HTTP/2, while `/api/health` answered in one second. The databa
 500 MB with 9 monthly active users, so the cause was traffic, not data.
 
 31 scheduled workflows were paused with `PUT /repos/{owner}/{repo}/actions/workflows/{id}/disable`
-so the burst allowance can recover. They are listed below so the re-enable is mechanical. Nothing
-was deleted, edited or migrated: each one is `state: disabled_manually` and re-enables with the same
-call and `enable`.
-
-Re-enable them when an authenticated read of the content tables returns, then confirm each is
-`state: active`.
+so the burst allowance could recover, and three more followed once a second scheduler was found.
+**All 34 were restored the same night at the owner's instruction, and every workflow in this
+repository is `state: active`.** This file is kept as the record of what a free-tier exhaustion
+looked like from the inside, not as a to-do.
 
 ## The list
 
@@ -58,3 +56,33 @@ Re-enable them when an authenticated read of the content tables returns, then co
 - Every workflow that runs only on `workflow_dispatch`, `workflow_run` or a push spends nothing
   unless a person or a merge starts it, so none of those was touched. That includes the two a merge
   needs: `quality-gate.yml` (pull request) and `deploy-cloudflare.yml` (push to main).
+
+## The restoration, in order
+
+- **18:38** - 31 scheduled workflows paused.
+- **19:19** - three more paused: `publish-social`, `publish-site-content`, `publish-stall-guard`.
+  GitHub's `schedule:` blocks are not the only scheduler: `workers/cron-trigger/index.mjs` is a
+  Cloudflare Worker that dispatches those three on its own timers, so they kept running after the
+  scheduled ones were paused. A disabled workflow refuses a dispatch, so pausing the workflow itself
+  is what stopped them. The Worker was not changed.
+- **21:49** - eleven content and publishing workflows restored, after the owner said publishing must
+  never stop. A switched-off publisher cannot recover by itself when the database returns; a
+  publisher that runs and fails can.
+- **21:50** - the remaining 23 restored, after the owner said every paused workflow was to go back on.
+
+## What actually burned the budget
+
+Not the scheduled workflows. The static-pages job ran the article-catalogue bake on every push to
+every pull request, and the bake read the whole article table twice plus every body once - 175
+articles per run - with fifteen pull requests open. That is fixed on main: a pull request bakes the
+committed catalogue and opens no database connection, and the refresh happens once, on a deploy or a
+scheduled run.
+
+The workflows restored here are cheap by comparison. Most hit the site or the Cloudflare API rather
+than the database.
+
+## What is still true
+
+The database itself was still not answering reads when this was written - a keyed read of
+`/rest/v1/article_categories` returned HTTP 522 after 19.7 seconds. Anything that needs it will be
+red until it does. That is expected, and it is not a reason to pause anything again.

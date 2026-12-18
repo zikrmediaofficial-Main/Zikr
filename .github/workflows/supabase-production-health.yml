@@ -9,7 +9,11 @@ on:
       - "supabase/**"
       - ".github/workflows/supabase-production-health.yml"
   schedule:
-    - cron: "23 5 * * *"
+    # Hourly, not daily. A daily gate is an audit, and on 2026-12-18 the project sat behind a
+    # database outage for two hours while the workflow whose job is to notice it was asleep by
+    # design - its last run was 18:04:03Z and its next was 05:23 the following morning. A check
+    # that only runs once a day cannot be the thing that tells anyone an outage is happening.
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -63,3 +67,29 @@ jobs:
           else
             echo "An open issue for this failure already exists; not creating a duplicate."
           fi
+
+      # The other half of the pair: this gate fails when the watchdog that watches it has stopped.
+      # Two monitors that each read the other's heartbeat cannot both go quiet without one of them
+      # saying so. Sixty minutes against a fifteen-minute schedule: three missed ticks.
+      - name: Is the heartbeat watchdog still running?
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -eu
+          node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes 60
+
+      # The heartbeat runs whatever the gate found, because the question it answers is "did this
+      # run at all", not "did it pass". Written through GH_TOKEN: the workflow's own token is
+      # read-only here, and widening it so a health check can write to a branch is the wrong trade.
+      - name: Write the heartbeat
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -eu
+          node scripts/heartbeat.mjs write --name supabase-production-health --conclusion "${{ job.status }}"

@@ -58,8 +58,12 @@ assert.deepEqual(
   ['read', 'remember', 'worship', 'know', 'listen', 'kids', 'mine'],
   'the catalogue must keep the seven sections in their approved order',
 );
-assert.match(sections, /getSectionVisibility/, "The section directory must honor administrator visibility");
-assert.match(sections, /getSectionDisplayOrder/, "The section directory must honor administrator ordering");
+// The directory reads visibility and order from the one chrome row the shell already fetched,
+// so the assertions name the page's own derivation and its own filter rather than an older helper.
+assert.match(sections, /sectionVisibilityFrom\(chrome\.section_visibility/, "The section directory must honor administrator visibility");
+assert.match(sections, /visibility\[getCatalogItemKey\(item\.href\)\] !== false/, "The section directory must exclude the sections an administrator hid");
+assert.match(sections, /sectionOrderFrom\(chrome\.section_visibility/, "The section directory must honor administrator ordering");
+assert.match(sections, /orderIndex\.get\(getCatalogItemKey/, "The section directory must apply the administrator order to what it renders");
 assert.match(sections, /searchParams/, "The section directory must support URL-based search and filters");
 
 const knowGroup = catalog.slice(catalog.indexOf("id: 'know'"), catalog.indexOf("id: 'listen'"));

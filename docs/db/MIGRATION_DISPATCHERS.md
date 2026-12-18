@@ -16,6 +16,17 @@ dispatched on this instance; either record points at the other.
 | `apply-hadith-index-migrations.yml` | none | Its two hadith index files, on every dispatch | Not applicable - the dispatch is the instruction. |
 | `apply-tiktok-provider-migration.yml` | none | `20261212083000_tiktok_oauth_provider_allowed.sql`, on every dispatch | Not applicable - the dispatch is the instruction. |
 | `apply-videos-public-read-policy.yml` | none | `20261212110000_videos_public_read_audience_marker.sql`, on every dispatch | Not applicable - the dispatch is the instruction. |
+| `apply-supabase-migration.yml` | `migration`, `dry_run` | Exactly the one file named in `migration`, refused unless it is `supabase/migrations/<14 digits>_<name>.sql`, present at the commit, and creates a constraint or an index it can read back | Nothing. An empty input is refused before the token is read; `dry_run=true` prints the file and what would be verified without applying anything. |
+
+### The generic dispatcher, and why it is the one to reach for
+
+`apply-supabase-migration.yml` takes a filename instead of a list. It exists because every other dispatcher
+in this table carried a hardcoded list, which made applying a migration mean writing a workflow first; on
+2026-12-18 a merged migration waited behind that edit while the deploy that needed it waited behind the
+migration. It also writes the `schema_migrations` row itself in the same run, since the management query
+endpoint does not touch the ledger, and it prints the definitions it reads back - `pg_get_constraintdef`
+with an assertion that every literal the file allows appears in it, `pg_get_indexdef` with `indisvalid` and
+`indisready` - so a green run carries its own evidence.
 
 ## Rules that follow from the table
 
