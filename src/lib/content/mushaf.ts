@@ -33,8 +33,18 @@ export function isValidPage(page: number): boolean {
  * generated file instead of being read per request.
  */
 async function mushafBundle(): Promise<{ pages: Record<string, unknown>; index: unknown; reciters: unknown }> {
-  const { default: bundle } = await import("../../../content/mushaf/bundle.json");
-  return bundle as { pages: Record<string, unknown>; index: unknown; reciters: unknown };
+  // Excluded from the Worker's traced files (next.config.ts): every caller is a `force-static`
+  // route with `dynamicParams = false`, so this import runs during the prerender only. If a route
+  // ever reaches it at request time, say so in words instead of failing with a missing module.
+  try {
+    const { default: bundle } = await import("../../../content/mushaf/bundle.json");
+    return bundle as { pages: Record<string, unknown>; index: unknown; reciters: unknown };
+  } catch (error) {
+    throw new Error(
+      "mushaf data is prerender-only and is not in the Worker bundle: the route that called readMushaf* must be force-static with dynamicParams = false, or the data has to be served as a static asset",
+      { cause: error },
+    );
+  }
 }
 
 export async function readMushafIndex(): Promise<MushafIndex> {

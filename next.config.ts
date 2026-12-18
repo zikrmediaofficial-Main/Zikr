@@ -59,7 +59,18 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   outputFileTracingExcludes: {
-    '/*': ['./.env.local', './.env.*.local'],
+    '/*': [
+      './.env.local',
+      './.env.*.local',
+      // Reading data, not code. Both files are imported only by routes that are `force-static` with
+      // `dynamicParams = false`, so every reader runs during the prerender and none runs in the
+      // Worker. Traced into the server function they cost 3.10 MB of a 34 MB startup budget, which
+      // is what stopped the 2026-12-18 deploy at 35.41 MB. The readers throw a named error if a
+      // route ever calls them at request time, so a future dynamic route fails in the gate with the
+      // reason rather than in production with a missing module.
+      './content/mushaf/bundle.json',
+      './content/tafsir/juz-ayahs.json',
+    ],
   },
   compress: true,
   images: {
