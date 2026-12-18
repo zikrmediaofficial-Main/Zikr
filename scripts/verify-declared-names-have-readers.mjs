@@ -36,7 +36,6 @@ const ROOT = process.cwd();
 const WORKFLOWS = join(ROOT, ".github/workflows");
 const REGISTRY = "src/lib/secrets/secret-registry.ts";
 const ALLOWED = new Map([
-  ["ZIKR_FIXTURE_EMPTY_CATALOG", "read by .github/fixtures/force-empty-quran-catalog.patch, applied by the workflow at run time"],
   ["GH_REPO", "read by the gh CLI, not by our code: the step opens an issue with gh, which reads GH_REPO itself"],
   // Temporary, and it comes out the moment #989 merges: that PR makes the release step read the job's
   // own EXPECTED_WORKER_NAME instead of hard-coding the name a second time. Left in place only so this
@@ -66,11 +65,25 @@ const textOf = (path) => {
 };
 
 /** Files that name this variable, ignoring the line that declares it. */
+// This file names every allowlisted variable in its own comments, so it is never a reader.
+const SELF = "scripts/verify-declared-names-have-readers.mjs";
+// A comment that mentions a name is not a reader. Without this, the comment beside an allowlist entry
+// counts as the reader that retires it, and the check reports every entry as stale on its first run.
+const codeCache = new Map();
+const CODE = (body, path) => {
+  if (codeCache.has(path)) return codeCache.get(path);
+  const out = body.split("\n").filter((line) => {
+  const t = line.trim();
+    return t && !/^(#|\/\/|\/\*|\*|<!--)/.test(t);
+  }).join("\n");
+  codeCache.set(path, out);
+  return out;
+};
 function readers(name, declaredIn) {
   const hits = [];
   for (const path of tracked) {
-    if (!TEXT.test(path)) continue;
-    const body = textOf(path);
+    if (!TEXT.test(path) || path === SELF) continue;
+    const body = CODE(textOf(path), path);
     if (!body.includes(name)) continue;
     if (path !== declaredIn) { hits.push(path); continue; }
     // In the declaring file the name may still be read by its own shell; drop only the declaration lines.
@@ -91,6 +104,7 @@ if (files.length === 0) {
   process.exit(1);
 }
 let envTotal = 0, envUnread = 0;
+const allowedSeen = [];
 const envSeen = new Set();
 for (const file of files) {
   const rel = `.github/workflows/${file}`;
@@ -102,7 +116,7 @@ for (const file of files) {
       if (envSeen.has(key)) continue;
       envSeen.add(key);
       envTotal += 1;
-      if (ALLOWED.has(name)) continue;
+      if (ALLOWED.has(name)) { allowedSeen.push({ surface: "env", name, where: rel }); continue; }
       if (readers(name, rel).length === 0) { envUnread += 1; problems.push({ surface: "env", name, where: `${rel} (${job}${step ? ", " + step : ""})` }); }
     }
   };
@@ -160,16 +174,28 @@ if (keys.length === 0) {
 }
 let regUnread = 0;
 for (const key of [...new Set(keys)]) {
-  if (ALLOWED.has(key)) continue;
+  if (ALLOWED.has(key)) { allowedSeen.push({ surface: "registry", name: key, where: REGISTRY }); continue; }
   if (readers(key, REGISTRY).length === 0) { regUnread += 1; problems.push({ surface: "registry", name: key, where: REGISTRY }); }
 }
 note("secret registry", new Set(keys).size, regUnread);
 
 for (const line of summary) console.log("declared-name check: " + line);
 
-if (problems.length) {
+// An allowlist that never shrinks is a set of permanent exemptions. Every entry is re-tested: if the
+// name now has a reader, the exemption is stale and fails the check, so the list demands its own cleanup
+// instead of relying on someone remembering a comment.
+const staleAllowlist = [];
+for (const entry of allowedSeen) {
+  if (readers(entry.name, entry.where).length > 0) staleAllowlist.push(entry);
+}
+
+if (problems.length || staleAllowlist.length) {
+  for (const entry of staleAllowlist) {
+    console.error(`::error::allowlist entry "${entry.name}" (${entry.surface} in ${entry.where}) is no longer needed: it has a reader now. Remove it from ALLOWED, because an allowlist that does not shrink is a set of permanent exemptions.`);
+  }
   for (const p of problems) console.error(`::error::${p.surface} "${p.name}" in ${p.where} has no reader. A name that states a guarantee and executes nothing is the defect this check exists for.`);
-  console.error(`declared-name check FAILED: ${problems.length} declared name(s) with no reader.`);
+  if (problems.length) console.error(`declared-name check FAILED: ${problems.length} declared name(s) with no reader.`);
+  if (staleAllowlist.length) console.error(`declared-name check FAILED: ${staleAllowlist.length} stale allowlist entr(ies).`);
   process.exit(1);
 }
 console.log("declared-name check: every declared env var, input, output and registry key has a reader.");
