@@ -29,8 +29,8 @@ jobs:
   watchdog:
     runs-on: ubuntu-slim
     timeout-minutes: 5
-    env:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+    # Secrets are scoped to the steps that use them. A job-level env is inherited by every step in
+    # the job, including any added later, and this repository's dispatch policy refuses that shape.
     steps:
       - uses: actions/checkout@v7
 
@@ -43,6 +43,7 @@ jobs:
       - name: Is the health gate still running?
         id: gate
         env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
@@ -57,6 +58,7 @@ jobs:
 
       - name: Open an issue while a heartbeat is stale, and close it when it recovers
         env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
@@ -81,6 +83,7 @@ jobs:
       - name: Write this watchdog's own heartbeat
         if: always()
         env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
