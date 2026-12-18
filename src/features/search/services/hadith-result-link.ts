@@ -6,12 +6,14 @@
  * has to link to that hadith.
  *
  * The collection slug is only known when the query asked for it or the row came from a
- * collection we are already reading; when it is missing the result keeps the index link rather
- * than inventing a book, because a wrong link is worse than a general one.
+ * collection we are already reading. When it is missing this returns nothing at all, and the
+ * result renders as plain text: a link to "/hadith" is a wrong destination that looks right,
+ * which is worse than an honest gap - the reader who clicks it gets the index and no way to tell
+ * anything went wrong.
  */
-export function hadithResultHref(hadith: { number: number; bookSlug?: string | null }): string {
+export function hadithResultHref(hadith: { number: number; bookSlug?: string | null }): string | undefined {
   const slug = hadith.bookSlug?.trim();
-  if (!slug || !Number.isInteger(hadith.number) || hadith.number < 1) return "/hadith";
+  if (!slug || !Number.isInteger(hadith.number) || hadith.number < 1) return undefined;
   return `/hadith/${slug}/${hadith.number}`;
 }
 
@@ -32,4 +34,17 @@ export function hadithRowCollectionSlug(
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return undefined;
+}
+
+/**
+ * The collection's Arabic name, for the title of a search result.
+ *
+ * A hadith result used to be titled with the first characters of its text, which for most of the
+ * corpus is the chain of narrators - a heading that reads like the beginning of the body. The
+ * title is the collection and the number now («صحيح البخاري — حديث ٧٣٢٤»), and the text belongs in
+ * the snippet.
+ */
+export function hadithRowCollectionName(row: { hadith_books?: { name_ar?: string | null } | null }): string | undefined {
+  const name = row.hadith_books?.name_ar;
+  return typeof name === "string" && name.trim() ? name.trim() : undefined;
 }

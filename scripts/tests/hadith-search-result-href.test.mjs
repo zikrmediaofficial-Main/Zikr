@@ -14,13 +14,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   hadithResultHref,
+  hadithRowCollectionName,
   hadithRowCollectionSlug,
 } from "../../src/features/search/services/hadith-result-link.ts";
 
-/** A row as PostgREST returns it for `select=hadith_number,...,hadith_books(slug)`. */
+/** A row as PostgREST returns it for `select=hadith_number,...,hadith_books(slug,name_ar)`. */
 const row = (overrides = {}) => ({
   hadith_number: "1",
-  hadith_books: { slug: "bukhari" },
+  hadith_books: { slug: "bukhari", name_ar: "صحيح البخاري" },
   ...overrides,
 });
 
@@ -49,7 +50,7 @@ test("an explicit collection wins, and a row with none stays honest", () => {
   assert.equal(hadithRowCollectionSlug(row({ hadith_books: null })), undefined);
   assert.equal(hadithRowCollectionSlug(row({ hadith_books: { slug: "   " } })), undefined);
   assert.equal(hadithRowCollectionSlug({}, 3), undefined, "an array index is not a slug");
-  assert.equal(hadithResultHref({ number: 1, bookSlug: hadithRowCollectionSlug(row({ hadith_books: null })) }), "/hadith");
+  assert.equal(hadithResultHref({ number: 1, bookSlug: hadithRowCollectionSlug(row({ hadith_books: null })) }), undefined, "no collection means no link");
 });
 
 test("the mapping still asks for the collection", () => {
@@ -58,4 +59,24 @@ test("the mapping still asks for the collection", () => {
   const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
   const mapping = service.slice(service.indexOf("function mapDbHadith"), service.indexOf("async function getOfflineHadithBooks"));
   assert.match(mapping, /hadithRowCollectionSlug\(hadith, bookSlug\)/, "mapDbHadith must resolve the collection from the row");
+});
+
+test("the title is the collection and the number, not the chain of narrators", () => {
+  // The title used to be the first 90 characters of the row's text, which for most of the corpus
+  // is the isnad: «حَدَّثَنَا سُلَيْمَانُ بْنُ حَرْبٍ، حَدَّثَنَا حَمَّادٌ...» as a heading.
+  const name = hadithRowCollectionName(row());
+  assert.equal(name, "صحيح البخاري");
+  assert.equal(`${name} — حديث 7324`, "صحيح البخاري — حديث 7324");
+  assert.equal(hadithRowCollectionName(row({ hadith_books: null })), undefined);
+  assert.equal(hadithRowCollectionName(row({ hadith_books: { slug: "bukhari", name_ar: "   " } })), undefined);
+});
+
+test("the search result asks the row for both the link and the title", () => {
+  const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
+  assert.match(service, /hadithRowCollectionSlug\(hadith, bookSlug\)/, "mapDbHadith must resolve the collection slug");
+  assert.match(service, /hadithRowCollectionName\(hadith\)/, "mapDbHadith must resolve the collection name");
+  assert.match(service, /hadith_books\(slug,name_ar\)/, "the query must ask for the name it titles with");
+  const search = readFileSync("src/features/search/services/search.ts", "utf8");
+  assert.match(search, /item\.bookNameAr \?/, "the hadith result titles itself with the collection");
+  assert.match(search, /href: hadithResultHref\(item\)/, "the hadith result links through the resolver");
 });

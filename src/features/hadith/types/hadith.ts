@@ -19,6 +19,8 @@ export interface Hadith {
    * hadith by searching could not reach our own copy of it.
    */
   bookSlug?: string;
+  /** The collection's Arabic name, when the row carried it: a search result titles itself with it. */
+  bookNameAr?: string;
   arab?: string;
   english?: string;
   id?: string;

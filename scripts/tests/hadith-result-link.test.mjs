@@ -7,9 +7,12 @@ test("a result that knows its collection links to the hadith itself", () => {
   assert.equal(hadithResultHref({ number: 6000, bookSlug: "muslim" }), "/hadith/muslim/6000");
 });
 
-test("a result with no collection keeps the index rather than inventing a book", () => {
-  assert.equal(hadithResultHref({ number: 12 }), "/hadith");
-  assert.equal(hadithResultHref({ number: 12, bookSlug: "   " }), "/hadith");
-  assert.equal(hadithResultHref({ number: Number.NaN, bookSlug: "bukhari" }), "/hadith");
-  assert.equal(hadithResultHref({ number: 0, bookSlug: "bukhari" }), "/hadith");
+test("a result with no collection gets no link at all", () => {
+  // It used to fall back to "/hadith". The index is a wrong destination that looks right: the
+  // reader clicks a hadith and lands on a list of books, with nothing to tell them it failed.
+  // An unlinked row is an honest gap and it is visible.
+  assert.equal(hadithResultHref({ number: 12 }), undefined);
+  assert.equal(hadithResultHref({ number: 12, bookSlug: "   " }), undefined);
+  assert.equal(hadithResultHref({ number: Number.NaN, bookSlug: "bukhari" }), undefined);
+  assert.equal(hadithResultHref({ number: 0, bookSlug: "bukhari" }), undefined);
 });
