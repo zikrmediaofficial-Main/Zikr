@@ -12,6 +12,7 @@ import {
   placeManualEpisodeForPublish,
   type ManualEpisodePlacement,
 } from '@/features/social/services/manual-episode-placement';
+import type { AdminRequestFn } from '@/features/social/services/manual-episode-placement';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -109,7 +110,12 @@ export async function POST(request: NextRequest) {
 
     let result;
     try {
-      result = await placeManualEpisodeForPublish(placement, supabaseServerAdminRequest);
+      // supabaseServerAdminRequest resolves to T rather than T | null, which is narrower than the
+      // AdminRequestFn the placement takes; the adapter keeps the one signature the placement and its
+      // tests share instead of loosening either of them.
+      const adminRequest: AdminRequestFn = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
+        supabaseServerAdminRequest<T>(path, init);
+      result = await placeManualEpisodeForPublish(placement, adminRequest);
     } catch (error) {
       if (error instanceof ManualEpisodePlacementError) {
         return jsonError(error.message, 422, error.reason);
