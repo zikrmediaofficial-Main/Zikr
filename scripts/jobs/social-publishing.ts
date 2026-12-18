@@ -315,6 +315,41 @@ export async function deadLetterSafeFailedQueueRows(now = new Date()) {
   return { scanned: rows.length, selected: selected.length, deleted, stale, uncertain, failed: false };
 }
 
+/**
+ * The video rows that are past due and still queued.
+ *
+ * The verdict belongs here rather than in the background runner, because this module owns the queue:
+ * the runner is not allowed to read social rows at all (verify-scheduler enforces it), and a pass that
+ * ends green while a row sits past due is the shape that let the queue stall for hours on 2026-12-18.
+ * The publisher took the rows, held them, and reported approvalBlocked:2 with no verdict anywhere.
+ */
+export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Array<{
+  id: string;
+  title: string | null;
+  scheduledAt: string | null;
+  status: string;
+  reason: string;
+}>> {
+  const rows = await supabaseServerAdminRequest<Array<{
+    id: string;
+    title: string | null;
+    scheduled_at: string | null;
+    status: string;
+    error_message: string | null;
+  }>>(
+    "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial)" +
+      "&scheduled_at=lte." + encodeURIComponent(new Date(Date.now() - graceMinutes * 60_000).toISOString()) +
+      "&select=id,title,scheduled_at,status,error_message&order=scheduled_at.asc&limit=20",
+  );
+  return (rows ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    scheduledAt: row.scheduled_at,
+    status: row.status,
+    reason: row.error_message?.trim() || "no reason recorded on the row",
+  }));
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");

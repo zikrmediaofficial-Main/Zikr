@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/template-video-automation";
 import { processScheduledContent } from "./jobs/content-publishing";
-import { processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
+import { listOverdueVideoQueueRows, processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
 import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
@@ -386,6 +386,23 @@ async function processSocial(settings: VideoAutomationSettings) {
     enabledPlatforms: result.enabledPlatforms,
     catalogReconciliation,
   }));
+  // A pass that ends green while a row sits past due is the shape that let the queue stall for hours on
+  // 2026-12-18. The site queue got its verdict in #950; this is the same one for the social queue, and it
+  // fails the run rather than describing the problem. The queue read lives in the social module, which owns
+  // the queue and is allowed to read it.
+  const overdue = await listOverdueVideoQueueRows();
+  if (overdue.length) {
+    for (const row of overdue) {
+      console.error(
+        "::error::[background-jobs] social row past due and still " + row.status + ": " + row.id +
+          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      );
+    }
+    throw new Error(
+      "The social pass left " + overdue.length + " row(s) past due by more than 90 minutes and still queued; " +
+        "each one is named above with its own reason.",
+    );
+  }
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }
 

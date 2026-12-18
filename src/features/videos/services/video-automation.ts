@@ -506,6 +506,51 @@ export async function setYouTubeThumbnailForVideo(
   }
 }
 
+/**
+ * Read a video's privacy state back from YouTube, and make it the state that was asked for.
+ *
+ * `videos.insert` answers with an id whether or not the video ends up public, and a private upload looks
+ * exactly like a public one from the row's side. This reads `status.privacyStatus`, sets it when it
+ * differs, and reads it again: only a second read that still disagrees throws, so a film that uploaded
+ * successfully is never re-uploaded because of this check.
+ */
+async function ensureYouTubePrivacy(
+  videoId: string,
+  desired: "public" | "unlisted" | "private",
+  accessToken: string,
+  flags: { selfDeclaredMadeForKids: boolean },
+): Promise<void> {
+  const readStatus = async (): Promise<string | null> => {
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(videoId)}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(20_000) },
+    );
+    if (!response.ok) return null;
+    const body = (await response.json()) as { items?: Array<{ status?: { privacyStatus?: string } }> };
+    return body.items?.[0]?.status?.privacyStatus ?? null;
+  };
+  const observed = await readStatus();
+  if (observed === null || observed === desired) return;
+  console.log(
+    `::warning::YouTube reported ${videoId} as ${observed} after an upload that asked for ${desired}; setting it and reading it back.`,
+  );
+  await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: videoId,
+      status: { privacyStatus: desired, selfDeclaredMadeForKids: flags.selfDeclaredMadeForKids },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const after = await readStatus();
+  if (after !== desired) {
+    throw new Error(
+      `YouTube video ${videoId} is ${after ?? "unreadable"} and would not become ${desired}; the film is uploaded but not visible on the channel.`,
+    );
+  }
+}
+
 export async function publishToYoutube(
   videoId: string,
   metadata: ReturnType<typeof generateYoutubeMetadata>,
@@ -584,6 +629,14 @@ export async function publishToYoutube(
   if (!payload.id) {
     throw new Error('YouTube video upload completed without returning a video ID');
   }
+  // The upload is recorded as published by its id, and until now nothing read the privacy back: on
+  // 2026-12-18 a film uploaded and recorded published was not public on the channel, and the only way
+  // anyone found out was that the channel looked empty. So the delivered state is read from the API, and
+  // repaired if it is not what was asked for - a check on the artefact, not on the intent.
+  const requestedPrivacy = options.privacyStatus ?? resolveYouTubeUploadPrivacy(process.env.YOUTUBE_UPLOAD_PRIVACY);
+  await ensureYouTubePrivacy(payload.id, requestedPrivacy, accessToken, {
+    selfDeclaredMadeForKids: options.selfDeclaredMadeForKids === true,
+  });
   const cover = options.thumbnailUrl?.trim();
   if (!cover) return payload.id;
   // The upload has already happened, so a cover that fails must not turn into a retry: the retry
