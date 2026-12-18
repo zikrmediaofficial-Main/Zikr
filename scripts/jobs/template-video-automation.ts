@@ -4399,6 +4399,11 @@ const assPath = temp + "/captions.ass";
           category: request.category,
           audience: request.content?.audience === "kids" ? "kids" : "general",
           durationSeconds: duration,
+          // A whole-chapter Quran film is as long as its recitation, and its storyboard is built for
+          // that length rather than refused for it. Every other class keeps the 135-second builder.
+          durationCeilingSeconds: request.category === "quran" && !request.content?.quranWindow
+            ? maxDurationSeconds
+            : undefined,
           assetTopic: resolveVideoAssetTopic({
             category: request.category,
             audience: request.content?.audience === "kids" ? "kids" : "general",

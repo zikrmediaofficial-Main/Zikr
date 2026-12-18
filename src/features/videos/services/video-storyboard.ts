@@ -52,6 +52,17 @@ export type VideoStoryboard = {
 
 export type BuildVideoStoryboardInput = {
   requestId: string;
+  /**
+   * The longest film this storyboard may describe.
+   *
+   * 135 seconds is the short-form builder's limit and it stays the default, because that is the class
+   * of film it was written for. A whole-chapter Quran film is a different class: the renderer loops the
+   * background with `-stream_loop -1` to the length of the audio, so the storyboard's total does not
+   * have to equal the film's, and nothing downstream reads this number as a buffer. Al-Jumu'ah is 285
+   * seconds of recitation and was refused here on 2026-12-18 as if it were too long, when what it
+   * needed was a storyboard built for its own length.
+   */
+  durationCeilingSeconds?: number;
   category: string;
   audience: VideoTemplateAudience;
   durationSeconds: number;
@@ -184,8 +195,11 @@ export function buildVideoStoryboard(input: BuildVideoStoryboardInput): VideoSto
   const rawDuration = Number(input.durationSeconds);
   if (!requestId) throw new Error("A stable request ID is required for deterministic storyboard generation.");
   if (!category) throw new Error("A category is required for storyboard generation.");
-  if (!Number.isFinite(rawDuration) || rawDuration < 1 || rawDuration > 135) {
-    throw new Error("Storyboard duration must be between 1 and 135 seconds.");
+  const durationCeiling = Number.isFinite(input.durationCeilingSeconds) && (input.durationCeilingSeconds as number) > 135
+    ? Math.floor(input.durationCeilingSeconds as number)
+    : 135;
+  if (!Number.isFinite(rawDuration) || rawDuration < 1 || rawDuration > durationCeiling) {
+    throw new Error("Storyboard duration must be between 1 and " + durationCeiling + " seconds.");
   }
 
   const totalDurationSeconds = roundedSeconds(rawDuration);
