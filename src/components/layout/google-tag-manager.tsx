@@ -55,7 +55,12 @@ export function GoogleTagManager() {
           would change the reading experience on a religious site.
 
           The region list is the documented shape: one global default, then a region-scoped default.
-          A second config call per region is not the same thing and does not compose. */}
+          A second config call per region is not the same thing and does not compose.
+
+          THE CONDITION TO REMEMBER: these defaults live in the one component that emits the tags, so
+          they cannot be separated from them by accident. If a second path to GTM is ever added - a
+          marketing page, an embed, anything that loads the container outside this component - the
+          consent default has to move with it, or that path measures people without one. */}
       <Script
         id="consent-default"
         strategy="beforeInteractive"
