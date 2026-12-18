@@ -13,6 +13,7 @@ import {
   YOUTUBE_PROVIDER_UPLOADS_PER_DAY,
   YOUTUBE_UPLOADS_PER_QUOTA_DAY,
   youtubeQuotaDayStart,
+  planYoutubeLegSplit,
   youtubeReceiptTime,
   youtubeUploadsRemaining,
 } from "../../src/features/social/services/youtube-quota-budget";
@@ -93,3 +94,23 @@ assert.equal(youtubeUploadsRemaining({ used: Number.NaN }), 5, "a missing count 
 assert.equal(youtubeUploadsRemaining({ used: 1, cap: 0 }), 0, "a cap of zero refuses everything");
 
 console.log("youtube quota budget: the day boundary follows Pacific midnight, and the cap holds at both ends");
+
+// The split, asserted on the ORIGINAL row. A split that leaves youtube on the original posts the film
+// twice the next day, and the new row would look perfectly correct while it happened.
+const both = planYoutubeLegSplit({ id: "row-1", target_platforms: ["youtube", "facebook_reels"] });
+assert.deepEqual(
+  both.remainingTargets,
+  ["facebook_reels"],
+  "the original row keeps Facebook and LOSES youtube, so nothing re-posts it tomorrow",
+);
+assert.ok(!both.remainingTargets.includes("youtube"), "youtube is gone from the original, not merely deferred");
+assert.equal(both.youtubeOnly, false, "a mixed row keeps its other platform today");
+
+const youtubeOnly = planYoutubeLegSplit({ id: "row-2", target_platforms: ["youtube"] });
+assert.deepEqual(youtubeOnly.remainingTargets, [], "a YouTube-only row has nothing left to publish today");
+assert.equal(youtubeOnly.youtubeOnly, true, "so the row itself moves to the next quota day rather than being split");
+
+const noTargets = planYoutubeLegSplit({ id: "row-3", target_platforms: null });
+assert.equal(noTargets.youtubeOnly, true, "a row with no target list is treated as YouTube-only, not as safe");
+
+console.log("youtube quota budget: the split takes youtube off the original row");

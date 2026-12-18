@@ -107,6 +107,26 @@ export function youtubeReceiptTime(row: { published_at?: string | null; metadata
 }
 
 /**
+ * What a split leaves behind: the original row without youtube, and the youtube-only row for later.
+ *
+ * Split out from the writes so the thing that can go wrong is testable without a database. A split that
+ * leaves youtube on the original posts the film twice the next day, and nothing in the new row would
+ * show it - so the assertion that matters is about the ORIGINAL row's target list, not the new one's.
+ */
+export function planYoutubeLegSplit(row: {
+  id: string;
+  target_platforms: string[] | null;
+}): {
+  /** The platforms the original row keeps, with youtube removed. */
+  remainingTargets: string[];
+  /** True when the row was YouTube-only, so there is no sibling to create. */
+  youtubeOnly: boolean;
+} {
+  const remainingTargets = (row.target_platforms ?? []).filter((platform) => platform !== "youtube");
+  return { remainingTargets, youtubeOnly: remainingTargets.length === 0 };
+}
+
+/**
  * Take YouTube off a row and give it its own row on the next quota day.
  *
  * The row's other platforms are not the cap's business. A film that also goes to Facebook publishes
@@ -140,11 +160,11 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
   );
   let moved = 0;
   for (const row of rows ?? []) {
-    const targets = (row.target_platforms ?? []).filter((platform) => platform !== "youtube");
+    const { remainingTargets: targets, youtubeOnly } = planYoutubeLegSplit(row);
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown>
       : {};
-    if (targets.length > 0) {
+    if (!youtubeOnly) {
       // The rest of the film still goes out today; only the YouTube leg is deferred.
       await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
         method: "PATCH",
