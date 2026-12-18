@@ -2003,15 +2003,22 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          if [ -f .next/prerender-manifest.json ]; then
-            node -e '
-              const m = require("./.next/prerender-manifest.json");
-              const skip = /^(\/admin|\/api|\/auth|\/en\/admin)(\/|$)/;
-              const routes = Object.keys(m.routes ?? {}).filter((p) => !skip.test(p));
-              require("fs").writeFileSync("/tmp/public-routes.txt", routes.join("\n") + "\n");
-              console.log(`[warm] ${routes.length} routes from the prerender manifest`);
-            '
+          # The warm walks the routes this deploy changed, plus the landing pages - not all 1701.
+          # On 18 December the hourly 504 count peaked at 2764 and 2369 on exactly the hours a
+          # deploy's full warm and five preview sweeps were running, against a baseline of 1 to 600:
+          # our own warming was making the site time out for readers. A route that changed nothing
+          # has the same cached bytes it had before this deploy.
+          SERVED=$(curl -s -m 10 -A "zikr-deploy-warm/1.0" "${SITE_URL:-https://zikrmediaofficial.dpdns.org}/api/health" | sed -n 's/.*"commit":"\([a-f0-9]\{40\}\)".*/\1/p' || true)
+          if [ -n "$SERVED" ] && git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
+            git diff --name-only "$SERVED" HEAD > /tmp/changed-files.txt || true
+            echo "[warm] diff ${SERVED:0:8}..HEAD: $(wc -l < /tmp/changed-files.txt) changed files"
+          else
+            echo "[warm] served commit unknown (${SERVED:-none}); the selector will warm every route"
           fi
+          SELECT_ARGS=(--manifest .next/prerender-manifest.json --max-routes 400)
+          if [ -s /tmp/changed-files.txt ]; then SELECT_ARGS+=(--changed-files /tmp/changed-files.txt); fi
+          node scripts/ci/select-warm-routes.mjs "${SELECT_ARGS[@]}" > /tmp/public-routes.txt
+          echo "[warm] $(wc -l < /tmp/public-routes.txt) routes selected"
           node scripts/ci/warm-public-routes.mjs \
             --base "${SITE_URL:-https://zikrmediaofficial.dpdns.org}" \
             --from-app-dir \
