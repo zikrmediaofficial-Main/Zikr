@@ -1,5 +1,10 @@
 // The rule that turns "did this run" into a verdict, exercised without a network.
 //
+// An .mjs test, not a .ts one: the script under test is plain ESM that a workflow runs with `node`,
+// and a TypeScript test importing an undeclared .mjs is a TS7016 in this project's strict config.
+// A declaration file was the first attempt; it has to be .d.mts to be found beside an .mjs, and the
+// build then parsed it as JavaScript. A plain .mjs test has neither problem.
+//
 // The failure this exists for: on 2026-12-18 the Supabase production health gate last ran at
 // 18:04:03Z and nothing said anything for three and a half hours. A monitor that has stopped and a
 // monitor that has found nothing wrong both produce no output, and the absence read as health.
@@ -8,7 +13,7 @@ import assert from "node:assert/strict";
 import { parseHeartbeat, staleness } from "../heartbeat.mjs";
 
 const now = Date.parse("2026-12-18T21:30:00Z");
-const record = (lastRunAt: string) => JSON.stringify({ name: "gate", lastRunAt, runId: "1" });
+const record = (lastRunAt) => JSON.stringify({ name: "gate", lastRunAt, runId: "1" });
 
 // A missing heartbeat is stale. It is not "healthy because nothing failed": a check that cannot
 // read the evidence has failed to look, and failing to look is the failure this rule is about.
@@ -43,6 +48,6 @@ assert.equal(skewed.stale, false);
 // parseHeartbeat keeps the record so a watchdog can name the run it last saw.
 const parsed = parseHeartbeat(record("2026-12-18T21:00:00Z"));
 assert.equal(parsed.ok, true);
-assert.equal((parsed as { record: { runId: string } }).record.runId, "1");
+assert.equal(parsed.record.runId, "1");
 
 console.log("heartbeat: a missing or unreadable heartbeat is stale, and the allowance is a threshold rather than a guess");
