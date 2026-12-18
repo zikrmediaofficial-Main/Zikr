@@ -154,9 +154,28 @@ jobs:
                   -H 'Content-Type: application/json' \
                   "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-
           }
+          # Every read below goes through this. The management endpoint answers a failing query
+          # with a 200 and a {"message": "..."} body, so a check that only looks for the row it
+          # wanted can print an error and still pass - which is what happened on the first apply:
+          # the ledger read asked for `inserted_at`, a column schema_migrations does not have, the
+          # step printed 42703 as its output and the job went green.
+          ask_rows() {
+            local out
+            out=$(ask "$1")
+            if printf '%s' "$out" | grep -q '"message"'; then
+              echo "ASSERT FAILED: the catalog answered with an error, not rows: $out"
+              return 1
+            fi
+            printf '%s\n' "$out"
+          }
           version=$(basename "$MIGRATION" | sed -E 's/^([0-9]+)_.*/\1/')
           echo "ledger, as the database holds it:"
-          ask "select version, name, inserted_at from supabase_migrations.schema_migrations where version = '$version'"
+          # The columns this table actually has. It has no inserted_at; asking for one is how this
+          # read-back came to prove nothing while looking like it had.
+          ledger=$(ask_rows "select version, name from supabase_migrations.schema_migrations where version = '$version'") || exit 1
+          echo "$ledger"
+          printf '%s' "$ledger" | grep -q "\"$version\"" || { echo "ASSERT FAILED: the ledger holds no row for $version"; exit 1; }
+          echo "the ledger holds a row for $version"
           echo
 
           constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
@@ -164,7 +183,7 @@ jobs:
             in_list=$(printf "'%s'," $constraints | sed 's/,$//')
             # The definition, not the name: a constraint can carry the right name and the wrong
             # predicate, and a name check answers "present" to both.
-            out=$(ask "select conname, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ($in_list) order by 1")
+            out=$(ask_rows "select conname, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ($in_list) order by 1") || exit 1
             echo "pg_constraint says: $out"
             for con in $constraints; do
               echo "$out" | grep -q "\"$con\"" || { echo "ASSERT FAILED: constraint $con does not exist"; exit 1; }
@@ -184,7 +203,7 @@ jobs:
           indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
           if [ -n "$indexes" ]; then
             in_list=$(printf "'%s'," $indexes | sed 's/,$//')
-            out=$(ask "select c.relname, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ($in_list) order by 1")
+            out=$(ask_rows "select c.relname, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ($in_list) order by 1") || exit 1
             echo "pg_index says: $out"
             for idx in $indexes; do
               echo "$out" | grep -q "\"$idx\"" || { echo "ASSERT FAILED: index $idx does not exist"; exit 1; }
