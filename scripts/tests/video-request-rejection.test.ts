@@ -82,3 +82,12 @@ assert.match(requestsClient, /needs_source: "border-amber-800 bg-amber-700 text-
 assert.match(requestsClient, /r\.status === "needs_source"/, "and it counts as needing review there too");
 
 console.log("Needs-source state contracts passed.");
+
+// The note in the type file is load-bearing: without it the next person adds a member,
+// the compiler stays quiet, and a surface falls through to a default. Assert it exists
+// and that it names the surfaces, so it is not tidied away as noise.
+assert.match(sharedType, /The compiler will not help you add a member here/, "the type carries the warning about non-exhaustive consumers");
+for (const surface of ["saved-videos-panel.tsx", "/admin/queues", "/admin/video/requests", "app/api/admin/videos/route.ts"]) {
+  assert.ok(sharedType.includes(surface), `the note names ${surface} as a place to check`);
+}
+console.log("Status union warning contract passed.");
