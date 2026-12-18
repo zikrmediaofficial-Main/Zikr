@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUNDLED_QURAN_SURAH_IDS } from "../../src/features/videos/services/bundled-quran-audio";
 import {
+  AYAHS_DRAWN_ACROSS_PAGES,
   leadingBasmala,
+  mayDrawAyahAcrossPages,
   planAyahPages,
   quranFilmAyahTexts,
   quranFilmBodyText,
@@ -29,13 +31,34 @@ const ayahsOf = (surahId: number) =>
 
 const tokens = (value: string) => value.replace(/\\N/g, " ").trim().split(/\s+/).filter(Boolean);
 
-// Why this is absolute rather than "unless the ayah is too long": the film draws no ayah marker on any
-// page, so a page that continues an ayah is indistinguishable from a page that starts a new verse. On
-// 2026-12-18 Al-Jumu'ah 62 and Al-Munafiqun 63 were measured against this rule and put back out of the
-// filmable list for exactly that reason - their fifth and fourth ayahs run 221 and 240 characters, which
-// is three pages at this size, and the continuation page carried nothing to say so. The break itself was
-// clean: every page ended between two words. A wider composition or an ayah marker on the continuation
-// page would let them in; until one of those exists, a bundled chapter may not split an ayah.
+/** The guard as a function, so the test can watch it fail and not only watch it pass. */
+function assertNoUnlistedSplits(plan: { splitAyahs: number[] }, surahId: number): void {
+  const unlisted = plan.splitAyahs.filter((ayahNumber) => !mayDrawAyahAcrossPages(surahId, ayahNumber));
+  assert.deepEqual(
+    unlisted,
+    [],
+    `no ayah of surah ${surahId} may be drawn across pages unless it is named in AYAHS_DRAWN_ACROSS_PAGES`,
+  );
+}
+
+// Watched failing: an ayah that is not on the list is refused. If this ever stops throwing, the rule has
+// quietly become "any ayah may split", which is the defect the list exists to prevent.
+assert.throws(
+  () => assertNoUnlistedSplits({ splitAyahs: [5] }, 1),
+  /may be drawn across pages unless/,
+  "the guard refuses an unlisted split",
+);
+assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[62], [2, 5, 8, 9, 11], "Al-Jumu'ah's split ayahs, measured at 26x3");
+assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[63], [1, 4, 7, 8, 9, 10], "Al-Munafiqun's split ayahs, measured at 26x3");
+
+// Why this is a named list rather than "unless the ayah is too long": the rule is that a page never
+// splits an ayah, and the only exception is an ayah that a page can prove it is continuing. On 2026-12-18
+// Al-Jumu'ah 62 and Al-Munafiqun 63 were measured against the absolute rule and put back out of the
+// filmable list, because their fifth and fourth ayahs run 221 and 240 characters - three pages at this
+// size - and the continuation page carried nothing to say which ayah it belonged to. The break itself was
+// clean: every page ended between two words. The film now draws an ayah marker on a continuation page, so
+// those ayahs are named in AYAHS_DRAWN_ACROSS_PAGES and no others are. Every other ayah of every bundled
+// chapter still has to stay whole, and the guard is asserted failing on an unlisted split below.
 //
 // The composition every bundled quran film resolves: 26 characters a line, 3 lines a page.
 const COMPOSITION = { lineChars: 26, linesPerPage: 3 };
@@ -46,12 +69,22 @@ for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
   assert.ok(ayahs.length > 0, `surah ${surahId} has its text in the repository`);
   const plan = planAyahPages(ayahs, COMPOSITION);
 
-  // The rule the scenario spec has always stated: a span is never split mid-ayah.
+  // The rule the scenario spec has always stated: a span is never split mid-ayah, except the ayahs a
+  // chapter names in AYAHS_DRAWN_ACROSS_PAGES - and the list has to be exactly the ayahs that split, so it
+  // cannot rot into a permission for ayahs that no longer need it.
+  assertNoUnlistedSplits(plan, surahId);
   assert.deepEqual(
     plan.splitAyahs,
-    [],
-    `no ayah of bundled surah ${surahId} may be split across pages at ${COMPOSITION.lineChars}x${COMPOSITION.linesPerPage}`,
+    (AYAHS_DRAWN_ACROSS_PAGES[surahId] ?? []).slice(),
+    `surah ${surahId} splits exactly the ayahs named for it, at ${COMPOSITION.lineChars}x${COMPOSITION.linesPerPage}`,
   );
+  for (const [index, page] of plan.pageAyahs.entries()) {
+    if (!page.continuation) continue;
+    assert.ok(
+      plan.splitAyahs.includes(page.ayahNumber),
+      `surah ${surahId} page ${index + 1} continues ayah ${page.ayahNumber}, and that is an ayah the plan split`,
+    );
+  }
   for (const page of plan.pages) {
     // A page fits the budget, or it holds one whole ayah that could not fit - a verse is never cut to make a
     // page tidy. Al-Fatiha's last ayah is 90 characters against a 78-character page.
@@ -72,19 +105,39 @@ for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
   // time, and finish on the last one. A page boundary that fell inside a verse would fail this walk.
   const ayahTokens = ayahs.map((ayah) => tokens(ayah.text));
   let cursor = 0;
+  // Where in the current ayah the walk stands. It is only ever non-zero for an ayah that
+  // AYAHS_DRAWN_ACROSS_PAGES names, because a page that ends inside a verse is the one thing this walk
+  // exists to catch - and the named exception is what makes such a page legal now that it carries a
+  // marker saying which ayah it continues.
+  let withinAyah = 0;
   for (const [pageIndex, page] of plan.pages.entries()) {
     const pageTokens = tokens(page);
     let consumed = 0;
     while (consumed < pageTokens.length) {
       const current = ayahTokens[cursor];
       assert.ok(current, `surah ${surahId} page ${pageIndex + 1}: the pages do not run past the last ayah`);
+      const remaining = current.slice(withinAyah);
+      // A page holds as much of this ayah as it has room for: a whole ayah, or a prefix of one when the
+      // ayah is one the chapter names as drawable across pages.
+      const take = Math.min(remaining.length, pageTokens.length - consumed);
       assert.deepEqual(
-        pageTokens.slice(consumed, consumed + current.length),
-        current,
-        `surah ${surahId} page ${pageIndex + 1}: a page may only end where an ayah ends`,
+        pageTokens.slice(consumed, consumed + take),
+        remaining.slice(0, take),
+        `surah ${surahId} page ${pageIndex + 1}: a page may only end where an ayah ends, or inside an ayah named in AYAHS_DRAWN_ACROSS_PAGES`,
       );
-      consumed += current.length;
-      cursor += 1;
+      consumed += take;
+      withinAyah += take;
+      if (withinAyah === current.length) {
+        cursor += 1;
+        withinAyah = 0;
+      }
+    }
+    if (withinAyah !== 0) {
+      // A page ended inside a verse. That is legal only for a named ayah, and only when the plan said so.
+      assert.ok(
+        mayDrawAyahAcrossPages(surahId, ayahs[cursor].ayahNumber),
+        `surah ${surahId} page ${pageIndex + 1} ends inside ayah ${ayahs[cursor].ayahNumber}, which is not named in AYAHS_DRAWN_ACROSS_PAGES`,
+      );
     }
   }
   assert.equal(cursor, ayahs.length, `surah ${surahId}: every ayah is drawn exactly once`);

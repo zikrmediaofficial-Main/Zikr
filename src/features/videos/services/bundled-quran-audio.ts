@@ -77,10 +77,12 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   // and SHA-1 in approved-sources.json under whole_surah_files, with its own record in
   // docs/audio/QURAN_BUNDLED_BATCH_*.md.
   //
-  // Al-Jumu'ah 62 and Al-Munafiqun 63 are NOT here although both are vendored, registered and under the
-  // ceiling. Their ayahs run past two pages at 26x3 and the film draws no ayah marker, so a continuation
-  // page reads as a new verse: measured on 2026-12-18, page 10 of Al-Jumu'ah is the last line of ayah 5
-  // and nothing on it says which ayah it belongs to. They need a wider composition or a marker first.
+  // Al-Jumu'ah 62 and Al-Munafiqun 63 are at the end of this list. They were held out until the film
+  // drew an ayah marker on a continuation page: their ayahs run past two pages at 26x3, and measured on
+  // 2026-12-18 page 10 of Al-Jumu'ah was the last line of ayah 5 with nothing on it saying so. The marker
+  // landed, and the two chapters are named ayah by ayah in AYAHS_DRAWN_ACROSS_PAGES so the exception
+  // stays a list rather than a rule. Al-Jumu'ah is the chapter the Friday slot asks for by name, so until
+  // these two lines existed that slot could not film at all.
   // Al-Balad 90 and Al-Bayyina 98 are also not here: under the ceiling, but their recordings were never
   // fetched, so there is no file to film.
   { surahId: 75, file: "audio/quran/075.mp3", durationSeconds: 291.004, ayahCount: 40 },
@@ -96,6 +98,8 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 91, file: "audio/quran/091.mp3", durationSeconds: 108.904, ayahCount: 15 },
   { surahId: 92, file: "audio/quran/092.mp3", durationSeconds: 147.827, ayahCount: 21 },
   { surahId: 96, file: "audio/quran/096.mp3", durationSeconds: 125.858, ayahCount: 19 },
+  { surahId: 62, file: "audio/quran/062.mp3", durationSeconds: 285.048125, ayahCount: 11 },
+  { surahId: 63, file: "audio/quran/063.mp3", durationSeconds: 293.486, ayahCount: 11 },
 ] as const;
 
 /**

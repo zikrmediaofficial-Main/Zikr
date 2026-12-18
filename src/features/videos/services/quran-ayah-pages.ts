@@ -75,6 +75,29 @@ export function quranFilmAyahTexts(ayahs: readonly QuranFilmAyah[]): string[] {
     });
 }
 
+/**
+ * The ayahs this renderer may draw across pages, by chapter, and no others.
+ *
+ * The rule is that a page never splits an ayah. It has one exception, and the exception is a list rather
+ * than a loosened rule: a page that continues an ayah now carries an ayah marker, so a continuation page
+ * can no longer be mistaken for the start of a new verse. That is what lets a chapter whose verses run
+ * past two pages be filmable at all.
+ *
+ * The lists are measured, not chosen. At 26 characters a line and 3 lines a page, these are exactly the
+ * ayahs of these two chapters longer than 156 characters: Al-Jumu'ah 5 is 221 and takes four pages,
+ * Al-Munafiqun 4 is 240. Every other ayah of every bundled chapter still has to stay whole, and the test
+ * watches this guard fail when an ayah is dropped from a list.
+ */
+export const AYAHS_DRAWN_ACROSS_PAGES: Readonly<Record<number, readonly number[]>> = {
+  62: [2, 5, 8, 9, 11],
+  63: [1, 4, 7, 8, 9, 10],
+};
+
+/** Whether this ayah may be drawn across pages: only the chapters above, and only for those ayahs. */
+export function mayDrawAyahAcrossPages(surahId: number, ayahNumber: number): boolean {
+  return (AYAHS_DRAWN_ACROSS_PAGES[surahId] ?? []).includes(ayahNumber);
+}
+
 export type AyahPageMeta = {
   /** The ayah the page opens with, or the ayah it continues. */
   ayahNumber: number;
