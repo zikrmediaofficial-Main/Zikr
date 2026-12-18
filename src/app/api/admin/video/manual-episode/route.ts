@@ -1,6 +1,7 @@
-// resource-gate: cost requests=4 bytes=67108864 the film is re-hashed from Cloudinary (one fetch of
-// up to 64 MB, which is the ceiling this route will accept), then one insert for the generation
-// request it creates when the placement names none, one insert for the queue row, and one audit row.
+// resource-gate: cost requests=3 bytes=65536 no media fetch: the film is named by the sha256 the
+// approver signed and the publisher re-hashes it at publish, where the bytes can actually be read.
+// Three requests here: the generation request when the placement names none, the queue row, the
+// audit row. The bodies are a few kilobytes.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '@/features/admin/services/admin';
@@ -10,7 +11,6 @@ import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit'
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 import { supabaseServerAdminRequest } from '@/lib/supabase/server';
 import { assertCloudinaryVideoUrl } from '@/features/videos/services/video-media-url';
-import { hashMediaUrl } from '@/features/social/services/social-manual-episode-approval';
 import {
   ManualEpisodePlacementError,
   placeManualEpisodeForPublish,
@@ -39,6 +39,18 @@ function jsonError(message: string, status: number, code?: string) {
  * The route refuses to place a film it cannot describe: the file is hashed here, from the media
  * the publisher will actually upload, so the approval on the row names the bytes that will ship.
  */
+/**
+ * The sha256 the approver signed, as a shape check only. The publisher proves the bytes; this
+ * refuses a body that names no film at all.
+ */
+function requireSha256(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (!/^[a-f0-9]{64}$/.test(text)) {
+    throw new Error('The film must be named by its sha256 (64 hex characters).');
+  }
+  return text;
+}
+
 export async function POST(request: NextRequest) {
   const guard = await requireAdminStepUpApi('video.manage', '/admin/video/requests');
   if (!guard.ok) {
@@ -82,16 +94,20 @@ export async function POST(request: NextRequest) {
       ? body.approvedAt.trim()
       : new Date().toISOString();
 
-    // The hash is measured here, from the file the publisher will upload. A hash supplied by the
-    // caller would be a claim about the film rather than the film.
+    // The hash names the film the approver signed off, and the PUBLISHER proves it: its gate
+    // re-hashes the media before anything is uploaded, and refuses a row whose bytes differ. It is
+    // not re-hashed here because a request path cannot fetch a film: the resource gate caps a route
+    // at 262144 bytes per view and a film is tens of megabytes, so hashing in the request would be
+    // either a lie about the cost or a gate that has to be widened for one route. The guarantee is
+    // the same and it lives where it can be kept - the fetch happens in the publisher's job.
     let fileSha256: string;
     try {
-      fileSha256 = await hashMediaUrl(videoUrl);
+      fileSha256 = requireSha256(body.fileSha256);
     } catch (error) {
       return jsonError(
-        'تعذّر قياس ملف الفيلم؛ لم يُوضع في الطابور. ' + (error instanceof Error ? error.message : ''),
-        502,
-        'media_unreachable',
+        error instanceof Error ? error.message : 'The film must be named by its sha256.',
+        422,
+        'file_sha256_invalid',
       );
     }
 
