@@ -1657,10 +1657,16 @@ export function makeAss(
       assEscape(RLM + "تكملة الآية " + toArabicIndic(page.ayahNumber)),
     ];
   });
+  // The verse is placed by the look, not by the style alone: an explicit \an5\pos overrides the style's
+  // alignment and margin, which is why the full-frame look's caption placement never took effect - the
+  // motion half of it did, the caption half was defeated by this line. With the look on, the block is
+  // anchored to the bottom and sits at the look's own margin, so the picture keeps its top two thirds.
+  const verseAnchor = look.enabled
+    ? "\\an2\\pos(" + composition.bodyX + "," + (height - fullFrameCaptionMargin(height, look)) + ")"
+    : "\\an5\\pos(" + composition.bodyX + "," + composition.bodyAnchorY + ")";
   const textEvents = captionCues.map((cue) =>
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
-    ",Verse,,0,0,0,,{\\fad(180,180)\\an5\\pos(" +
-    composition.bodyX + "," + composition.bodyAnchorY + ")}" + assEscape(cue.text),
+    ",Verse,,0,0,0,,{\\fad(180,180)" + verseAnchor + "}" + assEscape(cue.text),
   );
   const badge = assEscape(categoryLabel(category, audience));
   const source = assEscape(RLM + "المصدر: " + displaySource(sourceUrl));
