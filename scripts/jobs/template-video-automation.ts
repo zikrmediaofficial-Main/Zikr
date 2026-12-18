@@ -1700,6 +1700,20 @@ export function makeAss(
       "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
       ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.975) + ")}" + endCardCredit,
     );
+    // The credit above names the audio host. The text on the card is Tanzil's, under CC BY 3.0, which
+    // asks for the source and a link wherever the text travels - and a frame travels without its
+    // caption when someone re-uploads it. One line, above the audio credit, so both owners are named
+    // on the surface that leaves the app. See docs/quran/TEXT_RIGHTS_RECORD_2026-12-18.md.
+    // The right-to-left mark opens the line so the Arabic label lays out at the right edge and the
+    // Latin attribution runs to its left, which is how the line reads; without it the paragraph
+    // direction is decided by the Latin majority and the label lands on the wrong side.
+    const textCredit = assEscape(
+      "\u200Fالنص: Tanzil Quran Text (Uthmani) 1.1 — tanzil.net — CC BY 3.0",
+    );
+    events.push(
+      "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.944) + ")}" + textCredit,
+    );
   }
   return [
     "[Script Info]",
