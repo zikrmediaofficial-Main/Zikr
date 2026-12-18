@@ -122,16 +122,18 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
         timeout-minutes: 15
 
-      - name: Verify content bundles match their sources
+      # The bundles are generated, not authored: the Worker cannot walk the repository, so the build
+      # writes them and the runtime reads what the build wrote. This step used to also compare the
+      # freshly generated files against a committed copy and fail when they differed, which made every
+      # content PR carry a regenerated generated file. Two content PRs touching unrelated articles then
+      # conflicted on article-files.json, and the conflict was resolved by regenerating the file rather
+      # than by anything a reviewer could read. The comparison tested a copy against itself, so it goes;
+      # the generation stays, because the tests below and the build both need the file to exist.
+      - name: Generate the content bundles
         shell: bash
         run: |
           set -euo pipefail
           node scripts/build-content-bundles.mjs
-          if ! git diff --quiet -- public/content-bundles; then
-            echo "::error::public/content-bundles is stale. Run: node scripts/build-content-bundles.mjs and commit the result."
-            git --no-pager diff --stat -- public/content-bundles
-            exit 1
-          fi
         timeout-minutes: 5
 
       # These two guards read source only and ran exclusively in the deploy job until
