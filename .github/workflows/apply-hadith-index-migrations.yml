@@ -30,6 +30,9 @@ jobs:
         supabase/migrations/20261212060000_hadiths_book_page_index_and_unread_indexes.sql
         supabase/migrations/20261212070000_hadiths_book_sort_number_index.sql
         supabase/migrations/20261217120000_hadiths_published_number_index.sql
+        supabase/migrations/20261218160000_hadiths_published_export_order_index.sql
+        supabase/migrations/20261212020000_hadiths_source_picker_index.sql
+        supabase/migrations/20261214030000_hadith_book_listing_index.sql
     steps:
       - uses: actions/checkout@v7
 
