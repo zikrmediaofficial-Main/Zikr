@@ -66,7 +66,13 @@ function latestConstraintValues(name: string): string[] {
 }
 
 const types = readFileSync("src/lib/types/video.ts", "utf8");
-const statusUnion = /status:\s*([^;]+);/.exec(types)?.[1] ?? "";
+// Anchored to a QUOTED union, not to the word "status:" followed by anything up to a semicolon.
+// On 2026-12-18 #1033 added a doc comment reading "Nothing in this codebase switches exhaustively
+// on this status: consumers compare …", which that looser pattern matched first - so the union
+// parsed as [] and the contract failed on a comment rather than on the types. A test that can be
+// broken by prose is not testing the types.
+const statusUnion = /status:\s*((?:'[a-z_]+'\s*\|\s*)*'[a-z_]+')\s*;/.exec(types)?.[1] ?? "";
+assert.ok(statusUnion, "VideoGenerationRequest.status must be a union of quoted literals");
 const tsStatuses = [...statusUnion.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
 assert.deepEqual(tsStatuses, latestConstraintValues("video_generation_requests_status_check"), "VideoGenerationRequest.status must equal the DB status constraint");
 
