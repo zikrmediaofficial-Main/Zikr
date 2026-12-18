@@ -6,7 +6,8 @@
   "asset_id": "recitation.quran-foundation",
   "reciter_code": "AbdulBasetMurattal",
   "fetched_at": "2026-12-18",
-  "note": "also served byte-identically at https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/003123.mp3 - one master, two covered hosts"
+  "note": "also served byte-identically at https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/003123.mp3 - one master, two covered hosts",
+  "obtained_via": "direct"
  },
  {
   "sha256": "ae0ed934a773c7070d29ae6dd78f0877cf80a992274e1919e0aefba5b8deacae",
@@ -15,7 +16,8 @@
   "asset_id": "recitation.quran-foundation",
   "reciter_code": "AbdulBasetMurattal",
   "fetched_at": "2026-12-18",
-  "note": "same file at everyayah.com/data/Abdul_Basit_Murattal_192kbps/037146.mp3"
+  "note": "same file at everyayah.com/data/Abdul_Basit_Murattal_192kbps/037146.mp3",
+  "obtained_via": "direct"
  },
  {
   "sha256": "a2e9eba0e1dc44f3fc82decdf2934603cbc22c8e53f6ac97354c020ad1b7cadc",
@@ -24,7 +26,8 @@
   "asset_id": "recitation.quran-foundation",
   "reciter_code": "Alafasy",
   "fetched_at": "2026-12-18",
-  "note": "the recording four آية اليوم shorts were verified against"
+  "note": "the recording four آية اليوم shorts were verified against",
+  "obtained_via": "direct"
  },
  {
   "sha256": "f5ffb9112e97a9e266cd84d497e7301aea02914ee6efdacb1efda75adeddf405",
@@ -33,7 +36,8 @@
   "asset_id": "recitation.quran-foundation",
   "reciter_code": "Alafasy",
   "fetched_at": "2026-12-18",
-  "note": null
+  "note": null,
+  "obtained_via": "direct"
  },
  {
   "sha256": "50d2aab883402f7590e6514d1d2ca134993b51143e9db40656f59f513334492c",
@@ -42,7 +46,8 @@
   "asset_id": "recitation.quran-foundation",
   "reciter_code": "AbdulBasetMurattal",
   "fetched_at": "2026-12-18",
-  "note": null
+  "note": null,
+  "obtained_via": "direct"
  },
  {
   "sha256": "653ef77487978c7a07ea2451af6da07f0c593a8055b93931e291aeea68af1fec",
@@ -51,7 +56,8 @@
   "asset_id": "recitation.aaqib-azeez",
   "reciter_code": "AaqibAzeez",
   "fetched_at": "2026-12-18",
-  "note": "chapter 37, CC0; the host is cleared but this asset is per file, so the hash is what clears it"
+  "note": "chapter 37, CC0; the host is cleared but this asset is per file, so the hash is what clears it",
+  "obtained_via": "direct"
  },
  {
   "sha256": "c576f1943f9624924329d82577dad75c5f22e147464cefe0c697dfb2538964d5",
@@ -60,6 +66,7 @@
   "asset_id": "recitation.quranicaudio",
   "reciter_code": "Husary",
   "fetched_at": "2026-12-18",
-  "note": "a blocked host on purpose: the index must refuse this object, and the old hardcoded allowlist passed it"
+  "note": "a blocked host on purpose: the index must refuse this object, and the old hardcoded allowlist passed it",
+  "obtained_via": "direct"
  }
 ]

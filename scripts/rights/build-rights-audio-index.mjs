@@ -48,13 +48,16 @@ const RULE = [
   "Two questions, answered separately.",
   "Is the object covered? Hash the audio the render used and look it up. A hash that matches a known",
   "master or a known CC0 file is covered; any other hash is unknown. A host name never answers this.",
-  "Is the venue permitted? The host the file was fetched from must be named by Quran Foundation's own",
-  "documents, or be a venue we hold a separate basis for.",
+  "Is the venue permitted? Two grants, not one. A direct download is permitted when the host is named",
+  "by Quran Foundation's own documents, or when we hold a separate basis for it. A file obtained through",
+  "the Quran Foundation API is permitted when the venue is one the API delivers from, because that grant",
+  "travels with the content the API serves - which is why the API can serve from a host the documents",
+  "never name. The source record must say HOW the file was obtained, not only where it lives.",
   "Publish when the object is covered, whatever permitted venue delivered it.",
   "Publish with a record when the object is unknown but the venue is permitted: the record says the",
   "audio was unknown, and the row carries the host and the hash so the gap is countable.",
-  "Refuse when the object is unknown and the venue is not permitted, and refuse when the row names no",
-  "source at all.",
+  "Refuse when the object is unknown and the venue is not permitted for the way it was obtained, and",
+  "refuse when the row names no source at all.",
   "A refusal is a fact about the record, not an opinion about the audio.",
 ].join(" ");
 
@@ -75,8 +78,9 @@ const venues = venueList.hosts
     return {
       host: String(entry.host).toLowerCase(),
       asset_id: entry.asset_id,
-      // A venue is permitted only when the register says so, with a basis and a date.
-      permitted: venue?.permitted === true,
+      // Two grants, kept apart: what may be fetched directly, and what may be delivered by the API.
+      permitted_direct: venue?.permitted_direct === true,
+      permitted_via_api: venue?.permitted_via_api === true,
       basis: venue?.basis ?? null,
       basis_url: venue?.url ?? null,
       note: venue?.note ?? null,
@@ -127,6 +131,7 @@ if (existsSync(OBJECTS)) {
       reciter_code: item.reciter_code ?? null,
       fetched_at: item.fetched_at ?? null,
       coverage, basis,
+      obtained_via: item.obtained_via ?? "unrecorded",
       note: item.note ?? null,
     });
   }
@@ -148,8 +153,11 @@ const index = {
 };
 
 writeFileSync(OUT, JSON.stringify(index, null, 2) + "\n", "utf8");
-const permitted = venues.filter((v) => v.permitted).map((v) => v.host);
+const direct = venues.filter((v) => v.permitted_direct).map((v) => v.host);
+const viaApi = venues.filter((v) => v.permitted_via_api && !v.permitted_direct).map((v) => v.host);
 const covered = objects.filter((o) => o.coverage === "covered").length;
 console.log(`wrote ${OUT}`);
-console.log(`venues: ${venues.length} (permitted: ${permitted.join(", ") || "none"})`);
+console.log(`venues: ${venues.length}`);
+console.log(`  direct:  ${direct.join(", ") || "none"}`);
+console.log(`  via API only: ${viaApi.join(", ") || "none"}`);
 console.log(`objects: ${objects.length} (covered: ${covered})`);

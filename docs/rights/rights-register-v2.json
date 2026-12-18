@@ -3094,10 +3094,11 @@
     ]
    },
    "venue": {
-    "permitted": true,
+    "permitted_direct": true,
+    "permitted_via_api": false,
     "basis": "Wikimedia Commons file pages, read at source 2026-12-18",
     "url": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
-    "note": "upload.wikimedia.org hosts everything on Commons, so the venue clears nothing on its own: this asset's licence is per file and the hash decides."
+    "note": "Not Quran Foundation content, so there is no API delivery. upload.wikimedia.org hosts everything on Commons, so the venue clears nothing on its own: this asset's licence is per file and the hash decides."
    }
   },
   {
@@ -3507,10 +3508,11 @@
    "review_by": null,
    "basis": "third-party-licence",
    "venue": {
-    "permitted": true,
+    "permitted_direct": true,
+    "permitted_via_api": true,
     "basis": "Quran Foundation FAQ, read at source 2026-12-18",
     "url": "https://api-docs.quran.foundation/docs/tutorials/faq/",
-    "note": "We take no licence from everyayah; the licence is Quran Foundation's, for a recording Quran Foundation distributes, delivered through this venue. The venue is permitted; coverage is still decided by the object's hash."
+    "note": "We take no licence from everyayah; the licence is Quran Foundation's, for a recording Quran Foundation distributes. The FAQ names it as a covered host for direct download. Coverage is still decided by the object's hash."
    }
   },
   {
@@ -3549,7 +3551,8 @@
    "review_by": null,
    "basis": "third-party-licence",
    "venue": {
-    "permitted": false,
+    "permitted_direct": false,
+    "permitted_via_api": false,
     "basis": "named in neither QF document",
     "url": null,
     "note": "An object from this venue is covered only if its hash matches a known Quran Foundation master, which is a fact about the file rather than the venue."
@@ -3591,10 +3594,11 @@
    "review_by": null,
    "basis": "third-party-licence",
    "venue": {
-    "permitted": true,
+    "permitted_direct": true,
+    "permitted_via_api": true,
     "basis": "QF Developer Terms 3.1 (quranicaudio.com and download.quranicaudio.com), read at source 2026-12-18",
     "url": "https://api-docs.quran.foundation/legal/developer-terms/",
-    "note": "mirrors.quranicaudio.com is not named in either QF document. It is where QF's own API serves Husary and Tablawi. Not decided here; recorded as the one open venue question."
+    "note": "quranicaudio.com and download.quranicaudio.com are named for direct download. mirrors.quranicaudio.com is not - see its own entry in audio-venues.json, which is where the API-only permission lives."
    }
   },
   {
@@ -3641,10 +3645,11 @@
    "review_by": "2027-03-13",
    "basis": "third-party-licence",
    "venue": {
-    "permitted": true,
+    "permitted_direct": true,
+    "permitted_via_api": true,
     "basis": "QF Developer Terms 3.1, read at source 2026-12-18",
     "url": "https://api-docs.quran.foundation/legal/developer-terms/",
-    "note": "the Foundation's own audio hosts"
+    "note": "The Foundation's own audio hosts. Direct download and API delivery are both permitted."
    }
   },
   {
@@ -3795,6 +3800,18 @@
    "breaks_if": "a downloaded recording is kept on our servers longer than a week, or a build renders from a file older than that",
    "why_it_matters": "the terms say recording files kept on a Developer's servers may be stored for no longer than 1 week, and that stopping playback is not sufficient: the file must be deleted",
    "action_when_broken": "delete the file and re-fetch; never render from a file that has outlived the week",
+   "recorded_at": "2026-12-18"
+  },
+  {
+   "id": "condition.gate-refuses-a-row-with-no-source",
+   "stated_to": "internal: the publishing pipeline",
+   "stated_in": "decision of 18 December 2026; worked example drawn from our own channel",
+   "text_ar": "الصف الذي لا يستطيع تسمية ما سيُشغّله يُرفض عند الإدراج. المثال العملي: فيلما بدر ويونس لو أُدرجا اليوم لَرُفِضا، لأن صوتهما مزيج ولم يُسجَّل hash الملف المصدر قط.",
+   "text_en": "A row that cannot name what it will play is refused at enqueue. Worked example: بدر and يونس, re-enqueued today, would be refused - their audio is a mix and the source file's hash was never recorded. They are already published and the rule applies forward, so nothing comes down; the next row that cannot name what it plays is refused rather than published with a hope.",
+   "true_today": "not yet enforced; the enqueue path is the factory lane's. The index and the rule it applies exist and are tested.",
+   "breaks_if": "a row reaches publish without a source, a hash and a venue",
+   "why_it_matters": "this is the defect behind two published films and 193 unnamed rows: not a bad licence, a missing record",
+   "action_when_broken": "refuse the row; recover the source or re-fetch from a permitted venue and record the hash",
    "recorded_at": "2026-12-18"
   }
  ],
