@@ -52,9 +52,18 @@ category, `Recitations of the Qur'an by Aaqib Azeez`, and the licence is the sam
 the same uploader. It was uploaded on 2026-09-13 rather than 2022-2024 like the rest, which is
 consistent with a later upload of the same chapter from the same set.
 
+Two things were checked before deciding that terse description is the set's convention for this
+chapter rather than a gap in this file. Its **Mujawwad** sibling, `File:Chapter 94, Ash-Sharh
+(Mujawwad) - Recitation of the Holy Qur'an.mp3`, describes itself just as tersely ("Al-Inshirah,
+mujawwad, Hafs an Asim"), carries the same `{{self|cc-zero}}` from the same uploader, and also names
+the reciter only through the category: the whole Al-Inshirah pair is written that way. And the
+Murattal file's upload log is one event, `Atcovi` at 2026-09-14 "Uploaded own work with UploadWizard",
+with no later overwrite, so there is no history of a different recording having stood in this page.
+
 It also has no ayah timings: its ayahs 5 and 6 are the same verse twice and the aligner cannot place
 the join (see `QURAN_AYAH_MEASUREMENT.md`). So the millisecond cross-check the other six have does not
-exist for it. What it does have is the register's 50.860 s against a file of 50.860408 s, and the
+exist for it, and cannot: there is nothing to cross-check against. What it does have is the register's
+50.860 s against a file of 50.860408 s, the same uploader and licence as the rest of the set, and the
 file's own page.
 
 ## What this changes
