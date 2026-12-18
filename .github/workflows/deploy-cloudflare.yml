@@ -195,8 +195,16 @@ jobs:
         # deploy:steps:check reads the API to compare declared step names against the steps the last
         # successful runs executed. Scoped to this step rather than the job, for the same reason the
         # job carries no job-level env.
+        #
+        # /hadith/[book]/[id] is prerendered since #763, so the build inside `pnpm verify` reads the
+        # database. Without these the suite dies at "Failed to collect page data for
+        # /hadith/[book]/[id]" and the deploy is skipped, which is what happened to run 50212939395 on
+        # 2026-12-18. The Quality Gate has carried them all along; this job runs the same command.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: pnpm verify
         timeout-minutes: 40
 
