@@ -1,0 +1,295 @@
+{
+  "schema": "rights-audio-index/2",
+  "generated_at": "2026-12-18T15:28:47.996Z",
+  "register": {
+    "path": "docs/rights/rights-register-v2.json",
+    "schema": "zikr-rights-register/2",
+    "updated": "2026-12-18",
+    "default_deny": true,
+    "canonical_copy": {
+      "path": "docs/rights/rights-register-v2.json in the repository",
+      "recorded_at": "2026-12-18",
+      "retires": "the copy held in the project's files, which must not be edited again; two copies of an authority drift and the gate can only read the one in the repository"
+    }
+  },
+  "rule": "Two questions, answered separately. Is the object covered? Hash the audio the render used and look it up. A hash that matches a known master or a known CC0 file is covered; any other hash is unknown. A host name never answers this. Is the venue permitted? Two grants, not one. A direct download is permitted when the host is named by Quran Foundation's own documents, or when we hold a separate basis for it. A file obtained through the Quran Foundation API is permitted when the venue is one the API delivers from, because that grant travels with the content the API serves - which is why the API can serve from a host the documents never name. The source record must say HOW the file was obtained, not only where it lives. Publish when the object is covered, whatever permitted venue delivered it. Publish with a record when the object is unknown but the venue is permitted: the record says the audio was unknown, and the row carries the host and the hash so the gap is countable. Refuse when the object is unknown and the venue is not permitted for the way it was obtained, and refuse when the row names no source at all. A refusal is a fact about the record, not an opinion about the audio.",
+  "venues": [
+    {
+      "host": "audio.qurancdn.com",
+      "asset_id": "recitation.quran-foundation",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 3.1, read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "The Foundation's own audio hosts. Direct download and API delivery are both permitted.",
+      "file_level_required": false,
+      "conditions": [
+        "keep the downloaded file no longer than 1 week",
+        "do not rehost the file",
+        "credit the source as the licence requires",
+        "this is a licence from the distributor, not from ERTU, Sawt al-Qahira or the reciter's heirs: a third-party Content ID claim remains possible, and this licence is our answer to it, not a guarantee that no claim arrives",
+        "credit Quran Foundation in a reasonably accessible place, and credit the reciter: both are conditions of the grant",
+        "do not rehost the audio files; the finished video may stay published indefinitely, the source files may not",
+        "audio files held on a server: no longer than one week (Section 3.1, recording files on servers)",
+        "no use to train, fine-tune or evaluate models; no redistribution of the audio or raw API data as data",
+        "revocable and non-transferable: a terms change can withdraw it, so re-read the terms before each review date",
+        "everyayah.com is named on the FAQ and NOT on the terms page: the terms list five audio hosts, the FAQ lists six. A reader who checks only the terms will conclude everyayah is uncovered. Read both. The Abdul Basit murattal file is byte-identical on verses.quran.com and everyayah.com (same md5 at 3:123 and 37:146), so the licence attaches to the recording, not to which of the two hosts served it."
+      ]
+    },
+    {
+      "host": "download.quranicaudio.com",
+      "asset_id": "recitation.quranicaudio",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 3.1 (quranicaudio.com and download.quranicaudio.com), read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "quranicaudio.com and download.quranicaudio.com are named for direct download. mirrors.quranicaudio.com is not - see its own entry in audio-venues.json, which is where the API-only permission lives.",
+      "file_level_required": false,
+      "conditions": [
+        "the site's own words forbid the only thing we want to do"
+      ]
+    },
+    {
+      "host": "everyayah.com",
+      "asset_id": "recitation.everyayah",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "Quran Foundation FAQ, read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/docs/tutorials/faq/",
+      "note": "We take no licence from everyayah; the licence is Quran Foundation's, for a recording Quran Foundation distributes. The FAQ names it as a covered host for direct download. Coverage is still decided by the object's hash.",
+      "file_level_required": false,
+      "conditions": [
+        "downloadable is not licensed",
+        "the recordings are third-party radio and commercial releases"
+      ]
+    },
+    {
+      "host": "mirrors.quranicaudio.com",
+      "asset_id": "recitation.quranicaudio",
+      "permitted_direct": false,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 2 (API grant) for API delivery; the host is named in neither QF document",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "The API serves Husary and Tablawi from this host, and the API grant travels with the content it delivers. A direct download from this host is a different act with a different answer: not permitted.",
+      "file_level_required": false,
+      "conditions": [
+        "the site's own words forbid the only thing we want to do"
+      ]
+    },
+    {
+      "host": "mp3quran.net",
+      "asset_id": "recitation.mp3quran",
+      "permitted_direct": false,
+      "permitted_via_api": false,
+      "basis": "named in neither QF document",
+      "basis_url": null,
+      "note": "An object from this venue is covered only if its hash matches a known Quran Foundation master, which is a fact about the file rather than the venue.",
+      "file_level_required": false,
+      "conditions": [
+        "same distributor hosts the rejected Minshawi files"
+      ]
+    },
+    {
+      "host": "quranicaudio.com",
+      "asset_id": "recitation.quranicaudio",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 3.1 (quranicaudio.com and download.quranicaudio.com), read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "quranicaudio.com and download.quranicaudio.com are named for direct download. mirrors.quranicaudio.com is not - see its own entry in audio-venues.json, which is where the API-only permission lives.",
+      "file_level_required": false,
+      "conditions": [
+        "the site's own words forbid the only thing we want to do"
+      ]
+    },
+    {
+      "host": "server6.mp3quran.net",
+      "asset_id": "recitation.mp3quran",
+      "permitted_direct": false,
+      "permitted_via_api": false,
+      "basis": "named in neither QF document",
+      "basis_url": null,
+      "note": "An object from this venue is covered only if its hash matches a known Quran Foundation master, which is a fact about the file rather than the venue.",
+      "file_level_required": false,
+      "conditions": [
+        "same distributor hosts the rejected Minshawi files"
+      ]
+    },
+    {
+      "host": "server8.mp3quran.net",
+      "asset_id": "recitation.mp3quran",
+      "permitted_direct": false,
+      "permitted_via_api": false,
+      "basis": "named in neither QF document",
+      "basis_url": null,
+      "note": "An object from this venue is covered only if its hash matches a known Quran Foundation master, which is a fact about the file rather than the venue.",
+      "file_level_required": false,
+      "conditions": [
+        "same distributor hosts the rejected Minshawi files"
+      ]
+    },
+    {
+      "host": "upload.wikimedia.org",
+      "asset_id": "recitation.aaqib-azeez",
+      "permitted_direct": true,
+      "permitted_via_api": false,
+      "basis": "Wikimedia Commons file pages, read at source 2026-12-18",
+      "basis_url": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
+      "note": "Not Quran Foundation content, so there is no API delivery. upload.wikimedia.org hosts everything on Commons, so the venue clears nothing on its own: this asset's licence is per file and the hash decides.",
+      "file_level_required": true,
+      "conditions": [
+        "per-file licence, not a collection licence: 40 of the 178 files are CC BY-SA 4.0, the rest CC0. A build must name the file it uses.",
+        "chapters 3, 8-32 and 67: the licence is held for every one of them (CC0, read at source 2026-12-18) and they are marked quality_excluded rather than unusable, because the reciter is re-recording them to correct tajweed mistakes. That is a quality choice, not a licence bar. Chapter 28 has no recording. A film rendered on a pre-final take records that fact on its row so the films to re-render when his final takes land are a query, not an archaeology.",
+        "chapter 28 has no recording",
+        "chapter-level files only, no per-verse timing data; verse cuts need alignment work",
+        "reciter condition, stated to everyone who uses his clips: his photograph is never shown",
+        "reciter condition, stated to everyone who uses his clips: no depiction of the Prophets, and no visualization of the kind he objects to (2026-10-17, oldid 1311981220 talk page); text and non-figurative visuals are what he approves",
+        "attribution not required by CC0; the reciter asks that his real name be used if credit is given",
+        "every file licence in this index was re-read on the Commons file page on 2026-12-13 (MediaWiki API, prop=revisions): the 40 CC BY-SA 4.0 files are still CC BY-SA 4.0, none has been re-licensed"
+      ]
+    },
+    {
+      "host": "verses.quran.com",
+      "asset_id": "recitation.quran-foundation",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 3.1, read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "The Foundation's own audio hosts. Direct download and API delivery are both permitted.",
+      "file_level_required": false,
+      "conditions": [
+        "keep the downloaded file no longer than 1 week",
+        "do not rehost the file",
+        "credit the source as the licence requires",
+        "this is a licence from the distributor, not from ERTU, Sawt al-Qahira or the reciter's heirs: a third-party Content ID claim remains possible, and this licence is our answer to it, not a guarantee that no claim arrives",
+        "credit Quran Foundation in a reasonably accessible place, and credit the reciter: both are conditions of the grant",
+        "do not rehost the audio files; the finished video may stay published indefinitely, the source files may not",
+        "audio files held on a server: no longer than one week (Section 3.1, recording files on servers)",
+        "no use to train, fine-tune or evaluate models; no redistribution of the audio or raw API data as data",
+        "revocable and non-transferable: a terms change can withdraw it, so re-read the terms before each review date",
+        "everyayah.com is named on the FAQ and NOT on the terms page: the terms list five audio hosts, the FAQ lists six. A reader who checks only the terms will conclude everyayah is uncovered. Read both. The Abdul Basit murattal file is byte-identical on verses.quran.com and everyayah.com (same md5 at 3:123 and 37:146), so the licence attaches to the recording, not to which of the two hosts served it."
+      ]
+    },
+    {
+      "host": "verses.quran.foundation",
+      "asset_id": "recitation.quran-foundation",
+      "permitted_direct": true,
+      "permitted_via_api": true,
+      "basis": "QF Developer Terms 3.1, read at source 2026-12-18",
+      "basis_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "note": "The Foundation's own audio hosts. Direct download and API delivery are both permitted.",
+      "file_level_required": false,
+      "conditions": [
+        "keep the downloaded file no longer than 1 week",
+        "do not rehost the file",
+        "credit the source as the licence requires",
+        "this is a licence from the distributor, not from ERTU, Sawt al-Qahira or the reciter's heirs: a third-party Content ID claim remains possible, and this licence is our answer to it, not a guarantee that no claim arrives",
+        "credit Quran Foundation in a reasonably accessible place, and credit the reciter: both are conditions of the grant",
+        "do not rehost the audio files; the finished video may stay published indefinitely, the source files may not",
+        "audio files held on a server: no longer than one week (Section 3.1, recording files on servers)",
+        "no use to train, fine-tune or evaluate models; no redistribution of the audio or raw API data as data",
+        "revocable and non-transferable: a terms change can withdraw it, so re-read the terms before each review date",
+        "everyayah.com is named on the FAQ and NOT on the terms page: the terms list five audio hosts, the FAQ lists six. A reader who checks only the terms will conclude everyayah is uncovered. Read both. The Abdul Basit murattal file is byte-identical on verses.quran.com and everyayah.com (same md5 at 3:123 and 37:146), so the licence attaches to the recording, not to which of the two hosts served it."
+      ]
+    },
+    {
+      "host": "www.mp3quran.net",
+      "asset_id": "recitation.mp3quran",
+      "permitted_direct": false,
+      "permitted_via_api": false,
+      "basis": "named in neither QF document",
+      "basis_url": null,
+      "note": "An object from this venue is covered only if its hash matches a known Quran Foundation master, which is a fact about the file rather than the venue.",
+      "file_level_required": false,
+      "conditions": [
+        "same distributor hosts the rejected Minshawi files"
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "sha256": "50d2aab883402f7590e6514d1d2ca134993b51143e9db40656f59f513334492c",
+      "bytes": 358737,
+      "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/008009.mp3",
+      "asset_id": "recitation.quran-foundation",
+      "reciter_code": "AbdulBasetMurattal",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.quran-foundation, licence Quran Foundation Developer Terms of Service, updated 2026-11-20",
+      "obtained_via": "direct",
+      "note": null
+    },
+    {
+      "sha256": "653ef77487978c7a07ea2451af6da07f0c593a8055b93931e291aeea68af1fec",
+      "bytes": 61007472,
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Chapter_37%2C_As-Saaffat_%28Murattal%29_-_Recitation_of_the_Holy_Qur%27an.mp3",
+      "asset_id": "recitation.aaqib-azeez",
+      "reciter_code": "AaqibAzeez",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.aaqib-azeez, file Chapter 37, As-Saaffat (Murattal) - Recitation of the Holy Qur'an.mp3, licence CC0",
+      "obtained_via": "direct",
+      "note": "chapter 37, CC0; the host is cleared but this asset is per file, so the hash is what clears it"
+    },
+    {
+      "sha256": "a2e9eba0e1dc44f3fc82decdf2934603cbc22c8e53f6ac97354c020ad1b7cadc",
+      "bytes": 274726,
+      "source_url": "https://verses.quran.com/Alafasy/mp3/008009.mp3",
+      "asset_id": "recitation.quran-foundation",
+      "reciter_code": "Alafasy",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.quran-foundation, licence Quran Foundation Developer Terms of Service, updated 2026-11-20",
+      "obtained_via": "direct",
+      "note": "the recording four آية اليوم shorts were verified against"
+    },
+    {
+      "sha256": "ae0ed934a773c7070d29ae6dd78f0877cf80a992274e1919e0aefba5b8deacae",
+      "bytes": 180687,
+      "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/037146.mp3",
+      "asset_id": "recitation.quran-foundation",
+      "reciter_code": "AbdulBasetMurattal",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.quran-foundation, licence Quran Foundation Developer Terms of Service, updated 2026-11-20",
+      "obtained_via": "direct",
+      "note": "same file at everyayah.com/data/Abdul_Basit_Murattal_192kbps/037146.mp3"
+    },
+    {
+      "sha256": "b1c8af52f385172128f26463cf34c5b62b9c1c047ff701f277e02ba97cf11fc0",
+      "bytes": 340556,
+      "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/003123.mp3",
+      "asset_id": "recitation.quran-foundation",
+      "reciter_code": "AbdulBasetMurattal",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.quran-foundation, licence Quran Foundation Developer Terms of Service, updated 2026-11-20",
+      "obtained_via": "direct",
+      "note": "also served byte-identically at https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/003123.mp3 - one master, two covered hosts"
+    },
+    {
+      "sha256": "c576f1943f9624924329d82577dad75c5f22e147464cefe0c697dfb2538964d5",
+      "bytes": 113729,
+      "source_url": "https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/001005.mp3",
+      "asset_id": "recitation.quranicaudio",
+      "reciter_code": "Husary",
+      "fetched_at": "2026-12-18",
+      "coverage": "unknown",
+      "basis": "the asset that would cover it is blocked",
+      "obtained_via": "direct",
+      "note": "a blocked host on purpose: the index must refuse this object, and the old hardcoded allowlist passed it"
+    },
+    {
+      "sha256": "f5ffb9112e97a9e266cd84d497e7301aea02914ee6efdacb1efda75adeddf405",
+      "bytes": 180687,
+      "source_url": "https://verses.quran.com/Alafasy/mp3/037146.mp3",
+      "asset_id": "recitation.quran-foundation",
+      "reciter_code": "Alafasy",
+      "fetched_at": "2026-12-18",
+      "coverage": "covered",
+      "basis": "recitation.quran-foundation, licence Quran Foundation Developer Terms of Service, updated 2026-11-20",
+      "obtained_via": "direct",
+      "note": null
+    }
+  ]
+}

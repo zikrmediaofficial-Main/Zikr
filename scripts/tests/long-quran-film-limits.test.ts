@@ -14,7 +14,8 @@ import { readFileSync } from "node:fs";
 
 import { buildVideoStoryboard, DEFAULT_STORYBOARD_MAX_SECONDS } from "../../src/features/videos/services/video-storyboard";
 import { buildVerifiedVideoCaptionTrack, DEFAULT_CAPTION_MAX_SECONDS } from "../../src/features/videos/services/video-audio-policy";
-import { isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { MEDIA_MAX_DURATION_SECONDS, MEDIA_MAX_LONG_FORM_SECONDS } from "../../src/features/videos/services/video-frame-diversity";
 import { BUNDLED_QURAN_AUDIO, bundledQuranDurationSeconds } from "../../src/features/videos/services/bundled-quran-audio";
 
 const AYAH = "مَثَلُ ٱلَّذِينَ حُمِّلُوا۟ ٱلتَّوْرَىٰةَ ثُمَّ لَمْ يَحْمِلُوهَا كَمَثَلِ ٱلْحِمَارِ يَحْمِلُ أَسْفَارًۢا";
@@ -80,14 +81,19 @@ assert.equal(DEFAULT_CAPTION_MAX_SECONDS, 135, "the default bound is unchanged f
 // --- the publish-side envelope reads a fact about the film ---
 
 assert.equal(
-  isLongFormRender({ template_version: null, content: { longForm: true } }),
-  true,
+  envelopeForRender({ template_version: null, content: { longForm: true } }).maxDurationSeconds,
+  MEDIA_MAX_LONG_FORM_SECONDS,
   "a film that says it is long-form is measured against the long-form envelope",
 );
 assert.equal(
-  isLongFormRender({ template_version: "quran-short", content: { surahId: 62 } }),
-  false,
-  "and a film that does not is not, whatever its category",
+  envelopeForRender({ template_version: "quran-short", content: { surahId: 62 } }).maxDurationSeconds,
+  MEDIA_MAX_DURATION_SECONDS,
+  "and a film that does not say so gets the stricter envelope, whatever its category",
+);
+assert.equal(
+  envelopeForRender({ template_version: "quran-short", content: { surahId: 62 } }).lengthClass,
+  "unknown",
+  "which is recorded as undeclared rather than filed as a short",
 );
 
 // --- the quran row says which it is, from the chapter's own measured duration ---

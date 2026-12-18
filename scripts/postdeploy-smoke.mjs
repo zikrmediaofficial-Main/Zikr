@@ -3,8 +3,9 @@
  * Post-deploy smoke: signed-out and signed-in checks on a phone viewport.
  *
  * Runs after `wrangler deploy` and fails the run when the site answers any route
- * with a 5xx, when a page overflows the phone viewport horizontally, or when the
- * mobile drawer shows the wrong auth state (signed in but offering "sign in").
+ * with a 5xx, when a page overflows the phone viewport horizontally, when the
+ * mobile drawer shows the wrong auth state (signed in but offering "sign in"),
+ * or when a visitor without JavaScript is offered no way to sign in.
  *
  * Those three are the failures visitors actually hit on 2026-12-05: a Worker
  * exception that returned 500 on every route, and a drawer that disagreed with
@@ -38,6 +39,36 @@ const BASE = (
 // challenge ruleset is not applied. It used to send one from the CI bypass secret, which
 // had no value in the repository, so the header was empty and every pass was the browser's.
 
+// The smoke measures the deploy, not the branch. A green run against a commit that is not the one
+// being served proves nothing about visitors: on 2026-12-18 a deploy run sat cancelled while its
+// branch was green, and /api/health was the only thing that said which code the edge was running.
+// GITHUB_SHA is the commit this run dispatched; a mismatch fails here rather than after minutes of
+// browser work against the wrong build. Outside CI neither variable is set, and the served commit
+// is reported rather than asserted.
+const expectedCommit = process.env.SMOKE_EXPECTED_COMMIT ?? process.env.GITHUB_SHA ?? "";
+try {
+  const health = await fetch(`${BASE}/api/health`);
+  const healthBody = await health.json().catch(() => null);
+  const served = typeof healthBody?.commit === "string" ? healthBody.commit : "";
+  if (!served) {
+    fail(`/api/health named no commit, so the smoke cannot say which code it measured (status ${health.status})`);
+  } else if (
+    expectedCommit &&
+    !served.startsWith(expectedCommit.slice(0, 12)) &&
+    !expectedCommit.startsWith(served.slice(0, 12))
+  ) {
+    fail(
+      `the site serves ${served.slice(0, 12)} but this run is deploying ${expectedCommit.slice(0, 12)}: every check below would measure code nobody is running`,
+    );
+  } else {
+    ok(
+      `serving ${served.slice(0, 12)}${expectedCommit ? " (this run's commit)" : " (no expected commit in the environment; measured as served)"}`,
+    );
+  }
+} catch (error) {
+  fail(`/api/health did not answer: ${String(error).slice(0, 120)}`);
+}
+
 const PUBLIC_ROUTES = [
   "/",
   "/settings",
@@ -69,6 +100,13 @@ const SIGNED_IN_ROUTES = [
 ];
 
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
+// Headless Chrome's own user agent is treated as a bot by the rule in front of the site, so a bare
+// browser here would measure the challenge page. This is the string the project's curl reads
+// already send, and the browser still carries the CI token above; it exists so the run sees the
+// page a person sees. The pages are then asserted to be real ones (title, content, sign-in
+// control), so a challenge that slipped through fails as a missing control rather than passing.
+const SMOKE_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const failures = [];
 const notes = [];
 
@@ -305,6 +343,92 @@ try {
     await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
   }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
+  await cdp.send("Emulation.setUserAgentOverride", {
+    userAgent: SMOKE_USER_AGENT,
+    acceptLanguage: "ar,en;q=0.9",
+  });
+
+  const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
+
+  // The sign-in control has to be in the document the server sends, not behind hydration: the
+  // served HTML holds no read of the session, so it must carry the answer that is right for most
+  // visitors. Two halves, because neither alone proves it. The anchor must be in the served HTML
+  // (a fetch, no script at all), and it must be painted inside the viewport on a script-disabled
+  // load. Presence in the DOM is not enough: the closed drawer carries a second auth link laid out
+  // off-canvas (x = -50 on /en), so a getClientRects().length check passes a control nobody can
+  // see. This runs before the smoke's cookie is set, so it renders as a signed-out visitor.
+  for (const { route, href } of [
+    { route: "/", href: "/auth/login" },
+    { route: "/en", href: "/en/auth/login" },
+  ]) {
+    // The same user agent the browser carries, for the same reason: without it the edge answers
+    // this fetch with its challenge page, and a challenge page has no sign-in link. A refused read
+    // is reported as a refused read, never as a page that lacks the control - the difference
+    // between "the site is broken" and "this runner could not see the site" is the whole point.
+    let html = "";
+    let htmlStatus = 0;
+    try {
+      const res = await fetch(BASE + route, { headers: { "user-agent": SMOKE_USER_AGENT } });
+      htmlStatus = res.status;
+      html = await res.text();
+    } catch (error) {
+      html = "";
+    }
+    const servedSkeletons = (html.match(/animate-pulse/g) ?? []).length;
+    if (htmlStatus !== 200) {
+      fail(
+        `${route} served HTML could not be read (status ${htmlStatus || "nothing"}): this check cannot say whether the sign-in link is there`,
+      );
+    } else if (!html.includes(`href="${href}`)) {
+      fail(`${route} served HTML carries no ${href} link: a visitor without script is offered no way to sign in`);
+    } else if (servedSkeletons > 0) {
+      fail(`${route} served HTML carries ${servedSkeletons} loading skeleton(s): the page paints placeholders before script runs`);
+    }
+
+    await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+    await cdp.send("Page.navigate", { url: BASE + route });
+    await sleep(4000);
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    const shotPath = join(shots, `sign-in-390-no-script${route === "/" ? "" : "-en"}.png`);
+    writeFileSync(shotPath, Buffer.from(shot.data, "base64"));
+    await cdp.send("Emulation.setScriptExecutionDisabled", { value: false });
+    // Read back after script is re-enabled, because reading the DOM is itself script; the
+    // screenshot above is the evidence that does not depend on this read.
+    const measured = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(function(){
+        var anchors = Array.prototype.slice.call(document.querySelectorAll('a[href*="auth/login"]'));
+        var inView = anchors.filter(function(a){
+          var rect = a.getBoundingClientRect();
+          if (!rect.width || !rect.height) return false;
+          var style = getComputedStyle(a);
+          if (style.visibility === 'hidden' || style.display === 'none' || parseFloat(style.opacity) === 0) return false;
+          return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.top < window.innerHeight;
+        });
+        return {
+          title: document.title,
+          total: anchors.length,
+          inView: inView.length,
+          hrefs: inView.map(function(a){ return a.getAttribute('href'); }),
+          skeletons: document.querySelectorAll('[class*="animate-pulse"]').length,
+        };
+      })()`,
+    });
+    const seen = measured.result.value;
+    if (!seen || seen.inView < 1) {
+      fail(
+        `${route} shows no sign-in control inside the viewport with script disabled (title "${
+          seen ? seen.title : "unknown"
+        }", ${seen ? seen.total : 0} auth link(s) in the DOM, ${seen ? seen.skeletons : "?"} skeleton(s)); screenshot ${shotPath}`,
+      );
+    } else if (!seen.hrefs.some((value) => typeof value === "string" && value.startsWith(href))) {
+      fail(`${route} sign-in control points at ${seen.hrefs.join(", ")} instead of ${href}; screenshot ${shotPath}`);
+    } else if (seen.skeletons > 0) {
+      fail(`${route} painted ${seen.skeletons} loading skeleton(s) with script disabled; screenshot ${shotPath}`);
+    } else {
+      ok(`${route} offers ${href} inside the viewport with script disabled: ${shotPath}`);
+    }
+  }
 
   if (cookie) {
     const host = new URL(BASE).hostname;
@@ -322,7 +446,6 @@ try {
   }
 
   const routes = cookie ? SIGNED_IN_ROUTES : ["/", "/settings"];
-  const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
 
   for (const route of routes) {
     // CDP reports a redirect as requestWillBeSent carrying redirectResponse, and fires

@@ -23,6 +23,8 @@ export type ExtraSeed = {
   category_id: "aqeedah" | "fiqh" | "history" | "tazkiyah";
   refs: ArticleReference[];
   content_ar: string;
+  /** The English body, when it exists. Absent means the article is Arabic only. */
+  content_en?: string;
 };
 
 export function extraArticle(seed: ExtraSeed): StaticArticle {
@@ -37,6 +39,7 @@ export function extraArticle(seed: ExtraSeed): StaticArticle {
     summary_en: seed.summary_en,
     content: seed.content_ar,
     content_ar: seed.content_ar,
+    content_en: seed.content_en,
     author: "فريق التحرير في ذِكر",
     featured_image_url: null,
     views: 0,

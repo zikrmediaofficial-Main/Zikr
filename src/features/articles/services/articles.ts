@@ -5,7 +5,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
 import { getPublicEnv } from "@/lib/env";
-import { normalizedText } from "@/lib/content-quality";
+import { hasRealEditorialBody, normalizedText } from "@/lib/content-quality";
 import type { ArticleCategory, Article } from "@/features/articles/types/articles";
 import type { StaticArticle } from "@/features/articles/data/articles";
 import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-files";
@@ -17,7 +17,7 @@ import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
-const MIN_PUBLIC_ARTICLE_CHARS = 1800;
+
 
 /**
  * The three editorial content modules are large literal arrays. Importing them at module scope
@@ -111,7 +111,9 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     tags: item.tags,
     metadata: item.metadata as Record<string, unknown> | undefined,
     contentLocale: locale,
-    translationPending: item.translation_status === "pending_en",
+    // Derived from the body, never read from a stored flag: a declaration that can contradict
+    // the field beside it is how five finished articles kept showing "being prepared".
+    translationPending: !hasRealEditorialBody(locale === "en" ? item.content_en : item.content_ar || item.content),
     createdAt: item.created_at,
   };
 }
@@ -138,7 +140,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     tags: row.tags ?? undefined,
     metadata: row.metadata ?? undefined,
     contentLocale: locale,
-    translationPending: row.translation_status === "pending_en",
+    translationPending: !hasRealEditorialBody(locale === "en" ? row.content_en : row.content_ar),
     createdAt: row.created_at ?? new Date(0).toISOString(),
   };
 }
@@ -180,7 +182,7 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
     .map((article) => applyCatalogueToArticle(article))
     .filter((article) =>
       article.published &&
-      normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+      hasRealEditorialBody(article.content) &&
       // An article whose English body does not exist yet is not offered on the English index.
       // Its URL stays live and says so; listing it would show a reader an Arabic body under an
       // English title, or a fragment of one.
@@ -222,7 +224,7 @@ async function withLongformArticles(articles: Article[], locale: Locale, categor
         article.slug &&
         article.title &&
         !known.has(article.slug) &&
-        normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+        hasRealEditorialBody(article.content) &&
         (!categoryId || categoryId === "all" || article.categoryId === categoryId),
     );
   return [...extras, ...articles];
@@ -252,7 +254,7 @@ async function loadOfflineArticles(locale: Locale): Promise<Article[]> {
         (article) =>
           article.slug &&
           article.title &&
-          normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS,
+          hasRealEditorialBody(article.content),
       );
     offlineArticlesCache.set(locale, articles);
     return articles;
@@ -271,7 +273,7 @@ async function getFallbackArticles(locale: Locale): Promise<Article[]> {
           (article) =>
             article.slug &&
             article.title &&
-            normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS,
+            hasRealEditorialBody(article.content),
         )
         .map((article) => [article.slug, article]),
     ).values(),
@@ -377,7 +379,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
       ).filter(
         (article) =>
           article.title &&
-          normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+          hasRealEditorialBody(article.content) &&
           (!categoryId || categoryId === "all" || article.categoryId === categoryId),
       );
 
@@ -417,7 +419,7 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
-        .filter((article) => article.title && normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS);
+        .filter((article) => article.title && hasRealEditorialBody(article.content));
       if (matches.length) {
         const matchedSlugs = new Set(matches.map((article) => article.slug));
         const candidates = (await withLongformArticles(matches, locale)).filter((article) =>
@@ -453,7 +455,7 @@ function isSubstantialPublicArticle(article: Article | null): article is Article
   return Boolean(
     article?.title?.trim() &&
     article.content?.trim() &&
-    normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS,
+    hasRealEditorialBody(article.content),
   );
 }
 

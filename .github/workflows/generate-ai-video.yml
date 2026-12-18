@@ -346,8 +346,16 @@ jobs:
   # pins, proves the library that actually loads, then draws one caption frame per category and
   # uploads them. It touches no queue, renders no video and publishes nothing: its only output is
   # seven frames a person looks at before Arabic video is allowed to publish again.
+  # Runs on every run, not only when a human dispatches with an input set. A proof job behind an input is
+  # not a proof: it reads as «skipped» on every scheduled run, and skipped beside a failed run reads as
+  # «it was skipped because something broke», which is worse than either. The Quality Gate measures where
+  # the caption lands (#999); this measures whether the marks are on their letters, per category, which is
+  # a different question and the one that shipped a detached verse once.
+  #
+  # Note for whoever reads a failure log: «E: Failed to fetch https://packages.microsoft.com/... 403
+  # Forbidden» appears while this job installs packages. It is that apt repo refusing, not this
+  # workflow, and it does not fail the run.
   caption-render-check:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.caption_render_check == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

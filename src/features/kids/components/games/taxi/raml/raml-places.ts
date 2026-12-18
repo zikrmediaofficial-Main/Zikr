@@ -152,6 +152,85 @@ export function buildPlaces(
   return places;
 }
 
+/** The car is a circle of this radius; two of them are lost to the carriageway. */
+const CAR_RADIUS = 1.5;
+/** Band a road must leave for the car, in metres, to be drivable at all. */
+const CAR_BAND = 1;
+/** How far out from a centreline to look for a building, in metres. */
+const BAND_REACH = 20;
+/** Sample spacing along a centreline, in metres. */
+const BAND_STEP = 2;
+
+function insideFootprint(x: number, z: number, poly: Array<[number, number]>): boolean {
+  let inside = false;
+  for (let a = 0, c = poly.length - 1; a < poly.length; c = a++) {
+    const ax = poly[a][0];
+    const az = poly[a][1];
+    const cx = poly[c][0];
+    const cz = poly[c][1];
+    if (az > z !== cz > z && x < ((cx - ax) * (z - az)) / (cz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * The width each road actually leaves the car, measured rather than tagged.
+ *
+ * Walk outwards from points along the centreline until a building is hit, on
+ * both sides, and take the narrowest pair: a road is as wide as its tightest
+ * place, because that is where the car stops.
+ */
+/** The bands are a property of the chunk, not of a route: measure once per chunk. */
+const BAND_CACHE = new WeakMap<object, Map<number, number>>();
+
+function cachedBands(
+  chunk: object,
+  buildings: Array<{ p: Array<[number, number]> }>,
+): Map<number, number> {
+  const hit = BAND_CACHE.get(chunk);
+  if (hit) return hit;
+  const roads = (chunk as { roads: Road[] }).roads;
+  const bands = measuredBands(roads, buildings);
+  BAND_CACHE.set(chunk, bands);
+  return bands;
+}
+
+function measuredBands(
+  roads: Road[],
+  buildings: Array<{ p: Array<[number, number]> }>,
+): Map<number, number> {
+  const bands = new Map<number, number>();
+  for (let index = 0; index < roads.length; index += 1) {
+    const road = roads[index];
+    let narrowest = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < road.p.length; i += 1) {
+      const ax = road.p[i - 1][0];
+      const az = road.p[i - 1][1];
+      const bx = road.p[i][0];
+      const bz = road.p[i][1];
+      const length = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.floor(length / BAND_STEP));
+      for (let step = 0; step < steps; step += 1) {
+        const t = step / steps;
+        const x = ax + (bx - ax) * t;
+        const z = az + (bz - az) * t;
+        const ux = length === 0 ? 1 : (bx - ax) / length;
+        const uz = length === 0 ? 0 : (bz - az) / length;
+        const reach = (sign: number) => {
+          for (let d = BAND_STEP / 2; d <= BAND_REACH; d += BAND_STEP / 2) {
+            if (buildings.some((b) => insideFootprint(x - uz * d * sign, z + ux * d * sign, b.p))) return d;
+          }
+          return BAND_REACH;
+        };
+        const band = reach(1) + reach(-1) - 2 * CAR_RADIUS;
+        if (band < narrowest) narrowest = band;
+      }
+    }
+    bands.set(index, narrowest === Number.POSITIVE_INFINITY ? BAND_REACH * 2 - 2 * CAR_RADIUS : narrowest);
+  }
+  return bands;
+}
+
 /**
  * The road route between two places.
  *
@@ -161,7 +240,11 @@ export function buildPlaces(
  * result is a list of points a car can follow, not a straight line through
  * buildings.
  */
-export function routeBetween(chunk: { roads: Road[] }, from: Place, to: Place): Route {
+export function routeBetween(
+  chunk: { roads: Road[]; buildings?: Array<{ p: Array<[number, number]> }> },
+  from: Place,
+  to: Place,
+): Route {
   const nodes: Array<[number, number]> = [];
   const key = new Map<string, number>();
   const nodeOf = (x: number, z: number) => {
@@ -181,7 +264,16 @@ export function routeBetween(chunk: { roads: Road[] }, from: Place, to: Place): 
     edges[b].push({ to: a, cost, street });
   };
 
-  const usable = chunk.roads.filter((road) => road.w >= 5);
+  // A tag is a claim about a road; this is a measurement of it. The carriageway
+  // is only as wide as the gap between the buildings that are actually drawn
+  // over it, and the car is blocked by a circle of radius 1.5 m, so a road whose
+  // measured gap is narrower than the car is a wall with a street name. It used
+  // to be accepted because its OSM tag said w >= 5, which is why a route could
+  // be sent down زقاق سكر at a one-metre gap.
+  const bands = chunk.buildings ? cachedBands(chunk, chunk.buildings) : null;
+  const usable = chunk.roads.filter(
+    (road, index) => road.w >= 5 && (bands === null || (bands.get(index) ?? Number.POSITIVE_INFINITY) >= CAR_BAND),
+  );
   const ends: Array<{ node: number; x: number; z: number; street: string }> = [];
   for (const road of usable) {
     for (let index = 1; index < road.p.length; index += 1) {
@@ -218,8 +310,44 @@ export function routeBetween(chunk: { roads: Road[] }, from: Place, to: Place): 
     }
     return best;
   };
-  const start = nearestNode(from.x, from.z);
-  const goal = nearestNode(to.x, to.z);
+  /**
+   * Snap an endpoint to the carriageway itself, not to the nearest vertex.
+   *
+   * A car that has pulled onto the pavement is not "at" the vertex behind it,
+   * and a route that starts behind the car tells the driver to turn around on
+   * the pavement. The projection is the point on the nearest carriageway
+   * segment: the place the car can actually get back on. The route is stitched
+   * to the nearer end of that segment, and the projection becomes the first or
+   * last point, so the driver is told to rejoin the road and then follow it.
+   */
+  const snapToCarriageway = (x: number, z: number) => {
+    let best: { px: number; pz: number; node: number; distance: number } | null = null;
+    for (const road of usable) {
+      for (let index = 1; index < road.p.length; index += 1) {
+        const [ax, az] = road.p[index - 1];
+        const [bx, bz] = road.p[index];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const lengthSquared = dx * dx + dz * dz;
+        const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lengthSquared));
+        const px = ax + t * dx;
+        const pz = az + t * dz;
+        const distance = Math.hypot(px - x, pz - z);
+        if (best === null || distance < best.distance) {
+          const a = nodeOf(ax, az);
+          const b = nodeOf(bx, bz);
+          const toA = Math.hypot(ax - x, az - z);
+          const toB = Math.hypot(bx - x, bz - z);
+          best = { px, pz, node: toA <= toB ? a : b, distance };
+        }
+      }
+    }
+    return best;
+  };
+  const startSnap = snapToCarriageway(from.x, from.z);
+  const goalSnap = snapToCarriageway(to.x, to.z);
+  const start = startSnap ? startSnap.node : nearestNode(from.x, from.z);
+  const goal = goalSnap ? goalSnap.node : nearestNode(to.x, to.z);
   const best = new Array<number>(nodes.length).fill(Number.POSITIVE_INFINITY);
   const previous = new Array<number>(nodes.length).fill(-1);
   const viaStreet = new Array<string>(nodes.length).fill("");
@@ -261,11 +389,29 @@ export function routeBetween(chunk: { roads: Road[] }, from: Place, to: Place): 
   }
   points.reverse();
   streets.reverse();
+  // The two stubs from the endpoints to the carriageway are part of the drive:
+  // a route that starts at the road and forgets the metre from the pavement is
+  // a route that is short by exactly the mistake the driver made.
+  let stub = 0;
+  if (startSnap && points.length) {
+    const first = points[0];
+    if (Math.hypot(first[0] - startSnap.px, first[1] - startSnap.pz) > 0.5) {
+      points.unshift([startSnap.px, startSnap.pz]);
+      stub += startSnap.distance;
+    }
+  }
+  if (goalSnap && points.length) {
+    const last = points[points.length - 1];
+    if (Math.hypot(last[0] - goalSnap.px, last[1] - goalSnap.pz) > 0.5) {
+      points.push([goalSnap.px, goalSnap.pz]);
+      stub += goalSnap.distance;
+    }
+  }
   return {
     from: from.id,
     to: to.id,
     points,
-    metres: Math.round(best[goal] === Number.POSITIVE_INFINITY ? 0 : best[goal]),
+    metres: Math.round((best[goal] === Number.POSITIVE_INFINITY ? 0 : best[goal]) + stub),
     streets,
   };
 }
