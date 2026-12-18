@@ -115,10 +115,22 @@ export function descriptionNeedsCredit(description: string | null | undefined): 
   return !(description ?? "").includes(quranTextCreditAr());
 }
 
+/**
+ * Lines that are a credit or a source citation rather than the video's own words. They are removed before
+ * the correct block is written, because this job appends: appending to a description that already carries
+ * «النص والتلاوة: Quran data provided by Quran Foundation» would leave the false text attribution in place
+ * and add a true one under it, and the video would still credit the text to the wrong party.
+ */
+const CREDIT_LINE = /^(?:النص والتلاوة|التلاوة|النص من|النص القرآني|النص|تلاوة|المصدر|القارئ|Terms)\s*[:：]/u;
+
 export function withQuranCredit(description: string | null | undefined, reciterCode: string | null): string {
-  const base = (description ?? "").trimEnd();
+  const kept = (description ?? "")
+    .split("\n")
+    .filter((line) => !CREDIT_LINE.test(line.trim()))
+    .join("\n")
+    .trimEnd();
   const block = quranCreditBlock(reciterCode);
-  const combined = base ? base + "\n\n" + block : block;
+  const combined = kept ? kept + "\n\n" + block : block;
   return combined.slice(0, 5000);
 }
 
