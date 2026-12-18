@@ -111,11 +111,39 @@ const lastAttemptOnTarget = attemptOnTarget
   ? attemptOnTarget.conclusion === "failure" ? "failure" : attemptOnTarget.conclusion === "success" ? "success" : "none"
   : "none";
 
+/**
+ * Did the attempt's own deploy steps ship, whatever its run conclusion says?
+ *
+ * A run's conclusion summarises every step in it. The steps that put code on Cloudflare are named
+ * "Deploy", "Deploy the admin worker" and "Deploy the cron-trigger worker"; everything after them -
+ * the load check, the contrast sweep, the 390px smoke - is verification. On 2026-12-18 a run on
+ * f104631b shipped the commit and then failed the smoke, and the run read `failure`. This asks the
+ * narrower question the rule needs: did the deploy steps succeed?
+ */
+async function deployOutcomeOf(run) {
+  if (!run || run.conclusion !== "failure") return "unknown";
+  try {
+    const data = await gh(`/actions/runs/${run.id}/jobs`);
+    const steps = (data.jobs ?? []).flatMap((job) => job.steps ?? []);
+    const deploySteps = steps.filter(
+      (step) => typeof step.name === "string" && (step.name === "Deploy" || step.name.startsWith("Deploy the ")),
+    );
+    if (deploySteps.length === 0) return "unknown";
+    return deploySteps.every((step) => step.conclusion === "success") ? "shipped" : "not-shipped";
+  } catch {
+    // Unreadable is unknown, and unknown is not shipped: the rule below refuses on it.
+    return "unknown";
+  }
+}
+
+const deployOutcome = await deployOutcomeOf(attemptOnTarget);
+
 const decision = decideDispatch({
   served,
   main,
   deployInFlight: inFlight,
   lastAttemptOnTarget,
+  deployOutcome,
   dispatchesLast24h,
   errorRatePct,
 });
