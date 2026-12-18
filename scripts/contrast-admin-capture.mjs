@@ -37,7 +37,8 @@
  * that captured sixty-four identical error pages would have written a defect sweep that measured
  * Cloudflare instead of the panel. That is what the preflight below is for.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { PNG } from "pngjs";
 
@@ -89,6 +90,44 @@ function refusal(record) {
   }
   if (!Array.isArray(record.boxes) || record.boxes.length === 0) return "the page reported no text boxes";
   return null;
+}
+
+// Every admin route the app actually has must be in this capture, or the sweep is an allowlist
+// that quietly shrinks in coverage every time someone adds a page. On 2026-12-18 the baseline held
+// 57 pages against 66 admin routes: nine had never been measured, and they were the newest
+// surfaces - the video studio, OMNIS growth and project, step-up, site audio - which is exactly
+// where a contrast defect would be hiding.
+//
+// The enumeration is the same trick as the shelf revalidation check: walk the tree, compare against
+// what the capture covers, and fail naming what is missing rather than passing on a subset.
+function adminRoutesOnDisk(root = "src/app") {
+  const routes = new Set();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === "page.tsx") {
+        const route = full
+          .replace(/^src\/app/, "")
+          .replace(/\/page\.tsx$/, "")
+          .replace(/\/\((?:admin|ar|en)\)/g, "");
+        routes.add(route === "" ? "/" : route);
+      }
+    }
+  };
+  if (existsSync(root)) walk(root);
+  return [...routes].filter((route) => route.startsWith("/admin")).sort();
+}
+
+const captured = new Set(records.map((record) => record.route));
+const uncovered = adminRoutesOnDisk().filter((route) => !captured.has(route));
+if (uncovered.length) {
+  for (const route of uncovered) console.error(`[contrast:capture] NOT COVERED ${route}`);
+  console.error(
+    `[contrast:capture] stopping: ${uncovered.length} admin route(s) exist that this capture does not cover. ` +
+      "Add them to the capture rather than letting the sweep report a clean subset.",
+  );
+  process.exit(1);
 }
 
 const blocked = [];
