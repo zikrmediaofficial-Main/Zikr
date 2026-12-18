@@ -47,7 +47,7 @@ import { resolveSocialPublishCutoff } from "../../src/features/social/services/f
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
-import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
@@ -1578,6 +1578,9 @@ export function makeAss(
   // pages break between verses. Optional, because every other category has no ayah list and a
   // quran row seeded before this carries none either.
   request?: { id?: string; content?: Record<string, unknown> | null },
+  // The film's own duration ceiling, so the caption builder measures the audio against the limit
+  // this film was given rather than a constant that predates long chapters.
+  maxDurationSeconds?: number,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1625,6 +1628,7 @@ export function makeAss(
     audioDurationSeconds: audioDuration,
     composition,
     pages: ayahPagePlan?.pages,
+    maxDurationSeconds,
   });
   const textPages = captionTrack.pages;
   // The last page holds until the video ends. The panel is the verse's backdrop, not an end
@@ -2735,6 +2739,10 @@ export async function seedAutomatedVideoRequests(
           quranAyahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
+          // A chapter longer than the short-format envelope IS a long-form film, and it says so on
+          // its own row rather than leaving the publish side to infer it from the category. The
+          // envelope stays dumb and the film stays honest: isLongFormRender reads this flag.
+          ...((bundledQuranDurationSeconds(surahId) ?? 0) > 135 ? { longForm: true } : {}),
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
@@ -4441,6 +4449,9 @@ const assPath = temp + "/captions.ass";
           category: request.category,
           audience: request.content?.audience === "kids" ? "kids" : "general",
           durationSeconds: duration,
+          // The film's own ceiling, not a constant: a quran chapter may run to 300 seconds and an
+          // adhkar film is still held to 135.
+          maxDurationSeconds,
           assetTopic: resolveVideoAssetTopic({
             category: request.category,
             audience: request.content?.audience === "kids" ? "kids" : "general",
@@ -4560,6 +4571,7 @@ const assPath = temp + "/captions.ass";
           : "balanced",
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
         request,
+        maxDurationSeconds,
       ),
       "utf8",
     );

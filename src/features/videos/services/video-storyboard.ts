@@ -64,6 +64,15 @@ export type BuildVideoStoryboardInput = {
    * topic that differs from its editorial category (original kids fiction).
    */
   assetTopic?: string | null;
+  /**
+   * The longest this film may be, in seconds, as the caller resolved it.
+   *
+   * The bound used to be the constant 135, which was a stand-in for the longest film the factory
+   * could make at the time rather than a fact about storyboards. A quran film may now run to 300
+   * seconds because a chapter has to stay whole enough to be recognised, so the caller's own
+   * ceiling is what this compares against. A caller that passes nothing keeps 135.
+   */
+  maxDurationSeconds?: number;
 };
 
 const CATEGORY_ASSETS: Record<string, readonly VideoTemplateAsset[]> = {
@@ -178,14 +187,21 @@ function orderedAssets(input: BuildVideoStoryboardInput): VideoTemplateAsset[] {
  * narration, captions, generated copy, or religious text: the approved request
  * text and a single verified audio track remain authoritative in the renderer.
  */
+/** The bound a caller that names no ceiling of its own is held to. */
+export const DEFAULT_STORYBOARD_MAX_SECONDS = 135;
+
 export function buildVideoStoryboard(input: BuildVideoStoryboardInput): VideoStoryboard {
   const requestId = input.requestId.trim();
   const category = input.category.trim().toLowerCase();
   const rawDuration = Number(input.durationSeconds);
   if (!requestId) throw new Error("A stable request ID is required for deterministic storyboard generation.");
   if (!category) throw new Error("A category is required for storyboard generation.");
-  if (!Number.isFinite(rawDuration) || rawDuration < 1 || rawDuration > 135) {
-    throw new Error("Storyboard duration must be between 1 and 135 seconds.");
+  const permittedSeconds =
+    Number.isFinite(input.maxDurationSeconds) && Number(input.maxDurationSeconds) >= 1
+      ? Number(input.maxDurationSeconds)
+      : DEFAULT_STORYBOARD_MAX_SECONDS;
+  if (!Number.isFinite(rawDuration) || rawDuration < 1 || rawDuration > permittedSeconds) {
+    throw new Error(`Storyboard duration must be between 1 and ${permittedSeconds} seconds.`);
   }
 
   const totalDurationSeconds = roundedSeconds(rawDuration);
