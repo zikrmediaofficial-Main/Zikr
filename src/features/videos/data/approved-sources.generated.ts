@@ -46,7 +46,7 @@ export const APPROVED_AUDIO_HOSTS = [
 /** One digest per register field, so a drift can be named rather than described. */
 export const APPROVED_SOURCES_FIELD_DIGESTS = {
   "version": "6b86b273ff34fce1",
-  "sources": "9c6836003cbba878",
+  "sources": "a2080a7cbe0e6f51",
   "sourceHosts": "5ca0f8573e2a5a3f"
 } as const;
 
