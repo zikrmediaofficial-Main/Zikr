@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { readFileSync } from "node:fs";
 
 assert.deepEqual(
   assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/105"] }),
@@ -47,3 +48,30 @@ assert.equal(
 );
 
 console.log("approved-audio-source: an unregistered, unnamed, claimed or plain-http recitation is refused at dispatch");
+
+// The two positions the register has to be read from, asserted on the sources rather than assumed,
+// because a call site that is deleted in a refactor fails no behaviour test until a film ships.
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(
+  worker,
+  /const rights = assertApprovedAudioSource\(\{[\s\S]{0,200}?urls: playedAudio,/u,
+  "the render path reads the same register before it spends a render",
+);
+assert.match(
+  worker,
+  /const playedAudio = \[content\.audioUrl, source\.audioUrl\]/u,
+  "and it checks every URL the film will play, not only the one on the row",
+);
+assert.match(
+  worker,
+  /video rejected at render: \$\{rights\.reason\}/u,
+  "a refused film says why at render, in the same words the publish side uses",
+);
+const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+assert.match(
+  publisher,
+  /assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: \[audioUrl\] \}\)/u,
+  "the publish path still refuses an unregistered recitation at dispatch",
+);
+
+console.log("approved audio source: refused at both ends - render and dispatch");
