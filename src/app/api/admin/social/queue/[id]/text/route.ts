@@ -1,3 +1,7 @@
+// resource-gate: cost requests=3 bytes=16384 no media fetch: a text edit reads the queue row, writes
+// it back with a compare-and-set, and records one audit row. Three requests, and the bodies are the
+// row's metadata plus the audit metadata - a few kilobytes, no film and no media fetch.
+
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
