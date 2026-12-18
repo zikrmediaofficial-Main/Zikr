@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources } from "../../src/features/admin/services/analytics-completeness";
+import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources, periodTotalFromBuckets } from "../../src/features/admin/services/analytics-completeness";
 
 assert.equal(isTruncated(499, 500), false);
 assert.equal(isTruncated(500, 500), true);
@@ -43,8 +43,8 @@ assert.ok(dashboard.includes("الإجمالي الدقيق للفترة"), "Das
 // the 500-row sample while the banner named the real count. The tile now reads the
 // count-only total, and a failed count read must look like a floor, not a total.
 assert.ok(
-  svc.includes("dashboardVisitsTotal: viewsRes.ok ? pageViewsTotal : null"),
-  "the page-view tile value must come from the count-only read, not from the sampled rows",
+  svc.includes("dashboardVisitsTotal: exactPageViewTotal ?? (viewsRes.ok ? pageViewsTotal : null)"),
+  "the page-view tile value must come from a count-only read, never from the sampled rows",
 );
 assert.ok(svc.includes("truncated: {"), "truncation must be exposed as flags so the tiles can label a floor");
 assert.ok(
@@ -129,3 +129,16 @@ assert.match(
   "the service must pass both exact flags into partialSources, or the stale warning comes back",
 );
 console.log("Analytics partial-source exactness contracts passed.");
+
+// 18 Dec 2026, 05:44 UTC: the live tile read 1,675 while the bars under it summed
+// to 1,676. Both numbers were exact; they came from two counts over the same
+// predicate taken at two instants, and one page view landed in between. The tile
+// now takes its total from the buckets it draws.
+const buckets = new Map<number, number>([[0, 275], [86_400_000, 540], [172_800_000, 21]]);
+assert.equal(periodTotalFromBuckets(buckets), 836);
+assert.equal(periodTotalFromBuckets(new Map()), 0, "an exact aggregate with no rows is zero, not unknown");
+assert.equal(periodTotalFromBuckets(null), null, "no aggregate means fall back to the count query");
+const svcExact = readFileSync("src/features/admin/services/analytics.ts", "utf8");
+assert.match(svcExact, /const exactPageViewTotal = periodTotalFromBuckets\(exactBuckets\)/, "the tile total must come from the bars' own aggregate");
+assert.match(svcExact, /dashboardVisitsTotal: exactPageViewTotal \?\?/, "the tile must prefer the aggregate and fall back to the count only when it is absent");
+console.log("Analytics tile/bars agreement contracts passed.");

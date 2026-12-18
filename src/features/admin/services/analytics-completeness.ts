@@ -26,3 +26,20 @@ export function partialSources(input: {
   if (input.videoRequests.ok && !input.exact?.videoRequests && isTruncated(input.videoRequests.count, ANALYTICS_ROW_LIMITS.videoRequests)) partial.push("أداء القوالب البصرية");
   return partial;
 }
+
+/**
+ * The period total for the page-view tile, taken from the same aggregate the bars
+ * are drawn from.
+ *
+ * The tile used to come from its own `count(*)` over the same predicate. Two
+ * queries at two instants is one page view of daylight between them, and on
+ * 18 December 2026 the admin page showed a tile of 1,675 above bars summing to
+ * 1,676 - both "exact", disagreeing in the reader's face. Counting once and
+ * summing that answer makes the two agree by construction.
+ */
+export function periodTotalFromBuckets(buckets: Map<number, number> | null): number | null {
+  if (!buckets) return null;
+  let total = 0;
+  for (const views of buckets.values()) total += views;
+  return total;
+}
