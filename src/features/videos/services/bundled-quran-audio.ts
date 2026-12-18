@@ -84,8 +84,8 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   // landed, and the two chapters are named ayah by ayah in AYAHS_DRAWN_ACROSS_PAGES so the exception
   // stays a list rather than a rule. Al-Jumu'ah is the chapter the Friday slot asks for by name, so until
   // these two lines existed that slot could not film at all.
-  // Al-Balad 90 and Al-Bayyina 98 are also not here: under the ceiling, but their recordings were never
-  // fetched, so there is no file to film.
+  // Al-Balad 90 and Al-Bayyina 98 were the last two of the sixteen and are in the block above: fetched on
+  // the second attempt, when Wikimedia's rate limit lifted.
   { surahId: 75, file: "audio/quran/075.mp3", durationSeconds: 291.004, ayahCount: 40 },
   { surahId: 80, file: "audio/quran/080.mp3", durationSeconds: 246.753, ayahCount: 42 },
   { surahId: 81, file: "audio/quran/081.mp3", durationSeconds: 195.161, ayahCount: 29 },
@@ -96,9 +96,11 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 87, file: "audio/quran/087.mp3", durationSeconds: 126.198, ayahCount: 19 },
   { surahId: 88, file: "audio/quran/088.mp3", durationSeconds: 157.858, ayahCount: 26 },
   { surahId: 89, file: "audio/quran/089.mp3", durationSeconds: 239.935, ayahCount: 30 },
+  { surahId: 90, file: "audio/quran/090.mp3", durationSeconds: 149.211, ayahCount: 20 },
   { surahId: 91, file: "audio/quran/091.mp3", durationSeconds: 108.904, ayahCount: 15 },
   { surahId: 92, file: "audio/quran/092.mp3", durationSeconds: 147.827, ayahCount: 21 },
   { surahId: 96, file: "audio/quran/096.mp3", durationSeconds: 125.858, ayahCount: 19 },
+  { surahId: 98, file: "audio/quran/098.mp3", durationSeconds: 148.193, ayahCount: 8 },
   { surahId: 62, file: "audio/quran/062.mp3", durationSeconds: 285.048125, ayahCount: 11 },
   { surahId: 63, file: "audio/quran/063.mp3", durationSeconds: 293.486, ayahCount: 11 },
 ] as const;

@@ -53,7 +53,7 @@ assert.equal(bundledQuranAudioUrl(2), null, "an unbundled surah must have no aud
 // 104 is filmable since the quran ceiling went to 90 seconds; the exclusion list is empty and the
 // ceiling check above is what guards it now.
 assert.equal(bundledQuranAudioUrl(104), "bundled-quran://surah/104", "104 fits the 90-second ceiling and is filmable");
-assert.equal(bundledQuranAudioUrl(90), null, "a chapter nobody bundled must have no audio url");
+assert.equal(bundledQuranAudioUrl(4), null, "a chapter nobody bundled must have no audio url");
 assert.equal(bundledQuranSurahIdFromAudioUrl("https://verses.quran.com/Alafasy/mp3/002017.mp3"), null);
 assert.equal(bundledQuranSurahIdFromAudioUrl(null), null);
 assert.equal(bundledQuranDurationSeconds(112), 25.4433);
