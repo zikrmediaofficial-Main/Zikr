@@ -5304,7 +5304,18 @@ export function buildAutomatedVideoQaChecklist(
     isVideoMediaFactsValid(technicalQa.media),
   );
   const renderDuration = Number(render.durationSeconds);
-  const maximumReviewedDuration = isLaylProgram ? 120 : isVerifiedHadyEditorial ? 135 : 60;
+  // The QA's own duration ceiling, per class. It was 60 for everything that was not Layl or Hady, so a
+  // 285-second quran film - a length #981 made legal and the storyboard ceiling already follows - came back
+  // with visualsReviewed false and the publish held, with the reason reading as a visual problem rather
+  // than a length one. This is the same defect as the 135 ceiling in the storyboard: a limit left behind
+  // when the class ceiling moved.
+  const maximumReviewedDuration = isLaylProgram
+    ? 120
+    : isVerifiedHadyEditorial
+      ? 135
+      : request.category === "quran"
+        ? QURAN_MAX_VIDEO_SECONDS
+        : 60;
   const resolutionValid = render.resolution === "1080x1920" || render.resolution === "1920x1080";
   const visualTheme = typeof content.visualTheme === "string" ? content.visualTheme : "";
   const visualThemeReviewed = visualTheme
@@ -7166,6 +7177,21 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         reviewedAt: qaReviewedAt,
       });
       const missingQaChecks = REQUIRED_VIDEO_APPROVAL_CHECKS.filter((key) => qaChecks[key] !== true);
+      // A missing check is not always what it is named. When the only reason «visualsReviewed» is false is
+      // that the film is longer than this class's reviewed ceiling, saying «the picture was not checked»
+      // sends the next person to look at the picture. It happened on the first 285-second film: the QA
+      // reported a visual problem and the truth was a 60-second constant that never moved.
+      const renderedDurationSeconds = Number(
+        (request.content.render as Record<string, unknown> | undefined)?.durationSeconds ?? Number.NaN,
+      );
+      const reviewedCeilingSeconds = request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
+      const durationOverReviewedCeiling =
+        !qaChecks.visualsReviewed &&
+        Number.isFinite(renderedDurationSeconds) &&
+        renderedDurationSeconds > reviewedCeilingSeconds;
+      const qaBlockReason = durationOverReviewedCeiling
+        ? `مدة الفيلم ${renderedDurationSeconds.toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${reviewedCeilingSeconds} ثانية. رُفض الفيلم لطوله لا لصورته.`
+        : null;
       const engagement = {
         openingHook: resolveDeterministicVideoHook({
           id: request.id,
@@ -7220,6 +7246,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               reviewedAt: qaReviewedAt,
               checks: qaChecks,
               missingChecks: missingQaChecks,
+              blockReason: qaBlockReason,
               engagement,
             },
           };
@@ -7368,7 +7395,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       }
 
       if (!qaApproval) {
-        console.warn(`[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}`);
+        console.warn(
+          `[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}` +
+            (qaBlockReason ? ` - ${qaBlockReason}` : ""),
+        );
       }
       if (qaApproval) {
         await patchProcessingRequestWithLease({});
