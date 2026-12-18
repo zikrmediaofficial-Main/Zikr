@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { toArabicDigits, type JuzAyah, type JuzSurah } from '@/lib/content/tafsir-juz';
+import { toArabicDigits } from '@/lib/content/arabic-digits';
+import type { JuzAyah, JuzSurah } from '@/lib/content/tafsir-juz';
 
 type Props = {
   juz: number;

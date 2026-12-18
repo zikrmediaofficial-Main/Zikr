@@ -15,10 +15,7 @@ export function isValidJuz(juz: number): boolean {
   return Number.isInteger(juz) && juz >= 1 && juz <= TOTAL_JUZ;
 }
 
-/** Arabic-Indic digits everywhere in Arabic copy, including page titles. */
-export function toArabicDigits(value: number | string): string {
-  return String(value).replace(/[0-9]/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
-}
+export { toArabicDigits } from "./arabic-digits";
 
 const JUZ_ORDINALS = [
   "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر",
@@ -34,16 +31,25 @@ export function juzOrdinal(juz: number): string {
 
 let cache: Record<string, JuzContent> | null = null;
 
+/**
+ * Read from disk, once, during the prerender.
+ *
+ * This used to be `await import("../../../content/tafsir/juz-ayahs.json")`, which put the 1.5 MB
+ * file in the Worker's module graph - webpack inlines a JSON import whether or not the file is
+ * traced, so the deploy measured 35.41 MB against a 34 MB budget. Every caller is force-static, so
+ * the read only ever happens in Node at build time; the Worker never asks for it, and if it ever
+ * does it gets this sentence rather than a missing module.
+ */
 async function juzBundle(): Promise<Record<string, JuzContent>> {
   if (!cache) {
-    // Prerender-only, like the mushaf bundle: excluded from the Worker's traced files in
-    // next.config.ts, so a request-time caller gets this sentence rather than a missing module.
     try {
-      const { default: bundle } = await import("../../../content/tafsir/juz-ayahs.json");
-      cache = bundle as unknown as Record<string, JuzContent>;
+      const { readFileSync } = await import("node:fs");
+      const { join } = await import("node:path");
+      const path = join(process.cwd(), "content/tafsir/juz-ayahs.json");
+      cache = JSON.parse(readFileSync(path, "utf8")) as Record<string, JuzContent>;
     } catch (error) {
       throw new Error(
-        "juz reading data is prerender-only and is not in the Worker bundle: the route that called readJuz* must be force-static with dynamicParams = false, or the ayah text has to be served as a static asset",
+        "juz reading data is prerender-only and is read from disk at build time: the route that called readJuz* must be force-static with dynamicParams = false",
         { cause: error },
       );
     }
