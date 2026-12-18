@@ -37,6 +37,8 @@ import {
 } from "@/lib/games/taxi-loop";
 import {
   DRIVE,
+  PINCH_SPEED,
+  contactTakesSpeed,
   destinations,
   driveInto,
   footprints,
@@ -1162,6 +1164,8 @@ export class RamlScene {
   private actorMs = 0;
   private honkedAt = 0;
   private deepest = 0;
+  /** When the taxi first dropped to walking pace or below, so a traffic car cannot hold it there. */
+  private pinnedSince: number | null = null;
   private readonly callbacks: RamlCallbacks;
   private readonly chunk: RamlChunk;
   private readonly destinations: Destination[];
@@ -1424,6 +1428,13 @@ export class RamlScene {
       }
     };
 
+    const pinnedNow = performance.now();
+    if (Math.abs(this.state.speed) < PINCH_SPEED) {
+      if (this.pinnedSince === null) this.pinnedSince = pinnedNow;
+    } else {
+      this.pinnedSince = null;
+    }
+
     for (const actor of this.carActors) {
       const point = roadPointAt(actor.road, actor.distance);
       const nx = -Math.sin(point.heading);
@@ -1456,7 +1467,14 @@ export class RamlScene {
           const cost = Math.min(10, speedAtImpact * 0.35);
           this.damage += cost;
           this.pendingDamage += cost;
-          this.state = { ...this.state, speed: this.state.speed * 0.3 };
+          const pinned = this.pinnedSince === null ? 0 : (now - this.pinnedSince) / 1000;
+          if (contactTakesSpeed(this.state.speed, pinned)) {
+            this.state = { ...this.state, speed: this.state.speed * 0.3 };
+          } else {
+            // Pinned: the player keeps the damage but not the immobility. The
+            // other car goes round instead of holding the taxi against the wall.
+            actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 2.2;
+          }
         }
       }
     }

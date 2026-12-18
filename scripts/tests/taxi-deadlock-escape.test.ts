@@ -4,6 +4,7 @@ import test from "node:test";
 import chunk from "../../src/features/kids/components/games/taxi/raml/raml.json";
 import {
   ESCAPE_STEP,
+  clearanceToBuildings,
   driveInto,
   escapeFrom,
   footprints,
@@ -89,4 +90,35 @@ test("an honest wall still just stops the car - no nudge", () => {
     state = step.state;
   }
   assert.ok(blockedAtFrame, "the car reached the wall and was refused, rather than nudged");
+});
+
+test("clearance to the buildings is zero inside one and measured outside", () => {
+  const square: Footprint[] = [{ x0: 0, x1: 10, z0: 0, z1: 10, p: [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]] }];
+  assert.equal(clearanceToBuildings(5, 5, square), 0, "inside a footprint there is no clearance");
+  assert.ok(Math.abs(clearanceToBuildings(12, 5, square) - 2) < 1e-6, "two metres east of the wall is two metres");
+  assert.equal(clearanceToBuildings(100, 100, square), Number.POSITIVE_INFINITY, "far away nothing is near");
+});
+
+test("the escape picks the way out, not the first free step", () => {
+  // A U: three walls with the open end to the east. The car sits in the mouth of
+  // it pointing at the closed end, so straight back is free - and straight back
+  // is deeper into the U, which is the bug this test exists for.
+  const wall = (x0: number, x1: number, z0: number, z1: number): Footprint => ({
+    x0, x1, z0, z1,
+    p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]],
+  });
+  const shapes: Footprint[] = [
+    wall(-30, -20, -30, 30), // back wall, west
+    wall(-30, 30, -30, -20), // south wall
+    wall(-30, 30, 20, 30), // north wall
+  ];
+  const w: Wall = { shapes, radius: 1.5 };
+  // Just inside the mouth, pointing west at the back wall.
+  const inside: DriveState = { x: -18, z: 0, heading: Math.PI, speed: 0 };
+  const here = clearanceToBuildings(inside.x, inside.z, shapes);
+  const out = escapeFrom(inside, w);
+  assert.ok(out, "there is a way out");
+  const there = clearanceToBuildings(out!.x, out!.z, shapes);
+  assert.ok(there > here, `the step gets farther from the walls: ${here.toFixed(2)} -> ${there.toFixed(2)}`);
+  assert.ok(out!.x > inside.x, "and it is east, toward the open end, not back into the U");
 });

@@ -362,18 +362,45 @@ export const ESCAPE_STEP = 0.3;
  * free line behind it, 0.3 m, at the heading it already has. The heading is kept
  * on purpose - this is the car shuffling back, not the game turning it.
  */
-export function escapeFrom(state: DriveState, wall: Wall, distance = ESCAPE_STEP): DriveState | null {
-  const back = state.heading + Math.PI;
-  for (let ring = 0; ring < 8; ring += 1) {
-    const offsets = ring === 0 ? [0] : [(ring * Math.PI) / 8, (-ring * Math.PI) / 8];
-    for (const offset of offsets) {
-      const heading = back + offset;
-      const x = state.x + Math.cos(heading) * distance;
-      const z = state.z + Math.sin(heading) * distance;
-      if (!stoppedAt(x, z, wall)) return { x, z, heading: state.heading, speed: 0 };
+/**
+ * Metres from a point to the nearest building, 0 when it is inside one.
+ *
+ * The escape needs this and not just "is the step free": in a forecourt there is
+ * always a free direction, and some of them are deeper in. The direction that
+ * matters is the one that gets farther from the walls.
+ */
+export function clearanceToBuildings(x: number, z: number, shapes: Footprint[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const shape of shapes) {
+    if (x < shape.x0 - 8 || x > shape.x1 + 8 || z < shape.z0 - 8 || z > shape.z1 + 8) continue;
+    if (pointInPolygon(x, z, shape.p)) return 0;
+    for (let index = 1; index < shape.p.length; index += 1) {
+      const distance = distanceToSegment(x, z, shape.p[index - 1][0], shape.p[index - 1][1], shape.p[index][0], shape.p[index][1]);
+      if (distance < best) best = distance;
     }
   }
-  return null;
+  return best;
+}
+
+export function escapeFrom(state: DriveState, wall: Wall, distance = ESCAPE_STEP): DriveState | null {
+  const back = state.heading + Math.PI;
+  const here = clearanceToBuildings(state.x, state.z, wall.shapes);
+  let best: { state: DriveState; clearance: number } | null = null;
+  let straightBack: DriveState | null = null;
+  // Sixteen directions, tried from straight back outwards, so the fallback is the
+  // way the car came in.
+  for (let ring = 0; ring < 16; ring += 1) {
+    const heading = back + (ring * Math.PI) / 8;
+    const x = state.x + Math.cos(heading) * distance;
+    const z = state.z + Math.sin(heading) * distance;
+    if (stoppedAt(x, z, wall)) continue;
+    const candidate: DriveState = { x, z, heading: state.heading, speed: 0 };
+    if (!straightBack) straightBack = candidate;
+    // Free is not the same as out: prefer a step that gets farther from the walls.
+    const clearance = clearanceToBuildings(x, z, wall.shapes);
+    if (clearance > here + 0.01 && (!best || clearance > best.clearance)) best = { state: candidate, clearance };
+  }
+  return best ? best.state : straightBack;
 }
 
 export function driveInto(state: DriveState, input: DriveInput, dt: number, offRoad: boolean, wall: Wall): DriveStep {
@@ -395,6 +422,32 @@ export function driveInto(state: DriveState, input: DriveInput, dt: number, offR
     blocked: true,
     impact,
   };
+}
+
+/**
+ * A traffic car may not hold the player still.
+ *
+ * Measured on production: a taxi that left the road at 90.86, 35.16 sat at 0 to
+ * 3 كم/س for four minutes with 21 carHits. The scene cuts the taxi's speed to 30
+ * per cent on every contact, billed once per half second, so a traffic car on one
+ * side and a building on the other made the player immovable - and the thing
+ * cutting the speed was not a wall, so nothing in the collision geometry could
+ * explain it.
+ *
+ * The rule here is narrow on purpose: this does NOT soften traffic speed or the
+ * cost of a collision for a moving car, and the player still takes the damage for
+ * every contact. It only says that once the taxi has been at walking pace or
+ * slower for a second while touching traffic, the contact stops taking the speed
+ * and the other car is pushed aside instead. A rule against softening traffic
+ * should not be read as a licence for a parked car to make the player immovable.
+ */
+export const PINCH_SPEED = 1.4; // m/s, about 5 km/h
+export const PINCH_SECONDS = 1;
+
+/** Whether a contact still takes the player's speed, given how long they have been pinned. */
+export function contactTakesSpeed(speed: number, pinnedSeconds: number): boolean {
+  if (Math.abs(speed) >= PINCH_SPEED) return true;
+  return pinnedSeconds < PINCH_SECONDS;
 }
 
 /** The fare: distance priced by the metre, plus a tip that shrinks with time. */
