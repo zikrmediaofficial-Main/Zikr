@@ -34,16 +34,6 @@
   // The runtime env needs the project URL under its own name. Code that resolves secrets
   // dynamically reads process.env at run time, so a NEXT_PUBLIC_ build-time value is not
   // visible to it and the Supabase REST helpers fail with a missing-URL error.
-  // Cloudflare's cron trigger owns the ten-minute publish tick and the quarter-hour health check.
-  //
-  // Why not GitHub's scheduler: measured on 2026-12-18, against what each cron intends, GitHub
-  // delivered 26 of video-publish-scheduler's 144 fires and 29 of site-health's 96, while a fast
-  // single job got all 110 of its own. Scheduled fires are deferred and dropped under queue load,
-  // and the queue was loaded by 2,500 runs a day. A dropped tick is a slot that publishes nothing
-  // and an outage nobody notices, so the cadence moves to the scheduler we control.
-  "triggers": {
-    "crons": ["*/10 * * * *", "3,18,33,48 * * * *"]
-  },
   "vars": {
     // Hosts this Worker answers. Anything else gets a 404 before the app is invoked,
     // so a workers.dev or pages.dev mirror of the site cannot be crawled. See worker.ts.

@@ -48,6 +48,22 @@ const TARGETS = [
    * the interval targets do, rather than firing the workflow a second time in the hour.
    */
   { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5 },
+  /**
+   * The publish slot scheduler and the site health check.
+   *
+   * Measured against what each intends on 2026-12-18: GitHub delivered 26 of the scheduler's 144
+   * fires and 29 of the health check's 96, while this Worker's own targets ran at or above their
+   * intended count (publish-social 123 runs against 96). The scheduler is what decides a slot has
+   * come due, and the health check is what notices a dead site; a dropped fire in either is a
+   * missed video or an unnoticed outage, so both move here.
+   *
+   * Ten minutes for the scheduler is two five-minute boundaries, and its own per-slot key
+   * (`slotId@date`) plus the workflow's `concurrency` group mean a second fire inside the window
+   * cannot publish anything twice. The workflow also stays gated by VIDEO_PUBLISH_SCHEDULER_ENABLED,
+   * so this starts runs that are inert until that switch is set - it does not set it.
+   */
+  { workflow: "video-publish-scheduler.yml", everyMinutes: 10 },
+  { workflow: "site-health.yml", everyMinutes: 15 },
 ];
 
 async function dispatch(env, workflow) {

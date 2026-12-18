@@ -258,52 +258,6 @@ async function handlePurge(
   return jsonResponse({ purged, requested: paths.length, version }, 200);
 }
 
-/** The workflow each cron trigger starts, and the only ones this Worker dispatches. */
-const CRON_WORKFLOWS: Record<string, string> = {
-  "*/10 * * * *": "video-publish-scheduler.yml",
-  "3,18,33,48 * * * *": "site-health.yml",
-};
-
-/**
- * Start a workflow from a cron trigger.
- *
- * A dispatch carries no inputs: both workflows gate themselves (the publisher on its repository
- * variable, the health check on its own probes), and an input this file invents would be a second
- * switch beside the one that already exists. A missing token is said out loud once per fire rather
- * than silently doing nothing, because the hourly GitHub fallback is what covers it.
- */
-async function dispatchCronWorkflow(cron: string, env: Record<string, unknown>): Promise<void> {
-  const workflow = CRON_WORKFLOWS[cron];
-  if (!workflow) return;
-  const token = [env.GITHUB_DISPATCH_TOKEN, env.GH_DISPATCH_TOKEN, env.GITHUB_TOKEN].find(
-    (value): value is string => typeof value === "string" && value.trim().length > 0,
-  );
-  if (!token) {
-    console.error(`[cron] ${cron}: no dispatch token on this Worker; the hourly GitHub fallback is carrying ${workflow}`);
-    return;
-  }
-  try {
-    const response = await fetch(
-      `https://api.github.com/repos/zikrmediaofficial-Main/Zikr/actions/workflows/${workflow}/dispatches`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token.trim()}`,
-          Accept: "application/vnd.github+json",
-          "User-Agent": "zikr-worker-cron",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ref: "main" }),
-      },
-    );
-    if (!response.ok) {
-      console.error(`[cron] ${cron}: dispatch of ${workflow} answered HTTP ${response.status}`);
-    }
-  } catch (error) {
-    console.error(`[cron] ${cron}: dispatch of ${workflow} failed:`, error instanceof Error ? error.message : String(error));
-  }
-}
-
 export default {
   async fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext) {
     const url = new URL(request.url);
@@ -325,11 +279,6 @@ export default {
     return (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx);
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
-    // The two cadences Cloudflare owns. GitHub drops scheduled fires under load - on 2026-12-18 it
-    // delivered 26 of 144 publish ticks and 29 of 96 health checks - so the ten-minute tick and the
-    // quarter-hour check are dispatched from here, and the GitHub crons stay as an hourly fallback.
-    // A dispatch that fails is logged and the fallback still runs; nothing is retried in a loop.
-    await dispatchCronWorkflow(controller.cron, env);
     const handler = (openNextWorker as { scheduled?: ExportedHandlerScheduledHandler }).scheduled;
     if (handler) return handler(controller, env, ctx);
   },
