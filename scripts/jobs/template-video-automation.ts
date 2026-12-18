@@ -1868,7 +1868,48 @@ async function getFridayQuranRow(): Promise<QuranRow> {
   return row;
 }
 
-async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
+/**
+ * How long a source filmed for a Friday slot stays out of the pool.
+ *
+ * The Friday programme used to pick by position: the hadith was always `eligible[0]`, and the two dua
+ * slots were `slot - 2`, so the same hadith was filmed on 4, 11 and 18 December and the same two duas
+ * on 4 and 11. The content-hash guard then refused the repeats, which is it doing its job - the pick was
+ * the defect. A source is now out of the pool for three Fridays after it has been filmed.
+ */
+const FRIDAY_SOURCE_REUSE_DAYS = 21;
+
+/**
+ * The narration a film can carry, in characters, from the render's own ceiling.
+ *
+ * The picker used a flat 360-character bound that was never calibrated to it: on 2026-12-18 a
+ * 334-character Friday hadith needed 30.6 seconds with the tail against a 30.0-second ceiling and the
+ * render refused it. That is 11.2 characters a second, and this uses 11 - the pessimistic side - so a
+ * candidate that passes the picker is not then refused by the render. It reads autoFilmMaxSeconds(),
+ * so it follows AUTO_VIDEO_MAX_SECONDS rather than a copy of the number.
+ */
+function narrationCharacterBudget(): number {
+  return Math.floor(Math.max(1, autoFilmMaxSeconds() - 0.8) * 11);
+}
+
+type FridayPick<T> =
+  | { row: T; reasonAr?: undefined; detail?: undefined }
+  | { row: null; reasonAr: string; detail: string };
+
+/** The source ids a Friday branch has filmed inside the reuse window. */
+async function fridaySourcesFilmedRecently(branch: "dua" | "hadith"): Promise<Set<string>> {
+  const since = new Date(Date.now() - FRIDAY_SOURCE_REUSE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: string; curatedSourceId?: string } | null }>>(
+    `/rest/v1/video_generation_requests?select=content&automation_key=like.${branch === "dua" ? "friday-dua" : "friday-hadith"}*&created_at=gte.${encodeURIComponent(since)}&limit=200`,
+  );
+  const filmed = new Set<string>();
+  for (const row of rows ?? []) {
+    const id = row.content?.sourceId ?? row.content?.curatedSourceId;
+    if (typeof id === "string" && id) filmed.add(id);
+  }
+  return filmed;
+}
+
+async function getFridayHadithRow(dayIndex: number): Promise<FridayPick<HadithRow>> {
   // Search the library server-side: the Friday hadiths are a handful among thousands,
   // so scanning only the oldest rows never reached them and the whole run failed.
   //
@@ -1884,28 +1925,41 @@ async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
       `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
     );
   } catch (error) {
-    // A failed Friday search costs the slot its Friday-specific hadith, not the day its films.
-    // The slot still ships on the graded daily hadith below, and the failure is named on the run
-    // as an annotation so a slow or broken query stays visible instead of being absorbed: this is
-    // a recorded degradation, not a swallowed error. Zero films on 2026-12-18 is what the other
-    // shape of this cost.
+    // A failed Friday search costs the slot its Friday-specific hadith, not the day its films. The
+    // slot is skipped with the reason recorded against it, and the failure is named on the run as an
+    // annotation so a slow or broken query stays visible instead of being absorbed: this is a
+    // recorded refusal, not a swallowed error. Zero films on 2026-12-18 is what the other shape cost.
     const reason = error instanceof Error ? error.message : String(error);
-    console.log(
-      `::warning::[template-video] The Friday hadith search failed (${reason}); this slot falls back to the graded daily hadith.`,
-    );
-    return getHadithRow(fallbackIndex);
+    return { row: null, reasonAr: "تعذّر البحث عن حديث الجمعة في المكتبة؛ الفتحة تُتخطى ولا يُنشر حديث عام مكانها.", detail: `the Friday hadith search failed (${reason})` };
   }
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
   );
-  // A missing Friday-specific hadith must not stop the day's program: fall back to the
-  // verified daily hadith so the slot still ships with a sourced, graded narration.
-  if (!eligible.length) return getHadithRow(fallbackIndex);
-  return eligible[0];
+  if (!eligible.length) {
+    return { row: null, reasonAr: "لا يوجد حديث منشور عن يوم الجمعة بدرجة مسجّلة في المكتبة.", detail: "no published Friday hadith with a recorded grade is in the library" };
+  }
+  // Least recently filmed first, then rotated by the day, so the slot does not open on the same
+  // hadith every Friday the way it did on 4, 11 and 18 December.
+  const filmed = await fridaySourcesFilmedRecently("hadith");
+  const ordered = [...eligible].sort((a, b) => Number(filmed.has(a.id)) - Number(filmed.has(b.id)));
+  const offset = ((dayIndex % ordered.length) + ordered.length) % ordered.length;
+  const rotated = [...ordered.slice(offset), ...ordered.slice(0, offset)];
+  const budget = narrationCharacterBudget();
+  const fits = rotated.find((row) => row.text_ar.trim().length <= budget);
+  if (!fits) {
+    // Refusing is the point: the ceiling is a measurement, not something to widen to fit the content.
+    const shortest = rotated.reduce((best, row) => (row.text_ar.trim().length < best.text_ar.trim().length ? row : best), rotated[0]);
+    return {
+      row: null,
+      reasonAr: `لا يوجد حديث جمعة يناسب مدة الفيديو: أقصر حديث متاح ${shortest.text_ar.trim().length} حرفًا والميزانية ${budget} حرفًا عند سقف ${autoFilmMaxSeconds()} ثانية. تحتاج المكتبة حديثًا أقصر أو قرارًا بمدة أطول.`,
+      detail: `no Friday hadith fits the slot: the shortest of ${rotated.length} is ${shortest.text_ar.trim().length} characters against a ${budget}-character budget at the ${autoFilmMaxSeconds()}-second ceiling`,
+    };
+  }
+  return { row: fits };
 }
 
-async function getFridayDuaRow(index: number): Promise<DuaRow> {
+async function getFridayDuaRow(slotIndex: number): Promise<FridayPick<DuaRow>> {
   const rows = await supabaseServerAdminRequest<DuaRow[]>(
     "/rest/v1/duas?select=id,slug,title_ar,text_ar,occasion_ar,source_ar&published=eq.true&source_ar=not.is.null&order=created_at.asc&limit=500",
   );
@@ -1913,7 +1967,18 @@ async function getFridayDuaRow(index: number): Promise<DuaRow> {
     row.text_ar.trim().length >= 8 && row.text_ar.length <= 360 && row.source_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة)/.test([row.title_ar, row.occasion_ar, row.text_ar].filter(Boolean).join(" ")),
   );
-  if (eligible.length) return eligible[index % eligible.length];
+  if (eligible.length) {
+    const filmed = await fridaySourcesFilmedRecently("dua");
+    const fresh = eligible.filter((row) => !filmed.has(row.id));
+    if (!fresh.length) {
+      return {
+        row: null,
+        reasonAr: `كل أدعية الجمعة في المكتبة (${eligible.length}) صُوّرت خلال ${FRIDAY_SOURCE_REUSE_DAYS} يومًا، والفتحة لا تعيد المحتوى نفسه. تحتاج المكتبة دعاء جمعة جديدًا.`,
+        detail: `all ${eligible.length} Friday duas in the library were filmed within the last ${FRIDAY_SOURCE_REUSE_DAYS} days`,
+      };
+    }
+    return { row: fresh[slotIndex % fresh.length] };
+  }
   // These are explicitly editorial, general supplications—not attributed hadith.
   const editorialFridayDuas: DuaRow[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
     id: item.id,
@@ -1923,7 +1988,20 @@ async function getFridayDuaRow(index: number): Promise<DuaRow> {
     occasion_ar: item.occasionAr,
     source_ar: item.sourceAr,
   }));
-  return editorialFridayDuas[index % editorialFridayDuas.length];
+  // The library holds no Friday dua at all - all 48 published duas with a source mention nothing of
+  // the day - so these two editorial entries are the whole pool. They are still picked by what has not
+  // been filmed recently, and when both have been, the slot is skipped and named rather than repeating
+  // a film the content-hash guard is going to refuse anyway.
+  const filmed = await fridaySourcesFilmedRecently("dua");
+  const fresh = editorialFridayDuas.filter((row) => !filmed.has(row.id));
+  if (!fresh.length) {
+    return {
+      row: null,
+      reasonAr: `لا يوجد دعاء جمعة جديد: المكتبة لا تحتوي أي دعاء ليوم الجمعة، والبديلان التحريريان صُوّرا خلال ${FRIDAY_SOURCE_REUSE_DAYS} يومًا. تحتاج المكتبة أدعية جمعة حقيقية بمصدر.`,
+      detail: `the duas library has no Friday dua and both editorial stand-ins were filmed within the last ${FRIDAY_SOURCE_REUSE_DAYS} days`,
+    };
+  }
+  return { row: fresh[slotIndex % fresh.length] };
 }
 
 async function findByAutomationKey(table: string, key: string) {
@@ -2636,7 +2714,20 @@ export async function seedAutomatedVideoRequests(
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
         continue;
       }
-      const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
+      let row: HadithRow;
+      if (fridayProgramEnabled) {
+        const pick = await getFridayHadithRow(day);
+        if (!pick.row) {
+          // A slot with nothing to film is the owner's business, not a log line: the control centre
+          // reads video_branch_skips through publish_slot_id and prints the reason on the slot card.
+          await recordBranchSkip({ branch: "hadith", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
+          continue;
+        }
+        row = pick.row;
+      } else {
+        row = await getHadithRow(day * 16 + slot);
+      }
       // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
       // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
       // label so the reader can find the hadith there.
@@ -2672,7 +2763,18 @@ export async function seedAutomatedVideoRequests(
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
         continue;
       }
-      const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
+      let row: DuaRow;
+      if (fridayProgramEnabled) {
+        const pick = await getFridayDuaRow(slot - 2);
+        if (!pick.row) {
+          await recordBranchSkip({ branch: "dua", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
+          continue;
+        }
+        row = pick.row;
+      } else {
+        row = await getDuaRow(day * 16 + slot);
+      }
       const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
         ? `${siteUrl()}/adhkar`
         : `${siteUrl()}/dua/${row.slug}`;
