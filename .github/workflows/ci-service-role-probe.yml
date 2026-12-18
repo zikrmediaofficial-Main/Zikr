@@ -1,0 +1,45 @@
+name: ZIKR CI Service Role Probe
+
+# A throwaway diagnostic, deleted after it has answered one question: does SUPABASE_SERVICE_ROLE_KEY
+# resolve in this repository's production environment?
+#
+# It reads nothing but the environment and makes ONE read against PostgREST. No writes, no
+# registration, no upload. It prints "resolved" or "not set" and nothing else - no value, no prefix,
+# no length, no error body that could carry a key. A failing job that echoes its inputs is how a
+# secret ends up in a build log.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Resolve the service-role key and make one read
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          set -uo pipefail
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "service role key: not set"
+            exit 1
+          fi
+          echo "service role key: resolved"
+          base="${SUPABASE_URL:-https://zqtssvlvmkzeeyqghqfk.supabase.co}"
+          # One read, one row. The status is the whole answer; the body is never printed.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            "${base}/rest/v1/quran_surahs?select=id&limit=1")
+          echo "postgrest read: HTTP ${code}"
+          case "$code" in
+            200) echo "verdict: the key resolves in CI and can read" ;;
+            401|403) echo "verdict: the key resolves but is refused by PostgREST" ;;
+            *) echo "verdict: the read did not answer (HTTP ${code})" ;;
+          esac
