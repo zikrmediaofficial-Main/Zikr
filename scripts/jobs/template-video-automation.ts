@@ -3213,6 +3213,27 @@ export async function seedAutomatedVideoRequests(
       console.log(`[video-worker] ${key}: refused at creation - no source and no finished video, so the row could never render.`);
       continue;
     }
+    // A quran row whose text is the card label is a film that says «سورة العصر، الآيات ١-٣» where the
+    // surah should be. Seven rows were seeded that way before 2026-12-18 and five of them reached the
+    // channel; the renderer drew exactly what it was given, which is why fixing the drawing changed
+    // nothing. The verse has to arrive with the row, and a label arriving instead is refused here.
+    if (String(payload.category) === "quran") {
+      const declaredText = String((payload.content as Record<string, unknown>).textAr ?? "").trim();
+      const looksLikeLabel = /^سورة\s/u.test(declaredText) && declaredText.length < 40;
+      if (!declaredText || looksLikeLabel) {
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: !declaredText
+            ? "الطلب بلا نص آيات: الصف يحمل عنوانًا فقط ولا آيات، فالصف لا يُنشأ."
+            : `نص الطلب عنوان لا آيات («${declaredText}»، ${declaredText.length} حرفًا). النص يجب أن يأتي من آيات السورة نفسها التي تأتي منها الأوقات.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refused at creation - the quran row carries a label (${declaredText.length} chars) where the verses belong.`);
+        continue;
+      }
+    }
     const classCeilingSeconds = String(payload.category) === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
     const plannedSeconds = String(payload.category) === "quran" && Number.isFinite(Number(content.surahId))
       ? (bundledQuranDurationSeconds(Number(content.surahId)) ?? (Number(payload.duration) || TARGET_VIDEO_SECONDS))
