@@ -92,9 +92,10 @@ export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.ma
  * any file listed here - a film recites the whole chapter, these are Mujawwad takes that run past
  * the ceiling, and resolveRenderDuration would refuse the render. A chapter may still be filmable
  * from a different file: Al-Qadr 97 is, from its 52.6-second Murattal recording, while its
- * Mujawwad take below stays in the promo library. Al-Alaq 96 is not filmable today for a different
- * reason - its Murattal recording is 126 seconds, over the ceiling, and not bundled - so the file
- * below is the only one of it in the store. They are in the same store because the promos
+ * Mujawwad take below stays in the promo library. This list says which FILES a film may not use;
+ * whether a chapter is filmable is decided by BUNDLED_QURAN_AUDIO and the ceiling, never here, so a
+ * chapter can have a promo take below and a filmable recording elsewhere in the same store. They are
+ * in the same store because the promos
  * cut a twenty-second bed out of the same CC0 recording, and one store means one provenance.
  * Adding one of these FILES to the filmable list would give the worker a file that refuses at
  * render time - the test below is what catches it.

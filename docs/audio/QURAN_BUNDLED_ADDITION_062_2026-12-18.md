@@ -2,7 +2,7 @@
 
 The Friday quran slot does not choose a chapter: `getFridayQuranRow` reads the Friday ayahs of
 surah 62 and the slot films that chapter. There was no bundled recording of 62, so
-`bundledQuranSurahContent(62)` returned null and the slot skipped — and the skip it recorded said
+`bundledQuranSurahContent(62)` returned null and the slot skipped  -  and the skip it recorded said
 "no bundled surah is unfilmed", which is a different problem with a different fix. That message sent
 this lane looking at the filmable list when the answer was one missing file.
 
@@ -31,7 +31,7 @@ and the same per-file keying.
 Same chain: mono, 44.1 kHz, 64 kbps MP3, `loudnorm=I=-16:TP=-1.5:LRA=11`, metadata stripped.
 
 Its peak is the case rule 6 warns about: max_volume **-0.0 dBFS**, the same condition as Al-Baqarah
-and unlike Al-Qadr's -3.3. So a 1 dB pre-trim was applied — and then measured, because a trim that
+and unlike Al-Qadr's -3.3. So a 1 dB pre-trim was applied  -  and then measured, because a trim that
 is applied and not measured is a belief rather than a step. It changed nothing: the -1 dB and -2 dB
 variants came out byte-for-byte the same size with the same -0.2 dBFS true peak and the same
 -17.0 LUFS. Single-pass `loudnorm` measures its input and re-normalises, so a pre-gain in front of
@@ -39,17 +39,19 @@ it is cancelled by design. The trim is kept in the command because it is what th
 for a 0 dBFS source, and the measurement is recorded here so the next person does not conclude the
 trim is doing work it is not.
 
-Delivered: 2,280,847 bytes, 285.048163 s, 64 kbps mono 44.1 kHz, integrated -17.0 LUFS, true peak
--0.2 dBFS, `Flat factor` 0.000000 and 1 absolute peak sample — so nothing is clipped, but it is the
-hottest file in the set (093 -0.7, 097 -0.7, 104 -0.8). The 0.5 dB difference is the MP3 encoder's
-overshoot on a source that arrives at the ceiling; it is below full scale, which is the line that
-matters, and it is written down rather than rounded off.
+Delivered: 2,280,847 bytes, 285.048163 s, 64 kbps mono 44.1 kHz, integrated -17.6 LUFS, true peak
+-0.7 dBFS, `Flat factor` 0.000000, so nothing is clipped and it sits where the set sits (093 -0.7,
+097 -0.7, 104 -0.8). The first encode of this file measured -0.2 dBFS true peak, above the band the
+rest of the set occupies, so it was re-encoded with a -0.60 dB post-gain computed from that
+measurement. `QURAN_BUNDLED_BATCH_1_2026-12-18.md` records why the post-gain is the step that works
+and the pre-trim is not: single-pass `loudnorm` re-measures its input, so a pre-gain in front of it is
+cancelled, and the MP3 encoder overshoots the ceiling it sets.
 
 ## Why it is not in the filmable list yet
 
 `BUNDLED_QURAN_AUDIO` is the list the slot films from, and the gate asserts that every entry in it
 resolves inside `QURAN_MAX_VIDEO_SECONDS` (90). Al-Jumu'ah is 285 s. Putting it in that list today
-would turn the Friday slot's recorded skip into a render throw — and a throw in the seeding path is
+would turn the Friday slot's recorded skip into a render throw  -  and a throw in the seeding path is
 what zeroed a whole day on 18 December.
 
 So this chapter is registered the way Al-Baqarah is: as a whole-surah source in
