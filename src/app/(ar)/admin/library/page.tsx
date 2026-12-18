@@ -191,10 +191,18 @@ async function mutate(formData: FormData) {
   // Public detail pages and sitemap entries are cached independently of the
   // admin route; invalidate them after every review/publication mutation.
   revalidatePath('/content/[slug]', 'page');
+  // The shelf pages are force-static with dynamicParams = false and their own generateStaticParams,
+  // so an article that moves shelf left the old page standing and nothing said so. They are in the
+  // list now, and the success line below tells the person that a shelf page is rebuilt rather than
+  // live - a control that accepts an action and quietly does nothing is the defect, and only half
+  // of it is on this side of the screen.
+  revalidatePath('/library/shelf/[shelf]', 'page');
   revalidatePath('/sitemap.xml');
   revalidatePath('/sitemap-index.xml');
   revalidatePath('/sitemap-content/[id]', 'page');
-  redirectLibrary({ success: 'تم تنفيذ العملية بنجاح.' });
+  redirectLibrary({
+    success: 'تم تنفيذ العملية بنجاح. صفحات الرفوف (/library/shelf) تُحدَّث مع إعادة البناء القادمة ولا تتغير فورًا في الصفحة المفتوحة.',
+  });
 }
 
 export default async function AdminLibraryPage({
