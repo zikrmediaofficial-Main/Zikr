@@ -13,6 +13,7 @@
  * network and cannot quietly start measuring a different file.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   MEDIA_MAX_DURATION_SECONDS,
@@ -131,3 +132,21 @@ assert.equal(isLongFormRender({ template_version: "template-v12" }), false, "an 
 assert.equal(isLongFormRender({}), false);
 
 console.log("p08-envelope-controls: our captions pass, foreign lettering still fails, and only long-form films get the long-form limit");
+
+// The approval path must measure a film against the envelope it was rendered for. It used to call the
+// validator with the ordinary 135-second cap regardless, so a 285-second film - granted 300 by its own
+// envelope, and rendered legally - came back with invalid media facts, which failed the technical check,
+// which failed the visual check, which blocked the publish with «visualsReviewed: false». Six per-class
+// ceilings were found in one day; this was the one that made a gate report a visual failure.
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(
+  worker.includes("isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor(technicalQa.envelope))"),
+  "the approval must validate media facts against the snapshot's own envelope",
+);
+assert.ok(
+  worker.includes("mediaDurationLimitFor,"),
+  "and it must import the resolver rather than reading the envelope by hand",
+);
+assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 300 }), MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 9999 }), MEDIA_MAX_DURATION_SECONDS, "an arbitrary widening is not allowed");
+console.log("P08 envelope: the approval measures a film against the envelope it was rendered for.");
