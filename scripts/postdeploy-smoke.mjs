@@ -654,6 +654,14 @@ try {
       // each, the press landed beside it, `details.open` stayed false, and the deploy went red with
       // a message about a drawer that was never pressed. Nothing was wrong with the drawer.
       //
+      // KNOWN TRADE-OFF, recorded here because this is where the next reader of this failure will
+      // be. The header is part of the prerendered shell, so the server never knows the visitor and
+      // the served document always carries the sign-in link - a signed-in reader without script
+      // sees "sign in" where the hydrated page shows their account controls. Making the served
+      // header honest means rendering it per request, which turns every page into a Worker
+      // invocation against a free tier the site has already exceeded once. The sign-in link is the
+      // right default for a static shell, and this check must not assume the hydrated layout.
+      //
       // Reading geometry needs script, so execution is enabled for the read only. Enabling it does
       // not re-render the document that is already laid out and does not re-run the page's own
       // scripts; it is disabled again before the press, and the screenshot is still taken with
