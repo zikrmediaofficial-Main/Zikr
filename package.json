@@ -128,7 +128,7 @@
     "video:qa:backfill": "tsx scripts/jobs/backfill-legacy-video-qa.ts",
     "video:qa:backfill:check": "node scripts/verify-video-qa-backfill.mjs",
     "video:media:audit": "tsx scripts/jobs/audit-video-media.ts",
-    "video:media:check": "node scripts/verify-video-media-audit.mjs",
+    "video:media:check": "node scripts/verify-video-media-audit.mjs && node scripts/verify-background-store.mjs",
     "prayer-location:db:check": "bash scripts/tests/prayer-location-save.integration.sh",
     "site-audio:cleanup": "node scripts/cleanup-site-audio-orphans.mjs",
     "nominatim:db:check": "bash scripts/tests/nominatim-global-rate-limit.integration.sh",
