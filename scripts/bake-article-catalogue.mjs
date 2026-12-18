@@ -128,6 +128,42 @@ function keepCommittedCatalogue(reason = "NO DATABASE CONFIGURATION") {
     console.error("[article-catalogue] the committed catalogue has no readable generation date, so its age cannot be stated; refusing to present it as current.");
     process.exit(1);
   }
+
+  // The catalogue records how many published articles exist only in the database, and those are served
+  // from the rows bundle rather than from a repository file. If that bundle is absent or short, the
+  // build serves fewer articles than the catalogue says exist and NOTHING ELSE NOTICES: on 2026-12-18
+  // it would have been 24 articles, with the build green and the pages simply gone.
+  //
+  // So the count the catalogue already keeps is the assertion. A release build refuses; a pull request
+  // warns, because the bundle is written by the refresh and a pull request must not be blocked by a
+  // file the refresh has not written yet.
+  const expectedRows = Number(committed.files?.databasePublishedWithoutFile ?? 0);
+  if (expectedRows > 0) {
+    let actualRows = 0;
+    let detail = `${ROWS_BUNDLE} is absent`;
+    if (existsSync(ROWS_BUNDLE)) {
+      try {
+        const bundle = JSON.parse(readFileSync(ROWS_BUNDLE, "utf8"));
+        actualRows = Array.isArray(bundle.articles) ? bundle.articles.length : 0;
+        detail = `${ROWS_BUNDLE} carries ${actualRows}`;
+      } catch (error) {
+        detail = `${ROWS_BUNDLE} is not readable JSON (${error.message})`;
+        actualRows = -1;
+      }
+    }
+    if (actualRows !== expectedRows) {
+      const message =
+        `the committed catalogue records ${expectedRows} published article(s) with no repository file, ` +
+        `and ${detail} - this build would serve ${actualRows < 0 ? "none of them" : `${actualRows} of ${expectedRows}`}.`;
+      if (strict) {
+        console.error(`[article-catalogue] ${message} A release build does not ship a catalogue it cannot account for.`);
+        process.exit(1);
+      }
+      console.error(`[article-catalogue] WARNING: ${message} A release build stops here; the daily refresh writes this bundle.`);
+    } else {
+      console.error(`[article-catalogue] the rows bundle accounts for all ${expectedRows} published article(s) with no repository file.`);
+    }
+  }
   if (ageDays > MAX_COMMITTED_AGE_DAYS) {
     const message = `the committed catalogue is ${ageDays} days old (limit ${MAX_COMMITTED_AGE_DAYS}); it needs regenerating against the database`;
     if (strict) {
