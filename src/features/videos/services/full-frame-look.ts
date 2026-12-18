@@ -54,6 +54,26 @@ const DEFAULTS: FullFrameLook = {
   panFrames: 300,
 };
 
+/**
+ * How far into its cycle the camera is at a given frame, as 0..1..0.
+ *
+ * A fixed step per frame is a speed, not a total: at 0.006 a frame the zoom reached its 1.3 ceiling
+ * after 1.7 seconds, so a 285-second film moved for two of them and sat still for the rest. A triangle
+ * wave over the film's own length keeps the camera moving for the whole film and never pins at either
+ * end, which is the property that matters rather than any particular speed.
+ */
+export function lookMotionCycle(frame: number, totalFrames: number): number {
+  const span = Math.max(1, Math.floor(totalFrames));
+  const phase = Math.abs(((frame % (span * 2)) + span * 2) % (span * 2)) / span;
+  return phase <= 1 ? phase : 2 - phase;
+}
+
+/** The same cycle as an ffmpeg expression, so the filter graph and the tests cannot drift apart. */
+export function lookMotionCycleExpression(totalFrames: number): string {
+  const span = Math.max(1, Math.floor(totalFrames));
+  return "(1-abs(mod(on/" + span + ",2)-1))";
+}
+
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
 /** One switch, like the quran window switch: `VIDEO_FULL_FRAME_LOOK=off` restores the card look. */
