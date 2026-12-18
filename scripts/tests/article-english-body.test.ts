@@ -13,7 +13,8 @@
  * describes - a check that cannot be satisfied by editing a string.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "../../src/lib/content-quality";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/g;
@@ -90,9 +91,20 @@ if (shortEnglish.length === 0) {
   console.log(`short English bodies still below ${PUBLIC_CONTENT_THRESHOLDS.article} characters: ${shortEnglish.length} (writing queue; this becomes a hard zero assertion when it empties)`);
 }
 
-const bundle = JSON.parse(
-  readFileSync("public/content-bundles/article-files.json", "utf8")
-) as Row[];
+// The bundle is generated, not committed: #1088 stopped committing it so content pull requests would
+// stop conflicting over a file the build regenerates. But this test runs inside `pnpm test`, which is
+// earlier in the deploy gate's chain than any prebuild - so on a clean checkout the file did not exist
+// and the deploy failed with ENOENT rather than with anything about an English body. A test that
+// needs a generated file generates it, rather than depending on whatever ran before it.
+const BUNDLE_PATH = "public/content-bundles/article-files.json";
+if (!existsSync(BUNDLE_PATH)) {
+  const built = spawnSync(process.execPath, ["scripts/build-content-bundles.mjs"], { encoding: "utf8" });
+  if (built.status !== 0 || !existsSync(BUNDLE_PATH)) {
+    console.error(`[article-english-body] could not generate ${BUNDLE_PATH}: ${built.stderr || built.stdout}`);
+    process.exit(1);
+  }
+}
+const bundle = JSON.parse(readFileSync(BUNDLE_PATH, "utf8")) as Row[];
 // The bundle must agree with the files on which bodies exist, and now it agrees by construction
 // because neither side stores the answer: both are read through hasRealEditorialBody.
 const bundlePending = bundle.filter((row) => !hasRealEditorialBody(row.content_en)).length;
