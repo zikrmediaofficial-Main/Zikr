@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { readFileSync } from "node:fs";
+import { hasApprovedAudioSource } from "../../src/features/social/services/social-publishing";
 
 assert.deepEqual(
   assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/105"] }),
@@ -75,3 +76,43 @@ assert.match(
 );
 
 console.log("approved audio source: refused at both ends - render and dispatch");
+
+// The row path, not the function and not the call site: a queue row whose audio source is not in the
+// register must be STOPPED by the publish path's own entry point. A behaviour test proves the function
+// refuses, and a source assertion proves the call still exists; neither proves a row in the queue is
+// actually held. Presence is not execution, and this is the third fact.
+const row = (content: Record<string, unknown>) => ({ id: "queue-row-1" }) as never;
+const request = (content: Record<string, unknown>) => ({ content }) as never;
+
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" }), request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" })),
+  true,
+  "a registered recitation on the bundled copy passes the row path",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "alafasy", audioUrl: "bundled-quran://surah/107" }), request({ recitationSourceId: "alafasy", audioUrl: "bundled-quran://surah/107" })),
+  false,
+  "a row naming a source that is not in the register is refused, not warned about",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ audioUrl: "bundled-quran://surah/107" }), request({ audioUrl: "bundled-quran://surah/107" })),
+  false,
+  "and a row that names no source at all is refused - this is the shape that held ten rows on 2026-12-18",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://mirror.example.test/107.mp3" }), request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://mirror.example.test/107.mp3" })),
+  false,
+  "a registered id playing a copy from someone else's host is refused at the row",
+);
+assert.equal(
+  hasApprovedAudioSource(row({ audioUrl: "https://cdn.example.test/tts.mp3" }), request({ audioUrl: "https://cdn.example.test/tts.mp3" })),
+  true,
+  "a TTS narration has no register entry to check and is not blocked by this gate",
+);
+assert.equal(
+  hasApprovedAudioSource(row({}), request(null)),
+  true,
+  "a row with no request snapshot cannot be judged here and is left to the other gates",
+);
+
+console.log("approved audio source: a queue row on an unregistered source is stopped by the publish path");

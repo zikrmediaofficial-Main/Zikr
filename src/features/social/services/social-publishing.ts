@@ -188,7 +188,7 @@ async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: 
  * wrong. So the same register is read here, on the way out, and a film whose source is not in it is held
  * with the reason named rather than published and taken down.
  */
-function hasApprovedAudioSource(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): boolean {
+export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">, request: Pick<VideoPublishRequestSnapshot, "content"> | null): boolean {
   const content = request?.content;
   if (!content || typeof content !== "object" || Array.isArray(content)) return true;
   const row = content as Record<string, unknown>;
