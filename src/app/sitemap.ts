@@ -215,8 +215,18 @@ export async function getSitemapShardCount(): Promise<number> {
   return getSitemapShardCountForEntryCount(entries.length);
 }
 
+/**
+ * The tag above is what makes the cache follow a publish; this adds a bound on top of it, not instead
+ * of it. The earlier note rejected a TIME-based revalidate because a fetch-level revalidate turns the
+ * route into ISR - that reasoning is about the route, and it still holds. This option is the cache's
+ * own expiry: if a publish path ever fails to revalidate the tag, or an isolate holds entries that no
+ * publish has touched, the entries still rebuild on a clock rather than living as long as the isolate
+ * does. Six hours is chosen against a crawler that asks in parallel: at worst a new article waits six
+ * hours in the sitemap, and the tag means it normally waits none.
+ */
 export const getSitemapEntries = unstable_cache(buildSitemapEntries, ["sitemap-entries-v1"], {
   tags: ["sitemap"],
+  revalidate: 60 * 60 * 6,
 });
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
