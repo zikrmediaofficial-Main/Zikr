@@ -24,6 +24,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+import { judgeOverflow } from "./lib/smoke-overflow.mjs";
 
 const args = process.argv.slice(2);
 const BASE = (
@@ -371,7 +372,8 @@ try {
       ok(`${route} redirected to ${landed} and that page answered 200`);
     }
 
-    const measured = await cdp.send("Runtime.evaluate", {
+    // A document that did not answer 200 is not the page — see scripts/lib/smoke-overflow.mjs.
+    const measured = documentStatus === 200 ? await cdp.send("Runtime.evaluate", {
       returnByValue: true,
       expression: `(function(){
         var wide = [];
@@ -397,20 +399,27 @@ try {
           })(),
         };
       })()`,
-    });
+    }) : { result: { value: null } };
     const value = measured.result.value;
-    if (value.sw > value.cw + 1) {
-      fail(`${route} overflows horizontally at ${VIEWPORT.width}px (scrollWidth ${value.sw} > clientWidth ${value.cw})${value.wide.length ? `, widest: ${value.wide.join(" | ")}` : ""}`);
+    const overflow = judgeOverflow({
+      status: documentStatus,
+      scrollWidth: value ? value.sw : 0,
+      clientWidth: value ? value.cw : 0,
+      viewport: VIEWPORT.width,
+    });
+    if (overflow.note) console.log(`smoke: ${route} ${overflow.note}`);
+    if (overflow.failure) {
+      fail(`${route} ${overflow.failure}${value.wide.length ? `, widest: ${value.wide.join(" | ")}` : ""}`);
     }
-    if (cookie && route === "/" && value.header.signIn) {
+    if (value && cookie && route === "/" && value.header.signIn) {
       fail(`the header offers "sign in" while the test user is signed in (${route})`);
     }
     // A session that did not hold lands on an auth page, whose header has no drawer trigger.
     // Without this the next assertion blames the header for a smoke-session problem.
-    if (cookie && route === "/" && value.path.startsWith("/auth")) {
+    if (value && cookie && route === "/" && value.path.startsWith("/auth")) {
       fail(`the smoke's own session did not hold: the browser landed on ${value.path} instead of ${route}`);
     }
-    if (cookie && route === "/") {
+    if (value && cookie && route === "/") {
       const opened = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(function(){
