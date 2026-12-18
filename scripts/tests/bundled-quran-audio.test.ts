@@ -96,8 +96,10 @@ for (const surah of BUNDLED_QURAN_AUDIO) {
     `surah ${surah.surahId} is bundled from a promo-only file: ${surah.file}`,
   );
 }
-// 96 has only a Mujawwad take, so it is not filmable at all; 97 has a Murattal recording that fits
-// the ceiling, so the chapter is filmable while its promo take stays where it was.
+// 96 is not filmable yet - its Murattal recording is 126 seconds and not bundled - so the only
+// file of it in the store is the promo take, and the chapter must have no audio url. 97 has a
+// Murattal recording that fits the ceiling, so the chapter is filmable while its promo take stays
+// where it was.
 assert.equal(
   bundledQuranAudioUrl(96),
   null,

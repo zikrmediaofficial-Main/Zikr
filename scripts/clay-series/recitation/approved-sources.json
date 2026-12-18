@@ -68,9 +68,10 @@
       ],
       "coverage_detail": "113 of 114 surahs as chapter-level MP3 around 140 kbps, with WAV masters for chapters 3, 9, 71 and 72.",
       "bundled_copy": {
-        "note": "The 21 files shipped in the app are this same CC0 set: chapters 1, 93-95, 97, 99-102 and 103-114. The seven added on 2026-12-18 were each checked on its own Commons file page (CC0 1.0, in the Aaqib Azeez category, uploaded by Atcovi) before download, and each downloaded byte-for-byte against the SHA-1 the page reports; docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md records the page URL and hash for each. Al-Qadr 97 was added the same day by the same route and is recorded in docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md, including the one place it reads differently: its page has six upload events rather than one, all six by Atcovi and the last three described as improved recitations of the same chapter, so the file that was downloaded is the page's current version and its SHA-1 and byte count are recorded here.",
+        "note": "The 22 files shipped in the app are this same CC0 set: chapters 1, 62, 93-95, 97, 99-102 and 103-114. The seven added on 2026-12-18 were each checked on its own Commons file page (CC0 1.0, in the Aaqib Azeez category, uploaded by Atcovi) before download, and each downloaded byte-for-byte against the SHA-1 the page reports; docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md records the page URL and hash for each. Al-Qadr 97 was added the same day by the same route and is recorded in docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md, including the one place it reads differently: its page has six upload events rather than one, all six by Atcovi and the last three described as improved recitations of the same chapter, so the file that was downloaded is the page's current version and its SHA-1 and byte count are recorded here. Al-Jumu'ah 62 is the twenty-second file and is recorded in docs/audio/QURAN_BUNDLED_ADDITION_062_2026-12-18.md: it is shipped and approved here but is not in the filmable list yet, because the Friday slot films it whole at 285 seconds and the quran ceiling is still 90.",
         "paths": [
           "public/audio/quran/001.mp3",
+          "public/audio/quran/062.mp3",
           "public/audio/quran/093.mp3",
           "public/audio/quran/094.mp3",
           "public/audio/quran/095.mp3",
@@ -92,7 +93,7 @@
           "public/audio/quran/113.mp3",
           "public/audio/quran/114.mp3"
         ],
-        "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md, docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md, docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md and src/lib/audio/bundled-library.ts"
+        "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md, docs/audio/QURAN_BUNDLED_ADDITIONS_2026-12-18.md, docs/audio/QURAN_BUNDLED_ADDITION_097_2026-12-18.md, docs/audio/QURAN_BUNDLED_ADDITION_062_2026-12-18.md and src/lib/audio/bundled-library.ts"
       },
       "credit": "None required by the licence; the channel credits him anyway.",
       "evidence": {
@@ -118,6 +119,25 @@
           "bitrateKbps": 320,
           "verifiedBy": "download matched the page's own SHA-1 and byte count, 2026-12-18",
           "timings": "none, and none obtainable: silence detection finds 566 pauses across 286 ayahs as one continuous spread with no gap separating a verse end from a mid-verse waqf. Whole-surah films only; verse-level films are not available from this file."
+        },
+        {
+          "surahId": 62,
+          "surahNameAr": "الجمعة",
+          "file": "File:Chapter 62, Al-Jumu'ah (Murattal) - Recitation of the Holy Qur'an.mp3",
+          "fileUrl": "https://commons.wikimedia.org/wiki/File:Chapter_62,_Al-Jumu%27ah_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3",
+          "uploader": "Atcovi",
+          "uploadedAt": "2026-04-28T14:09:38Z",
+          "uploadEvents": 1,
+          "licenceForm": "self-cc-zero",
+          "licenceNote": "{{self|cc-zero}} - the uploader dedicating their own work. Not a PD claim and not a third-party release, which is the only form this record accepts.",
+          "byteSize": 6841213,
+          "sha1": "b0ad66b7fa5576be3e1860d2c2d0501401d82d4f",
+          "durationSeconds": 285.048,
+          "bitrateKbps": 192,
+          "verifiedBy": "download matched the page's own SHA-1 and byte count, 2026-12-18",
+          "vendoredCopy": "public/audio/quran/062.mp3",
+          "filmable": "not yet: the Friday slot asks for this chapter by name and films it whole, at 285 seconds against the 90-second quran ceiling. It becomes filmable when that ceiling is raised; the file, this entry and the record are the half that does not depend on the ceiling.",
+          "timings": "none measured: no timing pass has been run on this file, so the film is the whole chapter. The Friday slot asks for the whole chapter anyway, so nothing here waits on timings."
         }
       ],
       "whole_surah_note": "Whole-surah sources, keyed per FILE and per SHA-1, never per reciter. Eight of the first sixty files in this category are CC BY-SA 4.0 - most of the Mujawwad set among them - so an entry that approved the reciter's name would sweep ShareAlike into a project that has none.",
