@@ -126,4 +126,14 @@ if (resourceKills.length > 0) {
   console.error(`[error-rate] FAILED: ${resourceKills.length} route(s) served Cloudflare 1102 to a live request`);
   process.exit(1);
 }
-console.log(`[error-rate] ok: no route above ${(MAX_RATE * 100).toFixed(2)}% failures`);
+if (MAX_RATE > 0) {
+  console.log(`[error-rate] ok: no route above ${(MAX_RATE * 100).toFixed(2)}% failures`);
+} else {
+  // No threshold was set, so this run judged nothing. It must not say "ok": on 2026-12-18 it printed
+  // "ok: no route above 0.00% failures" underneath a table whose top fifteen rows were all 100%
+  // failing, which is the sentence that makes a reader stop looking.
+  const failing = rows.filter((row) => row.rate > 0).length;
+  console.log(
+    `[error-rate] no threshold set (ERROR_MAX_RATE), so nothing was judged: ${failing} route(s) above 0% failures in this window, listed above.`,
+  );
+}
