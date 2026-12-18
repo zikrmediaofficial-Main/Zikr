@@ -13,7 +13,7 @@ metadata stripped.
 |---|---|---|---|
 | `public/audio/adhan-fajr.mp3` | Full Fajr adhan from Doha, Qatar (3:37). Contains the tathwib "الصلاة خير من النوم" twice, verified by transcribing the recording. | https://archive.org/details/adhan.recordings.from.doha.qatar | Public Domain Mark 1.0 — recorded 2013–2014 and dedicated to the public domain by the recordist |
 | `public/audio/takbeerat-eid.mp3` | Eid takbeerat, Grand Mosque in Makkah (1:59). | https://archive.org/details/EidTakbirBySheikhAliMullah | Public Domain Mark (Public Domain Dedication and Certification), declared by Haramain Recordings |
-| `public/audio/quran/001.mp3`, `103.mp3`–`114.mp3` | Al-Fatiha and the short surahs of Juz 30 (13 files), murattal Hafs an Asim. | https://commons.wikimedia.org/wiki/File:Chapter_1,_Al-Fatiha_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3 (and the sibling chapter files) | CC0 1.0 — Aaqib Azeez / عاقب عزيز, uploaded to Wikimedia Commons by Atcovi |
+| `public/audio/quran/001.mp3`, `093.mp3`–`095.mp3`, `099.mp3`–`102.mp3`, `103.mp3`–`114.mp3` | Al-Fatiha and the short surahs of Juz 30 (20 files), murattal Hafs an Asim. Chapters 93–95 and 99–102 were added on 2026-12-18, each verified on its own Commons file page first: see `QURAN_BUNDLED_ADDITIONS_2026-12-18.md` for the page URL, licence template and SHA-1 of every one. | https://commons.wikimedia.org/wiki/File:Chapter_1,_Al-Fatiha_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3 (and the sibling chapter files) | CC0 1.0 — Aaqib Azeez / عاقب عزيز, uploaded to Wikimedia Commons by Atcovi |
 
 ## Why these and not others
 

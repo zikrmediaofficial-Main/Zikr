@@ -53,8 +53,23 @@ assert.equal(nextCairoDayStart("nonsense"), null);
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.match(
   worker,
-  /const clash = dayKey \? conflictingQuranRow\(await quranQueueRowsForDay\(dayKey, signal\), surahId, dayKey\) : null;/,
-  "the enqueue path asks the rule which surah already publishes that day",
+  /const dayRows = dayKey \? await quranQueueRowsForDay\(dayKey, signal\) : \[\];/,
+  "the enqueue path reads the day's rows once",
+);
+assert.match(
+  worker,
+  /const clash = dayKey \? conflictingQuranWindowRow\(dayRows, \{ surahId, window \}, dayKey\) : null;/,
+  "and asks the rule which passage already publishes that day",
+);
+assert.match(
+  worker,
+  /const neighbour = sameSurahDifferentWindowRow\(dayRows, \{ surahId, window \}, dayKey\);/,
+  "a second window of the same surah is allowed, and said so in the log",
+);
+assert.match(
+  worker,
+  /const window = quranWindowFromContent\(request\.content, bundledQuranAyahCount\);/,
+  "and it asks with the window the film covers, not only with its surah",
 );
 assert.match(
   worker,
@@ -72,4 +87,4 @@ assert.doesNotMatch(
   "a surah conflict must not become a film that is never queued",
 );
 
-console.log("quran day uniqueness: one Cairo day publishes one film of a surah, and the second film moves to the next day");
+console.log("quran day uniqueness: one Cairo day publishes one passage once, and a second window of the same surah is a different passage");

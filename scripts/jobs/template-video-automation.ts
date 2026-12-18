@@ -13,7 +13,7 @@ import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/f
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -59,7 +59,23 @@ import { textScreenForRender } from "../../src/features/videos/services/clip-lib
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
-import { cairoDayKey, conflictingQuranRow, nextCairoDayStart, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, sameSurahDifferentWindowRow, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import {
+  quranNextUnfilmedWindow,
+  quranWindowFromContent,
+  quranWindowId,
+  type QuranWindow,
+} from "../../src/features/videos/services/quran-window-identity";
+import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import {
+  autoApprovalContentPatch,
+  decideFromRender,
+  factsFromRenderContent,
+  videoAutoApprovalEnabled,
+} from "../../src/features/videos/services/video-auto-approval-wiring";
+import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
+import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
+import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -72,7 +88,7 @@ import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "..
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
 import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
 import { SHOW_TOPIC_BACKGROUNDS, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
-import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
+import { hadyEpisodeSourceId, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
@@ -145,12 +161,13 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
-import { HADY_REVIEW } from "../../src/features/videos/data/hady-episodes";
+import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
+import { resolveHadyEpisodeReview } from "../../src/features/videos/services/hady-episode-review";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -1107,6 +1124,65 @@ async function renderBackground(temp: string, scene: AiVideoPlan["scene"], width
 }
 
 
+/**
+ * The background store, read once per process.
+ *
+ * It is a file rather than a table because it has to be reviewable: every plate in it carries its measured
+ * motion score and the licence line its provenance supports, and a plate that does not move is refused by
+ * the rule rather than by whoever happens to look.
+ */
+let backgroundStoreCache: BackgroundStore | null = null;
+function loadBackgroundStore(): BackgroundStore {
+  if (backgroundStoreCache) return backgroundStoreCache;
+  const raw = readFileSync(path.join(process.cwd(), "src/features/videos/data/background-store.json"), "utf8");
+  backgroundStoreCache = JSON.parse(raw) as BackgroundStore;
+  return backgroundStoreCache;
+}
+
+/** The store's topic for a request: the category, except that a kids audience wins. */
+function backgroundTopicFor(request: GeneratedRequest): string {
+  if (request.content?.audience === "kids") return "kids";
+  return String(request.category ?? "general");
+}
+
+/**
+ * The background of a full-frame film: three or four plates crossfading, so the drift has something to
+ * travel across for the whole film instead of running out of picture after ten seconds.
+ *
+ * The plates are joined with a one-second crossfade each and the result is looped by the caller's own
+ * `-stream_loop -1`, so the film's length does not have to match the sequence's.
+ */
+async function renderSequenceBackground(
+  temp: string,
+  platePaths: readonly string[],
+  width: number,
+  height: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (platePaths.length < 2) throw new Error("A background sequence needs at least two plates.");
+  const perPlate = 8;
+  const fade = 1;
+  const args: string[] = ["-y", "-loglevel", "error"];
+  for (const platePath of platePaths) {
+    args.push("-loop", "1", "-t", String(perPlate), "-i", platePath);
+  }
+  const chain: string[] = [];
+  platePaths.forEach((_, index) => {
+    chain.push(`[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30[v${index}]`);
+  });
+  let last = "v0";
+  for (let index = 1; index < platePaths.length; index += 1) {
+    const offset = index * (perPlate - fade);
+    chain.push(`[${last}][v${index}]xfade=transition=fade:duration=${fade}:offset=${offset}[x${index}]`);
+    last = `x${index}`;
+  }
+  chain.push(`[${last}]format=yuv420p[out]`);
+  const output = path.join(temp, "sequence-background.mp4");
+  args.push("-filter_complex", chain.join(";"), "-map", "[out]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", output);
+  await execFileAsync("ffmpeg", args, { maxBuffer: 32 * 1024 * 1024, signal });
+  return output;
+}
+
 async function renderStoryboardBackground(
   temp: string,
   storyboard: VideoStoryboard,
@@ -1500,7 +1576,12 @@ export function makeAss(
   const playResX = width;
   const playResY = height;
   const titleSize = composition.titleFontSize;
-  const verseSize = composition.bodyFontSize;
+  // The look the films that got watched actually have: a small caption at the bottom instead of a big
+  // block in the middle of a card. Switched off, this is the size the template has always drawn.
+  const look = fullFrameLook();
+  const verseSize = look.enabled ? fullFrameCaptionSize(height, look) : composition.bodyFontSize;
+  const verseAlignment = look.enabled ? 2 : 5;
+  const verseMarginV = look.enabled ? fullFrameCaptionMargin(height, look) : 190;
   const sourceSize = composition.sourceCardStyle === "compact"
     ? (composition.isVertical ? 18 : 16)
     : (composition.isVertical ? 23 : 20);
@@ -1603,7 +1684,7 @@ export function makeAss(
     "Style: Badge," + baseFont + ",24," + composition.accentAss + ",&H00000000,&H00101513,&H9807110E,1,0,0,0,100,100,0,0,1,2,2,8,60,60,120,1",
     "Style: Hook," + baseFont + "," + (composition.isVertical ? 29 : 24) + ",&H00FFFFFF,&H00000000,&H00101513,&H6A07110E,1,0,0,0,100,100,0,0,1,1,1,8,70,70,165,1",
     "Style: Title," + baseFont + "," + titleSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7007110E,1,0,0,0,100,100,0,0,1,2,2,8,70,70,215,1",
-    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + ",5,100,100,190,1",
+    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + "," + verseAlignment + ",100,100," + verseMarginV + ",1",
     "Style: Source," + baseFont + "," + sourceSize + ",&H00D8C8A6,&H00000000," + sourceOutlineColour + ",&H00000000,0,0,0,0,100,100,0,0," + sourceBorderStyle + "," + sourceOutline + "," + sourceShadow + ",2,70,70,105,1",
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
@@ -1655,31 +1736,67 @@ async function getSurahName(surahId: number) {
  * that still needs a film rather than one that is finished.
  */
 async function nextBundledQuranSurah(): Promise<number | null> {
+  const window = await nextBundledQuranWindow();
+  return window?.surahId ?? null;
+}
+
+/**
+ * The next passage to film, as a window rather than a chapter.
+ *
+ * This used to answer "which chapter", and it decided by looking for the id `quran:N:1`. That id is only
+ * ever written by the whole-chapter path, so the moment one chapter is filmed in parts the inventory stops
+ * seeing it and re-films a chapter that is already out. The inventory now reads what each finished film
+ * actually covers and answers with the ayahs that are still unfilmed, which is the same answer for every
+ * row written before windows existed - those rows are whole chapters, and they read as whole chapters.
+ */
+async function nextBundledQuranWindow(reserved: readonly QuranWindow[] = []): Promise<QuranWindow | null> {
   const FILM_PAGE = 2000;
   try {
     const rows = await supabaseServerAdminRequest<
-      Array<{ status?: string | null; video_url?: string | null; content?: { sourceId?: unknown } | null }>
+      Array<{ status?: string | null; video_url?: string | null; content?: Record<string, unknown> | null }>
     >(`/rest/v1/video_generation_requests?category=eq.quran&select=content,status,video_url&limit=${FILM_PAGE}`);
     if ((rows ?? []).length >= FILM_PAGE) {
       console.warn("[video-worker] quran film inventory hit its page limit; not guessing which bundled surahs are unfilmed.");
       return null;
     }
-    const filmed = new Set<string>();
+    const filmed: QuranWindow[] = [];
     for (const row of rows ?? []) {
       const completed = String(row.status ?? "") === "completed";
       const hasFile = typeof row.video_url === "string" && row.video_url.trim().length > 0;
       if (!completed || !hasFile) continue;
-      const sourceId = row.content?.sourceId;
-      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
+      const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+      if (window) filmed.push(window);
     }
-    for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
-      if (!filmed.has(`quran:${surahId}:1`)) return surahId;
-    }
-    return null;
+    // One window at a time, the widest the splitter will accept without the operator's acceptance. The
+    // planner and the alignment gate decide what the recording can really be cut into; this only says
+    // which ayahs are not filmed yet.
+    return quranNextUnfilmedWindow({
+      surahIds: BUNDLED_QURAN_SURAH_IDS,
+      ayahCountOf: bundledQuranAyahCount,
+      filmed,
+      maxAyahsPerWindow: 2,
+      // The windows already spoken for on the day this film will publish, so the second film of a day is
+      // the next passage of the same chapter rather than a repeat or a jump.
+      reserved,
+    });
   } catch (error) {
     console.warn("[video-worker] bundled quran inventory unavailable:", error instanceof Error ? error.message : error);
     return null;
   }
+}
+
+/** Windows this run has already seeded for a Cairo day, before their queue rows exist. */
+const seededWindowsByDay = new Map<string, QuranWindow[]>();
+
+/**
+ * The windows already spoken for on one Cairo day: the rows queued for it, and the films this run has
+ * seeded for it but not yet queued.
+ */
+async function quranWindowsSpokenFor(dayKey: string, signal?: AbortSignal): Promise<QuranWindow[]> {
+  const queued = (await quranQueueRowsForDay(dayKey, signal))
+    .map((row) => row.window ?? null)
+    .filter((window): window is QuranWindow => window !== null);
+  return [...queued, ...(seededWindowsByDay.get(dayKey) ?? [])];
 }
 
 /**
@@ -1968,13 +2085,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-/**
- * Weekly "دقيقتين مع هادي" episode. It seeds only on Thursdays (UTC), only after the previous episode
- * completed, and only when a human reviewer has been recorded in HADY_REVIEW. Without that record
- * nothing is created, so an unreviewed religious script can never reach the renderer.
- */
 async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
-  if (!HADY_REVIEW || !HADY_REVIEW.reviewer.trim() || !Number.isFinite(Date.parse(HADY_REVIEW.reviewedAt))) return 0;
   if (now.getUTCDay() !== 4) return 0;
   const week = isoWeekKey(now);
   if (!week) return 0;
@@ -2001,17 +2112,23 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   }
   const background = backgroundForTheme(episode.theme);
   const ids = ["hook", "advice", "story", "reflection", "closing"] as const;
-  const review = { status: "approved" as const, reviewer: HADY_REVIEW.reviewer, reviewedAt: HADY_REVIEW.reviewedAt };
+  const segments = ids.map((id, index) => ({
+    id,
+    text: episode[id],
+    ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
+  }));
+  const approval = resolveHadyEpisodeReview(HADY_EPISODE_REVIEWS, episode.week, segments, hadyEpisodeSourceId(segments));
+  if (!approval.approved) {
+    console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
+    return 0;
+  }
+  const review = approval.review;
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,
     theme: episode.theme,
     background,
-    segments: ids.map((id, index) => ({
-      id,
-      text: episode[id],
-      ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
-    })),
+    segments,
     review,
   } as HadyEpisode;
   const known = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));
@@ -2260,8 +2377,9 @@ function programScheduledAtForSlot(slot: number, friday = false): string {
 
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
-  options: { allTypes?: boolean } = {},
+  options: { allTypes?: boolean; signal?: AbortSignal } = {},
 ) {
+  const signal = options.signal;
   const allTypes = options.allTypes === true;
   const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
@@ -2398,9 +2516,16 @@ export async function seedAutomatedVideoRequests(
       // The quran category films one whole short surah from the bundled CC0 recitation.
       // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
       // no ayah timings exist for it, and the card names the surah it plays.
+      // The switch decides whether this slot asks for a window or a whole chapter, and it is the only
+      // place that decision is made: QURAN_WINDOW_FILMS=off puts the slot back on whole chapters.
+      const seedDayKey = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const requestedWindow =
+        !fridayProgramEnabled && quranWindowFilmsEnabled()
+          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
+          : null;
       const requestedSurahId = fridayProgramEnabled
         ? (await getFridayQuranRow()).surah_id
-        : await nextBundledQuranSurah();
+        : requestedWindow?.surahId ?? (await nextBundledQuranSurah());
       const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
       if (!surahContent || requestedSurahId === null) {
         // A slot with nothing to film is the owner's business, not a log line. The control centre reads
@@ -2423,15 +2548,36 @@ export async function seedAutomatedVideoRequests(
       const reciter = bundledQuranReciterForRender();
       const sourceUrl = `https://quran.com/${surahId}`;
       const bundledAudioUrl = bundledQuranAudioUrl(surahId);
+      // A window with measured timings becomes a film of those ayahs. A chapter without timings stays one
+      // film: the splitter never estimates a boundary, so there is nothing to split it on.
+      const filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });
+      const filmWindow = filmPlan.kind === "window" ? filmPlan.window : null;
+      const cardText = filmWindow
+        ? quranAyahWindowCardText({ surahNameAr: surahContent.surahName, fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah })
+        : `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`;
       payload = {
-        title: `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`,
-        description: `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
+        title: cardText,
+        description: filmWindow
+          ? `${cardText} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`
+          : `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
         category: "quran",
         content: {
           renderer: "template",
           type: "quran",
           sourceType: "quran",
-          sourceId: `quran:${surahId}:1`,
+          sourceId: filmWindow ? quranWindowId(filmWindow) : `quran:${surahId}:1`,
+          ...(filmWindow
+            ? {
+                quranWindow: { fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah },
+                fromAyah: filmWindow.fromAyah,
+                toAyah: filmWindow.toAyah,
+                // The render cuts the bundled recording to these two numbers, so the film plays the ayahs
+                // its card names rather than the whole chapter under a narrower label.
+                audioStartMs: filmPlan.kind === "window" ? filmPlan.startMs : null,
+                audioEndMs: filmPlan.kind === "window" ? filmPlan.endMs : null,
+                cardText,
+              }
+            : {}),
           sourceUrl,
           sourceLabel: `القرآن الكريم — سورة ${surahContent.surahName} كاملة — ${quranReciterAttribution(reciter)} (${BUNDLED_QURAN_RECITER.licence})`,
           reciterCode: reciter.code,
@@ -2446,10 +2592,10 @@ export async function seedAutomatedVideoRequests(
           recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID,
           recitationChapters: [surahId],
           surahId,
-          ayahNumber: 1,
-          textAr: surahContent.bodyText,
+          ayahNumber: filmWindow ? filmWindow.fromAyah : 1,
+          textAr: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
           // The verses travel with the row so the render breaks pages between them, not on a word count.
-          quranAyahs: surahContent.ayahs,
+          quranAyahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
           automationKey: key,
@@ -2806,6 +2952,20 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    if (content.quranWindow && typeof content.audioStartMs === "number" && typeof content.audioEndMs === "number") {
+      // One line per film, naming the passage and the length, so the first window film can be checked in
+      // the run log instead of by watching the channel.
+      const windowLabel = String(content.sourceId ?? "");
+      const filmSeconds = (content.audioEndMs - content.audioStartMs) / 1000;
+      const windowAyahs = Array.isArray(content.quranAyahs) ? content.quranAyahs.length : 0;
+      console.log(
+        `[video-worker] quran film ${windowLabel} (${filmSeconds.toFixed(1)}s, ${windowAyahs} ayahs, ${String(payload.title ?? "")}) for ${key}`,
+      );
+      const windowDay = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const seeded = seededWindowsByDay.get(windowDay) ?? [];
+      seeded.push({ surahId: Number(content.surahId), fromAyah: Number(content.fromAyah), toAyah: Number(content.toAyah) });
+      seededWindowsByDay.set(windowDay, seeded);
+    }
     // Eleven published adhkar videos narrated a production brief because the source's text field held a
     // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
     const narrationVerdict = checkNarrationText(text);
@@ -3513,17 +3673,22 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     isHadyProgram ||
     isProphetStoryRequest ||
     request.content?.workflow === "promo-campaign";
-  // The 60-second cap belongs to the short formats. A story is a different shape: al-Qasas alone
-  // carries the arc from the river to the sea, and cutting it to fit a cap designed for a verse card
-  // drops the verse people remember. Vertical video runs to three minutes as a Short, so a 90-second
-  // story is not a format problem. Quran and adhkar keep 60.
+  // Five ceilings, five reasons, and they are deliberately not one number:
+  //   Hady 135 and Layl 120 - server-authorized long-form programmes.
+  //   story 90 - a whole arc; al-Qasas alone runs from the river to the sea, and cutting it to a
+  //   verse card's cap drops the verse people remember.
+  //   quran 90 - a chapter has to stay whole enough to be recognised, and Reels stops at 90.
+  //   everything else - autoFilmMaxSeconds(), 30 by default, because length is what ordered the
+  //   views on 2026-12-17: 25 seconds or less had a median of 28.5 views against 3.0 above it.
   const maxDurationSeconds = isHadyProgram
     ? 135
     : isLaylProgram
       ? 120
       : request.category === "story"
         ? STORY_AUTO_VIDEO_SECONDS
-        : MAX_AUTO_VIDEO_SECONDS;
+        : request.category === "quran"
+          ? QURAN_MAX_VIDEO_SECONDS
+          : autoFilmMaxSeconds();
   // Before the gate, not after it: a source corrected since the request was written would
   // otherwise fail the narration comparison forever, and a retry replays the stored text.
   refreshRequestTextFromCuratedSource(request);
@@ -3980,7 +4145,33 @@ const assPath = temp + "/captions.ass";
         if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
           throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
         }
-        await writeFile(audioPath, bundledBytes);
+        // A window film plays part of the chapter recording, cut at the measured boundary the splitter
+        // planned. It re-encodes rather than stream-copying, and that is measured rather than assumed:
+        // stream copy at a seek leaves a 623-sample fragment of a 1152-sample frame at the head, while the
+        // encode lands exactly on the requested length and opens on the same short priming frame the
+        // bundled file itself opens with. The head is silence either way (-51 dB for the first 0.35s), so
+        // the fragment is inaudible - but a film should start on a frame, not inside one.
+        const windowStartMs = Number(request.content?.audioStartMs);
+        const windowEndMs = Number(request.content?.audioEndMs);
+        const isWindowFilm =
+          Number.isFinite(windowStartMs) && Number.isFinite(windowEndMs) && windowEndMs > windowStartMs;
+        if (isWindowFilm) {
+          await execFileAsync(
+            "ffmpeg",
+            [
+              "-y", "-loglevel", "error",
+              "-ss", (windowStartMs / 1000).toFixed(3),
+              "-t", ((windowEndMs - windowStartMs) / 1000).toFixed(3),
+              "-i", bundledAudioPath,
+              "-c:a", "libmp3lame",
+              "-q:a", "2",
+              audioPath,
+            ],
+            { signal, timeout: 120_000 },
+          );
+        } else {
+          await writeFile(audioPath, bundledBytes);
+        }
       } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
@@ -4060,11 +4251,34 @@ const assPath = temp + "/captions.ass";
           String(request.content?.aiProvider ?? "unknown") + ").",
       );
     }
-    const backgroundPath = aiVideoPath || (
-      storyboard
-        ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
-        : await renderBackground(temp, scene, width, height, request.content, signal)
-    );
+    // The full-frame look draws its picture from the background store. A topic with no usable sequence
+    // keeps the existing background path rather than falling back to a flat plate: a film that looks like
+    // today is better than a film that looks still.
+    const backgroundSequence: BackgroundSequence | null = fullFrameLook().enabled
+      ? pickSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id)
+      : null;
+    if (backgroundSequence) {
+      console.log(
+        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
+      );
+    }
+    const backgroundPath = backgroundSequence
+      ? await renderSequenceBackground(
+          temp,
+          backgroundSequence.plateIds.map((id) => {
+            const plate = loadBackgroundStore().plates.find((candidate) => candidate.id === id);
+            if (!plate) throw new Error("Background sequence names a plate the store does not hold: " + id);
+            return path.join(process.cwd(), plate.path);
+          }),
+          width,
+          height,
+          signal,
+        )
+      : aiVideoPath || (
+          storyboard
+            ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
+            : await renderBackground(temp, scene, width, height, request.content, signal)
+        );
     // Record the background the render actually drew, so the publish gate reviews
     // the shipped asset instead of a stale template pin.
     const renderedBackgroundKey = aiVideoPath
@@ -4076,7 +4290,9 @@ const assPath = temp + "/captions.ass";
       renderedAssetKey: renderedBackgroundKey,
       pinnedAssetKey: typeof request.content?.templateAssetKey === "string" ? request.content.templateAssetKey : null,
     });
-    const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
+    // With the picture filling the frame there is nowhere to hide a flat background, so the look renders
+    // the scene plate through the same storyboard path the programmes use instead of a plain fill.
+    const animatedBackground = Boolean(backgroundSequence) || (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
     throwIfVideoLeaseAborted(signal);
     // The studio can send a per-video look without pinning a template version, so the
     // override is read from the request itself and wins over the template's own block.
@@ -4254,12 +4470,27 @@ const assPath = temp + "/captions.ass";
     const accentX = panelX + Math.round(panelW * 0.055);
     const accentY = panelY + Math.round(panelH * 0.075);
     const accentW = Math.max(24, Math.round(panelW * 0.28));
-    const cameraX = composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
-    const cameraY = composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // The full-frame look carries its own drift, measured rather than inherited: a slow zoom alone leaves a
+    // flat plate looking still, so the frame also travels across the picture while it zooms.
+    const fullFrame = fullFrameLook();
+    const cameraX = fullFrame.enabled
+      ? `(${fullFrame.panFromX}+${(fullFrame.panToX - fullFrame.panFromX).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      : composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    const cameraY = fullFrame.enabled
+      ? `(${fullFrame.panFromY}+${(fullFrame.panToY - fullFrame.panFromY).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      : composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
+    // read as frozen. The full-frame look steps the zoom per frame so consecutive frames differ.
+    const look = fullFrameLook();
+    const zoomStep = look.enabled ? look.zoomStepPerFrame : composition.zoomIncrement;
+    const zoomCeiling = look.enabled ? look.zoomMax : 1.06;
+    // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
+    // it reset to 1 each frame and the frame never moved - which is exactly the "frozen card" the
+    // measurement found. Driving the zoom from the output frame number moves every frame by construction.
     const cameraFilter =
-      "zoompan=z='min(zoom+" + composition.zoomIncrement + ",1.06)':x='(iw-iw/zoom)*" +
+      "zoompan=z='min(1+" + zoomStep + "*on," + zoomCeiling + ")':x='(iw-iw/zoom)*" +
       cameraX + "':y='(ih-ih/zoom)*" + cameraY +
       "':d=1:s=" + width + "x" + height + ":fps=30";
     const sourceFilter = storyboard
@@ -4267,12 +4498,27 @@ const assPath = temp + "/captions.ass";
       : aiVideoPath || animatedBackground
         ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
         : cameraFilter;
+    // The card is a rectangle covering 41% of the height with the picture behind it and empty space around
+    // it. The full-frame look drops the card and keeps only a scrim under the caption, so the picture is
+    // the frame rather than a picture inside a box.
+    const scrimTop = Math.round(height * (1 - look.scrimHeightFraction));
+    // Two bands rather than one: a hard edge across the picture reads as a bug, so the scrim steps in at
+    // half strength before it settles.
+    const scrimFeatherTop = Math.max(0, scrimTop - Math.round(height * 0.06));
+    const panelBoxes = look.enabled
+      ? [
+          `drawbox=x=0:y=${scrimFeatherTop}:w=${width}:h=${scrimTop - scrimFeatherTop}:color=black@${(look.scrimOpacity * 0.4).toFixed(2)}:t=fill`,
+          `drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`,
+        ]
+      : [
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
+          `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
+          `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+        ];
     const filter = [
       sourceFilter,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
-      `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
-      `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+      ...panelBoxes,
       "eq=contrast=" + composition.contrast + ":saturation=" + composition.saturation + ":brightness=0.00",
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
@@ -5104,7 +5350,7 @@ async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : MAX_AUTO_VIDEO_SECONDS),
+    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds()),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,
@@ -5300,14 +5546,20 @@ async function quranQueueRowsForDay(dayKey: string, signal?: AbortSignal): Promi
     signal ? { signal } : undefined,
   );
   const surahById = new Map<string, number>();
+  const windowById = new Map<string, QuranWindow>();
   for (const row of requests ?? []) {
     const surah = Number(row.content?.surahId);
     if (Number.isInteger(surah) && surah > 0) surahById.set(row.id, surah);
+    // A row that names its ayahs is matched by its passage, not only by its surah: two windows of one
+    // chapter are two films, and the day rule has to see which one it is looking at.
+    const window = quranWindowFromContent(row.content, bundledQuranAyahCount);
+    if (window) windowById.set(row.id, window);
   }
   return sameDay.map((row) => ({
     id: row.id,
     scheduled_at: row.scheduled_at,
     surahId: row.content_id ? surahById.get(row.content_id) ?? null : null,
+    window: row.content_id ? windowById.get(row.content_id) ?? null : null,
   }));
 }
 
@@ -5615,15 +5867,27 @@ export async function queueSocialItems(
     const surahId = request.category === "quran" ? quranSurahIdOf(request) : null;
     if (surahId !== null) {
       const dayKey = cairoDayKey(scheduledAt);
-      const clash = dayKey ? conflictingQuranRow(await quranQueueRowsForDay(dayKey, signal), surahId, dayKey) : null;
+      const window = quranWindowFromContent(request.content, bundledQuranAyahCount);
+      const dayRows = dayKey ? await quranQueueRowsForDay(dayKey, signal) : [];
+      const clash = dayKey ? conflictingQuranWindowRow(dayRows, { surahId, window }, dayKey) : null;
       if (clash && dayKey) {
         const nextDay = nextCairoDayStart(dayKey);
         if (nextDay) {
           const moved = await reserveScheduledAt(targets, undefined, nextDay);
           console.info(
-            `[template-video] surah ${surahId} already publishes on ${dayKey} (queue row ${clash}); ${request.id} moves to ${moved} rather than publishing twice in one Cairo day.`,
+            `[template-video] ${describeQuranDayClash(clash)} (queue row ${clash.rowId}); ${window ? quranWindowId(window) : `surah ${surahId}`} (${request.id}) moves to ${moved} rather than publishing the same passage twice in one Cairo day.`,
           );
           scheduledAt = moved;
+        }
+      } else if (dayKey && window) {
+        // Another window of the same surah on the same day is allowed: it is the next passage, not a
+        // duplicate. Nothing moves, and the line is here so the day rule's decision is visible - with the
+        // seed loop emitting windows, this is the only place anyone can see that it allowed it on purpose.
+        const neighbour = sameSurahDifferentWindowRow(dayRows, { surahId, window }, dayKey);
+        if (neighbour) {
+          console.info(
+            `[template-video] ${quranWindowId(window)} publishes on ${dayKey} alongside ${neighbour.window ? quranWindowId(neighbour.window) : `surah ${surahId}`} (queue row ${neighbour.id}); two windows of surah ${surahId} are two passages, which the day rule allows.`,
+          );
         }
       }
     }
@@ -6437,7 +6701,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           ? "passed"
           : "blocked"
         : null;
-      const qaApproval = createAutomatedVideoQaApproval({
+      // Who decides that this film may publish. Off (the default), nothing here changes and the QA checklist
+      // decides as before. On, the predicate decides from measurements, and a refusal fails the film here with
+      // the gate and the number that failed it - it does not go to a queue that only a person could empty.
+      const autoApproval = videoAutoApprovalEnabled()
+        ? decideFromRender(
+            factsFromRenderContent({
+              title: request.title,
+              description: request.description ?? "",
+              content: request.content,
+              renderDurationMs: rendered.renderDurationMs,
+            }),
+          )
+        : null;
+      const qaApproval = autoApproval && !autoApproval.approved ? null : createAutomatedVideoQaApproval({
         snapshot: {
           category: request.category,
           sourceHash: rendered.sourceHash,
@@ -6475,6 +6752,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         ? {
             ...request.content,
             ...qaApproval,
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             // Kids suitability is a website taxonomy, not a platform restriction.
             // Every generated ZIKR video is distributed to the general social audience.
             platformAudience: "general",
@@ -6488,6 +6766,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         : {
             ...request.content,
             ...(isKidsVideo ? { kidsVideoQaStatus: "blocked" } : {}),
+            ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
             approvalStatus: "qa_failed",
             approvalReviewerId: null,
             approvalReviewedAt: null,

@@ -28,7 +28,7 @@ import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@/features/videos/shows/topic-backgrounds";
-import { validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
+import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
 import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
@@ -516,10 +516,18 @@ export async function POST(request: NextRequest) {
         theme,
         background: backgroundForTheme(theme as keyof typeof SHOW_TOPIC_BACKGROUNDS),
         segments,
+        // The approval names what the reviewer approved: the digest of these segments as they will be
+        // read, the source they recite, and where the text was shown. Editing the script afterwards
+        // changes the digest and the approval stops covering it.
         review: {
           status: "approved" as const,
           reviewer: auth.profile.id,
           reviewedAt: new Date().toISOString(),
+          shown: {
+            scriptSha256: hadyScriptSha256(segments),
+            artifact: "admin create route: the submitted segments, reviewed before submission",
+            sourceId: verifiedSource.id,
+          },
         },
       } as HadyEpisode;
       const knownBackgrounds = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));

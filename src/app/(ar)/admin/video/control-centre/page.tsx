@@ -163,6 +163,13 @@ export default async function AdminVideoControlCentrePage() {
             </ul>
             <p className="mt-2 text-[11px] text-brand-cream/45">{snapshot.lead.value.measuredAr}</p>
             <p className="mt-3 text-xs text-brand-gold/70">{snapshot.lead.value.nextSlotAr}</p>
+            {snapshot.lead.value.skipReasonAr ? (
+              // The branch that stopped says why, in the owner's own words, on the same card as the
+              // counts. A reason that lives only in video_branch_skips is a reason nobody reads.
+              <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] leading-5 text-amber-200">
+                {snapshot.lead.value.skipReasonAr}
+              </p>
+            ) : null}
             {snapshot.lead.value.overnight ? (
               <p className="mt-1 text-xs text-amber-200/80">المهلة تتجاوز ست ساعات، فالتوليد يبدأ الليلة السابقة.</p>
             ) : null}

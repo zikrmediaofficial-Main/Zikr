@@ -85,7 +85,17 @@ for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
   const openings = plan.pages.filter((page) => leadingBasmala(page) !== null);
   assert.equal(openings.length, 1, `surah ${surahId} opens with the basmala once`);
   assert.equal(openings[0], plan.pages[0], `surah ${surahId} opens with it on the first page`);
-  assert.equal((body.match(/بِسْمِ/gu) ?? []).length, 1, `surah ${surahId}: one basmala in the body`);
+  // A guard that matches Arabic literals has to normalise before it compares. Surah 95:1 writes the
+  // basmala with a shadda on the ba (بِّسْمِ) where the others write بِسْمِ, so a literal match found
+  // zero where the text genuinely carries one - a guard reporting a defect that did not exist. Both
+  // sides are stripped of the diacritic range and folded to plain alef before counting.
+  const bare = (text: string) =>
+    text
+      .replace(/[\u064B-\u0652\u0670\u0640]/gu, "")
+      .replace(/[\u0671\u0623\u0625\u0622]/gu, "\u0627")
+      .replace(/\s+/gu, " ");
+  const basmalaBare = bare("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ");
+  assert.equal(bare(body).split(basmalaBare).length - 1, 1, `surah ${surahId}: one basmala in the body`);
 }
 
 // The regression itself: what the film carries is the surah's words, not the name and the range.
@@ -132,8 +142,19 @@ assert.equal(fatihaPlan.pages.at(-1)?.replace(/\\N/g, " "), fatihaLast.text, "wh
 // And the render uses the plan rather than counting words: the caption track takes pages, and the quran
 // content now carries its ayahs so it can.
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-assert.match(worker, /textAr: surahContent\.bodyText,/, "the film's approved text is the surah's words");
-assert.match(worker, /quranAyahs: surahContent\.ayahs,/, "and its ayahs travel with the row");
+// The branch generalised this line: a window film carries its own ayahs, and everything else carries
+// the whole chapter's text. Both halves are asserted exactly, so the fallback main shipped cannot be
+// dropped and the window case cannot silently start rendering the whole surah.
+assert.match(
+  worker,
+  /textAr: filmPlan\.kind === "window" \? filmPlan\.ayahs\.map\(\(ayah\) => ayah\.text\)\.join\(" "\) : surahContent\.bodyText,/,
+  "the film's approved text is the surah's words",
+);
+assert.match(
+  worker,
+  /quranAyahs: filmPlan\.kind === "window" \? filmPlan\.ayahs : surahContent\.ayahs,/,
+  "and its ayahs travel with the row",
+);
 assert.match(
   worker,
   /planAyahPages\(rowAyahs, \{ lineChars: composition\.lineChars, linesPerPage: composition\.linesPerPage \}\)/,

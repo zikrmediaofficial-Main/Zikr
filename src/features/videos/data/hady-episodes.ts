@@ -25,10 +25,34 @@ const open = HADY_SHOW.signature.openingAr;
 const close = HADY_SHOW.signature.closingAr;
 
 /**
- * Production approval is deliberately NOT recorded here. A human reviewer must read the scripts and
- * record their name and time before any episode is seeded for rendering.
+ * One approval, for one episode.
+ *
+ * There used to be a single `HADY_REVIEW` constant, and recording it approved all eight scripts at
+ * once: a reviewer who read three was attesting to eight, and nothing in the record said which text
+ * they had seen. This names the week it covers, who approved it, when, and what they were shown -
+ * including a digest of the script text, so editing the script after approval voids the approval
+ * instead of silently inheriting it.
+ *
+ * Nothing is approved here. An empty list approves nothing, and silence is not consent.
  */
-export const HADY_REVIEW: { reviewer: string; reviewedAt: string } | null = null;
+export type HadyEpisodeReviewRecord = {
+  /** The only episode this approval covers. It approves that week and no other. */
+  week: number;
+  reviewer: string;
+  /** ISO instant the human finished reviewing. */
+  reviewedAt: string;
+  /** What they were shown, so the approval cannot drift away from the text it was given for. */
+  shown: {
+    /** SHA-256 of the exact script text: the episode's segments joined in render order. */
+    scriptSha256: string;
+    /** Where that text was shown to them, e.g. a document id or a file path. */
+    artifact: string;
+    /** The source reference the episode recites, so the approval covers the source as well. */
+    sourceId: string;
+  };
+};
+
+export const HADY_EPISODE_REVIEWS: readonly HadyEpisodeReviewRecord[] = [];
 
 export const HADY_EPISODES: readonly HadyScriptedEpisode[] = [
   {

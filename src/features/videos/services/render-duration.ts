@@ -14,15 +14,65 @@ export const MAX_AUTO_VIDEO_SECONDS = 60;
  */
 export const STORY_AUTO_VIDEO_SECONDS = 90;
 
+/**
+ * The quran films are allowed 90 seconds, and the number is not taste.
+ *
+ * The same film is published to YouTube Shorts and to Facebook Reels, and Reels stop at 90
+ * seconds. A longer quran film would be a Short on one surface and not a Reel on the other,
+ * which means either a broken Reel or two edits of every film. 90 keeps one film working
+ * everywhere the two-slot cadence publishes it.
+ *
+ * It exists because the recitation is chapter-level: the bundled CC0 set has 21 chapters at
+ * or under 90 seconds, and only 12 of them fit the 60-second ceiling. This is what turns the
+ * quran runway from two and a half days into a week.
+ */
+export const QURAN_MAX_VIDEO_SECONDS = 90;
+
+/**
+ * The ceiling for an auto-generated film, and it is a parameter rather than a constant in the
+ * render, because it is a measurement and not a law.
+ *
+ * On 2026-12-17, across twenty factory films: films of 25 seconds or less had a median of 28.5
+ * views, films longer than 25 seconds a median of 3.0. In that day's own batch the three films
+ * were indistinguishable on every template measure and differed in length alone - 30, 41 and 49
+ * seconds against 345, 120 and 72 views, in that order. So the number that moves views is the
+ * one nobody had parameterised.
+ *
+ * This is NOT the quran ceiling. QURAN_MAX_VIDEO_SECONDS is 90 because a chapter has to stay
+ * whole enough to be recognised as that chapter, and it is a different number for a different
+ * reason; the two must not be collapsed into one.
+ *
+ * The cap refuses rather than truncates: resolveRenderDuration throws when the narration does
+ * not fit, with the numbers in the message. A film cut short mid-ayah would be worse than a film
+ * that failed at build where somebody can see it.
+ */
+export const AUTO_FILM_MAX_SECONDS_DEFAULT = 30;
+
+/**
+ * The ceiling the render reads, from AUTO_VIDEO_MAX_SECONDS so it can move without a deploy of
+ * the constant. Anything outside 10-60 falls back to the default rather than being trusted: a
+ * typo in an environment variable must not become a two-minute film or a zero-second one.
+ */
+export function autoFilmMaxSeconds(raw: string | number | null | undefined = process.env.AUTO_VIDEO_MAX_SECONDS): number {
+  const value = typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
+  if (!Number.isFinite(value) || value < 10 || value > MAX_AUTO_VIDEO_SECONDS) return AUTO_FILM_MAX_SECONDS_DEFAULT;
+  return value;
+}
+
 export function resolveRenderDuration(
   audioDuration: number,
   targetVideoSeconds: number = 18,
   maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS,
 ): number {
   // Only the dedicated, server-authorized programmes may opt into long-form durations.
+  // A ceiling below the standard one is honoured as given: that is how the auto films are held to
+  // AUTO_FILM_MAX_SECONDS without a second duration function. Anything at or above it keeps the
+  // 60-second standard, and the two programme ceilings stay explicit because they are authorizations
+  // rather than preferences.
   const maxAllowed = maxDurationSeconds === 135 ? 135
     : maxDurationSeconds === 120 ? 120
-    : MAX_AUTO_VIDEO_SECONDS;
+    : maxDurationSeconds === QURAN_MAX_VIDEO_SECONDS ? QURAN_MAX_VIDEO_SECONDS
+    : Math.min(MAX_AUTO_VIDEO_SECONDS, Math.max(10, Number.isFinite(maxDurationSeconds) ? maxDurationSeconds : MAX_AUTO_VIDEO_SECONDS));
   const target = Number.isFinite(targetVideoSeconds)
     ? Math.min(45, Math.max(10, targetVideoSeconds))
     : 18;
