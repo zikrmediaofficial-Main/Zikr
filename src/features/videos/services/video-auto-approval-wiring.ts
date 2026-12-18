@@ -100,7 +100,9 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
  *
  * The verse check is the one the card gate writes; when a request carries none, the state is `not_measured`
  * rather than a hopeful `match`, because a category that never had its verses compared to the mushaf has not
- * earned the gate. The picture measurements come from the technical QA snapshot when the harness wrote them and
+ * earned the gate. Whatever writes it must compare the RENDERED card - the card's own text field - and not the
+ * request's text: a gate that compares the request to the row it was copied from passes a film whose card shows
+ * no verse at all, which is the failure it exists to stop. The picture measurements come from the technical QA snapshot when the harness wrote them and
  * are null when it did not, so the refusal can name the number that was never taken.
  */
 export function factsFromRenderContent(input: {
