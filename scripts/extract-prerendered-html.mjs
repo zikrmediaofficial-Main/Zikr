@@ -16,12 +16,18 @@
  * Read-only with respect to the build: it never overwrites a file that already
  * exists in the assets directory, and it reports every page it could not write.
  *
- * Only timeless pages are written. A page served from the asset layer is frozen until the
- * next deploy, so a route that revalidates on a timer does not belong there: /videos moves
- * every 300 seconds because videos publish, and an asset would hold a new video back until
- * somebody pushed to main. The revalidate value is read from each cache entry rather than
- * inferred from the route, and an entry whose value cannot be read is skipped and counted,
- * so a wrong guess publishes nothing instead of freezing something that moves.
+ * Every PUBLIC page is written, revalidating or not. This used to publish only timeless pages,
+ * because an asset is frozen until the next deploy and a page that revalidates on a timer would
+ * go stale. That rule left 146 routes without an asset: they render at the Worker on every view,
+ * and on a cold request some of them die at the CPU limit. Revalidate now decides when the
+ * refreshing deploy runs, not whether a page gets a file - publishing triggers its own deploy.
+ *
+ * What still keeps a page off the asset layer is identity, not freshness: a route whose cache
+ * entry sets a cookie, or is marked private or no-store, is not the same page for two visitors,
+ * and freezing it would show one person another person's state. The same goes for the route
+ * families that are never public (admin, api, auth, settings, account). Both rules are printed
+ * with every path they kept off the layer, so the run says what it froze and why it skipped the
+ * rest rather than leaving it to be inferred.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -57,7 +63,9 @@ function findPageEntries(dir) {
     const at = normalised.lastIndexOf(marker);
     if (at === -1) continue;
     const routePath = normalised.slice(at + marker.length, -".cache".length);
-    found.push({ file: full, routePath });
+    // The root page is stored as "$/index.cache", so its path arrives as "index". Written as-is it
+    // became /index.html and the homepage had no file at all - the one page every visitor asks for.
+    found.push({ file: full, routePath: routePath === "index" ? "" : routePath });
   }
   return found;
 }
@@ -110,6 +118,8 @@ const refusedAction = [];
 const skipped = [];
 const failed = [];
 const timed = [];
+const skippedNotPublic = [];
+const skippedIdentity = [];
 const unknown = [];
 let shapeSample = null;
 const manifest = timelessFrom(ROOT);
@@ -144,12 +154,62 @@ function timelessFrom(root) {
       for (const route of Object.keys(manifest.dynamicRoutes ?? {})) {
         timed.add(route.replace(/^\/+|\/+$/g, ""));
       }
-      return { timeless, timed, from: candidate };
+      // Every route the build knows about, which is the list of routes that answer without a
+      // session: a route behind a session is dynamic and never appears here.
+      const all = new Set([...timeless, ...timed]);
+      const dynamicPatterns = Object.keys(manifest.dynamicRoutes ?? {}).map((pattern) => {
+        const body = pattern
+          .replace(/^\/+|\/+$/g, "")
+          .split("/")
+          .map((segment) => (segment.startsWith("[") ? "[^/]+" : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+          .join("/");
+        return new RegExp(`^${body}$`);
+      });
+      return { timeless, timed, all, dynamicPatterns, from: candidate };
     } catch (error) {
-      return { timeless: new Set(), timed: new Set(), from: null, error: error.message };
+      return { timeless: new Set(), timed: new Set(), all: new Set(), dynamicPatterns: [], from: null, error: error.message };
     }
   }
-  return { timeless: new Set(), timed: new Set(), from: null };
+  return { timeless: new Set(), timed: new Set(), all: new Set(), dynamicPatterns: [], from: null };
+}
+
+/**
+ * A route family that is never the same page for two visitors. This is the secondary rule: the
+ * entry's own headers decide, and this list only covers what the manifest could ever contain.
+ */
+const NOT_PUBLIC_SEGMENTS = new Set(["admin", "api", "auth", "_next", "settings", "account", "dashboard", "login"]);
+
+function notPublicReason(routeKey) {
+  const first = routeKey.split("/")[0] ?? "";
+  return NOT_PUBLIC_SEGMENTS.has(first) ? `/${first} is not a public route` : null;
+}
+
+/**
+ * Why this entry cannot be frozen, or null when it can. Identity, not freshness: a response that
+ * sets a cookie or is marked private belongs to one visitor, and a file served to everyone from
+ * the asset layer would hand them the same one.
+ */
+function identityReason(parsed) {
+  const raw = parsed && parsed.meta && typeof parsed.meta === "object" ? parsed.meta.headers : null;
+  if (!raw || typeof raw !== "object") return null;
+  const headers = {};
+  for (const [name, value] of Object.entries(raw)) headers[name.toLowerCase()] = String(value);
+  if ("set-cookie" in headers) return "the entry sets a cookie";
+  const cacheControl = headers["cache-control"] ?? "";
+  if (/private|no-store/i.test(cacheControl)) return `the entry is marked ${cacheControl}`;
+  return null;
+}
+
+/**
+ * A concrete page of a dynamic route. /videos/[slug] is a pattern in the manifest, never a key, so an
+ * exact-key test leaves the concrete page it generated with no asset - which is how /videos itself was
+ * missed on the first run of this policy while every page under it was frozen.
+ */
+function matchesDynamicRoute(routeKey, manifest) {
+  for (const pattern of manifest.dynamicPatterns ?? []) {
+    if (pattern.test(routeKey)) return true;
+  }
+  return false;
 }
 
 for (const entry of entries) {
@@ -178,11 +238,21 @@ for (const entry of entries) {
     };
   }
   const routeKey = entry.routePath.replace(/^\/+|\/+$/g, "");
-  if (!manifest.timeless.has(routeKey)) {
-    if (manifest.timed.has(routeKey)) timed.push({ routePath: entry.routePath });
-    else unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
+  if (!manifest.all.has(routeKey) && !matchesDynamicRoute(routeKey, manifest)) {
+    unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
     continue;
   }
+  const notPublic = notPublicReason(routeKey);
+  if (notPublic) {
+    skippedNotPublic.push({ routePath: entry.routePath, reason: notPublic });
+    continue;
+  }
+  const identity = identityReason(parsed);
+  if (identity) {
+    skippedIdentity.push({ routePath: entry.routePath, reason: identity });
+    continue;
+  }
+  if (manifest.timed.has(routeKey)) timed.push({ routePath: entry.routePath });
   const verdict = guard.check(entry.routePath === "/" ? "/" : `/${routeKey}`);
   if (!verdict.publishable) {
     refusedAction.push({
@@ -214,14 +284,24 @@ console.log(
       pageEntries: entries.length,
       filesWritten: written.length,
       filesSkippedBecausePresent: skipped.length,
-      skippedTimed: timed.length,
-      skippedTimedSample: timed.slice(0, 10),
-      skippedUnknownRevalidate: unknown.length,
+      filesSkippedBecausePresentSample: skipped.slice(0, 10),
+      frozenRevalidating: timed.length,
+      frozenRevalidatingSample: timed.slice(0, 10),
+      identityRule:
+        "frozen only when the cache entry sets no cookie, is not private or no-store, and its first segment is not admin, api, auth, _next, settings, account, dashboard or login",
+      skippedNotPublic: skippedNotPublic.length,
+      skippedNotPublicSample: skippedNotPublic.slice(0, 20),
+      skippedIdentity: skippedIdentity.length,
+      skippedIdentitySample: skippedIdentity.slice(0, 20),
+      skippedNotInManifest: unknown.length,
+      skippedNotInManifestSample: unknown.slice(0, 10).map((item) => item.routePath),
+      dynamicRoutePatterns: (manifest.dynamicPatterns ?? []).length,
       guardMode,
       refusedServerActionPages: refusedAction.length,
       refusedServerActionSample: refusedAction.slice(0, 20),
       manifestFrom: manifest.from,
       manifestError: manifest.error ?? null,
+      manifestRoutes: manifest.all.size,
       timelessRoutes: manifest.timeless.size,
       shapeSample,
       failed,
