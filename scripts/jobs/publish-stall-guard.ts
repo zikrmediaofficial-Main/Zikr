@@ -129,7 +129,7 @@ export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
 export type PublishSlot = { hour: number; minute: number; daysOfWeek?: readonly number[] };
 
 /** A queue row, reduced to what slot coverage needs. Status is deliberately not part of it. */
-export type SlotRow = { id?: string; scheduled_at?: string | null; status?: string | null };
+export type SlotRow = { id?: string; scheduled_at?: string | null; published_at?: string | null; status?: string | null };
 
 /**
  * SLOTS THAT PASSED WITH NOTHING SCHEDULED FOR THEM ARE A DIFFERENT FAILURE FROM A STALL, and the
@@ -246,13 +246,29 @@ export function uncoveredSlots(input: {
   toMs: number;
   timeZone: string;
   toleranceMinutes?: number;
+  coverMinutes?: number;
 }): Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> {
   const toleranceMs = (input.toleranceMinutes ?? 5) * 60_000;
+  // How long after a slot a publish still counts as that slot's outcome. A row is claimed and
+  // published minutes after its slot - today at 06:16:26Z for the 06:00Z slot - so this window is the
+  // evidence, and scheduled_at is only the plan.
+  const coverMs = (input.coverMinutes ?? 90) * 60_000;
   const occurrences = slotOccurrences(input.slots, input.fromMs, input.toMs, input.timeZone);
   const uncovered: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> = [];
   for (const occurrence of occurrences) {
     let rowsAtSlot = 0;
     for (const row of input.rows) {
+      // Published in the window after this slot: the slot produced something, whatever its
+      // scheduled_at now says. The first version read only scheduled_at, and on 2026-12-18 it
+      // reported all seven slots of the day empty, including three that published.
+      if (row.published_at) {
+        const published = Date.parse(row.published_at);
+        if (Number.isFinite(published) && published >= occurrence.at && published <= occurrence.at + coverMs) {
+          rowsAtSlot += 1;
+          continue;
+        }
+      }
+      // Scheduled at the slot and not yet published: the row is still waiting for it.
       if (!row.scheduled_at) continue;
       const at = Date.parse(row.scheduled_at);
       if (Number.isFinite(at) && Math.abs(at - occurrence.at) <= toleranceMs) rowsAtSlot += 1;
@@ -595,11 +611,13 @@ async function main() {
   const slotLookbackHours = positive("SLOT_LOOKBACK_HOURS", 24);
   const slotTimeZone = "Africa/Cairo";
   const slotToleranceMinutes = positive("SLOT_TOLERANCE_MINUTES", 5);
+  const slotCoverMinutes = positive("SLOT_COVER_MINUTES", 90);
   const slotFrom = now - slotLookbackHours * 3_600_000;
   let slotCoverage: {
     slotsChecked: number;
     lookbackHours: number;
     toleranceMinutes: number;
+    coverMinutes: number;
     occurrences: number;
     uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }>;
     latestSlotAt: string | null;
@@ -609,6 +627,7 @@ async function main() {
     slotsChecked: 0,
     lookbackHours: slotLookbackHours,
     toleranceMinutes: slotToleranceMinutes,
+    coverMinutes: slotCoverMinutes,
     occurrences: 0,
     uncoveredSlots: [],
     latestSlotAt: null,
@@ -617,9 +636,16 @@ async function main() {
   };
   try {
     const slots = await loadVideoPublishSlots();
+    // Rows scheduled in the window OR published in it. The first version filtered on scheduled_at
+    // alone, so a row whose scheduled_at moved at claim time vanished from the read and its slot
+    // looked empty even though it published.
+    const slotSince = encodeURIComponent(new Date(slotFrom).toISOString());
+    const slotUntil = encodeURIComponent(new Date(now).toISOString());
     const slotRows = await supabaseServerAdminRequest<SlotRow[]>(
-      "/rest/v1/social_publish_queue?select=id,scheduled_at,status&scheduled_at=gte." + encodeURIComponent(new Date(slotFrom).toISOString())
-      + "&scheduled_at=lte." + encodeURIComponent(new Date(now).toISOString()) + "&order=scheduled_at.asc&limit=200",
+      "/rest/v1/social_publish_queue?select=id,scheduled_at,published_at,status"
+      + "&or=(and(scheduled_at.gte." + slotSince + ",scheduled_at.lte." + slotUntil + ")"
+      + ",and(published_at.gte." + slotSince + ",published_at.lte." + slotUntil + "))"
+      + "&order=scheduled_at.asc&limit=500",
     );
     const occurrences = slotOccurrences(slots, slotFrom, now, slotTimeZone);
     const uncovered = uncoveredSlots({
@@ -629,6 +655,7 @@ async function main() {
       toMs: now,
       timeZone: slotTimeZone,
       toleranceMinutes: slotToleranceMinutes,
+      coverMinutes: slotCoverMinutes,
     });
     const latest = occurrences.length ? occurrences[occurrences.length - 1] : null;
     slotCoverage = {
@@ -741,7 +768,7 @@ async function main() {
       "- Slot that passed empty: " + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + " (" + latest + ")",
       "- Every slot in the last " + slotLookbackHours + " hours: " + slotCoverage.occurrences + " (" + slotCoverage.slotsChecked + " slot times in the schedule)",
       "- Empty among them: " + slotCoverage.uncoveredSlots.length,
-      "- How this is measured: a slot is covered when a queue row carries a scheduled_at within " + slotToleranceMinutes + " minutes of it, whatever the row's status - a published row has left the queue and still proves the slot was filled.",
+      "- How this is measured: a slot is covered when a row published within " + slotCoverMinutes + " minutes after it, or when a queue row is scheduled within " + slotToleranceMinutes + " minutes of it. published_at is the evidence that the slot produced something; scheduled_at is the plan.",
       "",
       "Empty slots in the last " + slotLookbackHours + " hours, oldest first:",
       // Each line says what was measured and nothing more: an empty slot has no row, and WHY it has no
