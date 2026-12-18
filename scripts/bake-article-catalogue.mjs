@@ -192,8 +192,22 @@ async function databaseCount(filter) {
   return Number(total);
 }
 
-if (!URL_BASE || !KEY) {
-  keepCommittedCatalogue();
+/**
+ * A pull request does not ask the database.
+ *
+ * This step runs on every push to every pull request, and it read the whole article table twice
+ * plus every body once - 175 articles' worth per run. On 2026-12-18 that, fifteen PRs deep, spent
+ * the project's free-plan disk IO budget until the instance stopped answering reads at all. The
+ * catalogue a pull request bakes is never what publishes: the deploy bakes again with the database
+ * in front of it. So a pull request serves the committed catalogue, which the 30-day rule still
+ * judges, and opens no connection.
+ */
+const committedOnly = (process.env.ARTICLE_CATALOGUE_SOURCE ?? "").trim().toLowerCase() === "committed";
+
+if (!URL_BASE || !KEY || committedOnly) {
+  keepCommittedCatalogue(
+    committedOnly && URL_BASE && KEY ? "A PULL REQUEST DOES NOT ASK THE DATABASE" : "NO DATABASE CONFIGURATION",
+  );
   // The committed catalogue records the same disagreement, so a build that serves it checks it
   // too: regenerating the catalogue without updating the baseline fails here, not in a deploy.
   let committedHidden = [];
