@@ -1,5 +1,9 @@
 // Types for the heartbeat script, so a test can import it under `tsc --noEmit`.
 //
+// `.d.mts`, not `.d.ts`: the script is ESM (`heartbeat.mjs`), and TypeScript looks for the
+declaration beside an .mjs as .d.mts. A .d.ts beside an .mjs is silently ignored and the import
+stays `any` - which is exactly how the first version of this file failed the gate.
+//
 // The script is plain ESM because a workflow runs it with `node` and nothing else; the test that
 // exercises its rule is TypeScript, and an untyped .mjs import is an error in this project's
 // strict configuration. Declaring the two functions the test uses is the whole surface it needs.
