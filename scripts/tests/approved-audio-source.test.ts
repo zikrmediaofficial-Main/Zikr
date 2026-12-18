@@ -82,7 +82,7 @@ console.log("approved audio source: refused at both ends - render and dispatch")
 // refuses, and a source assertion proves the call still exists; neither proves a row in the queue is
 // actually held. Presence is not execution, and this is the third fact.
 const row = (content: Record<string, unknown>) => ({ id: "queue-row-1" }) as never;
-const request = (content: Record<string, unknown>) => ({ content }) as never;
+const request = (content: Record<string, unknown> | null) => ({ content }) as never;
 
 assert.equal(
   hasApprovedAudioSource(row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" }), request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "bundled-quran://surah/107" })),
