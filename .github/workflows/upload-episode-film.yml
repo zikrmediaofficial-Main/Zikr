@@ -1,0 +1,142 @@
+name: ZIKR Upload Episode Film
+
+# Uploads one finished handmade film to Cloudinary and reports its URL and its sha256.
+#
+# Why this exists: the clay series is cut by hand, and there was no way to put a finished film on
+# Cloudinary without going through the factory's renderer. upload-library-clip.yml uploads a file,
+# but it muxes and MUTES the audio and registers the asset as a library clip - correct for b-roll,
+# wrong for a finished episode. A finished film must reach Cloudinary untouched: anything that
+# touches it after the cut is a second, untracked edit.
+#
+# The file comes from a release asset, never from a URL: a film we publish should come from our own
+# release, not from wherever a link points. The upload is signed with the CLOUDINARY_* secrets that
+# already live in CI, so no signing code and no secret ever sits in a request path.
+#
+# The workflow asserts that the sha256 of what Cloudinary reports equals the sha256 of the release
+# asset before it reports success: a URL that points at a file we did not send is the failure mode,
+# and it is cheap to rule out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag that holds the film"
+        required: true
+        type: string
+      file_name:
+        description: "Film file name in that release (for example saleh-episode-v1.mp4)"
+        required: true
+        type: string
+      public_id:
+        description: "Cloudinary public id under zikr/episodes, lowercase letters, digits, dashes"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Require the Cloudinary secrets
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          # Fail loudly rather than skipping the upload and exiting 0. A step that means "this did
+          # not happen" must not be green.
+          missing=""
+          for name in CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Cloudinary credentials are not set:$missing. Nothing was uploaded."
+            exit 1
+          fi
+
+      - name: Validate the inputs
+        env:
+          PUBLIC_ID: ${{ inputs.public_id }}
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          set -euo pipefail
+          case "$PUBLIC_ID" in
+            *[!a-z0-9-]*) echo "::error::public_id must be lowercase letters, digits and dashes only."; exit 1 ;;
+          esac
+          case "$FILE_NAME" in
+            *.mp4|*.MP4) ;;
+            *) echo "::error::file_name must be an .mp4."; exit 1 ;;
+          esac
+
+      - name: Download the film from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --pattern "$FILE_NAME" --dir "$RUNNER_TEMP/film"
+          test -s "$RUNNER_TEMP/film/$FILE_NAME"
+          ls -l "$RUNNER_TEMP/film/$FILE_NAME"
+
+      - name: Upload it to Cloudinary untouched, and prove the hash
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          PUBLIC_ID: ${{ inputs.public_id }}
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { createHash } = require("node:crypto");
+          const { readFileSync, appendFileSync } = require("node:fs");
+          const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
+          const bytes = readFileSync(path);
+          const localSha = createHash("sha256").update(bytes).digest("hex");
+          const timestamp = Math.floor(Date.now() / 1000);
+          const folder = "zikr/episodes";
+          const toSign = "folder=" + folder + "&overwrite=false&public_id=" + process.env.PUBLIC_ID + "&timestamp=" + timestamp + process.env.CLOUDINARY_API_SECRET;
+          const signature = createHash("sha1").update(toSign).digest("hex");
+
+          const form = new FormData();
+          form.set("file", new Blob([bytes]), process.env.FILE_NAME);
+          form.set("api_key", process.env.CLOUDINARY_API_KEY);
+          form.set("timestamp", String(timestamp));
+          form.set("folder", folder);
+          form.set("public_id", process.env.PUBLIC_ID);
+          form.set("overwrite", "false");
+          form.set("signature", signature);
+
+          const response = await fetch(
+            "https://api.cloudinary.com/v1_1/" + process.env.CLOUDINARY_CLOUD_NAME + "/video/upload",
+            { method: "POST", body: form },
+          );
+          const body = await response.json().catch(() => null);
+          if (!response.ok || !body?.secure_url) {
+            console.error("Cloudinary refused the upload (HTTP " + response.status + "): " + JSON.stringify(body).slice(0, 400));
+            process.exit(1);
+          }
+          const remoteSha = String(body.etag ?? "").toLowerCase();
+          if (remoteSha !== localSha) {
+            console.error("::error::The uploaded asset's sha256 does not match the release asset. local=" + localSha + " remote=" + remoteSha);
+            process.exit(1);
+          }
+          console.log("uploaded: " + body.secure_url);
+          console.log("sha256:   " + localSha);
+          console.log("bytes:    " + body.bytes);
+          console.log("duration: " + body.duration);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, "| film | " + process.env.FILE_NAME + " |\n|---|---|\n| url | " + body.secure_url + " |\n| sha256 | " + localSha + " |\n| bytes | " + body.bytes + " |\n");
+          NODE
+
+      - name: Refuse a summary that reports no URL
+        run: |
+          set -euo pipefail
+          if ! grep -q "https://res.cloudinary.com/" "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::No Cloudinary URL reached the summary; the upload did not happen."
+            exit 1
+          fi
