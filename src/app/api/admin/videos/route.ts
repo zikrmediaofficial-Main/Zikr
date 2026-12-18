@@ -29,18 +29,21 @@ export async function GET(request: Request) {
     // The filter chips used to count only the rows on the loaded page, so "all"
     // read 24 while the queue held 71 and a failure beyond the first page showed
     // as zero. Count the whole table once here, where the number is real.
-    const [completedCount, failedCount, cancelledCount] = await Promise.all([
+    const [completedCount, failedCount, cancelledCount, needsSourceCount] = await Promise.all([
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'completed' }).catch(() => null),
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'failed' }).catch(() => null),
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'cancelled' }).catch(() => null),
+      // needs_source is a content gap waiting for a person, so it counts with "needs review".
+      // Left out, those rows would fall into "open" and read as work in progress.
+      supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'needs_source' }).catch(() => null),
     ]);
     const statusCounts =
-      total !== null && completedCount !== null && failedCount !== null && cancelledCount !== null
+      total !== null && completedCount !== null && failedCount !== null && cancelledCount !== null && needsSourceCount !== null
         ? {
             all: total,
-            open: Math.max(0, total - completedCount - failedCount - cancelledCount),
+            open: Math.max(0, total - completedCount - failedCount - cancelledCount - needsSourceCount),
             done: completedCount,
-            failed: failedCount + cancelledCount,
+            failed: failedCount + cancelledCount + needsSourceCount,
             // A kids-restricted admin does not see every row these counts include.
             includesHiddenAudience: !canManageKids,
           }
