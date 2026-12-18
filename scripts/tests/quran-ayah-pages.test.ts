@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUNDLED_QURAN_SURAH_IDS } from "../../src/features/videos/services/bundled-quran-audio";
+import { resolveVideoComposition } from "../../src/features/videos/services/video-composition";
 import {
   AYAHS_DRAWN_ACROSS_PAGES,
   leadingBasmala,
@@ -48,8 +49,8 @@ assert.throws(
   /may be drawn across pages unless/,
   "the guard refuses an unlisted split",
 );
-assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[62], [2, 5, 8, 9, 11], "Al-Jumu'ah's split ayahs, measured at 26x3");
-assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[63], [1, 4, 7, 8, 9, 10], "Al-Munafiqun's split ayahs, measured at 26x3");
+assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[62], [5], "Al-Jumu'ah's split ayahs, measured at the quran wrap of 34x3");
+assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[63], [1, 4], "Al-Munafiqun's split ayahs, measured at the quran wrap of 34x3");
 
 // Why this is a named list rather than "unless the ayah is too long": the rule is that a page never
 // splits an ayah, and the only exception is an ayah that a page can prove it is continuing. On 2026-12-18
@@ -60,8 +61,13 @@ assert.deepEqual(AYAHS_DRAWN_ACROSS_PAGES[63], [1, 4, 7, 8, 9, 10], "Al-Munafiqu
 // those ayahs are named in AYAHS_DRAWN_ACROSS_PAGES and no others are. Every other ayah of every bundled
 // chapter still has to stay whole, and the guard is asserted failing on an unlisted split below.
 //
-// The composition every bundled quran film resolves: 26 characters a line, 3 lines a page.
-const COMPOSITION = { lineChars: 26, linesPerPage: 3 };
+// The composition every bundled quran film actually resolves, read from the preset rather than typed:
+// the wrap is what decides pagination, so a test that hardcodes it stops testing the films the moment
+// the preset moves. It moved on 2026-12-18, from 26 characters a line to 34.
+const COMPOSITION = (() => {
+  const profile = resolveVideoComposition({ category: "quran", seed: "ayah-pages", width: 1080, height: 1920 });
+  return { lineChars: profile.lineChars, linesPerPage: profile.linesPerPage };
+})();
 const BUDGET = COMPOSITION.lineChars * COMPOSITION.linesPerPage;
 
 for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
@@ -203,13 +209,17 @@ assert.deepEqual(
   "the pages after the ayah's first one are marked as continuations, so a tail page cannot read as a new verse",
 );
 
-// Between one and two pages, the ayah gets its own page instead of being cut.
+// Between one and two pages, the ayah gets its own page instead of being cut. At the quran wrap of 34
+// al-Fatiha's last ayah fits a page, so the case is built from a composition where it does not - the
+// behaviour under test is the overflow path, not the current wrap.
 const fatihaLast = ayahsOf(1).at(-1)!;
-assert.ok(fatihaLast.text.length > BUDGET, "al-Fatiha's last ayah is longer than one page at 26x3");
-const fatihaPlan = planAyahPages(ayahsOf(1), COMPOSITION);
+const narrow = { lineChars: 26, linesPerPage: 3 };
+assert.ok(fatihaLast.text.length > narrow.lineChars * narrow.linesPerPage, "al-Fatiha's last ayah is longer than one page at 26x3");
+const fatihaPlan = planAyahPages(ayahsOf(1), narrow);
 assert.deepEqual(fatihaPlan.splitAyahs, [], "and it is still not split");
 assert.deepEqual(fatihaPlan.overflowAyahs, [fatihaLast.ayahNumber], "it gets a page of its own, and the plan says which");
 assert.equal(fatihaPlan.pages.at(-1)?.replace(/\\N/g, " "), fatihaLast.text, "whole, as its own last page");
+assert.ok(fatihaLast.text.length <= BUDGET, "and at the quran wrap of 34x3 it fits a page with room to spare");
 
 // And the render uses the plan rather than counting words: the caption track takes pages, and the quran
 // content now carries its ayahs so it can.
