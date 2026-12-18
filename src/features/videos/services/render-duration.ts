@@ -15,18 +15,33 @@ export const MAX_AUTO_VIDEO_SECONDS = 60;
 export const STORY_AUTO_VIDEO_SECONDS = 90;
 
 /**
- * The quran films are allowed 90 seconds, and the number is not taste.
+ * The quran films are allowed 300 seconds, and the number comes from the recitation, not from taste.
  *
- * The same film is published to YouTube Shorts and to Facebook Reels, and Reels stop at 90
- * seconds. A longer quran film would be a Short on one surface and not a Reel on the other,
- * which means either a broken Reel or two edits of every film. 90 keeps one film working
- * everywhere the two-slot cadence publishes it.
+ * It was 90 because a Reel stops at 90 seconds and the same film was published to Shorts and to
+ * Reels. That is a fact about the destination, and it was being held as a ceiling on the content:
+ * every Murattal chapter in the source longer than 90 seconds was unflimable, which is 66 chapters of
+ * a licensed, free set. The destination now decides its own surface per film - a film longer than a
+ * Reel's ceiling publishes to the Page as an ordinary video instead of being dropped - so this number
+ * is free to answer the only question it should: how long may a recitation film be.
  *
- * It exists because the recitation is chapter-level: the bundled CC0 set has 21 chapters at
- * or under 90 seconds, and only 12 of them fit the 60-second ceiling. This is what turns the
- * quran runway from two and a half days into a week.
+ * 300 and not 240, measured across the source's own durations on 2026-12-18. The distribution is
+ * cliffs rather than a curve: 21 chapters at or under 90 s, 24 at 120, 31 at 180, 33 at 240, 37 at
+ * 300, 46 at 420, 61 at 600. Nothing at all sits between 158 s and 240 s, so a bound in that gap buys
+ * nothing, and 300 is the last bound that buys a block of chapters rather than single ones. It also
+ * admits Al-Jumu'ah at 285.048 s, which is the chapter the Friday slot asks for by name and has never
+ * been able to film.
+ *
+ * It is also exactly where the P08 QA envelope stops: that envelope accepts at most 300 seconds, so this
+ * bound and that envelope meet with no margin at all. A chapter at 299.5 s passes and a chapter at
+ * 300.0 s is decided by the envelope rather than by this constant. The next person to move either
+ * number should move them together, and the envelope is the one that binds first.
+ *
+ * This is NOT the auto ceiling. AUTO_FILM_MAX_SECONDS_DEFAULT stays at 30 for the short-format films,
+ * and the Friday hadith ceiling stays where it is: those films are meant to be short, and a ceiling
+ * that moves to fit its content is not a ceiling. A recitation film is different content and this is a
+ * different number for a different reason.
  */
-export const QURAN_MAX_VIDEO_SECONDS = 90;
+export const QURAN_MAX_VIDEO_SECONDS = 300;
 
 /**
  * The ceiling for an auto-generated film, and it is a parameter rather than a constant in the
