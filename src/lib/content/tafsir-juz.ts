@@ -36,8 +36,17 @@ let cache: Record<string, JuzContent> | null = null;
 
 async function juzBundle(): Promise<Record<string, JuzContent>> {
   if (!cache) {
-    const { default: bundle } = await import("../../../content/tafsir/juz-ayahs.json");
-    cache = bundle as unknown as Record<string, JuzContent>;
+    // Prerender-only, like the mushaf bundle: excluded from the Worker's traced files in
+    // next.config.ts, so a request-time caller gets this sentence rather than a missing module.
+    try {
+      const { default: bundle } = await import("../../../content/tafsir/juz-ayahs.json");
+      cache = bundle as unknown as Record<string, JuzContent>;
+    } catch (error) {
+      throw new Error(
+        "juz reading data is prerender-only and is not in the Worker bundle: the route that called readJuz* must be force-static with dynamicParams = false, or the ayah text has to be served as a static asset",
+        { cause: error },
+      );
+    }
   }
   return cache;
 }
