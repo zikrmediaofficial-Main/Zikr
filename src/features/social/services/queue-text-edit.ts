@@ -51,6 +51,12 @@ export class QueueTextEditError extends Error {
 const EDITABLE_FIELDS = new Set(["title", "description"]);
 
 /**
+ * Input keys the caller owns rather than the row: the identifier, and an injected clock for tests.
+ * Everything else the caller sends is a field of the row, and is checked by assertEditableTextFields.
+ */
+const CALLER_OWNED_INPUT_KEYS = new Set(["id", "now"]);
+
+/**
  * The fields that decide what publishes and when. They are named here so a caller that sends one
  * gets a refusal that says which field and why, rather than a silent drop of half a request.
  */
@@ -143,13 +149,23 @@ export async function editQueuedPlacementText(
   const id = typeof input.id === "string" ? input.id.trim() : "";
   if (!id) throw new QueueTextEditError("معرّف الصف مطلوب.", "id_missing");
 
+  // The check runs on what the CALLER SENT, not on the fields this function happens to read.
+  // Building the body first and validating it afterwards drops every other key silently - a request
+  // carrying `video_url` beside a description would have its fact discarded and the text saved, which
+  // is the exact failure the refusal exists to prevent. Caught by
+  // scripts/tests/queue-text-edit.test.ts, "video_url is refused by name rather than dropped".
+  assertEditableTextFields(
+    Object.fromEntries(
+      Object.entries(input as unknown as Record<string, unknown>).filter(([key]) => !CALLER_OWNED_INPUT_KEYS.has(key)),
+    ),
+  );
+
   const body: Record<string, unknown> = {};
   if (input.title !== undefined) body.title = input.title;
   if (input.description !== undefined) body.description = input.description;
   if (Object.keys(body).length === 0) {
     throw new QueueTextEditError("لا يوجد نص للتعديل.", "nothing_to_edit");
   }
-  assertEditableTextFields(body);
 
   const rows = await request<QueueRow[]>(
     `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(id)}&select=id,title,status,video_url,target_platforms,metadata,updated_at&limit=1`,
