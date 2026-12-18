@@ -24,8 +24,9 @@ on:
 
 permissions:
   contents: read
-  # Reading the newest contrast baseline artifact, and checking its age before capturing one.
-  actions: read
+  # Reading the newest contrast baseline artifact, and checking its age before capturing one - and
+  # dispatching the run on the tip when this one turns out to be superseded.
+  actions: write
 
 concurrency:
   # Serialised on purpose, and it must stay false. A deploy uploads the public Worker and then the
@@ -130,6 +131,8 @@ jobs:
           echo "The newest failed load check (${bad:0:8}) is not an ancestor of ${GITHUB_SHA:0:8}."
           echo "blocked=false" >> "$GITHUB_OUTPUT"
       - id: tip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
@@ -143,6 +146,15 @@ jobs:
           if [ "$tip" != "$GITHUB_SHA" ]; then
             echo "::notice::Skipping: this run is on $GITHUB_SHA but main's tip is $tip. The run on $tip ships instead."
             echo "stale=true" >> "$GITHUB_OUTPUT"
+            # Hand the work to the tip instead of only stepping aside. On 2026-12-18 run 50301437089
+            # was on 68b532ca, main had moved, every job was skipped and the run went green - and no
+            # run on the newer tip existed, so production trailed until a watcher noticed. A skip
+            # that does not dispatch is a deploy that quietly does not happen.
+            if gh workflow run deploy-cloudflare.yml --repo "${GITHUB_REPOSITORY}" --ref main; then
+              echo "Dispatched a deploy on main's tip (${tip:0:8})."
+            else
+              echo "::warning::This run is superseded and the dispatch on ${tip:0:8} did not go out; the drift watch will catch it."
+            fi
             # The run's conclusion will be "success" with every job skipped, because GitHub has no
             # conclusion for "superseded". Automation is already safe - postdeploy-record-versions
             # reads the DEPLOY JOB's conclusion, not the run's, and reports not-deployed - but a
