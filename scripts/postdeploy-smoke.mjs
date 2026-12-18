@@ -110,9 +110,13 @@ const SMOKE_USER_AGENT =
 const failures = [];
 const notes = [];
 
+// A failure and a pass print the same prefix, so the log of a red run reads as a list of things
+// that happened and the one thing that did not is indistinguishable from the rest. On 2026-12-18
+// the failing line was in the log the whole time and still had to be found by reproducing the run
+// by hand. So a failure says FAILED, and the collected list is printed again before the exit.
 function fail(message) {
   failures.push(message);
-  console.error(`smoke: ${message}`);
+  console.error(`smoke FAILED: ${message}`);
 }
 
 function ok(message) {
@@ -742,7 +746,8 @@ try {
 for (const note of notes) console.log(`smoke note: ${note}`);
 
 if (failures.length > 0) {
-  console.error(`\npost-deploy smoke failed with ${failures.length} problem(s).`);
+  console.error(`\npost-deploy smoke failed with ${failures.length} problem(s):`);
+  for (const [index, failure] of failures.entries()) console.error(`  ${index + 1}. ${failure}`);
   process.exit(1);
 }
 console.log("\npost-deploy smoke passed: no 5xx, no horizontal overflow, drawer matches the session.");
