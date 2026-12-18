@@ -50,6 +50,7 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
