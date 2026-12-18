@@ -53,7 +53,7 @@ assert.equal(bundledQuranAudioUrl(2), null, "an unbundled surah must have no aud
 // 104 is filmable since the quran ceiling went to 90 seconds; the exclusion list is empty and the
 // ceiling check above is what guards it now.
 assert.equal(bundledQuranAudioUrl(104), "bundled-quran://surah/104", "104 fits the 90-second ceiling and is filmable");
-assert.equal(bundledQuranAudioUrl(96), null, "a chapter nobody bundled must have no audio url");
+assert.equal(bundledQuranAudioUrl(90), null, "a chapter nobody bundled must have no audio url");
 assert.equal(bundledQuranSurahIdFromAudioUrl("https://verses.quran.com/Alafasy/mp3/002017.mp3"), null);
 assert.equal(bundledQuranSurahIdFromAudioUrl(null), null);
 assert.equal(bundledQuranDurationSeconds(112), 25.4433);
@@ -96,15 +96,9 @@ for (const surah of BUNDLED_QURAN_AUDIO) {
     `surah ${surah.surahId} is bundled from a promo-only file: ${surah.file}`,
   );
 }
-// 96 is not filmable yet - its Murattal recording is 126 seconds and not bundled - so the only
-// file of it in the store is the promo take, and the chapter must have no audio url. 97 has a
-// Murattal recording that fits the ceiling, so the chapter is filmable while its promo take stays
-// where it was.
-assert.equal(
-  bundledQuranAudioUrl(96),
-  null,
-  "a chapter with only a promo-only file must not be filmable",
-);
+// A chapter can be filmable from one file while its promo take stays promo-only: 96 is filmable from
+// its 125.9-second Murattal recording, and the Mujawwad take listed above is still not filmable.
+assert.equal(bundledQuranAudioUrl(96), "bundled-quran://surah/096");
 assert.equal(bundledQuranAudioUrl(97), "bundled-quran://surah/097");
 assert.equal(
   promoOnlyQuranFile(97),
