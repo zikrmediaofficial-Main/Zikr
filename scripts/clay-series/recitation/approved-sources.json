@@ -1,10 +1,14 @@
 {
   "version": 1,
-  "note": "The only sources a build may use for recitation. Editing a builder cannot widen this list. Populated 2026-12-15 from the rights record at docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md; every field below cites where it came from, because a file in this repository is not a right.",
+  "note": "The only sources a build may use for recitation. Editing a builder cannot widen this list. Populated 2026-12-15 from the rights record at docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md; every field below cites where it came from, because a file in this repository is not a right. Aliases: every other string the database or the video pipeline uses for this one source, so a check can compare identifiers without a mapping of its own. The row stores content->>'reciterSource' = 'wikimedia-commons-bundled' and plays bundled-quran:// audio; both are this source, and the register says so rather than each checker learning it separately.",
   "sources": [
     {
       "id": "aqib-azeez-cc0",
       "name": "Aaqib Azeez (عاقب عزيز)",
+      "aliases": [
+        "wikimedia-commons-bundled",
+        "bundled-quran://"
+      ],
       "licence": "CC0 1.0 Universal (public domain dedication)",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
       "source_url": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
