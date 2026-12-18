@@ -55,8 +55,14 @@ assert.match(home, /social-heading/, "homepage must contain social discovery");
 assert.match(home, /safeSocialUrl/, "homepage social destinations must validate HTTPS and allowed hosts");
 
 assert.match(directory, /searchParams/, "public section directory must support server-rendered search and filters");
-assert.match(directory, /getSectionVisibility/, "public section directory must omit disabled sections");
-assert.match(directory, /getSectionDisplayOrder/, "public section directory must honor admin ordering");
+// The directory now takes visibility and order from the one chrome read instead of asking for
+// the section_visibility row itself, so the assertion names the read it uses and the filter it
+// still applies. The behaviour it guards - disabled sections omitted - is the visibleGroups /
+// isSectionVisible filter below, which is unchanged.
+assert.match(directory, /getChromeSettings/, "public section directory must take visibility from the shared chrome read");
+assert.match(directory, /sectionVisibilityFrom\(/, "public section directory must derive visibility from that read");
+assert.match(directory, /visibility\[getCatalogItemKey\(item\.href\)\] !== false/, "public section directory must omit sections the stored visibility hides");
+assert.match(directory, /orderIndex\.get\(getCatalogItemKey/, "public section directory must order by the saved order, taken from the shared chrome read");
 
 assert.match(videos, /instagramUrl/, "media hub must read Instagram");
 assert.match(videos, /xUrl/, "media hub must read X");
