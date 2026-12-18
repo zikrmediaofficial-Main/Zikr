@@ -190,13 +190,26 @@ jobs:
           youtube_scopes_ready=false
           youtube_ready=false
           if [[ "${YOUTUBE_PUBLISHING_REQUESTED,,}" == "true" && "$youtube_client_id_present" == "true" && "$youtube_client_secret_present" == "true" ]]; then
-            if ! youtube_json="$(curl -fsS \
+            # The status is captured rather than collapsed into "the lookup failed". On
+            # 2026-12-18 this read returned a 522 from the database and the run's last step told
+            # the owner to re-authorise a YouTube account that had been proven healthy twenty
+            # minutes earlier. A read that never reached Google is not a verdict on the token, so
+            # the reason and the status are written where the failing step reads them.
+            youtube_credential_body="$(mktemp)"
+            youtube_lookup_status="$(curl -sS -o "$youtube_credential_body" -w '%{http_code}' \
               -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
               -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-              "$SUPABASE_URL/rest/v1/youtube_oauth_credentials?provider=eq.youtube&and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)&select=granted_scopes,channel_id&limit=1")"; then
-              echo "::warning::YouTube credential lookup failed; disabling only YouTube publishing for this run." >&2
+              "$SUPABASE_URL/rest/v1/youtube_oauth_credentials?provider=eq.youtube&and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)&select=granted_scopes,channel_id&limit=1" 2>/dev/null || true)"
+            youtube_lookup_status="${youtube_lookup_status:-000}"
+            if [[ "$youtube_lookup_status" != "200" ]]; then
+              echo "::warning::YouTube credential lookup failed with HTTP $youtube_lookup_status; disabling only YouTube publishing for this run." >&2
+              echo "YOUTUBE_READINESS_REASON=credential_lookup_failed" >> "$GITHUB_ENV"
+              echo "YOUTUBE_READINESS_STATUS=$youtube_lookup_status" >> "$GITHUB_ENV"
               youtube_json='[]'
+            else
+              youtube_json="$(cat "$youtube_credential_body")"
             fi
+            rm -f "$youtube_credential_body"
             if ! youtube_scopes_ready="$(node -e '
               let rows;
               try { rows = JSON.parse(process.argv[1]); } catch {
