@@ -7,6 +7,7 @@ import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
 import { getStories } from "@/features/stories/services/stories";
 import { hadithResultHref } from "@/features/search/services/hadith-result-link";
+import { hadithSearchTitle } from "@/features/search/public-search-results";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
@@ -64,7 +65,7 @@ const surahNameAr = (surahNumber: number): string =>
 function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[] {
   return results.map((result) => {
     if (result.type !== "surah") return result;
-    const match = /^\/quran\/(\d{1,3})/.exec(result.href);
+    const match = result.href ? /^\/quran\/(\d{1,3})/.exec(result.href) : null;
     const surah = match ? fallbackSurahs.find((row) => row.id === Number(match[1])) : undefined;
     if (!surah) return result;
     return {
@@ -125,10 +126,16 @@ async function legacyGlobalSearch(
       id: `hadith-${item.id ?? item.number}`,
       type: "hadith",
       labelAr: "حديث",
-      title: item.arab?.slice(0, 90) || `حديث ${item.number}`,
-      subtitle: item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`,
-      // Our own copy, at its own address. "/hadith" made the result uncitable and dropped the
-      // reader on the index; a result that cannot reach the hadith it names is not a result.
+      // The title is the collection and the number; the text moves to the snippet, which is where a
+      // reader looks for text. It used to be the first 90 characters of the row, which for most of
+      // the corpus is the chain of narrators: «حَدَّثَنَا سُلَيْمَانُ بْنُ حَرْبٍ، حَدَّثَنَا حَمَّادٌ...»
+      // shown where a heading belongs. hadithSearchTitle still trims the chain where the boundary
+      // is visible, and where it is not the snippet shows the text as it is rather than guessing.
+      title: item.bookNameAr ? `${item.bookNameAr} — حديث ${item.number}` : `حديث ${item.number}`,
+      subtitle: hadithSearchTitle(item.arab ?? "") || (item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`),
+      // Our own copy, at its own address. A result that cannot name its collection gets no link at
+      // all rather than one to "/hadith": a wrong destination that looks right is worse than an
+      // honest gap the reader can see.
       href: hadithResultHref(item),
     });
   }
@@ -306,7 +313,7 @@ export async function searchPage(
   if (indexed !== null) {
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
-    const knownHrefs = new Set(indexedResults.map((item) => item.href));
+    const knownHrefs = new Set(indexedResults.flatMap((item) => (item.href ? [item.href] : [])));
     const bundledArticles = (await getBundledLongformArticles("ar"))
       .filter((article) => {
         const matches = [

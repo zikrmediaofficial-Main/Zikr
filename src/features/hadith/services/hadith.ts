@@ -2,6 +2,7 @@ import "server-only";
 import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
+import { hadithRowCollectionName, hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -59,8 +60,8 @@ type DbHadith = {
   ref: string | null;
   grade_ar?: string | null;
   grade_en?: string | null;
-  /** Present when the query asked for it; a search result needs it to build its own link. */
-  hadith_books?: { slug: string } | null;
+  /** Present when the query asked for it; a search result needs it to build its own link and title. */
+  hadith_books?: { slug: string; name_ar?: string | null } | null;
 };
 
 
@@ -132,12 +133,22 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
 // second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
 // silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
 // non-empty string is a slug here; anything else means "this row did not come with its book".
-function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
+export function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
   const english = hadith.text_en?.trim() || undefined;
-  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
+  // The collection arrives two ways and only one of them used to be read. The query selects
+  // `hadith_books(slug)`, so PostgREST hands it back nested on the row - and every call site
+  // passes nothing for the second argument, which means the nested slug was the only copy we
+  // ever had and nothing looked at it. A search result therefore carried no collection, and
+  // hadithResultHref sent every result to "/hadith", the index: the fix in #646 was correct and
+  // inert, and its test passed because it tested the helper rather than a row.
+  const slug = hadithRowCollectionSlug(hadith, bookSlug);
+  // The collection's own name, so a search result can be titled «صحيح البخاري — حديث ٧٣٢٤» instead
+  // of showing the chain of narrators as if it were a heading.
+  const bookNameAr = hadithRowCollectionName(hadith);
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
     ...(slug ? { bookSlug: slug } : {}),
+    ...(bookNameAr ? { bookNameAr } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
@@ -513,7 +524,7 @@ export async function searchHadithWithSource(
   if (!safeQuery) return { rows: [], source: "database" };
   recordHadithReadAttempt();
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug,name_ar)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external

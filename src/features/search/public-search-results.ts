@@ -32,7 +32,8 @@ export type PublicSearchResult = {
   labelAr: string;
   title: string;
   subtitle: string;
-  href: string;
+  /** Absent when the result cannot reach its own page: it renders as plain text, not as a link. */
+  href?: string;
 };
 
 export function mapPublicSearchRows(rows: unknown[]): PublicSearchResult[] {
@@ -47,9 +48,7 @@ export function mapPublicSearchRows(rows: unknown[]): PublicSearchResult[] {
       typeof label_ar !== "string" ||
       typeof title !== "string" ||
       typeof subtitle !== "string" ||
-      typeof href !== "string" ||
-      !href.startsWith("/") ||
-      href.startsWith("//")
+      (href !== undefined && href !== null && (typeof href !== "string" || !href.startsWith("/") || href.startsWith("//")))
     ) {
       return [];
     }
@@ -60,7 +59,7 @@ export function mapPublicSearchRows(rows: unknown[]): PublicSearchResult[] {
       labelAr: label_ar,
       title: type === "hadith" ? hadithSearchTitle(title) : title,
       subtitle,
-      href,
+      ...(typeof href === "string" ? { href } : {}),
     }];
   });
 }
