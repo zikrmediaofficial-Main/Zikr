@@ -816,3 +816,18 @@ repository from that branch unchanged. The row was right; the repository was mis
 Left as they were: the five video publish-slot migrations (`20261214020000`, `20261214020500`,
 `20261214021000`, `20261214021500`, `20261214022000`) are pending by design until their branch merges, and
 `20261212010000` is recorded with no file in the repository.
+
+## Applied ahead of the merge — 2026-12-18: 20261218070000_hadiths_text_ar_trigram_index
+
+| Version | State before | What was done | Why |
+|---|---|---|---|
+| `20261218070000_hadiths_text_ar_trigram_index.sql` | Absent from the repository and from production. | The index was created in production at 2026-12-18T04:43:32Z through the management query endpoint (31 s build, 29 MB), and the ledger row `20261218070000 hadiths_text_ar_trigram_index` was written in the same pass. The file and this entry carry it into the repository. | The Friday hadith search the video seeder issues is a substring match nothing could serve: a 36,370-row sequential scan at 8,648 ms warm and 35,603 ms cold against the REST role's 8 s `statement_timeout`. It was cancelled with 57014 at 03:22:05Z and again at 03:54:00Z on 2026-12-18; seeding threw on it and both of that morning's runs produced zero films. |
+
+Read back, not assumed. `EXPLAIN (ANALYZE)` on the seeder's own statement went from `Seq Scan on
+hadiths, 36,366 rows removed by filter, 8,648 ms` to `Bitmap Index Scan on hadiths_text_ar_trgm_idx,
+17 ms`, returning the same four rows. Through the REST path the seeder actually uses, the same URL
+answered 200 with those four rows instead of 500/57014. The 04:44Z dispatch that morning then created
+the `friday-hadith:2026-12-18` request, the exact slot that had thrown twice.
+
+The statement only runs on a Cairo Friday, which is why it went unnoticed: it had not executed since
+11 December, and the table grew past the timeout in between with no Friday run to observe it.
