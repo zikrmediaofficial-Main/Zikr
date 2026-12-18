@@ -38,11 +38,12 @@ assert.deepEqual(parseQuranSpanSourceId("quran:94:5-6"), { surahId: 94, fromAyah
 assert.equal(parseQuranSpanSourceId("quran:94:5-7"), null);
 assert.equal(parseQuranSpanSourceId("quran:94"), null);
 
-// The label names the range it covers, and references stay in Latin digits.
-assert.equal(quranSpanLabel({ surahId: 94, fromAyah: 5, toAyah: 5 }, "الشرح"), "الشرح 5");
-assert.equal(quranSpanLabel({ surahId: 94, fromAyah: 5, toAyah: 6 }, "الشرح"), "الشرح 5-6");
-assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 5 }), "الآية 5");
-assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 6 }), "الآية 5 إلى 6");
+// The label and the clause are Arabic prose a person reads, so their numbers are Arabic-Indic; the
+// machine reference above keeps Latin digits. The label is asserted as the string it renders.
+assert.equal(quranSpanLabel({ surahId: 94, fromAyah: 5, toAyah: 5 }, "الشرح"), "الشرح ٥");
+assert.equal(quranSpanLabel({ surahId: 94, fromAyah: 5, toAyah: 6 }, "الشرح"), "الشرح ٥-٦");
+assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 5 }), "الآية ٥");
+assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 6 }), "الآية ٥ إلى ٦");
 
 // The floor is judged on the measured recitation, and a span under it is refused with its
 // length rather than padded, slowed, or extended by a third ayah.
