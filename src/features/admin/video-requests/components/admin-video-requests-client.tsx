@@ -337,7 +337,11 @@ const STATUS_CLASSES: Record<Status, string> = {
   pending: "border-amber-500/25 bg-amber-500/10 text-amber-300",
   processing: "border-sky-500/25 bg-sky-500/10 text-sky-300",
   completed: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  retry_wait: "border-violet-500/25 bg-violet-500/10 text-violet-300",
+  // A solid pill rather than a tinted one: the tinted violet-300 reads at 1.62:1 on the light card
+  // this page renders (ink rgb(196,180,255) on rgb(243,237,255), measured 2026-12-18 on
+  // /admin/video/requests), and a tint that only works on a dark surface is a badge that disappears
+  // wherever the surface changes. White on violet-700 reads on both.
+  retry_wait: "border-violet-800 bg-violet-700 text-white",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",
   cancelled: "border-slate-500/25 bg-slate-500/10 text-slate-300",
 };
