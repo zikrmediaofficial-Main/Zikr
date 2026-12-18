@@ -30,7 +30,6 @@ export type ArticleFile = {
    * plainly rather than showing a fragment or a 404. scripts/tests/article-english-body.test.ts
    * fails when a file should carry this and does not.
    */
-  translation_status?: string | null;
 };
 
 // Generated from content/articles/*.json by scripts/build-content-bundles.mjs.

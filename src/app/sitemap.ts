@@ -14,7 +14,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
-import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
+import { hasRealEditorialBody } from "@/lib/content-quality";
 import type { Surah } from "@/features/quran/types/quran";
 import type { Scholar } from "@/features/scholars/types/scholars";
 import type { HadithBook } from "@/features/hadith/types/hadith";
@@ -27,7 +27,7 @@ import { surahHref } from "@/lib/content/surah-pages";
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type SlugRow = { slug: string };
 
-const MIN_INDEXABLE_EDITORIAL_CHARS = PUBLIC_CONTENT_THRESHOLDS.article;
+
 const MIN_INDEXABLE_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 
 export const dynamic = "force-dynamic";
@@ -174,7 +174,7 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         ),
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
-        .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
+        .filter(article => hasRealEditorialBody(article.content))
         .map(article => route(`/library/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
