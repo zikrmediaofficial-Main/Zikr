@@ -1643,7 +1643,13 @@ jobs:
             *)
               unmeasured "The sweep could not reach ${base}/admin: answered ${probe}. Not a pass." ;;
           esac
-          admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
+          # A slice per deploy, not the whole list. The admin sweep is about ten minutes across 17
+          # pages and 3,353 elements, five times the public sweep over the same pages, because admin
+          # pages are element-dense rather than numerous - and a gate every deploy waits on is a gate
+          # people route around. The slice rotates by run number, so every page is measured within a
+          # few deploys, and the full list is measured on demand by contrast-nightly.yml, which has
+          # no schedule on purpose.
+          admin_pages=$(node scripts/contrast-admin-pages-for-deploy.mjs)
           SWEEP_BASE_URL="$base" \
             SWEEP_PAGES="$admin_pages" \
             SWEEP_ADMIN_PAGES=1 \
