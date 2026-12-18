@@ -290,6 +290,7 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
 export default function AdminVideoStudioClient({
   theme = "dark",
   publishSlots = null,
+  dailyTarget = null,
 }: {
   /** The admin shell is deep green, so the studio opens dark there. */
   theme?: "dark" | "light";
@@ -300,6 +301,12 @@ export default function AdminVideoStudioClient({
    * the studio showed a constant while the control centre showed the table: two numbers, one schedule.
    */
   publishSlots?: string[] | null;
+  /**
+   * video_automation_daily_target - the number the factory reads. The constant below is only the
+   * ceiling; this box used to print «50/50», the ceiling twice, as though it were the quota. Two
+   * numbers for one idea on the same screen, and the one a person could change was not shown at all.
+   */
+  dailyTarget?: number | null;
 }) {
   const [step, setStep] = useState<StepId>("type");
   const [category, setCategory] = useState<Category>("quran");
@@ -1180,13 +1187,16 @@ export default function AdminVideoStudioClient({
         <section aria-label="ملخص التشغيل" className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              الحصة اليومية
+              الهدف اليومي
             </p>
             <p className="mt-1 text-lg font-bold" style={{ color: "var(--s-ink)" }}>
-              {DAILY_SHORT_VIDEO_CAP}/{DAILY_SHORT_VIDEO_CAP}
+              {dailyTarget === null ? "غير مضبوط" : dailyTarget}
+              <span className="ms-1 text-[11px] font-normal" style={{ color: "var(--s-ink-faint)" }}>
+                الحد الأقصى {DAILY_SHORT_VIDEO_CAP}
+              </span>
             </p>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              دفعة الاستوديو لا تتجاوزها
+              القيمة التي يقرأها المصنع، وتُضبط في «المصنع»
             </p>
           </div>
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>

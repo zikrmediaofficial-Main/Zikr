@@ -14,7 +14,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { localizePath } from "@/lib/i18n/paths";
 import { appRoutes, isNoindexPath, siteConfig } from "@/lib/site";
 import { filterIndexableSitemapRoutes, getSitemapShard, getSitemapShardCountForEntryCount } from "@/lib/seo/sitemap-shards";
-import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
+import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
 import type { Surah } from "@/features/quran/types/quran";
 import type { Scholar } from "@/features/scholars/types/scholars";
 import type { HadithBook } from "@/features/hadith/types/hadith";
@@ -27,7 +27,7 @@ import { surahHref } from "@/lib/content/surah-pages";
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type SlugRow = { slug: string };
 
-const MIN_INDEXABLE_EDITORIAL_CHARS = PUBLIC_CONTENT_THRESHOLDS.article;
+
 const MIN_INDEXABLE_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 
 export const dynamic = "force-dynamic";
@@ -174,7 +174,7 @@ async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         ),
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
-        .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
+        .filter(article => hasRealEditorialBody(article.content))
         .map(article => route(`/library/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
@@ -215,8 +215,18 @@ export async function getSitemapShardCount(): Promise<number> {
   return getSitemapShardCountForEntryCount(entries.length);
 }
 
+/**
+ * The tag above is what makes the cache follow a publish; this adds a bound on top of it, not instead
+ * of it. The earlier note rejected a TIME-based revalidate because a fetch-level revalidate turns the
+ * route into ISR - that reasoning is about the route, and it still holds. This option is the cache's
+ * own expiry: if a publish path ever fails to revalidate the tag, or an isolate holds entries that no
+ * publish has touched, the entries still rebuild on a clock rather than living as long as the isolate
+ * does. Six hours is chosen against a crawler that asks in parallel: at worst a new article waits six
+ * hours in the sitemap, and the tag means it normally waits none.
+ */
 export const getSitemapEntries = unstable_cache(buildSitemapEntries, ["sitemap-entries-v1"], {
   tags: ["sitemap"],
+  revalidate: 60 * 60 * 6,
 });
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

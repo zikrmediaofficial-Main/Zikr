@@ -3,8 +3,9 @@
  * Post-deploy smoke: signed-out and signed-in checks on a phone viewport.
  *
  * Runs after `wrangler deploy` and fails the run when the site answers any route
- * with a 5xx, when a page overflows the phone viewport horizontally, or when the
- * mobile drawer shows the wrong auth state (signed in but offering "sign in").
+ * with a 5xx, when a page overflows the phone viewport horizontally, when the
+ * mobile drawer shows the wrong auth state (signed in but offering "sign in"),
+ * or when a visitor without JavaScript is offered no way to sign in.
  *
  * Those three are the failures visitors actually hit on 2026-12-05: a Worker
  * exception that returned 500 on every route, and a drawer that disagreed with
@@ -20,7 +21,7 @@
  *   CHROME_BIN               defaults to google-chrome
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
@@ -37,6 +38,36 @@ const BASE = (
 // No bypass header: this smoke drives the Worker's own hostname, where the edge guard's
 // challenge ruleset is not applied. It used to send one from the CI bypass secret, which
 // had no value in the repository, so the header was empty and every pass was the browser's.
+
+// The smoke measures the deploy, not the branch. A green run against a commit that is not the one
+// being served proves nothing about visitors: on 2026-12-18 a deploy run sat cancelled while its
+// branch was green, and /api/health was the only thing that said which code the edge was running.
+// GITHUB_SHA is the commit this run dispatched; a mismatch fails here rather than after minutes of
+// browser work against the wrong build. Outside CI neither variable is set, and the served commit
+// is reported rather than asserted.
+const expectedCommit = process.env.SMOKE_EXPECTED_COMMIT ?? process.env.GITHUB_SHA ?? "";
+try {
+  const health = await fetch(`${BASE}/api/health`);
+  const healthBody = await health.json().catch(() => null);
+  const served = typeof healthBody?.commit === "string" ? healthBody.commit : "";
+  if (!served) {
+    fail(`/api/health named no commit, so the smoke cannot say which code it measured (status ${health.status})`);
+  } else if (
+    expectedCommit &&
+    !served.startsWith(expectedCommit.slice(0, 12)) &&
+    !expectedCommit.startsWith(served.slice(0, 12))
+  ) {
+    fail(
+      `the site serves ${served.slice(0, 12)} but this run is deploying ${expectedCommit.slice(0, 12)}: every check below would measure code nobody is running`,
+    );
+  } else {
+    ok(
+      `serving ${served.slice(0, 12)}${expectedCommit ? " (this run's commit)" : " (no expected commit in the environment; measured as served)"}`,
+    );
+  }
+} catch (error) {
+  fail(`/api/health did not answer: ${String(error).slice(0, 120)}`);
+}
 
 const PUBLIC_ROUTES = [
   "/",
@@ -69,12 +100,23 @@ const SIGNED_IN_ROUTES = [
 ];
 
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
+// Headless Chrome's own user agent is treated as a bot by the rule in front of the site, so a bare
+// browser here would measure the challenge page. This is the string the project's curl reads
+// already send, and the browser still carries the CI token above; it exists so the run sees the
+// page a person sees. The pages are then asserted to be real ones (title, content, sign-in
+// control), so a challenge that slipped through fails as a missing control rather than passing.
+const SMOKE_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const failures = [];
 const notes = [];
 
+// A failure and a pass print the same prefix, so the log of a red run reads as a list of things
+// that happened and the one thing that did not is indistinguishable from the rest. On 2026-12-18
+// the failing line was in the log the whole time and still had to be found by reproducing the run
+// by hand. So a failure says FAILED, and the collected list is printed again before the exit.
 function fail(message) {
   failures.push(message);
-  console.error(`smoke: ${message}`);
+  console.error(`smoke FAILED: ${message}`);
 }
 
 function ok(message) {
@@ -305,6 +347,99 @@ try {
     await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
   }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
+  await cdp.send("Emulation.setUserAgentOverride", {
+    userAgent: SMOKE_USER_AGENT,
+    acceptLanguage: "ar,en;q=0.9",
+  });
+
+  // Where the screenshots go. A temp directory is right on a runner only while the job is alive:
+  // on 2026-12-18 this smoke failed on the no-script drawer, wrote the one image that explained it
+  // to /tmp, and the runner took it away. The failure could not be diagnosed from the run, only by
+  // reproducing it by hand. So the directory is settable, and the workflow points it at a path it
+  // uploads with `if: always()`.
+  const shotDir = process.env.SMOKE_SHOT_DIR;
+  if (shotDir) mkdirSync(shotDir, { recursive: true });
+  const shots = shotDir ?? mkdtempSync(join(tmpdir(), "zikr-smoke-"));
+
+  // The sign-in control has to be in the document the server sends, not behind hydration: the
+  // served HTML holds no read of the session, so it must carry the answer that is right for most
+  // visitors. Two halves, because neither alone proves it. The anchor must be in the served HTML
+  // (a fetch, no script at all), and it must be painted inside the viewport on a script-disabled
+  // load. Presence in the DOM is not enough: the closed drawer carries a second auth link laid out
+  // off-canvas (x = -50 on /en), so a getClientRects().length check passes a control nobody can
+  // see. This runs before the smoke's cookie is set, so it renders as a signed-out visitor.
+  for (const { route, href } of [
+    { route: "/", href: "/auth/login" },
+    { route: "/en", href: "/en/auth/login" },
+  ]) {
+    // The same user agent the browser carries, for the same reason: without it the edge answers
+    // this fetch with its challenge page, and a challenge page has no sign-in link. A refused read
+    // is reported as a refused read, never as a page that lacks the control - the difference
+    // between "the site is broken" and "this runner could not see the site" is the whole point.
+    let html = "";
+    let htmlStatus = 0;
+    try {
+      const res = await fetch(BASE + route, { headers: { "user-agent": SMOKE_USER_AGENT } });
+      htmlStatus = res.status;
+      html = await res.text();
+    } catch (error) {
+      html = "";
+    }
+    const servedSkeletons = (html.match(/animate-pulse/g) ?? []).length;
+    if (htmlStatus !== 200) {
+      fail(
+        `${route} served HTML could not be read (status ${htmlStatus || "nothing"}): this check cannot say whether the sign-in link is there`,
+      );
+    } else if (!html.includes(`href="${href}`)) {
+      fail(`${route} served HTML carries no ${href} link: a visitor without script is offered no way to sign in`);
+    } else if (servedSkeletons > 0) {
+      fail(`${route} served HTML carries ${servedSkeletons} loading skeleton(s): the page paints placeholders before script runs`);
+    }
+
+    await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+    await cdp.send("Page.navigate", { url: BASE + route });
+    await sleep(4000);
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    const shotPath = join(shots, `sign-in-390-no-script${route === "/" ? "" : "-en"}.png`);
+    writeFileSync(shotPath, Buffer.from(shot.data, "base64"));
+    await cdp.send("Emulation.setScriptExecutionDisabled", { value: false });
+    // Read back after script is re-enabled, because reading the DOM is itself script; the
+    // screenshot above is the evidence that does not depend on this read.
+    const measured = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(function(){
+        var anchors = Array.prototype.slice.call(document.querySelectorAll('a[href*="auth/login"]'));
+        var inView = anchors.filter(function(a){
+          var rect = a.getBoundingClientRect();
+          if (!rect.width || !rect.height) return false;
+          var style = getComputedStyle(a);
+          if (style.visibility === 'hidden' || style.display === 'none' || parseFloat(style.opacity) === 0) return false;
+          return rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.top < window.innerHeight;
+        });
+        return {
+          title: document.title,
+          total: anchors.length,
+          inView: inView.length,
+          hrefs: inView.map(function(a){ return a.getAttribute('href'); }),
+          skeletons: document.querySelectorAll('[class*="animate-pulse"]').length,
+        };
+      })()`,
+    });
+    const seen = measured.result.value;
+    if (!seen || seen.inView < 1) {
+      fail(
+        `${route} shows no sign-in control inside the viewport with script disabled (title "${
+          seen ? seen.title : "unknown"
+        }", ${seen ? seen.total : 0} auth link(s) in the DOM, ${seen ? seen.skeletons : "?"} skeleton(s)); screenshot ${shotPath}`,
+      );
+    } else if (!seen.hrefs.some((value) => typeof value === "string" && value.startsWith(href))) {
+      fail(`${route} sign-in control points at ${seen.hrefs.join(", ")} instead of ${href}; screenshot ${shotPath}`);
+    } else if (seen.skeletons > 0) {
+      fail(`${route} painted ${seen.skeletons} loading skeleton(s) with script disabled; screenshot ${shotPath}`);
+    } else {
+      ok(`${route} offers ${href} inside the viewport with script disabled: ${shotPath}`);
+    }
+  }
 
   if (cookie) {
     const host = new URL(BASE).hostname;
@@ -322,7 +457,6 @@ try {
   }
 
   const routes = cookie ? SIGNED_IN_ROUTES : ["/", "/settings"];
-  const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
 
   for (const route of routes) {
     // CDP reports a redirect as requestWillBeSent carrying redirectResponse, and fires
@@ -470,12 +604,18 @@ try {
       const drawer = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(function(){
-          var dialog = document.querySelector('[role="dialog"]');
+          // Scoped to the drawer by id. The [role="dialog"] selector answers with whichever dialog
+          // is first
+          // in the document, so a failure in this block could be reported against an element that
+          // is not the drawer at all - and on 2026-12-18 the failure message could not be told
+          // apart from that case.
+          var dialog = document.getElementById('mobile-navigation-dialog');
           var text = dialog ? dialog.innerText : '';
-          // The drawer is a <details> now, so its markup is always in the DOM and hidden until the
-          // summary is pressed. Presence alone would pass without the menu ever opening, so the
-          // check is on what a person sees: the panel must have layout boxes.
-          var visible = !!dialog && dialog.getClientRects().length > 0;
+          // The drawer is a <details> now, so its markup is always in the DOM, laid out off-canvas
+          // while closed. Layout boxes therefore prove nothing - the closed drawer has them - so
+          // the check is on where the panel actually sits: inside the viewport means open.
+          var rect = dialog ? dialog.getBoundingClientRect() : null;
+          var visible = !!rect && rect.right > 0 && rect.left < window.innerWidth && rect.width > 0;
           return {
             found: visible,
             signIn: /تسجيل الدخول|Sign in/.test(text),
@@ -505,25 +645,64 @@ try {
       //
       // Script is disabled for one navigation through this same CDP session. The press has to be a
       // real input event, not a DOM .click(), because with script disabled nothing in the page can
-      // run - so the summary's coordinates are taken first, then the mouse is dispatched at them.
-      // The state is read back after script is re-enabled, because reading it is itself script; the
-      // screenshot is taken while script is still off, so the evidence does not depend on that read.
-      const summaryBox = await cdp.send("Runtime.evaluate", {
-        returnByValue: true,
-        expression: `(function(){
-          var summary = document.querySelector('summary[aria-haspopup="dialog"]');
-          if (!summary) return null;
-          var rect = summary.getBoundingClientRect();
-          return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
-        })()`,
-      });
-      const summaryAt = summaryBox.result.value;
-      if (!summaryAt) {
-        fail("the mobile drawer has no summary[aria-haspopup=dialog]: the menu cannot open before hydration");
-      } else {
+      // run - so the summary is located and its coordinates are taken in the document that will be
+      // pressed, then the mouse is dispatched at them.
+      //
+      // MEASURE IN THE DOCUMENT YOU PRESS. On 2026-12-18 this block took the summary's coordinates
+      // from the hydrated page and pressed them into the script-disabled one. The two headers are
+      // not the same width: the served header carries the sign-in link, and the hydrated one
+      // replaces it with the account controls. The hamburger therefore sits at a different x in
+      // each, the press landed beside it, `details.open` stayed false, and the deploy went red with
+      // a message about a drawer that was never pressed. Nothing was wrong with the drawer.
+      //
+      // KNOWN TRADE-OFF, recorded here because this is where the next reader of this failure will
+      // be. The header is part of the prerendered shell, so the server never knows the visitor and
+      // the served document always carries the sign-in link - a signed-in reader without script
+      // sees "sign in" where the hydrated page shows their account controls. Making the served
+      // header honest means rendering it per request, which turns every page into a Worker
+      // invocation against a free tier the site has already exceeded once. The sign-in link is the
+      // right default for a static shell, and this check must not assume the hydrated layout.
+      //
+      // Reading geometry needs script, so execution is enabled for the read only. Enabling it does
+      // not re-render the document that is already laid out and does not re-run the page's own
+      // scripts; it is disabled again before the press, and the screenshot is still taken with
+      // script off so the evidence does not depend on the read.
+      const summaryAt = await (async () => {
         await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
         await cdp.send("Page.navigate", { url: `${BASE}/` });
         await sleep(2500);
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: false });
+        const box = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(function(){
+            var summary = document.querySelector('summary[aria-haspopup="dialog"]');
+            if (!summary) return null;
+            var rect = summary.getBoundingClientRect();
+            var x = Math.round(rect.x + rect.width / 2);
+            var y = Math.round(rect.y + rect.height / 2);
+            var hit = document.elementFromPoint(x, y);
+            // What the press will actually reach. A press that lands on something else is the
+            // failure this measurement exists to catch, so it is named here rather than left to
+            // look like a drawer that does not open.
+            var reaches = !!hit && (hit === summary || summary.contains(hit) || (hit.closest && hit.closest('summary') === summary));
+            return {
+              x: x, y: y, reachesSummary: reaches,
+              hitTag: hit ? hit.tagName : null,
+              hitText: hit ? (hit.textContent || '').trim().slice(0, 40) : null,
+              width: Math.round(rect.width), height: Math.round(rect.height),
+            };
+          })()`,
+        });
+        await cdp.send("Emulation.setScriptExecutionDisabled", { value: true });
+        return box.result.value;
+      })();
+      if (!summaryAt) {
+        fail("the mobile drawer has no summary[aria-haspopup=dialog] in the served document: the menu cannot open before hydration");
+      } else if (!summaryAt.reachesSummary) {
+        fail(
+          `the menu summary is covered in the served document: a press at its centre (${summaryAt.x},${summaryAt.y}, ${summaryAt.width}x${summaryAt.height}) reaches <${String(summaryAt.hitTag).toLowerCase()}> "${summaryAt.hitText}" instead`,
+        );
+      } else {
         for (const type of ["mousePressed", "mouseReleased"]) {
           await cdp.send("Input.dispatchMouseEvent", {
             type,
@@ -541,18 +720,23 @@ try {
         const noScriptState = await cdp.send("Runtime.evaluate", {
           returnByValue: true,
           expression: `(function(){
-            var details = document.querySelector('details');
-            var dialog = document.querySelector('[role="dialog"]');
+            var summary = document.querySelector('summary[aria-haspopup="dialog"]');
+            var details = summary ? summary.closest('details') : document.querySelector('details');
+            var dialog = document.getElementById('mobile-navigation-dialog');
+            var rect = dialog ? dialog.getBoundingClientRect() : null;
             return {
               open: !!(details && details.open),
-              visible: !!dialog && dialog.getClientRects().length > 0,
+              // The closed drawer is laid out off-canvas, so boxes exist either way; inside the
+              // viewport is what a person sees.
+              visible: !!rect && rect.width > 0 && rect.right > 0 && rect.left < window.innerWidth,
+              left: rect ? Math.round(rect.left) : null,
             };
           })()`,
         });
         const noScript = noScriptState.result.value;
         if (!noScript.open || !noScript.visible) {
           fail(
-            `with script disabled the drawer did not open (details.open=${noScript.open}, visible=${noScript.visible}); screenshot ${noScriptPath}`,
+            `with script disabled the drawer did not open (details.open=${noScript.open}, drawer left=${noScript.left}, visible=${noScript.visible}); screenshot ${noScriptPath}`,
           );
         } else {
           ok(`drawer opens with script disabled: ${noScriptPath}`);
@@ -571,7 +755,8 @@ try {
 for (const note of notes) console.log(`smoke note: ${note}`);
 
 if (failures.length > 0) {
-  console.error(`\npost-deploy smoke failed with ${failures.length} problem(s).`);
+  console.error(`\npost-deploy smoke failed with ${failures.length} problem(s):`);
+  for (const [index, failure] of failures.entries()) console.error(`  ${index + 1}. ${failure}`);
   process.exit(1);
 }
 console.log("\npost-deploy smoke passed: no 5xx, no horizontal overflow, drawer matches the session.");

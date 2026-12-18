@@ -13,8 +13,8 @@ import { NativeCapacitorBridgeLoader } from "@/components/layout/native-capacito
 import { SettingsSync } from "@/features/settings/components/settings-sync";
 import { WebAdvertisingRuntime } from "@/components/layout/web-advertising-runtime";
 import { localeMeta, type Locale } from "@/lib/i18n";
-import { getSiteSetting } from "@/features/site-content/services/site-content";
-import { SITE_EXPERIENCE_KEY, buildThemeCss, parseSiteExperience } from "@/lib/omnis/site-experience";
+import { getChromeSettings } from "@/features/site-content/services/site-content";
+import { buildThemeCss, parseSiteExperience } from "@/lib/omnis/site-experience";
 import { Amiri, Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
 
 const notoNaskhArabic = Noto_Naskh_Arabic({
@@ -60,10 +60,12 @@ export async function buildRootMetadata(locale: Locale): Promise<Metadata> {
     client: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
   });
   const isEnglish = locale === "en";
-  const [seo, social] = await Promise.all([
-    getSiteSetting("seo"),
-    getSiteSetting("social"),
-  ]);
+  // One read for the whole chrome: seo, social, site_experience and section_visibility arrive
+  // together, so the head, the shell and the theme cost one statement per render rather than
+  // one each. See getChromeSettings.
+  const chrome = await getChromeSettings();
+  const seo = chrome.seo ?? null;
+  const social = chrome.social ?? null;
 
   const defaultTitle = isEnglish ? "ZIKR | Islamic Platform" : siteConfig.name;
   const defaultDescription = isEnglish
@@ -174,7 +176,7 @@ export async function RootDocument({
 }) {
   const { dir, lang } = localeMeta[locale];
   const jsonLd = buildJsonLd(locale);
-  const themeCss = buildThemeCss(parseSiteExperience(await getSiteSetting(SITE_EXPERIENCE_KEY)).colors);
+  const themeCss = buildThemeCss(parseSiteExperience((await getChromeSettings()).site_experience).colors);
 
   return (
     <html

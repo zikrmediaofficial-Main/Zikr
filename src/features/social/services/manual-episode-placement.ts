@@ -20,6 +20,8 @@
  * function as an argument so the rules can be tested without a database.
  */
 
+import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+
 export type ManualEpisodeTargets = "youtube" | "facebook";
 
 export type ManualEpisodePlacement = {
@@ -139,8 +141,20 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
   }
 
-  const requested = placement.targets && placement.targets.length > 0 ? placement.targets : (["youtube", "facebook"] as ManualEpisodeTargets[]);
-  const targets = [...new Set(requested)];
+  // A placement names where the film goes. It used to default to both surfaces when the caller
+  // passed nothing, which is a decision standing where an input belongs: an empty list published to
+  // two platforms nobody asked for, and a list of one was indistinguishable from an omission. An
+  // empty target list is worse than an error when it reaches the row, because the publisher claims
+  // the row, publishes to nothing, and the rebalance pass will not move it - that pass needs at
+  // least one unfinished platform before it acts, so the row sits there looking queued forever.
+  // So the placement is refused here, where a person is standing, and the message names the field.
+  if (!Array.isArray(placement.targets) || placement.targets.length === 0) {
+    throw new ManualEpisodePlacementError(
+      "targets_missing",
+      "A placement must name at least one target (youtube, facebook); it does not default to both.",
+    );
+  }
+  const targets = [...new Set(placement.targets)];
   if (targets.some((target) => target !== "youtube" && target !== "facebook")) {
     throw new ManualEpisodePlacementError("target_unknown", "Only youtube and facebook are placement targets here.");
   }
@@ -214,29 +228,36 @@ async function createGenerationRequest(
   placement: ManualEpisodePlacement,
   fileSha256: string,
 ): Promise<string> {
-  const created = await adminRequest<Array<{ id: string }>>("/rest/v1/video_generation_requests?select=id", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({
-      title: placement.title,
-      description: placement.description,
-      category: "other",
+  // Through the one writer, not around it. createVideoGenerationRequest is the insert every studio
+  // submission ends in, and a second door into video_generation_requests is how a row arrived on
+  // 18 December that no in-repo path wrote. The options are opt-in and this call sets all of them:
+  // completed, because the film is already cut; its own video_url and provider; and no derived
+  // measurements, because a template version or a source hash here would read downstream as a
+  // measurement nobody made. The admin request function still comes from the caller, so this
+  // module's rules stay testable without a database.
+  const created = await createVideoGenerationRequest({
+    title: placement.title,
+    description: placement.description,
+    category: "other",
+    content: {
+      placement: "manual",
+      fileSha256,
+      durationSeconds: Math.round(Number(placement.durationSeconds) || 0),
+      approvedBy: placement.approver,
+      approvedAt: placement.approvedAt,
+      record:
+        "Records a handmade film placed through the manual-episode route. Not produced by the video " +
+        "pipeline: no template version, render timing or source hash is claimed.",
+    },
+    options: {
       status: "completed",
-      video_url: placement.videoUrl,
+      videoUrl: placement.videoUrl,
       provider: "clay-series-manual",
-      content: {
-        placement: "manual",
-        fileSha256,
-        durationSeconds: Math.round(Number(placement.durationSeconds) || 0),
-        approvedBy: placement.approver,
-        approvedAt: placement.approvedAt,
-        record:
-          "Records a handmade film placed through the manual-episode route. Not produced by the video " +
-          "pipeline: no template version, render timing or source hash is claimed.",
-      },
-    }),
+      deriveMeasurements: false,
+      request: adminRequest,
+    },
   });
-  const id = Array.isArray(created) ? created[0]?.id : null;
+  const id = created?.id ?? null;
   if (!id) {
     throw new ManualEpisodePlacementError(
       "generation_request_unconfirmed",

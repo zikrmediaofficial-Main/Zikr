@@ -22,6 +22,7 @@ export const messages = {
   "home.today": { ar: "اليوم في ذِكر", en: "Today on ZIKR" },
   "home.verse-cite": { ar: "سورة الإسراء — الآية ٩", en: "Surah Al-Isra — verse 9" },
   "home.destinations": { ar: "أشهر الوجهات", en: "Most visited destinations" },
+  "page.page.destinations": { ar: "الوجهات", en: "Destinations" },
   "kids.page.facebook-reels": { ar: "ريلز فيسبوك", en: "Facebook Reels" },
   "kids.page.zikr-kids": { ar: "🌈 عالم ذِكر للأطفال", en: "🌈 ZIKR Kids" },
   "kids.page.learn-play": { ar: "نتعلم، نلعب، ", en: "Learn, play, " },

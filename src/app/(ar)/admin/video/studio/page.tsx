@@ -26,6 +26,7 @@ import {
   STUDIO_LIBRARY_DOORS,
 } from "@/features/admin/video-studio/config/studio-groups";
 import { loadControlCentre } from "@/features/admin/video-control/control-centre";
+import { getAdminSettings } from "@/features/admin/services/platform";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
@@ -59,6 +60,15 @@ export default async function AdminVideoStudioPage({
   // scheduler reads - not from the seed constant, which says of itself that nothing deciding a
   // publish time may read it. A failed read is null, and the summary says so rather than printing
   // four numbers that are not the schedule.
+  // The number the factory reads, so the summary shows one value a person can change instead of the
+  // ceiling twice. A failed read is null and the box says «غير مضبوط» rather than printing a guess.
+  const dailyTarget = await getAdminSettings()
+    .then((settings) => {
+      const raw = settings["video_automation_daily_target"];
+      const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : Number.NaN;
+      return Number.isSafeInteger(value) ? value : null;
+    })
+    .catch(() => null);
   const publishSlots = await loadControlCentre()
     .then((snapshot) =>
       snapshot.slots.state === "ok"
@@ -102,7 +112,7 @@ export default async function AdminVideoStudioPage({
         </div>
         {/* The generator is a write surface from top to bottom: there is no read-only version of it
             worth showing, so a reader gets the reason instead of a form whose submit would refuse. */}
-        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} /> : <ReadOnlyNote />}
+        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} dailyTarget={dailyTarget} /> : <ReadOnlyNote />}
       </div>
     ),
     layl: writable(<LaylProgramPanel />),

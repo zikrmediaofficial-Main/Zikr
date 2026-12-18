@@ -1,0 +1,190 @@
+name: refresh-article-catalogue
+
+# The only thing that reads the database for the article catalogue.
+#
+# Every build - a pull request, the static-pages job, the deploy - serves the committed
+# content/article-catalogue.json with ARTICLE_CATALOGUE_SOURCE=committed and never opens a
+# connection. This workflow is the reader: it bakes the catalogue from the rows, and when the rows
+# disagree with the committed file it opens a pull request carrying the new one.
+#
+# Why the split exists: on 2026-12-18 the project stopped answering authenticated reads because it
+# had spent its free-tier disk IO burst budget. The gate was the spender - about 1,200 PostgREST
+# pages per build, two builds per run, roughly 370 runs a day. The fix is not a slower gate, it is a
+# gate that does not read rows, and one job that does, once a day, on purpose.
+#
+# A failed refresh is loud and changes nothing: the script exits non-zero rather than serving the
+# committed catalogue, because a refresh that "succeeded" without updating the snapshot would hide
+# exactly the drift it exists to catch. The age rule in the build is the other half - a committed
+# catalogue past 30 days stops a release build - so a refresh that stays broken becomes a red
+# deploy rather than a silently stale site.
+on:
+  schedule:
+    # 04:10 UTC, ahead of the morning content jobs and after the nightly exports.
+    - cron: "10 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-article-catalogue
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      ARTICLE_CATALOGUE_SOURCE: live
+      ARTICLE_CATALOGUE_PUBLISHED_STATE: ${{ vars.ARTICLE_CATALOGUE_PUBLISHED_STATE }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          # Credentials stay in the remote: the pull request is pushed with the same token that
+          # checks the tree out, and a checkout that strips them turns the push into a prompt that
+          # no runner can answer.
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Say what this run is about to read
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" ] || [ -z "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" ]; then
+            echo "REFUSED: the repository variables NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are not both set; a refresh with no database to read is not a refresh."
+            exit 1
+          fi
+          echo "reading rows from ${NEXT_PUBLIC_SUPABASE_URL} (source=live)"
+          echo "committed catalogue before: $(jq -r '.generatedAt // "no generation date"' content/article-catalogue.json)"
+
+      - name: Bake the catalogue from the rows
+        shell: bash
+        run: |
+          set -uo pipefail
+          # No fallback here by design: if the database does not answer, this step fails and the
+          # snapshot stays as old as it was, which the build's age rule then reports.
+          node scripts/bake-article-catalogue.mjs
+
+      - name: Report what changed, by row
+        id: diff
+        shell: bash
+        run: |
+          set -uo pipefail
+          git show HEAD:content/article-catalogue.json > /tmp/before.json 2>/dev/null || echo '{"articles":{}}' > /tmp/before.json
+          # A byte diff is not the question. The bake stamps generatedAt on every run, so the files
+          # always differ and a `git diff --quiet` test always says changed - which means the branch
+          # below that says "the committed catalogue already matches the rows" could never be
+          # reached, and a nightly pull request would open on an empty change forever.
+          #
+          # So compare what the artefact says, not the bytes it was written in: each JSON file with
+          # generatedAt removed. The timestamp stays in the artefact, because the build's 30-day age
+          # rule measures it; it just does not count as a change.
+          normalise() {
+            jq -S 'del(.generatedAt)' "$1" 2>/dev/null || cat "$1"
+          }
+          changed_files=""
+          for f in content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json; do
+            before="<absent>"
+            if git cat-file -e "HEAD:$f" 2>/dev/null; then
+              git show "HEAD:$f" > /tmp/head-file.json 2>/dev/null && before=$(normalise /tmp/head-file.json)
+            fi
+            after="<absent>"
+            if [ -f "$f" ]; then after=$(normalise "$f"); fi
+            if [ "$before" != "$after" ]; then
+              echo "changed by content: $f"
+              changed_files="$changed_files $f"
+            fi
+          done
+          if [ -z "$changed_files" ]; then
+            echo "the committed catalogue already matches the rows; nothing to open (generatedAt moved, nothing else did)"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "files changed by content:$changed_files"
+          git --no-pager diff --stat -- content/article-catalogue.json content/article-catalogue.report.json public/content-bundles/article-rows.json
+          # Which rows, and how many. A refresh whose pull request says only "the rows changed" makes
+          # a reviewer go and find out; the point of opening it is to say.
+          node - <<'NODE' > /tmp/changes.md
+          const fs = require("node:fs");
+          const before = JSON.parse(fs.readFileSync("/tmp/before.json", "utf8")).articles ?? {};
+          const after = JSON.parse(fs.readFileSync("content/article-catalogue.json", "utf8")).articles ?? {};
+          const added = [], removed = [], moved = [], flipped = [];
+          for (const [slug, entry] of Object.entries(after)) {
+            const was = before[slug];
+            if (!was) { added.push(slug); continue; }
+            if (was.shelf !== entry.shelf) moved.push(`${slug}: ${was.shelf ?? "none"} -> ${entry.shelf ?? "none"}`);
+            if (was.published !== entry.published) flipped.push(`${slug}: ${was.published} -> ${entry.published}`);
+          }
+          for (const slug of Object.keys(before)) if (!(slug in after)) removed.push(slug);
+          const list = (title, rows) => rows.length === 0 ? "" : `\n### ${title} (${rows.length})\n\n${rows.slice(0, 25).map((row) => `- ${row}`).join("\n")}${rows.length > 25 ? `\n- and ${rows.length - 25} more` : ""}\n`;
+          const total = added.length + removed.length + moved.length + flipped.length;
+          process.stdout.write(`**${total} row(s) changed** against the committed catalogue: ${added.length} new, ${removed.length} gone, ${moved.length} on a different shelf, ${flipped.length} published state flipped.\n`);
+          process.stdout.write(list("New", added) + list("Gone", removed) + list("Moved shelf", moved) + list("Published state flipped", flipped));
+          NODE
+          cat /tmp/changes.md
+          {
+            echo "The scheduled refresh read the rows and the committed catalogue no longer matches them."
+            echo
+            cat /tmp/changes.md
+            echo
+            echo "Merging this is what makes the site's shelves current. Leaving it open is safe: a build serves the committed catalogue, and the age rule stops a release build once it is 30 days old."
+          } > /tmp/pr-body.md
+
+      - name: Open or update the review pull request
+        if: steps.diff.outputs.changed == 'true'
+        shell: bash
+        env:
+          # Not secrets.GITHUB_TOKEN: this repository has can_approve_pull_request_reviews off, so a
+          # pull request opened with the workflow token is refused - "GitHub Actions is not permitted
+          # to create or approve pull requests". The GH_TOKEN secret is a token that can. The push
+          # still uses the checkout's credentials, which do have contents: write.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="automation/article-catalogue-refresh"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add content/article-catalogue.json public/content-bundles/article-rows.json
+          if [ -f content/article-catalogue.report.json ]; then git add content/article-catalogue.report.json; fi
+          git commit -m "chore(content): refresh the article catalogue from the rows"
+          git push --force origin "$branch"
+          number=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            # If the pull request cannot be opened, say so where a person will read it and leave the
+            # run green: the rows changed, the branch is pushed, and a human opens the pull request.
+            # A nightly red because a bot is not allowed to open a pull request is noise, and noise
+            # is how the one red that matters gets ignored.
+            if ! out=$(gh pr create --base main --head "$branch" \
+              --title "chore(content): refresh the article catalogue from the rows" \
+              --body-file /tmp/pr-body.md 2>&1); then
+              echo "::warning::the rows changed and the branch $branch is pushed, but the pull request could not be opened: $out"
+              echo "A human must open it: https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch"
+              {
+                echo "### The rows changed; the pull request could not be opened"
+                echo
+                echo '```'
+                echo "$out"
+                echo '```'
+                echo
+                echo "Open it by hand: https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch"
+                echo
+                cat /tmp/pr-body.md
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          else
+            gh pr comment "$number" --body-file /tmp/pr-body.md
+            echo "updated the open pull request #$number"
+          fi

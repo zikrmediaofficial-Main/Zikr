@@ -25,16 +25,18 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   let results: PublicSearchResult[] = [];
   let capped = false;
+  let unavailable = false;
   if (query.length >= 2 && query.length <= 100) {
     try {
-      ({ results, capped } = await searchPage(query, locale));
+      ({ results, capped, unavailable = false } = await searchPage(query, locale));
     } catch {
-      // A search that cannot reach the index shows the empty state rather than a 500: the
-      // visitor still gets the form and their query back.
+      // A search that cannot reach the index shows the unavailable state rather than a 500: the
+      // visitor still gets the form and their query back, and is told the search did not run.
       results = [];
       capped = false;
+      unavailable = true;
     }
   }
 
-  return <SearchView query={query} results={results} capped={capped} />;
+  return <SearchView query={query} results={results} capped={capped} unavailable={unavailable} />;
 }

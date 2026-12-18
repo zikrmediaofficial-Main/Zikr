@@ -1,10 +1,11 @@
 {
-  "generatedAt": "2026-12-15T14:35:03.202Z",
+  "generatedAt": "2026-12-18T20:01:42.498Z",
   "source": "public.articles + public.article_categories",
   "publishedState": "file",
   "database": {
     "published": 175,
     "byShelf": {
+      "aqeedah": 0,
       "duas-adhkar": 28,
       "fiqh": 19,
       "hadith": 7,

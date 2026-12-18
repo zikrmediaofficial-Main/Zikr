@@ -1,0 +1,72 @@
+{
+ "note": "host -> asset. Permitted or not is never written here: the generator reads it from the register's venue block, so the register stays the authority. A venue is a delivery route, not a licence.",
+ "hosts": [
+  {
+   "host": "verses.quran.com",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "verses.quran.foundation",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "audio.qurancdn.com",
+   "asset_id": "recitation.quran-foundation",
+   "file_level_required": false
+  },
+  {
+   "host": "upload.wikimedia.org",
+   "asset_id": "recitation.aaqib-azeez",
+   "file_level_required": true
+  },
+  {
+   "host": "everyayah.com",
+   "asset_id": "recitation.everyayah",
+   "file_level_required": false
+  },
+  {
+   "host": "mirrors.quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false,
+   "venue_override": {
+    "permitted_direct": false,
+    "permitted_via_api": true,
+    "basis": "QF Developer Terms 2 (API grant) for API delivery; the host is named in neither QF document",
+    "url": "https://api-docs.quran.foundation/legal/developer-terms/",
+    "note": "The API serves Husary and Tablawi from this host, and the API grant travels with the content it delivers. A direct download from this host is a different act with a different answer: not permitted."
+   }
+  },
+  {
+   "host": "download.quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false
+  },
+  {
+   "host": "quranicaudio.com",
+   "asset_id": "recitation.quranicaudio",
+   "file_level_required": false
+  },
+  {
+   "host": "server6.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "server8.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  },
+  {
+   "host": "www.mp3quran.net",
+   "asset_id": "recitation.mp3quran",
+   "file_level_required": false
+  }
+ ]
+}

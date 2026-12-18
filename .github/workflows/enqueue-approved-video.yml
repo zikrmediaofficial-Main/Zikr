@@ -1,0 +1,96 @@
+name: enqueue-approved-video
+
+# Manual only. Writes a social queue row for an approved video request that never got one, using the
+# same function the render path calls, so the row is the row the worker would have written.
+#
+# Why this exists: `scripts/jobs/enqueue-approved-video.ts` has existed since the first film was
+# stranded, but nothing ran it. A request that finished `completed` after the enqueue path had already
+# run was invisible to the pipeline permanently, because the recovery path filters on `processing` and
+# `retry_wait` only. On 2026-12-18 ten campaign promos and four films were in exactly that state, and
+# pressing them meant running a script by hand with a service key nobody had.
+#
+# Dry run by default: the `apply` input has to be set true on purpose.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated video_generation_requests ids"
+        required: true
+        type: string
+      scheduled_at:
+        description: "Optional ISO time for the queue row. Empty means the allocator picks the next safe slot."
+        required: false
+        default: ""
+        type: string
+      apply:
+        description: "Write the queue rows. Without this the run only prints what it would do."
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: enqueue-approved-video
+  cancel-in-progress: false
+
+jobs:
+  enqueue:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      # The enqueue runs the caption glyph gate, which reads a frame from the rendered file. Without
+      # ffmpeg on PATH that gate cannot run, and it refuses rather than queueing unverified - which is
+      # the right behaviour and is why this step is here.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Refuse without a service-role key
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY." >&2; exit 1; }
+
+      - name: Enqueue
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          IDS: ${{ inputs.ids }}
+          SCHEDULED_AT: ${{ inputs.scheduled_at }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          args=(--ids "$IDS")
+          if [ -n "${SCHEDULED_AT:-}" ]; then args+=(--scheduled-at "$SCHEDULED_AT"); fi
+          if [ "${APPLY}" = "true" ]; then
+            echo "mode=apply ids=$IDS scheduled_at=${SCHEDULED_AT:-<allocator>}"
+            args+=(--apply)
+          else
+            echo "mode=dry-run ids=$IDS scheduled_at=${SCHEDULED_AT:-<allocator>}"
+          fi
+          pnpm exec tsx scripts/jobs/enqueue-approved-video.ts "${args[@]}"

@@ -61,7 +61,7 @@ export default function AndroidReleaseCard({ variant = "card" }: { variant?: "ca
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0" dir={isEnglish ? "ltr" : "rtl"}>
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#74551a]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
               {isEnglish ? "OFFICIAL ANDROID APP" : "تطبيق Android الرسمي"}
             </p>
             <h2 id="android-download-title" className="mt-1 text-xl font-bold text-brand-gold">
@@ -134,7 +134,7 @@ export default function AndroidReleaseCard({ variant = "card" }: { variant?: "ca
       className="scroll-mt-24 rounded-2xl border border-brand-gold/20 bg-brand-emerald/10 p-8 text-center space-y-4"
       aria-labelledby="android-download-title"
     >
-      <p className="text-xs tracking-[0.18em] text-brand-gold/70">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-gold/70">
         {isEnglish ? "OFFICIAL ANDROID APP" : "تطبيق Android الرسمي"}
       </p>
       <h2 id="android-download-title" className="text-2xl font-bold text-brand-gold">

@@ -45,6 +45,10 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   { root: "/en/prophets/", maxDepth: 1 },
   { root: "/library/", maxDepth: 2 },
   { root: "/en/library/", maxDepth: 2 },
+  // One segment only: /mushaf/2 is a surah and is served; /mushaf/2/255 is not a route this app
+  // answers (measured: 404), so nothing deeper is admitted.
+  { root: "/mushaf/", maxDepth: 1 },
+  { root: "/en/mushaf/", maxDepth: 1 },
   { root: "/duas/", maxDepth: 1 },
   { root: "/en/duas/", maxDepth: 1 },
   // The kids content pages. Every one of them rendered on the Worker for each visit, at
@@ -68,6 +72,11 @@ export const CACHEABLE_HUBS: readonly string[] = [
   "/prophets", "/en/prophets",
   "/duas", "/en/duas",
   "/library", "/en/library",
+  // The Qur'an is the heaviest public family on the site and was the one content tree left out of
+  // this cache: /mushaf/<surah> renders the surah, its tafsir and its reader state for every
+  // visitor, and /quran is its index. Neither carries a reader's own data - the reader's position
+  // is a cookie, and a request carrying one is refused before this list is consulted.
+  "/quran", "/en/quran",
 ];
 
 export function normalisePath(pathname: string): string {

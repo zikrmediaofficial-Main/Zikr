@@ -66,8 +66,15 @@ export default async function AdminAutomationPage() {
   );
 
   const [settingsRes, versionHistory] = await Promise.all([
+    // The key list is BUILT FROM THE SAME LIST THE PAGE RENDERS, not typed out again.
+    //
+    // It used to be a hand-written `in.(...)` of eight keys while the page rendered ten: lead margin,
+    // render p90 and repair delay were missing from the query, so their inputs always showed the
+    // definition's fallback (10, 78, 11) no matter what the store held. Saving one wrote the right
+    // value and the page then re-rendered showing the fallback again - a settings page reporting a
+    // state it had never read, which is indistinguishable from a save that did not happen.
     readRows<{ key: string; value: unknown }>(
-      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_auto_publish,video_automation_batch_size,video_automation_ai_enabled,video_automation_daily_target,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now)&select=key,value",
+      `/rest/v1/admin_settings?key=in.(${[...VIDEO_SETTINGS.map((setting) => setting.key), "video_automation_run_now"].join(",")})&select=key,value`,
     ),
     getAdminSettingVersionHistory(VIDEO_SETTINGS.map((setting) => setting.key)),
   ]);

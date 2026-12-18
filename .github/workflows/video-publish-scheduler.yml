@@ -30,10 +30,12 @@ name: ZIKR Publish Slot Scheduler
 #     change that sets SCHEDULER_MODE=live.
 on:
   schedule:
-    # GitHub drops scheduled events under load (2026-12-04: no tick between 05:46 and 06:10 UTC), so the
-    # tick is ten minutes rather than five: a dropped tick is caught by the next one, and a slot that has
-    # come due is still dispatched because a late start is allowed while the publish moment has not passed.
-    - cron: "*/10 * * * *"
+    # A FALLBACK, not the cadence. The ten-minute tick is dispatched by the Worker's cron trigger
+    # (wrangler.jsonc), because GitHub dropped 118 of 144 scheduled fires in a measured day while the
+    # queue was loaded. This hourly run is what happens if the Worker's cron is wrong or its dispatch
+    # token is missing: the work still happens, late. Reverting that block in wrangler.jsonc and
+    # restoring */10 here puts the cadence back where it was.
+    - cron: "7 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
