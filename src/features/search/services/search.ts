@@ -289,6 +289,24 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
   }
 }
 
+/**
+ * The normalised search haystack for one bundled article, computed once.
+ *
+ * A WeakMap rather than a Map: the key is the article object from the bundle, so the entry lives
+ * exactly as long as that object does and a rebuilt bundle cannot be served a stale haystack.
+ */
+const haystackCache = new WeakMap<object, string>();
+
+function articleHaystack(article: { title?: string | null; summary?: string | null; content?: string | null; tags?: string[] | null }): string {
+  const cached = haystackCache.get(article);
+  if (cached !== undefined) return cached;
+  const haystack = normalizeArabicSearchText(
+    [article.title ?? "", article.summary ?? "", article.content ?? "", ...(article.tags ?? [])].join(" "),
+  );
+  haystackCache.set(article, haystack);
+  return haystack;
+}
+
 export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
 
 /**
@@ -314,15 +332,17 @@ export async function searchPage(
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
     const knownHrefs = new Set(indexedResults.flatMap((item) => (item.href ? [item.href] : [])));
+    const needle = normalizeArabicSearchText(cleanQuery);
     const bundledArticles = (await getBundledLongformArticles("ar"))
       .filter((article) => {
-        const matches = [
-          article.title,
-          article.summary ?? "",
-          article.content ?? "",
-          ...(article.tags ?? []),
-        ].some((value) => normalizeArabicSearchText(value).includes(normalizeArabicSearchText(cleanQuery)));
-        return matches && !knownHrefs.has(`/library/${article.slug}`);
+        // The haystack is the article's title, summary, body and tags, normalised. It used to be
+        // built inside this filter - and so was the needle - which meant normalising every bundled
+        // article's FULL BODY, plus the query again for every field of every article, on every
+        // search request. The corpus does not change between requests, so the normalisation does
+        // not either: it is computed once per article per Worker lifetime and kept beside the
+        // article object itself.
+        const haystack = articleHaystack(article);
+        return haystack.includes(needle) && !knownHrefs.has(`/library/${article.slug}`);
       })
       .slice(0, MAX_RESULTS_PER_TYPE)
       .map((article): PublicSearchResult => ({
