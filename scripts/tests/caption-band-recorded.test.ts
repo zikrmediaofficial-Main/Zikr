@@ -40,8 +40,21 @@ assert.ok(
   "the revalidation must be able to tell a factory render from a produced film",
 );
 assert.ok(
-  worker.includes("the factory did not render this film (no render record)"),
-  "and say so once per row rather than rejecting it forever",
+  worker.includes("const factoryRender = isFactoryRender(row.content);"),
+  "the revalidation must tell a factory render from a produced film",
+);
+// And it must still MEASURE the produced film: skipping the band assertion is not skipping the screen.
+assert.ok(
+  worker.includes('factoryRender ? await textScreenForRender(row) : "provider-negative"'),
+  "a produced episode is screened as footage rather than left unmeasured",
+);
+assert.ok(
+  worker.includes("captionBand: factoryRender ? recordedBands?.[0] : undefined"),
+  "and the band is asserted only where a composition exists to assert it against",
+);
+assert.ok(
+  worker.includes("produced episode (no render record, band not asserted)"),
+  "the pass line says which kind of film it measured",
 );
 
 console.log("caption band: recorded as asserted, absent named as a pipeline gap, and produced films left alone");

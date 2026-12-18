@@ -6774,17 +6774,11 @@ export async function revalidateLegacyRendersWithP08(
   for (const row of rows ?? []) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
-    if (!isFactoryRender(row.content)) {
-      // Said once per row rather than silently: a film this pass will never screen is a fact an operator
-      // should be able to read, and «it keeps appearing in the pass» is how a manual episode gets
-      // mistaken for a broken render.
-      console.log(
-        "[template-video] P08 revalidation skipped " + row.id +
-          ": the factory did not render this film (no render record), so it has no caption band to assert against.",
-      );
-      checked += 1;
-      continue;
-    }
+    // A produced episode is screened for everything that can be measured on a finished file - duration,
+    // resolution, audio peak and mean, frame diversity, burned-in text - but not for a caption band it has
+    // no composition to derive. Skipping it entirely would trade a false rejection for no check at all,
+    // which is harder to notice; skipping only the band assertion keeps the measurement.
+    const factoryRender = isFactoryRender(row.content);
     const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
     try {
       const response = await fetch(row.video_url);
@@ -6794,14 +6788,17 @@ export async function revalidateLegacyRendersWithP08(
       await writeFile(filePath, bytes);
       // A stored film is screened the way the render that made it was screened, and which screen
       // that is comes from whose footage it is rather than from this pass deciding again.
-      const textScreen = await textScreenForRender(row);
+      const textScreen = factoryRender ? await textScreenForRender(row) : "provider-negative";
       const recordedBands = captionBandFromContent(row.content);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
         excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
         maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
         textScreen,
-        captionBand: recordedBands?.[0],
+        // A produced episode has no band to assert against, so it is screened as footage: the negative
+        // screen asks «is there burned-in text where footage should be», which is a question about the file
+        // rather than about a composition this pipeline never had.
+        captionBand: factoryRender ? recordedBands?.[0] : undefined,
       });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
@@ -6824,7 +6821,8 @@ export async function revalidateLegacyRendersWithP08(
         const band = recordedBands?.[0];
         console.log(
           "[template-video] P08 revalidation passed for " + row.id +
-            ": screen=" + textScreen +
+            ": " + (factoryRender ? "factory render" : "produced episode (no render record, band not asserted)") +
+            " screen=" + textScreen +
             " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
             " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
             " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
