@@ -29,12 +29,47 @@ export const GTM_CONTAINER_ID = "GTM-5KMW9PXL";
  */
 export const GA4_MEASUREMENT_ID = "G-9MCS2Z7PDKY";
 
+/**
+ * Where analytics_storage defaults to denied: the EEA member states, the UK and Switzerland - the
+ * jurisdictions where consent is required before a measurement is stored. Google publishes the list;
+ * this is it in ISO 3166-1 alpha-2 form.
+ */
+export const CONSENT_DENIED_REGIONS = [
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT",
+  "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+  "IS", "LI", "NO",
+  "GB", "CH",
+];
+
 export function GoogleTagManager() {
   const pathname = usePathname();
   if (pathname?.startsWith("/admin")) return null;
 
   return (
     <>
+      {/* Consent Mode v2 defaults, set BEFORE either tag loads: the ordering is the whole mechanism.
+          No ads run here and none will, so the three ad signals are denied everywhere. Analytics is
+          granted by default and denied for the EEA, the UK and Switzerland, which is lawful without a
+          banner - a visitor there is simply not measured until they opt in, and for a site with no
+          ads that costs nothing we need. A banner would be a product decision nobody asked for and
+          would change the reading experience on a religious site.
+
+          The region list is the documented shape: one global default, then a region-scoped default.
+          A second config call per region is not the same thing and does not compose.
+
+          THE CONDITION TO REMEMBER: these defaults live in the one component that emits the tags, so
+          they cannot be separated from them by accident. If a second path to GTM is ever added - a
+          marketing page, an embed, anything that loads the container outside this component - the
+          consent default has to move with it, or that path measures people without one. */}
+      <Script
+        id="consent-default"
+        strategy="beforeInteractive"
+        dangerouslySetInnerHTML={{
+          __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
+gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});
+gtag('consent','default',{region:${JSON.stringify(CONSENT_DENIED_REGIONS)},ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+        }}
+      />
       <Script
         id="gtm-container"
         strategy="afterInteractive"
