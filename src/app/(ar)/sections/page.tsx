@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
 import { SITE_CATALOG, getCatalogItemKey, isArabicOnlyHref } from "@/lib/navigation/catalog";
-import { getSectionVisibility, getSectionDisplayOrder } from "@/features/site-content/services/site-content";
+import { getChromeSettings, sectionOrderFrom, sectionVisibilityFrom } from "@/features/site-content/services/site-content";
 import { getRequestLocale } from "@/lib/i18n/server";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -30,12 +30,15 @@ export default async function SectionsPage({
 }: {
   searchParams?: Promise<SearchParams>;
 }) {
-  const [params, locale, visibility, sectionOrder] = await Promise.all([
+  const [params, locale, chrome] = await Promise.all([
     searchParams ?? Promise.resolve<SearchParams>({}),
     getRequestLocale(),
-    getSectionVisibility(),
-    getSectionDisplayOrder(),
+    // The chrome read the shell already made for this render: visibility and order are two
+    // views of the same row, so asking for them separately cost two statements per render.
+    getChromeSettings(),
   ]);
+  const visibility = sectionVisibilityFrom(chrome.section_visibility ?? null);
+  const sectionOrder = sectionOrderFrom(chrome.section_visibility ?? null);
   const isEnglish = locale === "en";
   const dir = isEnglish ? "ltr" : "rtl";
   const query = firstParam(params.q).trim();
