@@ -60,8 +60,11 @@ assert.ok(Math.abs(resolveRenderDuration(49, 18, MAX_AUTO_VIDEO_SECONDS) - 49.8)
 // --- the two ceilings are different numbers for different reasons ---
 
 assert.notEqual(QURAN_MAX_VIDEO_SECONDS, AUTO_FILM_MAX_SECONDS_DEFAULT, "the quran ceiling is not the auto ceiling");
-assert.equal(QURAN_MAX_VIDEO_SECONDS, 90);
+assert.equal(QURAN_MAX_VIDEO_SECONDS, 300, "the quran ceiling admits the long licensed chapters");
 assert.ok(Math.abs(resolveRenderDuration(85, 18, QURAN_MAX_VIDEO_SECONDS) - 85.8) < 1e-9, "a whole chapter at 85 seconds still films under the quran ceiling");
+assert.ok(Math.abs(resolveRenderDuration(285.048, 18, QURAN_MAX_VIDEO_SECONDS) - 285.848) < 1e-9, "Al-Jumu'ah at 285.048 s films under the quran ceiling");
+assert.throws(() => resolveRenderDuration(285.048, 18, AUTO_FILM_MAX_SECONDS_DEFAULT), /التعليق أطول/, "and the same chapter is still refused under the 30-second auto ceiling, so the two ceilings did not merge");
+assert.throws(() => resolveRenderDuration(301, 18, QURAN_MAX_VIDEO_SECONDS), /التعليق أطول/, "a chapter past 300 s is still refused: the quran ceiling is a ceiling");
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.match(
