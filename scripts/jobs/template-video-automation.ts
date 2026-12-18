@@ -75,7 +75,8 @@ import {
   factsFromRenderContent,
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
-import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
+import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
+import { measureFilmMotion } from "../../src/features/videos/services/film-motion";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
@@ -4748,12 +4749,18 @@ const assPath = temp + "/captions.ass";
     // The full-frame look carries its own drift, measured rather than inherited: a slow zoom alone leaves a
     // flat plate looking still, so the frame also travels across the picture while it zooms.
     const fullFrame = fullFrameLook();
+    // The camera's clock is the FILM's length, not a fixed frame count. `min(on/300,1)` reached the end
+    // of its travel at ten seconds, so a 285-second film drifted for ten of them; the triangle wave runs
+    // for the whole film and never pins at either end. Measured on the first long film: 8.8% of pixels
+    // changing at 0:30, 0.0% at 3:20 and 0.0% at 4:30.
+    const filmFrames = Math.max(30, Math.round(duration * 30));
+    const motionCycle = lookMotionCycleExpression(filmFrames);
     const cameraX = fullFrame.enabled
-      ? `(${fullFrame.panFromX}+${(fullFrame.panToX - fullFrame.panFromX).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      ? `(${fullFrame.panFromX}+${(fullFrame.panToX - fullFrame.panFromX).toFixed(3)}*${motionCycle})`
       : composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
         : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
     const cameraY = fullFrame.enabled
-      ? `(${fullFrame.panFromY}+${(fullFrame.panToY - fullFrame.panFromY).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      ? `(${fullFrame.panFromY}+${(fullFrame.panToY - fullFrame.panFromY).toFixed(3)}*${motionCycle})`
       : composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
         : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
     // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
@@ -4764,8 +4771,13 @@ const assPath = temp + "/captions.ass";
     // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
     // it reset to 1 each frame and the frame never moved - which is exactly the "frozen card" the
     // measurement found. Driving the zoom from the output frame number moves every frame by construction.
+    // The zoom follows the same cycle, so it travels its whole range over the film instead of reaching
+    // the ceiling in the first two seconds and stopping there.
+    const zoomExpression = look.enabled
+      ? "(1+" + (zoomCeiling - 1).toFixed(3) + "*" + motionCycle + ")"
+      : "min(1+" + zoomStep + "*on," + zoomCeiling + ")";
     const cameraFilter =
-      "zoompan=z='min(1+" + zoomStep + "*on," + zoomCeiling + ")':x='(iw-iw/zoom)*" +
+      "zoompan=z='" + zoomExpression + "':x='(iw-iw/zoom)*" +
       cameraX + "':y='(ih-ih/zoom)*" + cameraY +
       "':d=1:s=" + width + "x" + height + ":fps=30";
     const sourceFilter = storyboard
@@ -4830,6 +4842,17 @@ const assPath = temp + "/captions.ass";
     ];
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
+    // The look promises motion, so the delivered film is measured for it - across its whole length, and
+    // on its lowest sampled second rather than its average. The first long film made under the look moved
+    // for two seconds and sat still for 283; a mean would have called that acceptable.
+    if (look.enabled) {
+      const motion = measureFilmMotion(outputPath, renderedDurationSeconds);
+      if (!motion.ok) throw new Error(`Film rejected at render: ${motion.reason}`);
+      console.log(
+        `[template-video] motion ${request.id}: lowest ${(motion.minimum * 100).toFixed(1)}% of pixels changed across ` +
+          `${motion.samples.length} sampled seconds of ${renderedDurationSeconds.toFixed(1)}s`,
+      );
+    }
     await assertAudibleAudio(outputPath, signal);
     await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
