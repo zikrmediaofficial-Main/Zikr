@@ -191,6 +191,14 @@ jobs:
       # request that is not the gate in front of production is decoration: the PR runs
       # verify:pr, which is narrower than the full suite, so anything only the full suite checks
       # reaches main unchecked and then reaches production unchecked. One command, one answer.
+      - name: Install ripgrep
+        # build-scoped-cache.test.ts scans the source with rg, deliberately: a hand-rolled walker over
+        # the tree would be slower and would quietly scan less. The runner image does not carry it, so
+        # on 2026-12-17 the suite died with spawnSync rg ENOENT. The test now fails with an explicit
+        # "ripgrep is required for this test" message; this step is what stops it getting that far.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+        timeout-minutes: 3
+
       - name: Verification suite
         # deploy:steps:check reads the API to compare declared step names against the steps the last
         # successful runs executed. Scoped to this step rather than the job, for the same reason the
