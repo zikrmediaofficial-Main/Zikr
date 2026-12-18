@@ -5126,7 +5126,7 @@ export function buildAutomatedVideoQaChecklist(
     contentHash: string;
     templateVersion: string;
   },
-): VideoApprovalChecklist {
+): VideoApprovalChecklist & { visualFailures: string[] } {
   const content = request.content ?? {};
   const audio = content.audio && typeof content.audio === "object"
     ? content.audio as Record<string, unknown>
