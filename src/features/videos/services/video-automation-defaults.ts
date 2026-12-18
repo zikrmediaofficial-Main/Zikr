@@ -8,7 +8,6 @@
  * itself, so a row only ever expresses a deliberate choice.
  */
 
-import { MAX_WEEKLY_PROMO_VIDEO_TARGET } from "../data/promotional-video-campaign";
 
 /** The two programmes the worker actually implements; anything else produces nothing. */
 export const VIDEO_AUTOMATION_PROGRAMS = ["all-types", "quran-adhkar-series"] as const;
@@ -39,6 +38,13 @@ function isKnownTimeZone(value: string): boolean {
  * Validates a stored row. A programme the worker does not implement is refused rather
  * than stored, because an unknown value silently produces no videos at all.
  */
+/**
+ * The stored promotional-video weekly target is still read so an existing settings row parses,
+ * but nothing seeds from it any more: promos are made by tools/promo-renderer and the studio
+ * button. The field is the last vestige of the concept set and goes with the settings surface.
+ */
+const MAX_WEEKLY_PROMO_VIDEO_TARGET = 2;
+
 export function parseVideoAutomationDefaults(value: unknown): VideoAutomationDefaults | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;

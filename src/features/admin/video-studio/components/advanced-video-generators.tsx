@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Button } from "@/components/ui/button";
 import { buildKidsSeriesEpisode } from "@/features/videos/data/kids-story-factory";
-import { DEFAULT_PROMO_VIDEO_TIME_ZONE, ZIKR_PROMOTIONAL_VIDEO_CONCEPTS, selectUpcomingWeeklyPromoSlots } from "@/features/videos/data/promotional-video-campaign";
 import { HADY_SHOW, SEASON_ONE } from "@/features/videos/shows/hady-show";
 import { buildStoryEpisodeDraft } from "@/features/videos/shows/story-to-episode";
 
@@ -92,44 +92,19 @@ export function KidsGenerator() {
 }
 
 export function PromoGenerator() {
-  const [campaign, setCampaign] = useState(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS[0]?.key ?? "");
-  const [slot, setSlot] = useState("0");
-  const [status, setStatus] = useState(blankStatus);
-  const slots = useMemo(() => selectUpcomingWeeklyPromoSlots(new Date(), DEFAULT_PROMO_VIDEO_TIME_ZONE, 2, 60), []);
-  const concept = ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.find((entry) => entry.key === campaign) ?? ZIKR_PROMOTIONAL_VIDEO_CONCEPTS[0];
-  const selectedSlot = slots[Number(slot)];
-  async function create() {
-    if (!concept || !selectedSlot) return;
-    await submitRequest({
-      title: concept.title, description: concept.description, category: "other", narration: concept.narration,
-      content: {
-        renderer: "template", workflow: "promo-campaign", campaignKey: concept.key,
-        localDate: selectedSlot.localDate, slot: selectedSlot.slot,
-        videoFormat: "vertical", resolution: "1080x1920", language: "ar",
-      },
-    }, setStatus);
-  }
+  // The promotional films are rendered by tools/promo-renderer, one slug at a time, from the studio
+  // button in the video library. There is no concept list to choose from here any more: a second way
+  // to make a promo is how two rule sets drift apart, and this one carried a download call to action
+  // the end-card rule forbids.
   return <Card className={cardClass}>
     <div><h3 className="text-lg font-bold text-brand-gold">الحملات الترويجية لذِكر</h3>
-      <p className="mt-1 text-sm leading-6 text-brand-cream/60">فيديو أصلي يعرّف بأقسام الموقع والتطبيق، مع افتتاحية ودعوة واضحة للتنزيل وموعد ثابت بتوقيت القاهرة مرتين أسبوعيًا.</p></div>
-    <label className="block text-sm text-brand-cream/70">فكرة الحملة
-      <select value={campaign} onChange={(event) => setCampaign(event.target.value)} className={inputClass}>
-        {ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.map((entry) => <option key={entry.key} value={entry.key}>{entry.title}</option>)}
-      </select>
-    </label>
-    <label className="block text-sm text-brand-cream/70">موعد النشر
-      <select value={slot} onChange={(event) => setSlot(event.target.value)} disabled={!slots.length} className={inputClass}>
-        {slots.map((entry, index) => <option key={entry.localDate + ":" + entry.slot} value={String(index)}>
-          {entry.localDate} · {entry.slot === 0 ? "الأربعاء 18:00" : "الجمعة 16:00"} بتوقيت القاهرة
-        </option>)}
-      </select>
-    </label>
-    {concept && <div className="rounded-lg border border-brand-gold/15 bg-black/15 p-3">
-      <p className="font-semibold text-brand-gold">{concept.hook}</p><p className="mt-2 text-sm leading-7 text-brand-cream/75">{concept.narration}</p>
-    </div>}
-    {!slots.length && <p className="text-sm text-amber-200">لا يوجد موعد ترويجي مستقبلي متاح في نافذة الجدولة.</p>}
-    <Result status={status}/>
-    <Button onClick={() => void create()} disabled={!selectedSlot || status.loading}>{status.loading ? "جارٍ إعداد الحملة…" : "إنشاء الحملة وحجز موعدها"}</Button>
+      <p className="mt-1 text-sm leading-6 text-brand-cream/60">
+        تُنتج الحملات من مكتبة الفيديو: كل فيلم من العشرة له بطاقة هناك، وفيها زر «أعد رندر الفيلم» يشغّل
+        الرندرر ويُبلغ بما رجع. بطاقة الفيلم تحمل أيضًا حالته وروابط ملفه ونسخته الصامتة.
+      </p></div>
+    <Link href="/admin/video/library" className="inline-block text-sm font-semibold text-brand-gold hover:underline">
+      افتح مكتبة الفيديو ←
+    </Link>
   </Card>;
 }
 

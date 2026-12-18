@@ -29,7 +29,6 @@ import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@/features/videos/shows/topic-backgrounds";
 import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
-import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
@@ -436,50 +435,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (content.workflow === "promo-campaign") {
-      const campaignKey = typeof submittedContent.campaignKey === "string" ? submittedContent.campaignKey : "";
-      const localDate = typeof submittedContent.localDate === "string" ? submittedContent.localDate : "";
-      const slot = Number(submittedContent.slot);
-      const timeZone = DEFAULT_PROMO_VIDEO_TIME_ZONE;
-      const concept = resolvePromotionalVideoConcept(campaignKey);
-      const scheduledAt = resolvePromotionalVideoScheduledAt(localDate, slot, timeZone);
-      if (!concept || !scheduledAt || scheduledAt.getTime() < Date.now() + 15 * 60_000 ||
-          title !== concept.title || description !== concept.description) {
-        return NextResponse.json({ error: "فكرة الحملة أو موعدها غير صالح. اختر أحد المواعيد الترويجية المعتمدة القادمة." }, { status: 422 });
-      }
-      const baseUrl = getServerEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-      const featureUrl = baseUrl + concept.featurePath;
-      const downloadUrl = baseUrl + concept.ctaPath;
-      const automationKey = `promo-manual:${localDate}:${slot}:${concept.key}`;
-      content = {
-        ...content,
-        type: "promotional_product_video",
-        workflow: "promo-campaign",
-        sourceType: "marketing",
-        sourceId: `promo:${concept.key}:${localDate}:${slot}`,
-        sourceUrl: featureUrl,
-        sourceLabel: "محتوى ترويجي أصلي من منصة ذِكر — عرض لمزايا الموقع والتطبيق",
-        campaignKey: concept.key,
-        campaignVariant: concept.variationIndex,
-        campaignFeature: concept.featureKey,
-        campaignFeaturePath: concept.featurePath,
-        campaignCtaPath: concept.ctaPath,
-        hook: concept.hook,
-        ctaUrl: downloadUrl,
-        textAr: concept.narration,
-        text: concept.narration,
-        script: concept.narration,
-        publicPath: concept.featurePath,
-        visualTheme: concept.visualTheme,
-        automationKey,
-        promoScheduleTimeZone: timeZone,
-        promoScheduledAt: scheduledAt.toISOString(),
-        aiMode: "marketing_promo",
-        voiceProfile: "egyptian_male_story",
-        videoFormat: "vertical",
-        resolution: "1080x1920",
-      };
-      narration = concept.narration;
+      // Promos are made by tools/promo-renderer, through the studio button in /admin/video/library.
+      // There is no second way to make one, so this route does not accept a promotional request.
+      return NextResponse.json(
+        { error: "الحملات الترويجية تُنتج من مكتبة الفيديو عبر زر «أعد رندر الفيلم»، وليس من هنا." },
+        { status: 422 },
+      );
     }
+
 
     if (content.workflow === "hady-program") {
       const theme = typeof submittedContent.theme === "string" ? submittedContent.theme : "";

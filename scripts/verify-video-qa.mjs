@@ -175,9 +175,20 @@ for (const token of [
 ]) {
   if (!socialPublisher.includes(token)) failures.push(`social publisher missing automated delivery contract: ${token}`);
 }
-const promoCampaign = read("src/features/videos/data/promotional-video-campaign.ts");
-for (const token of ["DEFAULT_WEEKLY_PROMO_VIDEO_TARGET = 2", "Wednesday", "Friday", "selectUpcomingWeeklyPromoSlots", "resolvePromotionalVideoScheduledAt"]) {
-  if (!promoCampaign.includes(token)) failures.push("weekly promo calendar missing contract: " + token);
+// The weekly promo calendar is gone: promos are rendered by tools/promo-renderer, one slug at a
+// time. The rule that outlives the calendar is the end card, so that is what is pinned now - the
+// renderer may not draw a call to action, a download link, a store badge or a second link, and the
+// manifest must keep saying so.
+const promoRenderer = read("tools/promo-renderer/scenes.py");
+const promoManifest = read("src/features/promos/data/promo-library.json");
+for (const token of ["def end(", "credit"]) {
+  if (!promoRenderer.includes(token)) failures.push("promo renderer missing its end-card scene: " + token);
+}
+for (const forbidden of ["cta", "download_link", "store_link", "badges"]) {
+  if (!promoManifest.includes('"' + forbidden + '"')) failures.push("promo manifest no longer forbids: " + forbidden);
+}
+if (/https?:\/\/[^"'\s]*\/(api\/download|apps\.apple|play\.google)/.test(promoRenderer)) {
+  failures.push("promo renderer must not carry a download or store link");
 }
 const hadyShow = read("src/features/videos/shows/hady-show.ts");
 const hadyContract = read("src/features/videos/shows/episode-contract.ts");
@@ -192,7 +203,9 @@ for (const token of ["research_candidate_not_approved", "autoPublishEligible: fa
   if (!prophetSeries.includes(token)) failures.push("Prophet story source-lock contract missing: " + token);
 }
 const advancedStudio = read("src/features/admin/video-studio/components/advanced-video-generators.tsx");
-for (const token of ["workflow: \"kids-series\"", "workflow: \"promo-campaign\"", "workflow: \"prophet-story\"", "workflow: \"hady-program\""]) {
+// promo-campaign is no longer offered by the studio: the promotional films are rendered by slug
+// from /admin/video/library, so there is no promotional workflow to submit from here.
+for (const token of ["workflow: \"kids-series\"", "workflow: \"prophet-story\"", "workflow: \"hady-program\"", "/admin/video/library"]) {
   if (!advancedStudio.includes(token)) failures.push("specialized video generator UI workflow missing: " + token);
 }
 // The generators are peers of the studio's other panels now, so they are mounted by
