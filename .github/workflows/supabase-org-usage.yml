@@ -138,6 +138,5 @@ jobs:
           }
           # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
           # endpoint serves one unified table and every source is a source_name filter.
-          run "node paths all" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' group by path order by n desc limit 100"
-          run "node private surfaces" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs where event_message like '% | node' and (event_message like '%/auth/v1/%' or event_message like '%/rest/v1/profiles%' or event_message like '%/storage/v1/%' or event_message like '%/rest/v1/rpc/%') group by path order by n desc limit 40"
-          run "node by minute" "select toStartOfMinute(timestamp) as m, count(*) as n from logs where event_message like '% | node' group by m order by m desc limit 70"
+          run "hadiths by ten minutes" "select toStartOfInterval(timestamp, INTERVAL 10 MINUTE) as bucket, count(*) as n from logs where event_message like '%/rest/v1/hadiths%' group by bucket order by bucket desc limit 12"
+          run "hadiths by user agent" "select arrayElement(splitByString(' | ', event_message), -1) as ua, count(*) as n from logs where event_message like '%/rest/v1/hadiths%' group by ua order by n desc limit 10"
