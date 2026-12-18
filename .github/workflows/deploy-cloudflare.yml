@@ -143,6 +143,18 @@ jobs:
           if [ "$tip" != "$GITHUB_SHA" ]; then
             echo "::notice::Skipping: this run is on $GITHUB_SHA but main's tip is $tip. The run on $tip ships instead."
             echo "stale=true" >> "$GITHUB_OUTPUT"
+            # The run's conclusion will be "success" with every job skipped, because GitHub has no
+            # conclusion for "superseded". Automation is already safe - postdeploy-record-versions
+            # reads the DEPLOY JOB's conclusion, not the run's, and reports not-deployed - but a
+            # person reading the run sees a green tick and assumes something shipped. Run 50265563642
+            # was exactly that. So the run says it in its own summary, in both languages.
+            {
+              echo "### لم يُنشر: الفرع تحرّك"
+              echo ""
+              echo "Nothing was deployed. This run is on \`${GITHUB_SHA:0:8}\` and main's tip is \`${tip:0:8}\`; the run on the tip ships instead."
+              echo ""
+              echo "The green conclusion means \"no job failed\", not \"a deploy happened\". The downstream load check reads the deploy job's conclusion and will record \`not-deployed\`, so nothing is judged and nothing is rolled back."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "This run is on main's tip ($GITHUB_SHA)."
