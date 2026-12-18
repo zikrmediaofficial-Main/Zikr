@@ -308,7 +308,14 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-        run: pnpm content:publish
+        # The log is kept because the rebuild step below reads the published count from it. Without
+        # that count a row published here is never rebuilt: on 2026-12-18 the video catalog row for
+        # «تدبر سورة الفاتحة» was published by this workflow at 06:21Z, the site-content workflow's own
+        # queue was empty by its next tick, and nothing ever dispatched a build - so the film stayed
+        # absent from /videos until an unrelated code deploy replaced the prerender hours later.
+        run: |
+          set -o pipefail
+          pnpm content:publish 2>&1 | tee /tmp/publish.log
 
       - name: Run automated-QA social queue
         env:
@@ -324,6 +331,15 @@ jobs:
           ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: pnpm background:jobs
+
+      # The site publisher rides this workflow, so this workflow owes the rebuild when it publishes
+      # something. publish-site-content.yml has had this step since the pipeline was written; this
+      # workflow published rows without it, which is how a published film stayed off the site.
+      - name: Rebuild the site when this run published something
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/rebuild-after-publish.mjs
 
       - name: Report completion
         if: always()
