@@ -55,6 +55,8 @@
 | POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
 | POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
 | POST | `/api/admin/video/requests/[id]/master` | `video.manage` (step-up); replaces the file a request points at and withdraws its review |
+| POST | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; places a finished handmade film and writes the queue row the publishers act on |
+| GET | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; reports placement state, which is publishing state |
 | POST | `/api/admin/video/switches` | `video.manage` (step-up); flips the automation or auto-publish switch, reason required |
 | POST | `/api/admin/video/slots` | `video.manage` (step-up); edits a publish slot, reason required, 503 while the slots migration is unapplied |
 | GET | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience |
