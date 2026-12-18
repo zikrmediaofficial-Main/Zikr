@@ -20,11 +20,20 @@ const MIN_REQUESTS = Number(process.env.ERROR_MIN_REQUESTS ?? "20");
 // Our own inspection traffic, named rather than inferred: the cloud browsers egress and the
 // sandbox. Counting it made a 1-in-12 failure rate look like a visitor problem when a visitor
 // saw 1 in 156.
-const OWN_ADDRESSES = (process.env.ERROR_OWN_ADDRESSES ?? "48.46.83.241,18.236.242.196")
+// 172.149.48.196 and 2a06:98c0:3600::103 are the warm's and the headless checks' current egress;
+// on 2026-12-18 they carried 2,764 504s between them, which is most of what the report was calling
+// a reader-facing failure rate. An address list goes stale silently, which is why the user-agent
+// exclusion below exists as well.
+const OWN_ADDRESSES = (process.env.ERROR_OWN_ADDRESSES ?? "48.46.83.241,18.236.242.196,172.149.48.196,2a06:98c0:3600::103")
   .split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 const FAILURE_STATUSES = [499, 500, 502, 503, 504, 429];
+
+// Ours by user agent, whatever address it comes from. The warm announces itself, so the report can
+// subtract it without knowing where it ran - and a warm that loses thousands of pages to 504s is a
+// finding about the pages, not about the readers.
+const OWN_AGENT = /^zikr-warm\//i;
 
 // The live classification pass lives in its own module: this file queries the analytics at
 // import time, so nothing can load it in a test.
@@ -35,7 +44,7 @@ const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [Str
   viewer { zones(filter: { zoneTag: $zone }) {
     httpRequestsAdaptiveGroups(limit: 2000, filter: { datetime_geq: $since${ownOnly ? ", clientIP_in: $own" : ""} }, orderBy: [count_DESC]) {
       count
-      dimensions { clientRequestPath edgeResponseStatus }
+      dimensions { clientRequestPath edgeResponseStatus userAgent }
     }
   } }
 }`;
@@ -61,6 +70,7 @@ const groups = await fetchGroups(false);
 
 const byPath = new Map();
 for (const group of groups) {
+  if (OWN_AGENT.test(group.dimensions.userAgent ?? "")) continue;
   const path = group.dimensions.clientRequestPath ?? "?";
   const status = Number(group.dimensions.edgeResponseStatus);
   const entry = byPath.get(path) ?? { path, total: 0, failed: 0, byStatus: {} };
