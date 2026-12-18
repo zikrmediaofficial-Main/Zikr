@@ -7074,12 +7074,16 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // that the film is longer than this class's reviewed ceiling, saying «the picture was not checked»
       // sends the next person to look at the picture. It happened on the first 285-second film: the QA
       // reported a visual problem and the truth was a 60-second constant that never moved.
+      const renderedDurationSeconds = Number(
+        (request.content.render as Record<string, unknown> | undefined)?.durationSeconds ?? Number.NaN,
+      );
+      const reviewedCeilingSeconds = request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
       const durationOverReviewedCeiling =
         !qaChecks.visualsReviewed &&
-        Number.isFinite(Number(renderDuration)) &&
-        Number(renderDuration) > maximumReviewedDuration;
+        Number.isFinite(renderedDurationSeconds) &&
+        renderedDurationSeconds > reviewedCeilingSeconds;
       const qaBlockReason = durationOverReviewedCeiling
-        ? `مدة الفيلم ${Number(renderDuration).toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${maximumReviewedDuration} ثانية. رُفض الفيلم لطوله لا لصورته.`
+        ? `مدة الفيلم ${renderedDurationSeconds.toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${reviewedCeilingSeconds} ثانية. رُفض الفيلم لطوله لا لصورته.`
         : null;
       const engagement = {
         openingHook: resolveDeterministicVideoHook({
