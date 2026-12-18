@@ -152,12 +152,11 @@ assert.ok(RETELLING_MIN_ANCHORS >= 2, "the floor is at least two identifying wor
 
 // Check 3: the screen finds nothing in the season, and it does find a contradiction when there is one.
 // Zero here is a screen that ran, not a certificate that the scripts agree with their verses.
-assert.equal(
-  contradictionFlags.length,
-  1,
-  "one clause in the season negates something its verse names, and it is a claim to read rather than a contradiction",
-);
-assert.match(contradictionFlags[0]!, /أيوب ما استناش الفرج/, "and it is the Ayyub inference, which is worth a person's eye");
+// The screen flagged one clause on 2026-12-18: «افتكر إن أيوب ما استناش الفرج بإيده فاضية», an inference
+// about what Ayyub did that the verse does not report. It was rewritten in this file's next commit to
+// report what the verse reports («نادى ربه، والقرآن حكى عنه الدعاء»), so the season is now clean - and
+// the positive control below is what proves the screen still bites.
+assert.deepEqual(contradictionFlags, [], "no clause in the season negates something its verse names");
 assert.ok(checkedClauses > 200, `the screen read ${checkedClauses} clauses, so silence is not idleness`);
 
 const positiveControl = screenForContradiction({
