@@ -3192,6 +3192,40 @@ export async function seedAutomatedVideoRequests(
       console.warn(`[template-video] Refusing ${key}: ${narrationVerdict.reasonAr}`);
       continue;
     }
+    // Both limits the render enforces, checked where the row is made rather than where it is refused.
+    // On 2026-12-18 the queue carried two rows that could not pass: one whose narration needed 30.6
+    // seconds against a 30.0-second ceiling, and one whose storyboard duration fell outside its class
+    // range. The consumer refused them correctly and the producer kept making more of the same, which
+    // is how a queue fills with work that cannot run.
+    const classCeilingSeconds = String(payload.category) === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
+    const plannedSeconds = String(payload.category) === "quran" && Number.isFinite(Number(content.surahId))
+      ? (bundledQuranDurationSeconds(Number(content.surahId)) ?? (Number(payload.duration) || TARGET_VIDEO_SECONDS))
+      : Number(payload.duration) || TARGET_VIDEO_SECONDS;
+    if (plannedSeconds > classCeilingSeconds) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: `مدة الفيلم ${Math.round(plannedSeconds)} ثانية تتجاوز سقف هذه الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ بدل أن يُرفض عند التصيير.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - the film would run ${Math.round(plannedSeconds)}s against a ${classCeilingSeconds}s ceiling for ${String(payload.category)}.`);
+      continue;
+    }
+    // The narration's own length, at the measured 11 characters a second: the render refuses a film whose
+    // audio outgrows its ceiling, and this is the same arithmetic done before the work exists.
+    const estimatedNarrationSeconds = text.trim().length / 11;
+    if (String(payload.category) !== "quran" && estimatedNarrationSeconds > classCeilingSeconds) {
+      await recordBranchSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: `التعليق يحتاج نحو ${estimatedNarrationSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - the narration needs about ${estimatedNarrationSeconds.toFixed(1)}s against a ${classCeilingSeconds}s ceiling.`);
+      continue;
+    }
     if (!templateCatalog.candidates.length) {
       throw new Error("No active Template Studio catalogue was loaded; refusing to seed a daily automated request.");
     }
