@@ -35,7 +35,7 @@
  * - 250 KB of handler growth, or a startup regression. Do not raise this number again without
  * reading that check's output; if it is red, this number is not the problem.
  */
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.argv[2] ?? ".open-next";
@@ -68,9 +68,41 @@ if (!existsSync(handler)) {
   if (mb > budgetMb) problems.push(`public handler is ${mb.toFixed(2)} MB, over the ${budgetMb} MB startup budget`);
 }
 
+/**
+ * What is actually big. A budget that fails without naming the cause is a budget somebody raises,
+ * and the last time this number moved it moved as a proxy for a measurement nobody had. So when the
+ * handler is over budget, print the largest files the build put in the server function: that is the
+ * difference between "the bundle grew" and "these three chunks grew".
+ */
+function largestFiles(root, limit = 12) {
+  const found = [];
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) found.push({ path, bytes: statSync(path).size });
+    }
+  };
+  walk(root);
+  return found.sort((a, b) => b.bytes - a.bytes).slice(0, limit);
+}
+
 if (problems.length) {
   console.error("verify-public-bundle: the public bundle is not shippable:");
   for (const problem of problems) console.error(`  - ${problem}`);
+  if (existsSync(serverDefault)) {
+    console.error("  largest files in the server function (bytes, path relative to it):");
+    for (const file of largestFiles(serverDefault)) {
+      const relative = file.path.slice(serverDefault.length + 1);
+      console.error(`    ${String(file.bytes).padStart(9)}  ${relative}`);
+    }
+  }
   process.exit(1);
 }
 console.log("verify-public-bundle: the public bundle carries no admin surface and is inside its budget");
