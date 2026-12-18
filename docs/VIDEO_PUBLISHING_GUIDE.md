@@ -41,6 +41,45 @@ Queue safety is enforced through:
 
 Video generation may enqueue a new row in `social_publish_queue`, but it must not publish directly. The social worker is triggered immediately after a successful video workflow, by an explicit manual dispatch, and by a bounded 15-minute schedule (UTC minutes 07, 22, 37, 52) that drains up to five eligible rows and retries deferred/partial provider results after cooldowns.
 
+## The publish slots, in both zones
+
+The schedule is a table, `video_publish_slots`, and it is the only thing that decides when a film may
+publish. Read this before reasoning about a slot; on 2026-12-18 the same fact was derived wrong twice in
+one afternoon - once by reading `18:00Z` as a Friday slot, once by a deferral writing a time the target day
+does not offer.
+
+| Cairo | UTC | Which days |
+|---|---|---|
+| 06:30 | 03:30Z | every day |
+| 08:00 | 05:00Z | every day |
+| 11:30 | 09:30Z | Friday only |
+| 13:30 | 11:30Z | Friday only |
+| 16:00 | 14:00Z | Friday only |
+| 18:00 | 16:00Z | every day |
+| 20:00 | 18:00Z | every day |
+
+So a Saturday has **06:30, 08:00, 18:00 and 20:00 Cairo** - and a Friday has all seven. A row written at
+11:30 Cairo on a Saturday is on a slot the schedule does not offer that day, and the publisher will move it
+to a real one when it comes due.
+
+**Two rules that follow from the table:**
+
+1. **Record times in both zones, and read the row back after writing it.** `18:00Z` alone is ambiguous to a
+   reader and `18:00` alone is ambiguous to everyone; `18:00 Cairo (16:00Z)` cannot be misread. And a pair you
+   wrote is a pair you believed when you wrote it - on 2026-12-18 a row was set to `03:30Z` and described as
+   «06:30 Cairo» in six messages, and it was 05:30 Cairo, because Egypt is UTC+2 in December. The convention
+   is what made it visible; reading the row back is what made it visible that day.
+
+   The pattern behind three defects in one day: **a stored copy of a fact that already exists somewhere is a
+   copy that will disagree.** A verse line written into the row instead of read from the corpus, a publish slot
+   written by hand instead of resolved from the table, and an approval marker written on the row instead of
+   derived from the approval. Derive it, or accept that it will drift.
+2. **A deferral goes through `resolveNextVideoPublishAt`, never through a hand-written timestamp.** The
+   rebalance pass in `scripts/jobs/social-publishing.ts` already does this for any row that comes due: it
+   loads the slots and rewrites `scheduled_at` onto the next real one, and it throws rather than falling back
+   to default times if the table cannot be read. A hand-written time bypasses all of that and produces a
+   film at an hour the schedule never chose.
+
 ## Internal ZIKR video publication
 
 Completed MP4s are uploaded to Cloudinary and registered in the ZIKR `videos` table with the `zikr_internal_video_factory` metadata marker. Each record is initially unpublished. The site-owned `content_publish_queue` then publishes the video to the ZIKR website after verifying that its media URL is HTTPS on `res.cloudinary.com` and that the record has not been purged. General-audience internal videos appear in `/videos`; child-directed videos with `metadata.audience=kids` are assigned to the dedicated `kids-stories` category and the separate `/kids/videos` library. Kids media is excluded from the general feed, while the Kids library enforces an explicit audience and generator filter.
