@@ -1,6 +1,7 @@
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, deferYoutubeRowsToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -350,10 +351,41 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
   }));
 }
 
+/**
+ * Keep YouTube inside its daily quota by deferring, not by failing.
+ *
+ * An upload is 1,600 units against 10,000 a day, so nine films cannot fit whatever the queue does with
+ * them. When the day's budget is spent, every row that still wants YouTube moves to the next quota day
+ * with its reason on it. A film deferred a day is invisible; a film that dies on a quota error at its
+ * slot is what the owner sees.
+ */
+async function enforceYoutubeUploadQuota(): Promise<void> {
+  const dayStart = youtubeQuotaDayStart(new Date());
+  const used = await youtubeUploadsUsedSince(dayStart);
+  if (youtubeUploadsRemaining({ used }) > 0) return;
+  const nextDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const moved = await deferYoutubeRowsToNextQuotaDay({
+    nextDayStart,
+    reason:
+      `YouTube quota day already spent ${used} upload${used === 1 ? "" : "s"} of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY}; ` +
+      `this row was deferred to the next quota day rather than raced into a quota failure at its slot`,
+  });
+  if (moved > 0) {
+    console.log(`[social-worker] YouTube quota cap: ${used} uploads spent today, ${moved} row(s) deferred to ${nextDayStart.toISOString()}.`);
+  }
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");
     return { processed: 0, succeeded: 0, deferred: 0, authBlocked: 0, approvalBlocked: 0, failed: 0, purgeLocked: true };
+  }
+  // The quota cap is checked before anything is claimed, so a row is never half-published into a
+  // budget that cannot pay for it.
+  try {
+    await enforceYoutubeUploadQuota();
+  } catch (error) {
+    console.error("[social-worker] Could not apply the YouTube quota cap; continuing:", error);
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
   const deadLettering = await deadLetterSafeFailedQueueRows();
