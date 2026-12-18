@@ -37,3 +37,13 @@ assert.match(sql, /مكتبة المصادر/, "the message says where to fix it
 assert.ok(!/before insert on public\.video_generation_requests\s+for each statement/.test(sql), "row-level, not statement-level");
 
 console.log("Video request source trigger contracts passed (shape only - runtime proof comes when it is applied).");
+
+// The scope has a hole, and the hole has to be written down next to the scope. The row that
+// started this was written by the manual episode placement path, which sets no workflow - so
+// this trigger would not have refused it. A reader who finds a guard on the table will assume
+// the table is guarded; the comment says otherwise.
+assert.match(sql, /WHAT THIS DOES NOT COVER/, "the migration states what it does not cover");
+assert.match(sql, /manual-episode-placement\.ts/, "it names the writer whose rows it cannot refuse");
+assert.match(sql, /claymation-manual/, "and the claymation shape it deliberately leaves alone");
+assert.match(sql, /do not intersect/, "and says plainly that the scope and that door do not meet");
+console.log("Trigger scope-limits contract passed.");

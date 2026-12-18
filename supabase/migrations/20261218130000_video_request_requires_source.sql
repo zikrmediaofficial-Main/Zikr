@@ -32,6 +32,21 @@
 --
 -- So this guard covers the shape the committed writer produces - `category: "other"` with
 -- `workflow: "prophet-story"` - which is a shape no row in the table uses yet (counted: zero).
+--
+-- WHAT THIS DOES NOT COVER, and read this before assuming the table is guarded:
+--
+--   * The manual episode placement writer (src/features/social/services/manual-episode-placement.ts)
+--     inserts with `category: "other"`, `provider: "clay-series-manual"`, `status: "completed"`,
+--     a video_url, and content carrying `placement: "manual"`, fileSha256 and the approver - and
+--     NO workflow and NO sourceId. That is the door a row was written through at 17:12 on
+--     18 December, and this trigger would not have refused it.
+--     The scope and that door do not intersect. Its own guard is the file hash and the
+--     approver it requires, not a source.
+--   * The claymation renderer path (provider claymation-manual, content type
+--     prophet_story_episode) is deliberately out of scope: five completed films carry that shape
+--     with no source, and a wider condition would refuse them.
+--   * Rows written with the service key by anything outside this repository cannot be guarded
+--     here at all beyond the two shapes above.
 -- It does NOT catch 2a40dd30, and it cannot: that row is indistinguishable at insert time from
 -- five that succeeded. The source requirement for that shape belongs where the row is claimed
 -- for publishing, not where it is written.
