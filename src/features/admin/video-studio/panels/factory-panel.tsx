@@ -93,16 +93,17 @@ export default async function FactoryPanel() {
             );
           }
           const typed = setting as IntegerAdminSettingDefinition;
-          // A stored integer can arrive as a string, and the first version of this panel rendered
-          // those blank: render_p90_seconds, repair_delay_minutes and lead_margin_minutes showed
-          // empty inputs on production while /admin/automation showed 78, 11 and 10 for the same
-          // keys. Blank is not "unset" - it is a control that will write nothing or a wrong default.
-          const numeric =
+          // A stored integer can arrive as a string; a key that is not stored at all arrives as
+          // undefined. Those are different facts and the panel now says so: an unset knob shows the
+          // fallback as a PLACEHOLDER and names it, rather than printing a plausible number that
+          // looks like a setting somebody chose. Same rule as the quota box on the studio summary.
+          const stored =
             typeof current === "number" && Number.isSafeInteger(current)
               ? current
               : typeof current === "string" && /^-?\d+$/.test(current.trim())
                 ? Number(current.trim())
-                : typed.formFallback;
+                : null;
+          const unset = stored === null;
           return (
             <form
               key={setting.key}
@@ -115,7 +116,8 @@ export default async function FactoryPanel() {
                 <input
                   name="value"
                   inputMode="numeric"
-                  defaultValue={numeric}
+                  defaultValue={stored ?? ""}
+                  placeholder={unset ? String(typed.formFallback) : undefined}
                   min={typed.minimum}
                   max={typed.maximum}
                   className={fieldClass}
@@ -123,6 +125,11 @@ export default async function FactoryPanel() {
                 <span className="mt-1 block text-[11px] leading-5 text-brand-cream/40">
                   {typed.description}
                 </span>
+                {unset ? (
+                  <span className="mt-1 block text-[11px] leading-5 text-amber-300/80">
+                    غير مضبوط — يستخدم العامل {typed.formFallback} حتى تُحفظ قيمة
+                  </span>
+                ) : null}
               </label>
               <button
                 type="submit"

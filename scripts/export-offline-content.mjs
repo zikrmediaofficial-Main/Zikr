@@ -7,6 +7,7 @@ import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMini
 import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/offline-export-parent-scope.mjs';
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
+import { filterValue, keysetPredicate, pageSizeFor, parseOrder } from "./lib/offline-export-keyset.mjs";
 
 const root = process.cwd();
 const outputDir = path.join(root, 'public/offline-content/v1');
@@ -146,17 +147,58 @@ const minimumRecords = {
   dua_categories: 3,
 };
 
+/**
+ * How many rows the walk should find, so a short walk fails instead of shipping a short pack.
+ *
+ * Keyset paging has one failure mode OFFSET does not: a predicate that is subtly wrong skips rows
+ * silently, and the export would write a pack that is missing hadiths with nothing to show for it.
+ * The count is read first and compared after, and a mismatch is an error rather than a warning.
+ */
+async function exactCount(table, filters) {
+  const params = new URLSearchParams();
+  for (const filter of filters) {
+    const index = filter.indexOf('=');
+    params.append(filter.slice(0, index), filter.slice(index + 1));
+  }
+  const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
+    method: 'HEAD',
+    headers: {
+      apikey: apiKey,
+      Authorization: `Bearer ${apiKey}`,
+      Prefer: 'count=exact',
+      Range: '0-0',
+    },
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) {
+    const body = (await response.text()).slice(0, 400);
+    throw new Error(`Offline export could not count ${table} (${response.status}): ${body}`);
+  }
+  const range = response.headers.get('content-range') ?? '';
+  const total = Number(range.split('/')[1]);
+  return Number.isFinite(total) ? total : null;
+}
+
 async function fetchAll(table, filters) {
+  const orderFilter = filters.find((filter) => filter.startsWith('order='));
+  if (!orderFilter) throw new Error(`Offline export needs an order for ${table} to page by keyset.`);
+  const order = parseOrder(orderFilter);
+  // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
+  // the 8 s statement timeout on serialisation. See pageSizeFor.
+  const pageSize = pageSizeFor(table);
   const rows = [];
-  const pageSize = 1000;
-  for (let offset = 0; ; offset += pageSize) {
+  let lastRow = null;
+  for (;;) {
     const params = new URLSearchParams();
     for (const filter of filters) {
       const index = filter.indexOf('=');
       params.append(filter.slice(0, index), filter.slice(index + 1));
     }
+    if (lastRow) {
+      const [key, value] = keysetPredicate(order, lastRow).split('=');
+      params.append(key, value);
+    }
     params.set('limit', String(pageSize));
-    params.set('offset', String(offset));
     const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
       headers: {
         apikey: apiKey,
@@ -173,6 +215,19 @@ async function fetchAll(table, filters) {
     if (!Array.isArray(page)) throw new Error(`Offline export returned a non-array for ${table}.`);
     rows.push(...page);
     if (page.length < pageSize) break;
+    lastRow = page[page.length - 1];
+    const missing = order.filter(({ column }) => lastRow[column] === undefined);
+    if (missing.length) {
+      throw new Error(
+        `Offline export cannot continue ${table}: the order column(s) ${missing.map((entry) => entry.column).join(', ')} are not in the selected columns.`,
+      );
+    }
+  }
+  const expected = await exactCount(table, filters);
+  if (expected !== null && rows.length !== expected) {
+    throw new Error(
+      `Offline export walked ${rows.length} rows of ${table} but the table holds ${expected}; refusing to write a short pack.`,
+    );
   }
   return rows;
 }
@@ -187,9 +242,17 @@ let blockedKidsRoutes = new Set();
 const exported = [];
 for (const [dataset, table, ...filters] of datasets) {
   const parentScope = getPublishedParentScope(dataset, exported);
+  const walkStartedAt = Date.now();
   let rows = parentScope?.hasParents === false
     ? []
     : await fetchAll(table, parentScope?.filter ? [...filters, parentScope.filter] : filters);
+  if (parentScope?.hasParents !== false) {
+    // Printed so a completed run reports its own walk time: a page cost measured in the database is
+    // not the same claim as a table walked through PostgREST end to end.
+    console.log(
+      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${pageSizeFor(table)} per page)`,
+    );
+  }
   // The basmala is a header on the page and must not be inside ayah 1 here either.
   if (dataset === 'ayahs') rows = rows.map(stripLeadingBasmala);
   if (dataset === 'kids') {

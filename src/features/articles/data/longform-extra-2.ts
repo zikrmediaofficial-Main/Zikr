@@ -17,6 +17,80 @@ export const longformExtraBatch2 = [
       h("bukhari", 6464, "أحب العمل إلى الله أدومه وإن قل"),
       h("bukhari", 2025, "اعتكاف النبي في العشر الأواخر من رمضان"),
     ],
+    content_en: `The Night of Decree is one of the greatest nights in Islam, and God set it apart with a whole surah that is recited until the Day of Resurrection. With all its fame, many people fall into one of two errors: either they fasten on one particular night and neglect the rest, or they think that knowing which night it is matters more than what they do in it. What follows explains what the night is, what is established about its time, and how a Muslim can live it with awareness, without claiming what is not known and without exhausting himself.
+
+### First: what the night is
+
+God says at the opening of Surat al-Qadr:
+
+> Indeed, We sent it [i.e., the Qur’ān] down during the Night of Decree.
+> — Quran 97:1, Sahih International
+
+And in Surat al-Dukhan:
+
+> Indeed, We sent it down during a blessed night. Indeed, We were to warn [mankind].
+> — Quran 44:3, Sahih International
+
+Most commentators held that the blessed night in Surat al-Dukhan is the Night of Decree itself, and that what is meant is the first sending down of the Quran in it. The word qadr is explained by scholars in two close senses: greatness and honour, so that it is a night of great standing; and decreeing, so that it is the night in which firm matters are set out, as the verses of al-Dukhan indicate. There is no need to assert the detail of what happens in it. What matters is to know that it is a noble night in which the greatest Book came down.
+
+### Second: its worth
+
+The surah tells us that this night is better than a thousand months, which is better than the worship of about eighty-three years and four months in nights that hold no Night of Decree. Scholars take that number as a statement of the size of the reward, not a limit that cannot be exceeded. The surah also says that the angels and the Spirit descend in it by their Lord's permission, and that it is peace until the break of dawn. Peace here includes calm, safety and soundness, which is what many who stand in it feel.
+
+It is established in the two sound collections, in the hadith of Abu Hurayrah, that whoever stands in the Night of Decree in faith and seeking reward has his previous sins forgiven. The condition of faith and seeking reward matters: a person stands believing God's promise and seeking the reward from Him, not out of habit and not to be seen.
+
+### Third: when it is
+
+Here precision is needed. What is established in the Sunnah is that it falls in Ramadan, that it is in the last ten nights of it, and that it is most likely to be looked for in the odd nights.
+
+> Search for the Night of Qadr in the odd nights of the last ten days of Ramadan.
+> — Sahih al-Bukhari 2017, Sunnah.com translation
+
+The odd nights are the twenty-first, the twenty-third, the twenty-fifth, the twenty-seventh and the twenty-ninth. Scholars have differed a great deal over fixing it: some favoured the twenty-seventh, some held that it moves among the odd nights from one year to another, and some held that it may be any night of the ten. Part of the wisdom in concealing it is that a Muslim strive through all the nights, so that his work increases and his nearness grows. It is not sound to claim to know a particular night with certainty, nor to rely on signs promoted on social media with no support.
+
+### Fourth: what to do in it
+
+Worship in this night has no single fixed form, but scholars have set out acts in which good is hoped for. The first is standing in prayer: the tarawih and the night prayer, and the standing may be long or moderate according to a person's strength, because what matters is presence and humility, not display. The second is reciting the Quran and reflecting on it, because the night is tied to its coming down; a few pages read with reflection are better than a fast completion with no understanding. The third is supplication and seeking forgiveness, and it is good to go back to reliable books of remembrance to learn the transmitted supplication for the night and keep its wording from its source. The fourth is charity, feeding those who fast and doing good to people, because the reward in these nights is multiplied. The fifth is making peace with people and putting the heart right, because whoever enters the night with a heart holding a quarrel finds humility in prayer hard.
+
+### Fifth: a balanced plan
+
+Many people begin the last ten nights with enthusiasm and then break off halfway, because they set themselves a programme beyond their capacity. You can write yourself a simple plan: sleep a little after midday if you can, eat lightly at night, pray the tarawih with the congregation, then give the half hour to an hour before Fajr to standing and supplication. On days when you are tired, keep to the obligatory prayers and a little remembrance, because keeping to a little is better than breaking off. Choose three supplications you know by heart and repeat them with reflection, naming in them your needs and the people you love. If you are working through the ten nights, do not neglect your work, because doing work well is worship, but try to cut down on late nights of entertainment.
+
+### Sixth: common mistakes
+
+The first is setting aside one night and falling short in the others, when the reports urge looking for it in the odd nights of the ten. The second is being taken up with filming the night and sharing it, because sincerity weakens with showing off even when that was not intended. The third is leaving the Fajr prayer after a long night awake, which is a falling short in the obligatory for the sake of the voluntary. The fourth is believing that worship in this one night removes the need for the rest of the year, when God opened this chance so that a Muslim's level rises and continues. The fifth is neglecting family and children, when the night can be a chance to teach them supplication and standing in prayer in a short and lovable way.
+
+### Seventh: how do we know we caught it
+
+A person does not have to feel anything special. You may gain the reward without a vision or a sign. Some of the early Muslims mentioned signs at daybreak, such as the sun rising clear with weak light, but no ruling is built on those signs, and what counts is the work and the intention. Make your concern doing the work well, and ask God to accept it, as Abraham and Ishmael, peace be upon them, asked when they raised the foundations of the House.
+
+### Eighth: after the night
+
+When Ramadan ends you can ask yourself: which habit do I want to stay? It may be a short daily portion of Quran, or two units of prayer before sleep, or a weekly charity, or the Fajr prayer at its time. Make it small and realistic, because the deed that lasts is the one most beloved to God, as has come in the sound Sunnah. In that, the Night of Decree turns from an emotional moment into a turning point in the relationship with God, and that is what its worth is for.
+
+### Common questions
+
+Must a person stay awake the whole night? The principle is that he stands as much as he can, and an honest intention with part of the night in humility is better than a whole night awake with no presence. The Sunnah urges night prayer in general, and what matters is that it does not lead to leaving the obligatory prayers or harming health.
+
+Does the night differ from one country to another? Some scholars note that the difference in moonrise may make the odd night in one country an even night in another, so it is good to strive through all the nights, and no one should limit himself to a single night.
+
+Can a woman in a valid excuse of the law gain the reward? Yes. The door of remembrance, supplication, charity and seeking forgiveness is open to her even if she does not pray, and she has the reward of patience and of the intention.
+
+Is the secluded retreat a condition? It is not a condition for catching the night, but the retreat in the ten is a Sunnah from the Prophet ﷺ for whoever can manage it. The general rule remains: what is asked is reviving the heart, not exhausting the body, and whatever brings you nearer to God with humility and presence counts as reviving the night.
+
+### In short
+
+The Night of Decree is a gift sought by quiet effort in the odd nights of the last ten, and it is not asserted which one it is. The best way to fill it is standing in prayer, Quran, supplication for pardon, charity and peace with people, with care for the obligatory prayers and for the family. Whoever brings his heart present in it, in faith and seeking reward, has hoped for what God promised of forgiveness. We ask God to let us reach it and to accept it from us.
+
+### References
+
+- Quran 97:1, 97:3 and 44:3, Sahih International, through the Quran.com API.
+- Sahih al-Bukhari 2017, searching for the night in the odd nights: sunnah.com/bukhari:2017
+- Sahih Muslim 760, whoever stands in it in faith and seeking reward: sunnah.com/muslim:760
+- Sahih al-Bukhari 2025, the retreat in the last ten: sunnah.com/bukhari:2025
+- Sahih al-Bukhari 6464, the most constant of deeds: sunnah.com/bukhari:6464
+
+Quran text is quoted from the Madinah mushaf in the Hafs reading through the Quran.com API, and the hadith text from the Sunnah.com English translation. Everything else is editorial explanation by the Zikr team. This is educational material and not a fatwa, and it has not been reviewed by a specialised scholar.`,
     content_ar: `ليلة القدر من أعظم الليالي في الإسلام، وقد خصّها الله تعالى بسورة كاملة تُتلى إلى يوم القيامة. ومع شهرتها يقع كثير من الناس في أحد خطأين: إما أن يتعلقوا بليلة واحدة بعينها ويهملوا بقية الأيام، وإما أن يظنوا أن العلم بتحديدها أهم من العمل فيها. وهذا المقال يشرح معنى الليلة وما ثبت في وقتها وكيف يمكن للمسلم أن يعيشها بوعي، دون ادعاء ما لا يُعلم ودون إرهاق نفسه.
 
 أولاً، ما معنى ليلة القدر؟ يقول الله تعالى في أول سورة القدر إنه أنزل القرآن في ليلة القدر. وفي سورة الدخان يقول إنه أنزله في ليلة مباركة. وقد ذهب جمهور المفسرين إلى أن الليلة المباركة في سورة الدخان هي ليلة القدر نفسها، وأن المقصود ابتداء نزول القرآن فيها. وكلمة القدر تُفسَّر عند العلماء بمعنيين متقاربين: العظمة والشرف، فهي ليلة عظيمة القدر، والتقدير، فهي الليلة التي تُفصَّل فيها الأمور الحكيمة كما تدل عليه آيات الدخان. ولا حاجة إلى الجزم بتفاصيل ما يحدث فيها، فالمهم أن نعلم أنها ليلة شريفة نزل فيها أعظم كتاب.

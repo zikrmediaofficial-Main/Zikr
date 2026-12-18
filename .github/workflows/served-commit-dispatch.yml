@@ -1,0 +1,48 @@
+name: ZIKR Served Commit Dispatch
+
+# The served-commit check has existed since 2026-12-17 and it fired correctly at 15:02 on
+# 2026-12-18 - and nothing happened for half an hour, because nothing was wired to it.
+#
+# This is the wire. It does NOT add a push trigger: every deploy window is what pushes the public
+# Worker over its CPU limit (0.2-1% of requests failed in quiet hours against 10.9% inside a window
+# on 2026-12-18), so one window per gap is the point, and an automatic deployer has to be more
+# careful than a person rather than less. The five guards, with their thresholds, live in
+# scripts/lib/dispatch-decision.mjs and are asserted in scripts/tests/dispatch-if-unshipped.test.mjs:
+#   1. an unreadable answer is not a gap;
+#   2. never while a deploy is queued or running;
+#   3. never a commit whose own deploy attempt already failed (that is broken, not missing);
+#   4. at most two dispatches in 24 hours;
+#   5. never into an elevated error window, and never when the window cannot be judged.
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: served-commit-dispatch
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Dispatch the deploy only when it is safe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: The guards hold, each on its own
+        run: node scripts/tests/dispatch-if-unshipped.test.mjs
+      - name: Decide and dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/dispatch-if-unshipped.mjs
