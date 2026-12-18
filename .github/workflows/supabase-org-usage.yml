@@ -31,12 +31,13 @@ jobs:
   read:
     runs-on: ubuntu-slim
     timeout-minutes: 10
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      START: ${{ inputs.start }}
-      END: ${{ inputs.end }}
+    # Secrets are scoped to the steps that use them, never to the job: a job-level env is inherited
+    # by every step in it, including any that later gets added, and this repository's dispatch
+    # policy test refuses that shape by name.
     steps:
       - name: Organizations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
           code=$(curl -sS -o /tmp/orgs.json -w '%{http_code}' \
@@ -51,6 +52,10 @@ jobs:
         id: orgs
 
       - name: Usage for the current billing period
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
         run: |
           set -uo pipefail
           slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
@@ -74,10 +79,10 @@ jobs:
             | .[] | "\(.key) = \(.value)"' /tmp/usage-pretty.json | head -80
           echo "--- raw ---"
           head -c 4000 /tmp/usage-pretty.json
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
 
       - name: Projects, for a project-level usage view
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
           code=$(curl -sS -o /tmp/projects.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" https://api.supabase.com/v1/projects)
@@ -85,6 +90,8 @@ jobs:
           jq -r '.[]? | "\(.id) | \(.name) | \(.region) | \(.status)"' /tmp/projects.json | head -10
 
       - name: Installed integrations, if this API serves them
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
           slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
