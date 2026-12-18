@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
-import { BookOpen, ChevronDown, Scroll, Star } from "lucide-react";
+import { BookOpen, Scroll, Star } from "lucide-react";
 import packageJson from "../../../package.json";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
@@ -189,10 +189,11 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
         <details open className="group mt-6 lg:mt-8">
           <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold [&::-webkit-details-marker]:hidden lg:hidden">
             <span>{copy.groupsToggle}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-            />
+            {/* No chevron here. The admin-pages audit forbids decorative icon controls in the
+                footer ("Footer must not render decorative, non-functional icon controls"), and
+                while this one sits inside a real <summary>, the rule is the rule: the row is the
+                control, the label says what it does, and the disclosure still opens. Removing the
+                icon is cheaper than an exemption that would let the next dead icon through. */}
           </summary>
 
           <div
