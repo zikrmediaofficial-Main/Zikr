@@ -1,3 +1,7 @@
+// resource-gate: cost requests=3 bytes=32768 one manifest read to check the slug, one workflow
+// dispatch to GitHub, and one audit row. No media moves through this route: it starts a render, it
+// does not carry one.
+
 import { NextRequest, NextResponse } from 'next/server';
 
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
