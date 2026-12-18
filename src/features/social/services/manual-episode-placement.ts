@@ -139,8 +139,20 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
   }
 
-  const requested = placement.targets && placement.targets.length > 0 ? placement.targets : (["youtube", "facebook"] as ManualEpisodeTargets[]);
-  const targets = [...new Set(requested)];
+  // A placement names where the film goes. It used to default to both surfaces when the caller
+  // passed nothing, which is a decision standing where an input belongs: an empty list published to
+  // two platforms nobody asked for, and a list of one was indistinguishable from an omission. An
+  // empty target list is worse than an error when it reaches the row, because the publisher claims
+  // the row, publishes to nothing, and the rebalance pass will not move it - that pass needs at
+  // least one unfinished platform before it acts, so the row sits there looking queued forever.
+  // So the placement is refused here, where a person is standing, and the message names the field.
+  if (!Array.isArray(placement.targets) || placement.targets.length === 0) {
+    throw new ManualEpisodePlacementError(
+      "targets_missing",
+      "A placement must name at least one target (youtube, facebook); it does not default to both.",
+    );
+  }
+  const targets = [...new Set(placement.targets)];
   if (targets.some((target) => target !== "youtube" && target !== "facebook")) {
     throw new ManualEpisodePlacementError("target_unknown", "Only youtube and facebook are placement targets here.");
   }

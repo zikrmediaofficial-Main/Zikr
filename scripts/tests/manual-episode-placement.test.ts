@@ -36,8 +36,31 @@ const placement = (over: Record<string, unknown> = {}) => ({
   approvedAt: "2026-12-18T07:00:00.000Z",
   fileSha256: FILM_SHA,
   audience: "general" as const,
+  targets: ["youtube", "facebook"] as ("youtube" | "facebook")[],
   ...over,
 });
+
+// 0. A placement names its targets, in both directions.
+{
+  // Zero targets is not a placement. Refused where the person is standing, with the field named.
+  assert.throws(
+    () => buildManualEpisodeQueueRow(placement({ targets: [] })),
+    (error: unknown) => error instanceof ManualEpisodePlacementError && (error as { reason?: string }).reason === "targets_missing",
+    "a placement with no target is refused",
+  );
+  assert.throws(
+    () => buildManualEpisodeQueueRow(placement({ targets: undefined })),
+    (error: unknown) => error instanceof ManualEpisodePlacementError && (error as { reason?: string }).reason === "targets_missing",
+    "an omitted target list is not a decision either - it is the same refusal",
+  );
+  const both = buildManualEpisodeQueueRow(placement({ targets: ["youtube", "facebook"] }));
+  assert.deepEqual(both.target_platforms, ["youtube", "facebook"], "a placement naming two carries both");
+  // The control that makes the refusal meaningful: one target stays one target. If the old default
+  // were still in place this row would carry two, and a refusal test alone would not notice.
+  const one = buildManualEpisodeQueueRow(placement({ targets: ["facebook"] }));
+  assert.deepEqual(one.target_platforms, ["facebook"], "one named target is not widened to two");
+  assert.equal(one.automation_key.endsWith(":facebook"), true, "the key names the platforms actually placed");
+}
 
 // 1. The row carries everything the publisher's selection gate reads, and the gate accepts it.
 {
