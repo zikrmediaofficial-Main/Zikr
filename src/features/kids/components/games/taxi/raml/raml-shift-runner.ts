@@ -25,7 +25,7 @@ export type ShiftScene = {
   setPassengerAt: (point: { x: number; z: number }) => boolean;
   setDestinationAt: (point: { x: number; z: number }) => boolean;
   clearMarkers: () => void;
-  routeBetweenPoints: (from: { x: number; z: number }, to: { x: number; z: number }) => { metres: number } | null;
+  routeBetweenPoints: (from: { x: number; z: number }, to: { x: number; z: number }) => { metres: number; points: Array<[number, number]> } | null;
 };
 
 export type ShiftRunnerCallbacks = {
@@ -67,6 +67,15 @@ export class RamlShiftRunner {
       difficulty: options.difficulty,
       seed: options.seed,
       routeMetres: (from, to) => options.scene.routeBetweenPoints(from, to)?.metres ?? null,
+      // The arrow follows the roads, not the crow line: see passengers.ts.
+      routeBearing: (from, to, heading) => {
+        const route = options.scene.routeBetweenPoints(from, to);
+        if (!route || route.points.length === 0) return null;
+        // The first waypoint far enough away to be a direction rather than noise.
+        const next = route.points.find(([x, z]) => Math.hypot(x - from.x, z - from.z) >= 12) ?? route.points[route.points.length - 1];
+        const turn = Math.atan2(next[1] - from.z, next[0] - from.x) - heading;
+        return Math.atan2(Math.sin(turn), Math.cos(turn));
+      },
     });
     if (!this.shift.ready) {
       this.callbacks.onError("الخريطة دي مفيهاش أماكن كفاية للمشاوير.");
