@@ -216,9 +216,9 @@ warn('This source check cannot verify AdSense approval, site review, live ad ser
 // reviewer lands on are substantial). So count the pages.
 {
   const quality = read('src/lib/content-quality.ts');
-  const threshold = Number(quality.match(/SUBSTANTIAL_ARTICLE_CHARS\s*=\s*(\d+)/)?.[1] ?? 0);
+  const threshold = Number(quality.match(/article:\s*(\d+)/)?.[1] ?? 0);
   if (!threshold || threshold < 1800) {
-    fail(`SUBSTANTIAL_ARTICLE_CHARS in src/lib/content-quality.ts must be declared and at least 1800 (found ${threshold || 'nothing'}).`);
+    fail(`The article floor in src/lib/content-quality.ts must be declared and at least 1800 (found ${threshold || "nothing"}).`);
   }
   const articlesDir = 'content/articles';
   let substantial = 0;

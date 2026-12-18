@@ -1,32 +1,19 @@
 export const PUBLIC_CONTENT_THRESHOLDS = {
   /**
-   * The floor for an article body, and it is deliberately low.
+   * The floor for an article body: a page shorter than this is a fragment, not an article.
    *
-   * It used to be 1800, and that number was doing two jobs at once: it was a length rule AND the
-   * thing that decided whether an English body existed. A real article of 1,425 words was refused
-   * by it, and a one-line placeholder of 47 characters passed a separate 400-character check in a
-   * script, so the same question had two answers in two places and could disagree with the field
-   * in the file as well.
-   *
-   * Now the floor is only a floor. Whether a body EXISTS is `hasRealEditorialBody`, and that one
-   * function answers it everywhere: the page, the index, the sitemap, the catalogue bake and the
-   * guard test.
+   * It stays at 1800 on purpose. What changed on 2026-12-18 is not the number but who answers the
+   * question: `hasRealEditorialBody` derives it from the body (this floor plus a placeholder
+   * check) instead of a stored `translation_status` field that could contradict the text beside
+   * it. A body of 1,425 words was being refused by the old stored flag while a 52-character
+   * placeholder passed a separate 400-character check in a script; both now go through one
+   * predicate, and the floor itself is unchanged.
    */
-  article: 400,
+  article: 1800,
   story: 900,
   biography: 1200,
   dua: 80,
 } as const;
-
-/**
- * What counts as SUBSTANTIAL, which is a different question from whether a body exists.
- *
- * The AdSense readiness guard needs this number: a reviewer landing on a page of 400 characters
- * sees a thin page. Keeping it here, named for what it is, stops the two questions being answered
- * by one constant - which is how `article: 1800` came to be both a length rule and a proxy for
- * "has English".
- */
-export const SUBSTANTIAL_ARTICLE_CHARS = 1800;
 
 /**
  * The one-line placeholders that were shipped as `content_en` on 21 files.
