@@ -1674,7 +1674,12 @@ export function makeAss(
     "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ...textEvents,
     ...continuationEvents,
-    "Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source,
+    // A quran film names its source twice on the end card - Tanzil for the text, Quran Foundation
+    // for the recording - and the line here would name a third party: the host the verse link points
+    // at, labelled «المصدر». Naming the route as the source is the same mistake as crediting the audio
+    // host for the text, and three attributions for one ayah make a card read like a legal document.
+    // Every other category keeps it: for a hadith, sunnah.com is the source in the plain sense.
+    ...(category === "quran" ? [] : ["Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source]),
   ];
   if (reflectionText) {
     events.push(
@@ -1704,11 +1709,11 @@ export function makeAss(
     // asks for the source and a link wherever the text travels - and a frame travels without its
     // caption when someone re-uploads it. One line, above the audio credit, so both owners are named
     // on the surface that leaves the app. See docs/quran/TEXT_RIGHTS_RECORD_2026-12-18.md.
-    // The right-to-left mark opens the line so the Arabic label lays out at the right edge and the
-    // Latin attribution runs to its left, which is how the line reads; without it the paragraph
-    // direction is decided by the Latin majority and the label lands on the wrong side.
+    // Latin only, deliberately. An Arabic label beside Latin text makes the line's layout depend on
+    // bidi, which renders correctly in one font at one size and breaks quietly when either changes.
+    // A licence notice should be the least ambiguous line in the film, not the most finely tuned.
     const textCredit = assEscape(
-      "\u200Fالنص: Tanzil Quran Text (Uthmani) 1.1 — tanzil.net — CC BY 3.0",
+      "Tanzil Quran Text (Uthmani) 1.1 — tanzil.net — CC BY 3.0",
     );
     events.push(
       "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
