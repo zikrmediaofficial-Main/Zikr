@@ -227,16 +227,23 @@ const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8")
 // The branch generalised this line: a window film carries its own ayahs, and everything else carries
 // the whole chapter's text. Both halves are asserted exactly, so the fallback main shipped cannot be
 // dropped and the window case cannot silently start rendering the whole surah.
+// The requirement is that the row's body is the surah's words and its ayahs travel with it, and that
+// the window case and the whole-chapter fallback are both still fed in. Since the seed refuses a body
+// that is not verse (resolveQuranFilmBody), those two sources are now the arguments to that refusal
+// rather than the payload fields, so the assertions name both halves and then check that what the row
+// carries is the resolved body. Pinning the old ternary alone would pass with the resolver bypassed.
 assert.match(
   worker,
-  /textAr: filmPlan\.kind === "window" \? filmPlan\.ayahs\.map\(\(ayah\) => ayah\.text\)\.join\(" "\) : surahContent\.bodyText,/,
-  "the film's approved text is the surah's words",
+  /bodyText: filmPlan\.kind === "window" \? filmPlan\.ayahs\.map\(\(ayah\) => ayah\.text\)\.join\(" "\) : surahContent\.bodyText,/,
+  "the film's approved text is the surah's words, from the window when there is one and the chapter's body when there is not",
 );
 assert.match(
   worker,
-  /quranAyahs: filmPlan\.kind === "window" \? filmPlan\.ayahs : surahContent\.ayahs,/,
+  /ayahs: filmPlan\.kind === "window" \? filmPlan\.ayahs : surahContent\.ayahs,/,
   "and its ayahs travel with the row",
 );
+assert.match(worker, /textAr: filmBody\.textAr,/, "the row carries the body the seed resolved, not a second copy computed beside it");
+assert.match(worker, /quranAyahs: filmBody\.quranAyahs,/, "and the ayahs the seed resolved");
 assert.match(
   worker,
   /planAyahPages\(rowAyahs, \{ lineChars: composition\.lineChars, linesPerPage: composition\.linesPerPage \}\)/,
