@@ -37,6 +37,16 @@ export type CuratedVideoSource = Omit<VideoSource, "category"> & {
    * by checkNarrationText and by resolveCuratedNarration, by name, rather than narrated.
    */
   sourceRef?: import("@/features/videos/services/curated-source-resolution").CuratedSourceRef;
+  /**
+   * For a story entry: the span the prose was READ AGAINST, and when.
+   *
+   * A story film is not a recitation - 28:3-46 is forty-four verses and a twenty-four second film cannot
+   * narrate them - so the text is narrative prose that must not contain a claim the span does not carry.
+   * That is a human judgement, so it is recorded as one: a named span, a date, and who read it. An entry
+   * without this mark cannot be used, which makes the next person adding a story do the reading rather
+   * than inherit the assumption that somebody did.
+   */
+  reviewedAgainstRange?: { fromAyah: number; toAyah: number; reviewedAt: string; reviewer: string };
 };
 
 const QURAN = "https://quran.com";
@@ -60,7 +70,12 @@ const ZIKR = getServerEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
  * not something to solve by quietly narrowing the range.
  */
 export const CURATED_STORY_SOURCES: CuratedVideoSource[] = [
-  { id: "curated-story-musa", sourceRef: { kind: "quran-range", surah: 28, fromAyah: 3, toAyah: 46 }, category: "story", title: "موسى عليه السلام: من الخوف إلى الرسالة", text: "قصة موسى عليه السلام تمتد في القرآن عبر مشاهد متتابعة: حماية الطفل، الخروج إلى مدين، النداء عند الطور، مواجهة فرعون، ثم النجاة ببني إسرائيل. يصلح النص لفيديو وثائقي يفرق بين ما ورد في القرآن وما يروى في القصص الشعبية، ويجعل الآيات هي المرجع الأول.", sourceLabel: "القرآن الكريم — القصص وطه والشعراء", sourceUrl: `${QURAN}/28`, additionalSources: [{ label: "سورة طه", url: `${QURAN}/20` }, { label: "سورة الشعراء", url: `${QURAN}/26` }] },
+  { id: "curated-story-musa", sourceRef: { kind: "quran-range", surah: 28, fromAyah: 3, toAyah: 46 }, category: "story", title: "موسى عليه السلام: من الخوف إلى الرسالة", text: "كان فرعون يعلو في الأرض ويستضعف طائفة من أهلها. وأوحى الله إلى أم موسى أن ترضعه، فإذا خافت عليه ألقته في اليم. فالتقطه آل فرعون، وقالت امرأته: قرة عين لي ولك. وردّه الله إلى أمه. ولما بلغ أشده آتاه حكمًا وعلمًا. ثم خرج خائفًا إلى مدين. فسقى للمرأتين. فآواه الرجل وزوّجه ابنته. ولما قضى الأجل وسار بأهله آنس من جانب الطور نارًا، فنودي: يا موسى إني أنا الله رب العالمين.",
+    // Read against the span line by line on 2026-12-18, and approved by the owner's delegate before use.
+    // The omissions are deliberate and are the part that makes it right: no basket (28:7 says a river),
+    // no name for Pharaoh's wife (the Quran gives none), and nothing between the river and the palace
+    // (the span does not describe it). A film that says less than the folk version is doing its job.
+    reviewedAgainstRange: { fromAyah: 3, toAyah: 46, reviewedAt: "2026-12-18", reviewer: "owner-delegate" }, sourceLabel: "القرآن الكريم — القصص وطه والشعراء", sourceUrl: `${QURAN}/28`, additionalSources: [{ label: "سورة طه", url: `${QURAN}/20` }, { label: "سورة الشعراء", url: `${QURAN}/26` }] },
   { id: "curated-story-yusuf", sourceRef: { kind: "quran-range", surah: 12, fromAyah: 4, toAyah: 100 }, category: "story", title: "يوسف عليه السلام: الصبر وحسن العاقبة", text: "تقدم سورة يوسف قصة مترابطة عن الابتلاء والفراق والسجن ثم التمكين، مع التركيز على الصبر والعفة والعفو. المادة تصلح لفيديو طويل يقسم الرحلة إلى مراحل واضحة، ويؤكد أن التفاصيل المعتمدة هي ما جاء في القرآن، أما الإضافات المشهورة خارج النص فتحتاج إلى توثيق مستقل.", sourceLabel: "سورة يوسف — القرآن الكريم", sourceUrl: `${QURAN}/12` },
   { id: "curated-story-ibrahim", category: "story", title: "إبراهيم عليه السلام: التوحيد والابتلاء", text: "تعرض قصة إبراهيم عليه السلام مواقف متعددة في الدعوة إلى التوحيد، والنظر في آيات الله، والهجرة، وبناء البيت، والابتلاء. يمكن تحويلها إلى سلسلة قصيرة، كل حلقة منها ترتبط بموضع قرآني محدد بدلاً من جمع روايات غير موثقة في قصة واحدة.", sourceLabel: "القرآن الكريم — البقرة والأنعام ومريم وإبراهيم", sourceUrl: `${QURAN}/2`, additionalSources: [{ label: "سورة الأنعام", url: `${QURAN}/6` }, { label: "سورة مريم", url: `${QURAN}/19` }, { label: "سورة إبراهيم", url: `${QURAN}/14` }] },
   { id: "curated-story-nuh", sourceRef: { kind: "quran-range", surah: 11, fromAyah: 25, toAyah: 48 }, category: "story", title: "نوح عليه السلام: الدعوة والصبر الطويل", text: "تروي سورة هود وسورة نوح جانباً من دعوة نوح عليه السلام إلى قومه، وتوضح طول الصبر وتنوع أساليب الدعوة ثم مشهد السفينة والنجاة. ينبغي في الفيديو عدم إضافة أرقام أو أسماء أو تفاصيل زمنية غير ثابتة، مع إبقاء التركيز على النص القرآني.", sourceLabel: "القرآن الكريم — هود ونوح", sourceUrl: `${QURAN}/11`, additionalSources: [{ label: "سورة نوح", url: `${QURAN}/71` }] },
@@ -274,4 +289,46 @@ export function pickAdhkarSlotIndex(
 
 export function resolveCuratedVideoSource(id: string) {
   return CURATED_VIDEO_SOURCES.find(item => item.id === id) ?? null;
+}
+
+/**
+ * A story entry is usable only if its prose was read against the span it names.
+ *
+ * This is the structural half of the 2026-12-18 defect: `curated-story-musa` carried a production brief
+ * in its `text` field, the machinery faithfully copied the brief into the request, and a twenty-four
+ * second film read our own notes about the film aloud. Every gate compared the narration to its source
+ * and found a perfect match, because the source was the brief.
+ *
+ * The rule is a REQUIREMENT ON THE ENTRY rather than a check on the film: name the span, say when it was
+ * read, say who read it. An entry without that mark cannot be used, so the next person adding a story has
+ * to do what was done here instead of inheriting the assumption that somebody already had.
+ */
+export function validateStoryEntryForUse(entry: CuratedVideoSource): { ok: boolean; reason?: string } {
+  if (entry.category !== "story") return { ok: true };
+  const mark = entry.reviewedAgainstRange;
+  if (!mark) {
+    return {
+      ok: false,
+      reason: `the story entry «${entry.id}» has no reviewedAgainstRange mark, so nothing shows its prose was read against the verses it narrates`,
+    };
+  }
+  if (!Number.isFinite(mark.fromAyah) || !Number.isFinite(mark.toAyah) || mark.toAyah < mark.fromAyah) {
+    return { ok: false, reason: `the story entry «${entry.id}» names a span that is not a span: ${mark.fromAyah}-${mark.toAyah}` };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(mark.reviewedAt) || Number.isNaN(Date.parse(mark.reviewedAt))) {
+    return { ok: false, reason: `the story entry «${entry.id}» carries a review date that is not a date: ${mark.reviewedAt}` };
+  }
+  if (!mark.reviewer.trim()) {
+    return { ok: false, reason: `the story entry «${entry.id}» was reviewed by nobody named` };
+  }
+  // A brief is still a brief whatever the mark says. This is the positive check the entry needs in
+  // addition to the mark, because a mark can be copied as easily as a text.
+  const text = String(entry.text ?? "").trim();
+  if (text.length < 120) {
+    return { ok: false, reason: `the story entry «${entry.id}» narrates ${text.length} characters, which is a caption rather than a story` };
+  }
+  if (/(يصلح|يفرق|نحتاج|المقترح|سيناريو|مناسب ل|السيناريو)/u.test(text)) {
+    return { ok: false, reason: `the story entry «${entry.id}» still reads like a production brief: it talks about making the film rather than telling the story` };
+  }
+  return { ok: true };
 }
