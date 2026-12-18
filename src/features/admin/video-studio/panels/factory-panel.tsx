@@ -1,5 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { saveAdminSettingAction } from "@/app/(ar)/admin/system-actions";
+import { saveVideoAutomationSettingAction } from "@/app/(ar)/admin/system-actions";
 import { getAdminSettings } from "@/features/admin/services/platform";
 import {
   ADMIN_SETTING_REGISTRY,
@@ -16,6 +16,11 @@ import {
  * had no way to tell that the numbers beside them were settings at all. This panel is that
  * registry, filtered to the video category, mounted where the films are made - one store, one
  * save action, two views.
+ *
+ * The save action is saveVideoAutomationSettingAction and not saveAdminSettingAction: the general
+ * action refuses the video category by name («إعداد الإدارة غير معروف أو غير مسموح به في هذا النموذج»),
+ * so a panel posting to it renders every control and throws on every press. That was this panel's
+ * first version, and the proof press is what found it.
  *
  * The publish times are deliberately not editable here yet: the slots tables are not applied in
  * production (the slots route says so itself), so a form would save a value that no scheduler
@@ -53,7 +58,7 @@ export default async function FactoryPanel() {
             return (
               <form
                 key={setting.key}
-                action={saveAdminSettingAction}
+                action={saveVideoAutomationSettingAction}
                 className="rounded-xl border border-brand-gold/15 bg-brand-emeraldDeep/20 p-3"
               >
                 <input type="hidden" name="key" value={setting.key} />
@@ -86,7 +91,7 @@ export default async function FactoryPanel() {
           return (
             <form
               key={setting.key}
-              action={saveAdminSettingAction}
+              action={saveVideoAutomationSettingAction}
               className="rounded-xl border border-brand-gold/15 bg-brand-emeraldDeep/20 p-3"
             >
               <input type="hidden" name="key" value={setting.key} />
