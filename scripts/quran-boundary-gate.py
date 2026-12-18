@@ -71,6 +71,11 @@ def words(text):
     return [w for w in norm(text).split(' ') if w]
 
 
+def has_arabic_letters(text):
+    """Whether a transcript token contains a letter at all: «12» and «٣» do not, «الحمد» does."""
+    return any('\u0621' <= char <= '\u064a' for char in norm(text))
+
+
 def similar(a, b, floor=SIMILARITY_FLOOR):
     if a == b:
         return True
@@ -143,6 +148,11 @@ def main():
     verses = {r['ayah_number']: r['text_uthmani'] for r in rows}
     mushaf_words = [(a, w) for a in sorted(verses) for w in words(verses[a])]
     heard = [(float(w['startSeconds']), float(w.get('endSeconds', w['startSeconds'])), w['text']) for w in dump]
+    # A transcript carries tokens that are not words: whisper writes the verse number it has learned recitations
+    # have ("12", "13") into the gaps, and Al-Fatiha 1 comes back with one before every ayah. They are not Arabic
+    # and cannot start a verse, so they are dropped before anything is compared - otherwise a join looks wrong
+    # because the token after it is a numeral rather than the word.
+    heard = [token for token in heard if has_arabic_letters(token[2])]
     heard_norm = [words(w[2]) for w in heard]
     heard_flat = [w for chunk in heard_norm for w in chunk]
 
