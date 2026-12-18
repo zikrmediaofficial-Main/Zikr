@@ -190,6 +190,7 @@ export function repairQuranCredit(input: {
     return {
       status: "repaired",
       caption: kept ? `${kept}\n\n${quranTextCreditAr()}` : quranTextCreditAr(),
+      metadataReciter: (input.metadataReciter ?? "").trim(),
       previous: body,
       reason: missingText,
     };
