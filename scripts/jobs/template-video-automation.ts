@@ -2377,8 +2377,9 @@ function programScheduledAtForSlot(slot: number, friday = false): string {
 
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
-  options: { allTypes?: boolean } = {},
+  options: { allTypes?: boolean; signal?: AbortSignal } = {},
 ) {
+  const signal = options.signal;
   const allTypes = options.allTypes === true;
   const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
@@ -2520,7 +2521,7 @@ export async function seedAutomatedVideoRequests(
       const seedDayKey = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
       const requestedWindow =
         !fridayProgramEnabled && quranWindowFilmsEnabled()
-          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, undefined))
+          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
           : null;
       const requestedSurahId = fridayProgramEnabled
         ? (await getFridayQuranRow()).surah_id
