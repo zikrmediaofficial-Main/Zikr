@@ -30,8 +30,12 @@ assert.match(adminSections, /SITE_CATALOG\.flatMap/, "the admin screen must list
 assert.match(adminSections, /moveSection/, "the admin screen must expose ordering controls");
 assert.match(adminSections, /JSON\.stringify\(\{ visibility: enabled, order \}\)/, "the admin screen must save visibility and ordering together");
 
-assert.match(shell, /getSectionVisibility/, "the site shell must load section visibility once for shared navigation");
-assert.match(shell, /getSectionDisplayOrder/, "the site shell must load section order once");
+// The shell must still load the saved visibility and order once for shared navigation. It now
+// takes them from the one chrome read (getChromeSettings) instead of asking for the
+// section_visibility row twice, so the assertion names the read rather than the two helpers.
+assert.match(shell, /getChromeSettings/, "the site shell must load the chrome settings once, including section visibility");
+assert.match(shell, /sectionVisibilityFrom\(/, "the site shell must derive visibility from the shared setting read");
+assert.match(shell, /sectionOrderFrom\(/, "the site shell must derive section order from the shared setting read");
 assert.match(shell, /<Navbar[^>]*hiddenHrefs=\{hiddenHrefs\}[^>]*sectionOrder=\{sectionOrder\}/, "desktop and mobile navigation must receive saved settings");
 assert.match(shell, /hiddenHrefs=\{hiddenHrefs\} sectionOrder=\{sectionOrder\}/, "the footer must receive saved settings");
 

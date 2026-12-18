@@ -8,8 +8,8 @@ import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import { EditorialBlocks } from '@/components/content/editorial-blocks';
 import { InAppHidden } from './in-app-hidden';
 import { ShellFrame } from './shell-frame';
-import { SITE_EXPERIENCE_KEY, parseSiteExperience } from '@/lib/omnis/site-experience';
-import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
+import { parseSiteExperience } from '@/lib/omnis/site-experience';
+import { getChromeSettings, sectionOrderFrom, sectionVisibilityFrom } from '@/features/site-content/services/site-content';
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 const InstallPrompt = dynamic(
@@ -38,12 +38,13 @@ export async function SiteShell({
   // Nothing here reads cookies or headers: the shell must stay static so every
   // page under it can be prerendered and served from the asset cache. The
   // account state is resolved in the browser by AuthNavActions instead.
-  const [socialSettings, sectionVisibility, sectionOrder, experienceSetting] = await Promise.all([
-    getSiteSetting('social'),
-    getSectionVisibility(),
-    getSectionDisplayOrder(),
-    getSiteSetting(SITE_EXPERIENCE_KEY),
-  ]);
+  // The shell reads the chrome settings in one request and derives nav visibility and order
+  // from the same row, so a render asks the database once for settings instead of four times.
+  const chrome = await getChromeSettings();
+  const socialSettings = chrome.social ?? null;
+  const experienceSetting = chrome.site_experience ?? null;
+  const sectionVisibility = sectionVisibilityFrom(chrome.section_visibility ?? null);
+  const sectionOrder = sectionOrderFrom(chrome.section_visibility ?? null);
   const labelOverrides = parseSiteExperience(experienceSetting).labels;
   const hiddenHrefs = SITE_CATALOG.flatMap((group) => group.items)
     .filter((item) => sectionVisibility[getCatalogItemKey(item.href)] === false)
