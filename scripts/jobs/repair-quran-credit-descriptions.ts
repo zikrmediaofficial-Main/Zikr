@@ -45,6 +45,10 @@ type Summary = {
   namedCount: number;
   /** Rows it would write a credit for that names nobody, because no field can supply a name. */
   unnamedCount: number;
+  /** Carries the old false text credit («النص والتلاوة: Quran data provided by Quran Foundation»). */
+  carriesFoundationTextCredit: number;
+  /** Carries no text credit at all and no false one either: a state nobody has described. */
+  carriesNeitherCredit: number;
   unreadable: Array<{ id: string; reason: string }>;
   failed: Array<{ id: string; reason: string }>;
   quotaExceeded: boolean;
@@ -216,6 +220,8 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
     updated: 0,
     namedCount: 0,
     unnamedCount: 0,
+    carriesFoundationTextCredit: 0,
+    carriesNeitherCredit: 0,
     unreadable: [],
     failed: [],
     quotaExceeded: false,
@@ -273,6 +279,9 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
         continue;
       }
       summary.wouldUpdate += 1;
+      // What the live description carries today, so a run reports the states rather than only the total.
+      if (/النص والتلاوة\s*[:：]/u.test(description)) summary.carriesFoundationTextCredit += 1;
+      else if (!/Tanzil/u.test(description)) summary.carriesNeitherCredit += 1;
       const reciter = reciterCodeForRow(row, row.content_id ? generationByContentId.get(row.content_id) : null);
       if (reciter) summary.namedCount += 1;
       else summary.unnamedCount += 1;
