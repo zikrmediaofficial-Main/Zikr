@@ -152,7 +152,15 @@ export type QaSnapshot = {
    * snapshot written before the envelope existed still verifies; a reader may only widen as far
    * as mediaDurationLimitFor allows, which is why a tampered value cannot open a hole.
    */
-  envelope?: { maxDurationSeconds: number };
+  envelope?: {
+    maxDurationSeconds: number;
+    /**
+     * The length class the row declared, or "unknown" when it declared none. Not part of the digest,
+     * like the envelope itself, so an older snapshot still verifies; a reader can then tell a film
+     * measured as a short from one measured as a short because nobody said otherwise.
+     */
+    lengthClass?: "short" | "long" | "unknown";
+  };
   /**
    * Which text screen measured this render: the negative screen for third-party footage, or the
    * positive caption-band assertion for our own art. Recorded so a later reader can tell which

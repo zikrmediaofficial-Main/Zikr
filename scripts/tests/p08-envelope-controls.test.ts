@@ -23,7 +23,7 @@ import {
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
 import { detectBurnedInText, detectCaptionsInBand, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
-import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { captionBandFromContent, envelopeForRender, renderLengthClass } from "../../src/features/videos/services/legacy-render-envelope";
 import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 
 const WIDTH = 96;
@@ -125,11 +125,28 @@ assert.equal(mediaDurationLimitFor({ maxDurationSeconds: MEDIA_MAX_LONG_FORM_SEC
 assert.equal(mediaDurationLimitFor({ maxDurationSeconds: 100_000 }), MEDIA_MAX_DURATION_SECONDS, "no snapshot can ask for an arbitrary envelope");
 assert.equal(mediaDurationLimitFor(undefined), MEDIA_MAX_DURATION_SECONDS);
 
-assert.equal(isLongFormRender({ template_version: "claymation-manual-v1" }), true);
-assert.equal(isLongFormRender({ template_version: "claymation-manual-v2" }), true);
-assert.equal(isLongFormRender({ template_version: "template-v12", content: { longForm: true } }), true);
-assert.equal(isLongFormRender({ template_version: "template-v12" }), false, "an ordinary template render keeps the 135-second envelope");
-assert.equal(isLongFormRender({}), false);
+assert.equal(envelopeForRender({ template_version: "claymation-manual-v1" }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(envelopeForRender({ template_version: "claymation-manual-v2" }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(envelopeForRender({ template_version: "template-v12", content: { longForm: true } }).maxDurationSeconds, MEDIA_MAX_LONG_FORM_SECONDS);
+assert.equal(
+  envelopeForRender({ template_version: "template-v12" }).maxDurationSeconds,
+  MEDIA_MAX_DURATION_SECONDS,
+  "an ordinary template render keeps the 135-second envelope",
+);
+assert.equal(envelopeForRender({}).maxDurationSeconds, MEDIA_MAX_DURATION_SECONDS);
+
+// Absent is a third answer, not "short": it is measured against the stricter envelope AND recorded
+// as undeclared, so a reader can tell a film declared short from one that never said.
+assert.equal(renderLengthClass({ template_version: "template-v12" }), "unknown", "no flag and no long-form version is unknown");
+assert.equal(renderLengthClass({ template_version: "clay-lane-v2" }), "unknown", "a producer name is not a declaration");
+assert.equal(renderLengthClass({ content: { longForm: false } }), "short", "a declared short is short");
+assert.equal(renderLengthClass({ content: { longForm: "yes" } }), "unknown", "a non-boolean flag is not a declaration");
+assert.equal(envelopeForRender({ template_version: "clay-lane-v2" }).lengthClass, "unknown");
+assert.equal(
+  envelopeForRender({ template_version: "clay-lane-v2" }).maxDurationSeconds,
+  MEDIA_MAX_DURATION_SECONDS,
+  "an undeclared class does not inherit the long-form allowance",
+);
 
 console.log("p08-envelope-controls: our captions pass, foreign lettering still fails, and only long-form films get the long-form limit");
 
