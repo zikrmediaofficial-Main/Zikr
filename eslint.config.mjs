@@ -16,6 +16,11 @@ const ignores = [
   // Quality Gate builds the boundary-test bundle here in CI; neither is source, and linting a bundled
   // react-dom copy reports rules-of-hooks errors in minified vendor code.
   ".preview/**",
+  // Type declarations. They are types, not code, and the flat config parses .mts as JavaScript:
+  // `export type X = ...` is a parse error there. TypeScript checks these files itself, in the
+  // Lint and types job, which is the tool that understands them.
+  "**/*.d.ts",
+  "**/*.d.mts",
 ];
 
 const config = [
