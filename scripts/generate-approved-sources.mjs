@@ -45,7 +45,7 @@ const fieldDigests = {
   sourceHosts: digest(sourceHosts),
 };
 
-const module = `/**
+const moduleSource = `/**
  * Generated from ${REGISTER} by scripts/generate-approved-sources.mjs. Do not edit by hand.
  *
  * The register is the source of truth; this module exists so the publish path can read it at runtime, where
@@ -69,7 +69,7 @@ export type ApprovedRecitationSourceId = (typeof APPROVED_RECITATION_SOURCES)[nu
 if (check) {
   let current = "";
   try { current = readFileSync(OUTPUT, "utf8"); } catch { current = ""; }
-  if (current !== module) {
+  if (current !== moduleSource) {
     console.error(`[approved-sources] ${OUTPUT} is out of date with ${REGISTER}; run node scripts/generate-approved-sources.mjs`);
     process.exit(1);
   }
@@ -77,5 +77,5 @@ if (check) {
   process.exit(0);
 }
 
-writeFileSync(OUTPUT, module);
+writeFileSync(OUTPUT, moduleSource);
 console.log(`[approved-sources] wrote ${OUTPUT}: ${sources.length} source(s), ${sourceHosts.length} host(s)`);

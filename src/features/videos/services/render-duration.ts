@@ -13,6 +13,8 @@ export const MAX_AUTO_VIDEO_SECONDS = 60;
  * runs to three minutes as a Short, so 90 seconds is not a format problem. Quran and adhkar keep 60.
  */
 export const STORY_AUTO_VIDEO_SECONDS = 90;
+
+/**
  * The quran films are allowed 90 seconds, and the number is not taste.
  *
  * The same film is published to YouTube Shorts and to Facebook Reels, and Reels stop at 90
