@@ -88,13 +88,16 @@ jobs:
           # the ledger read that asked for a column the table did not have: a check whose blindness
           # reads as a verdict.
           triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
           echo "triggers named in the file: ${triggers:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ]; then
-            echo "REFUSED: this file creates no constraint, index or trigger, so this workflow cannot"
-            echo "prove it applied by reading the object back. Extend the read-back step to cover"
-            echo "whatever it does create, rather than accepting a run whose only evidence is a 200."
+          echo "functions named in the file: ${functions:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ]; then
+            echo "REFUSED: this file creates no constraint, index, trigger or function, so this"
+            echo "workflow cannot prove it applied by reading the object back. Extend the read-back"
+            echo "step to cover whatever it does create, rather than accepting a run whose only"
+            echo "evidence is a 200."
             exit 1
           fi
 
@@ -233,4 +236,36 @@ jobs:
             done
             if echo "$out" | grep -q '"tgenabled": "D"'; then echo "ASSERT FAILED: a trigger this file creates is disabled"; exit 1; fi
             echo "every trigger the file creates exists on its table and is enabled"
+          fi
+
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$functions" ]; then
+            in_list=$(printf "'%s'," $functions | sed 's/,$//')
+            out=$(ask_rows "select p.proname, n.nspname as schema, pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ($in_list) order by 1") || exit 1
+            echo "pg_proc says: $out"
+            for fn in $functions; do
+              echo "$out" | grep -q "\"$fn\"" || { echo "ASSERT FAILED: function $fn does not exist"; exit 1; }
+            done
+            # The body, not the name. A function that exists with a different body is the same lie
+            # as a trigger that exists and does nothing. pg_get_functiondef keeps a dollar-quoted
+            # body verbatim, so the text between the file's own tags has to appear in the definition
+            # the catalog holds, whitespace aside.
+            tag=$(grep -oE '\$[a-zA-Z_]*\$' "$MIGRATION" | head -1 || true)
+            if [ -z "${tag:-}" ]; then
+              echo "ASSERT FAILED: this file creates a function but carries no dollar-quoted body, so its definition cannot be compared"
+              exit 1
+            fi
+            body=$(awk -v tag="$tag" 'index($0, tag) { count++; if (count == 1) next; if (count >= 2) exit } count == 1 { print }' "$MIGRATION")
+            body_norm=$(printf '%s' "$body" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
+            if [ -z "$body_norm" ]; then
+              echo "ASSERT FAILED: the dollar-quoted body this file declares is empty, so there is nothing to compare"
+              exit 1
+            fi
+            defs_norm=$(printf '%s' "$out" | jq -r '.[].definition' | tr -s '[:space:]' ' ')
+            if ! printf '%s' "$defs_norm" | grep -qF "$body_norm"; then
+              echo "ASSERT FAILED: the catalog holds a function named $functions, but not the body this file declares"
+              echo "the file's body, whitespace-normalised: $body_norm"
+              exit 1
+            fi
+            echo "every function the file creates exists and its body is the body the catalog holds"
           fi
