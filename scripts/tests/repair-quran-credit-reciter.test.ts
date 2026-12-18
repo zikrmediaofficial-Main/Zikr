@@ -58,8 +58,11 @@ const foundationRepair = repairQuranCredit({
 assert.equal(foundationRepair.status, "repaired");
 assert.doesNotMatch(foundationRepair.caption, /CC0/);
 
-// 8. Provenance that cannot be resolved is refused, and the reason says so rather than guessing.
+// 8. Provenance that cannot be resolved invents no recitation credit: the text credit is corrected,
+// because the text is Tanzil's on every film, and the recitation half is left exactly as it stood.
 const unresolved = repairQuranCredit({ caption: "سورة العصر", audioUrls: ["https://example.invalid/other.mp3"] });
-assert.notEqual(unresolved.status, "repaired");
+assert.equal(unresolved.status, "repaired");
+assert.match(unresolved.caption, /^النص: Tanzil Quran Text \(Uthmani\) 1\.1/mu);
+assert.doesNotMatch(unresolved.caption, /التلاوة/, "no recitation credit is invented for audio it cannot identify");
 
 console.log("repair-quran-credit-reciter: all cases pass");
