@@ -285,6 +285,11 @@ export default async function AdminSecretsPage({
                     ) : null}
                   </div>
                   <p className="text-sm leading-6 text-brand-cream/50">{entry.description}</p>
+                  {entry.operatorOnly ? (
+                    <p className="text-[11px] leading-5 text-brand-cream/40">
+                      يُقرأ من طرفية المشغّل، لا من التطبيق أثناء العمل؛ فغيابه هنا هو حاله الصحيحة.
+                    </p>
+                  ) : null}
                   <p className="text-xs text-brand-cream/40">
                     آخر تحديث: {formatDate(status?.updatedAt ?? null)} · آخر اختبار: {formatDate(status?.lastCheckAt ?? null)}
                     {status?.lastCheckOk === null || status?.lastCheckOk === undefined

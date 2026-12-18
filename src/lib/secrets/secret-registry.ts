@@ -39,6 +39,12 @@ export type SecretDefinition = {
   neverStore?: boolean;
   /** Set false for a value the login sync must not copy out of the environment. */
   syncFromEnvironment?: boolean;
+  /**
+   * Read by an operator's shell or a script, never by the running app. "Missing" on the panel is
+   * the right state for one of these, so the row says so instead of reading as a broken key - a
+   * red missing badge on a key that is missing on purpose is how a healthy panel starts looking ill.
+   */
+  operatorOnly?: boolean;
 };
 
 export const SECRET_GROUPS: { id: SecretGroup; label: string }[] = [
@@ -456,6 +462,7 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     description: "يستخدمه سكربت ضبط حماية الحافة ليتجاوز حدود الطلبات أثناء التطبيق.",
     required: false,
     testable: false,
+    operatorOnly: true,
   },
   {
     key: "ZIKR_SECRETS_KEY",
