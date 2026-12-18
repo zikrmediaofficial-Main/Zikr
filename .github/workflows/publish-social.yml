@@ -348,11 +348,58 @@ jobs:
           echo "Social worker finished. Only rows created on/after ${SOCIAL_PUBLISH_AFTER} are eligible."
           echo "General and Kids videos require a current source-locked automated QA snapshot; Kids videos also require child-safety checks and complete series metadata."
 
-      - name: Fail the run when the YouTube credential is unusable
+      - name: Fail the run when the YouTube credential cannot obtain an access token
         # Loud and non-blocking. The queue has drained, Facebook and TikTok published normally,
         # and every YouTube row recorded its own failure - and the run still ends red, because a
         # green run with a dead connector is what let this hide for a night.
+        #
+        # The step used to be called "...when the YouTube credential is unusable" and to print one
+        # fixed sentence naming invalid_grant. On 2026-12-18 the readiness check failed because the
+        # credential READ failed (HTTP 522 from the database), and the run told the owner to
+        # re-authorise an account that had never been broken. The readiness check now writes the
+        # reason it measured to GITHUB_ENV, and this step says that reason instead of guessing at it.
         if: always() && env.YOUTUBE_CREDENTIAL_READY == 'false'
+        shell: bash
         run: |
-          echo "::error::The stored YouTube credential cannot obtain an access token (invalid_grant means expired or revoked). Facebook and TikTok were unaffected and the queue drained; YouTube rows recorded their own failures. Re-authorise at /admin/social/youtube/connect."
+          set -euo pipefail
+          reason="${YOUTUBE_READINESS_REASON:-not_reported}"
+          status="${YOUTUBE_READINESS_STATUS:-unknown}"
+          detail="${YOUTUBE_READINESS_DETAIL:-}"
+          case "$reason" in
+            credential_lookup_failed)
+              if [[ "$status" =~ ^5[0-9][0-9]$ ]]; then
+                echo "::error::The YouTube credential was NOT tested: the credential read failed with HTTP $status, so the database did not answer. This is not a dead token and nobody should re-authorise on it - check the database first."
+              else
+                echo "::error::The YouTube credential could not be read (HTTP $status). A read failure is not a verdict on the token; no re-authorisation is called for yet."
+              fi
+              ;;
+            refresh_rejected)
+              echo "::error::Google refused the stored refresh token (${detail:-unknown}, HTTP $status). This one is an action for the owner: re-authorise at /admin/social/youtube/connect."
+              ;;
+            authenticated_call_failed)
+              echo "::error::An access token was minted but could not read the channel (${detail:-HTTP $status}). That is Google answering, not the database, and it is not fixed by re-authorising."
+              ;;
+            no_stored_credential)
+              echo "::error::No YouTube credential is stored. Connect one at /admin/social/youtube/connect."
+              ;;
+            scope_policy)
+              echo "::error::The stored YouTube grant does not carry the scopes the publisher requires. Re-authorise at /admin/social/youtube/connect."
+              ;;
+            channel_mismatch)
+              echo "::error::The stored credential now points at a different channel than the stored row. Re-authorising would not fix a wrong row."
+              ;;
+            not_required)
+              echo "::error::YouTube publishing was not requested, so readiness was never tested. The run ended red for another reason."
+              ;;
+            *)
+              echo "::error::The YouTube credential could not obtain an access token and the readiness check gave no reason (reason=$reason, status=$status). Read the readiness step's output above."
+              ;;
+          esac
+          {
+            echo "### YouTube readiness verdict"
+            echo "- Measured reason: $reason"
+            echo "- Measured status: $status"
+            echo "- Measured detail: ${detail:-none}"
+            echo "- Facebook and TikTok were unaffected and the queue drained; YouTube rows recorded their own failures."
+          } >> "$GITHUB_STEP_SUMMARY"
           exit 1
