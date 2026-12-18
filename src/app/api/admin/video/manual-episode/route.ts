@@ -1,3 +1,7 @@
+// resource-gate: cost requests=4 bytes=67108864 the film is re-hashed from Cloudinary (one fetch of
+// up to 64 MB, which is the ceiling this route will accept), then one insert for the generation
+// request it creates when the placement names none, one insert for the queue row, and one audit row.
+
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
