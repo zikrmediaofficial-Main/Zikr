@@ -1,0 +1,159 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminStepUpApi } from '@/features/admin/services/security';
+import { recordAdminAuditEvent } from '@/features/admin/services/audit';
+import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
+import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
+import { supabaseServerAdminRequest } from '@/lib/supabase/server';
+import { assertCloudinaryVideoUrl } from '@/features/videos/services/video-media-url';
+import { hashMediaUrl } from '@/features/social/services/social-manual-episode-approval';
+import {
+  ManualEpisodePlacementError,
+  placeManualEpisodeForPublish,
+  type ManualEpisodePlacement,
+} from '@/features/social/services/manual-episode-placement';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function jsonError(message: string, status: number, code?: string) {
+  return NextResponse.json(
+    { error: message, ...(code ? { code } : {}) },
+    { status, headers: { 'Cache-Control': 'no-store' } },
+  );
+}
+
+/**
+ * Place a finished handmade film, and queue it for the social publishers in the same request.
+ *
+ * This is the one path that puts a clay-series episode on the channel. Before it existed the
+ * placement was a hand-written database row and the queue row was a second, separate, forgotten
+ * step - which is how a finished film sat archived for eight hours on 2026-12-17 with the
+ * publisher reporting a green run that processed nothing.
+ *
+ * The route refuses to place a film it cannot describe: the file is hashed here, from the media
+ * the publisher will actually upload, so the approval on the row names the bytes that will ship.
+ */
+export async function POST(request: NextRequest) {
+  const guard = await requireAdminStepUpApi('video.manage', '/admin/video/requests');
+  if (!guard.ok) {
+    return NextResponse.json(
+      { error: guard.error, nextPath: 'nextPath' in guard ? guard.nextPath : undefined },
+      { status: guard.status, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  // Placing a film is also asking for it to be published, so it needs the publishing permission
+  // as well as the video permission: the two are granted separately in the admin roles.
+  const publishGuard = await requireAdminApi('social.publish');
+  if (!publishGuard.ok) return jsonError(publishGuard.error, publishGuard.status, 'social_publish_permission_required');
+
+  try {
+    const parsed = await readBoundedJsonBody(request);
+    if (!parsed.ok) return jsonError(parsed.error, parsed.status);
+    const body = parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)
+      ? (parsed.value as Record<string, unknown>)
+      : null;
+    if (!body) return jsonError('جسم الطلب غير صالح.', 400);
+
+    const videoUrl = typeof body.videoUrl === 'string' ? body.videoUrl.trim() : '';
+    if (!videoUrl) return jsonError('ملف الفيلم مطلوب لوضعه في الطابور.', 422, 'video_url_missing');
+    try {
+      assertCloudinaryVideoUrl(videoUrl, 'وضع الفيلم');
+    } catch (error) {
+      return jsonError(error instanceof Error ? error.message : 'ملف الفيديو غير صالح.', 422, 'video_url_invalid');
+    }
+
+    const audience = body.audience === undefined ? 'general' : body.audience;
+    if (audience !== 'general') {
+      return jsonError(
+        'هذا المسار يضع أفلام الجمهور العام فقط؛ أفلام الأطفال تعتمد من سلسلة فحص الجودة الآلية.',
+        410,
+        'kids_audience_not_placeable_here',
+      );
+    }
+
+    const approver = typeof body.approver === 'string' ? body.approver.trim() : '';
+    const approvedAt = typeof body.approvedAt === 'string' && body.approvedAt.trim()
+      ? body.approvedAt.trim()
+      : new Date().toISOString();
+
+    // The hash is measured here, from the file the publisher will upload. A hash supplied by the
+    // caller would be a claim about the film rather than the film.
+    let fileSha256: string;
+    try {
+      fileSha256 = await hashMediaUrl(videoUrl);
+    } catch (error) {
+      return jsonError(
+        'تعذّر قياس ملف الفيلم؛ لم يُوضع في الطابور. ' + (error instanceof Error ? error.message : ''),
+        502,
+        'media_unreachable',
+      );
+    }
+
+    const placement: ManualEpisodePlacement = {
+      requestId: typeof body.requestId === 'string' && body.requestId.trim() ? body.requestId.trim() : null,
+      videoUrl,
+      title: typeof body.title === 'string' ? body.title : '',
+      description: typeof body.description === 'string' ? body.description : '',
+      durationSeconds: Number(body.durationSeconds),
+      approver: approver || (guard.profile.display_name ?? '') || (guard.profile.email ?? '') || guard.profile.id,
+      approvedAt,
+      fileSha256,
+      audience: 'general',
+      privacyStatus: body.privacyStatus === 'unlisted' || body.privacyStatus === 'private' ? body.privacyStatus : 'public',
+      containsSyntheticMedia: body.containsSyntheticMedia === true,
+      targets: Array.isArray(body.targets) ? (body.targets as ManualEpisodePlacement['targets']) : undefined,
+      scheduledAt: typeof body.scheduledAt === 'string' && body.scheduledAt.trim() ? body.scheduledAt.trim() : null,
+      publicPath: typeof body.publicPath === 'string' && body.publicPath.trim() ? body.publicPath.trim() : null,
+    };
+
+    let result;
+    try {
+      result = await placeManualEpisodeForPublish(placement, supabaseServerAdminRequest);
+    } catch (error) {
+      if (error instanceof ManualEpisodePlacementError) {
+        return jsonError(error.message, 422, error.reason);
+      }
+      throw error;
+    }
+
+    const auditRecorded = await runPostCommitAudit(
+      () => recordAdminAuditEvent({
+        action: 'social.queue.manual_episode_place',
+        permission: 'social.publish',
+        resourceType: 'social_publish_queue',
+        resourceId: result.queueRowId ?? undefined,
+        metadata: {
+          status: result.status,
+          targets: result.targets,
+          scheduledAt: result.scheduledAt,
+          requestId: placement.requestId ?? null,
+          fileSha256,
+          durationSeconds: placement.durationSeconds,
+          approver: placement.approver,
+        },
+      }),
+      auditError => console.error('[api/admin/video/manual-episode] audit event failed after committed placement:', auditError),
+    );
+
+    return NextResponse.json(
+      {
+        ok: true,
+        status: result.status,
+        queueRowId: result.queueRowId,
+        targets: result.targets,
+        scheduledAt: result.scheduledAt,
+        fileSha256,
+        auditRecorded,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    console.error('[api/admin/video/manual-episode] POST error:', error);
+    return jsonError(error instanceof Error ? error.message : 'تعذّر وضع الفيلم في طابور النشر.', 500);
+  }
+}
+
+export async function GET() {
+  return jsonError('Method not allowed', 405);
+}

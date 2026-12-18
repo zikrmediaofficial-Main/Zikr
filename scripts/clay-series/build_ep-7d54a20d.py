@@ -153,6 +153,16 @@ def stage_audio(spec):
                         silence(max(2.0, len(spec["narration"][str(key)].split()) / 2.25 + 0.6), a)
                     print("  (placeholder silence for narration %s)" % key)
                 text, style = esc(spec["narration"][str(key)]), "Narr"
+            elif kind == "vt":
+                # A verse shown in its own silent window: the text is on screen and the
+                # narrator is not speaking. This is the no-recitation form of the "vtop"
+                # item, for an episode that quotes the verse without cutting audio to it.
+                v = spec["verses"][key]
+                a = work / ("%s.wav" % key)
+                if not a.exists():
+                    silence(float(v.get("seconds", 7.0)), a)
+                text = esc(v["text"]) + "\\N{\\fs34\\c&H00B8D8E8}" + esc(v["label"])
+                style = "Quran"
             else:
                 v = spec["verses"][key]
                 raw = work / ("%s-raw.wav" % key)

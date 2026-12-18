@@ -1,0 +1,245 @@
+/**
+ * Placing a handmade film and queueing it are one act.
+ *
+ * The clay series is not rendered by the factory worker. Its films are cut by hand, approved by
+ * hand, and then placed in the catalog by hand, and until this module existed nothing in that
+ * path wrote a `social_publish_queue` row at all. The only writer of that table is the factory
+ * worker (`scripts/jobs/template-video-automation.ts`), so a handmade film sat in the catalog,
+ * approved and published on the site, and the publisher never saw it: on 2026-12-17 a film was
+ * ready at 14:17 and archived at 14:47 and was still not on the channel at 22:20, and the run
+ * that was supposed to publish it reported zero processed, zero succeeded, zero failed. The row
+ * that finally published it was typed into the database by hand.
+ *
+ * So placement is where the row is written, in the same request, from the same inputs: the file
+ * URL, the hash of the bytes the approver signed off, and the per-platform title and description.
+ * The publisher's selection gate already verifies a handmade film this way
+ * (`approveManualEpisodeQueueItems` reads `metadata.manualEpisodeApproval` and re-hashes the
+ * media), so the row this module writes is exactly the row that gate expects.
+ *
+ * Everything here is pure except `placeManualEpisodeForPublish`, which takes the admin request
+ * function as an argument so the rules can be tested without a database.
+ */
+
+export type ManualEpisodeTargets = "youtube" | "facebook";
+
+export type ManualEpisodePlacement = {
+  /** The generation-request row this film belongs to, when there is one. */
+  requestId?: string | null;
+  /** The Cloudinary master the publisher will upload. */
+  videoUrl: string;
+  title: string;
+  description: string;
+  durationSeconds: number;
+  /** Who approved the episode, and when. A person's name, never "auto" or "system". */
+  approver: string;
+  approvedAt: string;
+  fileSha256: string;
+  /** General audience only: this path never places a kids film. */
+  audience: "general";
+  privacyStatus?: "public" | "unlisted" | "private";
+  containsSyntheticMedia?: boolean;
+  targets?: ManualEpisodeTargets[];
+  /** Null means "the next publisher tick", which is how the queue treats an unscheduled row. */
+  scheduledAt?: string | null;
+  publicPath?: string | null;
+};
+
+export type ManualEpisodeQueueRow = {
+  content_type: string;
+  content_id: string | null;
+  title: string;
+  body: string;
+  video_url: string;
+  target_platforms: ManualEpisodeTargets[];
+  status: "queued";
+  scheduled_at: string | null;
+  metadata: Record<string, unknown>;
+  automation_key: string;
+};
+
+const CLOUDINARY_HOST = "res.cloudinary.com";
+
+/**
+ * The metadata key the publisher reads to recognise a handmade film. It is repeated here rather
+ * than imported so this module stays free of runtime dependencies and can be tested on its own;
+ * manual-episode-placement.test.ts fails if the two ever disagree.
+ */
+export const MANUAL_EPISODE_APPROVAL_KEY = "manualEpisodeApproval";
+const SHA256 = /^[a-f0-9]{64}$/;
+const MAX_DURATION_SECONDS = 60 * 60;
+const MAX_FUTURE_SKEW_MS = 5 * 60_000;
+
+export class ManualEpisodePlacementError extends Error {
+  readonly reason: string;
+  constructor(reason: string, message: string) {
+    super(message);
+    this.name = "ManualEpisodePlacementError";
+    this.reason = reason;
+  }
+}
+
+function requireText(value: unknown, field: string, max = 5000): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) throw new ManualEpisodePlacementError(field + "_missing", field + " is required to place a film.");
+  if (text.length > max) throw new ManualEpisodePlacementError(field + "_too_long", field + " is longer than " + max + " characters.");
+  return text;
+}
+
+/**
+ * The queue row for one handmade film, or a refusal.
+ *
+ * Refused rather than repaired: a kids film, a URL that is not the project's own Cloudinary host,
+ * a hash that is not a hash, a duration outside a film's range, or an approval timestamp in the
+ * future are all cases where writing the row would publish something nobody approved.
+ */
+export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): ManualEpisodeQueueRow {
+  if (placement.audience !== "general") {
+    throw new ManualEpisodePlacementError(
+      "kids_audience",
+      "Handmade kids films are not placed by this path: kids publication runs through the automated child-safety QA chain.",
+    );
+  }
+
+  let url: URL;
+  try {
+    url = new URL(placement.videoUrl);
+  } catch {
+    throw new ManualEpisodePlacementError("video_url_invalid", "The film's media URL is not a valid absolute URL.");
+  }
+  if (url.protocol !== "https:" || url.hostname.toLowerCase() !== CLOUDINARY_HOST || url.username || url.password) {
+    throw new ManualEpisodePlacementError(
+      "video_url_not_cloudinary",
+      "The publisher only uploads media from the project's Cloudinary host over HTTPS.",
+    );
+  }
+
+  const title = requireText(placement.title, "title", 200);
+  const description = requireText(placement.description, "description");
+  const approver = requireText(placement.approver, "approver", 120);
+  if (/^(auto|system|default|any|all|\*)$/i.test(approver)) {
+    throw new ManualEpisodePlacementError("approver_not_a_person", "The approval must name the person who gave it.");
+  }
+
+  const approvedAt = requireText(placement.approvedAt, "approved_at", 40);
+  const approvedMs = Date.parse(approvedAt);
+  if (!Number.isFinite(approvedMs)) {
+    throw new ManualEpisodePlacementError("approved_at_invalid", "The approval time is not a date.");
+  }
+  if (approvedMs > Date.now() + MAX_FUTURE_SKEW_MS) {
+    throw new ManualEpisodePlacementError("approved_at_in_the_future", "The approval time is in the future.");
+  }
+
+  const fileSha256 = String(placement.fileSha256 ?? "").trim().toLowerCase();
+  if (!SHA256.test(fileSha256)) {
+    throw new ManualEpisodePlacementError("file_sha256_invalid", "The approval must name the file by its sha256.");
+  }
+
+  const durationSeconds = Number(placement.durationSeconds);
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > MAX_DURATION_SECONDS) {
+    throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
+  }
+
+  const requested = placement.targets && placement.targets.length > 0 ? placement.targets : (["youtube", "facebook"] as ManualEpisodeTargets[]);
+  const targets = [...new Set(requested)];
+  if (targets.some((target) => target !== "youtube" && target !== "facebook")) {
+    throw new ManualEpisodePlacementError("target_unknown", "Only youtube and facebook are placement targets here.");
+  }
+
+  const privacyStatus = placement.privacyStatus ?? "public";
+  if (privacyStatus !== "public" && privacyStatus !== "unlisted" && privacyStatus !== "private") {
+    throw new ManualEpisodePlacementError("privacy_status_invalid", "The privacy status is not one the publishers accept.");
+  }
+
+  const requestId = typeof placement.requestId === "string" && placement.requestId.trim() ? placement.requestId.trim() : null;
+  const scheduledAt = placement.scheduledAt ?? null;
+  if (scheduledAt !== null && !Number.isFinite(Date.parse(scheduledAt))) {
+    throw new ManualEpisodePlacementError("scheduled_at_invalid", "The scheduled time is not a date.");
+  }
+
+  // The key is stable per film and per target set, so placing the same film twice finds the row
+  // the first placement wrote instead of queueing a second upload of it.
+  const automationKey = "manual-episode:" + (requestId ?? fileSha256) + ":" + targets.slice().sort().join("+");
+
+  return {
+    content_type: "clay_video",
+    content_id: requestId,
+    title,
+    body: description,
+    video_url: url.toString(),
+    target_platforms: targets,
+    status: "queued",
+    scheduled_at: scheduledAt,
+    metadata: {
+      automationKey,
+      placement: "manual",
+      publicPath: placement.publicPath ?? null,
+      audience: "general",
+      authBlocked: false,
+      attempts: 0,
+      maxAttempts: 5,
+      nextRetryAt: null,
+      [MANUAL_EPISODE_APPROVAL_KEY]: {
+        approver,
+        approvedAt,
+        fileSha256,
+        durationSeconds: Math.round(durationSeconds),
+        title: Object.fromEntries(targets.map((target) => [target, title])),
+        description: Object.fromEntries(targets.map((target) => [target, description])),
+        privacyStatus,
+        platformAudience: "general",
+        containsSyntheticMedia: placement.containsSyntheticMedia === true,
+      },
+    },
+    automation_key: automationKey,
+  };
+}
+
+export type AdminRequestFn = <T>(path: string, init?: RequestInit) => Promise<T | null>;
+
+export type ManualEpisodePlacementResult = {
+  status: "queued" | "already_queued";
+  queueRowId: string | null;
+  scheduledAt: string | null;
+  targets: ManualEpisodeTargets[];
+};
+
+type ExistingRow = { id: string; status: string | null };
+
+/**
+ * Write the queue row, or report the one that is already there.
+ *
+ * Idempotent on purpose. A second placement of the same film - a retried request, a second admin
+ * clicking twice, a rerun after a timeout - must not put a second copy of the film on the channel,
+ * and the check is by content id when there is one and by media URL when there is not, which is
+ * how the admin screens already look a row up.
+ */
+export async function placeManualEpisodeForPublish(
+  placement: ManualEpisodePlacement,
+  adminRequest: AdminRequestFn,
+): Promise<ManualEpisodePlacementResult> {
+  const row = buildManualEpisodeQueueRow(placement);
+
+  const filter = row.content_id
+    ? "content_id=eq." + encodeURIComponent(row.content_id)
+    : "video_url=eq." + encodeURIComponent(row.video_url);
+  const existing = await adminRequest<ExistingRow[]>(
+    "/rest/v1/social_publish_queue?" + filter + "&select=id,status&limit=1",
+  );
+  if (!Array.isArray(existing)) {
+    throw new ManualEpisodePlacementError("queue_lookup_failed", "The social queue could not be read, so nothing was written.");
+  }
+  if (existing.length > 0 && existing[0]?.id) {
+    return { status: "already_queued", queueRowId: existing[0].id, scheduledAt: row.scheduled_at, targets: row.target_platforms };
+  }
+
+  const inserted = await adminRequest<ExistingRow[]>("/rest/v1/social_publish_queue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify(row),
+  });
+  if (!Array.isArray(inserted) || inserted.length !== 1 || !inserted[0]?.id) {
+    throw new ManualEpisodePlacementError("queue_insert_unconfirmed", "The queue row was not confirmed, so the film is not placed.");
+  }
+
+  return { status: "queued", queueRowId: inserted[0].id, scheduledAt: row.scheduled_at, targets: row.target_platforms };
+}
