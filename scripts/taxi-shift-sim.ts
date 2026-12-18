@@ -55,6 +55,12 @@ type ShiftResult = {
   lost: Record<string, number>;
   stuckRecoveries: number;
   blockedTicks: number;
+  /** Times the route-follower entered a loop it could not close, per shift. */
+  orbitIncidents: number;
+  /** Seconds the car spent deliberately stopped rather than stuck. */
+  stoppedByDesign: number;
+  /** Ticks spent blocked, by whatever blocked the car. */
+  blockedBy: Record<string, number>;
 };
 
 function runShift(seed: number, difficulty: "easy" | "normal" | "hard"): ShiftResult {

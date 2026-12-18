@@ -87,7 +87,7 @@ console.log(JSON.stringify({
   pinInsideFootprint: insideBuilding(pin.x, pin.z, 0),
   pinBlockedForCarRadius1_5: insideBuilding(pin.x, pin.z, 1.5),
   pinInsideAnyBuilding: containing,
-  pinNearestDriveableRoad: { street: road.name ?? road.street ?? null, clearance: Math.round(road.clearance * 100) / 100 },
+  pinNearestDriveableRoad: { street: road.name ?? null, clearance: Math.round(road.clearance * 100) / 100 },
   pinNearestAnyRoad: { clearance: Math.round(roadAll.clearance * 100) / 100 },
   firstPickup: pickup ? { ar: pickup.ar, x: Math.round(pickup.x * 10) / 10, z: Math.round(pickup.z * 10) / 10, insideFootprint: insideBuilding(pickup.x, pickup.z, 0) } : null,
   routeMetres: route ? Math.round(route.metres) : null,
