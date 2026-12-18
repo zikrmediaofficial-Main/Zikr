@@ -15,6 +15,16 @@
  * match both of them, and the word order has to survive. Forgiving spelling keeps a real chapter in;
  * the order requirement is what keeps a different chapter out, which is why the threshold is set from
  * measurements of true and false matches rather than picked.
+ *
+ * WHY A WORD IS MATCHED ON ITS LETTERS AND NOT ON ITS WHOLE SHAPE. Requiring a heard token to be 75%
+ * the same word refused Al-Balad 90 - score 0.814, ayah 11 matched 0 of 3 words - while every word of
+ * that ayah was in the recording: «فلا اقتحم العقبة» came back as «فلقت حمل عقبه», and «العقبة» lost
+ * only its article. A matcher that cannot see a mangled word does not merely refuse good chapters: it
+ * also accepts whatever the score happens to land on, which is how the same run produced ayah 13
+ * starting at 85.04s before ayah 12 ended at 86.18s. So a word now matches on the share of its
+ * letters the token contains, in order, and on its form with the leading particles an aligner drops
+ * («وللآخرة» heard as «آخرة»). The order requirement and the merge allowance are unchanged, and the
+ * floor is still measured rather than guessed.
  */
 export type HeardWord = {
   startSeconds: number;
@@ -68,6 +78,11 @@ const FUZZY_SIMILARITY = 0.75;
 const MATCH_EXACT = 3;
 const MATCH_FUZZY = 2;
 const MATCH_MERGED = 2;
+/** Enough letters in the right order to place the word, but not enough to call it the same word. */
+const MATCH_COVERAGE = 1.5;
+/** Share of the shorter word's letters a token must contain, in order, to place it. */
+const COVERAGE_FLOOR = 0.8;
+const COVERAGE_MIN_LETTERS = 4;
 const GAP = -1;
 const MISMATCH = -2;
 
@@ -121,6 +136,82 @@ function similarity(a: string, b: string): number {
   return 1 - previous[b.length] / Math.max(a.length, b.length);
 }
 
+/**
+ * Leading particles an aligner keeps, drops or runs into the word: «وللآخرة» heard as «آخرة», «وبالبلد»
+ * as «البلد». Only the front of the word is stripped, and never down to fewer than two letters, so a
+ * particle is not allowed to turn one word into another.
+ */
+const PARTICLES = ["وال", "فال", "بال", "كال", "لل", "ال", "و", "ف", "ب", "ك", "ل"];
+
+function withoutParticles(word: string): string[] {
+  const forms = new Set<string>([word]);
+  for (const first of PARTICLES) {
+    if (!word.startsWith(first) || word.length - first.length < 2) continue;
+    const once = word.slice(first.length);
+    forms.add(once);
+    for (const second of PARTICLES) {
+      if (once.startsWith(second) && once.length - second.length >= 2) forms.add(once.slice(second.length));
+    }
+  }
+  return [...forms];
+}
+
+function longestCommonLetters(a: string, b: string): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const previous = new Array<number>(b.length + 1).fill(0);
+  const current = new Array<number>(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] = a[i - 1] === b[j - 1] ? previous[j - 1] + 1 : Math.max(previous[j], current[j - 1]);
+    }
+    for (let j = 0; j <= b.length; j += 1) previous[j] = current[j];
+  }
+  return previous[b.length];
+}
+
+/**
+ * How well a heard token stands for a mushaf word: the same word, a near miss, the same word with its
+ * particles gone, or enough of its letters in the right order. Anything else is a mismatch.
+ */
+function wordMatch(expected: string, heard: string): number {
+  if (expected === heard) return MATCH_EXACT;
+  if (similarity(expected, heard) >= FUZZY_SIMILARITY) return MATCH_FUZZY;
+  for (const form of withoutParticles(expected)) {
+    for (const other of withoutParticles(heard)) {
+      if (form === other || similarity(form, other) >= FUZZY_SIMILARITY) return MATCH_FUZZY;
+    }
+  }
+  const shared = longestCommonLetters(expected, heard);
+  const shorter = Math.min(expected.length, heard.length);
+  if (
+    shared >= COVERAGE_MIN_LETTERS &&
+    shorter > 0 &&
+    shared / shorter >= COVERAGE_FLOOR &&
+    expected[0] === heard[0]
+  ) {
+    return MATCH_COVERAGE;
+  }
+  // A short word the token swallowed whole: «لها» heard inside «حالها», where the aligner ran «أوحى لها»
+  // together. All of its letters have to be there, in order, and it has to be long enough that a two-letter
+  // particle cannot match half the mushaf.
+  if (shorter >= 3 && shared === shorter) return MATCH_COVERAGE;
+  return MISMATCH;
+}
+
+/**
+ * A token that swallowed two words. Stricter than a single word: the whole joined phrase has to look
+ * like the token, or the merge allowance starts placing words that were never said.
+ */
+function mergedMatch(joined: string, heard: string): boolean {
+  if (similarity(joined, heard) >= FUZZY_SIMILARITY) return true;
+  for (const form of withoutParticles(joined)) {
+    for (const other of withoutParticles(heard)) {
+      if (form === other || similarity(form, other) >= FUZZY_SIMILARITY) return true;
+    }
+  }
+  return false;
+}
+
 type MushafToken = { word: string; ayahNumber: number };
 type MatchedPair = { heardIndex: number; mushafIndices: number[] };
 
@@ -136,17 +227,11 @@ function alignSequences(heard: readonly string[], mushaf: readonly MushafToken[]
   for (let j = 1; j <= m; j += 1) score[0][j] = j * GAP;
 
   const step = (i: number, j: number): number => {
-    const single = (() => {
-      const sim = similarity(heard[i - 1], mushaf[j - 1].word);
-      if (sim === 1) return MATCH_EXACT;
-      if (sim >= FUZZY_SIMILARITY) return MATCH_FUZZY;
-      return MISMATCH;
-    })();
+    const single = wordMatch(mushaf[j - 1].word, heard[i - 1]);
     let best = score[i - 1][j - 1] + single;
     if (j >= 2) {
       const joined = mushaf[j - 2].word + mushaf[j - 1].word;
-      const sim = similarity(heard[i - 1], joined);
-      if (sim >= FUZZY_SIMILARITY) best = Math.max(best, score[i - 1][j - 2] + MATCH_MERGED);
+      if (mergedMatch(joined, heard[i - 1])) best = Math.max(best, score[i - 1][j - 2] + MATCH_MERGED);
     }
     return Math.max(best, score[i - 1][j] + GAP, score[i][j - 1] + GAP);
   };
@@ -159,15 +244,10 @@ function alignSequences(heard: readonly string[], mushaf: readonly MushafToken[]
   let i = n;
   let j = m;
   while (i > 0 && j > 0) {
-    const single = (() => {
-      const sim = similarity(heard[i - 1], mushaf[j - 1].word);
-      if (sim === 1) return MATCH_EXACT;
-      if (sim >= FUZZY_SIMILARITY) return MATCH_FUZZY;
-      return MISMATCH;
-    })();
+    const single = wordMatch(mushaf[j - 1].word, heard[i - 1]);
     const diagonal = score[i - 1][j - 1] + single;
     const mergedScore =
-      j >= 2 && similarity(heard[i - 1], mushaf[j - 2].word + mushaf[j - 1].word) >= FUZZY_SIMILARITY
+      j >= 2 && mergedMatch(mushaf[j - 2].word + mushaf[j - 1].word, heard[i - 1])
         ? score[i - 1][j - 2] + MATCH_MERGED
         : Number.NEGATIVE_INFINITY;
     if (single !== MISMATCH && diagonal === score[i][j]) {
@@ -253,19 +333,30 @@ export function checkQuranAlignment(input: {
     }
     const first = heardWords[range.first];
     const last = heardWords[range.last];
-    const before = range.first > 0 ? heardWords[range.first - 1] : undefined;
     const after = range.last + 1 < heardWords.length ? heardWords[range.last + 1] : undefined;
     return {
       ayahNumber: ayah.ayahNumber,
       heardStartSeconds: first.startSeconds,
       heardEndSeconds: last.endSeconds,
-      // The recording's own head carries the basmala the reciter opens with, so ayah 1 starts at zero.
-      cutStartSeconds: before ? between(before.endSeconds, first.startSeconds) : 0,
+      cutStartSeconds: 0,
       cutEndSeconds: after ? between(last.endSeconds, after.startSeconds) : last.endSeconds,
       matchedWords,
       mushafWords: mushafWordsPerAyah.get(ayah.ayahNumber) ?? 0,
     };
   });
+
+  // A cut starts where the previous one ended, not at this ayah's first matched word. The tokens between
+  // the two are words the aligner heard but could not place, and they belong to the ayah that follows: a
+  // particle it split off («وللآخرة» heard as «ولل» then «آخرة») or a word it mangled past recognition. Placing
+  // the start at the first matched word instead clips them, which is how Al-Baqarah's neighbour surahs lost
+  // their opening words - Ad-Duha 93 cut ayah 4 at 23.72s with «آخرة» heard at 22.58, and Quraysh 106 cut ayah 2
+  // at 14.06s with «إيلافهم» heard at 11.70.
+  for (let index = 1; index < ayahs.length; index += 1) {
+    const previous = ayahs[index - 1];
+    if (previous.cutEndSeconds > 0) {
+      ayahs[index] = { ...ayahs[index], cutStartSeconds: previous.cutEndSeconds };
+    }
+  }
 
   const matchedTotal = ayahs.reduce((sum, ayah) => sum + ayah.matchedWords, 0);
   const score = mushafTokens.length === 0 ? 0 : matchedTotal / mushafTokens.length;

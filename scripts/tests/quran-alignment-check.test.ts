@@ -101,6 +101,37 @@ function main() {
   assert.deepEqual(partial.unconfirmedAyahs, [4]);
   assert.ok(!partial.ok && partial.reason.includes("ayah 4"));
 
+  // A word the aligner mangled past recognition still confirms its ayah, and the cut does not start after it.
+  // This is Al-Balad 90 as whisper heard it: «فلا اقتحم العقبة» came back as «فلقت حمل عقبه», ayah 11 matched
+  // nothing at the old word-shape floor, and the chapter was refused with every word of it in the recording.
+  const heard90: HeardWord[] = [
+    { startSeconds: 69.42, endSeconds: 70.9, text: "وهديناه" },
+    { startSeconds: 70.9, endSeconds: 74.38, text: "النجدين" },
+    { startSeconds: 74.38, endSeconds: 76.0, text: "فلقت" },
+    { startSeconds: 76.0, endSeconds: 77.4, text: "حمل" },
+    { startSeconds: 77.4, endSeconds: 80.22, text: "عقبه" },
+    { startSeconds: 80.22, endSeconds: 81.5, text: "وما" },
+    { startSeconds: 81.5, endSeconds: 82.9, text: "ادري" },
+    { startSeconds: 82.9, endSeconds: 84.4, text: "كما" },
+    { startSeconds: 84.4, endSeconds: 86.18, text: "العقبه" },
+  ];
+  const ayahs90: MushafAyah[] = [
+    { ayahNumber: 10, text: "وَهَدَيْنَٰهُ ٱلنَّجْدَيْنِ" },
+    { ayahNumber: 11, text: "فَلَا ٱقْتَحَمَ ٱلْعَقَبَةَ" },
+    { ayahNumber: 12, text: "وَمَآ أَدْرَىٰكَ مَا ٱلْعَقَبَةُ" },
+  ];
+  const balad = checkQuranAlignment({ surahId: 90, ayahs: ayahs90, heard: heard90 });
+  assert.equal(balad.ok, true, balad.ok ? "" : balad.reason);
+  assert.ok(balad.ayahs[1].matchedWords >= 1, "ayah 11 is placed from «عقبه» even though «اقتحم» was lost");
+  assert.ok(
+    balad.ayahs[1].cutStartSeconds <= 74.38,
+    `ayah 11 starts at ${balad.ayahs[1].cutStartSeconds}, which clips «فلقت»`,
+  );
+  assert.ok(
+    balad.ayahs[2].cutStartSeconds <= 80.22,
+    `ayah 12 starts at ${balad.ayahs[2].cutStartSeconds}, which clips «وما»`,
+  );
+
   // Nothing heard is a refusal, not an empty success.
   const silent = checkQuranAlignment({ surahId: 105, ayahs: ayahs105, heard: [] });
   assert.equal(silent.ok, false);
