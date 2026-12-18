@@ -15,8 +15,10 @@
  *                  claim about what happened - and names the verse it rests on. Where a retelling also
  *                  reproduces a stretch of the verse, that stretch is recorded on the segment, because a
  *                  segment that quotes four words inside a paraphrase must not be certified as a quote.
- *  - not present   the segment rests on nothing: it addresses the viewer rather than the text. This is
- *                  not a gap to fill. It is the finding.
+ *  - `craft`       the segment rests on nothing: it addresses the viewer rather than the text. Not a
+ *                  gap to fill and not a defect - it is the show's own voice, on the record as such.
+ *                  Forcing a verse onto «اتصل بأمك بدري» would mean inventing a source to satisfy a
+ *                  schema, which is the failure this markup exists to design out.
  *
  * What marking all forty segments found, measured on 2026-12-18:
  *
@@ -38,7 +40,8 @@ export type HadySegmentId = "hook" | "advice" | "story" | "reflection" | "closin
 
 export type HadySegmentMarkup =
   | { kind: "quoted"; reference: string; words: string }
-  | { kind: "retelling"; source: string; quoted?: { reference: string; words: string } };
+  | { kind: "retelling"; source: string; quoted?: { reference: string; words: string } }
+  | { kind: "craft" };
 
 export type HadyScriptMarkup = Partial<Record<HadySegmentId, HadySegmentMarkup>>;
 
@@ -46,61 +49,76 @@ export type HadyScriptMarkup = Partial<Record<HadySegmentId, HadySegmentMarkup>>
 export const HADY_EPISODE_SEGMENT_MARKUP: Readonly<Record<number, HadyScriptMarkup>> = {
   1: {
     hook: { kind: "retelling", source: "quran:21:83" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:21:83",
       quoted: { reference: "quran:21:83", words: "الضر، وأنت أرحم" },
     },
     reflection: { kind: "retelling", source: "quran:21:83" },
+    closing: { kind: "craft" },
   },
   2: {
     hook: { kind: "retelling", source: "quran:27:19" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:27:19",
       quoted: { reference: "quran:27:19", words: "وأدخلني برحمتك في عبادك" },
     },
     reflection: { kind: "retelling", source: "quran:27:19" },
+    closing: { kind: "craft" },
   },
   3: {
     hook: { kind: "retelling", source: "quran:9:40" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:9:40",
       quoted: { reference: "quran:9:40", words: "لا تحزن، إن الله معنا" },
     },
     reflection: { kind: "retelling", source: "quran:9:40" },
+    closing: { kind: "craft" },
   },
   4: {
     hook: { kind: "retelling", source: "quran:12:92" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:12:92",
       quoted: { reference: "quran:12:92", words: "لا تثريب عليكم اليوم، يغفر الله لكم، وهو أرحم" },
     },
     reflection: { kind: "retelling", source: "quran:12:92" },
+    closing: { kind: "craft" },
   },
   5: {
     hook: { kind: "retelling", source: "quran:19:47" },
+    advice: { kind: "craft" },
     story: { kind: "retelling", source: "quran:19:47" },
     reflection: { kind: "retelling", source: "quran:19:47" },
+    closing: { kind: "craft" },
   },
   6: {
     hook: { kind: "retelling", source: "quran:12:87" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:12:87",
       quoted: { reference: "quran:12:87", words: "اذهبوا فتحسسوا من يوسف وأخيه، ولا" },
     },
     reflection: { kind: "retelling", source: "quran:12:87" },
+    closing: { kind: "craft" },
   },
   7: {
     hook: { kind: "retelling", source: "quran:31:18" },
+    advice: { kind: "craft" },
     story: { kind: "retelling", source: "quran:31:18" },
     reflection: { kind: "retelling", source: "quran:31:18" },
+    closing: { kind: "craft" },
   },
   8: {
     hook: { kind: "retelling", source: "quran:7:23" },
+    advice: { kind: "craft" },
     story: {
       kind: "retelling",
       source: "quran:7:23",
@@ -110,5 +128,6 @@ export const HADY_EPISODE_SEGMENT_MARKUP: Readonly<Record<number, HadyScriptMark
       },
     },
     reflection: { kind: "retelling", source: "quran:7:23" },
+    closing: { kind: "craft" },
   },
 };
