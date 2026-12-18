@@ -71,6 +71,13 @@ export type VideoLibrary = {
   scenes: Section<GeneratedScene[]>;
   lastCapture: CaptureLine;
   programmes: Section<ProgrammeShelf[]>;
+  /**
+   * Requests that carry no workflow key at all, so the shelves cannot attribute them to a programme.
+   * Counted separately from zero on a shelf, because a shelf reading 0 and a page that cannot tell
+   * used to show the same number - and a zero that means "none" and a zero that means "we cannot
+   * tell" are different facts.
+   */
+  unattributed: number;
   ungrouped: number;
 };
 
@@ -147,7 +154,7 @@ function readCapture(content: unknown): CaptureLine {
 }
 
 export async function loadVideoLibrary(): Promise<VideoLibrary> {
-  const [sceneRead, captureRead, episodeRead] = await Promise.all([
+  const [sceneRead, captureRead, unattributedRead, episodeRead] = await Promise.all([
     supabaseServerAdminRequest<Array<Record<string, unknown>>>(
       "/rest/v1/video_clip_library?select=id,title,topic,mood,visual_theme,duration_seconds,video_url,created_at" +
         "&origin=eq.generated&status=eq.approved&order=created_at.desc&limit=24",
@@ -161,6 +168,12 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
     // and nothing else. Measured 2026-12-17: the same table through the admin API was 765KB for 101
     // rows and took 1.6s at best, 5.5s at worst; the page that read it took 0.7s on a good pass and
     // 11.8s on a bad one.
+    // Requests that carry no workflow key at all - ids only, so the cost is a few bytes a row rather
+    // than the whole content column. The cap is deliberate: past a thousand unattributed requests the
+    // number is a problem of its own and the page says «أكثر من ١٠٠٠» rather than lying.
+    supabaseServerAdminRequest<Array<Record<string, unknown>>>(
+      "/rest/v1/video_generation_requests?select=id&content->>workflow=is.null&limit=1000",
+    ).catch(() => null),
     supabaseServerAdminRequest<Array<Record<string, unknown>>>(
       "/rest/v1/video_generation_requests" +
         "?select=id,title,status,created_at,workflow:content->>workflow,seriesTitle:content->>seriesTitle" +
@@ -201,6 +214,7 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
     .find((entry): entry is NonNullable<CaptureLine> => entry !== null) ?? null;
 
   // ---- حلقات البرامج ----------------------------------------------------------------------------
+  const unattributed = Array.isArray(unattributedRead) ? unattributedRead.length : -1;
   let programmes: Section<ProgrammeShelf[]>;
   let ungrouped = 0;
   if (!Array.isArray(episodeRead)) {
@@ -253,5 +267,5 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
       : { state: "empty", noteAr: "لا توجد حلقات مرتبطة ببرنامج بعد." };
   }
 
-  return { campaigns, scenes, lastCapture, programmes, ungrouped };
+  return { campaigns, scenes, lastCapture, programmes, ungrouped, unattributed };
 }
