@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterValue, keysetPredicate, parseOrder } from "../lib/offline-export-keyset.mjs";
+import { filterValue, keysetPredicate, pageSizeFor, parseOrder } from "../lib/offline-export-keyset.mjs";
 
 /**
  * How many cases this file declares, and how many actually ran.
@@ -20,7 +20,7 @@ import { filterValue, keysetPredicate, parseOrder } from "../lib/offline-export-
  * last case asserts the count: if a future import ends the process early again, this fails instead of
  * reporting a green that proves nothing.
  */
-const EXPECTED_CASES = 5;
+const EXPECTED_CASES = 7;
 let ran = 0;
 const counted = (name, fn) => test(name, async (t) => {
   ran += 1;
@@ -72,7 +72,21 @@ counted("a single-column order is one comparison, not a nested and()", () => {
   assert.equal(predicate, "or=(id.gt.7)");
 });
 
-// This case is deliberately not counted: it asserts the five above it ran. It cannot catch a process
+
+counted("the wide tables page at 250 and everything else keeps 1,000", () => {
+  for (const table of ["hadiths", "quran_ayahs", "quran_tafsir"]) {
+    assert.equal(pageSizeFor(table), 250, `${table} carries thousand-character bodies, so its page is 250`);
+  }
+  for (const table of ["quran_audio", "quran_surahs", "hadith_books", "articles"]) {
+    assert.equal(pageSizeFor(table), 1000, `${table} is narrow or small enough for a full page`);
+  }
+});
+
+counted("a table nobody declared pages at the default rather than at zero", () => {
+  assert.equal(pageSizeFor("a_table_added_next_month"), 1000);
+});
+
+// This case is deliberately not counted: it asserts the seven above it ran. It cannot catch a process
 // that exits during import - nothing runs then, including this - which is why the module under test
 // is a helpers file with no side effects, and why the exporter's own main guard matters.
 test("every case in this file ran", () => {
