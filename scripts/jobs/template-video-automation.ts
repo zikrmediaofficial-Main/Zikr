@@ -3709,6 +3709,23 @@ async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   if (!Number.isFinite(peakDb) || peakDb < -50) {
     throw new Error("Rendered audio is silent or too quiet; refusing to mark the video complete.");
   }
+  // A film that peaks at or above full scale is a defect in published content, not a preference:
+  // on a recitation it is clipping. The render asks loudnorm for -1.5 dBTP, but an encoder can
+  // overshoot the target it was given, so the delivered file is measured instead of trusted.
+  // True peak, not sample peak: the overshoot that matters is between samples and a sample-peak
+  // reading cannot see it.
+  const { stderr: peakStderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-i", pathname, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-",
+  ], { maxBuffer: 4 * 1024 * 1024, signal });
+  const truePeakMatch = peakStderr.split("Summary:").pop()?.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/i);
+  const truePeakDb = truePeakMatch ? Number(truePeakMatch[1]) : null;
+  if (truePeakDb !== null && truePeakDb > -1) {
+    throw new Error(
+      "الملف الصوتي للفيلم يبلغ ذروته " +
+        truePeakDb.toFixed(1) +
+        " dBFS، وهو أعلى من الحد المسموح -1.0 dBFS؛ يُرفض الفيلم بدل نشر صوت مقصوص. اضبط الكسب قبل الترميز ثم أعد التوليد.",
+    );
+  }
 }
 
 async function assertNarrationQuality(pathname: string, text: string, category: string, audience?: unknown, signal?: AbortSignal) {
