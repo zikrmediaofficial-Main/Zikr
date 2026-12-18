@@ -22,7 +22,8 @@ export type SavedVideoStatus =
   | "completed"
   | "failed"
   | "retry_wait"
-  | "cancelled";
+  | "cancelled"
+  | "needs_source";
 
 export type SavedVideoRow = {
   id: string;
@@ -50,6 +51,8 @@ const STATUS: Record<SavedVideoStatus, { label: string; ink: string; bg: string 
   failed: { label: "فشل", ink: "var(--s-bad)", bg: "var(--s-bad-bg)" },
   retry_wait: { label: "بانتظار إعادة المحاولة", ink: "var(--s-warn)", bg: "var(--s-warn-bg)" },
   cancelled: { label: "ملغي", ink: "var(--s-ink-faint)", bg: "var(--s-panel-sunk)" },
+  // A content gap, not a fault: the row has no published source, and no retry changes that.
+  needs_source: { label: "بحاجة إلى مصدر", ink: "var(--s-warn)", bg: "var(--s-warn-bg)" },
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -75,7 +78,7 @@ const FILTERS: Array<{ id: Filter; label: string; statuses?: SavedVideoStatus[] 
   { id: "all", label: "الكل" },
   { id: "open", label: "مسودات قيد العمل", statuses: ["pending", "processing", "retry_wait"] },
   { id: "done", label: "مكتملة", statuses: ["completed"] },
-  { id: "failed", label: "تحتاج مراجعة", statuses: ["failed", "cancelled"] },
+  { id: "failed", label: "تحتاج مراجعة", statuses: ["failed", "cancelled", "needs_source"] },
 ];
 
 const AR_DATE = new Intl.DateTimeFormat("ar-EG", {

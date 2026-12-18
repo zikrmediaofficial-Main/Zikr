@@ -94,6 +94,32 @@ Only newly created rows at or after `SOCIAL_PUBLISH_AFTER` are eligible. The his
 
 The internal website video catalog and `content_publish_queue` remain independent from external social delivery. A video may appear on the ZIKR website without being posted publicly to a social platform.
 
+## A completed row is not a queued row: the fourth state
+
+Every state we describe is a queue state - queued, processing, published, partial, failed, retired - and a
+`video_generation_requests` row can be `completed`, with a rendered MP4 on Cloudinary, and have no
+`social_publish_queue` row at all. Nothing is due to pick it up, so no sweep sees it and it never publishes.
+It sits there.
+
+That is not an error, and it is not the same as a failure. It is the state a film is in between "the file
+exists" and "somebody scheduled it", and it is where six surah films sat on 15-18 December 2026 with the card
+label in place of the verse: two of them published, the rest waited. A wrong film in this state is invisible
+rather than broken, and the only way to find it is to look for it:
+
+```sql
+select r.id, r.title, r.created_at
+from video_generation_requests r
+where r.status = 'completed'
+  and r.video_url is not null
+  and not exists (select 1 from social_publish_queue q where q.content_id = r.id)
+order by r.created_at desc;
+```
+
+A row that is completed, measured and correct is a film waiting for a slot. A row that has been completed and
+unscheduled for longer than the scheduling window is either waiting for a decision or forgotten, and the query
+above is how a person tells which. When this state is checked, say which of the two it is on the row rather
+than leaving the next reader to guess.
+
 ## Admin Run Now
 
 Admin Run Now does not run a second scheduler; the shared social queue has one bounded 15-minute retry schedule plus the immediate post-generation trigger.
