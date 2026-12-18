@@ -2018,6 +2018,13 @@ jobs:
           # our own warming was making the site time out for readers. A route that changed nothing
           # has the same cached bytes it had before this deploy.
           SERVED=$(curl -s -m 10 -A "zikr-deploy-warm/1.0" "${SITE_URL:-https://zikrmediaofficial.dpdns.org}/api/health" | sed -n 's/.*"commit":"\([a-f0-9]\{40\}\)".*/\1/p' || true)
+          # The deploy job checks out with fetch-depth 2, so the commit readers are being served is
+          # NOT in the clone and `git cat-file -e` fails - which sent the first deploy of this change
+          # straight to the fallback and warmed all 3701 routes for fifteen minutes. Fetch that one
+          # commit before deciding, and only fall back when even that fails.
+          if [ -n "$SERVED" ] && ! git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
+            git fetch --depth 1 --quiet origin "$SERVED" 2>/dev/null || true
+          fi
           if [ -n "$SERVED" ] && git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
             git diff --name-only "$SERVED" HEAD > /tmp/changed-files.txt || true
             echo "[warm] diff ${SERVED:0:8}..HEAD: $(wc -l < /tmp/changed-files.txt) changed files"

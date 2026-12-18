@@ -67,7 +67,13 @@ export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400 }) 
     if (route && available.has(route) && !changed.includes(route)) changed.push(route);
   }
   const routes = [...new Set([...landing, ...changed])];
-  if (routes.length === 0) return { routes: [...available], reason: "empty-selection" };
+  if (routes.length === 0) {
+    // An empty selection still warms something, and still within the bound: the landing list first,
+    // then the rest of the site in a stable order. A cap that only applies to the well-behaved path
+    // is a cap that exists on paper - which is how 3701 routes reached a fifteen-minute step.
+    const all = [...landing, ...[...available].filter((route) => !landing.includes(route)).sort()];
+    return { routes: all.slice(0, maxRoutes), reason: all.length > maxRoutes ? "empty-selection-capped" : "empty-selection" };
+  }
   if (routes.length > maxRoutes) {
     // Landing routes first, then the changed ones in order, so a cap never drops the front page.
     return { routes: routes.slice(0, maxRoutes), reason: "capped" };
@@ -94,9 +100,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     fallback = "no-changed-files";
   }
   if (fallback) {
+    // The cap holds here too: an unknown base warms the landing list plus the first maxRoutes, and
+    // says so, rather than spending a fifteen-minute budget on a whole sitemap.
     const all = manifestRoutes.filter((route) => !SKIP.test(route));
-    console.error(`[warm] ${fallback}: warming all ${all.length} routes`);
-    process.stdout.write(all.join("\n") + "\n");
+    const landing = LANDING_ROUTES.filter((route) => all.includes(route));
+    const ordered = [...landing, ...all.filter((route) => !landing.includes(route)).sort()];
+    const chosen = ordered.slice(0, maxRoutes);
+    console.error(
+      `[warm] ${fallback}: ${ordered.length} routes known, warming ${chosen.length}` +
+        (ordered.length > chosen.length ? " (capped)" : ""),
+    );
+    process.stdout.write(chosen.join("\n") + "\n");
     process.exit(0);
   }
   const { routes, reason } = selectRoutes({ manifestRoutes, changedFiles, maxRoutes });
