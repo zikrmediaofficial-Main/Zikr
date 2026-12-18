@@ -29,6 +29,7 @@ const ARTICLES_DIR = "content/articles";
 const OUT = "content/article-catalogue.json";
 const REPORT_OUT = "content/article-catalogue.report.json";
 const ROWS_BUNDLE = "public/content-bundles/article-rows.json";
+const CATEGORIES_SNAPSHOT = "public/offline-content/v1/article_categories.json";
 const MAX_COMMITTED_AGE_DAYS = 30;
 const PAGE_SIZE = 1000;
 const ATTEMPTS = 3;
@@ -84,9 +85,9 @@ function fileRows() {
  * when it is older than the limit, because a month-old taxonomy is the thing this step exists to
  * stop.
  */
-function keepCommittedCatalogue() {
+function keepCommittedCatalogue(reason = "NO DATABASE CONFIGURATION") {
   if (!existsSync(OUT)) {
-    console.error(`[article-catalogue] no database configuration and no ${OUT}; there is nothing to build a catalogue from.`);
+    console.error(`[article-catalogue] ${reason.toLowerCase()} and no ${OUT}; there is nothing to build a catalogue from.`);
     process.exit(1);
   }
   let committed;
@@ -103,7 +104,7 @@ function keepCommittedCatalogue() {
   const published = Object.values(committed.articles ?? {}).filter((entry) => entry?.published === true).length;
 
   console.error(
-    `[article-catalogue] NO DATABASE CONFIGURATION: this build serves the committed catalogue, ` +
+    `[article-catalogue] ${reason}: this build serves the committed catalogue, ` +
       `${generatedAt ?? "with no generation date"}, ${ageDays === null ? "age unknown" : `${ageDays} days old`}, ` +
       `${articles} articles (${published} published), shelf state "${committed.publishedState ?? "unknown"}". ` +
       `The database's shelves and published state are not in this build.`,
@@ -132,6 +133,7 @@ const headers = { apikey: KEY, Authorization: `Bearer ${KEY}` };
  */
 async function request(query, prefer) {
   let lastError;
+  let refused = false;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     try {
       const response = await fetch(`${URL_BASE}${query}`, {
@@ -140,13 +142,26 @@ async function request(query, prefer) {
       });
       if (response.ok) return response;
       lastError = new Error(`HTTP ${response.status} ${response.statusText}`);
-      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) break;
+      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+        refused = true;
+        break;
+      }
     } catch (error) {
       lastError = error;
     }
     if (attempt < ATTEMPTS) await wait(RETRY_DELAY_MS);
   }
   console.error(`[article-catalogue] could not read ${query} after ${ATTEMPTS} attempts: ${lastError?.message ?? lastError}`);
+  // A request the database refused is a defect in the query or the key and stops the build. A
+  // database that did not answer is not: on 2026-12-18 the project's keyed path returned zero bytes
+  // for over an hour and this step failed every build that tried to run, which meant the site could
+  // not deploy while the database was unwell. A build that serves the committed catalogue is worse
+  // than a fresh bake and better than no build; the age check below still decides whether that
+  // committed catalogue is too old to serve.
+  if (!refused) {
+    keepCommittedCatalogue("THE DATABASE DID NOT ANSWER");
+    process.exit(0);
+  }
   process.exit(1);
 }
 
@@ -191,7 +206,48 @@ if (!URL_BASE || !KEY) {
   process.exit(0);
 }
 
-const categories = await getJson("/rest/v1/article_categories?select=id,slug&order=slug.asc");
+/**
+ * The shelf mapping is a five-row list that changes when someone edits a category. It does not need
+ * the network to build a page, so the build reads the committed export of it - the same file the
+ * offline bundle ships - and refreshes from the database only when asked, with the snapshot as the
+ * answer if that refresh fails.
+ */
+function snapshotCategories() {
+  if (!existsSync(CATEGORIES_SNAPSHOT)) {
+    console.error(`[article-catalogue] ${CATEGORIES_SNAPSHOT} is missing; without the shelf mapping no article can be shelved, so the build stops here.`);
+    process.exit(1);
+  }
+  let rows;
+  try {
+    rows = JSON.parse(readFileSync(CATEGORIES_SNAPSHOT, "utf8"));
+  } catch (error) {
+    console.error(`[article-catalogue] ${CATEGORIES_SNAPSHOT} is not readable JSON (${error.message}); refusing to shelve on it.`);
+    process.exit(1);
+  }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    console.error(`[article-catalogue] ${CATEGORIES_SNAPSHOT} holds no categories; refusing to bake a catalogue with no shelves.`);
+    process.exit(1);
+  }
+  return rows.map((row) => ({ id: row.id, slug: row.slug }));
+}
+
+async function categoriesForThisBuild() {
+  const snapshot = snapshotCategories();
+  if (process.env.ARTICLE_CATEGORIES_LIVE !== "1") {
+    console.error(`[article-catalogue] shelf mapping: ${snapshot.length} categories from ${CATEGORIES_SNAPSHOT}`);
+    return snapshot;
+  }
+  try {
+    const live = await getJson("/rest/v1/article_categories?select=id,slug&order=slug.asc");
+    console.error(`[article-catalogue] shelf mapping: ${live.length} categories read live`);
+    return live;
+  } catch (error) {
+    console.error(`[article-catalogue] WARNING: the live category read failed (${error?.message ?? error}); using the committed snapshot of ${snapshot.length} categories.`);
+    return snapshot;
+  }
+}
+
+const categories = await categoriesForThisBuild();
 const shelfByCategoryId = new Map(categories.map((row) => [String(row.id), String(row.slug)]));
 
 const shelfOf = (row) => {
@@ -208,6 +264,7 @@ if (publishedRows.length === 0) {
 
 const articles = {};
 const unknownShelf = [];
+const rowCategory = new Map();
 for (const row of publishedRows) {
   const slug = String(row.slug ?? "");
   if (!slug) {
@@ -215,6 +272,7 @@ for (const row of publishedRows) {
     process.exit(1);
   }
   const shelf = shelfOf(row);
+  rowCategory.set(slug, row.category_id);
   if (shelf === undefined) unknownShelf.push(slug);
   articles[slug] = { shelf: shelf ?? null, published: true };
 }
@@ -222,7 +280,31 @@ for (const row of unpublishedRows) {
   const slug = String(row.slug ?? "");
   if (!slug || articles[slug]) continue;
   const shelf = shelfOf(row);
+  rowCategory.set(slug, row.category_id);
   articles[slug] = { shelf: shelf ?? null, published: false };
+}
+if (unknownShelf.length > 0) {
+  // A shelf the snapshot does not know is either a category added since the snapshot was taken, or a
+  // row pointing at a category that does not exist. Ask the database once before deciding which: the
+  // first is a snapshot that needs refreshing, the second is a defect, and only one of them should
+  // stop a build.
+  let resolvedLive = false;
+  try {
+    const live = await getJson("/rest/v1/article_categories?select=id,slug&order=slug.asc");
+    const liveShelf = new Map(live.map((row) => [String(row.id), String(row.slug)]));
+    for (const slug of [...unknownShelf]) {
+      const shelf = liveShelf.get(String(rowCategory.get(slug)));
+      if (shelf === undefined) continue;
+      articles[slug] = { ...articles[slug], shelf };
+      unknownShelf.splice(unknownShelf.indexOf(slug), 1);
+      resolvedLive = true;
+    }
+    if (resolvedLive) {
+      console.error(`[article-catalogue] the snapshot did not know ${unknownShelf.length + 1} shelf(s) the database does; read live and used. Regenerate ${CATEGORIES_SNAPSHOT} when convenient.`);
+    }
+  } catch (error) {
+    console.error(`[article-catalogue] the shelf check could not reach the database (${error?.message ?? error}); deciding on the snapshot alone.`);
+  }
 }
 if (unknownShelf.length > 0) {
   console.error(
