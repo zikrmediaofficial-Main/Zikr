@@ -14,6 +14,9 @@
  * paragraph - the caller decides, and the decision is visible in the log.
  */
 
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+
 const MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\uFEFF\u200B-\u200F]/g;
 export const bareText = (value: string) => value.normalize("NFC").replace(MARKS, "").replace(/\s+/g, " ").trim();
 
@@ -117,10 +120,32 @@ ${basmalaLine}Dialogue: 0,0:00:00.00,${end},Label,,0,0,0,,${input.label}
   return { ass, layout };
 }
 
-/** The band behind the verse: from above the text block down to the safe zone, never into it. */
-export function verseBandFilter(height = 1920): string {
-  const top = Math.round(height * 0.60);
-  const bottomSafe = Math.round(height * 0.15);
-  const bandHeight = height - bottomSafe - top;
-  return `drawbox=x=0:y=${top}:w=iw:h=${bandHeight}:color=black@0.38:t=fill`;
+/**
+ * The band behind the verse, as a scrim rather than a rectangle.
+ *
+ * A drawbox has a hard top edge, and a hard horizontal line across a photograph reads as a UI bar laid over the
+ * picture instead of depth. The scrim is a transparent-to-dark vertical ramp that starts at 58% of the frame,
+ * reaches its full 40% at 80%, and stops at 85% - so the text sits on a stable tone, the picture keeps its top
+ * two thirds, and the bottom 15% stays clear for the platform's own furniture.
+ */
+export const SCRIM_PATH = "/downloads/per-ayah-proof/scrim-1080x1920.png";
+
+/** Writes the scrim once, then it is reused by every render as an overlay input. */
+export function ensureScrim(height = 1920, width = 1080): string {
+  const path = SCRIM_PATH;
+  if (!existsSync(path)) {
+    const ramp = `clip((Y-${Math.round(height * 0.58)})/(${Math.round(height * 0.22)}),0,1)*0.40*255`;
+    execFileSync("ffmpeg", [
+      "-y", "-loglevel", "error",
+      "-f", "lavfi", "-i", `color=black:s=${width}x${height}`,
+      "-vf", `format=rgba,geq=r=0:g=0:b=0:a='${ramp}'`,
+      "-frames:v", "1", path,
+    ]);
+  }
+  return path;
+}
+
+/** The filter chain that lays the scrim under the captions. `[in]` is the picture, `[scrim]` the overlay input. */
+export function scrimChain(): string {
+  return "[bg][2:v]overlay=0:0[scrimmed];[scrimmed]";
 }

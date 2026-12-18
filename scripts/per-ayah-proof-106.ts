@@ -6,7 +6,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { cardAss, splitBasmala, verseBandFilter } from "./per-ayah-card";
+import { cardAss, ensureScrim, scrimChain, splitBasmala } from "./per-ayah-card";
 
 const OUT = "/downloads/per-ayah-proof";
 mkdirSync(OUT, { recursive: true });
@@ -50,8 +50,9 @@ for (const timing of timings) {
     "-i", "/downloads/zikr/public/audio/quran/106.mp3", "-c:a", "libmp3lame", "-q:a", "2", cut]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", seconds.toFixed(3),
     "-i", "/downloads/zikr/public/clay-sets/set-10-well-palms-e27cca58.png", "-i", cut,
+    "-loop", "1", "-framerate", "30", "-t", seconds.toFixed(3), "-i", ensureScrim(),
     "-filter_complex",
-    "[0:v]scale=1620:-1,zoompan=z='min(1+0.002*on,1.06)':x='(iw-iw/zoom)*(0.12+0.76*min(on/240,1))':y='(ih-ih/zoom)*0.5':d=1:s=1080x1920:fps=30," + verseBandFilter() + ",ass=" + assPath + ",format=yuv420p[v]",
+    "[0:v]scale=1620:-1,zoompan=z='min(1+0.002*on,1.06)':x='(iw-iw/zoom)*(0.12+0.76*min(on/240,1))':y='(ih-ih/zoom)*0.5':d=1:s=1080x1920:fps=30[bg];" + scrimChain() + "ass=" + assPath + ",format=yuv420p[v]",
     "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-shortest", film]);
   rows.push({ ayah: timing.ayahNumber, startMs: timing.startMs, endMs: timing.endMs, seconds, verse: split.verse, basmala: split.basmala, film });
   console.log(`106:${timing.ayahNumber} ${seconds.toFixed(2)}s  ${split.verse}`);
