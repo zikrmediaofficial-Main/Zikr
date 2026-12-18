@@ -4749,8 +4749,14 @@ const assPath = temp + "/captions.ass";
       "zoompan=z='min(1+" + zoomStep + "*on," + zoomCeiling + ")':x='(iw-iw/zoom)*" +
       cameraX + "':y='(ih-ih/zoom)*" + cameraY +
       "':d=1:s=" + width + "x" + height + ":fps=30";
+    // A storyboard film has a camera too. This branch used to stop at scale and crop, so every quran,
+    // adhan and story film - the ones with a storyboard - was drawn on a completely still plate: the
+    // only movement in them was the crossfade between plates, which is why the measurement found 8.8% at
+    // 0:30 where a cut happens and 0.0% everywhere else. The camera runs ACROSS the whole film rather
+    // than resetting per plate, because a reset at each crossfade makes the picture lurch at every cut
+    // while a continuous drift reads as one shot of the world behind the verse.
     const sourceFilter = storyboard
-      ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1`
+      ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
       : aiVideoPath || animatedBackground
         ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
         : cameraFilter;
