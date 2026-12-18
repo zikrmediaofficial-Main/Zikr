@@ -91,6 +91,9 @@ export function quranFilmAyahTexts(ayahs: readonly QuranFilmAyah[]): string[] {
 export const AYAHS_DRAWN_ACROSS_PAGES: Readonly<Record<number, readonly number[]>> = {
   62: [2, 5, 8, 9, 11],
   63: [1, 4, 7, 8, 9, 10],
+  // Al-Bayyina, added with the chapter itself on 2026-12-18: its longest ayah is 185 characters and two
+  // of the eight pass 156. Al-Balad 90, fetched in the same batch, has none: its longest is 93.
+  98: [5, 8],
 };
 
 /** Whether this ayah may be drawn across pages: only the chapters above, and only for those ayahs. */
