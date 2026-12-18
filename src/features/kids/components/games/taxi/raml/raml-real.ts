@@ -568,7 +568,7 @@ export function facadeAtlasReal() {
  * angle that puts a car's shadow across the carriageway instead of underneath
  * it - the sun almost behind the camera hid every shadow the scene cast.
  */
-export const SUN_DIRECTION = new THREE.Vector3(-0.86, 0.454, 0.23).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(0.15, 0.5, -0.85).normalize();
 const HAZE = new THREE.Color(0xcfcdc0);
 
 /**
@@ -583,8 +583,8 @@ export function skyDomeReal() {
     depthWrite: false,
     fog: false,
     uniforms: {
-      top: { value: new THREE.Color(0x3f6d9c) },
-      middle: { value: new THREE.Color(0x86a3b4) },
+      top: { value: new THREE.Color(0x4f7fb8) },
+      middle: { value: new THREE.Color(0xa8bfcf) },
       bottom: { value: HAZE.clone() },
       sun: { value: SUN_DIRECTION.clone() },
       sunColour: { value: new THREE.Color(0xfff0d2) },
@@ -605,12 +605,15 @@ export function skyDomeReal() {
       varying vec3 vDir;
       void main() {
         float h = clamp(vDir.y, -1.0, 1.0);
-        vec3 sky = mix(bottom, middle, smoothstep(-0.02, 0.28, h));
-        sky = mix(sky, top, smoothstep(0.25, 0.85, h));
+        // The gradient has to happen in the twenty degrees above the horizon,
+        // because that is all a chase camera ever sees. Stretched over the whole
+        // dome it is one flat wash on screen, which is what made the sky read CAD.
+        vec3 sky = mix(bottom, middle, smoothstep(-0.015, 0.085, h));
+        sky = mix(sky, top, smoothstep(0.06, 0.5, h));
         // The sun's own glow, and the haze that piles up around it near the sea.
         float d = max(dot(normalize(vDir), normalize(sun)), 0.0);
         sky += sunColour * pow(d, 120.0) * 2.2;
-        sky += sunColour * pow(d, 5.0) * 0.12;
+        sky += sunColour * pow(d, 5.0) * 0.22;
         // A little banding of thin cloud high up, so the sky is not a gradient.
         float band = sin(vDir.x * 9.0 + vDir.z * 7.0) * 0.5 + 0.5;
         sky = mix(sky, vec3(0.96, 0.96, 0.94), smoothstep(0.55, 0.95, band) * smoothstep(0.1, 0.5, h) * 0.18);
@@ -1654,9 +1657,9 @@ export function seaAndQuay(coast: CoastLine[], beaches: CoastLine[] = []) {
   group.name = "sea";
 
   const seaMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2b5f70,
-    roughness: 0.18,
-    metalness: 0.05,
+    color: 0x1d4756,
+    roughness: 0.28,
+    metalness: 0.0,
     side: THREE.DoubleSide,
   });
   const stoneMaterial = new THREE.MeshStandardMaterial({
