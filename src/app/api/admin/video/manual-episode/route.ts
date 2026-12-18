@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
       // AdminRequestFn the placement takes; the adapter keeps the one signature the placement and its
       // tests share instead of loosening either of them.
       const adminRequest: AdminRequestFn = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
-        supabaseServerAdminRequest<T>(path, init);
+        supabaseServerAdminRequest<T>(path, init as Parameters<typeof supabaseServerAdminRequest>[1]);
       result = await placeManualEpisodeForPublish(placement, adminRequest);
     } catch (error) {
       if (error instanceof ManualEpisodePlacementError) {
