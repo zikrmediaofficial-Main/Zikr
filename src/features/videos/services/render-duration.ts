@@ -120,9 +120,24 @@ export function resolveRenderDuration(
  */
 export const RENDER_SIZE_CEILING_BYTES = 48 * 1024 * 1024;
 
+/** What the audio track spends of that budget. It is part of the file, so it is part of the sum. */
+export const RENDER_AUDIO_BITRATE_BPS = 128_000;
+
+/**
+ * How much a real encoder can overshoot its nominal rate on a hard scene. The budget is a target, not a
+ * promise, and the check that matters happens after the file exists.
+ */
+const ENCODER_OVERSHOOT_HEADROOM = 0.92;
+
 export function resolveRenderVideoBitrateCap(durationSeconds: number, vertical: boolean): number {
   const qualityCeiling = vertical ? 8_000_000 : 10_000_000;
   const safeDuration = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 1;
-  const sizeCeiling = Math.floor((RENDER_SIZE_CEILING_BYTES * 8) / safeDuration);
-  return Math.max(1_200_000, Math.min(qualityCeiling, sizeCeiling));
+  const totalBudget = (RENDER_SIZE_CEILING_BYTES * 8) / safeDuration;
+  // The audio was missing from this sum, which is why a 285.9-second film encoded at the "ceiling"
+  // arrived at 54,318,200 bytes against a 50 MiB object limit: the budget described the video track and
+  // the file is the video plus the audio. The floor of 1.2 Mbps did the rest - on a long film it
+  // overrode the derived budget entirely, so the number the encoder was given could not fit the object
+  // no matter what the arithmetic said.
+  const videoBudget = Math.floor((totalBudget - RENDER_AUDIO_BITRATE_BPS) * ENCODER_OVERSHOOT_HEADROOM);
+  return Math.max(400_000, Math.min(qualityCeiling, videoBudget));
 }
