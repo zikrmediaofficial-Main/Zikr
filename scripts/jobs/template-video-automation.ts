@@ -5197,7 +5197,18 @@ export function buildAutomatedVideoQaChecklist(
     isVideoMediaFactsValid(technicalQa.media),
   );
   const renderDuration = Number(render.durationSeconds);
-  const maximumReviewedDuration = isLaylProgram ? 120 : isVerifiedHadyEditorial ? 135 : 60;
+  // The QA's own duration ceiling, per class. It was 60 for everything that was not Layl or Hady, so a
+  // 285-second quran film - a length #981 made legal and the storyboard ceiling already follows - came back
+  // with visualsReviewed false and the publish held, with the reason reading as a visual problem rather
+  // than a length one. This is the same defect as the 135 ceiling in the storyboard: a limit left behind
+  // when the class ceiling moved.
+  const maximumReviewedDuration = isLaylProgram
+    ? 120
+    : isVerifiedHadyEditorial
+      ? 135
+      : request.category === "quran"
+        ? QURAN_MAX_VIDEO_SECONDS
+        : 60;
   const resolutionValid = render.resolution === "1080x1920" || render.resolution === "1920x1080";
   const visualTheme = typeof content.visualTheme === "string" ? content.visualTheme : "";
   const visualThemeReviewed = visualTheme
