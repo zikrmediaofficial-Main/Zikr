@@ -7,8 +7,8 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { decideFromRender, autoApprovalContentPatch } from "/downloads/zikr/src/features/videos/services/video-auto-approval-wiring";
-import { QURAN_AYAH_TIMINGS } from "/downloads/zikr/src/features/videos/services/quran-ayah-windows";
+import { decideFromRender, autoApprovalContentPatch } from "../src/features/videos/services/video-auto-approval-wiring";
+import { QURAN_AYAH_TIMINGS } from "../src/features/videos/services/quran-ayah-windows";
 
 const OUT = "/downloads/auto-approval-proof";
 execFileSync("mkdir", ["-p", OUT]);

@@ -56,7 +56,7 @@ for (const timing of timings) {
     "-loop", "1", "-framerate", "30", "-t", seconds.toFixed(3), "-i", ensureScrim(),
     "-loop", "1", "-framerate", "30", "-t", seconds.toFixed(3), "-i", ensureScrim(),
     "-filter_complex",
-    "[0:v]scale=1620:-1,zoompan=z='min(1+0.002*on,1.06)':x='(iw-iw/zoom)*(0.12+0.76*min(on/240,1))':y='(ih-ih/zoom)*0.5':d=1:s=1080x1920:fps=30[bg];" + scrimChain() + "ass=" + assPath + ",format=yuv420p[v]",
+    "[0:v]scale=1620:-1,zoompan=z='min(1+0.002*on,1.06)':x='(iw-iw/zoom)*(0.12+0.76*min(on/240,1))':y='(ih-ih/zoom)*0.5':d=1:s=1080x1920:fps=30[bg];" + scrimChain() + "ass=" + ass + ",format=yuv420p[v]",
     "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
     "-c:a", "aac", "-b:a", "128k", "-shortest", film]);
   rows.push({ ayah: timing.ayahNumber, seconds: Number(seconds.toFixed(3)), file: cut, film });

@@ -71,7 +71,7 @@ function termEquationAr(term: { key: "renders" | "repair" | "margin"; minutes: n
 export type ControlCentre = {
   switches: Section<SwitchView[]>;
   slots: Section<SlotView[]>;
-  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }>;
+  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string>; skipReasonAr: string }>;
   counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
   /** The purge lock, read as a lease with an age. Derived from the settings read below, so it costs no extra view. */
   purgeLease: Section<PurgeLease>;
@@ -475,7 +475,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
         const latest = slots.value
           .map((slot) => slot.skip)
           .filter((skip): skip is NonNullable<typeof skip> => Boolean(skip))
-          .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+          .sort((a, b) => ((a.createdAt ?? "") < (b.createdAt ?? "") ? 1 : -1))[0];
         return latest ? `آخر تخطٍّ (${latest.branch}): ${latest.reasonAr}` : "";
       })(),
     },
