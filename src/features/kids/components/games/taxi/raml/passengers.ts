@@ -289,6 +289,7 @@ export class RamlShift {
   private missed = 0;
   private shiftSeconds = 0;
   private report: ShiftReport | null = null;
+  private routeBearing?: (from: { x: number; z: number }, to: { x: number; z: number }, heading: number) => number | null;
   private sample: ShiftSample;
   private lastX: number;
   private lastZ: number;
@@ -300,7 +301,17 @@ export class RamlShift {
     seed?: number;
     /** Road metres between two points, when the map can answer. */
     routeMetres?: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
+    /**
+     * Which way to point the arrow, along the roads rather than across them.
+     *
+     * A crow line looks like guidance and is not: measured on this map, the
+     * arrow read 0.6 degrees - straight ahead - while the passenger was behind
+     * the building the car was nosed into, and the player follows the arrow. The
+     * map can answer this (`routeBetween`), so the arrow asks it.
+     */
+    routeBearing?: (from: { x: number; z: number }, to: { x: number; z: number }, heading: number) => number | null;
   }) {
+    this.routeBearing = options.routeBearing;
     this.difficulty = options.difficulty ?? "normal";
     this.fares = planFares(
       options.places,
@@ -421,9 +432,16 @@ export class RamlShift {
     const fare = this.current;
     const phase = this.phase;
     const target = this.target;
-    const bearing = target
-      ? Math.atan2(target.z - this.sample.z, target.x - this.sample.x) - this.sample.heading
-      : 0;
+    // The road route first; the crow line only when the map cannot answer.
+    const alongRoads = target
+      ? this.routeBearing?.({ x: this.sample.x, z: this.sample.z }, target, this.sample.heading) ?? null
+      : null;
+    const bearing =
+      alongRoads !== null
+        ? alongRoads
+        : target
+          ? Math.atan2(target.z - this.sample.z, target.x - this.sample.x) - this.sample.heading
+          : 0;
     const normalised = Math.atan2(Math.sin(bearing), Math.cos(bearing));
     const quote = fare ? fareFor(fare.mission, this.fareSeconds, fare.family) : { base: 0, tip: 0, total: 0 };
 

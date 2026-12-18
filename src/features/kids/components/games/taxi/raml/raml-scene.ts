@@ -41,6 +41,7 @@ import {
   driveInto,
   footprints,
   hitsBuilding,
+  railBarriers,
   metresBetween,
   nearestRoad,
   startOf,
@@ -1166,6 +1167,8 @@ export class RamlScene {
   private readonly destinations: Destination[];
   private state: DriveState;
   private shapes: ReturnType<typeof footprints>;
+  /** Guardrails and the like: they stop the car, and they are tuned apart from the buildings. */
+  private barriers: ReturnType<typeof railBarriers>;
   private input: DriveInput = { throttle: 0, brake: 0, steer: 0, reverse: 0 };
   private destination: Destination | null = null;
   private seconds = 0;
@@ -1203,6 +1206,7 @@ export class RamlScene {
     this.lastX = 0;
     this.lastZ = 0;
     this.shapes = footprints(options.chunk.buildings);
+    this.barriers = railBarriers(options.chunk.rails);
     this.state = startOf(options.chunk.roads);
     this.lastX = this.state.x;
     this.lastZ = this.state.z;
@@ -2278,7 +2282,7 @@ export class RamlScene {
     }
     // A wall stops the car. It costs damage and it costs the speed, which is
     // the whole reason the kerb and the building line matter on a real street.
-    const step = driveInto(this.state, input, dt, offRoad, { shapes: this.shapes, radius: 1.5 });
+    const step = driveInto(this.state, input, dt, offRoad, { shapes: this.shapes, barriers: this.barriers, radius: 1.5 });
     if (step.blocked) {
       // One impact, not one per frame: a car held against a wall must not bill
       // the player sixty times a second for standing still.
