@@ -130,3 +130,53 @@ export function summariseSegmentVerification(segments: SegmentVerification[]): {
   }
   return { ok: true, quoted, retelling };
 }
+
+/** How much of a text the source actually contains, as a word overlap - a diagnosis, not a verdict. */
+export function sourceOverlap(text: string, source: string): number {
+  const words = new Set(normaliseForMatch(text).split(" ").filter(Boolean));
+  const sourceWords = new Set(normaliseForMatch(source).split(" ").filter(Boolean));
+  if (!words.size) return 0;
+  let shared = 0;
+  for (const word of words) if (sourceWords.has(word)) shared += 1;
+  return shared / words.size;
+}
+
+export type NarrationVerdict =
+  | { ok: true; sourceLabel: string; overlap: number }
+  | { ok: false; reason: string };
+
+/**
+ * The narration has to BE the content, not a note about it.
+ *
+ * On 2026-12-18 a prophet-story film published with our own production brief read aloud: «قصه موسى عليه
+ * السلام تمتد في القران عبر مشاهد متتابعه... يصلح ان سلوثيديو وثائقي يفرق بين ما ورد في القران وما يروى
+ * في القصص الشعبيه». The description was clean, so the defect was the narration field itself, and eleven
+ * rows across the adhkar and story pools were seeded the same way.
+ *
+ * The rule is positive rather than a blocklist: a keyword check is defeated by Tuesday («يصلح أن» becomes
+ * «ينبغي أن»), so the text must overlap the source it names. The refusal names the source and the overlap,
+ * because «this text is 12% of the source it cites» is a diagnosis and «invalid text» is a verdict.
+ */
+export const NARRATION_MIN_SOURCE_OVERLAP = 0.6;
+
+export function verifyNarrationAgainstSources(
+  text: string,
+  sources: Array<{ label: string; text: string }>,
+): NarrationVerdict {
+  const usable = sources.filter((source) => normaliseForMatch(source.text).length > 0);
+  if (!usable.length) {
+    return { ok: false, reason: "the row names no source with text to compare against, so its narration cannot be shown to come from one" };
+  }
+  const scored = usable
+    .map((source) => ({ label: source.label, overlap: sourceOverlap(text, source.text) }))
+    .sort((a, b) => b.overlap - a.overlap);
+  const best = scored[0]!;
+  if (best.overlap >= NARRATION_MIN_SOURCE_OVERLAP) return { ok: true, sourceLabel: best.label, overlap: best.overlap };
+  return {
+    ok: false,
+    reason:
+      `the narration matches none of the sources the row names: closest is «${best.label}» at ` +
+      `${(best.overlap * 100).toFixed(0)}% word overlap (needs ${(NARRATION_MIN_SOURCE_OVERLAP * 100).toFixed(0)}%). ` +
+      `A text that describes the film rather than being its content reads like a brief and sounds like one out loud.`,
+  };
+}
