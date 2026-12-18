@@ -11,7 +11,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { filterValue, keysetPredicate, parseOrder } from "../lib/offline-export-keyset.mjs";
 
-test("an order declaration becomes its columns and directions", () => {
+/**
+ * How many cases this file declares, and how many actually ran.
+ *
+ * The first version of this test imported the exporter instead of the helpers. The exporter runs on
+ * import, printed «No Supabase credentials», exited zero, and the runner reported «pass 1» over five
+ * cases that never executed. A test that can pass while running nothing is worse than no test, so the
+ * last case asserts the count: if a future import ends the process early again, this fails instead of
+ * reporting a green that proves nothing.
+ */
+const EXPECTED_CASES = 5;
+let ran = 0;
+const counted = (name, fn) => test(name, async (t) => {
+  ran += 1;
+  return fn(t);
+});
+
+counted("an order declaration becomes its columns and directions", () => {
   assert.deepEqual(parseOrder("order=book_id.asc,hadith_number.asc,id.asc"), [
     { column: "book_id", ascending: true },
     { column: "hadith_number", ascending: true },
@@ -23,7 +39,7 @@ test("an order declaration becomes its columns and directions", () => {
   ]);
 });
 
-test("numbers and booleans are bare, everything else is quoted", () => {
+counted("numbers and booleans are bare, everything else is quoted", () => {
   assert.equal(filterValue(42), "42");
   assert.equal(filterValue(0), "0");
   assert.equal(filterValue(true), "true");
@@ -33,7 +49,7 @@ test("numbers and booleans are bare, everything else is quoted", () => {
   assert.equal(filterValue(null), "null");
 });
 
-test("the predicate continues after the last row, in the declared order", () => {
+counted("the predicate continues after the last row, in the declared order", () => {
   const order = parseOrder("order=book_id.asc,hadith_number.asc,id.asc");
   const predicate = keysetPredicate(order, { book_id: 1, hadith_number: 2, id: "abc" });
   assert.equal(
@@ -42,7 +58,7 @@ test("the predicate continues after the last row, in the declared order", () => 
   );
 });
 
-test("a descending column compares the other way, and the later columns stay ascending", () => {
+counted("a descending column compares the other way, and the later columns stay ascending", () => {
   const order = parseOrder("order=created_at.desc,id.asc");
   const predicate = keysetPredicate(order, { created_at: "2026-12-18T00:00:00Z", id: "abc" });
   assert.equal(
@@ -51,7 +67,14 @@ test("a descending column compares the other way, and the later columns stay asc
   );
 });
 
-test("a single-column order is one comparison, not a nested and()", () => {
+counted("a single-column order is one comparison, not a nested and()", () => {
   const predicate = keysetPredicate(parseOrder("order=id.asc"), { id: 7 });
   assert.equal(predicate, "or=(id.gt.7)");
+});
+
+// This case is deliberately not counted: it asserts the five above it ran. It cannot catch a process
+// that exits during import - nothing runs then, including this - which is why the module under test
+// is a helpers file with no side effects, and why the exporter's own main guard matters.
+test("every case in this file ran", () => {
+  assert.equal(ran, EXPECTED_CASES, `expected ${EXPECTED_CASES} cases to run, ${ran} did - something ended the process early`);
 });
