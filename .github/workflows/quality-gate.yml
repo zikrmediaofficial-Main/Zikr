@@ -13,6 +13,25 @@ on:
   # the run the release reads: the one on main.
   push:
     branches: [main]
+    # A documentation-only merge does not need a second copy of the gate: the pull request that
+    # carried it already ran the same suite on the same content, and this run exists to tell the
+    # release what main is. 161 push runs in the 24 hours to 2026-12-18 20:41Z, 88 of them green,
+    # each building the site twice.
+    #
+    # Deliberately NOT on pull_request: "ZIKR / Quality Gate" is a required check, and a path filter
+    # there means a docs-only pull request never reports it - the check stays pending forever and the
+    # pull request cannot be merged. A skipped trigger is not a skipped job as far as branch
+    # protection is concerned.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "**/*.png"
+      - "**/*.jpg"
+      - "**/*.jpeg"
+      - "**/*.svg"
+      - "**/*.webp"
+      - "**/*.gif"
+      - "LICENSE"
   workflow_dispatch:
 
 permissions:
