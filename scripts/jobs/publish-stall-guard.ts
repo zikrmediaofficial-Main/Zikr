@@ -143,6 +143,25 @@ export type SlotRow = { id?: string; scheduled_at?: string | null; status?: stri
  */
 export const SLOT_TITLE_PREFIX = "STALL: a publish slot passed with no row";
 
+/**
+ * A guard that could not read the queue is not a guard that found nothing.
+ *
+ * This title exists because on 2026-12-18 the queue read aborted, the script died with "Failed to
+ * run: This operation was aborted", and for that run the alarm was dark with no issue, no annotation
+ * and no sentence saying so. Three verdicts now, three titles: publishing stopped, a slot passed
+ * empty, and the guard could not read.
+ */
+export const UNREADABLE_TITLE_PREFIX = "STALL: the guard could not read the queue";
+
+/** The sentence a run prints when its own read failed. Kept pure so it can be asserted. */
+export function describeUnreadableQueue(detail: string): string {
+  return (
+    "The stall guard could not read the publish queue (" + detail + "). It has no verdict: this is " +
+    "not a stall and not a healthy queue, and no STALL issue is closed on it. Check the database and " +
+    "the next run will report normally."
+  );
+}
+
 type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
 
 /** The wall clock in `timeZone` at that instant, as numbers. */
@@ -505,12 +524,43 @@ async function main() {
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
   const now = Date.now();
 
-  const queued = await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
-  );
-  const recent = await supabaseServerAdminRequest<PublishedRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
-  );
+  // The two reads the whole verdict rests on. They used to be bare awaits, so a database that could
+  // not be reached ended the run with an uncaught abort: "Failed to run: This operation was aborted",
+  // exit 1, and nothing else. On 2026-12-18 that is exactly what the guard did while the database was
+  // answering 522 - the alarm was dark for a whole run, and the run said only that it had crashed.
+  // A guard that cannot read the queue has no verdict, and it must say that in its own name.
+  let queued: QueueRow[];
+  let recent: PublishedRow[];
+  try {
+    queued = await supabaseServerAdminRequest<QueueRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
+    );
+    recent = await supabaseServerAdminRequest<PublishedRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = describeUnreadableQueue(detail);
+    console.error("[publish-stall-guard] " + message);
+    // An annotation is the one channel that reaches the run page without a log read, and it is the
+    // channel this failure lacked. The issue is the record; the annotation is the alarm.
+    console.log("::error::" + message);
+    const issueResult = await openOrUpdateStallIssue(
+      UNREADABLE_TITLE_PREFIX + " (" + new Date(now).toISOString().slice(0, 16) + "Z)",
+      [
+        message,
+        "",
+        "- Error: " + detail,
+        "- This is not a stall and not a health check. The guard has no verdict because it could not read the queue.",
+        "- Any STALL issue already open is left open: with no reading, closing it would be a false all-clear.",
+        "- The next run that can read the queue will report normally and close this issue.",
+      ].join("\n"),
+      UNREADABLE_TITLE_PREFIX,
+    );
+    console.log("[publish-stall-guard] " + issueResult);
+    process.exitCode = 1;
+    return;
+  }
   // Rows that can never publish are retired rather than left queued, and they are counted here so
   // "nothing has published in 27 hours" can never again be caused by rows that will never publish. The
   // read is caught: a failure here must not hold the stall rule back.
@@ -593,6 +643,16 @@ async function main() {
     // A schedule or queue read that fails must not turn into a claim about the calendar.
     slotCoverage.readError = error instanceof Error ? error.message : String(error);
     console.log("[publish-stall-guard] slot coverage skipped: the schedule or queue read did not complete (" + slotCoverage.readError + ")");
+  }
+
+  // The read worked, so an earlier "could not read" issue is answered. It is closed here rather than
+  // in the stall branch, because either verdict - stalled or healthy - proves the read happened.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const unreadableClosed = await closeStallIssues(
+      "The guard could read the publish queue again at " + new Date(now).toISOString() + ". Closing.",
+      UNREADABLE_TITLE_PREFIX,
+    );
+    if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
   }
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
