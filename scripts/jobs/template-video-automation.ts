@@ -58,6 +58,7 @@ import { reciterCodeFromAudioUrl } from "../../src/features/social/services/qura
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
@@ -2731,6 +2732,28 @@ export async function seedAutomatedVideoRequests(
         // and then the raw count, so every whole-chapter film published with one Arabic-Indic number and
         // one Latin one in the same phrase - «الآيات ١-7» on the Al-Ma'un film of 2026-12-18.
         : `سورة ${surahContent.surahName} — الآيات ${toArabicIndic(1)}-${toArabicIndic(surahContent.ayahCount)}`;
+      // The card draws this body verbatim, so the body has to BE the verse before a row exists. Seven
+      // khatmah rows were seeded between 15 and 17 December with the card label in that field and no
+      // ayahs at all - each film showed its own title twice and no verse, and five of them published
+      // before anyone looked at a frame. The render refuses such a row now, but only if it is rendered
+      // again, and a seed that writes unrenderable rows is a factory that fails silently.
+      const filmBody = resolveQuranFilmBody({
+        surahId,
+        cardText,
+        bodyText: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
+        ayahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+      });
+      if (!filmBody.ok) {
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr: filmBody.reasonAr,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refusing to seed a quran film whose body is not its verse: ${filmBody.reasonAr}`);
+        continue;
+      }
       payload = {
         title: cardText,
         description: filmWindow
@@ -2769,9 +2792,9 @@ export async function seedAutomatedVideoRequests(
           recitationChapters: [surahId],
           surahId,
           ayahNumber: filmWindow ? filmWindow.fromAyah : 1,
-          textAr: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
+          textAr: filmBody.textAr,
           // The verses travel with the row so the render breaks pages between them, not on a word count.
-          quranAyahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+          quranAyahs: filmBody.quranAyahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
           // A chapter longer than the short-format envelope IS a long-form film, and it says so on
