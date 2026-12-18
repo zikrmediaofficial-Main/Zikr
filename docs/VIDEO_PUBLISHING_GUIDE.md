@@ -64,8 +64,16 @@ to a real one when it comes due.
 
 **Two rules that follow from the table:**
 
-1. **Record times in both zones.** `18:00Z` alone is ambiguous to a reader and `18:00` alone is ambiguous to
-   everyone; `18:00 Cairo (16:00Z)` cannot be misread.
+1. **Record times in both zones, and read the row back after writing it.** `18:00Z` alone is ambiguous to a
+   reader and `18:00` alone is ambiguous to everyone; `18:00 Cairo (16:00Z)` cannot be misread. And a pair you
+   wrote is a pair you believed when you wrote it - on 2026-12-18 a row was set to `03:30Z` and described as
+   «06:30 Cairo» in six messages, and it was 05:30 Cairo, because Egypt is UTC+2 in December. The convention
+   is what made it visible; reading the row back is what made it visible that day.
+
+   The pattern behind three defects in one day: **a stored copy of a fact that already exists somewhere is a
+   copy that will disagree.** A verse line written into the row instead of read from the corpus, a publish slot
+   written by hand instead of resolved from the table, and an approval marker written on the row instead of
+   derived from the approval. Derive it, or accept that it will drift.
 2. **A deferral goes through `resolveNextVideoPublishAt`, never through a hand-written timestamp.** The
    rebalance pass in `scripts/jobs/social-publishing.ts` already does this for any row that comes due: it
    loads the slots and rewrites `scheduled_at` onto the next real one, and it throws rather than falling back
