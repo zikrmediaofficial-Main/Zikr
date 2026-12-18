@@ -1,3 +1,4 @@
+import { GoogleTagManager } from "@/components/layout/google-tag-manager";
 import { ROUTE_FALLBACK_GUARD_SHA256 } from "@/lib/route-fallback-guard-hash";
 import type { Metadata, Viewport } from "next";
 import { adsenseAccountMetaForDeployment } from "@/lib/ads/adsense-meta";
@@ -225,6 +226,7 @@ export async function RootDocument({
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
         <OfflineNavigationGuard />
+        <GoogleTagManager />
         <SiteShell locale={locale}>{children}</SiteShell>
         <NativeCapacitorBridgeLoader />
         <SettingsSync />
