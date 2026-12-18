@@ -1871,10 +1871,30 @@ async function getFridayQuranRow(): Promise<QuranRow> {
 async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
   // Search the library server-side: the Friday hadiths are a handful among thousands,
   // so scanning only the oldest rows never reached them and the whole run failed.
+  //
+  // This is a substring match, so it is served by hadiths_text_ar_trgm_idx (migration
+  // 20261218070000) and by nothing else. Before that index the statement was a sequential scan of
+  // all 36,370 rows: 8,648 ms warm and 35,603 ms cold, against the 8 s statement_timeout the REST
+  // role carries. On 2026-12-18 it was cancelled with 57014 at 03:22:05Z and 03:54:00Z, seeding
+  // threw on it, and both of the day's runs produced zero films. It is now 17 ms.
   const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
-  const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
-  );
+  let rows: HadithRow[];
+  try {
+    rows = await supabaseServerAdminRequest<HadithRow[]>(
+      `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+    );
+  } catch (error) {
+    // A failed Friday search costs the slot its Friday-specific hadith, not the day its films.
+    // The slot still ships on the graded daily hadith below, and the failure is named on the run
+    // as an annotation so a slow or broken query stays visible instead of being absorbed: this is
+    // a recorded degradation, not a swallowed error. Zero films on 2026-12-18 is what the other
+    // shape of this cost.
+    const reason = error instanceof Error ? error.message : String(error);
+    console.log(
+      `::warning::[template-video] The Friday hadith search failed (${reason}); this slot falls back to the graded daily hadith.`,
+    );
+    return getHadithRow(fallbackIndex);
+  }
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
     /(الجمعة|جمعة|يوم الجمعة|ساعة الإجابة|الصلاة على النبي)/.test(row.text_ar),
