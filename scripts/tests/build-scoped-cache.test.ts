@@ -132,6 +132,18 @@ await withPhase("phase-production-build", async () => {
 // no reader identity in the request. This scans the source so the claim is enforced rather than
 // asserted - if someone adds a per-item read that depends on `now()`, this fails and the matcher
 // gets revisited before the memo quietly serves a stale row.
+// ripgrep is a deliberate dependency of this scan: a hand-rolled walker over 5,000 files would be
+// slower and would silently scan less. When it is missing the failure has to say so - the runner on
+// 2026-12-17 failed here with `spawnSync rg ENOENT`, which reads like a code defect and is not one.
+function requireRipgrep(): void {
+  try {
+    execFileSync("rg", ["--version"], { encoding: "utf8" });
+  } catch {
+    throw new Error("ripgrep is required for this test (rg was not found on PATH); install it in the step that runs the suite");
+  }
+}
+requireRipgrep();
+
 const perItemSources = execFileSync("rg", ["-l", "slug=eq\\.", "src", "--glob", "*.ts", "--glob", "*.tsx"], {
   encoding: "utf8",
 })
