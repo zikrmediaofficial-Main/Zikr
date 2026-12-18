@@ -1,0 +1,44 @@
+name: resource usage hourly
+
+# The daily collector reads one closed window, so its count cannot move inside a day and two reads an
+# hour apart prove nothing about whether errors are still happening. This asks the same dataset one
+# hour at a time, on demand, so a flattening can be dated and compared with what shipped when.
+#
+# Read-only and dispatch-only: it writes nothing and commits nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many UTC days to sweep (1-7)"
+        required: false
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resource-usage-hourly
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: "exceededResources by UTC hour"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Hourly sweep
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/collect-free-tier-hourly.mjs --days "${{ inputs.days }}"
