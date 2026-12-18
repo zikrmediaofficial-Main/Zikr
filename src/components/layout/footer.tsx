@@ -187,7 +187,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             are in the served document and visible at every width; the summary is the
             phone affordance and hides from lg up, where the columns are always shown. */}
         <details open className="group mt-6 lg:mt-8">
-          <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold [&::-webkit-details-marker]:hidden lg:hidden">
+          <summary className="flex w-full list-none items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold [&::-webkit-details-marker]:hidden lg:hidden">
             <span>{copy.groupsToggle}</span>
             {/* No chevron here. The admin-pages audit forbids decorative icon controls in the
                 footer ("Footer must not render decorative, non-functional icon controls"), and
