@@ -70,3 +70,48 @@ A manifest is the film: scenes, timings, and the narration strings. `manifests/b
 carries its seven narration strings and `manifests/nuh.json` its nine, so the manifests are the
 durable record of the words even if the audio is ever lost. The `out` path in a manifest points
 at the machine the film was built on; set it to wherever the film should land.
+
+## Before a film is placed: the delivered-file gate
+
+`verify_delivered.py` refuses a film whose captions do not match the timeline it was built from.
+It takes three frames from the artefact that will actually publish - the Cloudinary URL, not the
+local file - one per third, and for each one renders the caption the ASS file says belongs at that
+second, on black, with the same style, then compares the two at pixels.
+
+The expectation never comes from the film. A frame checked against another frame of the same film
+cannot see an error both frames share, which is why a build that burned its captions one piece too
+early looks correct in every still and fails here.
+
+```
+python3 scripts/clay-series/verify_delivered.py \
+  --source https://res.cloudinary.com/<cloud>/video/upload/.../ep.mp4 \
+  --captions /tmp/ep/work-<id>/captions.ass --out-dir /tmp/gate-<id> \
+  --expect-bytes <bytes> --expect-sha256 <hash>
+```
+
+Exit 0 places, exit 1 refuses. The bytes and the hash are asserted before a frame is looked at,
+because a film whose last quarter never arrived has every caption in its first three quarters present
+and correct. It prints, per third, the timeline's words beside the verdict, the similarity, and a
+side-by-side crop so a refusal can be read by eye.
+
+**Proving the gate still refuses.** Shift the captions and run it again; it must refuse. On
+2026-12-18 the same film with its captions eight seconds late scored 0.11-0.26 against a 0.70
+threshold, while the correct film scored 0.87-0.99. A gate that has only ever passed has not been
+tested.
+
+## Building a long film on a small box
+
+`piece_seconds` in the manifest splits the encode into pieces of that length, each with its own
+caption file written beside the film as `captions-piece-NN.ass` and a printed line saying what it
+kept and dropped - `captions for the piece at 120.00s: kept 18 dropped 8`. A person can read that
+file and check it; a `setpts` chain only the encoder can explain is not auditable.
+
+`build_ep-7d54a20d.py <manifest> piece <n>` and `<manifest> join` build and assemble the film one
+piece per call, so a film longer than one call can still be built, and a piece whose duration is not
+its window stops the build rather than being reused. `mark_chunk.py <src> <wins.json> <index>` does
+the same for the mark pass: the mark is static inside a window, so a window is cut into sub-pieces
+that each fit a call, and the window is only written once every sub-piece is there.
+
+`gap_after: "narration"` in a manifest puts the half-second gap after a spoken line and none between
+two verse windows. That is how the 15 December آدم build was cut, and its own segment durations prove
+it: its shot with three windows is exactly 8.33 + 5.61 + 12.00. Leave it out for the older behaviour.
