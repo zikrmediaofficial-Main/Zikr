@@ -289,9 +289,17 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
 
 export default function AdminVideoStudioClient({
   theme = "dark",
+  publishSlots = null,
 }: {
   /** The admin shell is deep green, so the studio opens dark there. */
   theme?: "dark" | "light";
+  /**
+   * The publish times as the schedule actually runs them, or null when the schedule could not be read.
+   * This used to be VIDEO_PUBLISH_SLOTS - the seed constant, whose own doc comment says nothing that
+   * decides a publish time may read it. The summary printed it under «أربعة مواعيد ثابتة يوميًا», so
+   * the studio showed a constant while the control centre showed the table: two numbers, one schedule.
+   */
+  publishSlots?: string[] | null;
 }) {
   const [step, setStep] = useState<StepId>("type");
   const [category, setCategory] = useState<Category>("quran");
@@ -1186,12 +1194,18 @@ export default function AdminVideoStudioClient({
               مواعيد النشر — القاهرة
             </p>
             <p className="mt-1 flex flex-wrap gap-x-2 text-sm font-bold" style={{ color: "var(--s-ink)" }}>
-              {PUBLISH_SLOTS.map(slot => (
-                <span key={slot}>{slot}</span>
-              ))}
+              {publishSlots === null ? (
+                <span style={{ color: "var(--s-warn)" }}>تعذر قراءة المواعيد</span>
+              ) : publishSlots.length === 0 ? (
+                <span style={{ color: "var(--s-warn)" }}>لا موعد مضبوط بعد</span>
+              ) : (
+                publishSlots.map(slot => <span key={slot}>{slot}</span>)
+              )}
             </p>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              أربعة مواعيد ثابتة يوميًا
+              {publishSlots === null
+                ? "من جدول المواعيد، ولم يُقرأ الآن"
+                : `${publishSlots.length} مواعيد من جدول المواعيد نفسه الذي يقرأه المُجدوِل`}
             </p>
           </div>
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
@@ -2468,7 +2482,7 @@ export default function AdminVideoStudioClient({
               خطة الإنتاج والنشر — 14 يومًا
             </span>
             <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              {PUBLISH_SLOTS.length} مواعيد يومية · {MIX_LABELS.length} أنواع في الدورة
+              {publishSlots === null ? "—" : publishSlots.length} مواعيد يومية · {MIX_LABELS.length} أنواع في الدورة
             </span>
           </summary>
           <div className="mt-3 space-y-3">
@@ -2478,7 +2492,7 @@ export default function AdminVideoStudioClient({
               فور اكتمال الرندر، بل ينتظر أقرب موعد شاغر بتوقيت القاهرة.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {PUBLISH_SLOTS.map((slot, index) => (
+              {(publishSlots ?? PUBLISH_SLOTS).map((slot, index) => (
                 <div
                   key={slot}
                   className="rounded-xl border px-3 py-2"

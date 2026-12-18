@@ -25,6 +25,7 @@ import {
   STUDIO_GROUPS,
   STUDIO_LIBRARY_DOORS,
 } from "@/features/admin/video-studio/config/studio-groups";
+import { loadControlCentre } from "@/features/admin/video-control/control-centre";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
@@ -54,6 +55,17 @@ export default async function AdminVideoStudioPage({
   // affordance on this page that deletes, so a reader does not get a button whose only outcome is
   // a refusal.
   const canManage = hasAdminPermission(admin.role, "video.manage");
+  // The four times the summary prints come from the schedule the control centre edits and the
+  // scheduler reads - not from the seed constant, which says of itself that nothing deciding a
+  // publish time may read it. A failed read is null, and the summary says so rather than printing
+  // four numbers that are not the schedule.
+  const publishSlots = await loadControlCentre()
+    .then((snapshot) =>
+      snapshot.slots.state === "ok"
+        ? snapshot.slots.value.filter((slot) => slot.enabled).map((slot) => slot.timeLabel)
+        : null,
+    )
+    .catch(() => null);
   const params = (await searchParams) ?? {};
 
   const libraries = (
@@ -90,7 +102,7 @@ export default async function AdminVideoStudioPage({
         </div>
         {/* The generator is a write surface from top to bottom: there is no read-only version of it
             worth showing, so a reader gets the reason instead of a form whose submit would refuse. */}
-        {canManage ? <AdminVideoStudioClient /> : <ReadOnlyNote />}
+        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} /> : <ReadOnlyNote />}
       </div>
     ),
     layl: writable(<LaylProgramPanel />),
