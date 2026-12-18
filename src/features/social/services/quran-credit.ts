@@ -139,7 +139,9 @@ export type QuranCreditOutcome =
     };
 
 /** Lines that are a credit or a source citation rather than the video's own words. */
-const CREDIT_LINE = /^(?:النص والتلاوة|التلاوة|النص من|النص القرآني|النص|تلاوة|المصدر|القارئ)\s*[:：]/u;
+// A credit line, not the source citation. «المصدر: https://quran.com/13/10» says where the verse is, which
+// is true and useful, and a repair that removes false claims has no business removing it.
+const CREDIT_LINE = /^(?:النص والتلاوة|التلاوة|النص من|النص القرآني|النص|تلاوة|القارئ)\s*[:：]/u;
 /** Just the text-source line, so a repair replaces it rather than printing it twice. */
 const TEXT_CREDIT_LINE = /^النص\s*[:：]/u;
 
@@ -182,8 +184,16 @@ export function repairQuranCredit(input: {
           "the row records no Quran Foundation audio URL, so the credit cannot be tied to the audio; the caption is published as it stands",
       };
     }
+    // The line these rows actually carry is the combined one, «النص والتلاوة: Quran data provided by
+    // Quran Foundation (quran.com)»: one sentence making two claims, one false and one this row gives us
+    // no evidence against. It is split rather than deleted. The recitation claim stays word for word and
+    // only its label narrows from «النص والتلاوة» to «التلاوة»; the text claim moves to the Tanzil line.
+    // Nothing is invented, nothing true is removed, and the source citation is untouched.
     const kept = body
       .split("\n")
+      .map((line) =>
+        line.trim().replace(/^النص والتلاوة(\s*[:：])/u, "التلاوة$1"),
+      )
       .filter((line) => !TEXT_CREDIT_LINE.test(line.trim()))
       .join("\n")
       .trim();
