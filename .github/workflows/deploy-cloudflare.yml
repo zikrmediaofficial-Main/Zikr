@@ -2017,7 +2017,15 @@ jobs:
           # deploy's full warm and five preview sweeps were running, against a baseline of 1 to 600:
           # our own warming was making the site time out for readers. A route that changed nothing
           # has the same cached bytes it had before this deploy.
-          SERVED=$(curl -s -m 10 -A "zikr-deploy-warm/1.0" "${SITE_URL:-https://zikrmediaofficial.dpdns.org}/api/health" | sed -n 's/.*"commit":"\([a-f0-9]\{40\}\)".*/\1/p' || true)
+          # The base for "what changed" is the PREVIOUS deployment, not what the site serves: the
+          # warm runs AFTER the Worker is promoted, so /api/health already reports this deploy's own
+          # commit and the diff was HEAD against HEAD - zero files, every time. That is why the first
+          # two attempts at this step fell back and warmed 3701 routes for fifteen minutes.
+          #
+          # HEAD^ is the previous commit on main and is in the clone (fetch-depth 2). The ideal base
+          # is the commit in the last-good-deployment artifact, which "Record the last good
+          # deployment" writes and the rollback job already reads; reading it here is the next step.
+          SERVED=$(git rev-parse --verify -q "HEAD^" || true)
           # The deploy job checks out with fetch-depth 2, so the commit readers are being served is
           # NOT in the clone and `git cat-file -e` fails - which sent the first deploy of this change
           # straight to the fallback and warmed all 3701 routes for fifteen minutes. Fetch that one
