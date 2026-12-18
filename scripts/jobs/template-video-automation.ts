@@ -7070,6 +7070,17 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         reviewedAt: qaReviewedAt,
       });
       const missingQaChecks = REQUIRED_VIDEO_APPROVAL_CHECKS.filter((key) => qaChecks[key] !== true);
+      // A missing check is not always what it is named. When the only reason «visualsReviewed» is false is
+      // that the film is longer than this class's reviewed ceiling, saying «the picture was not checked»
+      // sends the next person to look at the picture. It happened on the first 285-second film: the QA
+      // reported a visual problem and the truth was a 60-second constant that never moved.
+      const durationOverReviewedCeiling =
+        !qaChecks.visualsReviewed &&
+        Number.isFinite(Number(renderDuration)) &&
+        Number(renderDuration) > maximumReviewedDuration;
+      const qaBlockReason = durationOverReviewedCeiling
+        ? `مدة الفيلم ${Number(renderDuration).toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${maximumReviewedDuration} ثانية. رُفض الفيلم لطوله لا لصورته.`
+        : null;
       const engagement = {
         openingHook: resolveDeterministicVideoHook({
           id: request.id,
@@ -7124,6 +7135,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               reviewedAt: qaReviewedAt,
               checks: qaChecks,
               missingChecks: missingQaChecks,
+              blockReason: qaBlockReason,
               engagement,
             },
           };
@@ -7272,7 +7284,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       }
 
       if (!qaApproval) {
-        console.warn(`[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}`);
+        console.warn(
+          `[template-video] Automated QA blocked external distribution for ${request.id}: ${missingQaChecks.join(", ")}` +
+            (qaBlockReason ? ` - ${qaBlockReason}` : ""),
+        );
       }
       if (qaApproval) {
         await patchProcessingRequestWithLease({});
