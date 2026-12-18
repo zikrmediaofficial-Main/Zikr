@@ -1,0 +1,95 @@
+name: supabase-org-usage
+
+# What the organization is actually using, from the Management API, read-only.
+#
+# Tonight's egress question was answered by inference from pg_stat_statements because nobody looked
+# here: the Management API serves the real usage numbers, per metric, with their limits, and the
+# billing cycle's own dates. This workflow reads them and prints them. It changes nothing - no plan
+# change, no toggle, no revocation - and it spends nothing.
+#
+# A 403 on one path is not a 403 on all of them, so every call prints its own status and the job
+# keeps going: a token that can read organizations but not usage is a fact worth reporting, not a
+# reason to stop.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Billing period start (YYYY-MM-DD). Empty: whatever the API defaults to."
+        required: false
+        type: string
+        default: ""
+      end:
+        description: "Billing period end (YYYY-MM-DD). Empty: whatever the API defaults to."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      START: ${{ inputs.start }}
+      END: ${{ inputs.end }}
+    steps:
+      - name: Organizations
+        run: |
+          set -uo pipefail
+          code=$(curl -sS -o /tmp/orgs.json -w '%{http_code}' \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" https://api.supabase.com/v1/organizations)
+          echo "GET /v1/organizations -> $code"
+          jq . /tmp/orgs.json 2>/dev/null | head -40 || head -c 500 /tmp/orgs.json
+          {
+            echo "slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)"
+            echo "id=$(jq -r '.[0].id // empty' /tmp/orgs.json)"
+            echo "plan=$(jq -r '.[0].plan // empty' /tmp/orgs.json)"
+          } >> "$GITHUB_OUTPUT" 2>/dev/null || true
+        id: orgs
+
+      - name: Usage for the current billing period
+        run: |
+          set -uo pipefail
+          slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
+          if [ -z "$slug" ]; then echo "::error::no organization slug was readable; the calls below cannot be aimed"; exit 1; fi
+          url="https://api.supabase.com/v1/organizations/$slug/usage"
+          query=""
+          if [ -n "${START:-}" ] && [ -n "${END:-}" ]; then query="?start_date=$START&end_date=$END"; fi
+          code=$(curl -sS -o /tmp/usage.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$url$query")
+          echo "GET $url$query -> $code"
+          if [ "$code" != "200" ]; then
+            echo "::warning::the usage endpoint answered $code; the body is printed rather than swallowed"
+            head -c 800 /tmp/usage.json
+            exit 0
+          fi
+          jq . /tmp/usage.json > /tmp/usage-pretty.json
+          # Every metric with its usage and its limit, and the cycle dates when the payload carries them.
+          echo "--- metrics ---"
+          jq -r '
+            [ paths(scalars) as $p | { key: ($p | join(".")), value: (getpath($p)) } ]
+            | map(select(.key | test("usage|limit|egress|disk|log|quota|start|end|period|date"; "i")))
+            | .[] | "\(.key) = \(.value)"' /tmp/usage-pretty.json | head -80
+          echo "--- raw ---"
+          head -c 4000 /tmp/usage-pretty.json
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Projects, for a project-level usage view
+        run: |
+          set -uo pipefail
+          code=$(curl -sS -o /tmp/projects.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" https://api.supabase.com/v1/projects)
+          echo "GET /v1/projects -> $code"
+          jq -r '.[]? | "\(.id) | \(.name) | \(.region) | \(.status)"' /tmp/projects.json | head -10
+
+      - name: Installed integrations, if this API serves them
+        run: |
+          set -uo pipefail
+          slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
+          for path in "organizations/$slug/integrations" "organizations/$slug/oauth/apps" "organizations/$slug/addons" "projects/zqtssvlvmkzeeyqghqfk/log-drains" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints"; do
+            code=$(curl -sS -o /tmp/probe.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/$path")
+            echo "GET /v1/$path -> $code"
+            if [ "$code" = "200" ]; then head -c 600 /tmp/probe.json; echo; fi
+          done
