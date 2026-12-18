@@ -4761,11 +4761,24 @@ const assPath = temp + "/captions.ass";
     // Two bands rather than one: a hard edge across the picture reads as a bug, so the scrim steps in at
     // half strength before it settles.
     const scrimFeatherTop = Math.max(0, scrimTop - Math.round(height * 0.06));
+    // The scrim is a RAMP, not two steps. Two bands left a hard horizontal line at the top of the
+    // feather - a step at 40% opacity and then a jump to full - which reads as a UI bar laid across the
+    // photograph rather than depth behind the words. Thirty-two thin slices interpolate the same range,
+    // so the edge is gone and the cost is a few more drawboxes on one frame, not a per-pixel expression.
+    const scrimSlices = 32;
+    const scrimBoxes: string[] = [];
+    for (let slice = 0; slice < scrimSlices; slice += 1) {
+      const from = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * slice) / scrimSlices);
+      const to = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * (slice + 1)) / scrimSlices);
+      if (to <= from) continue;
+      // The alpha eases from nothing at the top to full at the band, so the ramp is continuous.
+      const progress = (slice + 1) / scrimSlices;
+      const alpha = (look.scrimOpacity * (0.25 + 0.75 * progress)).toFixed(3);
+      scrimBoxes.push(`drawbox=x=0:y=${from}:w=${width}:h=${to - from}:color=black@${alpha}:t=fill`);
+    }
+    scrimBoxes.push(`drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`);
     const panelBoxes = look.enabled
-      ? [
-          `drawbox=x=0:y=${scrimFeatherTop}:w=${width}:h=${scrimTop - scrimFeatherTop}:color=black@${(look.scrimOpacity * 0.4).toFixed(2)}:t=fill`,
-          `drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`,
-        ]
+      ? scrimBoxes
       : [
           `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
           `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
