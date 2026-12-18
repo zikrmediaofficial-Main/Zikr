@@ -275,7 +275,51 @@ export type Wall = {
   shapes: Footprint[];
   /** Metres from the car's centre to the paint. */
   radius: number;
+  /**
+   * Things a car genuinely cannot cross, kept apart from the buildings so they
+   * can be tuned on their own: guardrails, planters and forecourt walls.
+   *
+   * Pavements are deliberately not here. A real car can mount a kerb, it is just
+   * bad for it, and `DRIVE.offRoadMax` already charges that price. Making every
+   * kerb a wall would turn each street into a slot.
+   */
+  barriers?: Footprint[];
 };
+
+/**
+ * The rails, as things that stop a car.
+ *
+ * A guardrail is a line in the map and a wall to the drive, so each segment
+ * becomes a thin rectangle: the segment pushed out by half its thickness on both
+ * sides. 0.5 m is the width of the rail we draw plus the paint on the car, so
+ * the refusal happens where the two would touch rather than where the centres
+ * meet.
+ */
+export function railBarriers(rails: Array<{ p: Array<[number, number]> }>, halfWidth = 0.25): Footprint[] {
+  const out: Footprint[] = [];
+  for (const rail of rails) {
+    for (let index = 1; index < rail.p.length; index += 1) {
+      const [ax, az] = rail.p[index - 1];
+      const [bx, bz] = rail.p[index];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      const nx = (-dz / length) * halfWidth;
+      const nz = (dx / length) * halfWidth;
+      const poly: Array<[number, number]> = [
+        [ax + nx, az + nz],
+        [bx + nx, bz + nz],
+        [bx - nx, bz - nz],
+        [ax - nx, az - nz],
+      ];
+      const xs = poly.map((point) => point[0]);
+      const zs = poly.map((point) => point[1]);
+      out.push({ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), p: poly });
+    }
+  }
+  return out;
+}
 
 export type DriveStep = {
   state: DriveState;
@@ -296,7 +340,9 @@ export type DriveStep = {
  */
 export function driveInto(state: DriveState, input: DriveInput, dt: number, offRoad: boolean, wall: Wall): DriveStep {
   const next = stepDrive(state, input, dt, offRoad);
-  if (!hitsBuilding(next.x, next.z, wall.shapes, wall.radius)) {
+  const intoBuilding = hitsBuilding(next.x, next.z, wall.shapes, wall.radius);
+  const intoBarrier = wall.barriers ? hitsBuilding(next.x, next.z, wall.barriers, wall.radius) : false;
+  if (!intoBuilding && !intoBarrier) {
     return { state: next, blocked: false, impact: 0 };
   }
   return {
