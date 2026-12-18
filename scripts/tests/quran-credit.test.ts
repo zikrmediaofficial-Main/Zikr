@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
 import { describeMissingQuranCredit, isQuranContentType } from "../../src/features/social/services/quran-credit";
 
-const both = "النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي";
+const tanzil = "النص: Tanzil Quran Text (Uthmani) 1.1 — https://tanzil.net — CC BY 3.0";
+const both = "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي\n" + tanzil;
 
 assert.equal(describeMissingQuranCredit(both, "quran_video"), null, "both credits pass");
 assert.equal(
-  describeMissingQuranCredit("النص والتلاوة: Quran data provided by quran.com. القارئ: مشاري راشد العفاسي", "quran_video"),
+  describeMissingQuranCredit(
+    "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي",
+    "quran_video",
+  ),
+  "caption does not credit Tanzil Quran Text (Uthmani) for the text, which CC BY 3.0 requires",
+  "the recitation credits alone leave the TEXT unattributed, and the text is Tanzil's under CC BY 3.0",
+);
+assert.equal(
+  describeMissingQuranCredit(
+    "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي\nالنص: تنزيل",
+    "quran_video",
+  ),
+  null,
+  "naming Tanzil in Arabic is the same attribution as naming it in Latin script",
+);
+assert.equal(
+  describeMissingQuranCredit("التلاوة: Quran data provided by quran.com. القارئ: مشاري راشد العفاسي\n" + tanzil, "quran_video"),
   "caption does not credit Quran Foundation",
   "naming quran.com is the product name, not the party the terms name",
 );
@@ -14,7 +31,7 @@ assert.equal(
   "caption does not credit Quran Foundation",
 );
 assert.equal(
-  describeMissingQuranCredit("النص والتلاوة: Quran data provided by Quran Foundation (quran.com).", "quran_video"),
+  describeMissingQuranCredit("التلاوة: Quran data provided by Quran Foundation (quran.com).\n" + tanzil, "quran_video"),
   "caption does not credit the reciter",
   "an organisation credit with no reciter is half the obligation",
 );
@@ -29,7 +46,6 @@ assert.equal(isQuranContentType("quran_video "), true);
 assert.equal(isQuranContentType("QURAN_VIDEO"), false, "the content type is matched exactly, not loosely");
 
 console.log("Quran credit guard: both credits required on quran_video rows, and nothing else checked.");
-
 // --- the assertion the guard was missing: the name must be the audio's name ---
 
 import { describeReciterMismatch, reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
@@ -47,7 +63,7 @@ assert.equal(reciterCodeFromAudioUrl("https://cdn.example.com/Alafasy/mp3/001001
 assert.equal(reciterCodeFromAudioUrl(null), null);
 
 const alafasyCaption =
-  "النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي";
+  "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي\n" + tanzil;
 
 assert.equal(
   describeReciterMismatch({ caption: alafasyCaption, audioUrls: [alafasyAudio], metadataReciter: "Alafasy" }),
@@ -94,8 +110,44 @@ assert.deepEqual(
   "a row that is already right is left alone",
 );
 
+// A row that credits the recitation and the organisation but not the TEXT is repaired, not passed:
+// every published quran film before 2026-12-18 is in this state, because the text credit did not exist.
+const noTextCredit = repairQuranCredit({
+  caption:
+    "تدبر في الآية\n\nالنص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي",
+  audioUrls: [alafasyAudio],
+  metadataReciter: "Alafasy",
+});
+assert.equal(noTextCredit.status, "repaired", "the text credit is added to a row that was missing it");
+if (noTextCredit.status === "repaired") {
+  assert.match(noTextCredit.caption, /Tanzil/, "the repair names the source of the text");
+  assert.match(noTextCredit.caption, /CC BY 3\.0/, "and the licence");
+  assert.ok(noTextCredit.caption.startsWith("تدبر في الآية"), "the video's own text is untouched");
+  assert.ok(noTextCredit.reason.includes("Tanzil"), "and the reason says what was missing");
+}
+
+// A bundled film's audio is not Quran Foundation's, so the recitation half of the guard has nothing to
+// compare against - but the text it renders is Tanzil's under CC BY 3.0, and that obligation does not
+// depend on who recorded the audio. This is the path the factory's own films take.
+const bundled = repairQuranCredit({
+  caption: "سورة قريش، الآيات ١-٤\n\nالتلاوة: عاقب عزيز — CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  audioUrls: ["bundled-quran://surah/106"],
+  metadataReciter: null,
+});
+assert.equal(bundled.status, "repaired", "a bundled film missing the text credit is repaired, not waved through");
+if (bundled.status === "repaired") {
+  assert.match(bundled.caption, /Tanzil/, "the text credit is added");
+  assert.match(bundled.caption, /عاقب عزيز/, "the recitation credit the row already had is kept");
+  assert.ok(!/Quran Foundation/.test(bundled.caption), "and no credit is invented for a party that is not on the recording");
+  assert.ok(bundled.reason.includes("Tanzil"), "the reason names what was missing");
+  // Repairing the repaired caption changes nothing.
+  assert.equal(repairQuranCredit({ caption: bundled.caption, audioUrls: ["bundled-quran://surah/106"] }).status, "ok");
+}
+
 const wrongName = repairQuranCredit({
-  caption: "تدبر في الآية\n\nالنص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: عبد الباسط عبد الصمد (مرتل)",
+  caption:
+    "تدبر في الآية\n\nالتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: عبد الباسط عبد الصمد (مرتل)\n" +
+    tanzil,
   audioUrls: [alafasyAudio],
   metadataReciter: "AbdulBasetMurattal",
 });

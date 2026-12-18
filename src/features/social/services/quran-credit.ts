@@ -1,5 +1,7 @@
 import { QURAN_CREDIT_TERMS_CHECKED_AT, QURAN_CREDIT_TERMS_URL, verseCaptionCredit } from "./verse-caption";
+import { QURAN_TEXT_CREDIT_PATTERN, QURAN_TEXT_SOURCE, quranTextCreditAr } from "./quran-text-credit";
 import { QURAN_VIDEO_RECITERS, quranReciterArabicNameForCode } from "@/features/videos/services/quran-reciter";
+import { BUNDLED_QURAN_RECITER, bundledQuranCaptionCredit } from "@/features/videos/services/bundled-quran-audio";
 
 export { QURAN_CREDIT_TERMS_CHECKED_AT, QURAN_CREDIT_TERMS_URL };
 
@@ -11,15 +13,50 @@ export { QURAN_CREDIT_TERMS_CHECKED_AT, QURAN_CREDIT_TERMS_URL };
  * The caption is the obligation we can enforce in code. Whether the audio is licensed is a fact
  * about the build and is recorded per row, not per caption, so nothing here calls a video
  * compliant.
+ *
+ * TWO LICENCES, TWO CREDITS, and this guard now asks for both. The recitation is Quran Foundation's
+ * (or, for a bundled film, Aaqib Azeez CC0) and the TEXT is Tanzil's under CC BY 3.0 - recorded in
+ * public/quran/NOTICE.md and enforced nowhere until 2026-12-18. A film that renders Tanzil text and
+ * credits nobody breaches the licence quietly, and the cost of fixing it grows with the number of
+ * films already out, so the text credit is checked here rather than trusted to a comment.
  */
 const ORGANISATION = /quran\s*foundation|quran\.foundation|مؤسسة\s*القرآن/i;
 // The label has to start a segment. Without that, the organisation line's own opening words
 // ("النص والتلاوة: Quran data provided by ...") satisfy this check and a caption that names no
 // reciter at all passes as if it named one. Caught by the test that holds a no-name caption.
 const RECITER = /(?:^|[.·]\s*)(?:القارئ|تلاوة|reciter|recitation)\s*[:：]/iu;
+/** The CC0 reciter the bundled chapters use, by either of the names a caption may carry. */
+const BUNDLED_RECITER_NAME = /عاقب\s*عزيز|Aaqib\s*Azeez/iu;
 
 export function isQuranContentType(contentType: string | null | undefined): boolean {
   return typeof contentType === "string" && contentType.trim() === "quran_video";
+}
+
+/**
+ * Null when the caption credits the text, otherwise a short reason.
+ *
+ * Separate from the recitation check because the two obligations have different owners: the recitation belongs to
+ * whoever recorded it, and the text belongs to Tanzil under CC BY 3.0 on every single quran film. A bundled film
+ * credits Aaqib Azeez and never Quran Foundation, so the organisation check does not apply to it - but the text
+ * check does.
+ */
+export function describeMissingTextCredit(caption: string | null | undefined): string | null {
+  const text = (caption ?? "").trim();
+  if (QURAN_TEXT_CREDIT_PATTERN.test(text)) return null;
+  return `caption does not credit ${QURAN_TEXT_SOURCE.name} for the text, which CC BY 3.0 requires`;
+}
+
+/**
+ * Null when a bundled film's caption carries the credits it owes, otherwise a short reason.
+ *
+ * A bundled film owes two parties and neither is Quran Foundation: the recording is Aaqib Azeez CC0 and the text
+ * is Tanzil CC BY 3.0. Checking it with the Quran Foundation rule would demand a credit that would be false, which
+ * is why this is a separate rule rather than a branch inside that one.
+ */
+export function describeMissingBundledCredit(caption: string | null | undefined): string | null {
+  const text = (caption ?? "").trim();
+  if (!BUNDLED_RECITER_NAME.test(text)) return "caption does not credit the reciter";
+  return describeMissingTextCredit(text);
 }
 
 /** Null when the caption carries both credits, otherwise a short reason. */
@@ -32,6 +69,9 @@ export function describeMissingQuranCredit(
   if (!text) return "caption is empty";
   if (!ORGANISATION.test(text)) return "caption does not credit Quran Foundation";
   if (!RECITER.test(text)) return "caption does not credit the reciter";
+  if (!QURAN_TEXT_CREDIT_PATTERN.test(text)) {
+    return describeMissingTextCredit(text) ?? "caption does not credit Tanzil for the text";
+  }
   return null;
 }
 
@@ -99,7 +139,9 @@ export type QuranCreditOutcome =
     };
 
 /** Lines that are a credit or a source citation rather than the video's own words. */
-const CREDIT_LINE = /^(?:النص والتلاوة|النص من|النص القرآني|تلاوة|المصدر|القارئ)\s*[:：]/u;
+const CREDIT_LINE = /^(?:النص والتلاوة|التلاوة|النص من|النص القرآني|النص|تلاوة|المصدر|القارئ)\s*[:：]/u;
+/** Just the text-source line, so a repair replaces it rather than printing it twice. */
+const TEXT_CREDIT_LINE = /^النص\s*[:：]/u;
 
 /**
  * Repair the credit when the row knows the answer, and escalate only when the row itself is
@@ -126,12 +168,31 @@ export function repairQuranCredit(input: {
   // path recorded one carry no audio URL at all, and holding every one of them would stop the
   // pipeline on a caption nobody has shown to be wrong: the rule is that publishing never stops.
   // The row is published unchanged and the gap is recorded, so it is countable rather than silent.
+  //
+  // The TEXT credit is still checked here. A bundled film's audio is not Quran Foundation's, so the
+  // recitation half of the guard has nothing to compare against - but the text it renders is Tanzil's
+  // under CC BY 3.0 on every film, and that obligation does not depend on who recorded the audio.
   if (codes.size === 0) {
+    const missingText = describeMissingTextCredit(body);
+    if (!missingText) {
+      return {
+        status: "ok",
+        caption: body,
+        unverified:
+          "the row records no Quran Foundation audio URL, so the credit cannot be tied to the audio; the caption is published as it stands",
+      };
+    }
+    const kept = body
+      .split("\n")
+      .filter((line) => !TEXT_CREDIT_LINE.test(line.trim()))
+      .join("\n")
+      .trim();
     return {
-      status: "ok",
-      caption: body,
-      unverified:
-        "the row records no Quran Foundation audio URL, so the credit cannot be tied to the audio; the caption is published as it stands",
+      status: "repaired",
+      caption: kept ? `${kept}\n\n${quranTextCreditAr()}` : quranTextCreditAr(),
+      metadataReciter: (input.metadataReciter ?? "").trim(),
+      previous: body,
+      reason: missingText,
     };
   }
   if (codes.size > 1) {
@@ -143,6 +204,7 @@ export function repairQuranCredit(input: {
   }
 
   const code = [...codes][0]!;
+  const bundled = code === BUNDLED_QURAN_RECITER.code;
   const nameAr = quranReciterArabicNameForCode(code);
   if (!nameAr) {
     return {
@@ -152,7 +214,7 @@ export function repairQuranCredit(input: {
     };
   }
 
-  const missing = describeMissingQuranCredit(body, "quran_video");
+  const missing = bundled ? describeMissingBundledCredit(body) : describeMissingQuranCredit(body, "quran_video");
   const mismatch = describeReciterMismatch({
     caption: body,
     audioUrls: input.audioUrls,
@@ -160,7 +222,9 @@ export function repairQuranCredit(input: {
   });
   if (!missing && !mismatch) return { status: "ok", caption: body };
 
-  const credit = verseCaptionCredit(nameAr);
+  // The bundled recitation is CC0 and owes no Quran Foundation credit, so the repair composes the bundled line
+  // rather than the Quran Foundation one. Writing the other would credit a party that is not on the recording.
+  const credit = bundled ? bundledQuranCaptionCredit() : verseCaptionCredit(nameAr);
   const kept = body
     .split("\n")
     .filter((line) => !CREDIT_LINE.test(line.trim()))
@@ -170,7 +234,7 @@ export function repairQuranCredit(input: {
 
   // Verify the repair before it is trusted. A repair that fails its own check is a bug in the
   // repair, and a bug must hold the row, not publish it.
-  const stillMissing = describeMissingQuranCredit(repaired, "quran_video");
+  const stillMissing = bundled ? describeMissingBundledCredit(repaired) : describeMissingQuranCredit(repaired, "quran_video");
   const stillWrong = describeReciterMismatch({
     caption: repaired,
     audioUrls: input.audioUrls,

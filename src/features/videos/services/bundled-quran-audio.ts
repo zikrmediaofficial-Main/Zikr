@@ -17,6 +17,8 @@
  * would let the category go back to one ayah per film. Until then this is the ceiling.
  */
 
+import { quranTextCreditAr } from "@/features/social/services/quran-text-credit";
+
 export const BUNDLED_QURAN_RECITER = {
   code: "AaqibAzeez",
   nameAr: "عاقب عزيز",
@@ -149,10 +151,17 @@ export function bundledQuranCardText(input: {
   return `سورة ${input.surahNameAr}، الآيات ١-${last.toLocaleString("ar-EG")}`;
 }
 
-/** The credit that travels with a bundled recitation, in the video and in the caption. */
+/**
+ * The credit that travels with a bundled recitation, in the video and in the caption.
+ *
+ * Two licences, two lines, because they are two different rights: the recording is Aaqib Azeez CC0, and the text
+ * being recited is Tanzil's under CC BY 3.0. Crediting the reciter alone left the text unattributed, which is the
+ * condition of the licence we render it under.
+ */
 export function bundledQuranCaptionCredit(): string {
-  return (
+  return [
     `التلاوة: ${BUNDLED_QURAN_RECITER.nameAr} — ${BUNDLED_QURAN_RECITER.licence} ` +
-    `(${BUNDLED_QURAN_RECITER.licenceUrl})`
-  );
+      `(${BUNDLED_QURAN_RECITER.licenceUrl})`,
+    quranTextCreditAr(),
+  ].join("\n");
 }
