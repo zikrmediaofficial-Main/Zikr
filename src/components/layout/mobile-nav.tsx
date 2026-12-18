@@ -2,7 +2,6 @@
 
 import { t } from "@/lib/i18n/messages";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -56,7 +55,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const [open, setOpen] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [menuQuery, setMenuQuery] = useState("");
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const menuButtonRef = useRef<HTMLElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
 
   // The tab bar publishes its own height on the root, so anything that has to sit above it reads
@@ -83,6 +82,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
     };
   }, []);
   const drawerRef = useRef<HTMLElement | null>(null);
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenHrefSet = useMemo(() => new Set(hiddenHrefs), [hiddenHrefs]);
   const sectionOrderIndex = useMemo(() => new Map(sectionOrder.map((key, index) => [key, index])), [sectionOrder]);
@@ -152,6 +152,14 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
     return () => desktopQuery.removeEventListener("change", closeOnDesktop);
   }, []);
 
+  // The <details> owns its open attribute so it can open before hydration. React never renders
+  // `open` itself; when state changes (Escape, the overlay, a link) the DOM is told directly. Without
+  // this a drawer opened with no JavaScript would be closed again by the first render after hydration.
+  useEffect(() => {
+    const element = detailsRef.current;
+    if (element && element.open !== open) element.open = open;
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
@@ -208,16 +216,39 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
 
   return (
     <>
-      {/* The drawer is portalled to <body>: rendered inside the sticky header its fixed geometry
-          was resolved against the header box, so the overlay covered only the header strip. */}
-      {open ? createPortal(
-        <>
-          <button
-            type="button"
-            aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.close-navigation-menu")}
-            className="fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm lg:hidden"
-            onClick={() => setOpen(false)}
-          />
+      {/* A <details> element, so the menu opens with no JavaScript at all.
+          It used to be a button and a portal: the portal existed because the header's backdrop-filter
+          made the header the containing block for fixed children, so the panel pinned to the header
+          strip. That filter now lives on an inner layer (see navbar.tsx) precisely so the header is
+          not a containing block, which is what lets the panel sit here as a plain fixed element.
+          On a cold phone load the button used to be dead until React hydrated; a <details> opens
+          immediately, and React takes over the open state on hydration without a visible change.
+          The cost is that the drawer's markup is in the HTML of every page. It is the same section
+          list the footer already renders, and a menu that works before the app is alive is worth it. */}
+      <details
+        ref={detailsRef}
+        onToggle={(event) => {
+          const next = event.currentTarget.open;
+          if (next !== open) setOpen(next);
+        }}
+        className="lg:hidden"
+      >
+        <summary
+          ref={menuButtonRef}
+          aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.open-the-menu")}
+          aria-haspopup="dialog"
+          aria-controls="mobile-navigation-dialog"
+          className="cursor-pointer list-none rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:hidden [&::-webkit-details-marker]:hidden"
+        >
+          <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
+        </summary>
+
+        <button
+          type="button"
+          aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.close-navigation-menu")}
+          className="fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm lg:hidden"
+          onClick={() => setOpen(false)}
+        />
           <nav
             id="mobile-navigation-dialog"
             ref={drawerRef}
@@ -439,22 +470,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               ) : null}
             </div>
           </nav>
-        </>,
-        document.body,
-      ) : null}
-
-      <button
-        type="button"
-        ref={menuButtonRef}
-        onClick={() => setOpen(true)}
-        aria-expanded={open}
-        aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.open-the-menu")}
-        aria-haspopup="dialog"
-        aria-controls="mobile-navigation-dialog"
-        className="rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:hidden"
-      >
-        <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
-      </button>
+      </details>
 
       <nav
         ref={navRef}

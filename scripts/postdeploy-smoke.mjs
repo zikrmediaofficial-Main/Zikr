@@ -437,8 +437,12 @@ try {
         expression: `(function(){
           var dialog = document.querySelector('[role="dialog"]');
           var text = dialog ? dialog.innerText : '';
+          // The drawer is a <details> now, so its markup is always in the DOM and hidden until the
+          // summary is pressed. Presence alone would pass without the menu ever opening, so the
+          // check is on what a person sees: the panel must have layout boxes.
+          var visible = !!dialog && dialog.getClientRects().length > 0;
           return {
-            found: !!dialog,
+            found: visible,
             signIn: /تسجيل الدخول|Sign in/.test(text),
             signOut: /تسجيل الخروج|Sign out/.test(text),
           };
