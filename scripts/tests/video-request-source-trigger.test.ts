@@ -12,11 +12,13 @@ assert.match(sql, /create or replace function public\.video_generation_request_r
 assert.match(sql, /before insert on public\.video_generation_requests/, "it runs before the row is written");
 assert.match(sql, /execute function public\.video_generation_request_requires_source\(\)/, "the trigger executes the guard");
 
-// Scope: story rows that are prophet episodes or come from the claymation manual path,
-// and nothing else. A guard on the whole table would refuse writers that are fine.
-assert.match(sql, /coalesce\(new\.category, ''\) = 'story'/, "scoped to story requests");
-assert.match(sql, /coalesce\(new\.content ->> 'type', ''\) = 'prophet_story_episode'/, "covers prophet story episodes");
-assert.match(sql, /coalesce\(new\.provider, ''\) = 'claymation-manual'/, "covers the claymation manual path");
+// Scope: the shape the committed writer produces, and nothing else. The claymation
+// renderer completes rows without a source by design - five of the six rows in the wider
+// shape have a rendered master and no sourceId - so a wider condition would refuse a path
+// that works. This test pins the narrow one so nobody widens it back without counting first.
+assert.match(sql, /coalesce\(new\.content ->> 'workflow', ''\) = 'prophet-story'/, "scoped to prophet-story requests");
+assert.ok(!/new\.category, ''\) = 'story'/.test(sql), "the category clause is gone: it caught five completed claymation rows");
+assert.ok(!/coalesce\(new\.provider, ''\) = 'claymation-manual'/.test(sql), "the provider clause is gone for the same reason");
 assert.match(sql, /if not is_prophet_story then\s*\n\s*return new;/, "everything outside the scope passes untouched");
 
 // It must read both field names the writers use, and accept either.

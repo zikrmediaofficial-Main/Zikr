@@ -17,10 +17,24 @@
 -- only later read is the worker at claim time - so refusing the insert cannot break a
 -- create-then-attach workflow.
 --
--- SCOPE, deliberately narrow: only the rows this is about, a story request that is a
--- prophet story episode or comes from the claymation manual path. Promo, kids, Layl and
--- quran seeds all set a source, but a guard that is provably right on its own rows is
--- worth more than one that is merely not-yet-broken on every row.
+-- SCOPE, and it is narrower than the shape that broke - deliberately, after counting.
+--
+-- The first draft refused `category = 'story'` with `content->>'type' = 'prophet_story_episode'`
+-- or `provider = 'claymation-manual'`. Counting the rows that condition covers found six:
+-- five of them COMPLETED, with a rendered master on Cloudinary and no sourceId, and the one
+-- that failed. Their content key sets are identical to the failed row's - same keys, same
+-- provider, same template_version family - so there is no column that separates "the clay
+-- renderer finished this" from "the template worker refused this".
+--
+-- A trigger on that condition would therefore have refused the shape that has produced five
+-- working films. That is an outage on a path that works today, which is worse than the gap
+-- it was written to close.
+--
+-- So this guard covers the shape the committed writer produces - `category: "other"` with
+-- `workflow: "prophet-story"` - which is a shape no row in the table uses yet (counted: zero).
+-- It does NOT catch 2a40dd30, and it cannot: that row is indistinguishable at insert time from
+-- five that succeeded. The source requirement for that shape belongs where the row is claimed
+-- for publishing, not where it is written.
 --
 -- This is the backstop, not the fix: the claymation lane has no committed writer, which
 -- is why an out-of-band row could arrive with a version that exists nowhere but a fixture.
@@ -38,12 +52,7 @@ declare
   source_id text;
   is_prophet_story boolean;
 begin
-  is_prophet_story :=
-    coalesce(new.category, '') = 'story'
-    and (
-      coalesce(new.content ->> 'type', '') = 'prophet_story_episode'
-      or coalesce(new.provider, '') = 'claymation-manual'
-    );
+  is_prophet_story := coalesce(new.content ->> 'workflow', '') = 'prophet-story';
 
   if not is_prophet_story then
     return new;
@@ -61,7 +70,7 @@ begin
         'لم يُقبل طلب «%s»: فيديو قصة يحتاج مصدرًا منشورًا محددًا. اختر النص من مكتبة المصادر ثم أعد الإرسال — لا يُسجَّل الطلب في الطابور قبل ذلك.',
         coalesce(nullif(btrim(coalesce(new.title, '')), ''), 'بدون عنوان')
       ),
-      hint = 'A prophet story request with no content.sourceId is rejected by the worker three times and lands as فاشل. It is refused here instead, before it costs three attempts.';
+      hint = 'A prophet-story request with no content.sourceId is refused here instead of being attempted and landing as فاشل three attempts later.';
   end if;
 
   return new;
@@ -69,7 +78,7 @@ end;
 $fn$;
 
 comment on function public.video_generation_request_requires_source() is
-  'Refuses a prophet story / claymation request inserted without content.sourceId, so the content gap is named at submission instead of surfacing as a failed request three attempts later.';
+  'Refuses a prophet-story request (content.workflow = prophet-story) inserted without content.sourceId. Scoped to that shape only: the claymation renderer completes rows without a source by design, so a wider condition would break a working path.';
 
 drop trigger if exists video_generation_request_requires_source on public.video_generation_requests;
 
