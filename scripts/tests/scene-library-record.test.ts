@@ -83,17 +83,20 @@ assert.equal(seeded?.source_request_id, null);
 // The list is the router's, not a copy of it: hf_ltx_fast and hf_wan are retired and no longer
 // routed, so a capture for them would record a scene nothing produced (#665's guard test asserts
 // the same thing from the other side).
-for (const provider of ["comfyui", "free_api", "hf_custom_1", "hf_custom_5"]) {
+// comfyui and free_api were removed from the router: they cannot work here, so nothing may be
+// captured for them either. hf_wan is routed again behind the daily GPU budget, so it generates.
+for (const provider of ["hf_custom_1", "hf_custom_5", "hf_wan"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " generates new scenes");
 }
-for (const provider of ["hf_ltx_fast", "hf_wan"]) {
+for (const provider of ["hf_ltx_fast", "comfyui", "free_api"]) {
   assert.equal(
     shouldCaptureGeneratedScene(provider),
     false,
     provider + " is retired from the router, so nothing may be captured for it",
   );
 }
-for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", ""]) {
+// hf_wan is routed as of 2026-12-16 and is covered by the ROUTED_SCENE_PROVIDERS loop above.
+for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", "", "hf_ltx_fast"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");
 }
 

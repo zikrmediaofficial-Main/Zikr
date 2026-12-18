@@ -133,7 +133,6 @@ import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/prov
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
 import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
-import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
@@ -3931,11 +3930,9 @@ const assPath = temp + "/captions.ass";
     const ttsRate = audioPolicy.ttsRate;
     const ttsPitch = audioPolicy.ttsPitch;
 
+    // LTX is gone: its licence was never read, so a row hint naming it cannot select a provider.
     const preferredProvider =
-      request.content.aiProviderHint === "hf_ltx_fast" ||
-      request.content.aiProviderHint === "hf_wan"
-        ? (request.content.aiProviderHint as "hf_ltx_fast" | "hf_wan")
-        : undefined;
+      request.content.aiProviderHint === "hf_wan" ? ("hf_wan" as const) : undefined;
     const clipLibraryEnabled = engineConfig().clipLibraryEnabled;
     const preferredClipId =
       typeof request.content?.preferredClipId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.content.preferredClipId)
@@ -3971,7 +3968,11 @@ const assPath = temp + "/captions.ass";
           error: "The existing template renderer is handled by this worker.",
         }),
         process.env,
-        { clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null },
+        {
+          clipStore: clipLibraryEnabled ? new SupabaseClipLibraryStore() : null,
+          // Kids films never take the ZeroGPU exemption: the free quota is a budget, not a guarantee.
+          kidsOnly: request.content?.audience === "kids",
+        },
       );
       const aiResult = await router.generate({
         requestId: request.id,
@@ -4036,15 +4037,11 @@ const assPath = temp + "/captions.ass";
         const remoteVideoUrls = (aiResult.videoUrls && aiResult.videoUrls.length > 0
           ? aiResult.videoUrls
           : [aiResult.videoUrl])
-          .map((url) => aiResult.provider === "free_api"
-            ? resolveFreeVideoProviderDownloadUrl(
-                url,
-                process.env.FREE_VIDEO_PROVIDER_URL ?? "",
-                process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
-              )
-            : aiResult.provider === "clip_library"
-              ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
-              : null);
+          // The free_api branch went with the provider: what remains can only be the clip
+          // library, whose URLs must be our own Cloudinary host.
+          .map((url) => aiResult.provider === "clip_library"
+            ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
+            : null);
         if (remoteVideoUrls.length === 0 || remoteVideoUrls.some((url) => !url)) {
           throw new Error("Video provider returned a URL outside its configured HTTPS media allowlist.");
         }

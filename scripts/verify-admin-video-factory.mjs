@@ -402,17 +402,49 @@ if (!worker.includes("source_hash: rendered.sourceHash") || !worker.includes("co
 }
 const generationWorkflow = read(".github/workflows/generate-ai-video.yml");
 const providerTypes = read("src/features/videos/providers/types.ts");
-if (
-  !generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') ||
-  !generationWorkflow.includes('VIDEO_AI_ENABLED: "false"') ||
-  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') ||
-  !generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') ||
-  !generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') ||
-  !providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())")
-) {
-  failures.push("scheduled video generation must explicitly disable the Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
+const budgetSource = read("src/features/videos/providers/free-gpu-budget.ts");
+const adapterSource = read("src/features/videos/providers/hf-space-provider.ts");
+const budgetMigration = read("supabase/migrations/20261216170000_video_free_gpu_budget.sql");
+const videoWorkerSource = read("scripts/jobs/template-video-automation.ts");
+
+// What the scheduled worker promises, as three clauses that can each fail on their own.
+// It used to promise the opposite of clause 1 - the generative providers explicitly off -
+// and that was right while they produced nothing. The owner changed it on 2026-12-16:
+// every generator either works or is gone, and a generator that is wired and permanently
+// switched off is neither. The promise is now that they are available, that the free GPU
+// budget stops them when the day is spent, and that the four excluded categories never
+// reach a generative provider at all.
+const providersAvailable =
+  generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') &&
+  generationWorkflow.includes('VIDEO_AI_ENABLED: "true"') &&
+  generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "true"') &&
+  generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"') &&
+  generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') &&
+  // Paid Gemini planning stays off in free-only mode even with the switch on.
+  generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') &&
+  providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())");
+
+const budgetRefusesWhenSpent =
+  adapterSource.includes("reserveFreeGpuSeconds") &&
+  budgetSource.includes("daily free GPU budget spent, resets at") &&
+  budgetSource.includes("no free GPU call was made") &&
+  budgetMigration.includes("reserve_video_free_gpu_seconds") &&
+  budgetMigration.includes("on conflict (budget_day) do update");
+
+const exclusionBeforeRouter = (() => {
+  const exclusion = videoWorkerSource.indexOf('!["quran", "hadith", "dua", "adhkar"].includes(String(request.category))');
+  const router = videoWorkerSource.indexOf("createVideoProviderRouter(");
+  return exclusion >= 0 && router > exclusion;
+})();
+
+if (!providersAvailable) {
+  failures.push("scheduled video generation must ship with the generative providers available: AI on, hf_wan on, the order hf_wan,clip_library,template, and paid Gemini planning still off in free-only mode");
+}
+if (!budgetRefusesWhenSpent) {
+  failures.push("the free GPU budget must refuse a call before it is made and say so in words the panel can show: a provider failure invites a retry, a spent budget with a reset hour does not");
+}
+if (!exclusionBeforeRouter) {
+  failures.push("quran, hadith, dua and adhkar must be excluded before the provider router is built, not filtered inside it");
 }
 const leaseWrappedSocialEnqueue = /await\s+withLeaseHeartbeat\s*\(\s*\(signal\)\s*=>\s*queueSocialItems\s*\(\s*request\s*,\s*rendered\.videoUrl\s*,\s*signal\s*\)\s*,?\s*\)/.test(worker);
 if (!/async\s+function\s+queueSocialItems\s*\(/.test(worker) ||

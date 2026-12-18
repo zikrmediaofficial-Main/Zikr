@@ -97,7 +97,7 @@ assert.ok(!footer.includes("MONETAG_SMARTLINK_URL"), "SmartLink was removed from
 const videoOpsGuide = readFileSync("docs/GITHUB_AI_VIDEO.md", "utf8");
 const envExample = readFileSync(".env.example", "utf8");
 const productionVideoWorkflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
-assert.ok(videoOpsGuide.includes("VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template"),
+assert.ok(videoOpsGuide.includes("VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template"),
   "the video operations guide must match the checked-in provider order");
 assert.ok(videoOpsGuide.includes("Cloudinary") && videoOpsGuide.includes("fails closed rather than falling back to Supabase Storage"),
   "the video operations guide must describe the actual Cloudinary-only MP4 upload path");
@@ -105,8 +105,8 @@ assert.ok(videoOpsGuide.includes(CURRENT_VIDEO_RENDERER_VERSION),
   "the video operations guide must identify the current renderer contract version");
 assert.doesNotMatch(videoOpsGuide, /existing `videos` bucket|v4 renderer/,
   "the video operations guide must not retain the retired Supabase bucket or renderer instructions");
-assert.ok(envExample.includes("VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template") &&
-  productionVideoWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"'),
+assert.ok(envExample.includes("VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template") &&
+  productionVideoWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"'),
   "local environment template and production workflow must keep the same reviewed provider order");
 const cloudinaryUploadSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.ok(cloudinaryUploadSource.includes("uploadGeneratedVideoToCloudinary") &&

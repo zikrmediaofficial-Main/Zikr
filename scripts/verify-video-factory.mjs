@@ -164,9 +164,12 @@ if (sourceService.includes("https://zikrmediaofficial.vercel.app")) failures.pus
 if (!sourceService.includes("getServerEnv().NEXT_PUBLIC_SITE_URL")) failures.push("video source service must use the canonical site environment");
 
 const types = read("src/features/videos/providers/types.ts");
-for (const token of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "template"]) {
+// hf_ltx_fast was removed on 2026-12-16 with its licence unread; the list is what the
+// repository still claims to route, so a token that should be gone must stay gone.
+for (const token of ["hf_wan", "template"]) {
   if (!types.includes(token)) failures.push(`video provider type missing: ${token}`);
 }
+if (types.includes("hf_ltx_fast")) failures.push("hf_ltx_fast must not come back: its licence was never read");
 if (!types.includes("VIDEO_MAX_RETRIES")) failures.push("video engine retry limit must remain configurable");
 if (!types.includes("VIDEO_STALE_AFTER_MINUTES")) failures.push("video stale timeout must remain configurable");
 
@@ -199,21 +202,8 @@ if (!providerResponse.includes("MAX_PROVIDER_VIDEO_BYTES = 50 * 1024 * 1024") ||
     !providerResponse.includes("response.body.getReader")) {
   failures.push("video provider downloads must use the shared streaming 50 MiB response boundary");
 }
-const freeProvider = read("src/features/videos/providers/free-api-provider.ts");
-if (!freeProvider.includes("resolveFreeVideoProviderDownloadUrl") ||
-    !freeProvider.includes("FREE_VIDEO_PROVIDER_ALLOWED_HOSTS") ||
-    !freeProvider.includes('redirect: "error"')) {
-  failures.push("Free API media URLs must be HTTPS, host-allowlisted, and non-redirecting");
-}
-const comfyProvider = read("src/features/videos/providers/comfyui-provider.ts");
-if (!comfyProvider.includes("readBoundedMediaResponse") ||
-    !comfyProvider.includes("readBoundedMediaResponse(queued, 64 * 1024)") ||
-    !comfyProvider.includes("readBoundedMediaResponse(history, 2 * 1024 * 1024)") ||
-    !comfyProvider.includes('redirect: "error"')) {
-  failures.push("ComfyUI output downloads must be bounded and non-redirecting");
-}
 if (!template.includes("readBoundedMediaResponse") ||
-    !template.includes("resolveFreeVideoProviderDownloadUrl") ||
+    !template.includes("assertCloudinaryVideoUrl") ||
     !template.includes("await stat(outputPath)")) {
   failures.push("worker media downloads and final MP4 reads must enforce the configured size/origin contract");
 }
@@ -221,9 +211,10 @@ const hfVideoWorker = read("scripts/jobs/hf-space-video.py");
 if (!hfVideoWorker.includes("MAX_VIDEO_BYTES = 50 * 1024 * 1024")) {
   failures.push("Hugging Face output limit must match the Cloudinary 50 MiB upload contract");
 }
-if (!read(".env.example").includes("FREE_VIDEO_PROVIDER_ALLOWED_HOSTS=") ||
-    !read("docs/environment-variables.md").includes("FREE_VIDEO_PROVIDER_ALLOWED_HOSTS")) {
-  failures.push("Free API media host allowlist must be documented for deployment configuration");
+// The Free API provider was removed on 2026-12-16, so its allowlist is no longer a deployment
+// setting; the gate now checks that it stays gone rather than that it is documented.
+if (read(".env.example").includes("FREE_VIDEO_PROVIDER_ALLOWED_HOSTS=")) {
+  failures.push("Free API media host allowlist must not come back: the provider was removed");
 }
 
 if (failures.length) {
