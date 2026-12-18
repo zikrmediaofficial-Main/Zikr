@@ -1,7 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 /**
  * How much a film has to move, measured across its whole length.
@@ -28,7 +25,10 @@ export const MOTION_PIXEL_DELTA = 6;
 export function motionSampleTimes(durationSeconds: number, pairs = 10): number[] {
   const duration = Number.isFinite(durationSeconds) && durationSeconds > 2 ? durationSeconds : 2;
   const times: number[] = [];
-  const last = Math.max(1, duration - 31);
+  // Spread to two seconds before the end rather than to thirty seconds before it: the last sample then
+  // lands inside the final thirty seconds of any film longer than thirty-two, and a SHORT film is
+  // sampled across its whole length instead of ten times at the same second.
+  const last = Math.max(1.5, duration - 2);
   for (let index = 0; index < pairs; index += 1) {
     const at = 1 + ((last - 1) * index) / Math.max(1, pairs - 1);
     times.push(Number(at.toFixed(2)));
@@ -51,19 +51,26 @@ export type FilmMotionVerdict =
   | { ok: true; minimum: number; samples: Array<{ at: number; changed: number }> }
   | { ok: false; minimum: number; reason: string; samples: Array<{ at: number; changed: number }> };
 
-/** Pull one small greyscale frame at a time, and hand back its bytes. */
-function grabGreyFrame(videoPath: string, at: number, directory: string, width = 120, height = 214): Uint8Array {
-  const out = join(directory, `frame-${at}.gray`);
-  execFileSync("ffmpeg", [
-    "-v", "error", "-y",
+/**
+ * The whole film as one greyscale frame per second, in a single decode pass.
+ *
+ * Twenty seeks into a 38 MB file took over a hundred seconds and would have put two minutes on every
+ * render; one pass at one frame a second is a few seconds and gives every second of the film, so the
+ * gate can look at the whole length rather than ten windows of it.
+ */
+function greyFramesPerSecond(videoPath: string, width = 120, height = 214): Uint8Array[] {
+  const raw = execFileSync("ffmpeg", [
+    "-v", "error",
     "-i", videoPath,
-    "-ss", String(at),
-    "-vf", `scale=${width}:${height},format=gray`,
-    "-frames:v", "1",
-    "-f", "rawvideo",
-    out,
-  ]);
-  return new Uint8Array(readFileSync(out));
+    "-vf", `fps=1,scale=${width}:${height},format=gray`,
+    "-f", "rawvideo", "-",
+  ], { maxBuffer: 512 * 1024 * 1024 });
+  const frameSize = width * height;
+  const frames: Uint8Array[] = [];
+  for (let offset = 0; offset + frameSize <= raw.length; offset += frameSize) {
+    frames.push(new Uint8Array(raw.subarray(offset, offset + frameSize)));
+  }
+  return frames;
 }
 
 /**
@@ -74,17 +81,26 @@ function grabGreyFrame(videoPath: string, at: number, directory: string, width =
  */
 export function measureFilmMotion(videoPath: string, durationSeconds: number): FilmMotionVerdict {
   const times = motionSampleTimes(durationSeconds);
-  const directory = mkdtempSync(join(tmpdir(), "zikr-motion-"));
-  const samples: Array<{ at: number; changed: number }> = [];
+  let frames: Uint8Array[];
   try {
-    for (const at of times) {
-      const before = grabGreyFrame(videoPath, at, directory);
-      const after = grabGreyFrame(videoPath, at + 1, directory);
-      samples.push({ at, changed: Number(changedFraction(before, after).toFixed(4)) });
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+    frames = greyFramesPerSecond(videoPath);
+  } catch (error) {
+    return {
+      ok: false,
+      minimum: 0,
+      reason: `the film's motion could not be measured at all (${error instanceof Error ? error.message : String(error)}); a film whose motion is unknown does not ship`,
+      samples: [],
+    };
   }
+  if (frames.length < 2) {
+    return { ok: false, minimum: 0, reason: "the film decoded to fewer than two frames, so it has no measurable motion", samples: [] };
+  }
+  const samples = times
+    .filter((at) => Number.isFinite(at))
+    .map((at) => {
+      const index = Math.min(frames.length - 2, Math.max(0, Math.round(at) - 1));
+      return { at, changed: Number(changedFraction(frames[index], frames[index + 1]).toFixed(4)) };
+    });
   const minimum = samples.reduce((lowest, sample) => Math.min(lowest, sample.changed), 1);
   if (minimum >= MOTION_FRAME_CHANGE_FLOOR) return { ok: true, minimum, samples };
   const worst = samples.filter((sample) => sample.changed < MOTION_FRAME_CHANGE_FLOOR);

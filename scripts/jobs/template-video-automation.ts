@@ -76,6 +76,7 @@ import {
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
 import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
+import { measureFilmMotion } from "../../src/features/videos/services/film-motion";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
@@ -4822,6 +4823,17 @@ const assPath = temp + "/captions.ass";
     ];
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
+    // The look promises motion, so the delivered film is measured for it - across its whole length, and
+    // on its lowest sampled second rather than its average. The first long film made under the look moved
+    // for two seconds and sat still for 283; a mean would have called that acceptable.
+    if (look.enabled) {
+      const motion = measureFilmMotion(outputPath, renderedDurationSeconds);
+      if (!motion.ok) throw new Error(`Film rejected at render: ${motion.reason}`);
+      console.log(
+        `[template-video] motion ${request.id}: lowest ${(motion.minimum * 100).toFixed(1)}% of pixels changed across ` +
+          `${motion.samples.length} sampled seconds of ${renderedDurationSeconds.toFixed(1)}s`,
+      );
+    }
     await assertAudibleAudio(outputPath, signal);
     await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
