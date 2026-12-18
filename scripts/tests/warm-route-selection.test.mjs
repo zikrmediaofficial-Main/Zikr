@@ -33,6 +33,16 @@ assert.equal(routeForFile("src/features/x/y.ts"), null, "a non-page file warms n
   assert.deepEqual(routes.sort(), LANDING_ROUTES.filter((r) => manifestRoutes.includes(r)).sort());
 }
 
+// The cap holds on the fallback path too. A cap that only applies to the well-behaved path is a cap
+// on paper, and 3701 routes reached a fifteen-minute step because the fallback returned everything.
+{
+  // No landing route in this manifest, so the selection really is empty and the fallback runs.
+  const many = Array.from({ length: 50 }, (_, i) => `/videos/${i}`);
+  const { routes, reason } = selectRoutes({ manifestRoutes: many, changedFiles: [], maxRoutes: 5 });
+  assert.equal(reason, "empty-selection-capped", "an empty selection is still bounded");
+  assert.equal(routes.length, 5, "and never returns more than the cap");
+}
+
 // A cap keeps the landing routes and never silently drops the front page.
 {
   const many = ["/", "/videos", ...Array.from({ length: 50 }, (_, i) => `/videos/${i}`)];
