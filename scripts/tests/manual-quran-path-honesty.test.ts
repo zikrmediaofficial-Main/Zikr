@@ -62,10 +62,17 @@ assert.match(
 assert.match(sources, /audioStartMs: timing\.startMs,/, "and reports the measured start");
 assert.match(sources, /audioEndMs: timing\.endMs,/, "and the measured end");
 assert.match(sources, /id: `quran:\$\{surahId\}:\$\{ayahNumber\}`,/, "and its id is the verse, not ayah 1");
-assert.doesNotMatch(
-  sources,
-  /id: `quran:\$\{surahId\}:1`,/,
-  "the collapse of every pick to ayah 1 is gone",
+// The verse resolver must not collapse every pick to ayah 1 - but a WHOLE-CHAPTER source is ayah 1
+// by definition, and its id is correct. So the check is that the ayah-1 id appears exactly once and
+// belongs to the chapter resolver, not that it is absent: forbidding it outright would fail the
+// whole-chapter path this branch exists to allow, which is what it did.
+const chapterResolverAt = sources.indexOf("export async function resolveQuranChapterSource");
+assert.ok(chapterResolverAt > 0, "the chapter resolver is still there");
+const ayahOneIds = [...sources.matchAll(/id: `quran:\$\{surahId\}:1`,/g)].map((match) => match.index ?? -1);
+assert.equal(ayahOneIds.length, 1, "the ayah-1 id appears once, in the chapter resolver");
+assert.ok(
+  ayahOneIds[0] > chapterResolverAt,
+  "and it is the chapter resolver's: a whole chapter is ayah 1, a verse pick is not",
 );
 
 // ---- 3. the two refusals are different sentences, and neither blames the verse ----
