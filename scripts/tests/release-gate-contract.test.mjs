@@ -24,10 +24,21 @@ assert.deepEqual(getRequiredPullRequestCheckNames([".github/workflows/circleci-c
 assert.deepEqual(getRequiredPullRequestCheckNames(["android/app/build.gradle", ".circleci/config.yml"]), ["ZIKR / Quality Gate", "Build Android Debug APK", "Validate CircleCI configuration"]);
 assert.throws(() => getRequiredPullRequestCheckNames(null), /changedPaths/, "release gate path selection must fail closed on malformed changed-file data");
 const videoDeleteIntegration = readFileSync("scripts/tests/video-request-delete.integration.sh", "utf8");
+// The contract used to pin the single `SELECT 1` that this step waited on. That wait was the defect:
+// the postgres image starts a temporary server during initdb, answers `SELECT 1` from it, and shuts
+// it down, so the check passed against a server that was about to stop. Readiness is now the real
+// server - two "ready to accept connections" lines in the container log, and the same postmaster
+// answering twice, two seconds apart - and this asserts that shape instead, at least as strictly as
+// before: the old assertion is replaced by two, plus the standing refusal of pg_isready.
 assert.match(
   videoDeleteIntegration,
-  /psql -X -q -v ON_ERROR_STOP=1 -U postgres -d zikr_video_delete_test -c "SELECT 1"/,
-  "the video-request integration must wait for its configured database, not just the PostgreSQL server process",
+  /database system is ready to accept connections/,
+  "the video-request integration must count the image's own ready lines, so a temporary initdb server cannot pass as the real one",
+);
+assert.match(
+  videoDeleteIntegration,
+  /pg_postmaster_start_time\(\)/,
+  "the video-request integration must prove the same postmaster answered twice, not that one answered once",
 );
 assert.doesNotMatch(videoDeleteIntegration, /pg_isready/, "pg_isready can pass before POSTGRES_DB initialization completes");
 
