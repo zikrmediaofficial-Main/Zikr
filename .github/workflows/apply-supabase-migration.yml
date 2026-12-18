@@ -73,8 +73,15 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u)
-          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u)
+          # `|| true` on both, because the default Actions shell is `bash -e`: a grep that finds
+          # nothing exits 1, and under -e that kills the step inside the assignment - before any of
+          # the messages below can print. On the first dispatch this step died on the index grep
+          # (this file creates no index), the log showed no output at all, and the only text to read
+          # was the script itself, which said "REFUSED: this file creates no constraint". The reason
+          # was not the reason. A check that cannot say why it failed sends the next reader to the
+          # wrong line.
+          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
+          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
           if [ -z "$constraints" ] && [ -z "$indexes" ]; then
@@ -152,7 +159,7 @@ jobs:
           ask "select version, name, inserted_at from supabase_migrations.schema_migrations where version = '$version'"
           echo
 
-          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u)
+          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
           if [ -n "$constraints" ]; then
             in_list=$(printf "'%s'," $constraints | sed 's/,$//')
             # The definition, not the name: a constraint can carry the right name and the wrong
@@ -165,7 +172,7 @@ jobs:
             # Every literal the file's check lists must appear in the definition the catalog holds.
             # That is what makes this a proof that the file applied rather than that some constraint
             # with the right name exists.
-            literals=$(grep -hoE "check \(.*\)" "$MIGRATION" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
+            literals=$(grep -hoE "check \(.*\)" "$MIGRATION" | grep -oE "'[^']+'" | tr -d "'" | sort -u || true)
             if [ -n "$literals" ]; then
               for lit in $literals; do
                 echo "$out" | grep -q "$lit" || { echo "ASSERT FAILED: the definition does not allow '$lit'"; exit 1; }
@@ -174,7 +181,7 @@ jobs:
             fi
           fi
 
-          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u)
+          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
           if [ -n "$indexes" ]; then
             in_list=$(printf "'%s'," $indexes | sed 's/,$//')
             out=$(ask "select c.relname, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ($in_list) order by 1")
