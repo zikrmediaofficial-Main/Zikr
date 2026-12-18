@@ -19,8 +19,13 @@ import { forgetSecret } from "./secret-resolver";
  *      whatever the host still holds.
  *   2. Idempotent. The primary key makes a duplicate row impossible, and the
  *      insert asks the database to ignore a duplicate instead of failing.
- *   3. Quiet. A run is recorded only when it stored something or was blocked,
- *      and the record holds names and counts, never values.
+ *   3. Recorded, not quiet. Every run writes a row, including the one that stored
+ *      nothing, and the record holds names and counts, never values. It used to
+ *      record only a run that stored something or was blocked, on the reasoning
+ *      that a no-op is not news - but on 2026-12-18 that made "the sync ran and
+ *      stored nothing" indistinguishable from "the sync never ran", which is the
+ *      one question the screen exists to answer. The last row was four days old
+ *      while two sign-ins had happened, and no reader could tell which.
  */
 const SECRETS_TABLE = "admin_secrets";
 const RUNS_TABLE = "admin_secret_sync_runs";
@@ -158,7 +163,9 @@ export async function syncSecretsFromEnvironment(
 
   const result: SecretSyncResult = { ranAt, origin, stored, skipped, unreachable, reason: null };
   for (const key of stored) forgetSecret(key);
-  if (stored.length > 0) await recordRun(result);
+  // Recorded whether or not anything was stored: a run with nothing to do is still the
+  // evidence that the sync ran, and the status line is the only place that shows it.
+  await recordRun(result);
   return result;
 }
 
