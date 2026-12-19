@@ -166,13 +166,13 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
           })}
         </ol>
       </div>
-      <div className="relative mx-4 mt-3 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
+      <div className="relative mx-4 mt-3 overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
         <GardenBackdrop /><MosqueBackdrop compact /><DeedTree theme={getTreeTheme(levelIndex)} done={done.length} total={deeds.length} complete={complete} />
         <div className="relative z-20 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-6">
           {deeds.map((deed, index) => {
             const doneAlready = done.includes(deed.id), isActive = active === deed.id;
             const locked = index > done.length;
-            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : locked ? "border-white/[0.06] bg-black/10 opacity-45" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
+            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-[#0d2a2b] opacity-70" : locked ? "border-white/[0.06] bg-[#0b2226] opacity-55" : isActive ? "border-brand-gold/60 bg-[#122d30] -translate-y-1" : "border-white/10 bg-[#0d2529] hover:border-brand-cream/20"].join(" ")}>
               <button type="button" disabled={paused || doneAlready || locked} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
                 <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{locked ? (isEnglish ? "Opens after the step before" : "يفتح بعد ما قبله") : isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>

@@ -35,6 +35,7 @@ import {
 } from "@/lib/games/verified-content";
 import { getVersePuzzleRules, getVersePuzzleLevelSeed } from "@/lib/games/verse-puzzle";
 import { isVerseOrderComplete, seededShuffle, shuffleVerseTokens, type IndexedVerseToken } from "@/lib/games/gameplay-helpers";
+import { quizLevelCountFor } from "@/lib/games/quiz-progression";
 import { getKidsLevelMeta, KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
 import { getLevelPressure } from "@/lib/games/level-pressure";
 import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
@@ -858,21 +859,10 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     () => seededShuffle(allQuestions, "quiz-run:" + difficulty + ":" + restartToken),
     [allQuestions, difficulty, restartToken]
   );
-  // The card says seven levels on normal, and the game has to end where the card says.
-  // The level count is the pool divided by what each level asks for, computed by walking the
-  // same curve the levels use, so the number a parent reads and the number of levels a child
-  // plays are the same number.
-  const quizLevelCount = useMemo(() => {
-    if (runOrder.length === 0) return 1;
-    let used = 0;
-    let level = 0;
-    while (used < runOrder.length && level < KIDS_LEVEL_COUNT) {
-      const goal = getLevelPressure("zikr-quiz", difficulty, level).goal ?? 5;
-      used += Math.max(4, Math.min(runOrder.length, goal));
-      level += 1;
-    }
-    return Math.max(1, level);
-  }, [difficulty, runOrder.length]);
+  const quizLevelCount = useMemo(
+    () => quizLevelCountFor(difficulty, runOrder.length, KIDS_LEVEL_COUNT),
+    [difficulty, runOrder.length]
+  );
 
   const questions = useMemo(() => {
     if (runOrder.length === 0) return [];
@@ -1070,6 +1060,34 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
         </div>
       </div>
       </div>
+      {/* The level has to be able to end. Without this a child who runs out of misses is left
+          with a frozen board and a sentence at the bottom of the screen. */}
+      {levelFailed && (
+        <div className="mx-3 mt-3 sm:mx-6">
+          <LevelRetryCard
+            title={isEnglish ? "The level waits for you" : "المستوى في انتظارك"}
+            message={isEnglish
+              ? "You ran out of misses on this level. The same questions come back, in the same order."
+              : "نفدت أخطاؤك في هذا المستوى. تعود نفس الأسئلة، بالترتيب نفسه."}
+            spent={isEnglish ? "Misses used: " + Math.min(misses, missBudget) + " of " + missBudget : "الأخطاء المستخدمة: " + formatGameNumber(Math.min(misses, missBudget), "ar") + " من " + formatGameNumber(missBudget, "ar")}
+            retryLabel={isEnglish ? "Try the same questions again" : "أعد الأسئلة نفسها"}
+            onRetry={() => {
+              setMisses(0);
+              missesRef.current = 0;
+              setLevelFailed(false);
+              setIndex(0);
+              setCorrect(0);
+              setStreak(0);
+              setSelected(null);
+              setTimedOut(false);
+              setHiddenOptions([]);
+              setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
+              onSound("move");
+            }}
+            paused={paused}
+          />
+        </div>
+      )}
       <QuizPath theme={getQuizTheme(levelIndex)} total={questions.length} index={index} streak={streak} />
       
       <div className="mx-3 mt-3 min-w-0 p-3 sm:mx-6 sm:mt-4 sm:p-5" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #12262f, #091a22)" }}>

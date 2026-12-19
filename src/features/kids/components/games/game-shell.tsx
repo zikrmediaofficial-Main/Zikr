@@ -385,15 +385,20 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
   const earnedStars = result ? (result.completed ? 3 : result.collectibles >= 2 ? 2 : result.collectibles >= 1 ? 1 : 0) : 0;
 
   return (
-    <section className="space-y-4" dir={isEnglish ? "ltr" : "rtl"} aria-labelledby="game-heading">
+    <section className="space-y-3" dir={isEnglish ? "ltr" : "rtl"} aria-labelledby="game-heading">
       <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-brand-cream/10 bg-black/15 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-emerald/80">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.zikr-kids")}</p>
+          {/* The way back sits beside the strapline rather than under the story: it is a
+              control, not part of the description, and on a 390-wide phone every line above
+              ابدأ اللعب is a line a child has to scroll past to play. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-emerald/80">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.zikr-kids")}</p>
+            <Link href="/kids/games" className="text-xs text-brand-cream/60 underline underline-offset-4 hover:text-brand-gold">
+              {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.back-to-games")}
+            </Link>
+          </div>
           <h2 id="game-heading" className="break-words text-xl font-black leading-tight text-brand-gold sm:text-2xl">{isEnglish ? definition.titleEn : definition.titleAr}</h2>
-          <p className="max-w-2xl break-words text-sm leading-6 text-brand-cream/65">{isEnglish ? definition.storyEn : definition.storyAr}</p>
-          <Link href="/kids/games" className="inline-flex min-h-11 items-center pt-1 text-sm text-brand-cream/70 underline underline-offset-4 hover:text-brand-gold">
-            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.back-to-games")}
-          </Link>
+          <p className="line-clamp-2 max-w-2xl break-words text-sm leading-6 text-brand-cream/65 sm:line-clamp-none">{isEnglish ? definition.storyEn : definition.storyAr}</p>
         </div>
         <span className="inline-flex w-fit max-w-full shrink-0 items-center rounded-full border border-brand-gold/20 bg-brand-gold/5 px-3 py-2 text-xs font-bold text-brand-gold">{isEnglish ? definition.categoryEn : definition.category}</span>
       </div>
