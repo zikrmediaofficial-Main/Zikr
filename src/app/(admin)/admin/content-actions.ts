@@ -107,7 +107,35 @@ export async function safeDeleteContentAction(formData: FormData) {
   if (reason.length < 4) throw new Error("الحذف يتطلب سببًا يُسجَّل في سجل التدقيق.");
   const { table, id, updatedAt } = getTarget(formData);
   if (!updatedAt) throw new Error("The content changed or the page is stale. Refresh before deleting.");
-  await deleteManagedContent(table, id, updatedAt);
+  try {
+    await deleteManagedContent(table, id, updatedAt);
+  } catch (error) {
+    // A refused destructive action used to leave no trace at all: the audit event was written
+    // after the delete, so a delete the server stopped wrote nothing, and the dialog had just
+    // promised the operator that «يبقى أثره في سجل التدقيق فقط». An attempt is worth a row of its
+    // own, with the reason the server refused it, because "someone tried and was stopped" is the
+    // sentence an audit log exists for. The failure is rethrown unchanged: this records it, it
+    // does not soften it.
+    await runPostCommitAudit(
+      () => recordAdminAuditEvent({
+        action: "content.delete.refused",
+        permission: "content.delete",
+        resourceType: table,
+        resourceId: id,
+        metadata: {
+          reason,
+          optimisticUpdatedAt: updatedAt,
+          refusedBecause: error instanceof Error ? error.message : String(error),
+        },
+      }),
+      (auditError) => console.error("[admin/content] refused delete could not be audited:", {
+        table,
+        id,
+        auditError,
+      }),
+    );
+    throw error;
+  }
   invalidatePublicContentCache(table);
   revalidatePath("/admin/content");
   revalidatePath("/admin");

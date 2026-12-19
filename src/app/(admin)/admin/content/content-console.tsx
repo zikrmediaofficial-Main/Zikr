@@ -155,6 +155,12 @@ export function ContentConsole({ content, scheduled, scheduledAvailable = true, 
                 title="حذف نهائي"
                 objectLabel={item.title}
                 verb="حذف"
+                // The server refuses a published row («لا يمكن حذف عنصر منشور. قم بإخفائه أولًا»),
+                // and until now the dialog offered the delete anyway, collected a reason and the
+                // typed word, and then answered with an error page. A control that cannot succeed
+                // must say so before it asks for a confirmation, not after.
+                disabled={item.published}
+                disabledReason="منشور: أخفه أولًا ثم احذفه. الخادم يرفض حذف عنصر منشور."
                 consequences={[
                   "يختفي من الموقع والتطبيق عند التحديث القادم.",
                   "لا يمكن استرجاعه من اللوحة؛ يبقى أثره في سجل التدقيق فقط.",
