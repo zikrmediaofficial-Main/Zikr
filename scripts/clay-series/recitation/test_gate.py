@@ -15,7 +15,16 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
-FF = "ffmpeg"
+# The fixtures are two-second tones made with ffmpeg. A machine without it cannot run them, and a
+# check that fails for a missing tool teaches people to ignore the check - which is exactly what
+# happened when this suite was wired into the gate: it passed on a developer box with ffmpeg in
+# /opt/instinct/media/bin and failed in CI, and the deploy was skipped for a missing binary rather
+# than a defect. Skip, and say so loudly enough that a skip is not mistaken for a pass.
+FF = shutil.which("ffmpeg") or ("/opt/instinct/media/bin/ffmpeg"
+                               if pathlib.Path("/opt/instinct/media/bin/ffmpeg").exists() else None)
+if FF is None:
+    print("skipped: ffmpeg is not available, so the gate fixtures cannot be built")
+    sys.exit(0)
 
 
 def tone(path, seconds=2.0):
