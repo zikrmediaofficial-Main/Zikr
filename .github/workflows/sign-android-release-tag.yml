@@ -67,9 +67,9 @@ jobs:
             MODE="anchor"
             RELEASE_TAG="${TAG%-signing-anchor}"
             # A release tag pointing at exactly this commit is the strongest reason to attest it, and
-            # it is the only reason these anchors exist. Checked first, because none of v1.1.22,
-            # v1.1.23 or v1.1.24 points at a commit in main's history at all - they were tagged from
-            # branch heads - so an ancestry-only rule would refuse the very commits it was written for.
+            # it is the only reason these anchors exist. Checked first because it asks the precise
+            # question - "this commit was published as a release" - where the ancestry clause below
+            # asks the weaker one, whether main has ever contained the commit at all.
             ANCHORED_RELEASE=""
             while read -r tag_sha tag_ref; do
               [[ "$tag_sha" == "$COMMIT_SHA" ]] || continue
