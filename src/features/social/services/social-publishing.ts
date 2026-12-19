@@ -32,6 +32,7 @@ import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtub
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
+import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
@@ -129,6 +130,48 @@ function socialMaxAttempts(metadata: Record<string, unknown> | null) {
   return Math.max(1, Math.min(SOCIAL_MAX_ATTEMPTS_CAP, Number.isFinite(configured) ? Math.floor(configured) : SOCIAL_DEFAULT_MAX_ATTEMPTS));
 }
 
+/**
+ * Whether a YouTube failure is the daily quota running out rather than the upload failing.
+ *
+ * YouTube answers a spent quota with quotaExceeded or dailyLimitExceeded, in the API reason or in the
+ * message. The two need opposite handling: a failed upload is a fact about the film, a spent quota is a
+ * fact about the day.
+ */
+function isYoutubeQuotaExhaustedError(message: string | null | undefined): boolean {
+  const text = String(message ?? "").toLowerCase();
+  return /quotaexceeded|quota exceeded|dailylimitexceeded|daily limit exceeded|uploadlimitexceeded|exceeded your quota/.test(text);
+}
+
+type PlatformFailureLike = { platform: string; error?: string | null };
+
+/**
+ * Split a run's operational failures into the ones a quota wall caused and the rest.
+ *
+ * A quota failure is not counted as an attempt and does not make the row partial or failed: the row
+ * keeps its attempts, waits for the next Pacific midnight, and is retried then. Everything else is
+ * left exactly as it was, including a run where a real failure sits beside a quota one.
+ */
+export function resolveYoutubeQuotaDeferral<T extends PlatformFailureLike>(input: {
+  operationalFailures: ReadonlyArray<T>;
+  successes: number;
+  now: Date;
+}): {
+  youtubeQuotaNextAllowedAt: string | null;
+  nonQuotaOperationalFailures: T[];
+  onlyQuotaDeferred: boolean;
+} {
+  const quotaExhausted = input.operationalFailures.filter(failure =>
+    failure.platform === "youtube" && isYoutubeQuotaExhaustedError(failure.error),
+  );
+  const nonQuotaOperationalFailures = input.operationalFailures.filter(failure => !quotaExhausted.includes(failure));
+  const youtubeQuotaNextAllowedAt = quotaExhausted.length > 0 ? nextQuotaReset(input.now).toISOString() : null;
+  return {
+    youtubeQuotaNextAllowedAt,
+    nonQuotaOperationalFailures,
+    onlyQuotaDeferred: youtubeQuotaNextAllowedAt !== null && input.successes === 0 && nonQuotaOperationalFailures.length === 0,
+  };
+}
+
 function socialRetryDelayMinutes(attempt: number, itemId: string) {
   const seed = [...itemId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
   const safeAttempt = normalizeSocialAttemptCount(attempt) ?? 0;
@@ -194,9 +237,15 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   const row = content as Record<string, unknown>;
   const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
   const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
+  // A film that plays four ayahs plays four files, and naming one of them would be a half-truth in the
+  // field whose whole job is to prove where the audio came from. `recitationAudioUrls` carries the set;
+  // every entry is checked, so a row cannot list its one approved file and play three others.
+  const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
+    ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
   // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
-  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://"))) return true;
-  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl] });
+  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0) return true;
+  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
   if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
   return verdict.ok;
 }
@@ -2143,6 +2192,17 @@ export async function processSocialPublishItem(
     const message = failure.error?.toLowerCase() || "";
     return /http\s+(408|425|429|500|502|503|504)|timeout|timed out|fetch failed|temporar|rate limit|overloaded|quota|video catalog publication is pending/i.test(message);
   });
+  // A YouTube quota wall is a full day, not a broken film. Counting it toward maxAttempts spends the
+  // film's five attempts inside one hour on a wall that only lifts at midnight Pacific, and the row
+  // ends terminal with nothing wrong with it. So a quota failure defers: the row keeps its attempts,
+  // waits for the reset, and is retried then.
+  const quotaDeferral = resolveYoutubeQuotaDeferral({
+    operationalFailures,
+    successes: successes.length,
+    now: new Date(),
+  });
+  const youtubeQuotaNextAllowedAt = quotaDeferral.youtubeQuotaNextAllowedAt;
+  const nonQuotaOperationalFailures = quotaDeferral.nonQuotaOperationalFailures;
   const facebookReelsNextAllowedAt = failures
     .filter(failure => failure.platform === "facebook_reels")
     .map(failure => extractFacebookReelsNextAllowedAt(failure.error))
@@ -2155,11 +2215,12 @@ export async function processSocialPublishItem(
   };
   for (const result of results) {
     if (result.approvalBlocked || result.providerCallSkipped) continue;
+    if (isYoutubeQuotaExhaustedError(result.error)) continue;
     maxAttemptsByPlatform[result.platform] = (normalizeSocialAttemptCount(maxAttemptsByPlatform[result.platform] ?? 0) ?? 0) + 1;
   }
   const attemptedProviderCalls = results.filter(result => !result.approvalBlocked && !result.providerCallSkipped).length;
-  const attempts = (normalizeSocialAttemptCount(previousMetadata.attempts ?? 0) ?? 0) + (facebookReelsNextAllowedAt ? 0 : attemptedProviderCalls > 0 ? 1 : 0);
-  const retryableOperationalFailures = operationalFailures.some(failure => {
+  const attempts = (normalizeSocialAttemptCount(previousMetadata.attempts ?? 0) ?? 0) + (facebookReelsNextAllowedAt || youtubeQuotaNextAllowedAt ? 0 : attemptedProviderCalls > 0 ? 1 : 0);
+  const retryableOperationalFailures = nonQuotaOperationalFailures.some(failure => {
     const currentPlatformAttempts = normalizeSocialAttemptCount(maxAttemptsByPlatform[failure.platform] ?? 0);
     return currentPlatformAttempts !== null && currentPlatformAttempts < maxAttempts &&
       !failure.requiresReconciliation &&
@@ -2180,7 +2241,7 @@ export async function processSocialPublishItem(
     hasSuccesses: successes.length > 0,
   });
   const retryDelayMinutes = hasAuthFailure ? 15 : socialRetryDelayMinutes(attempts, item.id);
-  const nextRetryAt = facebookReelsNextAllowedAt ?? (shouldRetry
+  const nextRetryAt = facebookReelsNextAllowedAt ?? youtubeQuotaNextAllowedAt ?? (shouldRetry
     ? new Date(Date.now() + (hasDeferredTargets || videoCatalogPublicationPending ? 15 : retryDelayMinutes) * 60_000).toISOString()
     : null);
 
@@ -2190,9 +2251,12 @@ export async function processSocialPublishItem(
       ? "partial"
       : "failed";
   const onlyDeferred = hasDeferredTargets && operationalFailures.length === 0 && successes.length === 0;
+  // A run whose only failure is a spent quota has nothing to repair, so it stays queued and waits for
+  // the reset rather than going partial (which reads as "some targets succeeded") or failed.
+  const onlyQuotaDeferred = quotaDeferral.onlyQuotaDeferred;
   const persistedStatus: SocialQueueStatus = allTargetsSucceeded
     ? "published"
-    : onlyDeferred
+    : onlyDeferred || onlyQuotaDeferred
       ? "queued"
       : shouldRetry
         ? "partial"
@@ -2231,6 +2295,7 @@ export async function processSocialPublishItem(
     videoCatalogApprovalReason,
     videoCatalogPublicationRetryAt: videoCatalogPublicationPending ? nextRetryAt : null,
     facebookReelsNextAllowedAt,
+    youtubeQuotaNextAllowedAt,
     deferredPlatforms: deferredFailures.map(failure => failure.platform),
     platformResults: mergedResults,
   };

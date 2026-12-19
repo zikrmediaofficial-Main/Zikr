@@ -208,6 +208,30 @@ jobs:
         # The repo's own script rather than a second way of installing it, so there is one mechanism
         # and one version with one checksum.
         run: node scripts/ensure-ffmpeg.mjs
+
+      - name: Put the bundled ffmpeg on PATH
+        # ensure-ffmpeg writes vendor/ffmpeg and nothing puts that directory on PATH, so a test that
+        # calls bare `ffmpeg` cannot find the binary the project already pinned and checksummed. That
+        # is what failed run 50465522072: the recitation suite's fixtures could not be built, the
+        # verification suite failed, and the deploy job skipped. The pinned binary is what runs here,
+        # not whatever apt would install.
+        run: echo "${GITHUB_WORKSPACE}/vendor" >> "$GITHUB_PATH"
+        timeout-minutes: 5
+
+      - name: Ensure ffprobe for the recitation gate's duration reads
+        # The pinned vendor binary is ffmpeg only: it has no ffprobe, and the recitation gate measures
+        # a file's duration with ffprobe. Run 50468520853 failed on exactly that - FileNotFoundError
+        # 'ffprobe' - one step after the ffmpeg fix made the suite run at all. The Quality Gate job
+        # installs the distro package for the frame measurement and gets both binaries; this job now
+        # does the same, so the deploy gate checks what the gate that approved the merge checked.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffprobe -version | head -n 1
         timeout-minutes: 5
 
       - name: Install ripgrep
@@ -1371,6 +1395,7 @@ jobs:
       # It runs after the warm step on purpose: a cold isolate legitimately takes seconds here,
       # and a gate that fails on cold is a gate that gets re-run until it passes.
       - name: Assert search answers with results
+        id: search
         if: ${{ !cancelled() }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -1501,7 +1526,7 @@ jobs:
           SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
-            node scripts/contrast-sweep.mjs || true
+            timeout 480 node scripts/contrast-sweep.mjs || true
           # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
           # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
           # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
@@ -1659,6 +1684,13 @@ jobs:
       - name: Contrast sweep on the admin surface
         id: admin_contrast
         if: ${{ !cancelled() }}
+        # This step has no timeout of its own for two hours on 2026-12-19: the sweep hung
+        # inside a browser it never got an answer from, and because the job timeout is what
+        # finally kills it, the run held the deploy concurrency group and every other lane's
+        # deploy queued behind it. The worker had already shipped, so the run was green in
+        # effect and hung in appearance. A timeout here turns that into ten minutes and an
+        # UNMEASURED notice through the same unmeasured() path the rest of the step uses.
+        timeout-minutes: 12
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -1704,7 +1736,8 @@ jobs:
           # people route around. The slice rotates by run number, so every page is measured within a
           # few deploys, and the full list is measured on demand by contrast-nightly.yml, which has
           # no schedule on purpose.
-          admin_pages=$(node scripts/contrast-admin-pages-for-deploy.mjs)
+          admin_pages=$(timeout 120 node scripts/contrast-admin-pages-for-deploy.mjs) \
+            || unmeasured "The admin page list did not resolve within two minutes, so no admin page was measured on this deploy. This is not a pass." 
           SWEEP_BASE_URL="$base" \
             SWEEP_PAGES="$admin_pages" \
             SWEEP_ADMIN_PAGES=1 \
@@ -1712,8 +1745,10 @@ jobs:
             SWEEP_JSON_OUT=/tmp/admin-contrast.json \
             node scripts/contrast-sweep.mjs || true
           if [ ! -f /tmp/admin-contrast.json ]; then
-            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
-            exit 1
+            # A sweep killed by its timeout lands here. It used to be a hard error, which is
+            # the wrong shape: a browser that never answered is the same "not measured" as a
+            # missing cookie, and the step already knows how to say that.
+            unmeasured "The admin sweep produced no measurements within eight minutes; the panel is unmeasured, not clean."
           fi
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
@@ -1738,6 +1773,7 @@ jobs:
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
       - name: Roll back when the deploy fails its health check or its contrast net
+        id: rollback
         # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
         # failed deploy, and under the old `failure() && (...)` shape a failed deploy that tripped
         # neither check left a bad build serving while the condition read as false. Requiring the
@@ -1759,29 +1795,35 @@ jobs:
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
-          previous=$(cat /tmp/previous-version-zikr 2>/dev/null || true)
-          previous_admin=$(cat /tmp/previous-version-zikr-admin 2>/dev/null || true)
-          uploaded=$(cat /tmp/uploaded-version-zikr 2>/dev/null || true)
-          uploaded_admin=$(cat /tmp/uploaded-version-zikr-admin 2>/dev/null || true)
+          # The deploy step writes these with a .txt suffix. This step read them without it, so
+          # every rollback since the recorder was added saw "no previous version recorded", fell
+          # through to wrangler's newest-stable choice, and then verified against "unknown" - a
+          # rollback that could fire and could not confirm it worked. On 2026-12-19 that is what
+          # moved production from b63a42e6 back to 2e6a375a by luck rather than by target.
+          previous=$(cat /tmp/previous-version-zikr.txt 2>/dev/null || true)
+          previous_admin=$(cat /tmp/previous-version-zikr-admin.txt 2>/dev/null || true)
+          uploaded=$(cat /tmp/uploaded-version-zikr.txt 2>/dev/null || true)
+          uploaded_admin=$(cat /tmp/uploaded-version-zikr-admin.txt 2>/dev/null || true)
           echo "recorded before the deploy: zikr ${previous:-none}, zikr-admin ${previous_admin:-none}"
           echo "uploaded by this deploy: zikr ${uploaded:-unknown}, zikr-admin ${uploaded_admin:-unknown}"
           if [ -n "$previous" ] && [ "$previous" = "$uploaded" ]; then
             echo "::error::The recorded previous version is the version this deploy uploaded, so rolling back to it would change nothing. Refusing to report a rollback that cannot roll back."
             exit 1
           fi
-          if [ -n "$previous" ]; then
-            npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
-          else
-            echo "::warning::No previous public Worker version was recorded, so the rollback has no named target; using wrangler's newest-stable choice and verifying the result below."
-            npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          # A rollback that cannot name where it is going is not a rollback: wrangler's
+          # newest-stable choice is the version this deploy just uploaded, so "rolling back" to it
+          # leaves the failed change live while the run reads failure. Refuse instead of guessing.
+          if [ -z "$previous" ]; then
+            echo "::error::No previous public Worker version was recorded before this deploy, so the rollback has no named target. Refusing to roll back to a version nobody named: the failed change is still live and needs a hand rollback to a version chosen by reading \`wrangler deployments status\`."
+            exit 1
           fi
-          if [ -n "$previous_admin" ]; then
-            admin_rollback_ok=0
-            npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}" && admin_rollback_ok=1
-          else
-            admin_rollback_ok=0
-            npx wrangler rollback --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}" && admin_rollback_ok=1
+          npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          admin_rollback_ok=0
+          if [ -z "$previous_admin" ]; then
+            echo "::error::No previous zikr-admin version was recorded before this deploy, so the admin rollback has no named target. The public Worker rolls back and the panel does not, which leaves /admin asking for chunks the public Worker no longer serves; this needs a hand rollback of both."
+            exit 1
           fi
+          npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}" && admin_rollback_ok=1
           if [ "$admin_rollback_ok" -ne 1 ]; then
             echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
             exit 1
@@ -1810,6 +1852,68 @@ jobs:
           ' "$previous" "$previous_admin" "$uploaded" "$uploaded_admin"
           node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
           echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check (both Workers), and the rollback was verified by reading the active version back."
+
+      # A rollback and a cancellation are the two ways production ends up on a commit nobody chose,
+      # and until 2026-12-19 neither said so. That morning a contrast failure on b63a42e6 tripped
+      # the rollback above, which rebound production to 2e6a375a. The run concluded "failure" while
+      # naming the contrast check, and production sat eleven commits behind main for an hour with
+      # nothing in the workflow saying where it was. The rollback was the right safety action; the
+      # silence was the defect.
+      #
+      # This reads the served commit the way the rest of the pipeline reads it - unique
+      # cache-buster, no cf-cache-status and no age - and states both numbers in the log and the
+      # summary. It cannot re-dispatch: this job holds contents: read and actions: read, and
+      # widening that so a failed deploy can start another deploy is a worse trade than a red that
+      # names the gap, which deploy-drift-watch.yml picks up within half an hour.
+      - name: Say where production actually is after a rollback or a cancellation
+        if: always() && (cancelled() || steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure')
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          base=https://zikrmediaofficial.dpdns.org
+          served=""
+          for attempt in 1 2 3; do
+            body=$(curl -sS -m 20 -H "cache-control: no-cache" -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" "$base/api/health?cb=$(date +%s%N)-$attempt" || true)
+            served=$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)
+            [ -n "$served" ] && break
+            sleep 5
+          done
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2>/dev/null || true)
+          read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if [ -z "$served" ]; then
+            echo "::warning::Could not read the served commit from $base/api/health at $read_at, so this step cannot say where production is after the rollback or cancellation. That is not a pass."
+            exit 0
+          fi
+          echo "production serves ${served:0:8} at $read_at (this run: ${GITHUB_SHA:0:8}, main: ${main:0:8})"
+          {
+            echo "### Where production is after this run"
+            echo ""
+            echo "- production serves: \`${served:0:8}\` at $read_at"
+            echo "- this run deployed: \`${GITHUB_SHA:0:8}\`"
+            echo "- main is: \`${main:0:8}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$served" = "$GITHUB_SHA" ]; then
+            echo "Production serves this run's commit, so the rollback or cancellation left it where this run put it."
+            exit 0
+          fi
+          if [ -n "$main" ] && [ "$served" = "$main" ]; then
+            echo "Production serves main's head even though this run deployed ${GITHUB_SHA:0:8}; a later deploy has overtaken this one."
+            exit 0
+          fi
+          # Why the deploy failed belongs in the same line as where production is: "rolled back for
+          # a search failure; production serves X, main is Y" tells the whole story, and two
+          # separate places tell half of it each. These are the checks whose failure trips the
+          # rollback; any other failing step is named in its own step in this same job.
+          why=""
+          [ "${{ steps.guard.outcome }}" = "failure" ] && why="$why health-guard"
+          [ "${{ steps.search.outcome }}" = "failure" ] && why="$why search"
+          [ "${{ steps.contrast.outcome }}" = "failure" ] && why="$why contrast"
+          [ "${{ steps.admin_contrast.outcome }}" = "failure" ] && why="$why admin-contrast"
+          [ -z "$why" ] && why=" no post-deploy check reported a failure, so read this run's steps"
+          echo "::error::Rolled back or cancelled for:${why}. Production serves ${served:0:8}, not the ${GITHUB_SHA:0:8} this run deployed (main is ${main:0:8}). A rollback or a cancellation moved it and no other line in this run says so. deploy-drift-watch.yml dispatches on main's head within half an hour; if production still trails main after that, it is stranded and needs a hand dispatch."
+          exit 1
 
       # Burst check against the deployed Worker: six concurrent browser tabs loading the
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.
@@ -2010,21 +2114,39 @@ jobs:
       # CPU figure. It is a report, never a gate: the blocking guard lives in
       # release-finalization.yml, so a critical number here is a warning on the run
       # summary, not a reason to pull a site a push already shipped.
+      # Reporting is not deploying. On 2026-12-19 this step sat for twenty-two minutes in the
+      # Cloudflare analytics call - the API that has been rate-limiting us - and held the deploy
+      # lock the whole time, so nothing else could deploy while the run looked like it was working.
+      # It now has a hard ceiling and cannot fail or block the deploy: a report that cannot be
+      # fetched says so in the summary and the release carries on.
       - name: Report free-tier usage
         if: always()
+        continue-on-error: true
+        timeout-minutes: 4
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          set -euo pipefail
-          node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
+          # Not `set -e`: a failed report must not end the step before it writes why.
+          set -uo pipefail
+          collected=0
+          if timeout 150 node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json; then
+            collected=1
+          else
+            echo "::warning::Free-tier usage could not be collected within 150s. The report is missing; the deploy is unaffected."
+          fi
           {
             echo "### Free-tier budget (previous UTC day)"
             echo ""
-            node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md
+            if [ "$collected" = "1" ] && [ -s /tmp/free-tier-usage.json ]; then
+              node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md \
+                || echo "_The budget report could not be rendered from the usage that was collected._"
+            else
+              echo "_Not reported: the usage collector did not return in time. Reporting is not part of the deploy, so this does not block it._"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
+          if [ "$collected" = "1" ] && ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
             echo "::warning::A free-tier metric is critical on this release; the blocking guard is in release-finalization.yml."
           fi
 
@@ -2127,8 +2249,22 @@ jobs:
           else
             echo "[warm] served commit unknown (${SERVED:-none}); the selector will warm every route"
           fi
+          # The list to warm is the Worker's own cache allowlist, resolved against this build's
+          # prerender manifest: every hub, then detail pages round-robin across the families. The
+          # purge above empties that cache, and on 2026-12-19 the thirty-three minutes after a purge
+          # carried 174 edge cache 504s, every one an edgeWorkerCacheAPI miss - our own
+          # caches.default.match() - while no reader request returned a 504 at any hour. Warming the
+          # allowlist is what fills the cache before a reader arrives. The resolver prints the list
+          # already ordered, so the route cap spends its budget on the hubs first.
+          if node --import tsx scripts/ci/warm-cache-paths.ts --manifest .next/prerender-manifest.json > /tmp/cacheable-routes.txt; then
+            echo "[warm] cacheable paths: $(wc -l < /tmp/cacheable-routes.txt)"
+          else
+            echo "[warm] the allowlist resolver failed; warming landing and changed routes only"
+            : > /tmp/cacheable-routes.txt
+          fi
           SELECT_ARGS=(--manifest .next/prerender-manifest.json --max-routes 400)
           if [ -s /tmp/changed-files.txt ]; then SELECT_ARGS+=(--changed-files /tmp/changed-files.txt); fi
+          if [ -s /tmp/cacheable-routes.txt ]; then SELECT_ARGS+=(--cacheable-file /tmp/cacheable-routes.txt); fi
           node scripts/ci/select-warm-routes.mjs "${SELECT_ARGS[@]}" > /tmp/public-routes.txt
           ATTEMPTED=$(wc -l < /tmp/public-routes.txt)
           echo "[warm] ${ATTEMPTED} routes selected of $(node -e 'try{console.log(Object.keys(require("./.next/prerender-manifest.json").routes??{}).length)}catch{console.log("unknown")}') in the manifest"
@@ -2278,3 +2414,51 @@ jobs:
           name: contrast-baseline
           path: /tmp/contrast-baseline.json
           retention-days: 14
+
+  # THE RUN'S COLOUR IS THE DEPLOY'S COLOUR.
+  #
+  # On 2026-12-19 run 50437272938 concluded SUCCESS with freshness=success and gate, deploy
+  # and baseline all SKIPPED, because a newer commit had landed on main and the freshness
+  # guard stepped aside. GitHub has no conclusion for "every job skipped", so the run went
+  # green having deployed nothing, and a lane reported a merge as shipped on the strength of
+  # it while production served a commit four behind. That is the third green-that-was-not-a
+  # -deploy in two days, and the reason it keeps happening is that a run with no jobs is a
+  # run with no failure in it.
+  #
+  # This job is the run's conclusion. It is green only when the deploy job ran and succeeded,
+  # and it says SUPERSEDED rather than success when the guard stepped aside. The hand-off on
+  # the tip is still the behaviour (freshness dispatches it); what changes is that the run
+  # can no longer be read as evidence that this commit shipped.
+  conclusion:
+    name: The run's colour is the deploy's colour
+    needs: [freshness, gate, deploy]
+    # main only: a manual branch dispatch is a proof run that never deploys on purpose, and
+    # turning those red would teach people that red here means "proof run" rather than
+    # "nothing shipped". The false green this job exists to stop happened on main.
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say what actually happened
+        env:
+          FRESHNESS: ${{ needs.freshness.result }}
+          GATE: ${{ needs.gate.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          STALE: ${{ needs.freshness.outputs.stale }}
+          BLOCKED: ${{ needs.freshness.outputs.blocked }}
+        run: |
+          set -euo pipefail
+          echo "freshness=${FRESHNESS} gate=${GATE} deploy=${DEPLOY} stale=${STALE} blocked=${BLOCKED}"
+          if [ "${STALE}" = "true" ]; then
+            echo "::error::SUPERSEDED, NOT DEPLOYED. This run stepped aside because a newer commit is on main, so it deployed nothing. The hand-off dispatches a deploy on the tip; read that run for whether this commit shipped. This run is superseded, never shipped."
+            exit 1
+          fi
+          if [ "${BLOCKED}" = "true" ]; then
+            echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
+            exit 1
+          fi
+          if [ "${DEPLOY}" != "success" ]; then
+            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}', so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
+            exit 1
+          fi
+          echo "The deploy job succeeded: this run shipped."

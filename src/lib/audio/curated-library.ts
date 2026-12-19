@@ -13,6 +13,18 @@ export type CuratedAudio = {
   human: true;
 };
 
+/**
+ * The four long adhan recordings are served from this deployment rather than from Cloudinary.
+ *
+ * They were 121.9 MB there because of their containers - one uncompressed WAV at 31 MB, three
+ * WebM at 27-33 MB - and delivery was about to run the free Cloudinary account out of bandwidth,
+ * which would have taken every video and thumbnail off the site until the cycle reset. Re-encoded
+ * to Opus 128k (the WAV to MP3 128k) they are 11.2 MB in total, all four in `public/audio/adhan/`,
+ * and the waveform agreement with the originals is 24.8-31.8 dB SNR.
+ *
+ * Nothing was deleted from Cloudinary: the originals are still there, so reverting is putting the
+ * four URLs back.
+ */
 export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   // ── Adhan ────────────────────────────────────────────────────────────────
   {
@@ -68,7 +80,7 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     kind: "adhan",
     title: "الأذان — مسجد الحسن الثاني",
     description: "تسجيل ميداني بشري للأذان من مسجد الحسن الثاني في الدار البيضاء.",
-    webUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1790961777/zikr/audio/adhan/hassan-ii-mosque.wav",
+    webUrl: "/audio/adhan/hassan-ii-mosque.mp3",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Llamada_a_oración_Mezquita_Hassan_II.wav",
     sourceName: "Wikimedia Commons",
     license: "CC BY-SA 4.0",
@@ -92,7 +104,7 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     kind: "adhan",
     title: "الأذان — مسجد شلكار",
     description: "تسجيل ميداني بشري للأذان من مسجد في شلكار، كازاخستان.",
-    webUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1790961790/zikr/audio/adhan/shalkar-mosque.webm",
+    webUrl: "/audio/adhan/shalkar-mosque.webm",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Adhan_in_Shalqar_mosque.webm",
     sourceName: "Wikimedia Commons",
     license: "CC BY-SA 4.0",
@@ -116,7 +128,7 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     kind: "adhan",
     title: "أذان المغرب — المسجد الحرام، مكة (2012)",
     description: "تسجيل ميداني لأذان المغرب من المسجد الحرام في مكة.",
-    webUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1790961801/zikr/audio/adhan/makkah-maghrib-2012.webm",
+    webUrl: "/audio/adhan/makkah-maghrib-2012.webm",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Maghrib_Adhan_at_the_Masjid_al_Haram,_Mecca_-_25_Feb,_2012.webm",
     sourceName: "Wikimedia Commons",
     license: "CC BY 3.0",
@@ -128,7 +140,7 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     kind: "adhan",
     title: "الأذان — مسجد الشاه، أصفهان",
     description: "تسجيل بشري للأذان داخل مسجد الشاه في أصفهان.",
-    webUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1790961932/zikr/audio/adhan/shah-mosque-isfahan.webm",
+    webUrl: "/audio/adhan/shah-mosque-isfahan.webm",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Tour_guide_recite_Adhan_in_the_Shah_mosque_in_Isfahan,_Iran.webm",
     sourceName: "Wikimedia Commons",
     license: "CC BY 3.0",

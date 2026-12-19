@@ -24,6 +24,8 @@
  * without it every route answers with a challenge page and the check says so instead of
  * reporting a clean site.
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";

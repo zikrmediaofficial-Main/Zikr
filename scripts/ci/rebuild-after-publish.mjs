@@ -221,9 +221,16 @@ async function run() {
   console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
 
   if (decision.action === "alarm") {
+    // The heading used to be "Deploy needs a human" and nothing else. Next to a bare red step it
+    // reads as a diagnosis when it is only a state, and on 2026-12-19 it cost an investigation:
+    // the reader saw the summary and never the annotation below it, which named the failed run and
+    // the reason. The heading now says where the reason is.
     const heading = decision.alreadyReported ? "Deploy still needs a human" : "Deploy needs a human";
     appendSummary(
-      `### ${heading}\n\nThe last deploy on ${branch} finished ${decision.run.conclusion}: ${decision.run.html_url}\nThe publisher will not retry it. Published content is not live until that deploy succeeds.`,
+      `### ${heading} (run ${decision.run.id})\n\n` +
+        `The last deploy on ${branch} finished ${decision.run.conclusion}: ${decision.run.html_url}\n` +
+        `**The reason is in this step's annotation above** - the \`::error\` line names the failed run. This summary is not the diagnosis.\n` +
+        `The publisher will not retry it. Published content is not live until that deploy succeeds.`,
     );
     console.error(
       `::error::Last deploy on ${branch} finished ${decision.run.conclusion} (${decision.run.html_url}). Not retrying from a publisher tick; fix the deploy and push.`,

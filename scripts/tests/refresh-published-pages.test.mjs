@@ -98,6 +98,32 @@ assert.deepEqual(dedupe(["/a", "/a", "/b", "", "c", null]), ["/a", "/b"]);
   assert.deepEqual(result.failed, ["/kids/story-a"], "a page that will not warm is named, not swallowed");
 }
 
+// A 403 is a challenge, not a warm. The zone's bot rules answer a scripted client with one, and
+// counting it as warmed is how a publish reports "warmed 4 of 4" while every page stays cold.
+{
+  const result = await warmPaths({
+    site: "https://zikr.test",
+    paths: ["/kids/story-a", "/kids/story-b"],
+    sleep: async () => {},
+    fetchImpl: async (url) => ({ status: url.endsWith("story-a") ? 403 : 200 }),
+  });
+  assert.equal(result.warmed, 1, "a 403 is not a warm");
+  assert.deepEqual(result.challenged, ["/kids/story-a"], "the challenged page is named separately from a failed render");
+  assert.deepEqual(result.failed, [], "a challenge is not a render failure");
+}
+
+// A page that does not exist is not a warm either.
+{
+  const result = await warmPaths({
+    site: "https://zikr.test",
+    paths: ["/kids/not-a-page"],
+    sleep: async () => {},
+    fetchImpl: async () => ({ status: 404 }),
+  });
+  assert.equal(result.warmed, 0);
+  assert.deepEqual(result.failed, ["/kids/not-a-page"]);
+}
+
 console.log("refresh-published-pages: one row retires the cache, and the pages that changed are warmed once");
 
 // ── A published video resolves its pages, and the listing is one of them ─────

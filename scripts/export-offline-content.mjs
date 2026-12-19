@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { migrationInventory } from './lib/android-pack-freshness.mjs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertCanonicalSupabaseProjectUrl } from './lib/canonical-supabase-project.mjs';
 import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMinimum } from './lib/offline-kids-route-safety.mjs';
@@ -225,6 +225,24 @@ async function fetchOrderedPage(table, filters, orderFilter) {
   return page;
 }
 
+/**
+ * The page size a table is walking at right now.
+ *
+ * The statement ceiling is per statement, not per run. A page that crossed it says the page was too
+ * big for the budget the database had at that moment, and asking the same question again at the
+ * same size usually waits the same 20 s to fail the same way. Halving asks a smaller question, so a
+ * table that is marginal under load finishes instead of taking the whole pack down with it.
+ *
+ * The size stays shrunk for the rest of that table's walk: a table that needed 125 rows once will
+ * need it again a few pages later, and growing back would only spend another ceiling to learn that.
+ */
+const MIN_PAGE_SIZE = 25;
+const pageSizes = new Map();
+function currentPageSize(table) {
+  if (!pageSizes.has(table)) pageSizes.set(table, pageSizeFor(table));
+  return pageSizes.get(table);
+}
+
 async function fetchAll(table, filters) {
   const orderFilter = filters.find((filter) => filter.startsWith('order='));
   if (!orderFilter) throw new Error(`Offline export needs an order for ${table} to page by keyset.`);
@@ -234,8 +252,10 @@ async function fetchAll(table, filters) {
   }
   const predicates = parseFilters(filters);
   // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
-  // the statement budget on serialisation. See pageSizeFor.
-  const pageSize = pageSizeFor(table);
+  // the statement budget on serialisation. See pageSizeFor. The size is not fixed for the walk: a
+  // page that crosses the ceiling halves it, because 146 pages against one ceiling means one page
+  // failing is enough to lose the pack.
+  let pageSize = currentPageSize(table);
   const rows = [];
   let lastRow = null;
   for (;;) {
@@ -253,6 +273,19 @@ async function fetchAll(table, filters) {
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
+      // 57014 is the database's statement ceiling, not a defect in the request: this page was too
+      // big for the budget at that moment. Halve and ask for the same page again - lastRow is
+      // untouched, so it is the same keyset position - down to a floor, where a page that still
+      // crosses the ceiling is saying something else is wrong and the run should fail loudly.
+      if (response.status === 500 && detail.includes('57014') && pageSize > MIN_PAGE_SIZE) {
+        const halved = Math.max(MIN_PAGE_SIZE, Math.floor(pageSize / 2));
+        console.warn(
+          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${halved}`,
+        );
+        pageSize = halved;
+        pageSizes.set(table, halved);
+        continue;
+      }
       throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
     }
     const page = await response.json();
@@ -292,7 +325,7 @@ for (const [dataset, table, ...filters] of datasets) {
     // Printed so a completed run reports its own walk time: a page cost measured in the database is
     // not the same claim as a table walked through PostgREST end to end.
     console.log(
-      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${pageSizeFor(table)} per page)`,
+      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${currentPageSize(table)} per page)`,
     );
   }
   // The basmala is a header on the page and must not be inside ayah 1 here either.
@@ -301,6 +334,16 @@ for (const [dataset, table, ...filters] of datasets) {
     blockedKidsRoutes = getBlockedKidsRoutes(previousKidsRows, rows, previous.routes);
     rows = rows.filter((row) => row && (row.type !== 'story' || row.metadata?.age_appropriate === true));
     rows = rows.map(normalizeKidsAgeBounds);
+  }
+  // A dataset that names its columns gets exactly those columns in the pack. The walk goes through
+  // offline_export_page, which returns whole rows and ignores `select`, so the trim happens here
+  // rather than being assumed from the request. Without this the hadith files carried
+  // searchable_normalized - 38.7 percent of the payload - and bukhari sat 0.27 MiB under the size
+  // guard instead of 8 MiB under it.
+  const selectFilter = filters.find((filter) => filter.startsWith('select='));
+  if (selectFilter && selectFilter !== 'select=*') {
+    const columns = selectFilter.slice('select='.length).split(',').map((column) => column.trim()).filter(Boolean);
+    rows = rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
   }
   const configuredMinimum = minimumRecords[dataset] ?? 0;
   const minimum = isParentScopedOfflineDataset(dataset)
@@ -409,5 +452,39 @@ for (const { dataset, rows, stale, source, fileName, manifestPath } of writeEntr
     stale,
   };
 }
+// Anything in the pack directory that the manifest does not carry is deleted. A dataset that stops
+// existing - hadith.json, when the corpus split into nine books - otherwise stays in the repository
+// and in the deploy, so every reader who downloads the pack pays for the corpus twice. This is the
+// only place that knows the whole set of files, which is why the deletion lives here.
+//
+// It deletes exactly what the PREVIOUS manifest declared and this one does not - not everything the
+// new manifest happens not to mention. kids_level_catalog.json lives in this directory and is not an
+// exported dataset, so "not in the manifest" would have deleted a file the app reads.
+const writtenPaths = new Set(Object.values(manifest.datasets).map((definition) => definition.path));
+// Files in this directory that are not exported datasets. kids_level_catalog.json is generated by
+// scripts/generate-kids-level-catalog.mjs and read by the app, so "not in the manifest" is not the
+// same question as "not part of the pack". The durable fix is a declaration of what the pack should
+// contain; until then this list is explicit and short on purpose.
+const NON_DATASET_FILES = new Set(['kids_level_catalog.json']);
+const previousPaths = Object.values(previous.datasets ?? {})
+  .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
+  .filter((value) => value !== null);
+const staleCandidates = new Set(previousPaths);
+// The branch a refresh runs on may already carry files from a previous split, so the previous
+// manifest on disk is not the only source of stale paths: anything sitting in the pack directory
+// that no dataset declares is stale too, unless it is one of the known non-dataset files.
+for (const entry of await readdir(outputDir, { withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith('.json') || entry.name === 'manifest.json') continue;
+  if (NON_DATASET_FILES.has(entry.name)) continue;
+  staleCandidates.add(`/offline-content/v1/${entry.name}`);
+}
+for (const stalePath of staleCandidates) {
+  if (writtenPaths.has(stalePath)) continue;
+  const relative = stalePath.replace(/^\/offline-content\/v1\//, '');
+  if (!relative || relative.includes('..')) continue;
+  await rm(path.join(outputDir, relative), { force: true });
+  console.log(`[offline-export] removed ${stalePath}: no dataset in this manifest carries it`);
+}
+
 await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 console.log(`[offline-export] Wrote ${Object.keys(manifest.datasets).length} validated datasets; version ${manifest.version}`);

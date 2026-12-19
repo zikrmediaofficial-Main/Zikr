@@ -5,6 +5,7 @@ import {
   getOfflineHadithRowsForBook,
   normalizeOfflineHadithSnapshot,
 } from "../../src/features/hadith/services/offline-hadith-loader";
+import { planHadithHydration } from "../../src/lib/offline-hadith-plan";
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as unknown;
 const booksPayload = readJson("public/offline-content/v1/hadith_books.json");
@@ -15,15 +16,23 @@ assert.ok(Array.isArray(booksPayload));
 // The corpus ships either as one file (legacy) or one file per book (the split). The test follows
 // whichever the manifest declares, and asserts the count of whichever it read - the invariant is
 // "the committed rows match the committed manifest", not the file layout.
-const bookEntries = Object.entries(manifest.datasets ?? {}).filter(
-  ([name]) => name.startsWith("hadith_") && name !== "hadith_books",
-);
-const hadithPayload = bookEntries.length > 0
-  ? bookEntries.flatMap(([, definition]) => readJson(`public${definition?.path}`) as unknown[])
-  : (readJson("public/offline-content/v1/hadith.json") as unknown[]);
-const declaredCount = bookEntries.length > 0
-  ? bookEntries.reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0)
-  : manifest.datasets?.hadith?.count;
+// The test asks the same module the app asks, rather than deciding the shape itself: a pack that
+// carries the corpus both ways must be refused here too, and a test with its own ternary would
+// pick one and pass.
+const hadithPlan = planHadithHydration({
+  datasets: Object.fromEntries(
+    Object.entries(manifest.datasets ?? {}).map(([name, definition]) => [
+      name,
+      definition ? { path: String(definition.path), count: Number(definition.count) || 0 } : undefined,
+    ]),
+  ),
+});
+const hadithPayload = hadithPlan.legacy
+  ? (readJson(`public${hadithPlan.legacy.path}`) as unknown[])
+  : hadithPlan.books.flatMap(([, definition]) => readJson(`public${definition.path}`) as unknown[]);
+const declaredCount = hadithPlan.legacy
+  ? hadithPlan.legacy.count
+  : hadithPlan.books.reduce((total, [, definition]) => total + definition.count, 0);
 assert.ok(Array.isArray(hadithPayload));
 assert.equal(
   hadithPayload.length,
@@ -92,7 +101,15 @@ assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
 assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
   "a successful empty published-only database search must remain authoritative");
-assert.match(service, /readPublicJson<unknown>\("offline-content\/v1\/hadith\.json"\)/,
-  "the fallback must read the committed offline content dataset, through the asset helper that works on the Worker");
+// Not the filename. The pack's file layout is the manifest's business, and asserting a path here is
+// how this test kept passing while the reader asked for a file the split pack had stopped writing.
+// What must hold is that the service asks the manifest, through the asset helper that works on the
+// Worker, and lets planHadithHydration decide the shape.
+assert.match(service, /readPublicJson<unknown>\("offline-content\/v1\/manifest\.json"\)/,
+  "the fallback must ask the pack manifest which hadith datasets exist, not name a file");
+assert.match(service, /planHadithHydration\(/,
+  "the fallback must decide legacy-versus-per-book with the same module the client pack uses");
+assert.doesNotMatch(service, /offline-content\/v1\/hadith\.json/,
+  "the fallback must not name the retired monolith; the manifest says what the pack carries");
 
 console.log("Published offline hadith snapshot contract passed.");

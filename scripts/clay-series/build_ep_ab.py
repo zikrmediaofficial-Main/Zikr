@@ -13,7 +13,7 @@ Episode JSON:
 Narration wavs are read from NARR_DIR (default /tmp/ep/narr) as narr-NN.wav.
 Verse audio comes from VERSE_SOURCE (everyayah | project_cdn), see verse_file().
 """
-import hashlib, json, os, subprocess, sys, pathlib
+import hashlib, json, os, subprocess, sys, time, pathlib, tempfile
 
 FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
@@ -563,6 +563,140 @@ def provenance_block(spec, work):
     return block
 
 
+def ledger_record(work, stage, inputs, outputs):
+    """Append one stage's read and written hashes to the film's provenance ledger."""
+    path = pathlib.Path(work) / "provenance.json"
+    data = json.loads(path.read_text()) if path.exists() else {"stages": {}}
+    data["stages"][stage] = {"inputs": {k: v for k, v in inputs.items()}, "outputs": dict(outputs),
+                             "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    print("ledger: %s (%d in, %d out)" % (stage, len(inputs), len(outputs)))
+
+
+def audio_fingerprint(path):
+    """Short-time energy of a file's audio, for comparing one recording with another.
+
+    Codec and resample change samples, so a waveform comparison is useless across an encode; the
+    energy envelope survives both. Two files that carry the same recording correlate near 1.0
+    whatever was done to them, and two different narrations do not.
+    """
+    import array, wave
+    raw = pathlib.Path(path)
+    wav = raw
+    if raw.suffix.lower() != ".wav":
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="fp-")) / "a.wav"
+        run([FF, "-y", "-hide_banner", "-loglevel", "error", "-i", str(raw), "-vn", "-ac", "1",
+             "-ar", "16000", str(tmp)])
+        wav = tmp
+    with wave.open(str(wav), "rb") as w:
+        sr, n = w.getframerate(), w.getnframes()
+        data = array.array("h"); data.frombytes(w.readframes(n))
+    hop = max(1, sr // 50)
+    frames = []
+    for start in range(0, len(data) - hop, hop):
+        chunk = data[start:start + hop]
+        frames.append((sum(v * v for v in chunk) / len(chunk)) ** 0.5)
+    return frames
+
+
+def aligned_correlation(a, b, max_lag_frames=100):
+    """Best correlation of two envelopes over nearby offsets, so a lead-in cannot fail a true match."""
+    best = -1.0
+    for lag in range(-max_lag_frames, max_lag_frames + 1):
+        if lag >= 0:
+            score = correlation(a[lag:], b)
+        else:
+            score = correlation(a, b[-lag:])
+        if score > best:
+            best = score
+    return best
+
+
+def correlation(a, b):
+    n = min(len(a), len(b))
+    a, b = a[:n], b[:n]
+    ma, mb = sum(a) / n, sum(b) / n
+    num = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    da = sum((x - ma) ** 2 for x in a) ** 0.5
+    db = sum((y - mb) ** 2 for y in b) ** 0.5
+    return num / (da * db) if da and db else 0.0
+
+
+def assert_audio_is_the_episode(film, episode_wav, threshold=0.90):
+    """The delivered film's audio must be the episode.wav the build muxed, not some other track.
+
+    This is the check that catches a swapped narration after the fact: every hash upstream can
+    agree while the muxed track came from elsewhere, because a hash records which file was handed
+    to ffmpeg, not what came out of it. The reference is the episode.wav the build recorded, and
+    the subject is the delivered film, so a film that was swapped, reused or muxed from a stale
+    work directory fails here instead of publishing.
+    """
+    # Compare in the log domain: the loudness pass and the AAC encode flatten the quiet frames, which
+    # drags a raw envelope correlation down to about 0.8 for a film that is genuinely its own audio.
+    # In the log domain the same pairs score 0.96 and 0.99 while a swapped track stays at 0.03, so the
+    # threshold sits in a wide gap instead of between two similar numbers.
+    import math
+    def log_env(path):
+        return [math.log(x + 1e-4) for x in audio_fingerprint(path)]
+    got = aligned_correlation(log_env(film), log_env(episode_wav))
+    print("audio identity: delivered film vs the build's episode.wav -> correlation %.3f" % got)
+    if got < threshold:
+        sys.exit("REFUSING: the delivered film's audio does not match the episode.wav this build "
+                 "muxed (correlation %.3f, needs %.2f). The film carries another episode's "
+                 "narration or a track from a stale work directory." % (got, threshold))
+    return got
+
+
+def _arabic_tokens(text):
+    """Words for comparing a transcript with a script: no diacritics, no affixes that carry no meaning.
+
+    A transcript and a script never agree letter for letter - the transcriber writes "وحكاية" where
+    the script has "حكاية" - so the comparison strips the conjunction and article prefixes before
+    counting. Without that a correct film scored 0.58 on its weakest line; with it the same line is
+    0.68 while another episode's script stays under 0.30.
+    """
+    import re
+    stripped = re.sub(r"[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]", "", text or "")
+    stripped = re.sub(r"[^\u0621-\u064A\s]", " ", stripped)
+    words = []
+    for word in stripped.split():
+        if word.startswith("ال") and len(word) > 3:
+            word = word[2:]
+        if word and word[0] in "وفبلك" and len(word) > 2:
+            word = word[1:]
+        if word.startswith("ال") and len(word) > 3:
+            word = word[2:]
+        words.append(word)
+    return [w for w in words if w]
+
+
+def check_script(spec, transcript_text, minimum=0.60):
+    """Every narration line must be spoken in the film, checked against a transcript of the film.
+
+    A hash proves which wav was muxed; only the words prove it is this episode's script. This check
+    exists because a film was caught with another episode's narration by a lane choosing to
+    transcribe it, and a check nobody chooses to run is not a check. The transcript is a sidecar the
+    build requires, and each line is compared by the words it contains, not by the file it came from.
+    """
+    heard = set(_arabic_tokens(transcript_text))
+    if not heard:
+        sys.exit("REFUSING: the transcript is empty, so the script cannot be checked")
+    weak = []
+    for key, line in sorted((spec.get("narration") or {}).items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
+        words = _arabic_tokens(line)
+        if not words:
+            continue
+        present = sum(1 for w in words if w in heard) / len(words)
+        if present < minimum:
+            weak.append((key, present))
+    if weak:
+        sys.exit("REFUSING: %s - %d narration line(s) are not what the film says: %s. The film's "
+                 "audio is another script, or the transcript is of another film."
+                 % (spec.get("id", "this episode"), len(weak),
+                    ", ".join("line %s (%.0f%% of its words present)" % (k, v * 100) for k, v in weak[:5])))
+    print("script check: every narration line is spoken in the film")
+
+
 def write_recipe(spec, film, manifest_path):
     """Write the film's recipe next to the film, so the film and its manifest cannot drift apart.
 
@@ -577,6 +711,10 @@ def write_recipe(spec, film, manifest_path):
                  "seconds": round(dur(film), 3)},
         "manifest": {"path": str(manifest_path), "sha256": sha256_file(pathlib.Path(manifest_path))},
         "narration": {f.name: sha256_file(f) for f in sorted(NARR_DIR.glob("narr-*.wav"))},
+        "audio": {"muxed_track": str(work / "episode.wav"),
+                  "sha256": sha256_file(work / "episode.wav"),
+                  "note": "the track this film's audio was muxed from; assert_audio_is_the_episode "
+                          "compares the delivered film against it"},
         "plates": {str(i): {"img": seg["img"], "sha256": sha256_file(OUT / seg["img"])}
                    for i, seg in enumerate(spec["segments"], start=1)
                    if (OUT / seg["img"]).exists()},
@@ -630,6 +768,21 @@ def stage_final(spec):
         stale.unlink()
     run([sys.executable, str(mark), str(raw), str(final), series_ar, "chunks"])
     run([sys.executable, str(mark), str(raw), str(final), series_ar, "finish"])
+    assert_audio_is_the_episode(final, work / "episode.wav")
+    transcript_path = work / "audio-transcript.json"
+    if not transcript_path.exists():
+        sys.exit("REFUSING: %s carries no audio-transcript.json. A film is not finished until its "
+                 "own audio has been transcribed and matched against the script it claims to tell."
+                 % work)
+    transcript = json.loads(transcript_path.read_text())
+    if transcript.get("film_sha256") not in (None, sha256_file(final)):
+        sys.exit("REFUSING: the transcript in %s is of a different film (%s), not the one just built"
+                 % (work, str(transcript.get("film_sha256"))[:16]))
+    check_script(spec, transcript.get("text") or "")
+    ledger_record(work, "final",
+                  inputs={str(raw): sha256_file(raw), str(work / "episode.wav"): sha256_file(work / "episode.wav"),
+                          str(work / "captions.ass"): sha256_file(work / "captions.ass")},
+                  outputs={str(final): sha256_file(final)})
     if _GATE["source"] is not None:
         write_recitation_sidecar(spec, _GATE["source"], film=final)
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), series_ar))

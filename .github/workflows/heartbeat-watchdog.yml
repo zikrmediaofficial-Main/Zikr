@@ -43,7 +43,12 @@ jobs:
       - name: Is the health gate still running?
         id: gate
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The PAT while one exists, the workflow's own token when none does. On 2026-12-19 the
+          # GH_TOKEN secret was removed and this workflow went red within eleven minutes on
+          # "GH_TOKEN (or GITHUB_TOKEN) is not set" - the watchdog that reads stale heartbeats was
+          # itself the thing nobody could hear. A fallback makes a rotated secret a permission
+          # question with a readable error, never a silent monitor.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
@@ -58,7 +63,7 @@ jobs:
 
       - name: Open an issue while a heartbeat is stale, and close it when it recovers
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
@@ -80,14 +85,32 @@ jobs:
             gh issue close "$existing" --comment "The heartbeat is fresh again as of $(date -u +%Y-%m-%dT%H:%M:%SZ)."
           fi
 
+  # The heartbeat write is its own job so that only it holds `contents: write`. Granting that at
+  # workflow level would hand every step in the read job the same power, which is the trade the
+  # health gate's comment refused. It runs whatever the watchdog found, because the question the
+  # record answers is "did this run at all", not "did it pass".
+  beat:
+    needs: watchdog
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Write this watchdog's own heartbeat
-        if: always()
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -eu
-          node scripts/heartbeat.mjs write --name heartbeat-watchdog --conclusion "${{ job.status }}"
+          node scripts/heartbeat.mjs write --name heartbeat-watchdog --conclusion "${{ needs.watchdog.result }}"

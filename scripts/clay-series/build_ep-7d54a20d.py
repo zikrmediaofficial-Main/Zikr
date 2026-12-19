@@ -10,7 +10,9 @@ Episode JSON:
   "cards": [{"text": "...", "from": 3, "to": 6}],
   "segments": [{"img": "set-10-well-palms.png", "cam": "in", "items": [["n", 1]]}, ...]
 }
-Narration wavs are read from NARR_DIR (default /tmp/ep/narr) as narr-NN.wav.
+Narration wavs are read from NARR_DIR as narr-NN.wav. NARR_DIR has no default and the manifest
+must declare the sha256 of every wav it uses: a shared default is how another episode's voice got
+burned into a film, because every episode has narr-01..NN and nothing failed.
 Verse audio comes from VERSE_SOURCE (everyayah | project_cdn), see verse_file().
 """
 import hashlib, json, time, os, subprocess, sys, pathlib
@@ -19,7 +21,11 @@ FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
 EP = pathlib.Path("/tmp/ep")
 REC = EP / "rec"
-NARR_DIR = pathlib.Path(os.environ.get("NARR_DIR", str(EP / "narr")))
+_NARR_ENV = os.environ.get("NARR_DIR")
+if not _NARR_ENV:
+    sys.exit("NARR_DIR is not set: a shared default is how another episode's narration got burned "
+             "into a film. Point NARR_DIR at this episode's own wavs.")
+NARR_DIR = pathlib.Path(_NARR_ENV)
 OUT = pathlib.Path("/downloads")
 
 VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
@@ -254,6 +260,34 @@ def assert_text_inventory(spec, events, work):
     print("text inventory: %d layer(s), all accounted for by the manifest" % len(events))
 
 
+def narration_for(spec, key):
+    """This episode's narration wav for one item, or a refusal.
+
+    The manifest declares the sha256 of every wav it uses, so the build can tell this episode's
+    voice from another episode's sitting at the same filename. Without that declaration the only
+    question the build could ask was "is there a file called narr-03.wav here", which every episode
+    answers yes to.
+    """
+    name = "narr-%02d.wav" % int(key)
+    declared = spec.get("narration_sha256") or {}
+    if not declared:
+        sys.exit("REFUSING: %s declares no narration_sha256, so the build cannot tell its own "
+                 "narration from another episode's." % spec.get("id", "this episode"))
+    want = declared.get(str(key))
+    if not want:
+        sys.exit("REFUSING: %s declares no sha256 for narration %s" % (spec.get("id", "this episode"), key))
+    f = NARR_DIR / name
+    if not f.exists():
+        sys.exit("REFUSING: narration %s is missing from %s - a missing wav is not silence, it is a "
+                 "film about to ship the wrong voice or none" % (name, NARR_DIR))
+    got = sha256_file(f)
+    if got != str(want).strip().lower():
+        sys.exit("REFUSING: %s in %s is %s and %s declares %s for narration %s. This is another "
+                 "episode's voice, or a re-record that was never approved."
+                 % (name, NARR_DIR, got[:16], spec.get("id", "the manifest"), str(want)[:16], key))
+    return f
+
+
 def stage_audio(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -288,15 +322,10 @@ def stage_audio(spec):
                 parts.append(pw); t += float(key)
                 continue
             if kind == "n":
-                src = NARR_DIR / ("narr-%02d.wav" % int(key))
+                src = narration_for(spec, key)
                 a = work / ("n%s.wav" % key)
-                if src.exists():
-                    if not a.exists():
-                        norm(src, a)
-                else:
-                    if not a.exists():
-                        silence(max(2.0, len(spec["narration"][str(key)].split()) / 2.25 + 0.6), a)
-                    print("  (placeholder silence for narration %s)" % key)
+                if not a.exists():
+                    norm(src, a)
                 text, style = esc(spec["narration"][str(key)]), "Narr"
             elif kind == "vt":
                 # A verse shown in its own silent window: the text is on screen and the

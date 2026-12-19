@@ -9,6 +9,7 @@ import { getCanonicalAuthBaseUrl } from '@/lib/auth-enhanced';
 import { isPwnedPassword } from '@/lib/security/pwned-password';
 import { updateCurrentProfile } from '@/features/profile/services/profile';
 import { sanitizeInternalPath } from '@/lib/safe-redirect';
+import { runPostAuthenticationTasks } from '@/lib/auth/post-auth';
 
 type AuthActionResult =
   | { ok: true; next?: string; message?: string }
@@ -55,8 +56,18 @@ export async function loginAction(formData: FormData): Promise<AuthActionResult>
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
     if (error) return { ok: false, message: loginErrorMessage(error.message) };
+
+    // A password sign-in finalises its own session here and never passes through
+    // the OAuth callback, so it must run the same post-authentication hook that
+    // the callback runs. The hook swallows its own failures: it can delay the
+    // response by seconds, never refuse the sign-in.
+    if (data.user) await runPostAuthenticationTasks(supabase, data.user.id);
+
     return { ok: true, next };
   } catch (error) {
     console.error('[auth] loginAction error:', error);

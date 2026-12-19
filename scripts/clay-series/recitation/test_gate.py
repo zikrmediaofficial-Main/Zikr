@@ -10,10 +10,30 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, "/downloads/recitation")
+# The gate next to this test, not the deployed copy: a test that imports the deployed file passes
+# while the repository version is broken, and the two were identical until an edit made them differ.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
-FF = "ffmpeg"
+# The fixtures are two-second tones made with ffmpeg. PATH first, then the binary the repository
+# pins at vendor/ffmpeg (scripts/ensure-ffmpeg.mjs writes it there, mode 0755): the deploy job
+# installs that binary and, until this looked for it, never put it on PATH - so the suite failed for
+# a missing file while the file sat in the workspace, and the deploy was skipped.
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+_VENDORED = _REPO_ROOT / "vendor" / "ffmpeg"
+FF = shutil.which("ffmpeg") or (str(_VENDORED) if _VENDORED.exists() else None)
+if FF is None:
+    # Say it in the run summary as well as the log: a skip that looks like a pass in the summary is
+    # how "the check ran" becomes a belief rather than a fact. CI installs the binary, so a skip
+    # there is a signal that the install broke, not a normal day.
+    import os
+    message = "recitation gate suite: SKIPPED - no ffmpeg, so its 14 checks did not run"
+    print("skipped: ffmpeg is not available, so the gate fixtures cannot be built")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("**" + message + "**\n")
+    sys.exit(0)
 
 
 def tone(path, seconds=2.0):
@@ -27,15 +47,15 @@ def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def spec(units=("v1",), source_id="__absent__"):
+def spec(units=("v1",), source_id="rec-a"):
     seg = {"img": "x.png", "cam": "in", "items": [["q", u] for u in units]}
     s = {"id": "t", "segments": [seg], "verses": {u: {"chapter": 8} for u in units}}
-    if source_id != "__absent__":
+    if source_id is not None:
         s["audio_source"] = {"source_id": source_id}
     return s
 
 
-def run(name, expect, mutate, sources=None, spec_units=("v1",), spec_source="__absent__"):
+def run(name, expect, mutate, sources=None, spec_units=("v1",), spec_source="rec-a"):
     tmp = pathlib.Path(tempfile.mkdtemp())
     gate.APPROVED_PATH = tmp / "approved.json"
     entry = {
@@ -149,12 +169,17 @@ tone(a)
 a.with_suffix(".json").write_text(json.dumps({
     "source_id": "rec-a", "reciter_id": "rec-a", "sha256": sha(a), "work_title": "Work A"}))
 gate.APPROVED_PATH.write_text(json.dumps({"version": 1, "sources": [e]}))
-s = spec()
-gate.resolve(s)
-ok = s["audio_source"].get("defaulted") is True and s["audio_source"]["source_id"] == "rec-a"
-print(("  ok   " if ok else "  FAIL ") + "silence takes the first approved source and records it")
+s = spec(source_id=None)
+try:
+    gate.resolve(s)
+    ok = False
+    got = "PASSED"
+except SystemExit as exc:
+    got = str(exc)
+    ok = "declares no audio_source.source_id" in got
+print(("  ok   " if ok else "  FAIL ") + "a manifest that names no recitation source is refused, not defaulted")
 results.append(ok)
-print("         -> audio_source = %s" % json.dumps(s["audio_source"], ensure_ascii=False))
+print("         -> " + got[:160])
 shutil.rmtree(tmp)
 
 credit = gate.credit(s, e, {"v1": (a, {"work_title": "Work A"})})
@@ -162,6 +187,64 @@ ok = credit.startswith("تلاوة:") and "CC BY" in credit and "example.org" in
 print(("  ok   " if ok else "  FAIL ") + "credit is generated with the four fields")
 results.append(ok)
 print("         -> " + credit)
+
+
+# 15. THE REGISTER WE SHIP. The whole finding is this sentence: every case above points
+# APPROVED_PATH at a fixture this file wrote, so the suite passed 14/14 while the real register was
+# invalid and the gate refused at load. The file that decides whether anything renders had no test
+# at all - nothing checked it, and it shipped a source with no dir and no work_title.
+real = pathlib.Path(__file__).resolve().parent / "approved-sources.json"
+gate.APPROVED_PATH = real
+loaded = None
+try:
+    loaded = gate.load_sources()
+    got = "PASSED"
+    ok = bool(loaded)
+except SystemExit as exc:
+    got = str(exc)
+    ok = False
+print(("  ok   " if ok else "  FAIL ") + "the register beside this test loads through load_sources()")
+if not ok:
+    print("         -> " + got[:200])
+results.append(ok)
+
+if loaded:
+    ids = [s["id"] for s in loaded]
+    ok = len(ids) == len(set(ids))
+    print(("  ok   " if ok else "  FAIL ") + "every source id in the register is unique")
+    results.append(ok)
+    # A bundled source is staged by the app bundle, not into /downloads: its entry declares a
+    # bundled_copy and the audio ships inside the repository. So an absent dir for a bundled source
+    # is a skip, printed, not a pass and not a failure - the failure would be a real one only where
+    # the bundle is expected to be staged, and this test cannot tell that from here.
+    empty, skipped, unstaged = [], [], []
+    for src in loaded:
+        directory = pathlib.Path(src["dir"])
+        if directory.is_dir() and any(directory.iterdir()):
+            continue
+        if not directory.exists():
+            # The register declares a staging path, and staging is a local act: /downloads exists on
+            # the box where the audio was staged and on no other. An absent directory here says
+            # nothing about the register, so it is a printed skip - the check did not run, rather
+            # than passed - and a directory that exists but is empty is still a failure.
+            unstaged.append(src["id"])
+        elif src.get("bundled_copy"):
+            skipped.append(src["id"])
+        else:
+            empty.append(src["id"])
+    ok = not empty
+    # The label has to be true of what was actually checked: with staging absent on this box, the
+    # only thing this can assert is that no directory that IS present is empty.
+    label = ("every source dir exists and holds at least one file" if not unstaged
+             else "no source dir that is present here is empty")
+    print(("  ok   " if ok else "  FAIL ") + label)
+    if empty:
+        print("         -> empty or missing: " + ", ".join(empty))
+    results.append(ok)
+    if skipped:
+        print("  skip   dir absent, but the source declares a bundled copy: " + ", ".join(skipped))
+    if unstaged:
+        print("  skip   staging dir absent on this box, the register declares it: " + ", ".join(unstaged))
 
 print("\n%d/%d checks passed" % (sum(1 for r in results if r), len(results)))
 sys.exit(0 if all(results) else 1)

@@ -19,6 +19,8 @@
  *   PUBLISHED_ITEMS=/tmp/published-items.json SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
  *   SITE_URL=https://zikrmediaofficial.dpdns.org node scripts/ci/refresh-published-pages.mjs
  */
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { readFileSync } from "node:fs";
 
 const VERSION_ROW = "public-pages";
@@ -111,22 +113,30 @@ export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now
 export async function warmPaths({ site, paths, headers = {}, fetchImpl = fetch, attempts = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const wanted = dedupe(paths);
   const failed = [];
+  const challenged = [];
   let warmed = 0;
   for (const path of wanted) {
     let ok = false;
+    let lastStatus = 0;
     for (let attempt = 1; attempt <= attempts && !ok; attempt += 1) {
       try {
         const response = await fetchImpl(`${site.replace(/\/$/, "")}${path}`, { headers });
-        ok = response.status < 500;
+        lastStatus = response.status;
+        // A 403 is not a warm. The zone's bot rules answer a scripted client with a challenge, and
+        // nothing renders for a reader; counting it was how this reported "warmed 4 of 4" while
+        // every page stayed cold. It is kept separate from a failed render because the fix is a
+        // header, not a cheaper page.
+        ok = response.status < 400;
       } catch {
         ok = false;
       }
       if (!ok && attempt < attempts) await sleep(1500);
     }
     if (ok) warmed += 1;
+    else if (lastStatus === 403) challenged.push(path);
     else failed.push(path);
   }
-  return { warmed, failed };
+  return { warmed, failed, challenged };
 }
 
 async function summarise(line) {
@@ -187,8 +197,15 @@ async function main() {
     paths,
     headers: process.env.ZIKR_CI_SMOKE_TOKEN ? { "x-zikr-ci-smoke": process.env.ZIKR_CI_SMOKE_TOKEN } : {},
   });
-  console.log(`[refresh] warmed ${warm.warmed} of ${paths.length} changed page(s)${warm.failed.length ? `; did not warm: ${warm.failed.slice(0, 5).join(", ")}` : ""}`);
-  await summarise(`Published ${published.length} item(s); cache version bumped to ${version}; warmed ${warm.warmed} of ${paths.length} changed page(s).`);
+  console.log(
+    `[refresh] warmed ${warm.warmed} of ${paths.length} changed page(s)` +
+      (warm.challenged.length ? `; ${warm.challenged.length} answered 403 - the CI header was not accepted, so those pages are cold` : "") +
+      (warm.failed.length ? `; did not warm: ${warm.failed.slice(0, 5).join(", ")}` : ""),
+  );
+  await summarise(
+    `Published ${published.length} item(s); cache version bumped to ${version}; warmed ${warm.warmed} of ${paths.length} changed page(s).` +
+      (warm.challenged.length ? ` ${warm.challenged.length} answered 403 and were not warmed.` : ""),
+  );
 }
 
 if (process.argv[1]?.endsWith("refresh-published-pages.mjs")) {

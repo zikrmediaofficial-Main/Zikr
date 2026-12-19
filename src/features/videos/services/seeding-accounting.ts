@@ -50,3 +50,20 @@ export function isSeedingInfrastructureFault(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return SEEDING_INFRASTRUCTURE_FAULT.test(message);
 }
+
+/**
+ * A skip recorder that counts what it records.
+ *
+ * The count is what the arithmetic above needs, and it must not be able to call itself: the first
+ * version of this was a wrapper in the worker that a find-and-replace turned into a call to itself,
+ * so every recorded skip recursed until the stack died and seeding failed on the 09:20Z dispatch of
+ * 2026-12-19. Written this way the wrapper has no name to call but the one it was given.
+ */
+export function createSkipRecorder<T>(record: (input: T) => Promise<void>) {
+  let count = 0;
+  const recordSkip = async (input: T): Promise<void> => {
+    count += 1;
+    await record(input);
+  };
+  return { recordSkip, skipped: () => count };
+}

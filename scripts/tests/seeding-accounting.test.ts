@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
+import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 
 // The 2026-12-19 morning: four attempted, three requests, no skip recorded anywhere.
 const morning = describeSeedingAccountingGap({ attempted: 4, requests: 3, skips: 0 });
@@ -35,7 +35,7 @@ assert.ok(start > 0);
 const seeder = source.slice(start);
 assert.ok(seeder.includes("describeSeedingAccountingGap({"), "the seeder must assert its own arithmetic");
 assert.ok(seeder.includes("throw new Error(accountingGap)"), "the assertion must fail the run, not warn");
-assert.ok(seeder.includes("const recordSkip = async"), "skips must be counted where they are recorded");
+assert.ok(seeder.includes("createSkipRecorder(recordBranchSkip)"), "skips must be counted where they are recorded, by the recorder that cannot call itself");
 const duplicateBlock = seeder.slice(seeder.indexOf("duplicateSlots += 1;"));
 assert.ok(
   duplicateBlock.slice(0, 900).includes("await recordSkip({"),
@@ -61,4 +61,26 @@ assert.ok(seeder.includes("isSeedingInfrastructureFault(error)) throw error"), "
 assert.ok(seeder.includes("} catch (error) {"), "each branch must be caught");
 assert.ok(seeder.includes("branchKey"), "a caught branch must name itself in the skip it records");
 
-console.log("seeding-accounting: all checks passed");
+
+// THE TEST THAT WOULD HAVE CAUGHT IT: call the thing. A wrapper that recursed returned nothing but
+// a dead stack, and no source assertion sees that as clearly as an invocation does.
+async function checkTheRecorder() {
+  const recorded: string[] = [];
+  const recorder = createSkipRecorder<string>(async (reason) => { recorded.push(reason); });
+  await recorder.recordSkip("duplicate automation key");
+  await recorder.recordSkip("pool exhausted");
+  assert.deepEqual(recorded, ["duplicate automation key", "pool exhausted"], "every skip reaches the recorder");
+  assert.equal(recorder.skipped(), 2, "and is counted exactly once");
+
+  // And the worker must use that recorder rather than hand-rolling a counter.
+  const seeder = readFileSync(join(process.cwd(), "scripts/jobs/template-video-automation.ts"), "utf8");
+  assert.ok(seeder.includes("createSkipRecorder(recordBranchSkip)"), "the worker builds its counter around the recorder");
+  assert.equal(/const recordSkip = async[\s\S]{0,200}recordSkip\(/.test(seeder), false, "a wrapper that calls itself is an infinite recursion");
+}
+
+checkTheRecorder().then(() => {
+  console.log("seeding-accounting: all checks passed");
+}).catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -154,6 +154,14 @@ export type ApprovedAudioSourceVerdict =
   | { ok: true; sourceId: string }
   | { ok: false; reason: string };
 
+/** The rights fields a register entry must carry, by the names the register uses. */
+export function missingRightsFields(source: { licence?: unknown; licenceUrl?: unknown }): string[] {
+  return (["licence", "licenceUrl"] as const).filter((field) => {
+    const value = (source as Record<string, unknown>)[field];
+    return typeof value !== "string" || value.trim().length === 0;
+  });
+}
+
 export function assertApprovedAudioSource(input: {
   /** The source id recorded on the film's request, e.g. `aqib-azeez-cc0`. */
   sourceId: unknown;
@@ -164,7 +172,13 @@ export function assertApprovedAudioSource(input: {
   if (!sourceId) {
     return { ok: false, reason: "the film names no recitation source, so its rights cannot be checked" };
   }
-  const source = APPROVED_RECITATION_SOURCES.find((candidate) => candidate.id === sourceId);
+  // Resolve the id through the register's aliases before calling it unregistered: a row that names
+  // wikimedia-commons-bundled names aqib-azeez-cc0, the same source under an older spelling.
+  const source = APPROVED_RECITATION_SOURCES.find(
+    (candidate) =>
+      candidate.id === sourceId ||
+      ((candidate as { aliases?: readonly string[] }).aliases ?? []).includes(sourceId),
+  );
   if (!source) {
     return {
       ok: false,
@@ -172,6 +186,18 @@ export function assertApprovedAudioSource(input: {
         `the film's recitation source "${sourceId}" is not in the rights register (` +
         APPROVED_RECITATION_SOURCES.map((candidate) => candidate.id).join(", ") +
         "), so it has no licence we can point at",
+    };
+  }
+  // A source that loads and cannot say what licenses it is worse than one that refuses to load: the
+  // film would dispatch on a name, with nothing to point at. The register is generated, so a missing
+  // field here means the register lost it, and the refusal names the field rather than the id alone.
+  const missingRights = missingRightsFields(source);
+  if (missingRights.length > 0) {
+    return {
+      ok: false,
+      reason:
+        `the rights register holds ${source.id} but records no ${missingRights.join(" or ")} for it, ` +
+        "so the film cannot point at a licence",
     };
   }
   const urls = input.urls.filter((value): value is string => typeof value === "string" && value.trim().length > 0);

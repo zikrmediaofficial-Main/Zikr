@@ -45,6 +45,18 @@ assert.equal(withPublicUrl(`${SITE}/quran/2/7`, `${SITE}/quran/2/70`), `${SITE}/
 assert.equal(withPublicUrl("", quranUrl), quranUrl);
 assert.equal(withPublicUrl(null, quranUrl), quranUrl);
 
+// 4. The 19 December clay film: the body carried the site root, the publisher appended the
+// /videos path, and the published description printed two link lines. The root counts.
+const clayBody = "نُوح عليه السلام يدعو قومه ألف سنة إلا خمسين عامًا.\n\nالآيات في هذه الحلقة: هود ٢٥، هود ٢٦.\n\nسلسلة أنبياء الله: الحكاية تُروى بالمكان والضوء، ولا يُصوَّر فيها نبي.\n\nالموقع: https://zikrmediaofficial.dpdns.org";
+const clayUrl = `${SITE}/videos`;
+const clayFixed = withPublicUrl(clayBody, clayUrl);
+assert.equal(countLink(clayFixed, clayUrl), 0, "the /videos line must not be added under an existing site link");
+assert.equal(clayFixed, clayBody.trim(), "a body that already links the site is left alone");
+// And the control: with no site link at all, the canonical link is still added.
+assert.equal(withPublicUrl("نص بلا رابط", clayUrl), "نص بلا رابط\n\n" + clayUrl);
+// A different page on the same host still needs this item's link.
+assert.equal(withPublicUrl(`${SITE}/quran/2/7`, clayUrl), `${SITE}/quran/2/7\n\n${clayUrl}`, "a deeper page is not the root");
+
 console.log("--- 2:7 description BEFORE (as published) ---");
 console.log(legacyDescription(quranBody, quranUrl));
 console.log("--- 2:7 description AFTER (test generation) ---");
