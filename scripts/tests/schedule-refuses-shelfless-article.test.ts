@@ -51,6 +51,20 @@ function main() {
     "the refusal must say what would otherwise happen, so the reason is not just a rule",
   );
 
+  // A shelf that is present but unknown to the taxonomy is worse than a missing one: the article
+  // publishes and appears in no section, which looks like success.
+  const taxonomyIndex = source.indexOf("article_categories?id=eq.");
+  assert.ok(taxonomyIndex > -1, "the action must check the shelf against the taxonomy, not only for null");
+  assert.ok(
+    taxonomyIndex > guardIndex && taxonomyIndex < insertIndex,
+    "the taxonomy check must sit with the shelf guard, before the queue row",
+  );
+  assert.match(
+    source.slice(taxonomyIndex, taxonomyIndex + 700),
+    /لا يملكه أي تصنيف/,
+    "the refusal must name the shelf it claimed and the fact that nothing owns it",
+  );
+
   // The hold guard and the shelf guard answer different questions and both must survive: an
   // article can have a shelf and still be held, or be unheld and have no shelf.
   assert.ok(

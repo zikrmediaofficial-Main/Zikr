@@ -160,6 +160,16 @@ export async function scheduleContentPublishAction(formData: FormData) {
     if (!target.category_id) {
       throw new Error("لا يمكن جدولة مقال بلا قسم: اختَر قسماً للمقال أولاً، لأن النشر سيرفضه بلا قسم بعد ساعات.");
     }
+    // A shelf that exists but is not in the taxonomy is worse than no shelf: the article publishes
+    // and then appears in no section at all, which looks successful and is not. The same refusal,
+    // naming the shelf it claimed.
+    const knownShelf = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      `/rest/v1/article_categories?id=eq.${encodeURIComponent(target.category_id)}&select=id&limit=1`,
+      { method: "GET" },
+    );
+    if (!knownShelf?.length) {
+      throw new Error(`لا يمكن جدولة مقال بقسم غير موجود في التصنيف: القسم ${target.category_id} لا يملكه أي تصنيف، والمقال سيُنشر ثم لا يظهر في أي قسم.`);
+    }
   }
   const activeSchedules = await supabaseServerAdminRequest<Array<{ id: string; status: string }>>(
     `/rest/v1/content_publish_queue?content_table=eq.${encodeURIComponent(table)}&content_id=eq.${encodeURIComponent(id)}&status=in.(queued,processing)&select=id,status&limit=1`,
