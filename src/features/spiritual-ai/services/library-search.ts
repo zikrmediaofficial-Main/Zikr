@@ -9,7 +9,7 @@
  * words.
  */
 
-import { supabaseServerAnonRequest } from '@/lib/supabase/server';
+import { supabaseServerContentRequest } from '@/lib/supabase/server';
 
 export type LibraryHit = {
   kind: string;
@@ -26,7 +26,7 @@ export type LexemeWeight = {
 };
 
 export async function searchLibrary(question: string, maxRows = 8): Promise<LibraryHit[]> {
-  const hits = await supabaseServerAnonRequest<Array<{
+  const hits = await supabaseServerContentRequest<Array<{
     kind: string;
     table_name: string;
     row_data: Record<string, unknown>;
@@ -49,7 +49,7 @@ export async function searchLibrary(question: string, maxRows = 8): Promise<Libr
 }
 
 export async function questionLexemeWeights(question: string): Promise<LexemeWeight[]> {
-  const rows = await supabaseServerAnonRequest<Array<{ lexeme: string; documents: number }>>(
+  const rows = await supabaseServerContentRequest<Array<{ lexeme: string; documents: number }>>(
     '/rest/v1/rpc/question_lexemes',
     {
       method: 'POST',

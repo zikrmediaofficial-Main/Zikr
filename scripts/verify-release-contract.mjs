@@ -82,7 +82,7 @@ assert.ok(androidRebuildJob.includes("gh release upload"), "CircleCI Android art
 assert.ok(!androidRebuildJob.includes("Upload verified Android assets to Supabase Storage"), "CircleCI must not upload Android release assets to Supabase Storage");
 
 const siteContentService = read("src/features/site-content/services/site-content.ts");
-assert.ok(siteContentService.includes("supabaseServerAnonRequest"), "Public site settings must use the shared server-side REST cache");
+assert.ok(siteContentService.includes("supabaseServerContentRequest"), "Public site settings must use the shared server-side REST cache, with the key no browser holds");
 assert.ok(siteContentService.includes("key=eq.${encodeURIComponent(key)}&limit=1"), "Public site-setting lookup must filter to the requested key and a single row");
 // Inverted on 2026-12-12: the timer was the defect. A fetch-level revalidate sets the
 // route's revalidate, and an ISR route is generated on demand instead of being

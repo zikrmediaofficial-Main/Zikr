@@ -25,12 +25,14 @@ const opts = { cache: 'no-store', retries: 0, timeoutMs: 1500 } as const;
  * it. The lookups in this file are two GETs against PostgREST with the anon key; they do not
  * need the SDK. Keeping the SDK out of this module's graph keeps it out of the public handler.
  */
-async function anonGet(path: string): Promise<unknown> {
-  const { getPublicEnv } = await import('@/lib/env');
-  const env = getPublicEnv();
+async function contentGet(path: string): Promise<unknown> {
+  const { getServerEnv } = await import('@/lib/env');
+  const env = getServerEnv();
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error('Missing Supabase URL or anon key');
+  // The corpus is read with the service key so the anon grants can be revoked; the anon key is
+  // published in a public repository and a grant to it is a grant to whoever reads the repo.
+  const anonKey = env.SUPABASE_SERVICE_ROLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) throw new Error('Missing Supabase URL or a key for the content read');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
   try {
@@ -47,7 +49,7 @@ async function anonGet(path: string): Promise<unknown> {
 }
 
 async function exactRow(path: string): Promise<Record<string, unknown> | null> {
-  const rows = await anonGet(path);
+  const rows = await contentGet(path);
   if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid exact lookup result');
   if (!rows.length) return null;
   if (!rows[0] || typeof rows[0] !== 'object') throw new Error('Invalid exact lookup row');

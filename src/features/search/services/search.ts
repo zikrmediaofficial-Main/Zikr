@@ -11,7 +11,7 @@ import { hadithSearchTitle } from "@/features/search/public-search-results";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
-import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import { getPublicContentLibrary } from "@/features/content-library/services/content-library";
 import { mapPublicSearchRows, type PublicSearchResult } from "@/features/search/public-search-results";
@@ -267,7 +267,7 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
   if (!isSupabaseConfigured()) return null;
 
   try {
-    const rows = await supabaseServerAnonRequest<unknown[]>(
+    const rows = await supabaseServerContentRequest<unknown[]>(
       "/rest/v1/rpc/search_public_content",
       {
         method: "POST",

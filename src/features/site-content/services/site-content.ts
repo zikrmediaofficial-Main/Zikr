@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from 'react';
-import { createClient, supabaseServerAnonRequest } from '@/lib/supabase/server';
+import { createClient, supabaseServerContentRequest } from '@/lib/supabase/server';
 import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
 import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
@@ -88,7 +88,7 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
   // when an admin saves them or when a publish deploys, and both paths revalidate
   // the tag below, so a timer adds nothing except a route that cannot be prerendered.
   try {
-    const request = supabaseServerAnonRequest<Array<{ value?: unknown }>>(
+    const request = supabaseServerContentRequest<Array<{ value?: unknown }>>(
         `/rest/v1/site_settings?select=value&key=eq.${encodeURIComponent(key)}&limit=1`,
         {
           cache: "force-cache",
@@ -120,7 +120,7 @@ const CHROME_SETTING_FILTER = CHROME_SETTING_KEYS.map((key) => `"${key}"`).join(
 const readSettingBatch = cache(
   async (filter: string): Promise<Record<string, SiteSettingValue | null>> => {
     try {
-      const rows = await supabaseServerAnonRequest<Array<{ key?: unknown; value?: unknown }>>(
+      const rows = await supabaseServerContentRequest<Array<{ key?: unknown; value?: unknown }>>(
         `/rest/v1/site_settings?select=key,value&key=in.(${filter})`,
         {
           cache: "force-cache",

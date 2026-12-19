@@ -9,7 +9,7 @@ import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
 import { getServerEnv } from "@/lib/env";
 import { safeApiFetch } from "@/lib/services/http";
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerContentRequest } from "@/lib/supabase/server";
 import { cleanHadithGrade, degreeBadge, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
 import {
   createOfflineHadithSnapshotLoader,
@@ -106,7 +106,7 @@ type UmmahSingleResponse = {
 
 async function readSupabase<T>(path: string): Promise<T | null> {
   try {
-    return await supabaseServerAnonRequest<T>(path);
+    return await supabaseServerContentRequest<T>(path);
   } catch (error) {
     console.error(
       "[hadith-service] Supabase content read failed; falling back to external API:",
@@ -608,7 +608,7 @@ export async function getHadithPrerenderTargets(
   if (!HADITH_PRERENDER_ENABLED) return [];
   // Ordered by id, the primary key: the same thousand rows come back on every fetch, so a build's
   // prerender set is stable and the query stays on the index.
-  const rows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
+  const rows = await supabaseServerContentRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
     `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${limit}`,
   ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
   return rows

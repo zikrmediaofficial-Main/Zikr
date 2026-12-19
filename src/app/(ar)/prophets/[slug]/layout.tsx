@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
-import { supabaseServerAnonRequest } from '@/lib/supabase/server';
+import { supabaseServerContentRequest } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   let title = 'قصة نبي';
   let description = 'قصة من قصص الأنبياء عليهم السلام كما وردت في القرآن الكريم والسنة النبوية.';
   try {
-    const data = await supabaseServerAnonRequest<{ name_ar: string; bio_ar?: string }[]>(
+    const data = await supabaseServerContentRequest<{ name_ar: string; bio_ar?: string }[]>(
       `/rest/v1/prophets?select=name_ar,bio_ar&slug=eq.${encodeURIComponent(slug)}&published=eq.true&limit=1`
     );
     if (data?.[0]) {

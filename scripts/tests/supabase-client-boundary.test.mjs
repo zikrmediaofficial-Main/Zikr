@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 const REQUEST_CLIENT = "lib/supabase/server";
 const BACKGROUND_CLIENT = "lib/supabase/admin-rest";
-const HELPERS = ["supabaseServerAnonRequest", "supabaseServerAdminRequest"];
+const HELPERS = ["supabaseServerAnonRequest", "supabaseServerAdminRequest", "supabaseServerContentRequest"];
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;

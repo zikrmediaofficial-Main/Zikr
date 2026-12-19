@@ -55,7 +55,8 @@ for (const path of walk("src")) {
     const window = source.slice(Math.max(0, match.index - 600), match.index + 200);
     const namedFunction = Object.keys(FUNCTION_LIMITS_MS).find((name) => window.includes(name));
     // Which key the call uses decides which role it runs as, and so which limit applies.
-    const role = /supabaseServerAdminRequest|serviceKey/.test(window)
+    // A content read now runs as the service role: supabaseServerContentRequest holds the service key.
+    const role = /supabaseServerAdminRequest|supabaseServerContentRequest|serviceKey/.test(window)
       ? "service_role"
       : /supabaseServerAnonRequest|anonKey/.test(window)
         ? "anon"

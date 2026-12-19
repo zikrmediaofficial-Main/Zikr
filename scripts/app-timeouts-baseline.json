@@ -3,17 +3,10 @@
   "src/app/api/admin/video-clips/route.ts  timeoutMs 12000ms is not below authenticator's 8000ms",
   "src/features/audio/services/tawasheeh.ts  timeoutMs 5000ms is not below anon's 3000ms",
   "src/features/audio/services/tawasheeh.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 2)",
-  "src/features/companions/services/companions.ts  timeoutMs 5000ms is not below anon's 3000ms",
-  "src/features/companions/services/companions.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 2)",
-  "src/features/companions/services/companions.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 3)",
-  "src/features/companions/services/companions.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 4)",
   "src/features/dua/services/dua.ts  timeoutMs 5000ms is not below anon's 3000ms",
   "src/features/dua/services/dua.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 2)",
   "src/features/kids/services/kids-content.ts  timeoutMs 5000ms is not below anon's 3000ms",
-  "src/features/prophets/services/prophets.ts  timeoutMs 5000ms is not below anon's 3000ms",
   "src/features/scholars/services/scholars.ts  timeoutMs 5000ms is not below anon's 3000ms",
   "src/features/spiritual-ai/services/answer-ratings.ts  timeoutMs 8000ms is not below anon's 3000ms",
-  "src/features/stories/services/stories.ts  timeoutMs 5000ms is not below anon's 3000ms",
-  "src/features/videos/services/videos.ts  timeoutMs 5000ms is not below anon's 3000ms",
-  "src/features/videos/services/videos.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 2)"
+  "src/features/stories/services/stories.ts  timeoutMs 5000ms is not below anon's 3000ms"
 ]

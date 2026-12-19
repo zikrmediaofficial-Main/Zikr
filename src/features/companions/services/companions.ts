@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
-import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
@@ -151,7 +151,7 @@ function fallbackBySlug(slug: string): CompanionSummary | null {
 
 async function getDatabaseCompanions(): Promise<CompanionSummary[] | null> {
   try {
-    const rows = await supabaseServerAnonRequest<CompanionSummary[]>(
+    const rows = await supabaseServerContentRequest<CompanionSummary[]>(
       "/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year&published=eq.true&order=name_ar.asc",
       { cache: "no-store", timeoutMs: 5000, retries: 0 },
     );
@@ -200,7 +200,7 @@ export async function searchPublishedCompanions(query: string): Promise<Companio
 
   if (isSupabaseConfigured()) {
     try {
-      const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+      const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
         `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
         { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
@@ -239,7 +239,7 @@ export async function getCompanionBySlug(
 
   if (isSupabaseConfigured()) {
     try {
-      const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+      const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
       `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year,metadata&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&limit=1`,
         { cache: "no-store", timeoutMs: 5000, retries: 0 },
     );
@@ -261,7 +261,7 @@ export async function getCompanionBySlug(
 
       let dbStories: CompanionStory[] = [];
       try {
-        const storyRows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+        const storyRows = await supabaseServerContentRequest<Record<string, unknown>[]>(
           `/rest/v1/companion_stories?select=id,companion_id,title_ar,title_en,content_ar,content_en,story_type,order_num&companion_id=eq.${encodeURIComponent(String(row.id))}&order=order_num.asc&limit=100`,
           { cache: "no-store", timeoutMs: 5000, retries: 0 },
         );
