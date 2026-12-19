@@ -19,7 +19,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { createAdminClient } from "../src/lib/supabase/server";
+import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
 import { BAKED_OCCASIONS_PATH, type BakedOccasions } from "../src/features/occasions/services/occasions";
 
 const OUT = path.join("public", BAKED_OCCASIONS_PATH);
@@ -41,26 +41,19 @@ const previous = readExisting();
 let rows: unknown[] = [];
 let relations: unknown[] = [];
 try {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("occasions")
-    .select(ROW_COLUMNS)
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true });
-  if (error) throw error;
-  rows = (data ?? []) as unknown[];
+  // The background REST client, not the request-path one: scripts/tests/supabase-client-boundary
+  // fails a job script that imports the request client, and it is right to - a build-time bake is
+  // background work, and borrowing the request path's client is how a budget gets spent twice.
+  rows = (await supabaseServerAdminRequest<unknown[]>(
+    `/rest/v1/occasions?select=${ROW_COLUMNS}&is_published=eq.true&order=sort_order.asc`,
+  )) as unknown[];
 
   const slugs = (rows as Array<{ slug: string }>).map((row) => row.slug);
   if (slugs.length > 0) {
-    const { data: relationRows, error: relationError } = await supabase
-      .from("content_relations")
-      .select("source_slug,target_type,target_slug,relation_kind,weight")
-      .eq("source_type", "occasion")
-      .eq("is_published", true)
-      .in("source_slug", slugs)
-      .order("weight", { ascending: false });
-    if (relationError) throw relationError;
-    relations = (relationRows ?? []) as unknown[];
+    const inList = slugs.map((slug) => encodeURIComponent(slug)).join(",");
+    relations = (await supabaseServerAdminRequest<unknown[]>(
+      `/rest/v1/content_relations?select=source_slug,target_type,target_slug,relation_kind,weight&source_type=eq.occasion&is_published=eq.true&source_slug=in.(${inList})&order=weight.desc`,
+    )) as unknown[];
   }
 } catch (error) {
   console.log(
