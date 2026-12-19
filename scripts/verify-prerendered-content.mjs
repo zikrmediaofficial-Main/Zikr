@@ -24,6 +24,7 @@
  */
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
+import { ERROR_SHELL_MARKER, findErrorShells } from "./lib/error-shell.mjs";
 
 const argv = process.argv;
 const valueOf = (flag, fallback) => {
@@ -46,6 +47,25 @@ function walk(dir, found = []) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) walk(full, found);
     else if (entry.name.endsWith(".html")) found.push(full);
+  }
+  return found;
+}
+
+// The prerender cache holds one JSON entry per prerendered route, and its `html` is the
+// document the deployment will serve for that route - whether or not the route is also on the
+// asset layer. A page that is not in scripts/static-pages.json is still baked here, which is
+// how /en/stories was serving a 200 error shell without ever being published as a file.
+function walkCache(dir, found = []) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walkCache(full, found);
+    else if (entry.name.endsWith(".cache")) found.push(full);
   }
   return found;
 }
@@ -93,6 +113,45 @@ for (const file of files) {
   byRoute.get(route).push(file);
 }
 
+// Every document this deployment can serve for a page, read for the marker Next writes when a
+// render throws. A shell is served with the status of whatever threw, and a page's status is
+// 200, so this is the only check in the pipeline that can see one.
+const shellEntries = [];
+for (const file of files) {
+  shellEntries.push({
+    route: routeOf(file),
+    html: readFileSync(file, "utf8"),
+    source: relative(ROOT, file).split("\\").join("/"),
+  });
+}
+for (const file of walkCache(join(ROOT, "cache"))) {
+  const marker = file.lastIndexOf("/$/");
+  if (marker === -1) continue;
+  let entry;
+  try {
+    entry = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    continue;
+  }
+  shellEntries.push({
+    route: "/" + file.slice(marker + 3).replace(/\.cache$/, ""),
+    html: entry?.html,
+    source: relative(ROOT, file).split("\\").join("/"),
+  });
+}
+const errorShells = findErrorShells(shellEntries);
+
+// A scan that read nothing must not pass. The deploy publishes about 1,720 prerendered documents,
+// so zero means the tree was not where this script looked - and a guard that reports success for
+// finding nothing is the shape of guard that lets the defect through.
+if (shellEntries.length === 0) {
+  console.error(
+    `[prerendered-content] refusing to pass: no prerendered document was found under ${ROOT}. ` +
+      "A scan that read nothing has not checked anything.",
+  );
+  process.exit(1);
+}
+
 const failures = [];
 let pagesChecked = 0;
 let markersChecked = 0;
@@ -125,7 +184,13 @@ const lines = [
   `[prerendered-content] scanned ${files.length} published page files, ${pagesChecked} of ${pages.length} declared pages are on the asset layer`,
   ...(notPublished.length ? [`[prerendered-content] declared but not published (nothing to check): ${notPublished.join(", ")}`] : []),
   `[prerendered-content] ${markersChecked} marker checks, ${failures.length} hit, ${stale.length} stale`,
+  `[prerendered-content] ${shellEntries.length} prerendered documents read for an error shell, ${errorShells.length} found`,
 ];
+for (const shell of errorShells) {
+  lines.push(
+    `  FAIL ${shell.route}: this document is an error shell (${ERROR_SHELL_MARKER}), so the route answers with the status of whatever threw - 200 for a page. Source: ${shell.source}`,
+  );
+}
 for (const failure of failures) {
   lines.push(`  FAIL ${failure.file}: carries its "${failure.marker}" state, so the file would serve it until the next deploy`);
 }
@@ -142,8 +207,10 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     `- declared pages on the asset layer: ${pagesChecked} of ${pages.length}`,
     `- empty-state hits: ${failures.length}`,
     `- stale markers: ${stale.length}`,
+    `- error shells: ${errorShells.length}`,
     ...failures.map((f) => `  - ${f.file}: ${f.marker}`),
     ...stale.map((s) => `  - ${s.route}: ${s.reason}`),
+    ...errorShells.map((s) => `  - ${s.route}: error shell at ${s.source}`),
   ];
   try {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n") + "\n");
@@ -152,11 +219,12 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   }
 }
 
-if (failures.length > 0 || stale.length > 0) {
+if (failures.length > 0 || stale.length > 0 || errorShells.length > 0) {
   console.error(
-    "[prerendered-content] refusing to publish: a timeless page carries its empty state, or a declared marker has drifted. " +
-      "A page that can bake an empty state must keep its timer.",
+    "[prerendered-content] refusing to publish: a timeless page carries its empty state, a declared marker has drifted, " +
+      "or a prerendered page is an error shell. A page that can bake an empty state must keep its timer; a page whose " +
+      "render throws must not be prerendered at all.",
   );
   process.exit(1);
 }
-console.log("[prerendered-content] ok: no declared page carries its empty state");
+console.log("[prerendered-content] ok: no declared page carries its empty state, and no prerendered document is an error shell");
