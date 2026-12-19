@@ -16,6 +16,10 @@ export const APPROVED_RECITATION_SOURCES = [
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
     "coverage": "chapters",
+    "aliases": [
+      "wikimedia-commons-bundled",
+      "bundled-quran://"
+    ],
     "workTitle": "Qur'an recitation, murattal Hafs an Asim, by Aaqib Azeez",
     "usableChapters": [
       [
@@ -43,6 +47,7 @@ export const APPROVED_RECITATION_SOURCES = [
     "licenceUrl": "https://api-docs.quran.foundation/legal/developer-terms/",
     "sourceUrl": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
     "coverage": "verses",
+    "aliases": [],
     "workTitle": null,
     "usableChapters": [
       [

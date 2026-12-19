@@ -39,6 +39,16 @@ for (const source of REGISTER.sources) {
   );
 }
 
+// A row may name a source by an older spelling. wikimedia-commons-bundled and aqib-azeez-cc0 are the
+// same CC0 source, and a literal comparison called a clean film a defect on 2026-12-18. The alias must
+// resolve, and an id that is neither a source nor an alias must still be refused.
+const aliased = assertApprovedAudioSource({
+  sourceId: "wikimedia-commons-bundled",
+  urls: ["https://commons.wikimedia.org/wiki/File:105.mp3"],
+});
+assert.equal(aliased.ok, true, "an alias the register declares must resolve to its source");
+assert.equal(assertApprovedAudioSource({ sourceId: "wikimedia-commons-bundled", urls: [] }).ok, false);
+
 const mirror = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["https://mirror.example.test/105.mp3"] });
 assert.equal(mirror.ok, false);
 assert.match(!mirror.ok ? mirror.reason : "", /mirror\.example\.test.*not the host of the approved source/);
