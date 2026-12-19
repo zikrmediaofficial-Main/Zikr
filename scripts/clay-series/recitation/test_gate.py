@@ -188,5 +188,51 @@ print(("  ok   " if ok else "  FAIL ") + "credit is generated with the four fiel
 results.append(ok)
 print("         -> " + credit)
 
+
+# 15. THE REGISTER WE SHIP. The whole finding is this sentence: every case above points
+# APPROVED_PATH at a fixture this file wrote, so the suite passed 14/14 while the real register was
+# invalid and the gate refused at load. The file that decides whether anything renders had no test
+# at all - nothing checked it, and it shipped a source with no dir and no work_title.
+real = pathlib.Path(__file__).resolve().parent / "approved-sources.json"
+gate.APPROVED_PATH = real
+loaded = None
+try:
+    loaded = gate.load_sources()
+    got = "PASSED"
+    ok = bool(loaded)
+except SystemExit as exc:
+    got = str(exc)
+    ok = False
+print(("  ok   " if ok else "  FAIL ") + "the register beside this test loads through load_sources()")
+if not ok:
+    print("         -> " + got[:200])
+results.append(ok)
+
+if loaded:
+    ids = [s["id"] for s in loaded]
+    ok = len(ids) == len(set(ids))
+    print(("  ok   " if ok else "  FAIL ") + "every source id in the register is unique")
+    results.append(ok)
+    # A bundled source is staged by the app bundle, not into /downloads: its entry declares a
+    # bundled_copy and the audio ships inside the repository. So an absent dir for a bundled source
+    # is a skip, printed, not a pass and not a failure - the failure would be a real one only where
+    # the bundle is expected to be staged, and this test cannot tell that from here.
+    empty, skipped = [], []
+    for src in loaded:
+        directory = pathlib.Path(src["dir"])
+        if directory.is_dir() and any(directory.iterdir()):
+            continue
+        if src.get("bundled_copy"):
+            skipped.append(src["id"])
+        else:
+            empty.append(src["id"])
+    ok = not empty
+    print(("  ok   " if ok else "  FAIL ") + "every source dir exists and holds at least one file")
+    if empty:
+        print("         -> empty or missing: " + ", ".join(empty))
+    results.append(ok)
+    if skipped:
+        print("  skip   dir absent, but the source declares a bundled copy: " + ", ".join(skipped))
+
 print("\n%d/%d checks passed" % (sum(1 for r in results if r), len(results)))
 sys.exit(0 if all(results) else 1)
