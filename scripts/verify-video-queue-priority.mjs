@@ -74,10 +74,22 @@ assert(
 const claimGuard = queue.indexOf("if (!claimed?.[0]) continue;");
 const claimedCounter = queue.indexOf("processed += 1;", claimGuard);
 assert(claimGuard >= 0 && claimedCounter > claimGuard, "processed count increments only after a successful atomic claim");
+// The claim order is the property: `processed` increments only after a successful atomic claim, which
+// the assertion above checks by position. This one checks the summary still carries that count out -
+// and it now carries `failedItems` too, the per-row failures the runner collects per wave
+// (run-background-jobs.ts:311). Pinning the exact four-field shape made a correct worker fail a proof
+// that was written before the field existed, so the shape is matched with the list and the four
+// counters are each asserted by name below it.
 assert(
-  queue.includes("return { processed, succeeded, failed, skipped };"),
-  "processed count reflects actual claimed rows rather than fetched candidates",
+  /return \{ processed, succeeded, failed, skipped(, failedItems)? \}/.test(queue),
+  "the queue summary must still return processed, succeeded, failed and skipped",
 );
+for (const counter of ["processed", "succeeded", "failed", "skipped"]) {
+  assert(
+    new RegExp(`return \\{[^}]*\\b${counter}\\b`).test(queue),
+    `the queue summary must still return ${counter}`,
+  );
+}
 assert(
   queue.includes("select=id,generation_attempts,updated_at"),
   "stale recovery reads the exact row version before attempting a claim",

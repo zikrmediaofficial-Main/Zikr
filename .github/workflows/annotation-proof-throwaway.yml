@@ -1,0 +1,28 @@
+name: Annotation proof (throwaway)
+
+# THROWAWAY. Proves that the run-failure annotation the fix emits actually renders on a run page -
+# «the formatter is called» and «GitHub shows the sentence» are different states, and only the second
+# one helps a person reading a red run. Delete this workflow and its branch after the read.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  throw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Throw a known sentence through the real formatter
+        run: |
+          npx --yes tsx -e '
+            import { formatRunFailureAnnotation } from "./scripts/jobs/run-failure-annotation.ts";
+            const error = new Error("Background jobs completed with 2 fatal failure(s): 2a40dd30, 9cd628ae; 100% of failures recorded\n    at runBackgroundJobs (scripts/run-background-jobs.ts:574:13)");
+            console.log(formatRunFailureAnnotation(error));
+            process.exit(1);
+          '

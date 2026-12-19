@@ -389,7 +389,17 @@ assert.notEqual(duplicateSkipIndex, -1, "duplicate generated renders must retain
 const duplicateSkipBlock = worker.slice(duplicateSkipIndex, worker.indexOf("continue;", duplicateSkipIndex));
 assert.match(duplicateSkipBlock, /skipped\s*\+=\s*1/);
 assert.doesNotMatch(duplicateSkipBlock, /failed\s*\+=\s*1/);
-assert.match(worker, /return \{ processed, succeeded, failed, skipped \}/);
+// The worker's summary gained `failedItems`, which the runner collects per wave
+// (run-background-jobs.ts:311) and reports. The contract is the four counters plus that list, not
+// the exact four-field shape it had before the list existed - and a return that drops a counter is
+// still a failure, which is what the loop below pins.
+const workerSummary = /return \{ processed, succeeded, failed, skipped, failedItems \}/.test(worker)
+  ? "return { processed, succeeded, failed, skipped, failedItems }"
+  : null;
+assert.ok(workerSummary, "the video worker's summary must still return its counters and the failed-item list");
+for (const counter of ["processed", "succeeded", "failed", "skipped"]) {
+  assert.match(workerSummary, new RegExp(`\\b${counter}\\b`), `the video worker's summary must still return ${counter}`);
+}
 const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
 assert.match(runner, /waveSkipped/);
 assert.match(runner, /skipped \+= waveSkipped/);

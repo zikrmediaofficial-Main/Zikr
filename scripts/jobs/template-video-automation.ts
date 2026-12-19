@@ -1,3 +1,4 @@
+import type { FailedVideoItem } from "./run-failure-annotation";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -7024,11 +7025,11 @@ async function describeVideoRequestLeaseMismatch(
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay: number | undefined, observeClaim: ObserveClaim) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
-    return { processed: 0, succeeded: 0, failed: 0 };
+    return { processed: 0, succeeded: 0, failed: 0, failedItems: [] };
   }
   if (await isVideoGenerationPaused()) {
     console.log("[template-video] generation lock is active; no queue rows will be claimed.");
-    return { processed: 0, succeeded: 0, failed: 0, skipped: 0 };
+    return { processed: 0, succeeded: 0, failed: 0, skipped: 0, failedItems: [] };
   }
   // Pre-gate renders are measured before any new row is claimed. A failure here must
   // never stop the queue, so it is contained and logged.
@@ -7107,6 +7108,8 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
   let succeeded = 0;
   let failed = 0;
   let skipped = 0;
+  // The rows this run failed, by id, so the run verdict can name them instead of counting them.
+  const failedItems: FailedVideoItem[] = [];
   for (const request of rows || []) {
     if (await isVideoGenerationPaused()) {
       console.log("[template-video] generation lock activated before the next queue claim; stopping this batch.");
@@ -7670,6 +7673,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           error_details: message.slice(0, 2000),
         });
         failed += 1;
+        failedItems.push({ id: request.id, reason: message.slice(0, 200) });
       } catch (leaseError) {
         if (leaseError instanceof VideoRequestLeaseLostError) {
           skipped += 1;
@@ -7682,5 +7686,5 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       console.error(`[template-video] Failed ${request.id}: ${message}`);
     }
   }
-  return { processed, succeeded, failed, skipped };
+  return { processed, succeeded, failed, skipped, failedItems };
 }

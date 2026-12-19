@@ -1,5 +1,6 @@
 import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
+import { formatFatalFailureVerdict, formatRunFailureAnnotation, type FailedVideoItem } from "./jobs/run-failure-annotation";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -258,11 +259,11 @@ function validateRequiredEnv() {
 async function processVideos(settings: VideoAutomationSettings, observeClaim: ObserveClaim) {
   if (!settings.enabled || await isVideoGenerationPaused()) {
     console.log("[background-jobs] Video automation disabled from Admin settings.");
-    return { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0 };
+    return { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0, failedItems: [] };
   }
   if (VIDEO_DRY_RUN) {
     console.log("[background-jobs] VIDEO_AUTOMATION_DRY_RUN=true; planning only.");
-    return { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0 };
+    return { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0, failedItems: [] };
   }
 
   applyVideoAutomationSettings(settings);
@@ -285,6 +286,7 @@ async function processVideos(settings: VideoAutomationSettings, observeClaim: Ob
     let succeeded = 0;
     let failed = 0;
     let skipped = 0;
+    const failedItems: FailedVideoItem[] = [];
     let remaining = Math.max(0, capacity);
 
     while (remaining > 0) {
@@ -306,12 +308,13 @@ async function processVideos(settings: VideoAutomationSettings, observeClaim: Ob
       succeeded += waveSucceeded;
       failed += waveFailed;
       skipped += waveSkipped;
+      failedItems.push(...wave.flatMap((result) => result.failedItems ?? []));
 
       if (waveProcessed === 0) break;
       remaining = Math.max(0, capacity - processed);
     }
 
-    return { processed, succeeded, failed, skipped };
+    return { processed, succeeded, failed, skipped, failedItems };
   };
 
   // Seed first so an old backlog cannot indefinitely starve today's scheduled requests.
@@ -349,6 +352,7 @@ async function processVideos(settings: VideoAutomationSettings, observeClaim: Ob
     failed,
     skipped,
     seeded,
+    failedItems: result.failedItems,
   };
 }
 
@@ -493,7 +497,7 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
   const { target, startedAt, urgentRunRequestedAt: runNowRequestedAt } = summary;
   const videos = target === "all" || target === "videos"
     ? await processVideos(videoSettings, observeClaim)
-    : { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0 };
+    : { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0, failedItems: [] };
   Object.assign(summary, { seeded: videos.seeded, processed: videos.processed, completed: videos.succeeded, failed: videos.failed, skipped: videos.skipped });
 
   if (runNowRequest && shouldClearRunNowRequest({
@@ -599,7 +603,7 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     // verdict on rows that failed, not an abandoned claim. It carries that meaning into the audit.
     throw new RunFailedAfterFinishingError(
       outcome.fatalFailureCount,
-      `Background jobs completed with ${outcome.fatalFailureCount} fatal failure(s); per-item video failures remain recorded in the run audit.`,
+      formatFatalFailureVerdict(outcome.fatalFailureCount, videos.failedItems ?? []),
     );
   }
 }
@@ -608,6 +612,11 @@ main().catch(error => {
   // A verdict gets its sentence; anything else keeps its stack, because there the stack is
   // the only thing that says where it broke.
   const isVerdict = error instanceof RunVerdictError || error instanceof RunFailedAfterFinishingError;
-  console.error("[background-jobs] Run failed:", isVerdict ? error.message : error);
+  const detail = isVerdict ? error.message : error;
+  console.error("[background-jobs] Run failed:", detail);
+  // console.error reaches the log and nothing else, and the log is the one place nobody opens.
+  // The annotation is how the failure explains itself on the run page, where the next reader
+  // actually looks: eight runs on 2026-12-18 died at a verdict and said only "exit code 1".
+  console.log(formatRunFailureAnnotation(detail));
   process.exit(1);
 });
