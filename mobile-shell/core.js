@@ -419,10 +419,29 @@ export async function load(path) {
   return json;
 }
 
-/** What is resident right now, for the tests and for a reader-facing diagnostic. */
-export function residentHadithBooks() {
+/**
+ * What is resident right now, for the tests and for a reader-facing diagnostic.
+ *
+ * Named for what it counts - hadith book slugs - because it is NOT the app's footprint. The search
+ * index is a separate 33.7 MiB of heap and is held on purpose (see SEARCH_INDEX_RESIDENT_NOTE).
+ * A diagnostic that reads as "one book, so 12 MiB" while the process holds 46 is the same kind of
+ * half-truth this whole change exists to remove.
+ */
+export function residentHadithBookSlugs() {
   return [...cache.keys()].filter((key) => key.startsWith(HADITH_PREFIX));
 }
+
+/**
+ * The decision this file makes about the search index, written down so it is a decision.
+ *
+ * `search-index.json` is 43,017 entries, 14.8 MiB of text, and costs 33.7 MiB of heap once parsed
+ * (measured on V8 2026-12-19: parse 91 ms). It is deliberately NOT evicted: it is loaded on the
+ * first search and held, because re-parsing 91 ms on every search is a worse experience than 33.7
+ * MiB held, and the eviction rule above covers hadith books only for exactly that reason. If that
+ * number ever becomes the thing that pushes a device over its heap budget, the lever is a sharded
+ * index searched per book and merged, not a cache timeout here.
+ */
+export const SEARCH_INDEX_RESIDENT_NOTE = "search-index.json is held deliberately: 43,017 entries, 14.8 MiB of text, 33.7 MiB of heap, 91 ms to parse";
 
 export async function bootstrapData() {
   state.meta = await load("meta.json");

@@ -88,7 +88,16 @@ async function openVerse(nav, surah, ayah, text) {
 }
 
 async function openHadith(book, number) {
-  const list = await load(`hadith/${book}.json`).catch(() => []);
+  // A book that fails to load is not a hadith that does not exist. The old `.catch(() => [])` made
+  // the two identical, so a reader was told scripture was absent when the file had not arrived -
+  // the same defect as a pack that held 8 percent of the corpus and called itself a pack.
+  let list;
+  try {
+    list = await load(`hadith/${book}.json`);
+  } catch (error) {
+    console.error(`[search] could not load hadith/${book}.json:`, error);
+    return toast(isAr() ? "تعذّر تحميل هذا الكتاب، وليست هذه إشارة إلى عدم وجود الحديث" : "This book could not be loaded - that is not the same as the hadith not existing");
+  }
   const row = list.find((item) => item.n === number);
   if (!row) return toast(isAr() ? "لم يُعثر على الحديث" : "Hadith not found");
   const panel = sheet(`
