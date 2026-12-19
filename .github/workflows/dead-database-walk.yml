@@ -47,7 +47,14 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
       - name: Build with a database that does not answer
-        run: pnpm build 2>&1 | tail -20
+        run: pnpm build 2>&1 | tee /tmp/build.log | tail -20
+      - name: Which routes the build prerendered
+        if: always()
+        run: |
+          echo "route table for the pages this branch touched:"
+          grep -E '(dua|stories|wird|/p/)' /tmp/build.log | grep -E '^[[:space:]]*[├└│]' || echo "no matching route lines"
+          echo
+          echo "legend: ○ static, ● SSG, ƒ dynamic
       - name: Walk every public route
         run: |
           set -uo pipefail
