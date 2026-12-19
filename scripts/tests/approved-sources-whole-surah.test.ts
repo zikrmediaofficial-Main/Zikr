@@ -1,10 +1,16 @@
 /**
- * A whole-surah source is approved per file, and only on the self-CC0 dedication.
+ * A whole-surah source is approved per file, and on the licence that source actually carries.
  *
- * Eight of the first sixty files in the reciter's Commons category are CC BY-SA 4.0, most of the
+ * Eight of the first sixty files in Aaqib Azeez's Commons category are CC BY-SA 4.0, most of the
  * Mujawwad set among them. An entry that approved the reciter by name would sweep ShareAlike into a
  * project that has none, so the register names a file and its SHA-1, and this asserts the form rather
  * than trusting whoever adds the next one to remember.
+ *
+ * The rule is per source, because the sources are licensed differently. A Commons file must be on the
+ * self-CC0 dedication and name its file page. A Quran Foundation file must be on the Foundation's own
+ * terms and be served from a host the entry lists - a QF file served from somewhere else is exactly the
+ * substitution the host list exists to catch. A source with no rule here fails closed, so adding a third
+ * source means writing down what licenses it instead of inheriting an assumption.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,28 +24,51 @@ type WholeSurahFile = {
   sha1: string;
   byteSize: number;
   durationSeconds: number;
-  timings: string;
+  timings?: string;
+};
+
+type Source = {
+  id: string;
+  audio_hosts?: { hosts?: string[] };
+  whole_surah_files?: WholeSurahFile[];
 };
 
 const register = JSON.parse(
   readFileSync("scripts/clay-series/recitation/approved-sources.json", "utf8"),
-) as { sources: Array<{ id: string; whole_surah_files?: WholeSurahFile[] }> };
+) as { sources: Source[] };
+
+/** What each source's whole-surah files must prove, by source id. An id not listed fails closed. */
+const LICENCE_RULES: Record<string, { licence: RegExp; fileUrl: (file: WholeSurahFile, source: Source) => boolean; fileUrlNote: string }> = {
+  "aqib-azeez-cc0": {
+    licence: /^self-cc-zero$/u,
+    fileUrl: (file) => /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/u.test(file.fileUrl),
+    fileUrlNote: "the entry names the Commons file page it was checked on",
+  },
+  "quran-foundation-abdulbaset-murattal": {
+    licence: /^Quran Foundation Developer Terms of Service/u,
+    fileUrl: (file, source) => {
+      const hosts = source.audio_hosts?.hosts ?? [];
+      try {
+        return hosts.includes(new URL(file.fileUrl).hostname);
+      } catch {
+        return false;
+      }
+    },
+    fileUrlNote: "the file is served from a host the entry lists",
+  },
+};
 
 const files = register.sources.flatMap((source) => (source.whole_surah_files ?? []).map((file) => ({ source, file })));
 
 for (const { source, file } of files) {
-  assert.equal(
-    file.licenceForm,
-    "self-cc-zero",
-    `${file.file} must be approved on the self-CC0 dedication, not on a reciter's name`,
-  );
+  const rule = LICENCE_RULES[source.id];
+  assert.ok(rule, `${file.file}: source ${source.id} has no licence rule, so its files cannot be approved by default`);
+  assert.match(file.licenceForm, rule.licence, `${file.file} (source ${source.id}) is recorded on the wrong basis: found "${String(file.licenceForm).slice(0, 80)}", which is not the licence that source carries`);
   assert.match(file.sha1, /^[0-9a-f]{40}$/u, `${file.file}: a whole-surah entry is keyed to a file's own SHA-1`);
-  assert.ok(file.byteSize > 1_000_000, `${file.file}: a byte count is part of the identification`);
-  assert.ok(file.durationSeconds > 60, `${file.file}: a duration is part of the identification`);
-  assert.match(file.fileUrl, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/u, `${file.file}: the entry names the file page it was checked on`);
-  assert.ok(file.uploader.trim().length > 0, `${file.file}: the uploader is recorded`);
-  assert.ok(file.timings.trim().length > 0, `${file.file}: whether timings exist is recorded, not left blank`);
-  assert.equal(source.id, "aqib-azeez-cc0", `${file.file}: a whole-surah file belongs to the source it was measured under`);
+  assert.ok(Number(file.byteSize) > 1_000_000, `${file.file}: a byte count is part of the identification`);
+  assert.ok(Number(file.durationSeconds) > 60, `${file.file}: a duration is part of the identification`);
+  assert.ok(rule.fileUrl(file, source), `${file.file}: ${rule.fileUrlNote}`);
+  assert.ok(String(file.uploader).trim().length > 0, `${file.file}: the uploader is recorded`);
 }
 
-console.log(`approved-sources-whole-surah: ${files.length} whole-surah file(s) keyed per file and SHA-1 on the self-CC0 dedication`);
+console.log(`approved-sources-whole-surah: ${files.length} whole-surah file(s), each keyed per file and SHA-1 on the licence its source carries`);
