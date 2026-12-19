@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "The only sources a build may use for recitation. Editing a builder cannot widen this list. Populated 2026-12-15 from the rights record at docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md; every field below cites where it came from, because a file in this repository is not a right. Aliases: every other string the database or the video pipeline uses for this one source, so a check can compare identifiers without a mapping of its own. The row stores content->>'reciterSource' = 'wikimedia-commons-bundled' and plays bundled-quran:// audio; both are this source, and the register says so rather than each checker learning it separately.",
+  "version": 2,
+  "note": "The only sources a build may use for recitation. Editing a builder cannot widen this list. v1 populated 2026-12-15 from the rights record at docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md; v2 adds the Quran Foundation per-ayah AbdulBaset source on 2026-12-19, with its basis, hosts, credit line, storage condition, and the one thing the terms do not answer (advertising on a video).",
   "sources": [
     {
       "id": "aqib-azeez-cc0",
@@ -550,6 +550,46 @@
           "no picture of the reciter"
         ],
         "note": "A condition discovered after publication is a condition broken."
+      }
+    },
+    {
+      "id": "quran-foundation-abdulbaset-murattal",
+      "name": "AbdulBaset AbdulSamad (murattal), Quran Foundation per-ayah",
+      "licence": "Quran Foundation Developer Terms of Service, last updated 2026-11-20",
+      "licence_url": "https://api-docs.quran.foundation/legal/developer-terms/",
+      "source_url": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
+      "audio_hosts": {
+        "note": "verses.quran.com is a Quran Foundation audio host named in the terms. everyayah.com is named in the FAQ, and the same FAQ states that QuranicAudio and EveryAyah are operated by Quran Foundation. The two serve the same files byte for byte - 008007, 008009, 008011 and 003123 are identical (md5 checked 2026-12-19) - so a host here names a delivery route, not a second licence.",
+        "hosts": [
+          "verses.quran.com",
+          "everyayah.com"
+        ]
+      },
+      "coverage": "verses",
+      "usable_chapters": [
+        [
+          1,
+          114
+        ]
+      ],
+      "missing_chapters": [],
+      "coverage_detail": "Per-ayah MP3 for the whole mushaf in this reciter's murattal, from the Quran Foundation per-ayah path. Read at source 2026-12-19.",
+      "credit": "Credit Quran Foundation and the reciter, as the terms require: تلاوة: الشيخ عبد الباسط عبد الصمد — بإذن من مؤسسة القرآن (Quran.com)",
+      "conditions": [
+        "Social-media video is an end-user use, not redistribution, provided Quran Foundation is credited in the video or its caption, description or credits; a finished video may remain published indefinitely (terms 2.2).",
+        "Keep any downloaded recording no longer than one week and do not rehost it (terms 3.1). A build that needs the file after that re-fetches it.",
+        "Quran Foundation does not register recitations with Content ID and cannot release a claim; claims are filed by third parties asserting rights in a particular recording (FAQ). An approved source can still draw one."
+      ],
+      "commercial_use": {
+        "application": "A Developer may charge for an Application, offer subscriptions or in-app purchases, display advertising, accept donations, or use a freemium model, provided the content is not sold, sublicensed or redistributed (terms 2.1).",
+        "social_media_video": "The terms do not address advertising on a social-media video either way: they neither prohibit it nor expressly grant it. What they grant is the use of the recording in the video, which is not redistribution.",
+        "recorded_at": "2026-12-19"
+      },
+      "evidence": {
+        "terms": "https://api-docs.quran.foundation/legal/developer-terms/ (read 2026-12-19, last updated 2026-11-20)",
+        "faq": "https://api-docs.quran.foundation/docs/tutorials/faq/ (read 2026-12-19: host list, operator statement, Content ID answer)",
+        "byte_identity": "verses.quran.com/AbdulBaset/Murattal/mp3/{008007,008009,008011,003123}.mp3 are identical to everyayah.com/data/Abdul_Basit_Murattal_192kbps/ of the same verses (md5 checked 2026-12-19)",
+        "rights_register": "rights-register-v2.json asset recitation.quran-foundation, with audio_source on both film entries"
       }
     }
   ]
