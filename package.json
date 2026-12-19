@@ -31,6 +31,7 @@
     "verify-mobile-readiness": "node scripts/verify-mobile-readiness.mjs",
     "narrative:check": "node scripts/validate-narrative-corpus.mjs",
     "offline:check": "node scripts/verify-offline-content.mjs",
+    "offline:pack-guard": "node scripts/check-offline-pack-guards.mjs",
     "project:check": "node scripts/verify-project-integrity.mjs",
     "supabase:migrations:check": "node scripts/validate-migrations.mjs",
     "supabase:migrations:duplicates:check": "node scripts/verify-migration-duplicates.mjs",
