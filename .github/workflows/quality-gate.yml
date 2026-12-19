@@ -168,6 +168,13 @@ jobs:
       - name: Workflow script paths exist
         run: node scripts/verify-workflow-script-paths.mjs
 
+      # The guard's own proof, on every pull request. Its done condition was a deleted file and a red
+      # pull request, and until 2026-12-19 that had only ever been done by hand: the step above had
+      # never failed in CI, so nobody had watched it refuse. The proof drives the same file against a
+      # scratch copy of the workflows, deletes one path, and requires the refusal to name it.
+      - name: "Workflow path guard-proof: a missing script path is refused"
+        run: node scripts/verify-workflow-script-paths-proof.mjs
+
       # setup-node v5 turns the package-manager cache on by default and then looks for pnpm
       # before anything has installed it, so the job dies in setup-node and every step after
       # it is skipped. Three scheduled workflows have been failing on every fire that way.

@@ -127,7 +127,13 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     key: "CLOUDFLARE_PAGES_PROJECT",
     label: "اسم مشروع الصفحات",
     group: "cloudflare",
-    description: "اسم مشروع Cloudflare Pages الذي يُنشر عليه الموقع.",
+    // The test reads the project from the Pages API, so a 403 is the token's scope and a 404 is the
+    // name. Saying which is which here is the difference between a five-minute fix and an afternoon
+    // spent renaming a project that was named correctly all along.
+    description:
+      "اسم مشروع Cloudflare Pages الذي يُنشر عليه الموقع. اختباره يقرأ المشروع من Pages API، " +
+      "فيحتاج التوكن صلاحية Pages:Read؛ والفرق بين الخطأين هو التشخيص: HTTP 403 يعني أن الصلاحية " +
+      "ناقصة في التوكن وليس أن الاسم خطأ، وHTTP 404 هو الاسم الخطأ.",
     required: false,
     testable: true,
   },

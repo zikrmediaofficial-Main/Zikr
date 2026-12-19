@@ -29,6 +29,12 @@ jobs:
     name: Build and verify the signed release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # The last step attaches the APK and AAB to a draft release, which is a write. It used to
+    # carry that write on a personal token; `gh release upload` works on the workflow's own
+    # token once the scope is named here, and naming it here is what lets the personal token
+    # be revoked without the Android release stopping.
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -178,7 +184,8 @@ jobs:
         if: inputs.publish_asset != ''
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The PAT while one exists, the workflow's own token when none does.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           TAG: ${{ inputs.publish_asset }}
         run: |
           set -euo pipefail

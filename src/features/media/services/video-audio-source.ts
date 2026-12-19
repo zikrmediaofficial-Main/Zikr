@@ -154,6 +154,14 @@ export type ApprovedAudioSourceVerdict =
   | { ok: true; sourceId: string }
   | { ok: false; reason: string };
 
+/** The rights fields a register entry must carry, by the names the register uses. */
+export function missingRightsFields(source: { licence?: unknown; licenceUrl?: unknown }): string[] {
+  return (["licence", "licenceUrl"] as const).filter((field) => {
+    const value = (source as Record<string, unknown>)[field];
+    return typeof value !== "string" || value.trim().length === 0;
+  });
+}
+
 export function assertApprovedAudioSource(input: {
   /** The source id recorded on the film's request, e.g. `aqib-azeez-cc0`. */
   sourceId: unknown;
@@ -178,6 +186,18 @@ export function assertApprovedAudioSource(input: {
         `the film's recitation source "${sourceId}" is not in the rights register (` +
         APPROVED_RECITATION_SOURCES.map((candidate) => candidate.id).join(", ") +
         "), so it has no licence we can point at",
+    };
+  }
+  // A source that loads and cannot say what licenses it is worse than one that refuses to load: the
+  // film would dispatch on a name, with nothing to point at. The register is generated, so a missing
+  // field here means the register lost it, and the refusal names the field rather than the id alone.
+  const missingRights = missingRightsFields(source);
+  if (missingRights.length > 0) {
+    return {
+      ok: false,
+      reason:
+        `the rights register holds ${source.id} but records no ${missingRights.join(" or ")} for it, ` +
+        "so the film cannot point at a licence",
     };
   }
   const urls = input.urls.filter((value): value is string => typeof value === "string" && value.trim().length > 0);

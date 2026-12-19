@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 
-import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
+import { assertApprovedAudioSource, missingRightsFields } from "../../src/features/media/services/video-audio-source";
 import { readFileSync } from "node:fs";
 import { hasApprovedAudioSource } from "../../src/features/social/services/social-publishing";
 
@@ -171,3 +171,43 @@ assert.equal(
 );
 
 console.log("approved audio source: a queue row on an unregistered source is stopped by the publish path");
+
+// The register itself. A source that loads and cannot say what licenses it is worse than one that
+// refuses to load: the film would dispatch on a name with nothing to point at. licence and
+// licence_url are what the runtime can see; evidence is what a reader checks the claim against, and
+// it lives in the register even though the generated module drops it.
+for (const source of REGISTER.sources) {
+  const entry = source as Record<string, unknown>;
+  for (const field of ["licence", "licence_url"]) {
+    const value = entry[field];
+    assert.equal(
+      typeof value === "string" && value.trim().length > 0,
+      true,
+      `${source.id} records no ${field}: every source in the rights register must say what licenses it`,
+    );
+  }
+  // The evidence is the register's own citations, so it is a map rather than one string: each entry
+  // has to say what it is evidence of and where to read it.
+  const evidence = entry.evidence;
+  assert.equal(
+    typeof evidence === "object" && evidence !== null && !Array.isArray(evidence),
+    true,
+    `${source.id} records no evidence: a licence nobody can check is a claim, not a licence`,
+  );
+  const citations = Object.entries(evidence as Record<string, unknown>);
+  assert.ok(citations.length > 0, `${source.id} records an empty evidence map`);
+  for (const [what, where] of citations) {
+    assert.equal(
+      typeof where === "string" && where.trim().length > 0,
+      true,
+      `${source.id} records evidence "${what}" with nothing to read`,
+    );
+  }
+}
+
+// And the refusal, exercised rather than assumed: the runtime branch that refuses a source with no
+// rights fields can only be reached by a register that lost one, so the helper is called directly.
+assert.deepEqual(missingRightsFields({ licence: "CC0 1.0", licenceUrl: "https://example.test/cc0" }), []);
+assert.deepEqual(missingRightsFields({ licence: "", licenceUrl: "https://example.test/cc0" }), ["licence"]);
+assert.deepEqual(missingRightsFields({ licenceUrl: "https://example.test/cc0" }), ["licence"]);
+assert.deepEqual(missingRightsFields({}), ["licence", "licenceUrl"]);

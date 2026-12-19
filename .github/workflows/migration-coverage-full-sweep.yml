@@ -44,6 +44,51 @@ jobs:
           set -euo pipefail
           python3 scripts/verify-production-migration-coverage.py 2>&1 | tee "${RUNNER_TEMP}/coverage.txt"
 
+      - name: The catalogue counts match the published rows
+        # hadith_books.hadith_count is what the app and the offline pack publish as a book's size. On
+        # 2026-12-19 it was left counting every row while a quarantine unpublished 74 hadiths, so the
+        # catalogue summed to 36,370 against 36,296 rows a reader could open and every affected book
+        # advertised more hadiths than it could show. The migration that reconciled it states the
+        # invariant, but a migration runs once: this is the thing that notices when it drifts again.
+        #
+        # It fails the run rather than printing a line in a green one, and the message carries the
+        # numbers - which books disagree, by how much, and both totals - so a reader of the red can
+        # tell a corpus problem from a stale catalogue without opening anything.
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          query="select coalesce(to_jsonb(b)->>'slug', to_jsonb(b)->>'name') as book, b.hadith_count as catalogue, (select count(*) from hadiths h where h.book_id = b.id and h.published) as published from hadith_books b order by 1"
+          body="$(jq -n --arg q "${query}" '{query: $q}')"
+          code="$(curl -s --max-time 120 -o "${RUNNER_TEMP}/hadith-books.json" -w '%{http_code}' \
+            -X POST -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" -H 'Content-Type: application/json' \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query" --data-binary "${body}")"
+          # A check that passes when it cannot read its input is the defect this whole guard is about.
+          if [ "${code}" != "200" ] && [ "${code}" != "201" ]; then
+            echo "::error::the catalogue check could not read production (HTTP ${code}): $(head -c 400 "${RUNNER_TEMP}/hadith-books.json")"
+            exit 1
+          fi
+          if ! jq -e 'type == "array" and length > 0' "${RUNNER_TEMP}/hadith-books.json" >/dev/null; then
+            echo "::error::the catalogue check read no books from production: $(head -c 400 "${RUNNER_TEMP}/hadith-books.json")"
+            exit 1
+          fi
+          echo "book         catalogue  published  difference"
+          jq -r '.[] | [(.book // "?"), (.catalogue // "null"), (.published // "null")] | @tsv' "${RUNNER_TEMP}/hadith-books.json" |
+            awk -F'\t' '{ printf "%-12s %9s %10s %11s\n", $1, $2, $3, ($2 == "null" ? "null" : $2 - $3) }'
+          books="$(jq 'length' "${RUNNER_TEMP}/hadith-books.json")"
+          disagreeing="$(jq '[.[] | select((.catalogue // -1) != .published)] | length' "${RUNNER_TEMP}/hadith-books.json")"
+          catalogue_total="$(jq '[.[] | .catalogue // 0] | add' "${RUNNER_TEMP}/hadith-books.json")"
+          published_total="$(jq '[.[] | .published // 0] | add' "${RUNNER_TEMP}/hadith-books.json")"
+          if [ "${disagreeing}" != "0" ]; then
+            # Direction matters: a catalogue above its rows means it counts hadiths nobody can open,
+            # below means it hides ones they can. A single "difference" number would let a reader pick
+            # the wrong cause, and a null count is a third case, not a zero.
+            detail="$(jq -r '[.[] | select((.catalogue // -1) != .published) | if .catalogue == null then "\(.book) catalogue null vs \(.published) published (no count at all)" elif .catalogue > .published then "\(.book) catalogue \(.catalogue) vs \(.published) published (\(.catalogue - .published) rows counted but not published)" else "\(.book) catalogue \(.catalogue) vs \(.published) published (\(.published - .catalogue) rows published but not counted)" end] | join("; ")' "${RUNNER_TEMP}/hadith-books.json")"
+            echo "::error::hadith_books disagrees with the published rows in ${disagreeing} of ${books} books: ${detail}. Catalogue total ${catalogue_total}, published total ${published_total}."
+            exit 1
+          fi
+          echo "hadith_books agrees with the published rows in all ${books} books; catalogue ${catalogue_total}, published ${published_total}."
+
       - name: Open or update the standing issue when the sweep finds a gap
         if: steps.coverage.outcome != 'success'
         env:

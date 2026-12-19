@@ -1,5 +1,5 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
-import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
+import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
@@ -2662,11 +2662,8 @@ export async function seedAutomatedVideoRequests(
   // notices: the loop counts what it attempted, and the run refuses to finish when the two do not
   // add up.
   const createdAtLoopStart = created;
-  let skippedSlots = 0;
-  const recordSkip = async (input: Parameters<typeof recordBranchSkip>[0]) => {
-    skippedSlots += 1;
-    await recordSkip(input);
-  };
+  // The counter cannot call itself: it is built around the recorder it was given.
+  const { recordSkip, skipped: skippedSlots } = createSkipRecorder(recordBranchSkip);
 
   for (let i = 0; i < allowed; i += 1) {
     let branchKey = "";
@@ -3513,7 +3510,7 @@ export async function seedAutomatedVideoRequests(
   const accountingGap = describeSeedingAccountingGap({
     attempted: allowed,
     requests: created - createdAtLoopStart,
-    skips: skippedSlots,
+    skips: skippedSlots(),
   });
   if (accountingGap) {
     console.error(`[video-worker] ${accountingGap}`);

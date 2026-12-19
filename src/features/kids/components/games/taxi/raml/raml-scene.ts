@@ -1192,6 +1192,10 @@ export class RamlScene {
   /** Guardrails and the like: they stop the car, and they are tuned apart from the buildings. */
   private barriers: ReturnType<typeof railBarriers>;
   private input: DriveInput = { throttle: 0, brake: 0, steer: 0, reverse: 0 };
+  /** The last setInput() call, for telling a broken binding from a car that cannot turn. */
+  private inputAccepted = "(none)";
+  private inputAcceptedAt = 0;
+  private inputAcceptedCount = 0;
   private destination: Destination | null = null;
   private seconds = 0;
   private damage = 0;
@@ -1592,6 +1596,20 @@ export class RamlScene {
       delivered: this.economy.delivered,
       target: this.economy.target,
       cash: this.economy.cash,
+      // What the scene was last told, and how long ago. A car that will not turn reads the same
+      // from the outside whether the input never arrived or the physics ignored it; these fields
+      // are the difference, and their absence is why a stuck car cost four sessions.
+      input: {
+        throttle: this.input.throttle,
+        brake: this.input.brake,
+        steer: this.input.steer,
+        reverse: this.input.reverse ?? 0,
+      },
+      inputAccepted: this.inputAccepted,
+      inputAgeMs: Math.round(
+        (typeof performance !== "undefined" ? performance.now() : 0) - this.inputAcceptedAt,
+      ),
+      inputAcceptedCount: this.inputAcceptedCount,
     };
   }
 
@@ -1724,9 +1742,12 @@ export class RamlScene {
       // the car over the kerb, which is what the last frame showed.
       const lane = Math.max(1.1, Math.min(entry.road.w / 4, entry.road.w / 2 - 1.15));
       const walkers = Math.min(
-        // Nine metres of pavement per person is a quiet street. Six is what a
-        // Raml pavement actually holds, and the near roads get the difference.
-        Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 3 : entry.distance < 60 ? 5 : 8))),
+        // Six metres of pavement per person is what a Raml pavement holds. This
+        // used to be three on the nearest band, which put up to thirty people on
+        // a hundred-metre road around the spawn: a player who starts the shift
+        // and immediately collides ten times with pedestrians is being told the
+        // game is broken before touching the wheel.
+        Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 6 : entry.distance < 60 ? 8 : 10))),
         WALKERS - walkerCount.total,
       );
       const cars = Math.min(
@@ -1736,11 +1757,17 @@ export class RamlScene {
 
       for (let k = 0; k < cars; k += 1) {
         let distance = (entry.length * (k + 0.5)) / cars;
-        // Nothing spawns on top of the player: a car 40 cm off the taxi's flank
-        // at the first frame reads as a collision, and there is no collision.
+        // Nothing spawns on top of the player, and nothing spawns in the road
+        // ahead of him either. This used to push a car 18 m up the street, which
+        // put it exactly where the player was about to drive: the first thing
+        // the shift did was collide with a car that had been placed there by the
+        // rule meant to avoid a collision. Cars near the spawn now move half a
+        // road along, and are dropped rather than left in front of the car.
         const point = roadPointAt(entry.road, distance);
-        if (Math.hypot(point.x - this.state.x, point.z - this.state.z) < 16) {
-          distance = (distance + 18) % entry.length;
+        if (Math.hypot(point.x - this.state.x, point.z - this.state.z) < 30) {
+          distance = (distance + entry.length / 2) % entry.length;
+          const moved = roadPointAt(entry.road, distance);
+          if (Math.hypot(moved.x - this.state.x, moved.z - this.state.z) < 30) continue;
         }
         this.carActors.push({
           road: entry.road,
@@ -2442,6 +2469,12 @@ export class RamlScene {
   setInput(input: Partial<DriveInput>) {
     if (input.throttle || input.brake || input.reverse) this.cruise = null;
     this.input = { ...this.input, ...input };
+    // Stamped so snapshot() can answer "did the input arrive?" separately from "did the car
+    // turn?". Those two questions look identical from outside the car and need different fixes:
+    // one is a binding, the other is the physics or a constraint.
+    this.inputAccepted = Object.keys(input).join("+") || "(empty)";
+    this.inputAcceptedAt = typeof performance !== "undefined" ? performance.now() : 0;
+    this.inputAcceptedCount += 1;
   }
 
   start() {

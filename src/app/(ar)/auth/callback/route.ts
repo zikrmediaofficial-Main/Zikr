@@ -1,6 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { hasAdminPermission, resolveAdminRoleState } from '@/lib/access/admin-permissions';
-import { syncSecretsFromEnvironment } from '@/lib/secrets/secret-sync';
+import { runPostAuthenticationTasks } from '@/lib/auth/post-auth';
 import { syncAuthProfile } from '@/features/profile/services/profile';
 import {
   extractNextPath,
@@ -102,47 +101,10 @@ export async function GET(request: NextRequest) {
         console.error('[auth/callback] Profile sync exception:', profileErr);
       }
 
-      // The owner should never have to type a key he already provisioned: on his
-      // own sign-in the vault fills itself from the host environment, server-side,
-      // before the browser is sent anywhere. Insert-only and idempotent, so a
-      // login can neither duplicate a row nor overwrite a rotation.
-      //
-      // The role is resolved here from the session client rather than through the
-      // admin service, because the public Worker build deletes src/features/admin
-      // and this route has to keep building there.
-      try {
-        const { data: profileRole } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-        const { data: assignment } = await supabase
-          .from('admin_role_assignments')
-          .select('role')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        const resolution = resolveAdminRoleState(
-          profileRole?.role ?? null,
-          assignment?.role ?? null,
-          false,
-        );
-        if (resolution.status === 'resolved' && hasAdminPermission(resolution.role, 'settings.manage')) {
-          const sync = await syncSecretsFromEnvironment(user.id, 'login');
-          if (sync.stored.length > 0 || sync.reason) {
-            console.info(
-              '[auth/callback] secret sync:',
-              sync.stored.length,
-              'stored,',
-              sync.skipped.length,
-              'already present,',
-              sync.reason ?? 'ok',
-            );
-          }
-        }
-      } catch (secretSyncError) {
-        // A failed sync must never keep the owner out of his own admin.
-        console.error('[auth/callback] Secret sync failed:', secretSyncError);
-      }
+      // Everything that must happen after any authentication lives in one hook.
+      // The password form signs in through a server action and never reaches this
+      // route, so calling the sync here alone skipped every password sign-in.
+      await runPostAuthenticationTasks(supabase, user.id);
 
       return redirectNoStore(`${origin}${safePath}`);
     } catch (err) {
