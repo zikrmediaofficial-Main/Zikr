@@ -592,8 +592,23 @@ jobs:
       # the hour. This runs before Deploy, so the upload never carries one. The rule it enforces,
       # and the test to apply before dropping any timer: a timer may only be dropped on a page
       # whose content changes only at deploy.
+      #
+      # Two checks, and the second is why this is not just a marker list. The page prints its own
+      # count ("160 مقالة", "59 videos published inside ZIKR"), so the guard reads that count from
+      # every page file on the asset layer and compares it with the count the previous build is
+      # serving right now - Deploy has not run yet, so production still answers with the last
+      # deploy's files. A collection that had content and came back at zero fails the deploy by
+      # route, collection and both numbers, whether or not anybody remembered to declare the
+      # route. That is the check that would have caught this defect, which came in through a route
+      # nobody declared. The declared markers stay as the belt for the routes that print no count.
+      #
+      # The smoke header is the zone's rule for scripted clients: without it the edge can answer
+      # 403 and the guard would read a refusal as nothing to compare. An unreadable previous build
+      # is reported as no comparison rather than as a pass.
       - name: Assert no timeless page baked its empty state
         if: success()
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-prerendered-content.mjs --root .open-next
 
       - name: Assert the public bundle

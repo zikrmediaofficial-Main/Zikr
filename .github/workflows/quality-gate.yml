@@ -173,6 +173,15 @@ jobs:
       - name: "Contrast guard-proof: the net refuses a sweep that measured nothing"
         run: node scripts/contrast-guard-proof.mjs
 
+      # The prerendered-content guard decides whether a deploy may publish a page that baked its
+      # empty state. A database restriction is exactly when that guard has to work, so it is proved
+      # on every pull request rather than on the one deploy where nobody is watching it: an empty
+      # build is refused by name with both counts, an undeclared route that bakes empty is refused
+      # too, a populated build passes, a previous build that cannot be read is reported as no
+      # comparison instead of a pass, and a marker that left its source is refused.
+      - name: "Prerendered content guard-proof: an empty bake cannot be published"
+        run: node scripts/verify-prerendered-content-proof.mjs
+
       # A name that reads like a guarantee and executes nothing. Four were found by hand in two days -
       # a guard-proof job gated on a condition no run met, a --require-fresh flag never read, an
       # EXPECTED_WORKER_NAME set and read by nothing, a sync that records nothing when it does nothing -
@@ -182,7 +191,6 @@ jobs:
       # being clean, it is the commit that did it that goes red, not a report three weeks later.
       - name: "Every declared env var, input, output and registry key has a reader"
         run: node scripts/verify-declared-names-have-readers.mjs
-
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash

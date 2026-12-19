@@ -1,21 +1,96 @@
 {
-  "$comment": "Empty states that must never be published to the asset layer. A page listed here is served as a file, so a page that rendered one of these would stay wrong until the next deploy. Add an entry before dropping a page's timer; the source field is the component that renders the marker, and scripts/verify-prerendered-content.mjs fails the deploy if the marker stops appearing there (a guard checking for text that can no longer appear is not a guard).",
+  "$comment": "Empty states that must never be published to the asset layer, and the counts a published page prints about itself. A page listed in pages is served as a file, so a page that rendered one of these markers would stay wrong until the next deploy; add an entry before dropping a page's timer, and the source field names the file that renders the marker, so scripts/verify-prerendered-content.mjs fails the deploy if the marker stops appearing there (a guard checking for text that can no longer appear is not a guard). The counts list is the stronger half and needs no per-route declaration: each entry is a regex whose first group is a number the page prints about its own collection, and it is applied to every page file on the asset layer. A route whose printed count was above zero in the previous build and is zero in this one fails the deploy by route, collection and both numbers, so a route nobody remembered to declare is still caught.",
   "pages": [
     {
       "route": "/quran",
       "source": "src/features/quran/components/quran-catalog-page.tsx",
       "markers": [
-        { "label": "empty catalog", "marker": "لا توجد سور متاحة الآن" },
-        { "label": "catalog error", "marker": "حدث خطأ في تحميل السور" }
+        {
+          "label": "empty catalog",
+          "marker": "لا توجد سور متاحة الآن"
+        },
+        {
+          "label": "catalog error",
+          "marker": "حدث خطأ في تحميل السور"
+        }
       ]
     },
     {
       "route": "/en/quran",
       "source": "src/features/quran/components/quran-catalog-page.tsx",
       "markers": [
-        { "label": "empty catalog", "marker": "لا توجد سور متاحة الآن" },
-        { "label": "catalog error", "marker": "حدث خطأ في تحميل السور" }
+        {
+          "label": "empty catalog",
+          "marker": "لا توجد سور متاحة الآن"
+        },
+        {
+          "label": "catalog error",
+          "marker": "حدث خطأ في تحميل السور"
+        }
       ]
+    },
+    {
+      "route": "/library",
+      "source": "src/app/(ar)/library/page.tsx",
+      "markers": [
+        {
+          "label": "empty library",
+          "marker": "لا توجد مقالات منشورة مكتملة حالياً. تُعرض المقالات بعد اكتمال المراجعة التحريرية والمصادر."
+        }
+      ]
+    },
+    {
+      "route": "/en/library",
+      "source": "src/app/(ar)/library/page.tsx",
+      "markers": [
+        {
+          "label": "empty library",
+          "marker": "No complete published articles are currently available in this language. Articles appear after editorial and source review."
+        }
+      ]
+    },
+    {
+      "route": "/videos",
+      "source": "src/lib/i18n/messages.ts",
+      "markers": [
+        {
+          "label": "no original videos",
+          "marker": "لا توجد فيديوهات أصلية منشورة حاليًا"
+        }
+      ]
+    },
+    {
+      "route": "/companions",
+      "source": "src/app/(ar)/companions/page.tsx",
+      "markers": [
+        {
+          "label": "no published biographies",
+          "marker": "لا تتوفر تراجم منشورة حاليًا"
+        }
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "collection": "articles",
+      "label": "published articles",
+      "pattern": "([0-9]+) مقالة"
+    },
+    {
+      "collection": "articles",
+      "label": "published articles",
+      "pattern": "([0-9]+) articles",
+      "routes": ["/en/library"]
+    },
+    {
+      "collection": "videos",
+      "label": "original videos",
+      "pattern": "عدد الفيديوهات المنشورة داخل ذِكر:\\s*([0-9]+)"
+    },
+    {
+      "collection": "videos",
+      "label": "original videos",
+      "pattern": "([0-9]+) videos published inside ZIKR"
     }
   ]
 }
