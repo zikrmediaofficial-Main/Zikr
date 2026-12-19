@@ -1,9 +1,9 @@
 
 import { createRoot } from "react-dom/client";
 import { AdminPanelBoundary } from "@/features/admin/components/ui/admin-panel-boundary";
-import { QueueHealthPanel } from "@/app/(ar)/admin/social/queue-health-panel";
-import { QueueSummaryTiles } from "@/app/(ar)/admin/social/queue-summary-tiles";
-import { QueueCards } from "@/app/(ar)/admin/social/queue-cards";
+import { QueueHealthPanel } from "@/app/(admin)/admin/social/queue-health-panel";
+import { QueueSummaryTiles } from "@/app/(admin)/admin/social/queue-summary-tiles";
+import { QueueCards } from "@/app/(admin)/admin/social/queue-cards";
 
 function Boom(): never {
   throw new Error("boundary test: a child that cannot render");

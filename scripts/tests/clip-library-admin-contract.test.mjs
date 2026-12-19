@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const route = read("../../src/app/api/admin/video-clips/route.ts");
-const page = read("../../src/app/(ar)/admin/video/clips/page.tsx");
+const page = read("../../src/app/(admin)/admin/video/clips/page.tsx");
 const client = read("../../src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 const navigation = read("../../src/features/admin/config/navigation.ts");
 const layout = read("../../src/features/admin/config/navigation-layout.ts");

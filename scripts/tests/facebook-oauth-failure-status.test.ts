@@ -19,7 +19,7 @@ assert.doesNotMatch(
 );
 
 // And the admin screen must say what to fix, naming the variable and the Worker.
-const client = readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8");
+const client = readFileSync("src/app/(admin)/admin/social/social-client.tsx", "utf8");
 assert.match(client, /app_secret_invalid: "/, "the admin must have a message for the new status");
 const line = client.split("\n").find((value) => value.includes("app_secret_invalid: ")) ?? "";
 assert.match(line, /FACEBOOK_APP_SECRET/, "the message must name the variable to fix");

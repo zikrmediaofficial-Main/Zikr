@@ -18,7 +18,7 @@ const library = readFileSync(
   "utf8",
 );
 const page = readFileSync(
-  fileURLToPath(new URL("../../src/app/(ar)/admin/video/library/page.tsx", import.meta.url)),
+  fileURLToPath(new URL("../../src/app/(admin)/admin/video/library/page.tsx", import.meta.url)),
   "utf8",
 );
 

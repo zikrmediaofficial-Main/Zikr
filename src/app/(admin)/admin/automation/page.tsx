@@ -6,7 +6,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
-import { saveVideoAutomationSettingAction, requestVideoAutomationRunAction } from "@/app/(ar)/admin/system-actions";
+import { saveVideoAutomationSettingAction, requestVideoAutomationRunAction } from "@/app/(admin)/admin/system-actions";
 import { ADMIN_SETTING_REGISTRY, type EditableAdminSettingDefinition } from "@/features/admin/config/settings-registry";
 import { getAdminSettingVersionHistory } from "@/features/admin/services/setting-versions";
 import { VideoWorkerHealthBanner } from "@/features/admin/components/video-worker-health-banner";

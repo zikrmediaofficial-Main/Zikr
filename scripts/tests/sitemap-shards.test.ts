@@ -89,7 +89,7 @@ assert.ok(
   !robotsSource.includes('sitemap: `${baseUrl}/sitemap.xml`'),
   "robots.txt must not advertise only the first URL shard as the complete sitemap",
 );
-const adminSeoSource = readFileSync("src/app/(ar)/admin/seo/page.tsx", "utf8");
+const adminSeoSource = readFileSync("src/app/(admin)/admin/seo/page.tsx", "utf8");
 assert.ok(
   adminSeoSource.includes('href="/sitemap-index.xml"'),
   "the admin SEO surface must link to the complete sitemap index, not only shard zero",
@@ -101,9 +101,9 @@ assert.doesNotMatch(
 );
 
 
-const libraryAdminSource = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
-const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-const managedContentActionsSource = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const libraryAdminSource = readFileSync("src/app/(admin)/admin/library/page.tsx", "utf8");
+const kidsAdminActionsSource = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
+const managedContentActionsSource = readFileSync("src/app/(admin)/admin/content-actions.ts", "utf8");
 assert.doesNotMatch(sitemapSource, /let sitemapCache/, "sitemap entries must not be held in a per-instance cache that ignores content mutations");
 assert.match(sitemapSource, /getHadithBooks\(["']ar["']\)/, "sitemap generation must not depend on the requesting user locale");
 assert.match(sitemapSource, /getDuas\(undefined, 1000, ["']ar["']\)/, "sitemap generation must use a deterministic locale");

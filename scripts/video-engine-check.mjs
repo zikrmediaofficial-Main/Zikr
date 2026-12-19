@@ -26,7 +26,7 @@ for (const token of ["content_hash", "source_hash", "video_automation_runs", "IF
 }
 
 const workflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
-const adminHealth = readFileSync("src/app/(ar)/admin/health/page.tsx", "utf8");
+const adminHealth = readFileSync("src/app/(admin)/admin/health/page.tsx", "utf8");
 if (!adminHealth.includes("getAdminSettings") || !adminHealth.includes("video_automation_ai_enabled") || !adminHealth.includes("video_automation_enabled") || !adminHealth.includes("النشر داخل الموقع") || !adminHealth.includes("النشر الاجتماعي الخارجي") || !adminHealth.includes("video_automation_auto_publish") || !adminHealth.includes("فحوص الجودة الآلية")) {
   throw new Error("Admin health must report canonical worker settings and automated QA publishing accurately");
 }

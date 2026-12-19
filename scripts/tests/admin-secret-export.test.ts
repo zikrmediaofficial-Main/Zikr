@@ -88,7 +88,7 @@ assert.ok(
 );
 
 // 7. The screen explains what the file is for and warns before the button.
-const page = readFileSync(new URL("../../src/app/(ar)/admin/secrets/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../../src/app/(admin)/admin/secrets/page.tsx", import.meta.url), "utf8");
 assert.ok(page.includes('action="/api/admin/secrets/export"'), "the screen must post to the export route");
 assert.ok(page.includes('name="password"'), "the screen must ask for the password");
 assert.ok(page.includes("مدير كلمات مرور"), "the screen must say where the file belongs");

@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const SHELL = ["src/features/admin/components/admin-sidebar.tsx", "src/app/(ar)/admin/layout.tsx"];
+const SHELL = ["src/features/admin/components/admin-sidebar.tsx", "src/app/(admin)/admin/layout.tsx"];
 // Below this alpha the ink composites to under 4.5:1 on the sidebar's rendered surface.
 const MIN_ALPHA = 60;
 

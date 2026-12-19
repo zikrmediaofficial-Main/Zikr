@@ -126,7 +126,7 @@ assert.match(
 // error screen with a button, because a boundary that reloads on its own turns a single 404 into
 // the reload storm this file exists to prevent.
 const boundaries = [
-  ["the admin route error boundary", readFileSync("src/app/(ar)/admin/error.tsx", "utf8")],
+  ["the admin route error boundary", readFileSync("src/app/(admin)/admin/error.tsx", "utf8")],
   ["the global error boundary", readFileSync("src/app/global-error.tsx", "utf8")],
 ];
 for (const [name, source] of boundaries) {

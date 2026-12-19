@@ -7,7 +7,7 @@ import { readBoundedJsonBody } from "../../src/lib/request/bounded-json-body";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "../../src/features/social/services/social-deletion-visibility";
 
-const socialClient = readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8");
+const socialClient = readFileSync("src/app/(admin)/admin/social/social-client.tsx", "utf8");
 // The confirmation is now the shared dialog, not a window.confirm: it names the
 // post, the platform and the date, and it states what stays behind.
 assert.match(
@@ -773,7 +773,7 @@ assert.ok(
   "the server must require explicit Facebook-only targets and reject YouTube before reading deletion candidates or calling a provider",
 );
 assert.match(
-  readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8"),
+  readFileSync("src/app/(admin)/admin/social/social-client.tsx", "utf8"),
   /JSON\.stringify\(\{ action: "delete_published", ids, platforms: requestedPlatforms, confirmed: true \}\)/,
   "the admin UI must send the server-validated confirmation only after its explicit confirmation dialog",
 );
@@ -801,7 +801,7 @@ assert.doesNotMatch(
   /social_publish_queue\?status=in\.\(failed,partial\)&select=id[\s\S]*?method: "DELETE"/,
   "the API must not expose an unbounded failed/partial queue delete",
 );
-const socialAdminClient = readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8");
+const socialAdminClient = readFileSync("src/app/(admin)/admin/social/social-client.tsx", "utf8");
 assert.match(socialAdminClient, /localDeletable\.slice\(0, LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT\)\.map\(item => item\.id\)/);
 assert.match(socialAdminClient, /retryable\.map\(item => item\.id\)/);
 assert.match(socialAdminClient, /حذف الفاشلة الآمنة/);
@@ -818,7 +818,7 @@ assert.equal(
 
 // Owner 47290609: the delete-safe-failed button showed 0/0 and was disabled, so the
 // owner could not tell whether it works. It must stay clickable and explain itself.
-const client = readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8");
+const client = readFileSync("src/app/(admin)/admin/social/social-client.tsx", "utf8");
 assert.ok(
   client.includes('disabled={busy}\n              onClick={() => void runAction("delete_failed")}'),
   "the delete-safe-failed button must not be disabled just because nothing is deletable",

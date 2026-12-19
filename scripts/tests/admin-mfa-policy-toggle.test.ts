@@ -17,9 +17,9 @@ import { getEditableAdminSettingDefinition } from "../../src/features/admin/conf
 
 const read = (path: string) => readFileSync(path, "utf8");
 const security = read("src/features/admin/services/security.ts");
-const actions = read("src/app/(ar)/admin/system-actions.ts");
-const omnis = read("src/app/(ar)/admin/omnis/actions.ts");
-const stepUpPage = read("src/app/(ar)/admin/security/step-up/page.tsx");
+const actions = read("src/app/(admin)/admin/system-actions.ts");
+const omnis = read("src/app/(admin)/admin/omnis/actions.ts");
+const stepUpPage = read("src/app/(admin)/admin/security/step-up/page.tsx");
 
 // 1. The policy fails closed and is the only input.
 assert.equal(resolveDestructiveMfaRequirement(undefined), true, "an unreadable policy must require step-up");

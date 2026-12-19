@@ -7,7 +7,7 @@ import { join } from "node:path";
 // another in the browser, and React reports a hydration mismatch (#418/#419). The admin formats
 // through one helper that pins the zone, so both sides agree and the reader sees the project's
 // time. The scan is over the source, not a list, because a hand-kept list of files drifts.
-const roots = ["src/app/(ar)/admin", "src/features/admin"];
+const roots = ["src/app/(admin)/admin", "src/features/admin"];
 const offenders = [];
 const walk = (dir) => {
   for (const entry of readdirSync(dir)) {

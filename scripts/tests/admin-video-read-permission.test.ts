@@ -35,7 +35,7 @@ assert.equal(ADMIN_ROLE_PERMISSIONS.analyst.includes("video.read"), false,
 assert.equal(ADMIN_ROLE_PERMISSIONS.analyst.includes("video.manage"), false);
 
 // 4. The page renders on read, and only on read.
-const controlCentre = read("src/app/(ar)/admin/video/control-centre/page.tsx");
+const controlCentre = read("src/app/(admin)/admin/video/control-centre/page.tsx");
 assert.match(controlCentre, /requireAdminPermission\("video\.read"\)/, "the control centre must render for a reader");
 assert.ok(!controlCentre.includes('requireAdminPermission("video.manage")'),
   "the control centre must not require the managing permission to render");
@@ -45,7 +45,7 @@ const registry = read("src/features/admin/config/settings-registry.ts");
 const automationEntry = registry.slice(registry.indexOf('key: "video_automation_enabled"'));
 assert.match(automationEntry.slice(0, 400), /permission: "system\.manage"/,
   "the automation switch writes on system.manage, which is stronger than the page's read permission");
-const actions = read("src/app/(ar)/admin/system-actions.ts");
+const actions = read("src/app/(admin)/admin/system-actions.ts");
 assert.match(actions, /requireAdminStepUp\(definition\.permission/, "the switch write path must still pass the step-up gate");
 assert.ok(!actions.includes("video.read"),
   "no write path may be gated on the read permission");

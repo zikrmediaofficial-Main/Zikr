@@ -41,7 +41,7 @@ const articleService = readFileSync("src/features/articles/services/articles.ts"
 assert.match(articleService, /tags: \["public-articles"\]/, "article list and detail caches must keep the invalidatable publication tag");
 assert.doesNotMatch(articleService, /revalidate: \d+, tags: \["public-articles"\]/, "the publication cache must not carry a timer: it makes the route ISR and unprerenderable");
 assert.match(articleService, /if \(rows\.length === 0\)/, "a successful empty published query must not reuse a stale database snapshot");
-const contentActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const contentActions = readFileSync("src/app/(admin)/admin/content-actions.ts", "utf8");
 assert.match(contentActions, /updateTag\("public-articles"\)/, "admin publish and delete server actions must immediately invalidate public article caches");
 assert.match(articleService, /if \(hasOfflineFallback\)/, "article visibility checks must run only when an offline fallback would otherwise render");
 

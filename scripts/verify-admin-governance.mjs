@@ -16,22 +16,22 @@ const read = (path) => {
 const navigationPath = "src/features/admin/config/navigation.ts";
 const navigation = read(navigationPath);
 const permissions = read("src/lib/access/admin-permissions.ts");
-const layout = read("src/app/(ar)/admin/layout.tsx");
+const layout = read("src/app/(admin)/admin/layout.tsx");
 const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const adminService = read("src/features/admin/services/admin.ts");
 const dashboard = read("src/features/admin/components/admin-platform-command-center.tsx");
 const moduleDirectory = read("src/features/admin/components/admin-module-directory.tsx");
 // The hub page renders its tabs from section components; the platform tab owns the
 // data shaping that the analytics gates below look for.
-const analytics = read("src/app/(ar)/admin/analytics/sections/platform.tsx");
-const analyticsDashboard = read("src/app/(ar)/admin/analytics/analytics-dashboard.tsx");
+const analytics = read("src/app/(admin)/admin/analytics/sections/platform.tsx");
+const analyticsDashboard = read("src/app/(admin)/admin/analytics/analytics-dashboard.tsx");
 const securityService = read("src/features/admin/services/security.ts");
 const auditService = read("src/features/admin/services/audit.ts");
 const auditMetadata = read("src/features/admin/services/audit-metadata.ts");
 const controlPlaneAudit = read("src/features/admin/services/control-plane.ts");
-const editorialActions = read("src/app/(ar)/admin/editorial-actions.ts");
-const knowledgeActions = read("src/app/(ar)/admin/knowledge/actions.ts");
-const androidActions = read("src/app/(ar)/admin/android/actions.ts");
+const editorialActions = read("src/app/(admin)/admin/editorial-actions.ts");
+const knowledgeActions = read("src/app/(admin)/admin/knowledge/actions.ts");
+const androidActions = read("src/app/(admin)/admin/android/actions.ts");
 const docs = read("docs/admin/ADMIN_CONSOLE_GOVERNANCE.md");
 const packageJson = JSON.parse(read("package.json"));
 
@@ -160,7 +160,7 @@ for (const group of groups) {
 }
 
 function routeFile(href) {
-  return href === "/admin" ? "src/app/(ar)/admin/page.tsx" : join("src/app/(ar)", href.slice(1), "page.tsx");
+  return href === "/admin" ? "src/app/(admin)/admin/page.tsx" : join("src/app/(ar)", href.slice(1), "page.tsx");
 }
 for (const item of items) {
   if (!existsSync(join(root, routeFile(item.href)))) failures.push("missing page for navigation target: " + item.href);
@@ -186,7 +186,7 @@ for (const href of documentedAdminRoutes) {
   }
 }
 
-const adminRoot = join(root, "src/app/(ar)/admin");
+const adminRoot = join(root, "src/app/(admin)/admin");
 function walk(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

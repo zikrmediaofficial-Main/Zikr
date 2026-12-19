@@ -33,7 +33,7 @@ for (const state of REVIEW_STATES) {
   assert.ok(seen.has("draft"), `${state} must be able to return to draft`);
 }
 
-const actions = readFileSync("src/app/(ar)/admin/editorial-actions.ts", "utf8");
+const actions = readFileSync("src/app/(admin)/admin/editorial-actions.ts", "utf8");
 assert.ok(actions.includes("canTransitionReview(current[0].review_status, status)"), "server action must enforce transitions");
 assert.ok(actions.includes("unpublishContentAction"), "rollback action must exist");
 assert.ok(actions.includes('action: "editorial.unpublish"'), "rollback must be audited");

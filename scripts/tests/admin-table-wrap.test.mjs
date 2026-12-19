@@ -58,7 +58,7 @@ test("the default hides nothing, and truncation is opt-in with the full value in
 });
 
 test("no screen opts into truncation without a title", () => {
-  const roots = ["src/app/(ar)/admin", "src/features/admin"];
+  const roots = ["src/app/(admin)/admin", "src/features/admin"];
   const offenders = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {

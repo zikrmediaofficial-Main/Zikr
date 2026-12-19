@@ -9,8 +9,8 @@ const plan = read("src/features/admin/omnis/plan.ts");
 const ledger = JSON.parse(read("docs/OMNIS_EXECUTION_LEDGER.json"));
 const migration = read("supabase/migrations/20261125045720_zikr_omnis_execution_ledger.sql");
 const navigation = read("src/features/admin/config/navigation.ts");
-const page = read("src/app/(ar)/admin/omnis/page.tsx");
-const actions = read("src/app/(ar)/admin/omnis/actions.ts");
+const page = read("src/app/(admin)/admin/omnis/page.tsx");
+const actions = read("src/app/(admin)/admin/omnis/actions.ts");
 const moduleDependencies = read("src/features/admin/omnis/module-dependencies.ts");
 const moduleStatusService = read("src/features/admin/services/omnis-module-status.ts");
 const incidents = read("src/features/admin/omnis/incidents.ts");
@@ -21,7 +21,7 @@ const incidentLifecycle = read("src/features/admin/omnis/incident-lifecycle.ts")
 const commands = read("src/features/admin/omnis/commands.ts");
 const resourceIndex = read("src/features/admin/omnis/resource-index.ts");
 const resourceService = read("src/features/admin/services/omnis-project-index.ts");
-const explorerPage = read("src/app/(ar)/admin/omnis/project/page.tsx");
+const explorerPage = read("src/app/(admin)/admin/omnis/project/page.tsx");
 
 const centerIds = [...centers.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
 if (centerIds.length !== 30) failures.push("OMNIS must define exactly 30 control centers");

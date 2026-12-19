@@ -70,7 +70,7 @@ test("admin search applies the effective role before issuing service-role reads"
     "src/features/admin/services/platform.ts",
     "utf8",
   );
-  const pageSource = readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8");
+  const pageSource = readFileSync("src/app/(admin)/admin/search/page.tsx", "utf8");
 
   assert.match(platformSource, /searchAdminContent\(query: string, role: AdminRole\)/);
   assert.match(platformSource, /getVisibleAdminSearchSourceKeys\(role\)\.map/);
@@ -107,7 +107,7 @@ test("admin search route admits roles that can access at least one source", () =
     assert.equal(canEnterSearch, canSeeSource, `route access and source visibility must agree for ${role}`);
   }
 
-  const pageSource = readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8");
+  const pageSource = readFileSync("src/app/(admin)/admin/search/page.tsx", "utf8");
   const adminSource = readFileSync("src/features/admin/services/admin.ts", "utf8");
   const verifierSource = readFileSync("scripts/verify-admin-pages.mjs", "utf8");
   const governanceVerifierSource = readFileSync("scripts/verify-admin-governance.mjs", "utf8");

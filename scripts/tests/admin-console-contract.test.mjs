@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const layout = read("src/app/(ar)/admin/layout.tsx");
+const layout = read("src/app/(admin)/admin/layout.tsx");
 const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const commandPalette = read("src/features/admin/components/admin-command-palette.tsx");
 const moduleDirectory = read("src/features/admin/components/admin-module-directory.tsx");
-const releasePage = read("src/app/(ar)/admin/release/page.tsx");
-const releaseAction = read("src/app/(ar)/admin/release/actions.ts");
+const releasePage = read("src/app/(admin)/admin/release/page.tsx");
+const releaseAction = read("src/app/(admin)/admin/release/actions.ts");
 const adminCommandCenter = read("src/features/admin/components/admin-platform-command-center.tsx");
 const videoRequests = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
 

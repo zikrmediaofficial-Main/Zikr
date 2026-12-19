@@ -8,7 +8,7 @@ import {
   type AdminNote,
   type NoteEntityType,
 } from "@/features/admin/services/notes";
-import { resolveNoteAction } from "@/app/(ar)/admin/notes-actions";
+import { resolveNoteAction } from "@/app/(admin)/admin/notes-actions";
 
 /**
  * العرض وحده، بلا قراءة ولا صلاحية: تستدعيه الصفحة بعد أن تقرأ، ويستدعيه معاينة

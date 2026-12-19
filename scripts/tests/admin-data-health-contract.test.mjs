@@ -17,7 +17,7 @@ const read = (path) => readFileSync(path, "utf8");
 
 const probe = read("src/features/admin/services/data-health.ts");
 const route = read("src/app/api/admin/data-health/route.ts");
-const healthPage = read("src/app/(ar)/admin/health/page.tsx");
+const healthPage = read("src/app/(admin)/admin/health/page.tsx");
 const workflow = read(".github/workflows/deploy-cloudflare.yml");
 
 // 1. The probe reads a real row through the shared helper, and fails closed on an empty read.

@@ -61,6 +61,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="admin-surface flex min-h-screen bg-brand-emeraldDeep" dir="rtl">
+      {/* The panel used to inherit the public site's skip link, because it inherited the public
+          site's <main>. It has its own main now, so it carries its own. */}
+      <a
+        href="#main-content"
+        className="sr-only z-[100] rounded-md bg-background px-4 py-3 text-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:outline-none focus:ring-2 focus:ring-primary"
+      >
+        تخطي إلى المحتوى
+      </a>
       <AdminPageViewTracker />
       <AdminSidebar groups={visibleGroups} />
       <div className="flex min-w-0 flex-1 flex-col">
@@ -71,7 +79,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             had is the least-change fix. Making the admin bar stack under the navbar is a
             design decision for the admin rebuild, with a frame, not a side effect of a
             CSS fix. */}
-        <div className="border-b border-brand-gold/10 px-4 py-3">
+        {/* The bar's dark surface used to come from the .admin-surface parent being dark. The
+            parent is the paper now (globals.css paints it), so the bar carries its own colour
+            instead of relying on a negative-z overlay landing behind someone else's background:
+            on paper that overlay painted underneath it and the bar came out pale gold on cream. */}
+        <div className="relative border-b border-brand-gold/10 bg-brand-emeraldDeep px-4 py-3">
           {/* Same rule as the public header: keep the blur off the sticky container so fixed
               overlays inside it (the admin quick search) cover the viewport, not the header strip. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />
@@ -94,7 +106,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
         <AdminMobileNav groups={visibleGroups} />
         <AdminRouteBreadcrumbs groups={visibleGroups} />
-        <main className="min-w-0 flex-1">{children}</main>
+        {/* #main-content is not decoration: globals.css gives the reading surface its ink and
+            its paper through this id, and the skip link above lands here. The panel lost the
+            public shell's copy of it on 19 Dec, which is why the panel's own main has to be it. */}
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

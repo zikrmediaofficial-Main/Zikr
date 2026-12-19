@@ -5,24 +5,8 @@
   "routes": [
     {
       "href": "/admin",
-      "section": "اليوم",
-      "label": "لوحة التحكم",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis",
-      "section": "اليوم",
-      "label": "مركز القيادة والتحكم",
+      "section": "الآن",
+      "label": "لوحة اليوم",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -37,7 +21,7 @@
     },
     {
       "href": "/admin/queues",
-      "section": "اليوم",
+      "section": "الآن",
       "label": "مركز الطوابير",
       "theme": "light",
       "captured": true,
@@ -53,7 +37,7 @@
     },
     {
       "href": "/admin/notifications",
-      "section": "اليوم",
+      "section": "الآن",
       "label": "التنبيهات",
       "theme": "light",
       "captured": true,
@@ -69,7 +53,7 @@
     },
     {
       "href": "/admin/reminders",
-      "section": "اليوم",
+      "section": "الآن",
       "label": "التذكيرات",
       "theme": "light",
       "captured": true,
@@ -84,9 +68,73 @@
       ]
     },
     {
-      "href": "/admin/health",
-      "section": "اليوم",
-      "label": "صحة النظام",
+      "href": "/admin/notes",
+      "section": "الآن",
+      "label": "الملاحظات",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/video/control-centre",
+      "section": "النشر",
+      "label": "مركز التحكم بالنشر",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/social",
+      "section": "النشر",
+      "label": "مركز النشر الاجتماعي",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/social/written-studio",
+      "section": "النشر",
+      "label": "مصنع المنشورات المكتوبة",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/push",
+      "section": "النشر",
+      "label": "حملات الإشعارات",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -148,89 +196,9 @@
       ]
     },
     {
-      "href": "/admin/categories",
-      "section": "المحتوى",
-      "label": "التصنيفات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/occasions",
-      "section": "المحتوى",
-      "label": "المناسبات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/relations",
-      "section": "المحتوى",
-      "label": "الربط بين المحتوى",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/sections",
-      "section": "المحتوى",
-      "label": "الأقسام وترتيبها",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
       "href": "/admin/search",
       "section": "المحتوى",
       "label": "البحث والفهرسة",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/sources",
-      "section": "المحتوى",
-      "label": "مصادر المحتوى",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -292,9 +260,9 @@
       ]
     },
     {
-      "href": "/admin/video",
-      "section": "الإنتاج",
-      "label": "مركز الفيديو والإنتاج",
+      "href": "/admin/categories",
+      "section": "المحتوى",
+      "label": "التصنيفات",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -308,12 +276,140 @@
       ]
     },
     {
-      "href": "/admin/video/control-centre",
-      "section": "الإنتاج",
-      "label": "مركز التحكم بالنشر",
+      "href": "/admin/sections",
+      "section": "المحتوى",
+      "label": "الأقسام وترتيبها",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/relations",
+      "section": "المحتوى",
+      "label": "الربط بين المحتوى",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/occasions",
+      "section": "المحتوى",
+      "label": "المناسبات",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/sources",
+      "section": "المحتوى",
+      "label": "مصادر المحتوى",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/kids",
+      "section": "المحتوى",
+      "label": "محتوى الأطفال",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/kids/games",
+      "section": "المحتوى",
+      "label": "الألعاب",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/kids/levels",
+      "section": "المحتوى",
+      "label": "المستويات",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/kids/assets",
+      "section": "المحتوى",
+      "label": "الأصول",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/video",
+      "section": "الإنتاج",
+      "label": "مركز الفيديو والإنتاج",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
@@ -566,56 +662,8 @@
       ]
     },
     {
-      "href": "/admin/social",
-      "section": "النشر والتحليلات",
-      "label": "مركز النشر الاجتماعي",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/social/written-studio",
-      "section": "النشر والتحليلات",
-      "label": "مصنع المنشورات المكتوبة",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/push",
-      "section": "النشر والتحليلات",
-      "label": "حملات الإشعارات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
       "href": "/admin/analytics",
-      "section": "النشر والتحليلات",
+      "section": "القياس",
       "label": "تحليلات المنصة",
       "theme": "light",
       "captured": true,
@@ -631,7 +679,7 @@
     },
     {
       "href": "/admin/seo",
-      "section": "النشر والتحليلات",
+      "section": "القياس",
       "label": "تحسين الظهور",
       "theme": "light",
       "captured": true,
@@ -646,266 +694,9 @@
       ]
     },
     {
-      "href": "/admin/kids",
-      "section": "عالم الأطفال",
-      "label": "محتوى الأطفال",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/kids/games",
-      "section": "عالم الأطفال",
-      "label": "الألعاب",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/kids/levels",
-      "section": "عالم الأطفال",
-      "label": "المستويات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/kids/assets",
-      "section": "عالم الأطفال",
-      "label": "الأصول",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/project",
-      "section": "التشغيل التقني",
-      "label": "مستكشف المشروع",
-      "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
-      "reason": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/studio",
-      "section": "التشغيل التقني",
-      "label": "استوديو الموقع والتطبيق",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/pages",
-      "section": "التشغيل التقني",
-      "label": "منشئ الصفحات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/workflows",
-      "section": "التشغيل التقني",
-      "label": "مصمم سير العمل",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/database",
-      "section": "التشغيل التقني",
-      "label": "استوديو قاعدة البيانات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/agents",
-      "section": "التشغيل التقني",
-      "label": "وكلاء أومنيس",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/code",
-      "section": "التشغيل التقني",
-      "label": "مركز تطوير الكود",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/cloud",
-      "section": "التشغيل التقني",
-      "label": "مركز الخدمات السحابية",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/experience",
-      "section": "التشغيل التقني",
-      "label": "تجربة الموقع",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/automation",
-      "section": "التشغيل التقني",
-      "label": "التشغيل الآلي",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/free-tier",
-      "section": "التشغيل التقني",
-      "label": "حدود الخطط المجانية",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/audit",
+      "href": "/admin/health",
       "section": "النظام",
-      "label": "سجل التدقيق",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/release",
-      "section": "النظام",
-      "label": "مركز الإصدار",
+      "label": "صحة النظام",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -938,6 +729,38 @@
       "href": "/admin/security",
       "section": "النظام",
       "label": "أمن لوحة الإدارة",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/audit",
+      "section": "النظام",
+      "label": "سجل التدقيق",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/release",
+      "section": "النظام",
+      "label": "مركز الإصدار",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -986,6 +809,199 @@
       "href": "/admin/secrets",
       "section": "النظام",
       "label": "متغيرات التشغيل والأسرار",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis",
+      "section": "النظام",
+      "label": "مركز القيادة والتحكم",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/project",
+      "section": "النظام",
+      "label": "مستكشف المشروع",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/studio",
+      "section": "النظام",
+      "label": "استوديو الموقع والتطبيق",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/pages",
+      "section": "النظام",
+      "label": "منشئ الصفحات",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/workflows",
+      "section": "النظام",
+      "label": "مصمم سير العمل",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/database",
+      "section": "النظام",
+      "label": "استوديو قاعدة البيانات",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/agents",
+      "section": "النظام",
+      "label": "وكلاء أومنيس",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/code",
+      "section": "النظام",
+      "label": "مركز تطوير الكود",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/cloud",
+      "section": "النظام",
+      "label": "مركز الخدمات السحابية",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/experience",
+      "section": "النظام",
+      "label": "تجربة الموقع",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/automation",
+      "section": "النظام",
+      "label": "التشغيل الآلي",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/free-tier",
+      "section": "النظام",
+      "label": "حدود الخطط المجانية",
       "theme": "light",
       "captured": true,
       "state": "measured",

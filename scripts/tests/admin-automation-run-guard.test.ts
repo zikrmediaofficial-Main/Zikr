@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // the workflow as a real argument. That read used to swallow its error and fall back
 // to 3, so a failed read started a run at a size nobody had configured: the only item
 // on the audit list that acted on a wrong value instead of merely displaying one.
-const source = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
+const source = readFileSync("src/app/(admin)/admin/system-actions.ts", "utf8");
 
 const action = source.slice(source.indexOf("export async function requestVideoAutomationRunAction"));
 const batchRead = action.slice(action.indexOf("video_automation_batch_size"), action.indexOf("video_automation_enabled"));

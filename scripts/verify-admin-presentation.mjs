@@ -48,7 +48,7 @@ function walk(dir) {
   return out;
 }
 
-const scanned = [...walk("src/app/(ar)/admin"), ...walk("src/features/admin")].filter(
+const scanned = [...walk("src/app/(admin)/admin"), ...walk("src/features/admin")].filter(
   (path) => !path.includes("/components/ui/"),
 );
 
@@ -87,9 +87,9 @@ for (const kind of ["tables", "cards"]) {
 // The screens rebuilt in this program are the reference implementations: they must
 // use the primitives, so the next screen has somewhere to copy from.
 const REFERENCE = [
-  ["src/app/(ar)/admin/analytics/page.tsx", "AdminPageHeader"],
-  ["src/app/(ar)/admin/analytics/sections/kids.tsx", "AdminCard"],
-  ["src/app/(ar)/admin/analytics/sections/growth.tsx", "AdminCard"],
+  ["src/app/(admin)/admin/analytics/page.tsx", "AdminPageHeader"],
+  ["src/app/(admin)/admin/analytics/sections/kids.tsx", "AdminCard"],
+  ["src/app/(admin)/admin/analytics/sections/growth.tsx", "AdminCard"],
 ];
 for (const [path, token] of REFERENCE) {
   const source = existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";

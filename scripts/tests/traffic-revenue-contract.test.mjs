@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 const service = readFileSync("src/features/admin/services/traffic-revenue.ts", "utf8");
 const panel = readFileSync("src/features/admin/components/traffic-revenue-panel.tsx", "utf8");
 const youtubeConnect = readFileSync("src/app/api/admin/social/youtube/connect/route.ts", "utf8");
-const page = readFileSync("src/app/(ar)/admin/analytics/page.tsx", "utf8");
+const page = readFileSync("src/app/(admin)/admin/analytics/page.tsx", "utf8");
 // The hub split into tabs, so the platform tab's own gating moved into its section. The
 // contract is the same one; it is read from the file that now owns the check.
 const platformSection = readFileSync(
-  "src/app/(ar)/admin/analytics/sections/platform.tsx",
+  "src/app/(admin)/admin/analytics/sections/platform.tsx",
   "utf8",
 );
 const metricsHelper = readFileSync("src/features/admin/services/traffic-revenue-metrics.ts", "utf8");

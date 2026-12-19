@@ -614,7 +614,7 @@ assert.doesNotMatch(writtenPost, /request\.json\(\)/, "the route must not bypass
 assert.match(writtenPost, /parseWrittenGenerationRequest\(bodyResult\.value\)/, "admin generation inputs must pass strict validation before workflow dispatch");
 
 const writtenWorkflow = readFileSync(".github/workflows/generate-written-content.yml", "utf8");
-const writtenStudio = readFileSync("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx", "utf8");
+const writtenStudio = readFileSync("src/app/(admin)/admin/social/written-studio/written-studio-client.tsx", "utf8");
 assert.match(worker, /const existingMetadata\s*=\s*asWrittenRecord\(existing\[0\]\?\.metadata\)/, "publication holds must read metadata through the safe record normalizer");
 assert.match(worker, /\/rest\/v1\/articles/);
 assert.match(worker, /\/rest\/v1\/content_publish_queue/);

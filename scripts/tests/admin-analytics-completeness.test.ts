@@ -24,7 +24,7 @@ assert.ok(svc.includes("partialSources(") && svc.includes("generatedAt"));
 
 // Review finding P2: a failed revenue read on the OMNIS growth page used to fall
 // back to an empty list, which reads as "no revenue recorded" instead of an error.
-const growthPage = readFileSync("src/app/(ar)/admin/analytics/sections/growth.tsx", "utf8");
+const growthPage = readFileSync("src/app/(admin)/admin/analytics/sections/growth.tsx", "utf8");
 assert.match(growthPage, /let revenueError: string \| null = null;/, "the revenue read must track its own failure state");
 assert.match(growthPage, /تعذرت قراءة الإيرادات المحفوظة/, "the page must say the revenue numbers are unknown, not zero");
 assert.ok(growthPage.includes('{revenueError ? <p role="alert"'), "the revenue failure must be rendered to the admin");
@@ -35,7 +35,7 @@ assert.ok(svc.includes('safeFilteredCount("video_generation_requests"'), "Video 
 const server = readFileSync("src/lib/supabase/server.ts", "utf8");
 assert.ok(server.includes('"eq" | "gte" | "notNull"'), "Admin count helper must support gte/notNull filters");
 assert.ok(server.includes('"not.is.null"'), "Admin count helper must emit the notNull PostgREST filter");
-const dashboard = readFileSync("src/app/(ar)/admin/analytics/analytics-dashboard.tsx", "utf8");
+const dashboard = readFileSync("src/app/(admin)/admin/analytics/analytics-dashboard.tsx", "utf8");
 assert.ok(dashboard.includes("data.sampleTotals.pageViews"), "Dashboard must render the exact page-view total");
 assert.ok(dashboard.includes("الإجمالي الدقيق للفترة"), "Dashboard must label the exact totals for the period");
 

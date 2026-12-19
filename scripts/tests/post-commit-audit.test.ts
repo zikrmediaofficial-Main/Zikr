@@ -30,7 +30,7 @@ assert.equal(
   "a logging failure must not rethrow after the business mutation has committed",
 );
 
-const actions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const actions = readFileSync("src/app/(admin)/admin/content-actions.ts", "utf8");
 assert.match(actions, /runPostCommitAudit/);
 assert.equal(
   (actions.match(/await recordContentAuditEvent\(/g) ?? []).length,
@@ -91,13 +91,13 @@ assert.ok(singleVideoDelete.includes("runPostCommitAudit") && singleVideoDelete.
 assert.ok(/requireAdminStepUpApi\(\s*["']video\.delete["']/.test(singleVideoDelete), "single-row video deletion must require the dedicated delete permission and step-up");
 
 const postCommitActions = [
-  ["src/app/(ar)/admin/android/actions.ts", 1],
-  ["src/app/(ar)/admin/categories/actions.ts", 2],
-  ["src/app/(ar)/admin/editorial-actions.ts", 3],
-  ["src/app/(ar)/admin/knowledge/actions.ts", 4],
-  ["src/app/(ar)/admin/release/actions.ts", 4],
-  ["src/app/(ar)/admin/seo/actions.ts", 1],
-  ["src/app/(ar)/admin/system-actions.ts", 9],
+  ["src/app/(admin)/admin/android/actions.ts", 1],
+  ["src/app/(admin)/admin/categories/actions.ts", 2],
+  ["src/app/(admin)/admin/editorial-actions.ts", 3],
+  ["src/app/(admin)/admin/knowledge/actions.ts", 4],
+  ["src/app/(admin)/admin/release/actions.ts", 4],
+  ["src/app/(admin)/admin/seo/actions.ts", 1],
+  ["src/app/(admin)/admin/system-actions.ts", 9],
 ] as const;
 for (const [path, expectedCalls] of postCommitActions) {
   const source = readFileSync(path, "utf8");
@@ -108,7 +108,7 @@ for (const [path, expectedCalls] of postCommitActions) {
 }
 
 
-const systemActionsForRestore = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
+const systemActionsForRestore = readFileSync("src/app/(admin)/admin/system-actions.ts", "utf8");
 const restoreActionStart = systemActionsForRestore.indexOf("export async function restoreAdminSettingVersionAction");
 const restoreActionEnd = systemActionsForRestore.indexOf("\nexport async function ", restoreActionStart + 1);
 const restoreSettingAction = systemActionsForRestore.slice(restoreActionStart, restoreActionEnd < 0 ? undefined : restoreActionEnd);

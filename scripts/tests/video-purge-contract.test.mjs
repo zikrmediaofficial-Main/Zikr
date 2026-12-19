@@ -5,7 +5,7 @@ const read = (path) => readFileSync(path, "utf8");
 const route = read("src/app/api/admin/video-purge/route.ts");
 assert.ok(route.includes("readBoundedJsonBody(request)"), "video purge confirmation must use the bounded JSON reader");
 assert.ok(!route.includes("request.json()"), "video purge must not buffer an unbounded request body");
-const adminSystemActions = read("src/app/(ar)/admin/system-actions.ts");
+const adminSystemActions = read("src/app/(admin)/admin/system-actions.ts");
 const adminSettingsRegistry = read("src/features/admin/config/settings-registry.ts");
 const videoGenerationRoute = read("src/app/api/admin/video-generation/route.ts");
 const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
@@ -14,7 +14,7 @@ const videosService = read("src/features/videos/services/videos.ts");
 const socialWorker = read("scripts/jobs/social-publishing.ts");
 const videoWorker = read("scripts/jobs/template-video-automation.ts");
 const videoQueuePage = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
-const generationStudio = read("src/app/(ar)/admin/video/studio/page.tsx");
+const generationStudio = read("src/app/(admin)/admin/video/studio/page.tsx");
 const control = read("src/features/admin/components/purge-generated-videos-control.tsx");
 const apiGuards = read("scripts/verify-admin-api-guards.mjs");
 
@@ -309,8 +309,8 @@ assert.ok(
 );
 assert.ok(videoQueuePage.includes("PurgeGeneratedVideosControl"));
 assert.ok(generationStudio.includes("PurgeGeneratedVideosControl"));
-assert.ok(read("src/app/(ar)/admin/media/media-client.tsx").includes("PurgeGeneratedVideosControl"));
-assert.ok(read("src/app/(ar)/admin/memory/page.tsx").includes("AdminMediaClient"));
+assert.ok(read("src/app/(admin)/admin/media/media-client.tsx").includes("PurgeGeneratedVideosControl"));
+assert.ok(read("src/app/(admin)/admin/memory/page.tsx").includes("AdminMediaClient"));
 assert.ok(control.includes("امسح الفيديوهات المولّدة فقط"));
 assert.ok(control.includes('fetch("/api/admin/video-purge"'));
 assert.ok(control.includes("setAuthorized(allowed)"));

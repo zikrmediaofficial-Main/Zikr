@@ -97,7 +97,7 @@ assert.match(
   "Kids list pages must use the validated offline snapshot after transient HTTP failures",
 );
 
-const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsAdminActionsSource = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
 assert.match(
   kidsAdminActionsSource,
   /revalidatePath\("\/api\/kids\/content"\)/,
@@ -294,7 +294,7 @@ assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions[0], optionsEn: ["Allah", "   "] }] }, true), [], "blank translated answer choices must be rejected");
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ text: "  ", options: ["A", "B"], correctAnswer: 0 }] }, false), [], "blank legacy Arabic questions must not render");
 
-const adminAction = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const adminAction = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
 const adminManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 const imageField = readFileSync("src/features/admin/components/cloudinary-image-upload-field.tsx", "utf8");
 const cloudinaryUploadRoute = readFileSync("src/app/api/admin/cloudinary/image/route.ts", "utf8");
@@ -827,8 +827,8 @@ assert.match(kidsVideoService, /socialPublication:\s*socialPublicationResolution
 assert.match(kidsVideoDetailPage, /نص منشور مُجهّز/, "unpublished generated copy must be labelled as prepared copy, not a published post");
 assert.match(kidsVideoDetailPage, /لم يتم نشره بعد/, "the Kids video detail page must state when a generated caption has no confirmed platform delivery");
 assert.match(kidsVideoDetailPage, /تعذر التحقق من حالة النشر/, "the Kids video detail page must not label an unavailable social queue as unpublished");
-const kidsGamesAdminPage = readFileSync("src/app/(ar)/admin/kids/games/page.tsx", "utf8");
-const kidsLevelsAdminPage = readFileSync("src/app/(ar)/admin/kids/levels/page.tsx", "utf8");
+const kidsGamesAdminPage = readFileSync("src/app/(admin)/admin/kids/games/page.tsx", "utf8");
+const kidsLevelsAdminPage = readFileSync("src/app/(admin)/admin/kids/levels/page.tsx", "utf8");
 const kidsContentData = readFileSync("src/features/kids/data/content.ts", "utf8");
 
 assert.match(adminAction, /age_appropriate: ageAppropriate/);

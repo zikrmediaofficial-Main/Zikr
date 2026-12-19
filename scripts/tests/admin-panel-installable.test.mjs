@@ -30,7 +30,7 @@ for (const icon of icons) {
   );
 }
 
-const adminLayout = readFileSync("src/app/(ar)/admin/layout.tsx", "utf8");
+const adminLayout = readFileSync("src/app/(admin)/admin/layout.tsx", "utf8");
 assert.ok(
   adminLayout.includes('manifest: "/admin.webmanifest"'),
   "the admin layout must link the admin manifest, not inherit the public one",

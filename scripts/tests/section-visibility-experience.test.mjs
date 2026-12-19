@@ -5,7 +5,7 @@ const read = (path) => readFileSync(path, "utf8");
 const catalog = read("src/lib/navigation/catalog.ts");
 const contentService = read("src/features/site-content/services/site-content.ts");
 const sectionsApi = read("src/app/api/admin/sections/route.ts");
-const adminSections = read("src/app/(ar)/admin/sections/sections-client.tsx");
+const adminSections = read("src/app/(admin)/admin/sections/sections-client.tsx");
 const shell = read("src/components/layout/site-shell.tsx");
 const navbar = read("src/components/layout/navbar.tsx");
 const mobileNav = read("src/components/layout/mobile-nav.tsx");
@@ -13,7 +13,7 @@ const footer = read("src/components/layout/footer.tsx");
 const home = read("src/app/(ar)/page.tsx");
 const directory = read("src/app/(ar)/sections/page.tsx");
 const videos = read("src/app/(ar)/videos/page.tsx");
-const socialAdmin = read("src/app/(ar)/admin/social/social-client.tsx");
+const socialAdmin = read("src/app/(admin)/admin/social/social-client.tsx");
 
 assert.match(catalog, /export function getCatalogItemKey/, "all section controls must use one stable route key");
 assert.match(catalog, /id: 'community'/, "the canonical catalog must include community/support paths");

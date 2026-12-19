@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// OMNIS P14-01: every exported server action under src/app/(ar)/admin must authenticate
+// OMNIS P14-01: every exported server action under src/app/(admin)/admin must authenticate
 // the admin near the top of the function. Static check, no database needed.
-const ROOT = process.env.ADMIN_ACTIONS_ROOT ?? "src/app/(ar)/admin";
+const ROOT = process.env.ADMIN_ACTIONS_ROOT ?? "src/app/(admin)/admin";
 const GUARD = /requireAdmin|requireOmnis|requireAnyAdmin|assertAdmin|enforceAdmin/;
 function walk(dir) {
   return readdirSync(dir).flatMap((entry) => {
@@ -30,7 +30,7 @@ if (failures.length) {
 // Review finding P1 (2026-12-02): saveSurahAction mutated quran_surahs with only
 // knowledge.manage while every sibling knowledge edit required step-up. Every
 // exported action in the knowledge admin file must now require step-up too.
-const knowledgeActions = "src/app/(ar)/admin/knowledge/actions.ts";
+const knowledgeActions = "src/app/(admin)/admin/knowledge/actions.ts";
 const knowledgeSource = readFileSync(knowledgeActions, "utf8");
 const missingStepUp = [];
 for (const m of knowledgeSource.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]{0,900})/g)) {

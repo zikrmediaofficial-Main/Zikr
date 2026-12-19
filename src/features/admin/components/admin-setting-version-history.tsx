@@ -1,4 +1,4 @@
-import { restoreAdminSettingVersionAction } from "@/app/(ar)/admin/system-actions";
+import { restoreAdminSettingVersionAction } from "@/app/(admin)/admin/system-actions";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { getAdminSettingDefinition } from "@/features/admin/config/settings-registry";
 import type { AdminSettingVersionHistory } from "@/features/admin/services/setting-versions";

@@ -9,9 +9,9 @@ import {
 } from "../../src/features/admin/config/settings-registry";
 
 const read = (path: string) => readFileSync(path, "utf8");
-const systemActions = read("src/app/(ar)/admin/system-actions.ts");
-const adminSettingsPage = read("src/app/(ar)/admin/settings/page.tsx");
-const automationPage = read("src/app/(ar)/admin/automation/page.tsx");
+const systemActions = read("src/app/(admin)/admin/system-actions.ts");
+const adminSettingsPage = read("src/app/(admin)/admin/settings/page.tsx");
+const automationPage = read("src/app/(admin)/admin/automation/page.tsx");
 
 assert.ok(systemActions.includes("validateAdminSettingValue(key, rawValue)"), "server actions must validate through the registry");
 assert.match(adminSettingsPage, /ADMIN_SETTING_REGISTRY/, "the admin settings form must render from the registry");

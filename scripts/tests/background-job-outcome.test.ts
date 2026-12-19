@@ -167,7 +167,7 @@ assert.match(backgroundRunnerSource, /Could not read Admin video settings; video
 assert.match(backgroundRunnerSource, /buildRunNowRequestDeleteFilter\(row\.updated_at, row\.value\)/, "Run Now deletion must atomically compare the exact row version and JSONB request value");
 assert.match(backgroundRunnerSource, /isSameRunNowRequest\(parsed, request\)/, "Run Now deletion must match the exact request identity");
 assert.match(backgroundRunnerSource, /import \{[^}]*isSameRunNowRequest[^}]*\} from "\.\.\/src\/features\/videos\/services\/background-job-outcome"/, "the Run Now identity guard must be imported from the shared policy");
-const adminSystemActionsSource = readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8");
+const adminSystemActionsSource = readFileSync(resolve(process.cwd(), "src/app/(admin)/admin/system-actions.ts"), "utf8");
 const templateVideoWorkerSource = readFileSync(resolve(process.cwd(), "scripts/jobs/template-video-automation.ts"), "utf8");
 const videoPurgeRouteSource = readFileSync(resolve(process.cwd(), "src/app/api/admin/video-purge/route.ts"), "utf8");
 assert.match(backgroundRunnerSource, /purgeLeaseBlocksGeneration\(lease\) \|\| !isVideoAutomationEnabled\(values\.video_automation_enabled\)/, "a missing or malformed live enable flag must stop an in-flight background video worker");

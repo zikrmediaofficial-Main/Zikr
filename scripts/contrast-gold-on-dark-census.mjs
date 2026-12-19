@@ -154,7 +154,7 @@ if (CHECK) {
 
 const byArea = new Map();
 for (const entry of offenders) {
-  const area = entry.path.startsWith("src/app/(ar)/admin") ? "admin"
+  const area = entry.path.startsWith("src/app/(admin)/admin") ? "admin"
     : entry.path.startsWith("src/app/(ar)/") ? "public pages"
     : entry.path.startsWith("src/features/") ? "features"
     : "other";

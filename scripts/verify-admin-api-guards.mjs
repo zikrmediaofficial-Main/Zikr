@@ -6,7 +6,7 @@ import * as ts from "typescript";
 const root = process.cwd();
 const apiRoot = join(root, "src/app/api/admin");
 const actionRoots = [
-  join(root, "src/app/(ar)/admin"),
+  join(root, "src/app/(admin)/admin"),
   join(root, "src/features/admin/actions"),
 ].filter((dir) => existsSync(dir));
 const failures = [];

@@ -123,8 +123,8 @@ test("published hadiths require Arabic text, reference and grade", () => {
 });
 
 test("admin forms default new records to draft and provide source fields", () => {
-  const page = readFileSync("src/app/(ar)/admin/knowledge/page.tsx", "utf8");
-  const actions = readFileSync("src/app/(ar)/admin/knowledge/actions.ts", "utf8");
+  const page = readFileSync("src/app/(admin)/admin/knowledge/page.tsx", "utf8");
+  const actions = readFileSync("src/app/(admin)/admin/knowledge/actions.ts", "utf8");
   const service = readFileSync("src/features/admin/services/knowledge.ts", "utf8");
 
   assert.match(page, /function Published\(\{ checked = false \}/);

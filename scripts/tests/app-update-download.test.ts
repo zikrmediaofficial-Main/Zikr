@@ -67,9 +67,9 @@ assert.ok(updaterJava.includes("application/vnd.android.package-archive") && upd
 assert.ok(checker.includes("ZikrUpdater") && checker.includes("openExternalUrl"), "the banner must use the in-app updater and keep the browser download as fallback");
 assert.ok(checker.includes("resolveAndroidApkDownloadUrl"), "the update URL must stay validated to the app origin");
 
-const releasePage = readFileSync("src/app/(ar)/admin/release/page.tsx", "utf8");
+const releasePage = readFileSync("src/app/(admin)/admin/release/page.tsx", "utf8");
 const releaseManagerSource = readFileSync("src/features/releases/services/github-release-manager.ts", "utf8");
-const releaseActionsSource = readFileSync("src/app/(ar)/admin/release/actions.ts", "utf8");
+const releaseActionsSource = readFileSync("src/app/(admin)/admin/release/actions.ts", "utf8");
 const platformSource = readFileSync("src/features/admin/services/platform.ts", "utf8");
 assert.ok(releaseManagerSource.includes("export async function getAndroidReleaseProgress"), "release status must be derived from GitHub, not only the stored row");
 assert.ok(releasePage.includes("getAndroidReleaseProgress") && releasePage.includes("could not close release operation"), "the admin page must close a finished or failed operation row");

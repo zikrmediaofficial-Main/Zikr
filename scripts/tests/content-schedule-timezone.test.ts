@@ -49,8 +49,8 @@ assert.equal(parseExplicitScheduledAt("2026-11-13T14:00:00+02:00")?.toISOString(
 assert.equal(parseExplicitScheduledAt("2026-11-13T14:00:00+15:00"), null);
 assert.equal(parseExplicitScheduledAt("2026-02-30T14:00:00Z"), null);
 
-const consoleSource = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
-const actionSource = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const consoleSource = readFileSync("src/app/(admin)/admin/content/content-console.tsx", "utf8");
+const actionSource = readFileSync("src/app/(admin)/admin/content-actions.ts", "utf8");
 assert.match(consoleSource, /localDateTimeToUtcIso/);
 assert.match(consoleSource, /getLocalDateTimeOffsetMinutes\(value\)/);
 assert.match(consoleSource, /disabled=\{!scheduledAtUtc\}/);

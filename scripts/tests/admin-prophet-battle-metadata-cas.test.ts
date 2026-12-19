@@ -18,7 +18,7 @@ test("prophet and battle metadata writes use updated_at compare-and-set", () => 
 
 test("admin metadata and publish actions verify row existence and do not misreport audit failure", () => {
   for (const page of ["prophets", "battles"]) {
-    const source = read(`src/app/(ar)/admin/${page}/page.tsx`);
+    const source = read(`src/app/(admin)/admin/${page}/page.tsx`);
     assert.match(source, /requireAdminStepUp\(/);
     assert.match(source, /recordAdminAuditEventSafely\(/);
     assert.match(source, /runPostCommitAudit\(/);

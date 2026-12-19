@@ -12,9 +12,9 @@ const valueCheckMigrations = [
 ].join("\n");
 const versionService = read("src/features/admin/services/setting-versions.ts");
 const versionPanel = read("src/features/admin/components/admin-setting-version-history.tsx");
-const actions = read("src/app/(ar)/admin/system-actions.ts");
-const settingsPage = read("src/app/(ar)/admin/settings/page.tsx");
-const automationPage = read("src/app/(ar)/admin/automation/page.tsx");
+const actions = read("src/app/(admin)/admin/system-actions.ts");
+const settingsPage = read("src/app/(admin)/admin/settings/page.tsx");
+const automationPage = read("src/app/(admin)/admin/automation/page.tsx");
 const supabaseTypes = read("src/lib/types/supabase.ts");
 
 const editableKeys = [...registry.matchAll(/\{\n    editable: true,\n    key: "([^"]+)",/g)].map((match) => match[1]);

@@ -8,7 +8,7 @@ assert.equal(separationOfDutiesProblem({ enforced: false, actorId: "a", createdB
 assert.ok(separationOfDutiesProblem({ enforced: true, actorId: "a", createdBy: "a" }));
 assert.equal(separationOfDutiesProblem({ enforced: true, actorId: "a", createdBy: "b" }), null);
 assert.equal(separationOfDutiesProblem({ enforced: true, actorId: "a", createdBy: null }), null);
-const actions = readFileSync("src/app/(ar)/admin/editorial-actions.ts", "utf8");
+const actions = readFileSync("src/app/(admin)/admin/editorial-actions.ts", "utf8");
 assert.ok(actions.includes("separationOfDutiesProblem("), "approval must check separation of duties");
 const migration = readFileSync("supabase/migrations/20261125170000_content_library_separation_of_duties.sql", "utf8");
 assert.ok(/created_by uuid/.test(migration) && /approved_by uuid/.test(migration));

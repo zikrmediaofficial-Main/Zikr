@@ -10,7 +10,7 @@ const read = (path) => {
   return readFileSync(path, "utf8");
 };
 
-const systemActions = read("src/app/(ar)/admin/system-actions.ts");
+const systemActions = read("src/app/(admin)/admin/system-actions.ts");
 if (/video_automation_ai_enabled"\s*\|\|\s*\)/.test(systemActions)) {
   failures.push("video automation boolean setting guard must not contain a trailing logical OR");
 }
@@ -251,23 +251,23 @@ if (!permissions.includes("'video.manage'")) failures.push("video.manage permiss
 if (!permissions.includes("'video.delete'")) failures.push("video.delete permission missing");
 if (!permissions.includes("'video.manage', 'video.delete'")) failures.push("video_manager role must own video permissions");
 
-const hub = read("src/app/(ar)/admin/video/page.tsx");
+const hub = read("src/app/(admin)/admin/video/page.tsx");
 // The hub is now a dashboard of eight cards and the studio owns its own doors, so a
 // destination is reachable if any of the hub's surfaces names it. The single config is where
 // the studio's doors and panels are declared; reading it here keeps this check about
 // reachability instead of about which file the link was typed into.
 const studioGroupsSource = read("src/features/admin/video-studio/config/studio-groups.ts");
-const studioPageSource = read("src/app/(ar)/admin/video/studio/page.tsx");
+const studioPageSource = read("src/app/(admin)/admin/video/studio/page.tsx");
 const adminNavigation = read("src/features/admin/config/navigation.ts");
 const hubSurfaces = [hub, studioPageSource, studioGroupsSource, adminNavigation].join("\n");
 for (const [href, route] of [
-  ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
-  ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
-  ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
-  ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
-  ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
-  ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
-  ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
+  ["/admin/video/requests", "src/app/(admin)/admin/video/requests/page.tsx"],
+  ["/admin/video/studio", "src/app/(admin)/admin/video/studio/page.tsx"],
+  ["/admin/video/studio/curated", "src/app/(admin)/admin/video/studio/curated/page.tsx"],
+  ["/admin/video/clips", "src/app/(admin)/admin/video/clips/page.tsx"],
+  ["/admin/video/templates", "src/app/(admin)/admin/video/templates/page.tsx"],
+  ["/admin/video/qa", "src/app/(admin)/admin/video/qa/page.tsx"],
+  ["/admin/video/performance", "src/app/(admin)/admin/video/performance/page.tsx"],
 ]) {
   if (!hubSurfaces.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
@@ -278,31 +278,31 @@ if (hub.includes("/admin/video-factory/")) {
 }
 
 const retiredAdminPages = [
-  "src/app/(ar)/admin/videos/page.tsx",
-  "src/app/(ar)/admin/video-factory/page.tsx",
-  "src/app/(ar)/admin/video-factory/sources/page.tsx",
-  "src/app/(ar)/admin/video-factory/scripts/page.tsx",
-  "src/app/(ar)/admin/video-factory/voices/page.tsx",
-  "src/app/(ar)/admin/video-factory/visuals/page.tsx",
-  "src/app/(ar)/admin/video-factory/templates/page.tsx",
-  "src/app/(ar)/admin/video-factory/qa/page.tsx",
-  "src/app/(ar)/admin/video-factory/queue/page.tsx",
-  "src/app/(ar)/admin/video-factory/scheduler/page.tsx",
-  "src/app/(ar)/admin/video-factory/publishing/page.tsx",
+  "src/app/(admin)/admin/videos/page.tsx",
+  "src/app/(admin)/admin/video-factory/page.tsx",
+  "src/app/(admin)/admin/video-factory/sources/page.tsx",
+  "src/app/(admin)/admin/video-factory/scripts/page.tsx",
+  "src/app/(admin)/admin/video-factory/voices/page.tsx",
+  "src/app/(admin)/admin/video-factory/visuals/page.tsx",
+  "src/app/(admin)/admin/video-factory/templates/page.tsx",
+  "src/app/(admin)/admin/video-factory/qa/page.tsx",
+  "src/app/(admin)/admin/video-factory/queue/page.tsx",
+  "src/app/(admin)/admin/video-factory/scheduler/page.tsx",
+  "src/app/(admin)/admin/video-factory/publishing/page.tsx",
 ];
 for (const retiredPath of retiredAdminPages) {
   if (existsSync(retiredPath)) failures.push("Retired admin compatibility page must be deleted, not redirected: " + retiredPath);
 }
 
-const page = read("src/app/(ar)/admin/video/studio/page.tsx");
+const page = read("src/app/(admin)/admin/video/studio/page.tsx");
 // The studio renders on the area's read permission and its writes keep manage. The page gate is the
 // read one; the generation routes are asserted separately below, and they still require video.manage.
 if (!page.includes('requireAdminPermission("video.read")')) failures.push("Video Studio admin page must require video.read to render");
 
-const canonicalQueue = read("src/app/(ar)/admin/video/requests/page.tsx");
+const canonicalQueue = read("src/app/(admin)/admin/video/requests/page.tsx");
 if (!canonicalQueue.includes("AdminVideoRequestsClient")) failures.push("Video Factory queue must render the feature-owned queue client");
 if (!canonicalQueue.includes('requireAdminPermission("video.read")')) failures.push("Video Factory queue must require video.read to render; its decisions keep video.manage");
-const socialClient = read("src/app/(ar)/admin/social/social-client.tsx");
+const socialClient = read("src/app/(admin)/admin/social/social-client.tsx");
 if (socialClient.includes('href="/admin/video-requests"') || socialClient.includes('href="/admin/videos"')) {
   failures.push("Video review links must target the canonical /admin/video/requests page, not a missing route");
 }
@@ -317,9 +317,9 @@ if (
 }
 
 for (const adminPage of [
-  "src/app/(ar)/admin/video/page.tsx",
-  "src/app/(ar)/admin/audio/tts/page.tsx",
-  "src/app/(ar)/admin/audio/quran/page.tsx",
+  "src/app/(admin)/admin/video/page.tsx",
+  "src/app/(admin)/admin/audio/tts/page.tsx",
+  "src/app/(admin)/admin/audio/quran/page.tsx",
 ]) {
   const source = read(adminPage);
   const rendersOnRead = source.includes('requireAdminPermission("video.read")');
@@ -331,7 +331,7 @@ for (const adminPage of [
 
 const client = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
 if (client.includes("SUPABASE_SERVICE_ROLE_KEY") || client.includes("createAdminClient")) failures.push("AI video client must not contain service-role access");
-const studioClientRoute = read("src/app/(ar)/admin/video/studio/page.tsx");
+const studioClientRoute = read("src/app/(admin)/admin/video/studio/page.tsx");
 for (const [panelId, modulePath] of [
   ["sources", "@/features/admin/video-studio/panels/sources-panel"],
   ["scripts", "@/features/admin/video-studio/panels/scripts-panel"],
@@ -350,8 +350,8 @@ const firstTab = (studioGroupsSource.match(/tabs:\s*\[\s*\{\s*id:\s*"([a-z-]+)"/
 if (firstTab !== "create") failures.push("Video Studio must keep the creation panel as the first tab");
 if (!studioClientRoute.includes('@/features/admin/video-studio/components/admin-video-studio-client')) failures.push("Video Studio must import its client from feature ownership");
 if (!canonicalQueue.includes('@/features/admin/video-requests/components/admin-video-requests-client')) failures.push("Video Requests page must import its client from feature ownership");
-if (existsSync("src/app/(ar)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");
-if (existsSync("src/app/(ar)/admin/videos/videos-client.tsx")) failures.push("Legacy Video Requests client must be moved out of app route folders");
+if (existsSync("src/app/(admin)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");
+if (existsSync("src/app/(admin)/admin/videos/videos-client.tsx")) failures.push("Legacy Video Requests client must be moved out of app route folders");
 
 const templateApi = read("src/app/api/admin/video/templates/route.ts");
 const templateStudio = read("src/features/admin/video-templates/components/template-studio-client.tsx");
@@ -488,9 +488,9 @@ if (!socialPublishing.includes("hasVideoApprovalForQueueItem(item)") ||
 }
 if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplate &&")) failures.push("pinned template renders must not be handed to external video providers");
 for (const [path, destinations] of [
-  ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
-  ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
-  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
+  ["src/app/(admin)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
+  ["src/app/(admin)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
+  ["src/app/(admin)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
 ]) {
   const source = read(path);
   if (source.includes("/admin/video-factory/")) failures.push(`${path} still links into the legacy video-factory tree`);

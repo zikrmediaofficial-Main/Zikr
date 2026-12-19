@@ -1,5 +1,5 @@
 // The public Worker is built from a tree with the admin surface deleted:
-//   rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+//   rm -rf "src/app/(admin)/admin" src/app/api/admin src/features/admin src/features/automation
 // That step is only safe while nothing outside those trees imports from them. The admin
 // secret vault broke that rule once: gemini-client, admin-rest and cloudinary imported
 // secret-resolver, the pruned build could not resolve it, and the release failed at
@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-const PRUNED_TREES = ["src/app/(ar)/admin", "src/app/api/admin", "src/features/admin", "src/features/automation"];
+const PRUNED_TREES = ["src/app/(admin)/admin", "src/app/api/admin", "src/features/admin", "src/features/automation"];
 
 const deployWorkflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 const pruneLine = deployWorkflow

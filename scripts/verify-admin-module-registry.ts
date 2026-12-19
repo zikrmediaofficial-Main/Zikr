@@ -51,7 +51,7 @@ const kidsModule = ADMIN_MODULES.find((item) => item.routes.includes("/admin/kid
 if (!kidsModule?.sourceTables.includes("kids_game_questions")) {
   failures.push("Kids module ownership inventory must include the restricted-answer kids_game_questions table.");
 }
-const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsActions = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
 for (const requiredGuard of [
   'requireAdminPermission("kids.manage")',
   'requireAdminStepUp("content.publish"',
@@ -70,24 +70,24 @@ for (const adminModule of ADMIN_MODULES) {
   if (!adminModule.sourceTables.length) failures.push(`Module has no declared source tables: ${adminModule.key}`);
 }
 const retiredAdminRouteFiles = [
-  "src/app/(ar)/admin/videos/page.tsx",
-  "src/app/(ar)/admin/video-factory/page.tsx",
-  "src/app/(ar)/admin/video-factory/sources/page.tsx",
-  "src/app/(ar)/admin/video-factory/scripts/page.tsx",
-  "src/app/(ar)/admin/video-factory/voices/page.tsx",
-  "src/app/(ar)/admin/video-factory/visuals/page.tsx",
-  "src/app/(ar)/admin/video-factory/templates/page.tsx",
-  "src/app/(ar)/admin/video-factory/qa/page.tsx",
-  "src/app/(ar)/admin/video-factory/queue/page.tsx",
-  "src/app/(ar)/admin/video-factory/scheduler/page.tsx",
-  "src/app/(ar)/admin/video-factory/publishing/page.tsx",
-  "src/app/(ar)/admin/ai-video/page.tsx",
-  "src/app/(ar)/admin/ai-video/curated/page.tsx",
-  "src/app/(ar)/admin/social/youtube-import/page.tsx",
-  "src/app/(ar)/admin/alerts/page.tsx",
-  "src/app/(ar)/admin/control/page.tsx",
-  "src/app/(ar)/admin/media/page.tsx",
-  "src/app/(ar)/admin/audio/site-audio/page.tsx",
+  "src/app/(admin)/admin/videos/page.tsx",
+  "src/app/(admin)/admin/video-factory/page.tsx",
+  "src/app/(admin)/admin/video-factory/sources/page.tsx",
+  "src/app/(admin)/admin/video-factory/scripts/page.tsx",
+  "src/app/(admin)/admin/video-factory/voices/page.tsx",
+  "src/app/(admin)/admin/video-factory/visuals/page.tsx",
+  "src/app/(admin)/admin/video-factory/templates/page.tsx",
+  "src/app/(admin)/admin/video-factory/qa/page.tsx",
+  "src/app/(admin)/admin/video-factory/queue/page.tsx",
+  "src/app/(admin)/admin/video-factory/scheduler/page.tsx",
+  "src/app/(admin)/admin/video-factory/publishing/page.tsx",
+  "src/app/(admin)/admin/ai-video/page.tsx",
+  "src/app/(admin)/admin/ai-video/curated/page.tsx",
+  "src/app/(admin)/admin/social/youtube-import/page.tsx",
+  "src/app/(admin)/admin/alerts/page.tsx",
+  "src/app/(admin)/admin/control/page.tsx",
+  "src/app/(admin)/admin/media/page.tsx",
+  "src/app/(admin)/admin/audio/site-audio/page.tsx",
 ];
 for (const retiredPath of retiredAdminRouteFiles) {
   if (existsSync(retiredPath)) failures.push("Retired admin compatibility route must be deleted: " + retiredPath);

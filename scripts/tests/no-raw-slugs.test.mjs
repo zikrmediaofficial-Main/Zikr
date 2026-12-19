@@ -33,7 +33,7 @@ const offenders = [];
 for (const file of walk(SRC)) {
   // The admin tables show slugs on purpose: an operator needs the address of the row they
   // are editing. The rule is about reader-facing pages.
-  if (relative(SRC, file).startsWith("app/(ar)/admin/") || relative(SRC, file).includes("/admin/")) continue;
+  if (relative(SRC, file).startsWith("app/(admin)/admin/") || relative(SRC, file).includes("/admin/")) continue;
   const source = readFileSync(file, "utf8");
   for (const match of source.matchAll(RENDERED_SLUG)) {
     offenders.push(relative(root, file) + ": " + match[0].trim());

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const page = readFileSync("src/app/(ar)/admin/android/page.tsx", "utf8");
+const page = readFileSync("src/app/(admin)/admin/android/page.tsx", "utf8");
 const platform = readFileSync("src/features/admin/services/platform.ts", "utf8");
 const verifier = readFileSync("scripts/verify-admin-health.mjs", "utf8");
 

@@ -170,11 +170,23 @@ function buildJsonLd(locale: "ar" | "en") {
 export async function RootDocument({
   locale,
   children,
+  chrome = "site",
 }: {
   locale: Locale;
   children: React.ReactNode;
+  /**
+   * Which document this is.
+   *
+   * "site" is the public site: the shell with the navbar, the footer, the install prompt and the
+   * analytics runtimes. "panel" is the admin panel, which must not wear any of that: a signed-in
+   * operator reading «تسجيل الدخول» in the header of the page whose own bar says super admin is
+   * being told two opposite things about their session. The panel draws its own chrome in
+   * src/app/(admin)/admin/layout.tsx, so here it gets a document and nothing else.
+   */
+  chrome?: "site" | "panel";
 }) {
   const { dir, lang } = localeMeta[locale];
+  const panel = chrome === "panel";
   const jsonLd = buildJsonLd(locale);
   const themeCss = buildThemeCss(parseSiteExperience((await getChromeSettings()).site_experience).colors);
 
@@ -202,7 +214,10 @@ export async function RootDocument({
         <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
         <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="manifest" href="/manifest.webmanifest" />
+        {/* The panel has its own manifest (set by the admin layout's metadata), so the public
+            site's manifest link is not printed here: two manifest links make the browser pick
+            one at random and the admin can end up installing the public site. */}
+        {panel ? null : <link rel="manifest" href="/manifest.webmanifest" />}
         {/* Same-origin, so it survives a blocked inline script or a failed hydration: if the
             route fallback is still on screen after a full load, it reloads once, then offers
             a real retry instead of an endless spinner. */}
@@ -222,18 +237,22 @@ export async function RootDocument({
           amiri.variable,
         ].join(" ")}
       >
-        <WebAdvertisingRuntime />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-        />
-        <OfflineNavigationGuard />
-        <GoogleTagManager />
-        <SiteShell locale={locale}>{children}</SiteShell>
-        <NativeCapacitorBridgeLoader />
-        <SettingsSync />
-        <DeferredRuntime />
-        <BehaviorAnalytics />
+        {panel ? children : (
+          <>
+            <WebAdvertisingRuntime />
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+            />
+            <OfflineNavigationGuard />
+            <GoogleTagManager />
+            <SiteShell locale={locale}>{children}</SiteShell>
+            <NativeCapacitorBridgeLoader />
+            <SettingsSync />
+            <DeferredRuntime />
+            <BehaviorAnalytics />
+          </>
+        )}
       </body>
     </html>
   );

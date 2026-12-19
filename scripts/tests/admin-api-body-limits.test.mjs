@@ -5,7 +5,7 @@ const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
 const writtenRoute = read("src/app/api/admin/social/written/route.ts");
 const sectionsRoute = read("src/app/api/admin/sections/route.ts");
 const pageViewRoute = read("src/app/api/admin/page-view/route.ts");
-const adminLayout = read("src/app/(ar)/admin/layout.tsx");
+const adminLayout = read("src/app/(admin)/admin/layout.tsx");
 const analyticsService = read("src/features/admin/services/analytics.ts");
 const videoRoute = read("src/app/api/admin/videos/[id]/route.ts");
 const writtenPost = writtenRoute.slice(writtenRoute.indexOf("export async function POST"));

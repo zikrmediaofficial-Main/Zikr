@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { getAdminSettings } from "@/features/admin/services/platform";
-import { saveCustomVideoSpacesAction } from "@/app/(ar)/admin/system-actions";
+import { saveCustomVideoSpacesAction } from "@/app/(admin)/admin/system-actions";
 import { AI_VISUAL_POLICY_TEXT, AI_VISUAL_POLICY_VERSION } from "@/features/videos/providers/ai-visual-policy";
 import { getVideoEngineConfig, type VideoProviderName } from "@/features/videos/providers/types";
 import { explainProviderRouting } from "@/features/videos/providers/provider-dry-run";

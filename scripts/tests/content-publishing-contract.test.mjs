@@ -80,7 +80,7 @@ assert.match(
   "content publication must use the version read before the approval check to prevent stale concurrent updates",
 );
 
-const consoleSource = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
+const consoleSource = readFileSync("src/app/(admin)/admin/content/content-console.tsx", "utf8");
 assert.match(consoleSource, /activeSchedule\.status === "processing" \? "قيد النشر"/,
   "the Admin content console must distinguish in-flight publication from a future schedule");
 // The console renders this across lines now that the table is the shared one; the assertion is about the
@@ -142,7 +142,7 @@ assert.match(
   "missing queue state must leave content unchanged for manual reconciliation",
 );
 
-const adminActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const adminActions = readFileSync("src/app/(admin)/admin/content-actions.ts", "utf8");
 const activeQueueMigration = readFileSync("supabase/migrations/20261113230000_content_publish_queue_one_active_item.sql", "utf8");
 assert.match(activeQueueMigration, /CREATE UNIQUE INDEX IF NOT EXISTS content_publish_queue_one_active_item[\s\S]*?WHERE status IN \('queued', 'processing'\)/,
   "the database must allow at most one queued or processing schedule per content item");
@@ -174,7 +174,7 @@ assert.match(
   /table === "articles"[\s\S]*?automationPublicationHold === true/,
   "the admin scheduling action must reject articles that still carry an explicit unpublish hold",
 );
-const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsActions = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
 assert.match(kidsActions, /if \(published \|\| ageAppropriate\) await requireAdminStepUp\("content\.publish", "\/admin\/kids"\)/,
   "publishing Kids content or approving its age suitability must require destructive-action step-up MFA");
 

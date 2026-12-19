@@ -16,11 +16,11 @@ import {
  */
 
 const studioPage = readFileSync(
-  fileURLToPath(new URL("../../src/app/(ar)/admin/video/studio/page.tsx", import.meta.url)),
+  fileURLToPath(new URL("../../src/app/(admin)/admin/video/studio/page.tsx", import.meta.url)),
   "utf8",
 );
 const dashboardPage = readFileSync(
-  fileURLToPath(new URL("../../src/app/(ar)/admin/video/page.tsx", import.meta.url)),
+  fileURLToPath(new URL("../../src/app/(admin)/admin/video/page.tsx", import.meta.url)),
   "utf8",
 );
 

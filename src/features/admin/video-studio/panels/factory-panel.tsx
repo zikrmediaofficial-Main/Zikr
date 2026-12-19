@@ -1,5 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { saveVideoAutomationSettingAction } from "@/app/(ar)/admin/system-actions";
+import { saveVideoAutomationSettingAction } from "@/app/(admin)/admin/system-actions";
 import { getAdminSettings } from "@/features/admin/services/platform";
 import {
   ADMIN_SETTING_REGISTRY,

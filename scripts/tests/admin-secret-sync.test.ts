@@ -242,7 +242,7 @@ assert.ok(
 );
 
 // ── 8. The page reports the two new facts rather than asserting them ───────
-const page = readFileSync(new URL("../../src/app/(ar)/admin/secrets/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../../src/app/(admin)/admin/secrets/page.tsx", import.meta.url), "utf8");
 assert.ok(page.includes("masterKeyStatus"), "the screen must report where the master key came from");
 assert.ok(page.includes("recentSyncRuns"), "the screen must report the last sync");
 assert.ok(page.includes("irrecoverable"), "the screen must flag keys that cannot be regenerated");

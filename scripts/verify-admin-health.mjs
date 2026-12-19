@@ -9,7 +9,7 @@ if (!apiHealth.includes("const connected = await assertSupabaseConnection()") ||
   throw new Error("Admin health must surface a failed Supabase data-plane probe instead of reporting unconditional success");
 }
 
-const page = readFileSync("src/app/(ar)/admin/health/page.tsx", "utf8");
+const page = readFileSync("src/app/(admin)/admin/health/page.tsx", "utf8");
 
 if (!server.includes("filter?: { column: string; value?: string; op?: \"eq\" | \"gte\" | \"notNull\" }")) {
   throw new Error("Admin count helper must support exact status-filtered counts");

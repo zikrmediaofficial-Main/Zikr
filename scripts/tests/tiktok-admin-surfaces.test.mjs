@@ -18,9 +18,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const SOCIAL_CLIENT = "src/app/(ar)/admin/social/social-client.tsx";
+const SOCIAL_CLIENT = "src/app/(admin)/admin/social/social-client.tsx";
 const SOCIAL_ROUTE = "src/app/api/admin/social/route.ts";
-const ANALYTICS_DASHBOARD = "src/app/(ar)/admin/analytics/analytics-dashboard.tsx";
+const ANALYTICS_DASHBOARD = "src/app/(admin)/admin/analytics/analytics-dashboard.tsx";
 const PLATFORM_AVAILABILITY = "src/features/social/services/platform-availability.ts";
 const TIKTOK_CONNECTION = "src/features/social/services/tiktok-connection.ts";
 const STATE_STRIP = "src/features/admin/components/platform-state-strip.tsx";
@@ -107,8 +107,8 @@ check(
 // 2. Per-platform state, readable without colour.
 // The queue row and the phone card moved into their own components when the queue was split, so the
 // strip is counted across the files that render those two surfaces rather than inside the screen file.
-const queueRowView = readFileSync("src/app/(ar)/admin/social/queue-row-view.ts", "utf8");
-const queueCards = readFileSync("src/app/(ar)/admin/social/queue-cards.tsx", "utf8");
+const queueRowView = readFileSync("src/app/(admin)/admin/social/queue-row-view.ts", "utf8");
+const queueCards = readFileSync("src/app/(admin)/admin/social/queue-cards.tsx", "utf8");
 check(
   [socialClient, queueRowView, queueCards].join("\n").includes("PlatformStateStrip") &&
     ((socialClient + queueRowView + queueCards).match(/<PlatformStateStrip\b/g) ?? []).length >= 2,

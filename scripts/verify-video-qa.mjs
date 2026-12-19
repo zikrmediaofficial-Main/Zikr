@@ -199,7 +199,7 @@ for (const token of ["workflow: \"kids-series\"", "workflow: \"promo-campaign\""
 // the studio page's tab row rather than by the create form. The contract follows the
 // mount: every family must be a tab that renders its own generator, and none of them
 // may go back to being a collapsed section inside the create panel.
-const studioPage = read("src/app/(ar)/admin/video/studio/page.tsx");
+const studioPage = read("src/app/(admin)/admin/video/studio/page.tsx");
 const studioGroupsSource = read("src/features/admin/video-studio/config/studio-groups.ts");
 for (const [label, component] of [
   ["ليل", "<LaylProgramPanel />"],

@@ -170,9 +170,9 @@ const api = read("src/app/api/admin/video/templates/route.ts");
 const createApi = read("src/app/api/admin/videos/create/route.ts");
 const worker = read("scripts/jobs/template-video-automation.ts");
 const automation = read("src/features/videos/services/video-automation.ts");
-const adminPage = read("src/app/(ar)/admin/video/templates/page.tsx");
+const adminPage = read("src/app/(admin)/admin/video/templates/page.tsx");
 const studioClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
-const templateStudioPage = read("src/app/(ar)/admin/video/templates/page.tsx");
+const templateStudioPage = read("src/app/(admin)/admin/video/templates/page.tsx");
 const englishLabels = studioClient.slice(studioClient.indexOf("const ASSET_LABELS_EN:"), studioClient.indexOf("const getAssetLabel"));
 assert.match(templateStudioPage, /getRequestLocale/,
   "Template Studio page must resolve the same locale selected by the visitor");

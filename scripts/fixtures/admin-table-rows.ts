@@ -126,7 +126,7 @@ export const mediaLibraryRows = [
 
 // The project explorer's resource list, in the shape the GitHub-backed index returns.
 export const omnisResourceRows = [
-  { path: "src/app/(ar)/admin/omnis/project/page.tsx", category: "page", size: 5_412 },
+  { path: "src/app/(admin)/admin/omnis/project/page.tsx", category: "page", size: 5_412 },
   { path: "src/app/api/admin/media/route.ts", category: "api", size: 2_108 },
   { path: "src/features/admin/services/omnis-project-index.ts", category: "service", size: 9_874 },
   { path: "src/features/kids/components/game-runtime/phaser-runner-scene.tsx", category: "component", size: 14_206 },

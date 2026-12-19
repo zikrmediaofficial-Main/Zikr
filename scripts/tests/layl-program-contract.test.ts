@@ -151,7 +151,7 @@ const panel = readFileSync("src/features/admin/video-studio/components/layl-prog
 // The families are peers of the other studio panels now, so Layl is mounted by the
 // studio page's tab row rather than inside the create form. The contract follows the
 // mount: it must be a tab in that row, not a footnote under the six steps.
-const studio = readFileSync("src/app/(ar)/admin/video/studio/page.tsx", "utf8");
+const studio = readFileSync("src/app/(admin)/admin/video/studio/page.tsx", "utf8");
 assert.ok(panel.includes("/api/admin/videos/create"), "Layl must submit into the existing production queue");
 assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its actual production queue");
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");

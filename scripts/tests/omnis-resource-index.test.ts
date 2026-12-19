@@ -4,7 +4,7 @@ import { analyzeOmnisResourceImpact, classifyOmnisResource, normalizeOmnisResour
 import { buildOmnisImportGraph, getTransitiveOmnisImporters } from "@/features/admin/omnis/import-graph";
 
 test("resource classifier recognizes core project resource categories", () => {
-  assert.equal(classifyOmnisResource("src/app/(ar)/admin/page.tsx"), "page");
+  assert.equal(classifyOmnisResource("src/app/(admin)/admin/page.tsx"), "page");
   // source-path-ok: a synthetic classifier fixture, not a file this test reads
   assert.equal(classifyOmnisResource("src/app/api/admin/route.ts"), "api");
   assert.equal(classifyOmnisResource("src/features/admin/components/panel.tsx"), "component");
@@ -55,15 +55,15 @@ test("build-time import graph resolves aliases, relative imports, transitive par
     files: [
       "src/features/admin/omnis/contracts.ts",
       "src/features/admin/omnis/commands.ts",
-      "src/app/(ar)/admin/omnis/page.tsx",
+      "src/app/(admin)/admin/omnis/page.tsx",
       "scripts/tests/omnis-admin.test.ts",
       "src/features/admin/omnis/external.ts",
     ],
     specifiersByFile: {
       "src/features/admin/omnis/contracts.ts": [],
       "src/features/admin/omnis/commands.ts": ["./contracts"],
-      "src/app/(ar)/admin/omnis/page.tsx": ["@/features/admin/omnis/commands"],
-      "scripts/tests/omnis-admin.test.ts": ["../../src/app/(ar)/admin/omnis/page"],
+      "src/app/(admin)/admin/omnis/page.tsx": ["@/features/admin/omnis/commands"],
+      "scripts/tests/omnis-admin.test.ts": ["../../src/app/(admin)/admin/omnis/page"],
       "src/features/admin/omnis/external.ts": ["react"],
     },
     commitSha: "cccccccccccccccccccccccccccccccccccccccc",
@@ -72,12 +72,12 @@ test("build-time import graph resolves aliases, relative imports, transitive par
   assert.equal(graph.edgeCount, 3);
   assert.deepEqual(
     getTransitiveOmnisImporters(graph, "src/features/admin/omnis/contracts.ts"),
-    ["scripts/tests/omnis-admin.test.ts", "src/app/(ar)/admin/omnis/page.tsx", "src/features/admin/omnis/commands.ts"],
+    ["scripts/tests/omnis-admin.test.ts", "src/app/(admin)/admin/omnis/page.tsx", "src/features/admin/omnis/commands.ts"],
   );
   assert.deepEqual(graph.imports["src/features/admin/omnis/external.ts"], []);
   const impact = analyzeOmnisResourceImpact("src/features/admin/omnis/commands.ts", graph);
   assert.equal(impact?.confidence, "import-graph");
-  assert.ok(impact?.impactedFiles.includes("src/app/(ar)/admin/omnis/page.tsx"));
+  assert.ok(impact?.impactedFiles.includes("src/app/(admin)/admin/omnis/page.tsx"));
   assert.ok(impact?.relatedTests.includes("scripts/tests/omnis-admin.test.ts"));
   assert.ok(impact?.directModules.includes("global-command"));
 });

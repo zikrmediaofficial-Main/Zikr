@@ -64,7 +64,7 @@ assert.equal(future.ageMinutes, 0, "a future timestamp clamps to zero rather tha
 
 // 7. The source contracts: every reader uses the lease, and the purge route takes over an expired one.
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
-const actions = read("src/app/(ar)/admin/system-actions.ts");
+const actions = read("src/app/(admin)/admin/system-actions.ts");
 assert.match(actions, /const lease = readPurgeLease\(purgeRows\)/,
   "the automation switch must read the lock as a dated lease");
 assert.match(actions, /if \(purgeLeaseBlocksGeneration\(lease\)\)/,
@@ -125,7 +125,7 @@ assert.match(
   "the page's four reads stay four: the lock rides the settings read instead of adding a fifth",
 );
 
-const centrePage = read("src/app/(ar)/admin/video/control-centre/page.tsx");
+const centrePage = read("src/app/(admin)/admin/video/control-centre/page.tsx");
 assert.match(centrePage, /<PurgeLeaseNote section=\{snapshot\.purgeLease\} \/>/, "the page must render the lease note");
 assert.match(centrePage, /if \(!line\) return null;/, "the note must render nothing when the lease is clear");
 assert.ok(

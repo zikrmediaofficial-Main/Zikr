@@ -1516,7 +1516,12 @@ footer {
 /* The sheet the cards sit on. #main-content turns the layout's dark green root
    into a white page; sunk paper puts the cards back in front of the page and
    matches the reading surface the rest of the site uses. */
-#main-content .admin-surface {
+/* The panel is its own document root since 19 Dec: it no longer sits inside the public
+   site's <main id="main-content">, so the descendant selector that painted its paper could
+   never match again and the panel drew its content on the dark emerald body. .admin-surface
+   is only ever set by the admin layout, so scoping the paper to it directly is the same
+   promise with the ancestor it actually has. */
+.admin-surface {
   background-color: var(--paper-sunk, #f3ecdd) !important;
 }
 

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
 const cloudinaryUpload = read("src/features/media/services/cloudinary.ts");
 const adminUploadRoute = read("src/app/api/admin/cloudinary/image/route.ts");
-const kidsAdminActions = read("src/app/(ar)/admin/kids/actions.ts");
+const kidsAdminActions = read("src/app/(admin)/admin/kids/actions.ts");
 const orphanCompensation = read("src/features/media/services/cloudinary-orphan-compensation.ts");
 
 assert.match(

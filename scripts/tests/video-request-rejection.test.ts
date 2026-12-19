@@ -73,7 +73,7 @@ assert.match(
 
 // Two other admin surfaces render video statuses with their own label maps. A state
 // with no label there shows as a raw key, which is worse than a wrong word.
-const queuesPage = readFileSync("src/app/(ar)/admin/queues/page.tsx", "utf8");
+const queuesPage = readFileSync("src/app/(admin)/admin/queues/page.tsx", "utf8");
 assert.match(queuesPage, /needs_source: "بحاجة إلى مصدر"/, "the queues page has words for it");
 const requestsClient = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
 assert.match(requestsClient, /needs_source: "بحاجة إلى مصدر"/, "the requests page has words for it");

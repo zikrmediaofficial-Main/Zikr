@@ -7,7 +7,7 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
-import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/(ar)/admin/system-actions";
+import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/(admin)/admin/system-actions";
 
 export const metadata: Metadata = { title: "تنبيهات الإدارة | الأدمن" };
 

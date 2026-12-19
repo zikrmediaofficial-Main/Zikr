@@ -356,7 +356,7 @@ assert.match(youtubeCallbackSource, /maxResults", "50"/, "OAuth callback must re
 assert.match(youtubeCallbackSource, /pageToken/, "OAuth callback must follow Google channel pagination");
 assert.match(youtubeCallbackSource, /channel_lookup_incomplete/, "OAuth callback must not misreport a bounded incomplete lookup as a missing channel");
 assert.match(youtubeCallbackSource, /channel_selection_required/, "OAuth callback must fail closed when multiple channels are returned without a configured channel ID");
-const socialClientSource = readFileSync(new URL("../../src/app/(ar)/admin/social/social-client.tsx", import.meta.url), "utf8");
+const socialClientSource = readFileSync(new URL("../../src/app/(admin)/admin/social/social-client.tsx", import.meta.url), "utf8");
 assert.match(socialClientSource, /channel_selection_required/, "the admin UI must explain how to resolve an ambiguous multi-channel OAuth result");
 assert.match(socialClientSource, /channel_lookup_incomplete/, "the admin UI must explain when a bounded channel lookup needs another attempt");
 

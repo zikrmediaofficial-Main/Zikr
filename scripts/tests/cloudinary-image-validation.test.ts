@@ -182,7 +182,7 @@ await assert.rejects(
 );
 assert.equal(destroyRequests, 1, "a non-Cloudinary URL must not reach Cloudinary");
 
-const kidsActionSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsActionSource = readFileSync("src/app/(admin)/admin/kids/actions.ts", "utf8");
 assert.match(kidsActionSource, /featured_image_url=eq\.[\s\S]*?encodeURIComponent\(secureUrl\)/, "Kids compensation must check the exact persisted image URL before deletion");
 assert.ok(
   kidsActionSource.includes("if (hasFeaturedImageFile || featuredImageUrl)") &&
@@ -271,7 +271,7 @@ assert.ok(
   mediaAssetsSource.includes('...(input.folder === "kids" ? { scope: "kids", section: "kids" } : {})'),
   "assets uploaded into the Kids folder must carry the metadata scope consumed by Kids governance",
 );
-const kidsAssetsPageSource = readFileSync("src/app/(ar)/admin/kids/assets/page.tsx", "utf8");
+const kidsAssetsPageSource = readFileSync("src/app/(admin)/admin/kids/assets/page.tsx", "utf8");
 assert.ok(
   kidsAssetsPageSource.includes("asset.asset_type, asset.media_type"),
   "Kids governance must include legacy assets explicitly typed as Kids even when metadata tags are absent",
@@ -342,7 +342,7 @@ assert.equal(
 );
 
 
-const mediaClientSource = readFileSync("src/app/(ar)/admin/media/media-client.tsx", "utf8");
+const mediaClientSource = readFileSync("src/app/(admin)/admin/media/media-client.tsx", "utf8");
 assert.ok(
   mediaClientSource.includes("MAX_MEDIA_IMAGE_BYTES") &&
     mediaClientSource.includes("selectFile") &&

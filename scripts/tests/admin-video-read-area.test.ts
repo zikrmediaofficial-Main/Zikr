@@ -8,7 +8,7 @@ import {
 } from "../../src/lib/access/admin-permissions";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
-const VIDEO_ROOT = "src/app/(ar)/admin/video";
+const VIDEO_ROOT = "src/app/(admin)/admin/video";
 
 function pageRoutes(dir: string): string[] {
   const out: string[] = [];
@@ -16,7 +16,7 @@ function pageRoutes(dir: string): string[] {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...pageRoutes(full));
     else if (entry === "page.tsx") {
-      const rel = relative("src/app/(ar)/admin", full).replace(/\/page\.tsx$/, "").replace(/\\/g, "/");
+      const rel = relative("src/app/(admin)/admin", full).replace(/\/page\.tsx$/, "").replace(/\\/g, "/");
       out.push(`/admin/${rel}`);
     }
   }
@@ -52,7 +52,7 @@ assert.ok(!reader.includes("video.delete"), "video_reader must not hold video.de
 const routes = pageRoutes(VIDEO_ROOT);
 assert.ok(routes.length >= 10, `expected the video area to have at least ten pages, found ${routes.length}`);
 for (const route of routes) {
-  const source = read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`);
+  const source = read(`src/app/(admin)/admin${route.slice("/admin".length)}/page.tsx`);
   assert.match(source, /requireAdminPermission\(["']video\.read["']\)/, `${route} must render on video.read`);
   assert.doesNotMatch(source, /requireAdminPermission\(["']video\.manage["']\)/, `${route} must not require video.manage to render`);
 }
@@ -84,7 +84,7 @@ for (const file of writeGuards) {
   assert.match(source, /video\.manage/, `${file} writes, so it must keep asking for video.manage`);
   assert.ok(!source.includes("video.read"), `${file} must not accept the read permission for a write`);
 }
-for (const file of ["src/app/(ar)/admin/system-actions.ts", "src/app/(ar)/admin/omnis/actions.ts"]) {
+for (const file of ["src/app/(admin)/admin/system-actions.ts", "src/app/(admin)/admin/omnis/actions.ts"]) {
   const source = read(file);
   assert.ok(!source.includes("video.read"), `${file} writes, so it must not be gated on video.read`);
 }
@@ -126,7 +126,7 @@ for (const dir of clientDirs) {
 }
 
 // Each page resolves once and passes the answer down; each client gates its own writes on it.
-const requestsPage = read("src/app/(ar)/admin/video/requests/page.tsx");
+const requestsPage = read("src/app/(admin)/admin/video/requests/page.tsx");
 assert.match(requestsPage, /const access = videoAreaAccess\(admin\.role\)/, "the requests page resolves access once");
 assert.match(requestsPage, /canManage=\{access\.canManage\}/, "the requests page passes canManage down");
 const requestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
@@ -135,14 +135,14 @@ assert.match(requestsClient, /disabled=\{!canManage \|\|/, "the bulk approval is
 assert.match(requestsClient, /\{canManage && request\.status === "failed"/, "retry is not offered to a reader");
 assert.match(requestsClient, /\{canManage && request\.status === "completed"/, "approval is not offered to a reader");
 
-const clipsPage = read("src/app/(ar)/admin/video/clips/page.tsx");
+const clipsPage = read("src/app/(admin)/admin/video/clips/page.tsx");
 assert.match(clipsPage, /canManage=\{videoAreaAccess\(admin\.role\)\.canManage\}/, "the clips page passes canManage down");
 const clipsClient = read("src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 assert.match(clipsClient, /hidden=\{!canManage\}/, "the clip registration form is not shown to a reader");
 assert.match(clipsClient, /\{canManage && clip\.status === "pending"/, "clip approval is not offered to a reader");
 assert.match(clipsClient, /\{canManage && clip\.status !== "retired"/, "clip retirement is not offered to a reader");
 
-const templatesPage = read("src/app/(ar)/admin/video/templates/page.tsx");
+const templatesPage = read("src/app/(admin)/admin/video/templates/page.tsx");
 assert.match(templatesPage, /canManage=\{access\.canManage\}/, "the templates page passes canManage down");
 const templatesClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 for (const control of ["createVersion", "approve(version)", "activate(version)", "runPreview(version)"]) {
@@ -153,7 +153,7 @@ for (const control of ["createVersion", "approve(version)", "activate(version)",
   );
 }
 
-const studioPage = read("src/app/(ar)/admin/video/studio/page.tsx");
+const studioPage = read("src/app/(admin)/admin/video/studio/page.tsx");
 assert.match(studioPage, /const writable = \(node: ReactNode\) => \(canManage \? node : <ReadOnlyNote \/>\)/, "the studio wraps every write panel the same way");
 for (const panel of ["LaylProgramPanel", "HadyGenerator", "ProphetsPanel", "ProphetGenerator", "KidsGenerator", "PromoGenerator", "SourcesPanel", "ScriptsPanel", "VoicesPanel", "AssetsPanel"]) {
   assert.ok(studioPage.includes(`writable(<${panel}`) || studioPage.includes(`writable(\n      <${panel}`), `${panel} writes, so a reader must not be shown it`);
@@ -169,7 +169,7 @@ assert.match(
 );
 assert.match(studioPage, /\{canManage \? <PurgeGeneratedVideosControl \/> : null\}/, "the purge control is not shown to a reader");
 
-const libraryPage = read("src/app/(ar)/admin/video/library/page.tsx");
+const libraryPage = read("src/app/(admin)/admin/video/library/page.tsx");
 for (const control of ["UseAsClipButton", "NextKidsEpisodeButton", "NextLaylEpisodeButton"]) {
   assert.ok(libraryPage.includes(`access.canManage && <${control}`) || libraryPage.includes(`access.canManage ? (\n                  <${control}`), `${control} writes, so a reader must not be offered it`);
 }

@@ -1,6 +1,6 @@
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { readNotesFor, type NoteEntityType } from "@/features/admin/services/notes";
-import { createNoteAction, resolveNoteAction } from "@/app/(ar)/admin/notes-actions";
+import { createNoteAction, resolveNoteAction } from "@/app/(admin)/admin/notes-actions";
 
 /**
  * لوحة الملاحظات على عنصر واحد: فيلم أو منشور أو عنصر محتوى.

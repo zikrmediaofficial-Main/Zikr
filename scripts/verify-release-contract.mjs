@@ -16,7 +16,7 @@ assert.ok(existsSync(`docs/releases/${version}.md`), "release notes must exist f
 assert.ok(read(`docs/releases/${version}.md`).includes(`Release tag: \`v${version}\``), "release notes must reference the canonical release tag");
 
 const releaseManager = read("src/features/releases/services/github-release-manager.ts");
-const releaseAction = read("src/app/(ar)/admin/release/actions.ts");
+const releaseAction = read("src/app/(admin)/admin/release/actions.ts");
 assert.ok(releaseManager.includes("getAndroidReleaseSigningPreflightStatus"), "Admin release manager must check protected GPG readiness");
 assert.ok(releaseManager.includes("requestAndroidReleaseSigningPreflight"), "Admin release manager must expose the protected no-mutation signing preflight");
 assert.ok(releaseManager.includes("sign-android-release-tag.yml"), "Admin release manager must delegate signed tag creation to the protected runner");
@@ -30,7 +30,7 @@ assert.ok(releaseAction.includes("getAndroidReleaseSigningPreflightStatus"), "An
 assert.ok(releaseAction.includes("requestAndroidReleaseSigningPreflight"), "Android release action must expose a no-mutation preflight action");
 assert.ok(releaseAction.includes("recordAdminAuditEventSafely"), "Android release preparation must be audited after commit");
 
-const releaseAdminRecoveryPage = read("src/app/(ar)/admin/release/page.tsx");
+const releaseAdminRecoveryPage = read("src/app/(admin)/admin/release/page.tsx");
 assert.ok(releaseManager.includes("recreateStuckAndroidRelease"), "Android release manager must expose guarded stuck-release recovery");
 assert.ok(releaseManager.includes('method: "DELETE"'), "Stuck-release recovery must remove the exact draft release and tag before retrying");
 assert.ok(releaseManager.includes("release.draft !== true") && releaseManager.includes("release.immutable === true"), "Stuck Android recovery must refuse published or immutable GitHub Releases");
@@ -45,11 +45,11 @@ assert.ok(releaseAdminRecoveryPage.includes("operationCanRecover") && releaseAdm
 assert.ok(releaseAdminRecoveryPage.includes("لن يتم حذف أي Release منشور"), "Admin Release Center must explain that published releases are protected");
 assert.ok(releaseAction.includes('requireAdminStepUp("release.manage", "/admin/release")'), "Android release preparation must honor step-up authentication");
 assert.ok(releaseAction.includes("assertNoActiveReleaseOperation"), "Android release action must prevent overlapping operations");
-const androidAdminAction = read("src/app/(ar)/admin/android/actions.ts");
+const androidAdminAction = read("src/app/(admin)/admin/android/actions.ts");
 assert.ok(androidAdminAction.includes('requireAdminStepUp("android.manage", "/admin/android")'), "Android release-setting changes must honor the destructive-action step-up policy");
 assert.ok(androidAdminAction.includes("getStableReleaseByTag"), "Pinned Android releases must be validated against a published stable GitHub release");
 assert.ok(androidAdminAction.includes("لا يمكن تثبيت إصدار غير منشور"), "Pinned Android releases must fail closed when APK/AAB artifacts are missing");
-const androidAdminPage = read("src/app/(ar)/admin/android/page.tsx");
+const androidAdminPage = read("src/app/(admin)/admin/android/page.tsx");
 assert.ok(androidAdminPage.includes("getStableAndroidReleases"), "Admin Android release choices must use the shared stable GitHub release reader");
 assert.ok(!releaseManager.includes("buildTag"), "Android release manager must not create a redundant -build tag");
 const androidTagSigningWorkflow = read(".github/workflows/sign-android-release-tag.yml");
@@ -368,7 +368,7 @@ assert.ok(mobileNav.includes('href: "/api/download/android"'), "The mobile navig
 assert.ok(footer.includes('href="/api/download/android"') && footer.includes("Download APK"), "The global footer must expose the direct Android APK download");
 assert.ok(homePage.includes("AndroidReleaseCard"), "The homepage must surface the Android release card");
 
-const releaseAdminPage = read("src/app/(ar)/admin/release/page.tsx");
+const releaseAdminPage = read("src/app/(admin)/admin/release/page.tsx");
 assert.ok(releaseAdminPage.includes("operationIsStale") && releaseAdminPage.includes("operationNeedsReview"), "Release center must distinguish stale and unverified prior operations");
 assert.ok(releaseAdminPage.includes("android-signing-preflight") && releaseAdminPage.includes("getAndroidReleaseSigningPreflightStatus"), "Release center must display exact-SHA signing preflight status");
 assert.ok(releaseAdminPage.includes("disabled={!signingPreflight?.ready || operationIsActive || operationNeedsReview}"), "Release action must remain disabled until protected GPG preflight succeeds");

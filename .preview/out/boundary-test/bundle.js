@@ -27319,7 +27319,7 @@ var CardFooter = React.forwardRef(({ className, ...props }, ref) => /* @__PURE__
 ));
 CardFooter.displayName = "CardFooter";
 
-// src/app/(ar)/admin/social/queue-health-panel.tsx
+// src/app/(admin)/admin/social/queue-health-panel.tsx
 var import_jsx_runtime3 = __toESM(require_jsx_runtime());
 function count(value, loading) {
   if (loading) return "\u2026";
@@ -27375,7 +27375,7 @@ function QueueHealthPanel({
   ] });
 }
 
-// src/app/(ar)/admin/social/queue-summary-tiles.tsx
+// src/app/(admin)/admin/social/queue-summary-tiles.tsx
 var import_jsx_runtime4 = __toESM(require_jsx_runtime());
 function QueueSummaryTiles({
   tiles,
@@ -27590,7 +27590,7 @@ function formatAdminDateTime(value, options) {
   return format(value, { dateStyle: "short", timeStyle: "medium" }, options);
 }
 
-// src/app/(ar)/admin/social/queue-row-view.ts
+// src/app/(admin)/admin/social/queue-row-view.ts
 var STATUS_ORDER = [
   "queued",
   "processing",
@@ -27727,7 +27727,7 @@ function facebookReelsInsightsSummary(item, permissionGranted) {
   ].filter(Boolean).join(" \xB7 ") || "\u0644\u0627 \u062A\u0648\u062C\u062F \u0625\u062D\u0635\u0627\u0621\u0627\u062A Reels \u0645\u062A\u0627\u062D\u0629";
 }
 
-// src/app/(ar)/admin/social/queue-cards.tsx
+// src/app/(admin)/admin/social/queue-cards.tsx
 var import_jsx_runtime9 = __toESM(require_jsx_runtime());
 function QueueCards({
   items,

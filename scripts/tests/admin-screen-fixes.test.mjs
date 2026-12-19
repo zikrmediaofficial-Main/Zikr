@@ -2,21 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
-const library = read("src/app/(ar)/admin/library/page.tsx");
-const queues = read("src/app/(ar)/admin/queues/page.tsx");
+const library = read("src/app/(admin)/admin/library/page.tsx");
+const queues = read("src/app/(admin)/admin/queues/page.tsx");
 const knowledge = read("src/features/admin/services/knowledge.ts");
-const contentPage = read("src/app/(ar)/admin/content/page.tsx");
+const contentPage = read("src/app/(admin)/admin/content/page.tsx");
 const contentService = read("src/features/admin/services/content.ts");
-const knowledgePage = read("src/app/(ar)/admin/knowledge/page.tsx");
+const knowledgePage = read("src/app/(admin)/admin/knowledge/page.tsx");
 const videos = read("src/app/(ar)/videos/page.tsx");
 const facebookPosts = read("src/features/social/services/facebook-public-posts.ts");
 const mediaRoute = read("src/app/api/admin/media/route.ts");
-const mediaClient = read("src/app/(ar)/admin/media/media-client.tsx");
+const mediaClient = read("src/app/(admin)/admin/media/media-client.tsx");
 
 // Sources is a panel on the studio page now; the inventory contract moved with it.
 const videoSourcesPage = read("src/features/admin/video-studio/panels/sources-panel.tsx");
 const videoSourcesLogo = read("src/features/admin/video-sources/components/source-logo.tsx");
-const youtubeSocialClient = read("src/app/(ar)/admin/social/social-client.tsx");
+const youtubeSocialClient = read("src/app/(admin)/admin/social/social-client.tsx");
 const videoRequestApi = read("src/app/api/admin/videos/route.ts");
 const templateStudioClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 assert.match(videoSourcesPage, /content_agent_sources/);
@@ -110,11 +110,11 @@ assert.ok(videoRequestsClient.includes("offset=${safePage * PAGE_SIZE}"), "Video
 assert.ok(videoRequestsClient.includes("من أصل"), "Video requests client must show the exact total");
 const videoAutomation = read("src/features/videos/services/video-automation.ts");
 assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)"), "Video request inventory must accept pagination params");
-const omnisPipeline = read("src/app/(ar)/admin/omnis/video-pipeline/page.tsx");
+const omnisPipeline = read("src/app/(admin)/admin/omnis/video-pipeline/page.tsx");
 assert.ok(omnisPipeline.includes('supabaseServerAdminCount("video_generation_requests")'), "OMNIS pipeline must read the exact request total");
 assert.ok(omnisPipeline.includes("من أصل"), "OMNIS pipeline must show the exact total next to the sample summary");
-const kidsGamesPage = read("src/app/(ar)/admin/kids/games/page.tsx");
-const kidsLevelsPage = read("src/app/(ar)/admin/kids/levels/page.tsx");
+const kidsGamesPage = read("src/app/(admin)/admin/kids/games/page.tsx");
+const kidsLevelsPage = read("src/app/(admin)/admin/kids/levels/page.tsx");
 assert.ok(kidsGamesPage.includes('supabaseServerAdminCount("kids_games", { column: "published"'), "Kids games published counter must be exact");
 assert.ok(kidsGamesPage.includes('{ column: "featured", value: "true" }'), "Kids games featured counter must be exact");
 assert.ok(!kidsGamesPage.includes("games.filter((game) => game.published).length"), "Kids games must not tally the sample for published");

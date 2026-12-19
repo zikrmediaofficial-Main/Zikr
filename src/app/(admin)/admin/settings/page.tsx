@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSettings } from "@/features/admin/services/platform";
-import { saveAdminSettingAction } from "@/app/(ar)/admin/system-actions";
+import { saveAdminSettingAction } from "@/app/(admin)/admin/system-actions";
 import { resolveDestructiveMfaRequirement } from "@/features/admin/services/security-policy";
 import { ADMIN_SETTING_REGISTRY, getIntegerAdminSettingDefinition, type BooleanAdminSettingDefinition } from "@/features/admin/config/settings-registry";
 import { getAdminSettingVersionHistory } from "@/features/admin/services/setting-versions";

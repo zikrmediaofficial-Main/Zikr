@@ -143,7 +143,7 @@ if (!dynamicWorker.includes('isKidsVideo ? "kids-stories"') ||
 }
 const publicVideoService = read("src/features/videos/services/videos.ts");
 if (!publicVideoService.includes("Boolean(video.youtubeId)")) failures.push("YouTube-recovered generated videos must remain visible in the public video library");
-const runtimeSettings = read("src/app/(ar)/admin/automation/page.tsx");
+const runtimeSettings = read("src/app/(admin)/admin/automation/page.tsx");
 const adminSettingsRegistry = read("src/features/admin/config/settings-registry.ts");
 function getSettingRegistryBlock(key) {
   const start = adminSettingsRegistry.indexOf(`key: "${key}"`);

@@ -20,7 +20,7 @@ import { getEditableAdminSettingDefinition } from "../../src/features/admin/conf
  */
 
 const page = readFileSync(
-  fileURLToPath(new URL("../../src/app/(ar)/admin/video/page.tsx", import.meta.url)),
+  fileURLToPath(new URL("../../src/app/(admin)/admin/video/page.tsx", import.meta.url)),
   "utf8",
 );
 

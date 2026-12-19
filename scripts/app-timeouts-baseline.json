@@ -1,5 +1,5 @@
 [
-  "src/app/(ar)/admin/omnis/workflows/page.tsx  timeoutMs 10000ms is not below authenticator's 8000ms",
+  "src/app/(admin)/admin/omnis/workflows/page.tsx  timeoutMs 10000ms is not below authenticator's 8000ms",
   "src/app/api/admin/video-clips/route.ts  timeoutMs 12000ms is not below authenticator's 8000ms",
   "src/features/audio/services/tawasheeh.ts  timeoutMs 5000ms is not below anon's 3000ms",
   "src/features/audio/services/tawasheeh.ts  timeoutMs 5000ms is not below anon's 3000ms (occurrence 2)",

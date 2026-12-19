@@ -11,7 +11,7 @@ assert.ok(sourceVerificationProblem({ ...ok, url: "not a url" }));
 assert.ok(sourceVerificationProblem({ ...ok, license: " ", attribution: "" }), "needs license or attribution");
 assert.equal(sourceVerificationProblem({ ...ok, license: null, attribution: "Dar X" }), null);
 assert.ok(sourceVerificationProblem({ ...ok, authority_level: 0 }));
-const actions = readFileSync("src/app/(ar)/admin/sources/actions.ts", "utf8");
+const actions = readFileSync("src/app/(admin)/admin/sources/actions.ts", "utf8");
 assert.ok(actions.includes('requireAdminStepUp("sources.manage"'), "step-up required");
 assert.ok(actions.includes("sourceVerificationProblem(source)"));
 assert.ok(actions.includes("runPostCommitAudit("));
