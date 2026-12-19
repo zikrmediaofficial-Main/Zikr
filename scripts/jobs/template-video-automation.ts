@@ -109,7 +109,7 @@ import {
   type BackgroundSequence,
   type BackgroundStore,
 } from "../../src/features/videos/services/background-store";
-import { renderSequenceBackground, writeSequenceRecipe } from "../../src/features/videos/services/sequence-background";
+import { renderSequenceBackground, writeSequenceRecipe } from "../background-store/sequence-background";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";

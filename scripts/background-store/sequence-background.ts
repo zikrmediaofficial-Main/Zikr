@@ -5,7 +5,9 @@
  * This lives outside the worker so the same code path can be exercised without a queue, a database or
  * a narration track - a proof film is the worker's picture path, not a re-implementation of it. The
  * worker used to hold this function privately, which meant "the films use the store" could only be
- * checked by reading the source.
+ * checked by reading the source. It sits under scripts/ rather than src/ because it writes files: src/
+ * is bundled into the Worker, where a filesystem write is not available, and the build guard refuses a
+ * node:fs import there rather than discovering it at runtime.
  *
  * Two kinds, two paths, one graph:
  *
@@ -28,7 +30,7 @@ import {
   sequenceDurationSeconds,
   type BackgroundSequence,
   type BackgroundStore,
-} from "./background-store";
+} from "../../src/features/videos/services/background-store";
 
 const execFileAsync = promisify(execFile);
 

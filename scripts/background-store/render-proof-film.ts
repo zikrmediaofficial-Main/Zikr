@@ -19,7 +19,7 @@ import {
   storeScenes,
   type BackgroundStore,
 } from "../../src/features/videos/services/background-store";
-import { renderSequenceBackground, writeSequenceRecipe } from "../../src/features/videos/services/sequence-background";
+import { renderSequenceBackground, writeSequenceRecipe } from "./sequence-background";
 
 const ROOT = process.cwd();
 const store = JSON.parse(readFileSync(path.join(ROOT, "src/features/videos/data/background-store.json"), "utf8")) as BackgroundStore;
