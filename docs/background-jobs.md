@@ -53,6 +53,26 @@ Video length: 25 seconds by default; two bounded free-AI attempts per run, then 
 
 The daily English content sync uses one shared runner for one article batch and one Hadith batch. Article work is capped at five by default and uses one configured Gemini key/model request per article; it does not retry the same batch ten times or rotate through API keys/models. Hadith work is capped at 25 records by default. Manual dispatch remains available, with script-level upper bounds.
 
+## The scheduler misses ticks, so a watchdog is a mitigation, not a mechanism
+
+Measured on 2026-12-19, on the two workflows whose cadence the channel depends on:
+
+- `served-commit-dispatch.yml` is on `17,47 * * * *`. The runs that exist are 04:23, 05:17 and 06:17 -
+  roughly hourly, not twice-hourly - and after it was repaired at 06:33Z there was no run at all for
+  06:47 or 07:17. The next one that did fire, at 07:33Z, was green and read the served commit, main
+  and the in-flight deploy correctly; it held because a deploy was already running.
+- `scheduler-watchdog.yml` is on `7,22,37,52 * * * *`. The 07:22 tick produced no run. The 07:30 tick
+  did, started `publish-social.yml` at 07:30:25Z, and that run is what first attempted the queued
+  film.
+
+So the guarantee that publishing never stops, and the guarantee that a merge reaches production
+without a person dispatching it, both currently rest on a scheduler that drops ticks, and on a
+watchdog that starts work late when it notices. A watchdog is a mitigation: it narrows the window
+between a missed tick and the next one, and it cannot close it. Two things would make it a
+mechanism rather than a mitigation - a queue-time trigger instead of a clock, so a due row starts
+work rather than waiting to be noticed, and a single scheduler that owns the cadence and records
+every tick it fires, so a missing tick is visible instead of silent.
+
 ## Recovery
 
 Use GitHub Actions workflow dispatch for deliberate video generation, written-content generation, or immediate social publishing recovery. The social schedule also retries deferred items automatically. Social delivery runs only when the protected workflow preflight passes, `SOCIAL_PUBLISH_ENABLED=true`, each requested provider has valid credentials, the administrator has enabled auto-publish, and each video has a current, complete automated QA fingerprint. No manual review is required for general-audience videos that pass the current automated QA fingerprint. Kids videos remain blocked until their child-safety QA, complete series metadata, and exact automated approval fingerprint all pass. CircleCI is reserved for application/Android builds, documentation/release artifacts, English-content sync, Supabase gates, and explicit release operations.
