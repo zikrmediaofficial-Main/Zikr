@@ -14,6 +14,8 @@ const SRC = "public/offline-content/v1";
 const OUT = "mobile-shell/data";
 
 const read = (name) => JSON.parse(readFileSync(join(SRC, name), "utf8"));
+// A manifest path is absolute from `public/`, while `read` is relative to the pack directory.
+const readPath = (manifestPath) => JSON.parse(readFileSync(join("public", manifestPath.replace(/^\//, "")), "utf8"));
 const val = (v) => (v === "None" || v === null || v === undefined ? "" : v);
 const write = (rel, data) => {
   const path = join(OUT, rel);
@@ -30,7 +32,22 @@ const surahs = read("surahs.json");
 const ayahs = read("ayahs.json");
 const tafsir = read("tafsir.json");
 const hadithBooks = read("hadith_books.json");
-const hadith = read("hadith.json");
+// The corpus ships as one file or one file per book, and the manifest is what says which. This
+// build used to read `hadith.json` by name; when the corpus split, that name stopped existing and
+// the Android pack failed on a file the export was right to stop writing. Asking the manifest means
+// the next book needs no edit here, and a pack that carries the corpus twice is refused rather
+// than silently halved.
+const hadithDatasets = Object.entries(manifest?.datasets ?? {})
+  .filter(([name]) => name.startsWith("hadith_") && name !== "hadith_books");
+if (hadithDatasets.length > 0 && manifest?.datasets?.hadith) {
+  throw new Error("The pack carries the hadith corpus twice: a bare hadith entry and per-book entries.");
+}
+if (hadithDatasets.length === 0 && !manifest?.datasets?.hadith) {
+  throw new Error("The pack manifest declares no hadith dataset; the app pack cannot be built without it.");
+}
+const hadith = hadithDatasets.length > 0
+  ? hadithDatasets.flatMap(([, definition]) => readPath(String(definition?.path)))
+  : read("hadith.json");
 const duas = read("duas.json");
 const duaCategories = read("dua_categories.json");
 const reciters = read("quran_reciters.json");
