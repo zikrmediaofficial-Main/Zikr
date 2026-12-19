@@ -17,7 +17,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { createAdminClient } from "../src/lib/supabase/server";
+import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
 import { BAKED_SITE_AUDIO_PATH, type BakedSiteAudio } from "../src/features/audio/services/site-audio";
 
 const OUT = path.join("public", BAKED_SITE_AUDIO_PATH);
@@ -36,16 +36,11 @@ const previous = readExisting();
 
 let rows: BakedSiteAudio["rows"] = [];
 try {
-  const db = createAdminClient();
-  const { data, error } = await db
-    .from("site_audio_assets")
-    .select("id,kind,title,storage_path,is_primary,updated_at,created_at")
-    .in("kind", ["adhan", "salawat", "dhikr"])
-    .order("kind", { ascending: true })
-    .order("is_primary", { ascending: false })
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  rows = (data ?? []) as BakedSiteAudio["rows"];
+  // The background REST client, not the request-path one: a build-time bake is background work, and
+  // scripts/tests/supabase-client-boundary fails a job script that borrows the request client.
+  rows = await supabaseServerAdminRequest<BakedSiteAudio["rows"]>(
+    "/rest/v1/site_audio_assets?select=id,kind,title,storage_path,is_primary,updated_at,created_at&kind=in.(adhan,salawat,dhikr)&order=kind.asc,is_primary.desc,created_at.asc",
+  );
 } catch (error) {
   console.log(
     `[bake-site-audio] the read failed, so nothing was written and the previous artefact${previous ? ` (${previous.rows.length} rows)` : " (none)"} is kept: ${error instanceof Error ? error.message : String(error)}`,
