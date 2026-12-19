@@ -203,6 +203,33 @@ place. They were first read as a second visual language that did not belong. The
 that belongs to a different kind of film. The test is still **material, not subject** - but it decides
 which family a scene is in, not whether the scene may exist.
 
+## The light family's selection rule
+
+The light shelf is not curated by taste, because taste is not checkable and the owner's rule is
+relevance, not preference. The rule that came out of taking six clips from the 137-clip archive:
+
+- **one per palette family** (night-deep, day-cyan, emerald-night, dawn-rose, desert-sand, ...);
+- **within a palette family, one per motion family** (drift-slow, drift-wide, sheen-horizontal,
+  high-noon, sweep-wide, pool-low);
+- **motion floor 50%** on the store's own measure, and **chroma floor 0.6**.
+
+The reason for the second clause: two clips in the same palette but different motion are not the same
+idea, so they earn their place; two clips in the same palette and the same motion are one idea twice.
+
+How the rule was found matters as much as the rule. Six clips were taken by position across the archive
+(indices 0, 27, 54, 81, 108, 130) because nothing was known about its contents, and a position spread
+cannot flatter anyone's taste. What that revealed is that the archive is organised in palette families,
+so a position spread samples one from each - which is the rule, discovered rather than invented.
+
+Known limit, measured on the first light film: four of the six are dark palettes, so a 22-second film
+built from them has no brightness arc - it is consistent and slightly samey. Consistency is what a
+contemplative piece wants, but a film with a beginning and an end needs at least one brighter plate in
+the sequence. That is a curation rule for the light shelf (include one bright palette per sequence), not
+a material problem.
+
+**Parked on purpose:** which palette suits which content. The watch-rate report answers it per family
+once films carry attribution; choosing it now would be the taste decision the owner told us not to make.
+
 ## The diorama drift, which is the failure mode of this route
 
 A model asked for a clay place tends to show you an *object* rather than put you *inside a place*: a
