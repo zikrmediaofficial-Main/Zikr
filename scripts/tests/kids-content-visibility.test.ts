@@ -324,7 +324,11 @@ const kidsDetailPage = [
 ].join("\n");
 const kidsQuizValidation = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
 const kidsDetailLayout = readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8");
-const kidsSitemap = readFileSync("src/app/sitemap.ts", "utf8");
+// The sitemap's entries are built in lib/seo/sitemap-entries and served by the route, and this guard is
+// about the builder's behaviour - that Kids URLs come from the visibility-aware resolver with a stable
+// canonical locale - not about which file holds it. It reads both, so the assertion survives the builder
+// moving between them, which it did on 19 December when the sitemap bake gave the builder a second caller.
+const kidsSitemap = [readFileSync("src/lib/seo/sitemap-entries.ts", "utf8"), readFileSync("src/app/sitemap.ts", "utf8")].join("\n");
 const kidsDetailApi = readFileSync("src/app/api/kids/content/[slug]/route.ts", "utf8");
 const kidsContentApi = readFileSync("src/app/api/kids/content/route.ts", "utf8");
 const kidsVideosApi = readFileSync("src/app/api/kids/videos/route.ts", "utf8");
