@@ -324,3 +324,30 @@ assert.ok(
     loadCheck.includes("a signed-out visit must redirect to"),
   "the load check must assert the signed-out redirect against the Worker host without following it: the target is the challenged public domain",
 );
+
+// On 2026-12-19 the post-deploy smoke's health check failed and the report of it crashed with
+// "Cannot access 'failures' before initialization": fail() is called in the health block near the
+// top of the file, and `const failures = []` was declared eighty lines below it. The one line that
+// would have said WHY the run was red was destroyed by the code that existed to print it.
+const smokeSource = readFileSync("scripts/postdeploy-smoke.mjs", "utf8");
+const failuresDeclared = smokeSource.indexOf("const failures = [];");
+// The first CALL, not the `function fail(` declaration and not the word inside a comment.
+const firstFailCall = smokeSource.search(/^\s+fail\(/m);
+assert.ok(failuresDeclared > 0, "the smoke must declare its failure collector");
+assert.ok(firstFailCall > 0, "the smoke must still call fail() somewhere");
+assert.ok(
+  failuresDeclared < firstFailCall,
+  "the failure collector must be declared before anything that can call fail(), or a failure in the health check crashes instead of reporting",
+);
+
+// One attempt is not a measurement, and "not yet" is not "wrong". The health read runs seconds
+// after the deploy, so it waits inside a deadline and names the three outcomes apart.
+assert.ok(
+  smokeSource.includes("SMOKE_HEALTH_WAIT_MS"),
+  "the smoke's health read must have a stated deadline rather than a single attempt",
+);
+assert.ok(
+  smokeSource.includes("it still had not served this run's commit") &&
+    smokeSource.includes("did not answer after"),
+  "the smoke must tell an unpropagated deploy apart from a site that did not answer, and say how long it waited",
+);
