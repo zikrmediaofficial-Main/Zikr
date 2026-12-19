@@ -71,17 +71,21 @@ export function effectiveVideoPacingTarget(value: unknown): number {
 }
 
 /**
- * Kids films planned per day.
+ * How many films the "due by now" check expects at this point in the publish window.
  *
- * This was derived from the video headroom as `max(1, ceil(max(1, dailyTarget - 5) / 7))`: 3 at a
- * daily target of 20, and 1 at a target of 4. So lowering the headroom silently cut the kids slate
- * to a third, and nothing in the panel said so. Kids output is its own decision, not a remainder.
+ * The bug this exists to prevent: the check used the daily target for pacing, so with the target
+ * at 20 - headroom for retries and manual dispatches - it expected twenty films across a window
+ * the schedule can express four slots in. Every shortfall then looked overdue for most of the day.
+ *
+ * Pacing is the cadence, so it takes the pacing target. Written as one function so the arithmetic
+ * has one home and can be tested against the case that was wrong.
  */
-export const DEFAULT_VIDEO_KIDS_DAILY_SLOTS = 3;
-export const MAX_VIDEO_KIDS_DAILY_SLOTS = 24;
-
-export function effectiveVideoKidsDailySlots(value: unknown): number {
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return DEFAULT_VIDEO_KIDS_DAILY_SLOTS;
-  return Math.max(1, Math.min(MAX_VIDEO_KIDS_DAILY_SLOTS, Math.trunc(n)));
+export function videoDueByNow(pacingTarget: number, scheduleWindow: number): number {
+  const target = effectiveVideoPacingTarget(pacingTarget);
+  // scheduleWindow is which quarter of the Cairo day the worker is in: 1, 2, 3 or 4. The divisor
+  // is the number of windows, so the expectation grows through the day and reaches the target at
+  // the fourth window - which is why a target of 20 asked for twenty films by the end of a day the
+  // schedule can only publish four of.
+  const window = Number.isFinite(scheduleWindow) ? Math.max(1, Math.min(4, Math.trunc(scheduleWindow))) : 4;
+  return Math.ceil((target * window) / 4);
 }

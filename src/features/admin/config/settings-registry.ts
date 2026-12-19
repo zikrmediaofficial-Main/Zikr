@@ -1,9 +1,7 @@
 import {
   DEFAULT_VIDEO_DAILY_TARGET,
-  DEFAULT_VIDEO_KIDS_DAILY_SLOTS,
   DEFAULT_VIDEO_PACING_TARGET,
   MAX_VIDEO_DAILY_TARGET,
-  MAX_VIDEO_KIDS_DAILY_SLOTS,
   MAX_VIDEO_PACING_TARGET,
 } from "@/features/videos/config/daily-target";
 import type { AdminPermission } from "@/features/admin/services/permissions";
@@ -241,26 +239,6 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     maximum: MAX_VIDEO_PACING_TARGET,
     runtimeFallback: DEFAULT_VIDEO_PACING_TARGET,
     formFallback: DEFAULT_VIDEO_PACING_TARGET,
-    missingValuePolicy: "documented-fallback",
-    revalidatePaths: ["/admin/automation", "/admin/health"],
-  },
-  {
-    editable: true,
-    key: "video_automation_kids_daily_slots",
-    label: "عدد أفلام الأطفال اليومي",
-    description:
-      "كم فيلمًا للأطفال يُخطَّط له في اليوم. كان يُشتق من سقف الفيديو العام، فتغيير السقف كان يغيّر عدد أفلام الأطفال دون أن يقول أحد. صار قرارًا مستقلًا.",
-    category: "video",
-    owner: "Video Operations",
-    dependencies: ["kids-video-factory", "video-generation-worker"],
-    permission: "system.manage",
-    stepUpPolicy: "always",
-    storage: "public.admin_settings",
-    valueType: "integer",
-    minimum: 1,
-    maximum: MAX_VIDEO_KIDS_DAILY_SLOTS,
-    runtimeFallback: DEFAULT_VIDEO_KIDS_DAILY_SLOTS,
-    formFallback: DEFAULT_VIDEO_KIDS_DAILY_SLOTS,
     missingValuePolicy: "documented-fallback",
     revalidatePaths: ["/admin/automation", "/admin/health"],
   },
