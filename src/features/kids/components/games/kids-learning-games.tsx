@@ -561,18 +561,72 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
       )}
       <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="drop" total={waterBudget} remaining={Math.max(0, waterBudget - state.mistakes)} label={isEnglish ? "Water in the vessel" : "الماء في الإناء"}  isEnglish={isEnglish} /></div>
       <WaterVessel theme={getWuduTheme(levelIndex)} done={state.stepIndex} total={steps.length} mistakes={state.mistakes} />
-      <div className="mx-4 mt-4 rounded-[2rem] border border-white/10 bg-[#072530]/70 p-5 sm:mx-6 sm:p-6">
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.wudu-step-sequence")}>
-          {steps.map((step, index) => <div key={step.order} className={"min-h-[4.25rem] min-w-0 break-words rounded-xl border px-2 py-2 text-[11px] leading-5 transition sm:px-3 sm:text-xs " + (index < state.stepIndex ? "border-brand-emerald/30 bg-brand-emerald/10 text-brand-emerald" : index === state.stepIndex ? "border-sky-200/40 bg-sky-200/10 text-sky-100" : "border-white/10 bg-white/[0.02] text-brand-cream/35")}>
-            <span className="block text-sm font-black">{formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span><span className="mt-1 block break-words [overflow-wrap:anywhere]">{step.text}</span>
-          </div>)}
+      <div className="mx-4 mt-4 p-4 sm:mx-6 sm:p-5" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, rgba(255,255,255,0.05), rgba(7,35,44,0.85))" }}>
+        {/* The sequence is the game, so it is drawn as a rail the child can read at a
+            glance: what is done, what is now, what is still ahead. The old grid of
+            numbered boxes showed the same information in a shape that read as a menu. */}
+        <ol className="flex flex-wrap items-center gap-1.5" aria-label={isEnglish ? "The steps, in order" : "الخطوات بالترتيب"}>
+          {steps.map((step, index) => {
+            const doneStep = index < state.stepIndex;
+            const here = index === state.stepIndex;
+            return (
+              <li key={step.order} className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className="grid h-8 w-8 shrink-0 place-items-center text-xs font-black"
+                  style={{
+                    borderRadius: "9999px",
+                    border: "1px solid " + (doneStep ? kidsEmerald : here ? kidsGold : kidsLine),
+                    background: doneStep ? "rgba(95,209,166,0.16)" : here ? "rgba(243,201,105,0.16)" : "transparent",
+                    color: doneStep ? kidsEmerald : here ? kidsGold : "rgba(246,239,221,0.55)",
+                  }}
+                  aria-current={here ? "step" : undefined}
+                >
+                  {doneStep ? "✓" : formatGameNumber(index + 1, isEnglish ? "en" : "ar")}
+                </span>
+                {index < steps.length - 1 && (
+                  <span className="h-[2px] w-4 rounded-full" style={{ background: doneStep ? "rgba(95,209,166,0.5)" : "rgba(255,255,255,0.10)" }} aria-hidden="true" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-4 rounded-2xl p-4" style={{ border: "1px solid " + kidsLine, background: "rgba(7,23,31,0.55)" }}>
+          <p className="text-[11px] font-black tracking-[0.12em]" style={{ color: kidsGold }}>
+            {isEnglish ? "STEP " + Math.min(steps.length, state.stepIndex + 1) + " OF " + steps.length : "الخطوة " + formatGameNumber(Math.min(steps.length, state.stepIndex + 1), "ar") + " من " + formatGameNumber(steps.length, "ar")}
+          </p>
+          <p className="mt-2 text-sm leading-7" style={{ color: kidsCream }}>
+            {state.stepIndex === 0
+              ? (isEnglish ? "Which step comes first?" : "أي خطوة تأتي أولًا؟")
+              : (isEnglish ? "Which step comes next?" : "أي خطوة تأتي بعدها؟")}
+          </p>
+          {state.stepIndex > 0 && steps[state.stepIndex - 1] && (
+            <p className="mt-2 text-xs leading-6" style={{ color: "rgba(246,239,221,0.62)" }}>
+              {isEnglish ? "Just done: " : "تم الآن: "}
+              {steps[state.stepIndex - 1].text}
+            </p>
+          )}
         </div>
-        <div className="relative mx-auto max-w-3xl min-w-0 overflow-hidden rounded-[1.5rem] border border-sky-200/15 bg-[linear-gradient(160deg,#0b4356,#09212d)] p-3 sm:rounded-[1.8rem] sm:p-5">
-          <div className="relative flex min-w-0 items-start justify-between gap-3 sm:items-center sm:gap-4"><div className="min-w-0 flex-1"><p className="text-xs font-black tracking-[0.18em] text-sky-200/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.water-station")}</p><h4 className="mt-2 break-words text-lg font-black leading-7 text-brand-cream sm:text-2xl">{steps[state.stepIndex]?.text ?? (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level-complete"))}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/55">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.choose-the-card-that-represents-the-next-s")}</p></div><div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-sky-200/40 bg-sky-200/10 text-2xl text-sky-200 sm:h-24 sm:w-24 sm:text-4xl">💧</div></div>
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-300 transition-[width] duration-300" style={{ width: waterLevel + "%" }} /></div>
-        </div>
-        <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:mt-5 sm:gap-3 lg:grid-cols-3">
-          {options.map(option => <button key={option.order} type="button" onClick={() => choose(option.order)} disabled={paused || state.completed || levelFailed} className={"group min-h-16 min-w-0 break-words rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-start transition hover:-translate-y-0.5 hover:border-sky-200/45 sm:min-h-24 sm:p-4 " + (isEnglish ? "text-left" : "text-right")}><span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sky-200/20 bg-sky-200/10 text-xs font-black text-sky-200">{formatGameNumber(option.order, isEnglish ? "en" : "ar")}</span><p className="mt-3 break-words text-sm leading-6 text-brand-cream [overflow-wrap:anywhere] sm:leading-7">{option.text}</p></button>)}
+
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-2.5 min-[440px]:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          {options.map(option => (
+            <button
+              key={option.order}
+              type="button"
+              onClick={() => choose(option.order)}
+              disabled={paused || state.completed || levelFailed}
+              className="min-h-16 min-w-0 p-3 text-right transition hover:-translate-y-0.5 disabled:opacity-60"
+              style={{
+                borderRadius: kidsRadius.tile,
+                border: "1px solid rgba(243,201,105,0.28)",
+                background: "linear-gradient(165deg, rgba(243,201,105,0.10), rgba(7,23,31,0.75))",
+                color: kidsCream,
+                transition: `transform ${kidsMotion.reveal} ${kidsMotion.easing}, border-color ${kidsMotion.reveal} ${kidsMotion.easing}`,
+              }}
+            >
+              <span className="text-[13px] leading-6 sm:text-sm sm:leading-7">{option.text}</span>
+            </button>
+          ))}
         </div>
       </div>
       <GameToast tone={state.completed && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
