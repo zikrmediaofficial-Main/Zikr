@@ -85,7 +85,7 @@ jobs:
               out=/tmp/page.html
               res=$(curl -s -o "$out" -m 20 -w '%{http_code} %{time_total} %{redirect_url}' "http://localhost:3000$r" || echo "000 20 timeout")
               set -- $res
-              rcode="$1"; secs="$2"; redirect="$3"
+              rcode="$1"; secs="$2"; redirect="${3:-}"
               bytes=$(wc -c < "$out")
               marker=$(grep -c 'main-content\|<main' "$out" 2>/dev/null || true)
               note=""
