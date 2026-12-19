@@ -42,8 +42,8 @@ function main() {
     }
     assert.ok(scene.kind === "plate" || scene.kind === "clip", `${scene.id} says which kind of scene it is`);
     assert.ok(
-      (scene.path ?? "").trim().length > 0 || (scene.source?.plate && scene.source?.move),
-      `${scene.id} can be drawn: a file the renderer opens, or a recipe it builds`,
+      (scene.path ?? "").trim().length > 0 || (scene.source?.plate && scene.source?.move) || (scene.release?.tag && scene.release?.file),
+      `${scene.id} can be drawn: a file the renderer opens, a recipe it builds, or a release asset the job extracts`,
     );
   }
 

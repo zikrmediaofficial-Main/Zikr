@@ -116,12 +116,14 @@ export type BackgroundStore = {
 export function plateIsUsable(scene: BackgroundScene): boolean {
   const hasFile = typeof scene.path === "string" && scene.path.trim().length > 0;
   const hasRecipe = Boolean(scene.source && scene.source.plate?.trim() && scene.source.move?.trim());
+  // A scene may also live in a release asset the job extracts before the build.
+  const hasRelease = Boolean(scene.release && scene.release.tag && scene.release.file);
   return (
     typeof scene.motionScore === "number" &&
     scene.motionScore >= BACKGROUND_MOTION_FLOOR &&
     typeof scene.licence === "string" &&
     scene.licence.trim().length > 0 &&
-    (hasFile || hasRecipe)
+    (hasFile || hasRecipe || hasRelease)
   );
 }
 
