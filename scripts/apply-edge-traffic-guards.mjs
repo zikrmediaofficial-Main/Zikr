@@ -144,6 +144,34 @@ export function mergeRules(existingRules, additions) {
   return [...kept, ...additions];
 }
 
+/**
+ * What the zone runs, against what this script would write.
+ *
+ * The script owns its rules by description prefix and REPLACES every one of them, so applying a
+ * stale copy is not a merge - it is an overwrite. On 2026-12-19 that would have undone a live fix
+ * (an exemption for /sw.js and the script it imports, made by hand on the zone because the bot
+ * rules were blocking our own smoke runs from installing the service worker) and nothing would
+ * have said so: the script would have printed "5 existing rule(s) -> 4 after" and looked fine.
+ *
+ * So it compares first and refuses. A script that cannot run when it is stale is worth more than
+ * one that runs correctly today.
+ */
+export function ruleDifferences(liveRules, desiredRules) {
+  const describe = (rule) =>
+    [rule.action, rule.expression, rule.description, rule.ratelimit ? JSON.stringify(rule.ratelimit) : ""].join(" | ");
+  const live = (liveRules ?? []).map(describe);
+  const desired = (desiredRules ?? []).map(describe);
+  const differences = [];
+  for (const [index, rule] of desired.entries()) {
+    if (live[index] === rule) continue;
+    differences.push(`rule ${index + 1}\n    script: ${rule}\n    zone:   ${live[index] ?? "(no rule in this position)"}`);
+  }
+  for (let index = desired.length; index < live.length; index += 1) {
+    differences.push(`rule ${index + 1}\n    script: (no rule in this position)\n    zone:   ${live[index]}`);
+  }
+  return differences;
+}
+
 async function main() {
   const mode = process.argv.includes("--apply") ? "apply" : process.argv.includes("--remove") ? "remove" : "dry-run";
   if (!TOKEN) throw new Error("CLOUDFLARE_API_TOKEN is required.");
@@ -172,6 +200,23 @@ async function main() {
     const rules = mergeRules(existing, target.additions);
     console.log(`${mode}: ${target.phase}: ${existing.length} existing rule(s) -> ${rules.length} after`);
     for (const rule of rules) console.log(`   - ${rule.action}: ${rule.description}`);
+
+    if (mode === "apply") {
+      // Compare against the zone BEFORE writing anything. --remove stays available, because
+      // revoking the guard must not depend on this script being up to date with it.
+      const differences = ruleDifferences(existing, rules);
+      if (differences.length > 0) {
+        console.error("");
+        console.error(`refusing to apply: ${target.phase} on the zone is not what this script would write.`);
+        for (const difference of differences) console.error(`  ${difference}`);
+        console.error("");
+        console.error("The script owns its rules by description prefix and replaces them, so applying this");
+        console.error("copy would overwrite the live rules. Reconcile the two first - either the zone has a");
+        console.error("change this script has not caught up with, or the script has a change nobody applied.");
+        console.error("Nothing was written.");
+        return 1;
+      }
+    }
 
     if (mode === "dry-run") continue;
     if (rules.length === 0 && !current) {
