@@ -68,18 +68,77 @@ jobs:
             echo "An open issue for this failure already exists; not creating a duplicate."
           fi
 
-      # The other half of the pair: this gate fails when the watchdog that watches it has stopped.
-      # Two monitors that each read the other's heartbeat cannot both go quiet without one of them
-      # saying so. Sixty minutes against a fifteen-minute schedule: three missed ticks.
-      - name: Is the heartbeat watchdog still running?
-        if: success()
+  # The other half of the pair: this fails when the watchdog that watches the gate has stopped.
+  # Two monitors that each read the other's heartbeat cannot both go quiet without one of them
+  # saying so. Sixty minutes against a fifteen-minute schedule: three missed ticks.
+  #
+  # It is its own job, not a step inside `health`, because of what the red says. On 2026-12-19 the
+  # heartbeat watchdog was down from 04:11Z to 09:53Z, this check caught it, and the failure landed
+  # on a job called "Supabase production health" - so the record read as a database outage while the
+  # database was answering every probe. A check that cannot say "I could not see" instead of "it is
+  # broken" is the same defect as an instrument that reports a rate it never computed.
+  watchdog:
+    name: The heartbeat watchdog is still running
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Any non-zero exit is stale, and a failure to run at all is stale too: a check that could
+      # not read the evidence has not found the watchdog healthy, it has failed to look. The step
+      # still exits with the check's own status, so the red lands on this job's name.
+      - name: Read the watchdog's heartbeat
+        id: beat
         env:
           # The PAT while one exists, the workflow's own token when none does: a read, and the
           # fallback keeps a rotated secret from silencing the pair.
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
-          set -eu
+          set -uo pipefail
           node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes 60
+          status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            if [ "$status" -ne 1 ]; then
+              echo "::error::the heartbeat check could not run (exit $status), so the watchdog is unverified rather than healthy"
+            fi
+          fi
+          exit "$status"
+
+      # Announced the same way a database failure is, so a stopped monitor does not depend on
+      # somebody opening the Actions tab - with its own title, so the two can never be confused.
+      - name: Open an issue while the watchdog is stale, and close it when it recovers
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          title="STALE MONITOR: the heartbeat watchdog has stopped running"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ "${{ steps.beat.outputs.stale }}" = "true" ]; then
+            body="The health gate could not read the heartbeat watchdog's heartbeat at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          This says the MONITOR is stale. It does not say the database is broken: nothing in this job measured the database, and the health job carries that verdict on its own."
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --body "$body"
+            else
+              gh issue comment "$existing" --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "The heartbeat watchdog is running again as of $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+          fi
 
   # The heartbeat runs whatever the gate found, because the question it answers is "did this run at
   # all", not "did it pass". It is its own job so that the token that can write to a branch is the
