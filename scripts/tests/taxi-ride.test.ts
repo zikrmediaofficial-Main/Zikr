@@ -20,7 +20,7 @@ import {
   TAXI_LANES,
   TAXI_LANE_WIDTH,
 } from "../../src/lib/games/taxi-ride";
-import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
+import { levelCountFor } from "../../src/lib/games/level-counts";
 
 const DIFFICULTIES = ["easy", "normal", "hard"] as const;
 
@@ -53,11 +53,17 @@ test("the ride is a route with five stages, and speed only climbs inside the pla
   }
 });
 
-test("the districts come from the level system the game already had", () => {
+test("the districts come from the levels the taxi actually has", () => {
+  // Not KIDS_LEVEL_COUNT: that shared 30 is the borrowed number this game stopped claiming on
+  // 19 December. The ride maps progress onto the five authored route stages, so the assertion has
+  // to name those five - the count the game can actually produce - or it asserts a constant the
+  // game no longer uses and fails the moment the constant stops being the answer.
+  const districts = levelCountFor("alexandria-taxi");
+  assert.equal(districts, 5, "the taxi runs one district per authored route stage");
   assert.equal(rideDistrict(0), 0);
-  assert.equal(rideDistrict(0.5), Math.floor(KIDS_LEVEL_COUNT / 2));
-  assert.equal(rideDistrict(1), KIDS_LEVEL_COUNT - 1);
-  assert.ok(rideDistrict(1.4) <= KIDS_LEVEL_COUNT - 1, "progress past the end stays on the last district");
+  assert.equal(rideDistrict(0.5), Math.floor(districts / 2));
+  assert.equal(rideDistrict(1), districts - 1);
+  assert.ok(rideDistrict(1.4) <= districts - 1, "progress past the end stays on the last district");
 });
 
 test("there are always more stops than the target, so missing one is recoverable", () => {

@@ -23,7 +23,22 @@ import { ROUTE_STAGES } from "./taxi-ride";
  * Each entry names the thing counted. A game that cannot produce a number does not appear
  * here at all, and the shelf says its levels are being written instead of borrowing one.
  */
-const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
+/**
+ * Built on first use, never at module load.
+ *
+ * taxi-ride.ts imports levelCountFor from this file, and this file needs ROUTE_STAGES from
+ * taxi-ride.ts, so the two are a cycle. Reading ROUTE_STAGES while this module is initialising
+ * throws "Cannot access 'ROUTE_STAGES' before initialization" - it depends which module the
+ * process imports first, and on 19 December it took scripts/tests/taxi-ride.test.ts down with
+ * that ReferenceError while every other test passed. Deferring the read until a caller asks for
+ * a count breaks the cycle without moving the route data, which the content manifest references
+ * by path and line.
+ */
+let authoredLevelCountsCache: Record<string, number> | null = null;
+
+function authoredLevelCounts(): Record<string, number> {
+  if (authoredLevelCountsCache) return authoredLevelCountsCache;
+  authoredLevelCountsCache = {
   // One level per Arabic letter, each with its own cue and its own distractors.
   "letter-lab": LETTER_LAB_LEVEL_COUNT,
   // One level per authored runner pattern.
@@ -65,7 +80,9 @@ const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
   // Five stages on the road: the four authored checkpoints plus the stretch to the goal. The
   // test asserts this equals ROAD_STAGE_COUNT.
   "zikr-road": 5,
-};
+  };
+  return authoredLevelCountsCache;
+}
 
 /**
  * How many levels a game may run, and there is no default.
@@ -93,11 +110,11 @@ export function getLevelClaim(gameId: string): LevelClaim {
 
 /** The number of levels a game's catalogue holds, or null when it has none yet. */
 export function getGameLevelCount(gameId: string): number | null {
-  const count = AUTHORED_LEVEL_COUNTS[gameId];
+  const count = authoredLevelCounts()[gameId];
   return typeof count === "number" && count > 0 ? count : null;
 }
 
 /** Every level authored across the catalogue, for the shelf's summary line. */
 export function getAuthoredLevelTotal(): number {
-  return Object.values(AUTHORED_LEVEL_COUNTS).reduce((sum, count) => sum + count, 0);
+  return Object.values(authoredLevelCounts()).reduce((sum, count) => sum + count, 0);
 }
