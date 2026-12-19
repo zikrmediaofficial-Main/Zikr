@@ -247,4 +247,31 @@ assert.ok(
   "the key must carry the locale and the query string: the English tree and a filtered render are different pages",
 );
 
+// ── The third state ─────────────────────────────────────────────────────────
+// A cache read that THREW used to fall through silently and the response said "miss", so a read
+// that could not be made and a read that found nothing were the same fact. The zone logs the
+// failing subrequest as edgeWorkerCacheAPI 504 at 40-45% of all reads, and no instrument could say
+// whether those were hits being lost or misses being counted wrong, because the failure erased the
+// answer. These four assertions keep the distinction in place.
+assert.ok(
+  /let outcome: "miss" \| "error" = "miss"/.test(source),
+  "the read must have a third state, so a failure is not recorded as a miss",
+);
+assert.ok(
+  source.includes('withCacheHeader(response, outcome)'),
+  "the response must carry the read's real outcome, not a hard-coded miss",
+);
+assert.ok(
+  /catch \(error\) \{[\s\S]{0,400}outcome = "error"/.test(source),
+  "a failed read must set the error state rather than being swallowed",
+);
+assert.ok(
+  source.includes("console.log(`[cache] hit ") && source.includes("console.log(`[cache] ${outcome} "),
+  "every cache read must print exactly one line, so hit, miss and error are a count rather than an inference",
+);
+assert.ok(
+  !/catch \{\s*\/\/ A cache that cannot be read is not a reason to fail a page\.\s*\n\s*\}/.test(source),
+  "the bare catch that made a failed read invisible must not come back",
+);
+
 console.log("detail-route-cache-contract: the allowlist admits exactly the public routes, refuses the rest, and no reader-specific request is cached");

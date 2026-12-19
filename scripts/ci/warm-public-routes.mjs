@@ -132,19 +132,24 @@ async function worker() {
       if (attempt < attempts) await sleep(gapMs);
     }
 
-    // Three outcomes, not two. A route that answers 200 but never hands back a cache header is
+    // Four outcomes, not two. A route that answers 200 but never hands back a cache header is
     // not dead and it is not warm: it renders on every request by design, and a warmer cannot
     // fix it. Reporting it as DEAD would send someone hunting a CPU kill that never happened.
+    // And a route whose cache read FAILED is neither: it rendered because the cache could not be
+    // asked, which is a different problem from one that is uncacheable by design - the two used
+    // to arrive here as the same fact and were reported as the same thing.
     const outcome =
       last.status >= 500 || last.killed
         ? "dead"
         : last.status === 200 && isWarm(last)
           ? "warm"
-          : last.status === 200
-            ? "uncacheable"
-            : last.status >= 300 && last.status < 400
-              ? "redirect"
-              : "error";
+          : last.status === 200 && last.workerCache === "error"
+            ? "cache-error"
+            : last.status === 200
+              ? "uncacheable"
+              : last.status >= 300 && last.status < 400
+                ? "redirect"
+                : "error";
     results.push({ path, first, last, tries, warmed, outcome });
   }
 }
@@ -154,16 +159,29 @@ await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
 // ── Report ───────────────────────────────────────────────────────────────────
 const deadBefore = results.filter((r) => r.first.status !== 200).length;
 const deadAfter = results.filter((r) => r.outcome === "dead").length;
+const warm = results.filter((r) => r.outcome === "warm");
 const uncacheable = results.filter((r) => r.outcome === "uncacheable");
 const neverWarmed = results.filter((r) => r.outcome === "dead");
 const redirected = results.filter((r) => r.outcome === "redirect");
+const cacheErrored = results.filter((r) => r.outcome === "cache-error");
+const cacheState = (state) => results.filter((r) => (r.last?.workerCache ?? null) === state).length;
+const noCacheHeader = results.length - cacheState("hit") - cacheState("miss") - cacheState("error");
 
 const lines = [];
 lines.push(`warm-public-routes: ${results.length} public routes, concurrency ${concurrency}, up to ${attempts} attempts each`);
 lines.push(`requests issued: ${requests} (${(requests / Math.max(1, results.length)).toFixed(2)} per route)`);
 lines.push(`before: ${results.length - deadBefore}/${results.length} answered 200 on the first request`);
-lines.push(`after:  ${results.length - deadAfter - uncacheable.length}/${results.length} answered 200 with a cache hit`);
-lines.push(`        ${deadAfter} still dead (1102 or 5xx), ${uncacheable.length} answered 200 but never cache (renders every request by design), ${redirected.length} redirect`);
+lines.push(`after:  ${warm.length}/${results.length} answered 200 with a cache hit`);
+lines.push(
+  `        ${deadAfter} still dead (1102 or 5xx), ${uncacheable.length} answered 200 but never cache (renders every request by design), ${cacheErrored.length} answered 200 but the cache read failed, ${redirected.length} redirect`,
+);
+// The split, on the last request to each route. This is the number that says whether a 504 on the
+// Worker's cache read is a hit being lost or a miss being counted wrong: before the Worker carried
+// a third state in x-zikr-cache, both arrived here as "miss".
+lines.push(
+  `worker cache on the last request: ${cacheState("hit")} hit, ${cacheState("miss")} miss, ${cacheState("error")} error` +
+    (noCacheHeader ? `, ${noCacheHeader} with no cache header (dead, redirect or by design)` : ""),
+);
 for (const row of results) {
   lines.push(
     `  ${row.outcome.toUpperCase().padEnd(11)} ${row.path}  first=${row.first.status}${row.first.cache ? `/${row.first.cache}` : ""}${row.first.workerCache ? ` w=${row.first.workerCache}` : ""} last=${row.last.status}${row.last.cache ? `/${row.last.cache}` : ""}${row.last.workerCache ? ` w=${row.last.workerCache}` : ""} tries=${row.tries}`,
@@ -178,6 +196,11 @@ if (uncacheable.length) {
   lines.push("");
   lines.push(`answered 200 but never a cache header (${uncacheable.length}) - not a CPU kill, and not something a warmer can fix:`);
   for (const row of uncacheable) lines.push(`  ${row.path}  last=${row.last.status}`);
+}
+if (cacheErrored.length) {
+  lines.push("");
+  lines.push(`answered 200 but the Worker cache read FAILED (${cacheErrored.length}) - these rendered because the cache could not be asked, not because they are uncacheable:`);
+  for (const row of cacheErrored) lines.push(`  ${row.path}  last=${row.last.status} w=${row.last.workerCache}`);
 }
 
 const report = lines.join("\n");

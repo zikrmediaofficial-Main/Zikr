@@ -118,7 +118,7 @@ function cacheKeyFor(url: URL, version: string): Request {
   return new Request(keyed.toString(), { method: "GET" });
 }
 
-function withCacheHeader(response: Response, state: "hit" | "miss" | "store-failed"): Response {
+function withCacheHeader(response: Response, state: "hit" | "miss" | "error" | "store-failed"): Response {
   const headers = new Headers(response.headers);
   headers.set("x-zikr-cache", state);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -172,12 +172,29 @@ async function servePublicWithCache(
   const key = cacheKeyFor(url, await cacheVersion(env));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
 
+  // One line per cache read, so hit / miss / error is a count and not an inference.
+  //
+  // Until 2026-12-19 a failed read fell through silently and the response carried "miss", so a
+  // read that threw and a read that found nothing were the same fact. The zone logs the failing
+  // subrequest as edgeWorkerCacheAPI 504 at a steady 40-45% of all cache reads, and nothing could
+  // say whether those were hits being lost or misses being counted wrong - because the failure
+  // erased the answer that would have told us. The header now carries the third state and this
+  // line makes each one countable; the cost is one string per cacheable request, which is the
+  // price of the difference between "the cache missed" and "the cache could not be asked".
+  let outcome: "miss" | "error" = "miss";
+  let why = "";
   try {
     const hit = await cache.match(key);
-    if (hit) return withCacheHeader(hit, "hit");
-  } catch {
-    // A cache that cannot be read is not a reason to fail a page.
+    if (hit) {
+      console.log(`[cache] hit ${url.pathname}${url.search}`);
+      return withCacheHeader(hit, "hit");
+    }
+  } catch (error) {
+    // A cache that cannot be read is not a reason to fail a page. It is a reason to say so.
+    outcome = "error";
+    why = ` - ${error instanceof Error ? error.message : String(error)}`;
   }
+  console.log(`[cache] ${outcome} ${url.pathname}${url.search}${why}`);
 
   const response = await handler(request, env, ctx);
   if (!storable(response)) return response;
@@ -191,7 +208,7 @@ async function servePublicWithCache(
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
   );
-  return withCacheHeader(response, "miss");
+  return withCacheHeader(response, outcome);
 }
 
 /**
