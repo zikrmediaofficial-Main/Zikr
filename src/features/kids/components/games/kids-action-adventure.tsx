@@ -398,11 +398,11 @@ export function ZikrJumpGame({
       <div className="px-4 sm:px-6">
         <KidsGameHud
           items={[
-            { label: isEnglish ? "Stage" : "المرحلة", value: formatGameNumber(snapshot.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"), tone: "text-violet-200" },
-            { label: isEnglish ? "Score" : "النقاط", value: snapshot.score, tone: "text-brand-gold" },
-            { label: isEnglish ? "Stars" : "النجوم", value: snapshot.stars, tone: "text-brand-emerald" },
-            { label: isEnglish ? "Streak" : "السلسلة", value: snapshot.combo, tone: "text-brand-cream" },
-            { label: isEnglish ? "Lives" : "المحاولات", value: snapshot.lives, tone: "text-sky-200" },
+            { label: isEnglish ? "Stage" : "المرحلة", value: formatGameNumber(snapshot.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"), tone: "violet" },
+            { label: isEnglish ? "Score" : "النقاط", value: snapshot.score, tone: "gold" },
+            { label: isEnglish ? "Stars" : "النجوم", value: snapshot.stars, tone: "emerald" },
+            { label: isEnglish ? "Streak" : "السلسلة", value: snapshot.combo, tone: "plain" },
+            { label: isEnglish ? "Lives" : "المحاولات", value: snapshot.lives, tone: "sky" },
           ]}
         />
       </div>
@@ -779,11 +779,11 @@ export function HilalFlyGame({
       <div className="px-4 sm:px-6">
         <KidsGameHud
           items={[
-            { label: isEnglish ? "Score" : "النقاط", value: state.score, tone: "text-brand-gold" },
-            { label: isEnglish ? "Stars" : "النجوم", value: state.stars, tone: "text-brand-emerald" },
-            { label: isEnglish ? "Streak" : "السلسلة", value: state.combo, tone: "text-violet-200" },
-            { label: isEnglish ? "Lives" : "المحاولات", value: state.lives, tone: "text-sky-200" },
-            { label: isEnglish ? "Stage" : "المرحلة", value: formatGameNumber(state.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"), tone: "text-amber-200" },
+            { label: isEnglish ? "Score" : "النقاط", value: state.score, tone: "gold" },
+            { label: isEnglish ? "Stars" : "النجوم", value: state.stars, tone: "emerald" },
+            { label: isEnglish ? "Streak" : "السلسلة", value: state.combo, tone: "violet" },
+            { label: isEnglish ? "Lives" : "المحاولات", value: state.lives, tone: "sky" },
+            { label: isEnglish ? "Stage" : "المرحلة", value: formatGameNumber(state.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"), tone: "amber" },
           ]}
         />
       </div>
@@ -1084,11 +1084,11 @@ export function MosqueAdventureGame({
       <KidsGameHeader eyebrow="MOSQUE ADVENTURE" title={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"} description={isEnglish ? levelMeta.subtitleEn : levelMeta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={progress} label={isEnglish ? "Level " + (levelIndex + 1) + "/" + rules.levelCount : "المستوى " + formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar")} /></div>} />
       <div className="px-4 sm:px-6">
         <KidsGameHud items={[
-          { label: isEnglish ? "Score" : "النقاط", value: score, tone: "text-brand-gold" },
-          { label: isEnglish ? "Stations" : "المحطات", value: formatGameNumber(position, isEnglish ? "en" : "ar") + "/" + formatGameNumber(Math.max(1, nodes.length - 1), isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
-          { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "text-violet-200" },
+          { label: isEnglish ? "Score" : "النقاط", value: score, tone: "gold" },
+          { label: isEnglish ? "Stations" : "المحطات", value: formatGameNumber(position, isEnglish ? "en" : "ar") + "/" + formatGameNumber(Math.max(1, nodes.length - 1), isEnglish ? "en" : "ar"), tone: "emerald" },
+          { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "violet" },
           { label: isEnglish ? "Steps left" : "الخطوات المتبقية", value: sparesLeft, tone: sparesLeft <= 1 ? "text-rose-200" : "text-rose-100" },
-          { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"), tone: "text-amber-200" },
+          { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"), tone: "amber" },
         ]} />
       </div>
 

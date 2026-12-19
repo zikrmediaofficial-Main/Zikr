@@ -301,11 +301,11 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
       <div className="px-4 sm:px-6">
         {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Dhikr phrases remain in their verified Arabic wording.</p>}
         <KidsGameHud items={[
-          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.pairs"), value: formatGameNumber(matched.length / 2, isEnglish ? "en" : "ar") + "/" + formatGameNumber(pairTarget, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
-          { label: isEnglish ? "Chances" : "الفرص", value: Math.max(0, chanceBudget - chancesSpent), tone: "text-sky-200" },
-          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: combo, tone: "text-violet-200" },
-          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "gold" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.pairs"), value: formatGameNumber(matched.length / 2, isEnglish ? "en" : "ar") + "/" + formatGameNumber(pairTarget, isEnglish ? "en" : "ar"), tone: "emerald" },
+          { label: isEnglish ? "Chances" : "الفرص", value: Math.max(0, chanceBudget - chancesSpent), tone: "sky" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: combo, tone: "violet" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "amber" },
         ]} />
         <div className="mt-3"><ScarcityMeter kind="chance" total={chanceBudget} remaining={Math.max(0, chanceBudget - chancesSpent)} label={isEnglish ? "Chances on this board" : "فرص هذه اللوحة"}  isEnglish={isEnglish} /></div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -543,11 +543,11 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
       <div className="px-4 sm:px-6">
       {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Step wording remains in the verified Arabic source.</p>}
       <KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: state.score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.step"), value: formatGameNumber(Math.min(stepCount, state.stepIndex), isEnglish ? "en" : "ar") + "/" + formatGameNumber(stepCount, isEnglish ? "en" : "ar"), tone: "text-sky-200" },
-        { label: isEnglish ? "Water left" : "الماء المتبقي", value: Math.max(0, waterBudget - state.mistakes), tone: "text-rose-100" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: state.streak, tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: state.score, tone: "gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.step"), value: formatGameNumber(Math.min(stepCount, state.stepIndex), isEnglish ? "en" : "ar") + "/" + formatGameNumber(stepCount, isEnglish ? "en" : "ar"), tone: "sky" },
+        { label: isEnglish ? "Water left" : "الماء المتبقي", value: Math.max(0, waterBudget - state.mistakes), tone: "rose" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: state.streak, tone: "emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "violet" },
       ]} /></div>
       {levelFailed && (
         <LevelRetryCard
@@ -784,11 +784,11 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
       <KidsGameHeader eyebrow="VERSE PUZZLE" title={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       {isEnglish && <p role="note" className="mx-4 mt-3 text-xs leading-6 text-brand-cream/55 sm:mx-6">Quran text is kept in its verified original Arabic wording.</p>}
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.words"), value: formatGameNumber(answer.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(tokens.length, isEnglish ? "en" : "ar"), tone: "text-violet-200" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.mistakes"), value: mistakes, tone: "text-rose-100" },
-        { label: isEnglish ? "Tries left" : "المحاولات المتبقية", value: Math.max(0, slack - slackUsed), tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.words"), value: formatGameNumber(answer.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(tokens.length, isEnglish ? "en" : "ar"), tone: "violet" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.mistakes"), value: mistakes, tone: "rose" },
+        { label: isEnglish ? "Tries left" : "المحاولات المتبقية", value: Math.max(0, slack - slackUsed), tone: "emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "amber" },
       ]} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.the-hint-adds-one-mistake-but-points-towar")}</p>

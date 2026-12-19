@@ -141,11 +141,11 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
     <KidsGameStage theme="garden" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds")}><KidsGameWorld gameId="good-deeds" />
       <KidsGameHeader eyebrow="GOOD DEEDS" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(deeds.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: done.length, tone: "text-violet-200" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(deeds.length, isEnglish ? "en" : "ar"), tone: "emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: done.length, tone: "violet" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "amber" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "sky" },
       ]} /></div>
       <div className="mx-4 mt-4 rounded-2xl border border-white/10 bg-[#09272b]/95 px-3 py-3 backdrop-blur-md sm:mx-6" style={{ position: "sticky", top: stickyTop, zIndex: 30 }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -322,11 +322,11 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
     <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Organize the Place" : t("ar", "features.kids.components.games.kids-values-coloring.organize-the-place")}><KidsGameWorld gameId="mosque-cleanup" />
       <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "rose" },
         { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "sky" },
       ]} /></div>
       {levelFailed && (
         <LevelRetryCard

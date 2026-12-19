@@ -157,26 +157,75 @@ export function KidsGameHeader({
   );
 }
 
+/**
+ * The numbers a game shows while it is being played: one surface, not five cards.
+ *
+ * Two faults made the old version unreadable at 390 and they had different causes.
+ * The tiles were dark utility fills, and the kids room repaints every dark fill as paper,
+ * so five separate white cards floated over the artwork while the header right above them
+ * stayed dark - one page with two surface languages. And each tile was 95px wide with a
+ * truncated label, so "المحاولات المتبقية" arrived as "المحاولات المت…", which is not a
+ * label a child can read and not a word anyone can finish.
+ *
+ * So the surface is declared inline, the way KidsGameHeader declares its own: the room's
+ * remap cannot reach an inline background, and the ink is set inline for the same reason.
+ * Tones are named rather than passed as utility classes, because a utility class is exactly
+ * what the room's remap and the old !important block both rewrite.
+ *
+ * Every colour below is measured against the tile ground #0d1f28: cream 13.6:1, gold 8.7,
+ * emerald 9.6, violet 8.6, rose 8.3, amber 9.7, sky 9.7, label 7.8. The floor for the label
+ * is 4.5:1 at 11px bold.
+ *
+ * A value is a number or a non-empty string. A tile that has nothing to say says so with a
+ * dash rather than a dot: a dot reads as a value that failed to render, and a child cannot
+ * tell it from a real one.
+ */
+export type KidsHudTone = "gold" | "emerald" | "violet" | "rose" | "amber" | "sky" | "plain";
+
+const HUD_INK: Record<KidsHudTone, string> = {
+  gold: "#e3bd73",
+  emerald: "#8fdcbb",
+  violet: "#cbb8f5",
+  rose: "#f3aab8",
+  amber: "#efc783",
+  sky: "#a6d3ef",
+  plain: "#f6f0e5",
+};
+
+const HUD_GROUND = "linear-gradient(170deg, #10242e, #08181f)";
+
 export function KidsGameHud({
   items,
 }: {
-  items: Array<{ label: string; value: ReactNode; tone?: string }>;
+  items: Array<{ label: string; value: ReactNode; tone?: KidsHudTone }>;
 }) {
   const { isEnglish } = useLanguage();
   const locale = isEnglish ? "en" : "ar";
   return (
-    <div className="kids-hud relative z-20 grid grid-cols-3 gap-2 px-3 sm:grid-cols-5 sm:px-6" aria-live="polite">
+    <div
+      className="kids-hud-bar relative z-20 mx-4 flex flex-wrap gap-px overflow-hidden rounded-2xl sm:mx-6"
+      style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.10)" }}
+      aria-live="polite"
+    >
       {items.map(item => (
         <div
           key={item.label}
-          className="flex min-w-0 flex-col justify-center rounded-xl border border-white/10 bg-black/20 p-2 backdrop-blur-sm sm:rounded-2xl sm:p-3"
+          className="flex min-w-0 flex-1 basis-[30%] flex-col justify-center gap-1 px-2.5 py-2.5 sm:basis-0 sm:px-3 sm:py-3"
+          style={{ background: HUD_GROUND }}
         >
-          <span className="kids-hud-label block truncate text-[11px] text-brand-cream/45">{item.label}</span>
+          <span className="block text-[11px] font-semibold leading-[1.3]" style={{ color: "#a9bcbf" }}>
+            {item.label}
+          </span>
           <strong
-            className={"mt-1 block truncate text-lg font-black tabular-nums " + (item.tone ?? "text-brand-cream")}
+            className="block break-words text-lg font-black leading-tight tabular-nums"
+            style={{ color: HUD_INK[item.tone ?? "plain"] }}
             title={typeof item.value === "number" ? String(safeGameNumber(item.value)) : undefined}
           >
-            {typeof item.value === "number" ? formatGameNumber(item.value, locale) : item.value}
+            {typeof item.value === "number"
+              ? formatGameNumber(item.value, locale)
+              : item.value === null || item.value === undefined || item.value === ""
+                ? "—"
+                : item.value}
           </strong>
         </div>
       ))}

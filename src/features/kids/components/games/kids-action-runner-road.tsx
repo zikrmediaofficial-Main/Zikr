@@ -569,27 +569,27 @@ export function ZikrRunnerGame({
             {
               label: isEnglish ? "Score" : "النقاط",
               value: Math.max(0, Math.floor(model.score)),
-              tone: "text-brand-gold",
+              tone: "gold",
             },
             {
               label: isEnglish ? "Stars" : "النجوم",
               value: model.collectibles,
-              tone: "text-brand-emerald",
+              tone: "emerald",
             },
             {
               label: isEnglish ? "Streak" : "السلسلة",
               value: model.combo,
-              tone: "text-violet-200",
+              tone: "violet",
             },
             {
               label: isEnglish ? "Lives" : "المحاولات",
               value: model.lives,
-              tone: "text-sky-200",
+              tone: "sky",
             },
             {
               label: isEnglish ? "Level" : "المستوى",
               value: isEnglish ? model.levelIndex + 1 + "/" + levels.length : formatGameNumber(model.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"),
-              tone: "text-amber-200",
+              tone: "amber",
             },
           ]}
         />
@@ -1172,12 +1172,12 @@ export function ZikrRoadGame({
             {
               label: isEnglish ? "Score" : "النقاط",
               value: state.score,
-              tone: "text-brand-gold",
+              tone: "gold",
             },
             {
               label: isEnglish ? "Stars" : "النجوم",
               value: state.collectibles,
-              tone: "text-brand-emerald",
+              tone: "emerald",
             },
             {
               label: isEnglish ? "Lanterns" : "الفوانيس",
@@ -1187,12 +1187,12 @@ export function ZikrRoadGame({
             {
               label: isEnglish ? "Distance" : "المسافة",
               value: state.distance,
-              tone: "text-sky-200",
+              tone: "sky",
             },
             {
               label: isEnglish ? "Level" : "المستوى",
               value: isEnglish ? state.levelIndex + 1 + "/" + rules.levelCount : formatGameNumber(state.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"),
-              tone: "text-violet-200",
+              tone: "violet",
             },
           ]}
         />

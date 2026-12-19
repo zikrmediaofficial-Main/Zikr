@@ -203,17 +203,17 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
       <div className="px-4 sm:px-6">
         <KidsGameHud
           items={[
-            { label: isEnglish ? "Score" : "النقاط", value: hud.score, tone: "text-brand-gold" },
-            { label: isEnglish ? "Passengers" : "الركاب", value: `${num(hud.delivered)}/${num(plan.targetPassengers)}`, tone: "text-brand-emerald" },
-            { label: isEnglish ? "Tries" : "المحاولات", value: num(Math.max(0, hearts)), tone: "text-rose-100" },
-            { label: isEnglish ? "Distance" : "المسافة", value: hud.distance, tone: "text-sky-200" },
-            { label: isEnglish ? "Stage" : "المرحلة", value: `${num(rideStage(hud.distance / plan.goalDistance, plan) + 1)}/${num(plan.stageCount)}`, tone: "text-violet-200" },
+            { label: isEnglish ? "Score" : "النقاط", value: hud.score, tone: "gold" },
+            { label: isEnglish ? "Passengers" : "الركاب", value: `${num(hud.delivered)}/${num(plan.targetPassengers)}`, tone: "emerald" },
+            { label: isEnglish ? "Tries" : "المحاولات", value: num(Math.max(0, hearts)), tone: "rose" },
+            { label: isEnglish ? "Distance" : "المسافة", value: hud.distance, tone: "sky" },
+            { label: isEnglish ? "Stage" : "المرحلة", value: `${num(rideStage(hud.distance / plan.goalDistance, plan) + 1)}/${num(plan.stageCount)}`, tone: "violet" },
             {
               label: isEnglish ? "Last fare" : "آخر أجرة",
               value: fare.lastNet === null ? "–" : (
                 <bdi>{fare.lastNet < 0 ? "−" : ""}{num(Math.abs(fare.lastNet))} {isEnglish ? "EGP" : "جنيه"}</bdi>
               ),
-              tone: "text-brand-gold",
+              tone: "gold",
             },
           ]}
         />
