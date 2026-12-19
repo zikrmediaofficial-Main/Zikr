@@ -1,0 +1,86 @@
+name: ZIKR Offline Pack Watch
+
+# A prune deletes anything in public/offline-content/v1 that it cannot place, and it can only see files
+# the declarations know about. On 2026-12-19 it refused occasion-catalogue.json and wrote nothing; an
+# hour earlier the same rule found sitemap-entries.json. Both were real files the pack needs, and both
+# were found by a refresh that had already walked 33 datasets and thrown the work away.
+#
+# This job is the part that notices without paying for a refresh: it runs the export's prune dry run
+# on a schedule, so a file nothing declares is reported by a job that runs whether or not anyone
+# remembers to look. It takes no secrets - the dry run reads the committed manifest and the directory
+# and stops before any database work, so a rotated key cannot be what silences the watcher.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: zikr-offline-pack-watch
+  cancel-in-progress: false
+
+jobs:
+  pack-watch:
+    name: ZIKR / Every pack file is declared
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # Fails when a file sits in the pack directory that is neither a dataset in the manifest nor a
+      # declared pack file, and names it. A retired dataset is not a failure here: the dry run compares
+      # the manifest against itself, so only the undeclared file can stop it.
+      - name: Print the prune plan and refuse an undeclared file
+        id: watch
+        run: |
+          set -o pipefail
+          node scripts/export-offline-content.mjs --prune-dry-run 2>&1 | tee "${RUNNER_TEMP}/pack-watch.txt"
+
+      # A red scheduled job at 04:23 reaches nobody: the default notification goes to repository
+      # watchers, which is not a person on call. The issue is the failure path, and it is also the
+      # evidence - a run log expires, an issue does not. Same standing-issue pattern the migration
+      # sweep and the production health check already use, so there is one place to look for a
+      # scheduled check that has something to say.
+      - name: Open or update the standing issue when a pack file is undeclared
+        if: steps.watch.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="An offline pack file is not declared"
+          findings="$(tail -c 4000 "${RUNNER_TEMP}/pack-watch.txt")"
+          body="$(printf 'The pack watch failed on `%s` (%s).\n\nThe dry run printed:\n\n```\n%s\n```\n\n%s\n' "${GITHUB_SHA}" "${RUN_URL}" "${findings}" "Either the file is real and belongs in PACK_FILES (with carriedInRepository set to whether the repository commits it), or it is a dataset this pack no longer ships and belongs in RETIRED_DATASET_FILES. Until it is one of those, the next refresh writes nothing.")"
+          existing="$(gh issue list --state open --search "${title} in:title" --json number --jq '.[0].number // empty')"
+          if [[ -n "${existing}" ]]; then
+            gh issue comment "${existing}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi
+          exit 1
+
+      # A watcher that never clears is a watcher people stop reading. When the directory is fully
+      # declared again, the standing issue closes itself and says what closed it.
+      - name: Close the standing issue when every pack file is declared
+        if: steps.watch.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="An offline pack file is not declared"
+          existing="$(gh issue list --state open --search "${title} in:title" --json number --jq '.[0].number // empty')"
+          if [[ -n "${existing}" ]]; then
+            gh issue comment "${existing}" --body "$(printf 'Every file in public/offline-content/v1 is declared again as of `%s`; closing.' "${GITHUB_SHA}")"
+            gh issue close "${existing}"
+          fi
