@@ -224,6 +224,11 @@ export async function getUpcomingOccasionsState(
     // error string where a calendar should be. The dates are known at build time, so the section
     // carries them and says only what is genuinely unknown - the countdown is still resolved from
     // today rather than from the day the artefact was written.
+    // The countdown below is computed from today, at request time, and that is the whole reason the
+    // artefact stores rows rather than resolved entries: baking the resolved list would freeze
+    // «3 days away» on the day of the bake, which is worse than an error because it is confidently
+    // wrong. Anyone tempted to bake the resolved list is removing the only thing that keeps a baked
+    // season honest after the day it was written.
     const baked = await readBakedOccasions();
     if (baked) {
       const occasions = buildUpcomingOccasions(baked.rows, baked.relations ?? [], windowDays, limit, now);
