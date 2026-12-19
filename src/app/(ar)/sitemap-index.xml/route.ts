@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSitemapShardCount } from '@/app/sitemap';
+import { getSitemapLastModified } from '@/lib/seo/sitemap-entries';
 import { siteConfig } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,10 @@ function escapeXml(value: string) {
 export async function GET() {
   const baseUrl = siteConfig.url.replace(/\/$/, '');
   const count = await getSitemapShardCount();
-  const lastMod = new Date().toISOString();
-  const sitemapUrls = Array.from({ length: count }, (_, id) => `    <sitemap><loc>${escapeXml(`${baseUrl}/sitemap-content/${id}.xml`)}</loc><lastmod>${lastMod}</lastmod></sitemap>`).join('\n');
+  // From the content, never from the clock: a lastmod that moves on every request tells a crawler the
+  // sitemap changes constantly, which is worse than having no lastmod at all. See getSitemapLastModified.
+  const lastMod = await getSitemapLastModified();
+  const sitemapUrls = Array.from({ length: count }, (_, id) => `    <sitemap><loc>${escapeXml(`${baseUrl}/sitemap-content/${id}.xml`)}</loc>${lastMod ? `<lastmod>${lastMod}</lastmod>` : ''}</sitemap>`).join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls}\n</sitemapindex>`;
 
   return new NextResponse(xml, {

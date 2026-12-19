@@ -279,3 +279,42 @@ export async function resolveSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   if (choice.source === "none") return [];
   return live!;
 }
+
+/**
+ * When the sitemap last changed, taken from the content rather than from the clock.
+ *
+ * The index used to stamp `<lastmod>` with `new Date()` on every request, so it moved every five
+ * seconds and carried no `cf-cache-status` at all: the Worker regenerated it per request. Google reads
+ * lastmod as "when this content last changed", so a value that moves on every fetch either gets ignored
+ * or makes it recrawl 3,136 URLs on a schedule that means nothing. On a site whose problem is that
+ * Google does not fetch, "everything changed five seconds ago" is worse than silence.
+ *
+ * So: the newest lastModified among the entries, because that is when the content last changed; the
+ * artefact's own build time when no entry carries a date; and nothing at all when neither exists - an
+ * omitted lastmod is honest, an invented one is not.
+ */
+export function newestLastModified(entries: ReadonlyArray<{ lastModified?: unknown }>): string | null {
+  let newest = 0;
+  for (const entry of entries) {
+    const value = entry.lastModified ? new Date(entry.lastModified as string | number | Date).getTime() : NaN;
+    if (Number.isFinite(value) && value > newest) newest = value;
+  }
+  return newest > 0 ? new Date(newest).toISOString() : null;
+}
+
+export async function getSitemapLastModified(): Promise<string | null> {
+  try {
+    const entries = await getSitemapEntriesForLastModified();
+    const fromEntries = newestLastModified(entries);
+    if (fromEntries) return fromEntries;
+    const baked = await readBakedSitemap();
+    return baked?.generatedAt ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The entries the lastmod is derived from: the live build when it is healthy, the artefact otherwise. */
+async function getSitemapEntriesForLastModified(): Promise<MetadataRoute.Sitemap> {
+  return resolveSitemapEntries();
+}
