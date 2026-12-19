@@ -157,7 +157,21 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     return seededShuffle(base, "memory-layout:" + meta.seed);
   }, [chosenPairs, meta.seed]);
 
+  // A reset belongs to a board, not to a render. This effect used to depend on
+  // `meta` (a fresh object every render) and on `onHud` (an inline function from the
+  // shell), so it re-ran after every state change and cleared `flipped` one frame
+  // after the child turned a card: the face was visible for well under 200 ms and the
+  // measured result was a game of luck. The key below is the board's identity, and the
+  // reset happens only when that changes.
+  const boardKey = difficulty + ":" + restartToken + ":" + levelIndex;
+  const resetBoardRef = useRef<string | null>(null);
+  const onHudRef = useRef(onHud);
   useEffect(() => {
+    onHudRef.current = onHud;
+  }, [onHud]);
+  useEffect(() => {
+    if (resetBoardRef.current === boardKey) return;
+    resetBoardRef.current = boardKey;
     clearPendingTimeouts();
     setFlipped([]);
     setMatched([]);
@@ -171,8 +185,8 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     levelResetPendingRef.current = true;
     completionRef.current = false;
     advancingRef.current = false;
-    onHud(learningHud(0, 0, 0, levelIndex));
-  }, [clearPendingTimeouts, difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, onHud, restartToken]);
+    onHudRef.current(learningHud(0, 0, 0, levelIndex));
+  }, [boardKey, clearPendingTimeouts, levelIndex, meta.subtitleAr, meta.subtitleEn]);
 
   useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.turn-over-two-cards-and-match-each-situati")); }, [isEnglish]);
 
