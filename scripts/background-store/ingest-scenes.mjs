@@ -57,6 +57,9 @@ for (const row of table.scenes) {
   // A scene with no committed file carries its recipe instead, which is what makes the clip
   // reproducible at render time. The file's own length is kept apart from the scene's on-screen time.
   if (row.recipe) storage.recipe = row.recipe;
+  // A clip that lives in a release asset is neither committed nor rebuildable: the job extracts the
+  // asset before the build and the scene resolves from there.
+  if (row.release) storage.release = row.release;
 
   const entry = {
     id: row.id,

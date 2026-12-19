@@ -56,9 +56,14 @@ for (const clip of catalogue.clips) {
   const kind = clip.kind === "image" ? "plate" : "clip";
   // A scene can be drawn two ways: a file the renderer opens, or a recipe it builds from. Both are
   // admitted, because a shelf of clips that cannot be committed is still a shelf.
-  const drawable = repoPath && existsSync(path.join(ROOT, repoPath)) ? "file" : recipe?.plate && recipe?.move ? "recipe" : null;
+  const release = clip?.storage?.release ?? null;
+  const drawable =
+    repoPath && existsSync(path.join(ROOT, repoPath)) ? "file" :
+    recipe?.plate && recipe?.move ? "recipe" :
+    release?.tag && release?.file ? "release" :
+    null;
   const reason =
-    !drawable ? (repoPath ? `file missing: ${repoPath}` : "no repo path and no recipe") :
+    !drawable ? (repoPath ? `file missing: ${repoPath}` : "no repo path, no recipe and no release asset") :
     score === null ? "no motion measurement" :
     score < FLOOR ? `under the floor: ${score}` :
     !licence ? "no one-line licence" :
@@ -87,6 +92,7 @@ for (const clip of catalogue.clips) {
     if (drawable === "recipe") {
       scene.source = { plate: recipe.plate, move: recipe.move, breath: recipe.breath ?? 0, grain: recipe.grain ?? 0 };
     }
+    if (drawable === "release") scene.release = { tag: release.tag, assetId: release.assetId, file: release.file };
   }
   scenes.push(scene);
 }

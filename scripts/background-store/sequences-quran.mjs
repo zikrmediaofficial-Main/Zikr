@@ -113,9 +113,30 @@ const ADHKAR = [
   },
 ];
 
+/**
+ * The light family: abstract light plates for the short contemplative pieces. Same store, different
+ * world - a film draws from one family and never from both.
+ */
+const LIGHT = [
+  {
+    id: "light-quiet-night",
+    topic: "quran",
+    family: "light",
+    sceneIds: ["scene-001-night-deep-drift-slow", "scene-028-day-cyan-drift-wide", "scene-055-emerald-night-sheen-horizontal", "scene-170-emerald-night-pool-low", "scene-001-night-deep-drift-slow", "scene-055-emerald-night-sheen-horizontal"],
+    sceneSeconds: [4.6, 4.4, 4.8, 4.5, 4.3, 4.7],
+  },
+  {
+    id: "light-warm-dawn",
+    topic: "quran",
+    family: "light",
+    sceneIds: ["scene-091-dawn-rose-high-noon", "scene-135-desert-sand-sweep-wide", "scene-028-day-cyan-drift-wide", "scene-091-dawn-rose-high-noon", "scene-135-desert-sand-sweep-wide", "scene-170-emerald-night-pool-low"],
+    sceneSeconds: [4.5, 4.7, 4.3, 4.6, 4.4, 4.8],
+  },
+];
+
 const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
 const admitted = new Set(catalogue.clips.filter((c) => c.pickerId).map((c) => c.pickerId));
-for (const sequence of [...SEQUENCES, ...ADHKAR]) {
+for (const sequence of [...SEQUENCES, ...ADHKAR, ...LIGHT]) {
   const missing = sequence.sceneIds.filter((id) => !admitted.has(id));
   if (missing.length) throw new Error(`${sequence.id} names scenes that are not in the catalogue: ${missing.join(", ")}`);
   const over = sequence.sceneSeconds.filter((s) => s > 5);
@@ -127,8 +148,9 @@ for (const sequence of [...SEQUENCES, ...ADHKAR]) {
 
 if (write) {
   catalogue.sequences = [
-    ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR].some((n) => n.id === s.id)),
+    ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR, ...LIGHT].some((n) => n.id === s.id)),
     ...[...SEQUENCES, ...ADHKAR].map((s) => ({ id: s.id, topic: s.topic, family: "clay", sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
+    ...LIGHT.map((s) => ({ id: s.id, topic: s.topic, family: "light", sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
   ];
   writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
   console.log(`catalogue: ${catalogue.sequences.length} sequences written`);

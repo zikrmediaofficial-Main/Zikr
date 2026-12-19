@@ -371,6 +371,102 @@
       "fileSeconds": 5
     },
     {
+      "id": "scene-001-night-deep-drift-slow",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.724,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-001-night-deep-drift-slow.mp4"
+      }
+    },
+    {
+      "id": "scene-028-day-cyan-drift-wide",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.655,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-028-day-cyan-drift-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-055-emerald-night-sheen-horizontal",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.586,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-055-emerald-night-sheen-horizontal.mp4"
+      }
+    },
+    {
+      "id": "scene-091-dawn-rose-high-noon",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.724,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-091-dawn-rose-high-noon.mp4"
+      }
+    },
+    {
+      "id": "scene-135-desert-sand-sweep-wide",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.897,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-135-desert-sand-sweep-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-170-emerald-night-pool-low",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.69,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-170-emerald-night-pool-low.mp4"
+      }
+    },
+    {
       "id": "set-01-night-sea",
       "kind": "plate",
       "family": "clay",
@@ -634,6 +730,48 @@
         "set-03-town-gate",
         "set-02-town-street",
         "set-08-interior-room"
+      ]
+    },
+    {
+      "id": "light-quiet-night",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-001-night-deep-drift-slow",
+        "scene-028-day-cyan-drift-wide",
+        "scene-055-emerald-night-sheen-horizontal",
+        "scene-170-emerald-night-pool-low",
+        "scene-001-night-deep-drift-slow",
+        "scene-055-emerald-night-sheen-horizontal"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.4,
+        4.8,
+        4.5,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "light-warm-dawn",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-028-day-cyan-drift-wide",
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-170-emerald-night-pool-low"
+      ],
+      "sceneSeconds": [
+        4.5,
+        4.7,
+        4.3,
+        4.6,
+        4.4,
+        4.8
       ]
     },
     {

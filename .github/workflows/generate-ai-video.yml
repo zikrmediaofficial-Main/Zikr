@@ -235,6 +235,23 @@ jobs:
           pnpm video:qa:check
           pnpm kids:video:check
 
+      # The light family is 137 clips that cannot be committed (60.9 MB per checkout) and cannot be
+      # rebuilt (their generator was never committed). They live as one asset on a GitHub release, and
+      # this job is already authenticated to the repository it runs in: fetch the asset once, extract
+      # it, and every scene that names the asset resolves from BGSTORE_RELEASE_DIR. A run that cannot
+      # fetch it fails here, before a frame is drawn, rather than discovering it mid-sequence.
+      - name: Fetch the background store's release asset
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/background-store/fetch-release-asset.mjs \
+            --tag bgstore-v1 \
+            --asset-id 908041975 \
+            --dir "$RUNNER_TEMP/bgstore-release"
+          echo "BGSTORE_RELEASE_DIR=$RUNNER_TEMP/bgstore-release" >> "$GITHUB_ENV"
+
       - name: Smoke-test video worker imports
         run: |
           set -euo pipefail

@@ -8241,10 +8241,12 @@
       "id": "scene-001-night-deep-drift-slow",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
       "mood": "calm",
-      "timeOfDay": "dawn",
+      "timeOfDay": "night",
       "topic": "quran",
+      "pickerId": "scene-001-night-deep-drift-slow",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -8262,62 +8264,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 2.27,
         "changingPairs": 72.4,
-        "meanSaturation": 0.793
+        "recipe": "measured on the recovered file"
       },
-      "motionBand": "medium",
-      "motionRecipe": {
-        "family": "drift-slow",
-        "palette": "night-deep",
-        "seed": 2654435761,
-        "poolDrift": "slow"
-      },
+      "motionBand": "high",
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-001-night-deep-drift-slow",
-        "fetchedAt": "2026-12-18T09:38:55.912Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-001-night-deep-drift-slow.mp4",
-          "sha256": "a50d560e862095eb1739c965904640ce56581197a6046c45eccbd913f3f66c7d",
-          "bytes": 277200
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-001-night-deep-drift-slow.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-002-night-deep-drift-wide",
@@ -10373,10 +10371,12 @@
       "id": "scene-028-day-cyan-drift-wide",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
       "mood": "warmth",
-      "timeOfDay": "dusk",
-      "topic": "dua",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "scene-028-day-cyan-drift-wide",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -10394,62 +10394,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 2.95,
         "changingPairs": 65.5,
-        "meanSaturation": 0.723
+        "recipe": "measured on the recovered file"
       },
-      "motionBand": "medium",
-      "motionRecipe": {
-        "family": "drift-wide",
-        "palette": "day-cyan",
-        "seed": 1309757276,
-        "poolDrift": "wide"
-      },
+      "motionBand": "high",
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-028-day-cyan-drift-wide",
-        "fetchedAt": "2026-12-18T09:39:11.600Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-028-day-cyan-drift-wide.mp4",
-          "sha256": "e5da0e5bf999c966e3e610ffde8901a74449b7c6948a79cebcf18f73ea63eb08",
-          "bytes": 157433
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-028-day-cyan-drift-wide.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-029-day-cyan-sheen-diagonal",
@@ -12177,10 +12173,12 @@
       "id": "scene-055-emerald-night-sheen-horizontal",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
+      "mood": "calm",
+      "timeOfDay": "night",
       "topic": "quran",
+      "pickerId": "scene-055-emerald-night-sheen-horizontal",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -12198,62 +12196,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 2.26,
         "changingPairs": 58.6,
-        "meanSaturation": 0.73
+        "recipe": "measured on the recovered file"
       },
       "motionBand": "medium",
-      "motionRecipe": {
-        "family": "sheen-horizontal",
-        "palette": "emerald-night",
-        "seed": 4260046087,
-        "poolDrift": "slow"
-      },
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-055-emerald-night-sheen-horizontal",
-        "fetchedAt": "2026-12-18T09:39:26.092Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-055-emerald-night-sheen-horizontal.mp4",
-          "sha256": "85150720df85ff504ac6239b0bd5ff94fc9727e2facc9ce470d187567a05ee87",
-          "bytes": 206651
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-055-emerald-night-sheen-horizontal.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-056-emerald-night-breath",
@@ -14227,10 +14221,12 @@
       "id": "scene-091-dawn-rose-high-noon",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
-      "mood": "night",
-      "timeOfDay": "night",
-      "topic": "adhkar",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "scene-091-dawn-rose-high-noon",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -14248,62 +14244,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 3.09,
         "changingPairs": 72.4,
-        "meanSaturation": 0.887
+        "recipe": "measured on the recovered file"
       },
-      "motionBand": "medium",
-      "motionRecipe": {
-        "family": "drift-slow",
-        "palette": "dawn-rose",
-        "seed": 2597386317,
-        "poolDrift": "slow"
-      },
+      "motionBand": "high",
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-091-dawn-rose-high-noon",
-        "fetchedAt": "2026-12-18T09:39:40.666Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-091-dawn-rose-high-noon.mp4",
-          "sha256": "68f0c3f65c7a0089a4f7c873bb63808abcda0085242911581bb01f920476fb72",
-          "bytes": 289573
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-091-dawn-rose-high-noon.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-092-dawn-rose-low-lantern",
@@ -16277,10 +16269,12 @@
       "id": "scene-135-desert-sand-sweep-wide",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
-      "mood": "awe",
-      "timeOfDay": "night",
-      "topic": "dua",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "scene-135-desert-sand-sweep-wide",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -16298,62 +16292,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 3.76,
         "changingPairs": 89.7,
-        "meanSaturation": 0.737
+        "recipe": "measured on the recovered file"
       },
       "motionBand": "high",
-      "motionRecipe": {
-        "family": "drift-slow",
-        "palette": "desert-sand",
-        "seed": 2673329345,
-        "poolDrift": "slow"
-      },
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-135-desert-sand-sweep-wide",
-        "fetchedAt": "2026-12-18T09:39:55.103Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-135-desert-sand-sweep-wide.mp4",
-          "sha256": "9c69483ec0bd40a7d1a8c869213cfe48f634132df97f0ea41542f23d9d5992bd",
-          "bytes": 436731
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-135-desert-sand-sweep-wide.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-137-desert-sand-double-time",
@@ -17753,10 +17743,12 @@
       "id": "scene-170-emerald-night-pool-low",
       "kind": "video",
       "category": "procedural",
+      "family": "light",
       "subject": "abstract",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
-      "topic": "hadith",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "scene-170-emerald-night-pool-low",
       "orientation": "vertical",
       "aspect": "9:16",
       "durationSeconds": 6,
@@ -17774,62 +17766,58 @@
         "cropStrategy": "none",
         "upscaleFactor": 1,
         "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size; nothing is cropped."
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
       },
       "motion": {
         "frames": 30,
         "medianDiff": 2.36,
         "changingPairs": 69,
-        "meanSaturation": 0.617
+        "recipe": "measured on the recovered file"
       },
-      "motionBand": "medium",
-      "motionRecipe": {
-        "family": "drift-slow",
-        "palette": "emerald-night",
-        "seed": 4002706182,
-        "poolDrift": "slow"
-      },
+      "motionBand": "high",
+      "motionFloor": "pass",
       "source": {
         "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-batch1.mjs",
+        "pageUrl": "scripts/background-store",
         "fileUrl": null,
         "title": "scene-170-emerald-night-pool-low",
-        "fetchedAt": "2026-12-18T09:40:05.936Z"
+        "fetchedAt": "2026-12-19T23:27:19.101Z"
       },
       "licence": {
-        "name": "Own work - rendered procedurally from a recipe in this repo",
-        "url": "scripts/background-store/scenes-batch1.mjs",
-        "readOn": "2026-12-18",
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
         "commercialUse": true,
         "attributionRequired": false,
         "redistribution": "allowed",
         "restrictions": [
-          "Deterministic: the same recipe renders the same scene, so the file is reproducible from the manifest entry."
+          "Objects, places and light only: no human figure of any kind in any frame."
         ],
-        "whyItMatters": "No third-party right: the frame is generated from our own recipe, so it can be published."
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
       },
+      "licenceLine": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
       "destinations": [
         "film",
         "public"
       ],
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
       "storage": {
         "cloudinary": {
           "publicId": null,
           "delivery": "upload",
           "url": null
         },
-        "staging": {
-          "path": "/tmp/bgstore/scenes/scene-170-emerald-night-pool-low.mp4",
-          "sha256": "0c9964744d8401a089747706506990752e5bb625a05bbe8ae1001453876775ca",
-          "bytes": 286858
+        "release": {
+          "tag": "bgstore-v1",
+          "assetId": 908041975,
+          "file": "scene-170-emerald-night-pool-low.mp4"
         }
       },
-      "motionFloor": "pass"
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     },
     {
       "id": "scene-171-emerald-night-sweep-wide",
@@ -20838,6 +20826,48 @@
         4.7,
         4.3,
         4.5
+      ]
+    },
+    {
+      "id": "light-quiet-night",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-001-night-deep-drift-slow",
+        "scene-028-day-cyan-drift-wide",
+        "scene-055-emerald-night-sheen-horizontal",
+        "scene-170-emerald-night-pool-low",
+        "scene-001-night-deep-drift-slow",
+        "scene-055-emerald-night-sheen-horizontal"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.4,
+        4.8,
+        4.5,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "light-warm-dawn",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-028-day-cyan-drift-wide",
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-170-emerald-night-pool-low"
+      ],
+      "sceneSeconds": [
+        4.5,
+        4.7,
+        4.3,
+        4.6,
+        4.4,
+        4.8
       ]
     }
   ],

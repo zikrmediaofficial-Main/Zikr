@@ -44,6 +44,8 @@ export type SequenceRecipeScene = {
   path: string;
   /** True when the renderer built the clip from its recipe instead of opening a committed file. */
   builtFromRecipe?: boolean;
+  /** True when the clip came from the release asset the job extracted before the build. */
+  fromRelease?: boolean;
   /** The still a clip was made from, when the store knows it. Null for a plate. */
   sourcePlate: string | null;
   /** When the scene starts in the rendered sequence, in seconds. */
@@ -104,7 +106,14 @@ export async function renderSequenceBackground(options: SequenceBackgroundOption
     if (!scene) throw new Error("Background sequence names a scene the store does not hold: " + id);
     const seconds = sceneRenderSecondsFor(sequence, index);
     // The store's paths are repo-relative, which is how the worker and a proof run both read them.
-    const committed = scene.path && scene.path.trim().length > 0 ? (path.isAbsolute(scene.path) ? scene.path : path.join(process.cwd(), scene.path)) : "";
+    let committed = scene.path && scene.path.trim().length > 0 ? (path.isAbsolute(scene.path) ? scene.path : path.join(process.cwd(), scene.path)) : "";
+    // A scene that lives in a release asset is resolved from the directory the job extracted it into.
+    if (!committed && scene.release) {
+      const dir = process.env.BGSTORE_RELEASE_DIR ?? "";
+      if (!dir) throw new Error("A scene is in a release asset but BGSTORE_RELEASE_DIR is not set: " + scene.id);
+      committed = path.join(dir, scene.release.file);
+      if (!existsSync(committed)) throw new Error(`A scene's release asset is not extracted: ${scene.id} -> ${committed}`);
+    }
     return { scene, committed, seconds, index };
   });
 
@@ -167,6 +176,7 @@ export async function renderSequenceBackground(options: SequenceBackgroundOption
       kind: scene.kind,
       path: scene.path || scene.source?.plate || "",
       builtFromRecipe: Boolean(!scene.path && scene.source),
+      fromRelease: Boolean(!scene.path && !scene.source && scene.release),
       sourcePlate: scene.source?.plate ?? null,
       startSeconds: start,
       seconds,

@@ -83,6 +83,11 @@ export type BackgroundScene = {
   fileSeconds?: number;
   /** How to build the clip when it is not committed. Present on a clip with no path. */
   source?: BackgroundSceneSource;
+  /**
+   * Where the file lives when it is neither committed nor reproducible: an asset in a GitHub release.
+   * The render job fetches and extracts it before the build, and BGSTORE_RELEASE_DIR names the directory.
+   */
+  release?: { tag: string; assetId: number; file: string };
 };
 
 /** The name this type had when every scene was a still. Kept so older callers keep compiling. */

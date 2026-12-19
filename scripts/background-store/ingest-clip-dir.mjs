@@ -26,6 +26,8 @@ const dir = arg("--dir", "");
 const topic = arg("--topic", "");
 const tablePath = arg("--table", "");
 const limit = Number(arg("--limit", "0")) || 0;
+const releaseTag = arg("--release-tag", "");
+const releaseAssetId = Number(arg("--release-asset-id", "0")) || 0;
 if (!dir || !topic || !tablePath) {
   console.error("usage: ingest-clip-dir.mjs --dir <clips> --topic <topic> --table <out.json> [--limit N]");
   process.exit(2);
@@ -104,7 +106,9 @@ const rows = files.map((name) => {
     motion: { ...m, floor: FLOOR },
     chroma: { meanSaturation: c, floor: 0.08 },
     refusal: m.changingPairs < FLOOR ? `motion ${m.changingPairs}% under the ${FLOOR}% floor` : null,
+    family: arg("--family", "light"),
     recovered: { palette, family, sourceFile: name },
+    ...(releaseTag && releaseAssetId ? { release: { tag: releaseTag, assetId: releaseAssetId, file: name } } : {}),
   };
 });
 
