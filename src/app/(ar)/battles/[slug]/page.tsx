@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { englishNameFromSlug } from "@/lib/i18n/en-titles";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { redirect } from "next/navigation";
 
@@ -34,6 +35,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   const canonicalSlug = getCanonicalBattleSlug(slug);
   const result = await getBattleBySlug(canonicalSlug);
 
@@ -41,20 +44,28 @@ export async function generateMetadata({
   if (!result) {
     const conquest = await getConquestBySlug(slug);
     return pageMetadata({
-      title: conquest?.conquest.name_ar ?? "فتح إسلامي",
-      description:
-        conquest?.conquest.description_ar?.slice(0, 160) ??
-        "بيانات ومحطات تعليمية عن حدث تاريخي من مكتبة ذِكر.",
+      // The English tree must not answer with an Arabic title tag; the row carries the name
+      // in both scripts, so the English page uses the English one.
+      title: isEnglish
+        ? conquest?.conquest.name_en || englishNameFromSlug(slug, "conquests")
+        : conquest?.conquest.name_ar ?? "فتح إسلامي",
+      description: isEnglish
+        ? "A conquest from Islamic history: its date, its place and the teaching material in the ZIKR battles and conquests section."
+        : conquest?.conquest.description_ar?.slice(0, 160) ??
+          "بيانات ومحطات تعليمية عن حدث تاريخي من مكتبة ذِكر.",
       path: `/battles/${slug}`,
       noindex: !conquest,
     });
   }
 
   return pageMetadata({
-    title: result?.battle.name_ar ?? "غزوة",
-    description:
-      result?.battle.description_ar?.slice(0, 160) ??
-      "بيانات ومحطات تعليمية من كتالوج الغزوات في منصة ذِكر.",
+    title: isEnglish
+      ? result?.battle.name_en || englishNameFromSlug(canonicalSlug, "battles")
+      : result?.battle.name_ar ?? "غزوة",
+    description: isEnglish
+      ? "A battle of the Prophet ﷺ: its date, its place and the teaching material in the ZIKR battles section."
+      : result?.battle.description_ar?.slice(0, 160) ??
+        "بيانات ومحطات تعليمية من كتالوج الغزوات في منصة ذِكر.",
     path: `/battles/${canonicalSlug}`,
     noindex: !result,
   });

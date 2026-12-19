@@ -3,6 +3,7 @@ import { Container } from "@/components/ui/container";
 import { getStoryBySlug } from "@/features/stories/services/stories";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
 import { pageMetadata } from "@/lib/site";
+import { englishNameFromSlug, hasArabic } from "@/lib/i18n/en-titles";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -58,17 +59,37 @@ interface StoryPageProps {
 // because ISR on this deployment turns every view into a Worker invocation at ~12.6 ms p50 CPU
 // against the 10 ms free ceiling. The route renders on demand and the deploy carries the change.
 
+/**
+ * The English name of the story, for the title tag only.
+ *
+ * The story's own title is Arabic and stays Arabic in the body: it is the story's name, and
+ * renaming it would be writing a new one. A title tag is a different job - it is the label a
+ * search result and a browser tab carry - so an English page uses an English label. If the row
+ * ever carries an English title, that is used; if the row is already English, that is used;
+ * otherwise the name is derived from the slug both trees share. It is never the Arabic title.
+ */
+function englishStoryName(
+  story: { title?: string; metadata?: Record<string, unknown> } | null,
+  slug: string,
+): string {
+  const declared = story?.metadata?.titleEn;
+  if (typeof declared === "string" && declared.trim() && !hasArabic(declared)) {
+    return declared.trim();
+  }
+  if (story?.title && !hasArabic(story.title)) return story.title.trim();
+  return englishNameFromSlug(slug);
+}
+
 export async function generateMetadata({ params }: StoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  let title = "Story";
+  let name = englishNameFromSlug(slug);
   try {
-    const story = await getStoryBySlug(slug);
-    if (story?.title) title = story.title;
+    name = englishStoryName(await getStoryBySlug(slug), slug);
   } catch {
-    // A read that fails here leaves the neutral title rather than an invented one.
+    // A read that fails here leaves the slug-derived name rather than an Arabic one.
   }
   return pageMetadata({
-    title: `${title} - Stories`,
+    title: `${name} - Stories`,
     description:
       "A story from the ZIKR stories section. The story is written in Arabic; this page explains what it is and links to it.",
     path: `/en/stories/${slug}`,
