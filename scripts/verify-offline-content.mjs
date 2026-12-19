@@ -182,7 +182,11 @@ if (!exporter.includes('/rest/v1/rpc/offline_export_page') || !exporter.includes
 if (!exporter.includes('previous-validated-snapshot') || !exporter.includes('staleDatasets') || !exporter.includes('previousRows.length !== previousDefinition.count')) failures.push('Offline exporter must preserve only an integrity-checked prior tafsir corpus when the live curated table is empty, and label it stale');
 if (!exporter.includes('loadPreviousOfflineSnapshot') || !previousSnapshot.includes('export async function loadPreviousOfflineSnapshot') || !previousSnapshot.includes('error.code === "ENOENT"')) failures.push('Offline exporter must distinguish a missing first-export snapshot from corrupt or unreadable prior state and fail closed');
 if (!exporter.includes("if (previousPath !== '/offline-content/v1/tafsir.json' ||")) failures.push('Offline Tafsir fallback must reject non-canonical snapshot paths before reading the previous file');
-if (!offlineDb.includes('DB_VERSION = 6')) failures.push('IndexedDB schema must be version 6');
+// 7 adds the bookId index the per-book hadith reader needs. The guard follows the schema rather than
+// pinning a number for its own sake: it must move when the schema moves, and it must fail if the
+// index the reader depends on is missing.
+if (!offlineDb.includes('DB_VERSION = 7')) failures.push('IndexedDB schema must be version 7 (the per-book hadith reader needs the bookId index)');
+if (!offlineDb.includes("name: 'bookId', keyPath: 'book_id'")) failures.push('IndexedDB hadith store must index book_id so a reader can open one book without scanning the corpus');
 if (!offlineDb.includes('replaceAllMany(datasets: Record<string, unknown[]>')) failures.push('IndexedDB atomic full-pack replacement method is missing');
 for (const token of [
   'offline_manifest',
