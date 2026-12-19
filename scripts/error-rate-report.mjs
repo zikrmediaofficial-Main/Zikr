@@ -38,6 +38,7 @@ const OWN_AGENT = /^zikr-warm\//i;
 // The live classification pass lives in its own module: this file queries the analytics at
 // import time, so nothing can load it in a test.
 import { classifyLive } from "./lib/edge-resource-kill.mjs";
+import { fetchRunnerCidrs, makeRunnerMatcher } from "./lib/runner-egress.mjs";
 
 const since = new Date(Date.now() - HOURS * 3600_000).toISOString();
 const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [String!]!) {
@@ -49,28 +50,71 @@ const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [Str
   } }
 }`;
 
+/**
+ * One analytics query, retried, and never silently empty.
+ *
+ * On 2026-12-19 three runs of this report a minute apart returned 1,009, 1,009 and 44 failures for
+ * the same window: the query that finds our own traffic had come back with no data on two of them,
+ * so nothing was subtracted and our probes were counted as readers. An empty answer is not an
+ * answer - it is the report being unable to see, and it must not read as a clean site.
+ */
 async function fetchGroups(ownOnly) {
-  const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: buildQuery(ownOnly), variables: { zone: ZONE, since, own: OWN_ADDRESSES } }),
-  });
-  const payload = await response.json();
-  if (payload.errors) {
-    console.error("[error-rate] analytics query failed:", JSON.stringify(payload.errors).slice(0, 300));
-    process.exit(2);
+  let last = "";
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: buildQuery(ownOnly), variables: { zone: ZONE, since, own: OWN_ADDRESSES } }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (payload.errors) {
+      last = JSON.stringify(payload.errors).slice(0, 300);
+    } else {
+      const groups = payload.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
+      if (Array.isArray(groups)) return groups;
+      last = `HTTP ${response.status}, no data in the response`;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
   }
-  return payload.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups ?? [];
+  console.error(`[error-rate] the analytics query failed three times, so this report cannot see the site: ${last}`);
+  process.exit(2);
 }
 
 // Our traffic is subtracted rather than filtered out, because a request we made is still a
 // request the zone counted; what we want is what a visitor experienced.
 const ours = await fetchGroups(true);
 const groups = await fetchGroups(false);
+if (ours.length === 0 && groups.length > 0) {
+  console.error(
+    "[error-rate] the query for our own traffic returned nothing while the site served traffic, so every request would be counted as a reader's. Refusing to report a rate this run cannot compute.",
+  );
+  process.exit(2);
+}
+
+// The CI runner's own requests are derived from GitHub's published ranges rather than remembered
+// as literals: on 2026-12-19 the deploy's egress was 20.84.151.66, on no list, and this report
+// called 25 of our own probe failures reader-facing. A self-hosted or non-GitHub runner is still
+// not covered and still has to be named in ERROR_OWN_ADDRESSES.
+let isRunnerAddress = () => false;
+let runnerNote = "NOT derived, so runner traffic is counted as reader traffic in this report";
+try {
+  const runnerCidrs = await fetchRunnerCidrs({ token: process.env.GITHUB_TOKEN ?? "" });
+  isRunnerAddress = makeRunnerMatcher(runnerCidrs);
+  runnerNote = `${runnerCidrs.length} range(s) from api.github.com/meta`;
+} catch (error) {
+  if (MAX_RATE > 0) {
+    console.error(
+      `[error-rate] FAILED: ${error.message}. A guard run cannot judge reader traffic while the runner's own requests are still inside it, so this run judges nothing rather than judging the wrong thing.`,
+    );
+    process.exit(2);
+  }
+  console.error(`[error-rate] warning: ${error.message}. Runner traffic is counted as reader traffic below.`);
+}
 
 const byPath = new Map();
 for (const group of groups) {
   if (OWN_AGENT.test(group.dimensions.userAgent ?? "")) continue;
+  if (isRunnerAddress(group.dimensions.clientIP ?? "")) continue;
   const path = group.dimensions.clientRequestPath ?? "?";
   const status = Number(group.dimensions.edgeResponseStatus);
   const entry = byPath.get(path) ?? { path, total: 0, failed: 0, byStatus: {} };
@@ -106,6 +150,7 @@ const totals = [...byPath.values()].reduce(
 
 console.log(`[error-rate] window ${HOURS}h, ${totals.total} requests, ${totals.failed} failed (${(100 * (totals.failed / Math.max(1, totals.total))).toFixed(2)}%)`);
 console.log(`[error-rate] our inspection addresses are excluded upstream: ${OWN_ADDRESSES.join(", ")}`);
+console.log(`[error-rate] the CI runner is excluded by published range: ${runnerNote}`);
 for (const row of rows.slice(0, 15)) {
   if (row.failed === 0) continue;
   const statuses = Object.entries(row.byStatus).map(([status, count]) => `${status}x${count}`).join(" ");
