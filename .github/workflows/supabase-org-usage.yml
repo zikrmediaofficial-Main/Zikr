@@ -155,7 +155,9 @@ jobs:
           # endpoint serves one unified table and every source is a source_name filter.
           run "total events" "select count(*) as n from logs"
           run "top paths" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs group by path order by n desc limit 12"
-          # Which functions are invoked, how often, and from what. One scan each: Log Query is
-          # itself over its limit tonight, so every extra query spends real quota.
-          run "log sources" "select source_name, count(*) as n from logs group by source_name order by n desc limit 20"
-          run "function invocations" "select JSONExtractString(event_message, 'request', 'path') as p, JSONExtractString(event_message, 'request', 'headers', 'user-agent') as ua, count(*) as n from logs where source_name like '%function%' group by p, ua order by n desc limit 25"
+          # Which functions are invoked, how often, and what their log lines look like. `source_name`
+          # is not a column of this table (it answered UNKNOWN_IDENTIFIER), so the function events are
+          # found by the only string they must carry: the /functions/v1/ path. Two scans, not six:
+          # Log Query is itself over its limit tonight and every scan spends real quota.
+          run "function events" "select count(*) as n from logs where event_message like '%/functions/v1/%'"
+          run "function sample" "select event_message from logs where event_message like '%/functions/v1/%' limit 3"
