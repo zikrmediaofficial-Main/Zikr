@@ -1,6 +1,6 @@
 {
-  "version": "20261219-20261219105058",
-  "generatedAt": "2026-12-19T10:50:58.282Z",
+  "version": "20261219-20261219110657",
+  "generatedAt": "2026-12-19T11:06:57.431Z",
   "migrations": {
     "latest": "20261219110000_hadith_books_count_matches_published.sql",
     "count": 624,
@@ -132,7 +132,7 @@
     },
     "duas": {
       "path": "/offline-content/v1/duas.json",
-      "count": 53,
+      "count": 48,
       "source": "supabase",
       "stale": false
     },
