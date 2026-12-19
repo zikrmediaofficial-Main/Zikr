@@ -12,7 +12,7 @@ const base = {
   main: "067ee7e400000000000000000000000000000000",
   deployInFlight: false,
   lastAttemptOnTarget: "none",
-  dispatchesLast24h: 0,
+  shippedDispatchesLast24h: 0,
   errorRatePct: 0.5,
 };
 
@@ -54,8 +54,8 @@ assert.equal(decideDispatch({ ...base, deployInFlight: true }).dispatch, false, 
 assert.equal(decideDispatch({ ...base, lastAttemptOnTarget: "failure" }).dispatch, false, "a broken deploy is not a missing one");
 
 // 4. The daily ceiling.
-assert.equal(decideDispatch({ ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY }).dispatch, false, "the ceiling stops it");
-assert.equal(decideDispatch({ ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY - 1 }).dispatch, true, "one below the ceiling still dispatches");
+assert.equal(decideDispatch({ ...base, shippedDispatchesLast24h: MAX_DISPATCHES_PER_DAY }).dispatch, false, "the ceiling stops it");
+assert.equal(decideDispatch({ ...base, shippedDispatchesLast24h: MAX_DISPATCHES_PER_DAY - 1 }).dispatch, true, "one below the ceiling still dispatches");
 
 // 5. Never into an elevated window, and never when the window cannot be judged.
 assert.equal(decideDispatch({ ...base, errorRatePct: ELEVATED_ERROR_RATE_PCT + 0.1 }).dispatch, false, "an elevated hour is not a deploy window");
@@ -67,7 +67,7 @@ for (const input of [
   { ...base, served: base.main },
   { ...base, deployInFlight: true },
   { ...base, lastAttemptOnTarget: "failure" },
-  { ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY },
+  { ...base, shippedDispatchesLast24h: MAX_DISPATCHES_PER_DAY },
   { ...base, errorRatePct: 9 },
   { ...base, errorRatePct: null },
 ]) {

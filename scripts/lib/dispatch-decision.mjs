@@ -9,6 +9,18 @@
  *
  * Every input is a fact somebody else established; this function decides nothing on its own.
  */
+/**
+ * The ceiling counts DEPLOYS THAT SHIPPED, not dispatches attempted.
+ *
+ * A guard that counts attempts is exhausted by failure: the more the deploy path breaks, the less it
+ * is allowed to retry, which is exactly backwards. On 2026-12-19 this counter reached 20 against a
+ * ceiling of 2 while production had moved twice, because three attempts had failed in the deploy
+ * job's own environment (a missing ffmpeg, a missing ffprobe, a register field) and every one of
+ * them counted as if it had shipped. The dispatcher then held every tick, and the only thing that
+ * moved production was a person dispatching by hand.
+ *
+ * The number is still 2: this is a correction to what is counted, not a raised ceiling.
+ */
 export const MAX_DISPATCHES_PER_DAY = 2;
 /** Quiet hours measured 0.2-1.0% on 2026-12-18; a deploy window measured 10.9%. */
 export const ELEVATED_ERROR_RATE_PCT = 2;
@@ -22,7 +34,9 @@ export const ELEVATED_ERROR_RATE_PCT = 2;
  * @param {"unknown"|"shipped"|"not-shipped"} [input.deployOutcome]  whether that attempt's deploy steps themselves
  *   succeeded, when the attempt's run conclusion is failure. The run's conclusion is a summary of every step
  *   in it; a post-deploy smoke assertion at 390px is not a deploy that failed to ship.
- * @param {number} input.dispatchesLast24h  deploy dispatches in the last 24 hours
+ * @param {number} input.shippedDispatchesLast24h  deploy dispatches in the last 24 hours whose deploy
+ *   steps actually succeeded. Attempts that failed at the gate are not deploys and do not spend the
+ *   ceiling.
  * @param {number|null} input.errorRatePct  zone error rate for the last completed hour, null if unreadable
  * @returns {{dispatch: boolean, reason: string}}
  */
@@ -32,7 +46,7 @@ export function decideDispatch({
   deployInFlight,
   lastAttemptOnTarget,
   deployOutcome = "unknown",
-  dispatchesLast24h,
+  shippedDispatchesLast24h,
   errorRatePct,
 }) {
   // 1. An unreadable answer is not a gap. A quota page or a 5xx says nothing about what shipped.
@@ -59,8 +73,8 @@ export function decideDispatch({
   }
   // 4. A hard ceiling, because the fifth deploy window on a bad afternoon is worse for readers than
   //    the gap it would close.
-  if (dispatchesLast24h >= MAX_DISPATCHES_PER_DAY) {
-    return { dispatch: false, reason: `already ${dispatchesLast24h} deploy dispatches in the last 24 hours (ceiling ${MAX_DISPATCHES_PER_DAY}); reporting the gap rather than opening another window` };
+  if (shippedDispatchesLast24h >= MAX_DISPATCHES_PER_DAY) {
+    return { dispatch: false, reason: `already ${shippedDispatchesLast24h} deploys shipped in the last 24 hours (ceiling ${MAX_DISPATCHES_PER_DAY}); reporting the gap rather than opening another window` };
   }
   // 5. Never deploy into an elevated window: the deploy is what pushes the Worker over its limit.
   if (errorRatePct === null || errorRatePct === undefined) {
@@ -70,4 +84,24 @@ export function decideDispatch({
     return { dispatch: false, reason: `the last completed hour is at ${errorRatePct}% errors, above the ${ELEVATED_ERROR_RATE_PCT}% ceiling; deploying now would deepen the window` };
   }
   return { dispatch: true, reason: `production serves ${served.slice(0, 8)} and main is ${main.slice(0, 8)}; the last hour is at ${errorRatePct}% errors and no deploy is in flight` };
+}
+
+/**
+ * Did a run's deploy steps put code on Cloudflare? Pure, so the counting rule can be asserted
+ * without the API.
+ *
+ * A run that failed in the gate has no deploy steps at all: it deployed nothing. A run that
+ * deployed and then failed a smoke assertion is shipped. This is the distinction the ceiling needs.
+ */
+export function deployStepsShipped(steps) {
+  const deploySteps = (steps ?? []).filter(
+    (step) => typeof step?.name === "string" && (step.name === "Deploy" || step.name.startsWith("Deploy the ")),
+  );
+  if (deploySteps.length === 0) return "not-shipped";
+  return deploySteps.every((step) => step.conclusion === "success") ? "shipped" : "not-shipped";
+}
+
+/** How many of these outcomes actually shipped. Attempts that deployed nothing do not count. */
+export function countShipped(outcomes) {
+  return (outcomes ?? []).filter((outcome) => outcome === "shipped").length;
 }
