@@ -58,12 +58,9 @@ const WHOLE = [0, 2, 4, 6, 8, 10];
 /** One distinct, free, synthesized sound identity per game (WebAudio only, no audio files). */
 export const GAME_VOICES: Record<string, GameVoice> = {
   "zikr-runner": { wave: "square", pitch: 1, scale: PENTATONIC, motif: [0, 4, 7, 12], length: 0.8 },
-  "zikr-road": { wave: "sawtooth", pitch: 0.75, scale: MAJOR, motif: [0, 7, 5, 12], length: 0.9 },
   "hilal-fly": { wave: "sine", pitch: 1.5, scale: WHOLE, motif: [12, 9, 6, 2], length: 1.6 },
-  "zikr-jump": { wave: "square", pitch: 1.25, scale: MAJOR, motif: [0, 0, 7, 12], length: 0.6 },
   "mosque-adventure": { wave: "triangle", pitch: 1, scale: MAQAM_HIJAZ, motif: [0, 1, 4, 7], length: 1.2 },
   "mosque-cleanup": { wave: "triangle", pitch: 1.1, scale: PENTATONIC, motif: [7, 4, 7, 12], length: 0.9 },
-  "zikr-coloring": { wave: "sine", pitch: 1.3, scale: LYDIAN, motif: [0, 4, 9, 14], length: 1.4 },
   "zikr-memory": { wave: "triangle", pitch: 1.2, scale: MAJOR, motif: [4, 0, 4, 9], length: 1.1 },
   "zikr-quiz": { wave: "sine", pitch: 1, scale: MAJOR, motif: [0, 4, 7, 4], length: 1 },
   "letter-lab": { wave: "triangle", pitch: 1.35, scale: PENTATONIC, motif: [9, 12, 9, 14], length: 1 },

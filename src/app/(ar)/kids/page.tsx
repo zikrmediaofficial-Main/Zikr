@@ -218,7 +218,7 @@ export default function KidsPage() {
   const featuredContent = contentItems.filter((item) => isKidsContentType(item.type));
   const visibleContent = featuredContent.slice(0, visibleContentCount);
   const typeLabels = isEnglish ? contentTypeLabels.en : contentTypeLabels.ar;
-  const featuredGames = [GAME_REGISTRY["zikr-runner"], GAME_REGISTRY["zikr-memory"], GAME_REGISTRY["wudu-challenge"], GAME_REGISTRY["mosque-adventure"], GAME_REGISTRY["good-deeds"], GAME_REGISTRY["zikr-coloring"]];
+  const featuredGames = [GAME_REGISTRY["zikr-runner"], GAME_REGISTRY["zikr-memory"], GAME_REGISTRY["wudu-challenge"], GAME_REGISTRY["mosque-adventure"], GAME_REGISTRY["good-deeds"]];
 
   return (
     <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen overflow-hidden bg-[#061b24] text-brand-cream">

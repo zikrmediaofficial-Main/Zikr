@@ -77,12 +77,6 @@ export const KIDS_GAME_ASSET_MANIFEST: Record<GameId, KidsGameAssetDefinition> =
   "mosque-adventure": assets("scene-mosque-courtyard.webp", [
     prop("journey-map", "خريطة الرحلة", "Journey map"), prop("learning-station", "محطة تعلم", "Learning station"), prop("scenario-checkpoint", "نقطة سؤال", "Scenario checkpoint"),
   ]),
-  "zikr-road": assets("scene-moon-sky.webp", [
-    prop("road-lane", "مسار الطريق", "Road lane"), prop("hazard-marker", "علامة عائق", "Hazard marker"), prop("road-question", "سؤال الطريق", "Road question"),
-  ]),
-  "zikr-jump": assets("scene-night-garden.webp", [
-    prop("jump-platform", "منصة قفز", "Jump platform"), prop("collectible-star", "نجمة", "Collectible star"), prop("landing-indicator", "علامة الهبوط", "Landing indicator"),
-  ]),
   "good-deeds": assets("scene-mosque-courtyard.webp", [
     prop("kindness-task", "مهمة خير", "Kindness task"), prop("value-symbol", "رمز قيمة", "Value symbol"), prop("task-completion", "إتمام المهمة", "Task completion"),
   ]),
@@ -94,8 +88,5 @@ export const KIDS_GAME_ASSET_MANIFEST: Record<GameId, KidsGameAssetDefinition> =
   ]),
   "alexandria-taxi": assets("scene-moon-sky.webp", [
     prop("taxi-car", "سيارة التاكسي", "Taxi car"), prop("passenger-marker", "راكب ينتظر", "Waiting passenger"), prop("road-question", "سؤال الطريق", "Road question"),
-  ]),
-  "zikr-coloring": assets("scene-night-garden.webp", [
-    prop("coloring-scene", "لوحة تلوين", "Coloring scene"), prop("paint-region", "منطقة تلوين", "Paint region"), prop("color-palette", "لوحة الألوان", "Color palette"),
   ]),
 };

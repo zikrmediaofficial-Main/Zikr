@@ -179,6 +179,14 @@ const nextConfig: NextConfig = {
     { source: '/conquests', destination: '/battles/conquests', permanent: true },
     { source: '/conquests/:slug', destination: '/battles/:slug', permanent: true },
     { source: '/plans', destination: '/wird/plan', permanent: true },
+    // Three kids games are retired rather than rebuilt: coloring (a route linked from
+    // nowhere), road (the taxi's idea in 2D and worse) and jump (the runner's idea,
+    // narrowed). Each retired route answers with a permanent redirect before its page
+    // goes, so a bookmark or a shared link lands on the games index instead of a 404.
+    ...[`zikr-coloring`, `zikr-road`, `zikr-jump`].flatMap((game) => [
+      { source: `/kids/${game}`, destination: '/kids/games', permanent: true },
+      { source: `/en/kids/${game}`, destination: '/en/kids/games', permanent: true },
+    ]),
     { source: '/memorization', destination: '/wird/memorization', permanent: true },
     { source: '/articles', destination: '/library', permanent: true },
     { source: '/articles/:slug', destination: '/library/:slug', permanent: true },
