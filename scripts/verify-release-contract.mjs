@@ -394,8 +394,16 @@ assert.ok(signingWorkflow.includes("git verify-tag --raw"), "Protected runner mu
 assert.ok(signingWorkflow.includes(".verification.verified") && signingWorkflow.includes("reason"), "Protected runner must require GitHub cryptographic verification");
 assert.ok(signingWorkflow.includes("Create the draft release only after GitHub tag verification"), "Draft Release creation must follow GitHub signature verification");
 assert.ok(
-  signingPreflightWorkflow.includes('NEWEST_TAG') && signingPreflightWorkflow.includes(".verification.verified") && signingPreflightWorkflow.includes("git verify-tag --raw"),
-  "the signing preflight must assert GitHub's verification of the newest signed release tag and re-verify its signature with the pinned key",
+  signingPreflightWorkflow.includes("SIGNED_TAG") && signingPreflightWorkflow.includes(".verification.verified") && signingPreflightWorkflow.includes("git verify-tag --raw"),
+  "the signing preflight must assert GitHub's verification of the newest SIGNED tag and re-verify its signature with the pinned key",
+);
+assert.ok(
+  signingPreflightWorkflow.includes('git cat-file -t "refs/tags/${candidate}"'),
+  "the preflight must tell a tag object from a lightweight tag before verifying: a lightweight tag has no signature, so verify-tag fails on it for a reason that is not the key, and the preflight then can never pass",
+);
+assert.ok(
+  signingPreflightWorkflow.includes("UNSIGNED_RELEASE_TAGS") && signingPreflightWorkflow.includes("GITHUB_STEP_SUMMARY"),
+  "release tags that carry no signature must be recorded in the run summary rather than dropped when the preflight stops failing on them",
 );
 assert.ok(
   !signingPreflightWorkflow.includes("api.github.com/users/") && !signingWorkflow.includes("api.github.com/users/"),
