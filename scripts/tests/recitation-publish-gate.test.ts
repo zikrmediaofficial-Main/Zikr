@@ -60,6 +60,30 @@ assert.equal(
   false,
   "an approved source with no chapter list is cannot-tell, and cannot-tell refuses",
 );
+
+// The refusal has to say where each piece was found. The shape that cost three lanes twenty
+// minutes: the source id on the row's content, the chapters on its metadata. It stays refused -
+// merging them would attach another recording's chapters to this one - but the message names the
+// split so an operator can see it without reading this file.
+const split = inspectRecitationSource({
+  contentType: "clay_video",
+  content: { recitationSourceId: "aqib-azeez-cc0" },
+  metadata: { recitationChapters: [71] },
+});
+assert.equal(split.ok, false, "chapters on a different object from the source id still refuse");
+assert.ok(
+  !split.ok && split.reason.includes("the source id was read from content"),
+  "the refusal names the object the source id came from",
+);
+assert.ok(
+  !split.ok && split.reason.includes("metadata: no recitationSourceId; recitationChapters [71]"),
+  "the refusal prints the chapters it could see, and where",
+);
+assert.ok(
+  !split.ok && split.reason.includes('content: recitationSourceId "aqib-azeez-cc0"; no recitationChapters'),
+  "the refusal prints what the winning object carried",
+);
+
 assert.equal(
   inspectRecitationSource({
     contentType: "clay_video",

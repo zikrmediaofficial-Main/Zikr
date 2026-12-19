@@ -208,6 +208,25 @@ function validSha256(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
 }
 
+/**
+ * What one candidate object carried, so a refusal can name the split rather than a wall.
+ *
+ * Three lanes spent twenty minutes guessing at inputs because the refusal said only that chapters
+ * were missing. They were not missing: they were on a different object from the source id.
+ */
+function describeDeclaration(label: string, value: Record<string, unknown> | null | undefined): string {
+  if (!value) return label + ": absent";
+  const source = value.recitationSourceId;
+  const chapters = value.recitationChapters;
+  const hasRecitation = value.hasRecitation;
+  const parts = [
+    source == null ? "no recitationSourceId" : "recitationSourceId " + JSON.stringify(source),
+    chapters == null ? "no recitationChapters" : "recitationChapters " + JSON.stringify(chapters),
+  ];
+  if (hasRecitation != null) parts.push("hasRecitation " + JSON.stringify(hasRecitation));
+  return label + ": " + parts.join("; ");
+}
+
 function hasDeclaration(value: Record<string, unknown> | null | undefined): boolean {
   return value?.recitationSourceId != null || value?.recitationChapters != null || value?.hasRecitation != null;
 }
@@ -339,11 +358,24 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
     // chapter that source has excluded, so the chapters it declares are checked against the band
     // the approved entry carries. A film that names a source and no chapters is cannot-tell.
     if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
+      // Name where each piece was found. The commonest shape is a source id on one object and the
+      // chapters on another, which the precedence above refuses on purpose: content can name source
+      // A while metadata carries chapters from source B, and merging the two would approve a film on
+      // chapters that belong to a different recording.
+      const readFrom = declaration === input.content ? "content"
+        : declaration === input.metadata ? "metadata"
+        : declaration ? "an object that is neither content nor metadata" : "the sidecar";
       return {
         ok: false,
         reason:
           "the film names an approved source but does not declare which chapters it recites; " +
-          "the band cannot be checked without them",
+          "the source id was read from " + readFrom + "; " +
+          describeDeclaration("content", input.content) + "; " +
+          describeDeclaration("metadata", input.metadata) + "; " +
+          (declaration && input.sidecar
+            ? "the sidecar was not read because " + readFrom + " already carries a declaration; "
+            : "") +
+          "the band cannot be checked without chapters on the same object as the source id",
       };
     }
     for (const value of declaredChapters) {
