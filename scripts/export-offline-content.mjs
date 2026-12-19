@@ -309,6 +309,33 @@ async function fetchAll(table, filters) {
 }
 
 const manifestPath = path.join(outputDir, 'manifest.json');
+
+// A way to see the prune's decision without taking it. The prune names every file it removes, but only
+// after removing it: a file baked into this directory by hand and never declared is gone by the time
+// anyone reads the log, and it is noticed when whatever read it stops working. This reads the manifest
+// that is on disk now, prints what the next export would delete, and stops before any database work.
+if (process.argv.includes('--prune-dry-run')) {
+  const onDisk = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const onDiskPaths = Object.values(onDisk.datasets ?? {})
+    .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
+    .filter((value) => value !== null);
+  const onDiskFiles = (await readdir(outputDir, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => entry.name);
+  console.log(`[offline-export] prune dry run: ${onDiskFiles.length} file(s) on disk, ${onDiskPaths.length} datasets declared by the manifest on disk`);
+  // The manifest on disk is both sides of the comparison, so nothing reads as a retired dataset here.
+  // What this reports is the undeclared file, which is the case with no other warning: the planner
+  // refuses it by name instead of removing it.
+  const dryPlan = planPackPrune({ files: onDiskFiles, declaredPaths: onDiskPaths, previousPaths: onDiskPaths });
+  for (const stalePath of dryPlan.remove) {
+    console.log(`[offline-export] prune dry run would remove ${stalePath}`);
+  }
+  if (dryPlan.remove.length === 0) {
+    console.log('[offline-export] prune dry run would remove nothing');
+  }
+  console.log(`[offline-export] prune dry run kept ${dryPlan.keep.length} file(s)`);
+  process.exit(0);
+}
 const { previous, previousKidsRows } = await loadPreviousOfflineSnapshot(
   manifestPath,
   path.join(outputDir, 'kids.json'),
@@ -477,7 +504,12 @@ const { remove: stalePaths } = planPackPrune({
 });
 for (const stalePath of stalePaths) {
   const relative = stalePath.replace(/^\/offline-content\/v1\//, "");
-  if (!relative || relative.includes("..")) continue;
+  if (!relative || relative.includes("..")) {
+    // Named rather than skipped: a path the loop declines to resolve is a file left in the directory
+    // that the next run will report as undeclared, and a silent continue is how that becomes a mystery.
+    console.log(`[offline-export] not removed, path does not resolve inside the pack directory: ${stalePath}`);
+    continue;
+  }
   await rm(path.join(outputDir, relative), { force: true });
   console.log(`[offline-export] removed ${stalePath}: no dataset in this manifest carries it`);
 }
