@@ -42,7 +42,11 @@ assert.deepEqual(
 );
 
 
-const sitemapSource = readFileSync("src/app/sitemap.ts", "utf8");
+// The entries are built in lib/seo/sitemap-entries and served by the route; these assertions are about
+// what the builder does, not about which file holds it. Both are read so the guard follows the code
+// when it moves between them, as it did on 19 December when the sitemap bake gave the builder a second
+// caller. The last assertion below is about the route itself and still fails if the route loses it.
+const sitemapSource = [readFileSync("src/lib/seo/sitemap-entries.ts", "utf8"), readFileSync("src/app/sitemap.ts", "utf8")].join("\n");
 const shardRouteSource = readFileSync("src/app/sitemap-content/[id]/route.ts", "utf8");
 const indexRouteSource = readFileSync("src/app/(ar)/sitemap-index.xml/route.ts", "utf8");
 assert.match(sitemapSource, /filterIndexableSitemapRoutes\([\s\S]*uniqueRoutes\(\[\.\.\.staticRoutes, \.\.\.dynamicRoutes\]\)/);
