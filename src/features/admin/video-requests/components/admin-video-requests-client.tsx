@@ -16,7 +16,7 @@ import type { VideoGenerationRequest } from "@/features/videos/services/video-au
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
 
-type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source";
+type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source" | "held";
 type QueueFilter = "all" | "review" | Status;
 type ApprovalCheckKey = "sourceVerified" | "audioReviewed" | "visualsReviewed" | "captionsReviewed" | "rightsReviewed";
 
@@ -332,6 +332,9 @@ const STATUS_LABELS: Record<Status, string> = {
   failed: "فشل",
   cancelled: "ملغى",
   needs_source: "بحاجة إلى مصدر",
+  // A hold is a decision, not an outcome: it is parked on purpose and nothing claims it. The word
+  // says that, so the queue does not read as a failure the worker will retry.
+  held: "موقوفة بقرار",
 };
 
 const STATUS_CLASSES: Record<Status, string> = {
@@ -348,6 +351,9 @@ const STATUS_CLASSES: Record<Status, string> = {
   // Solid for the same reason as retry_wait above: a tinted amber on the light card this
   // page renders is a badge that disappears. White on amber-700 reads on both surfaces.
   needs_source: "border-amber-800 bg-amber-700 text-white",
+  // Solid for the same reason: a tint on the light card disappears. Slate rather than a status
+  // colour, because a hold is not a status the system reached - a person set it.
+  held: "border-slate-800 bg-slate-700 text-white",
 };
 
 function getProjectDeletionForUi(value: unknown): Record<string, unknown> {
