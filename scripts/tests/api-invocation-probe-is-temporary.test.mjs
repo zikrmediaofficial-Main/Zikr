@@ -24,6 +24,13 @@ assert.match(probe, /Date\.now\(\) > API_PROBE_UNTIL/, "and it must actually che
 assert.match(worker, /const API_PROBE_SAMPLE = 0\.1;/, "the probe samples ten percent, not every request");
 assert.match(probe, /Math\.random\(\) >= API_PROBE_SAMPLE/, "and it must apply the sample");
 assert.match(probe, /pathname\.startsWith\("\/api\/"\)/, "the probe covers the API surface, not pages: pages are served from cache and are not where the CPU goes");
+// 4. It writes at a level this account captures. The first version wrote at console.log and was
+//    silent: on 2026-12-19 the account's Workers Logs held 215 level=error events and zero
+//    level=log events in half an hour, with 190 of my own API requests visible as request events
+//    in the same window. A probe that writes at a dropped level is a probe that finds nothing and
+//    looks like it found nothing.
+assert.match(probe, /console\.error\(/, "the probe must write at console.error: level=log is not captured on this account");
+assert.doesNotMatch(probe, /console\.log\(/, "and it must not write at console.log, which produced nothing for a whole window");
 
 const callSite = worker.indexOf("probeApiInvocation(url, request);");
 const handler = worker.indexOf("return (openNextWorker as { fetch");
