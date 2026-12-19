@@ -5,7 +5,7 @@
  * 2026-12-18 removing: a field asserting something nobody checks.
  */
 import assert from "node:assert/strict";
-import { decideDispatch, MAX_DISPATCHES_PER_DAY, ELEVATED_ERROR_RATE_PCT } from "../lib/dispatch-decision.mjs";
+import { buildDispatchSummary, countShipped, decideDispatch, deployStepsShipped, MAX_DISPATCHES_PER_DAY, ELEVATED_ERROR_RATE_PCT } from "../lib/dispatch-decision.mjs";
 
 const base = {
   served: "a780aae8ba6d07361b352c55bfad72f01a14b498",
@@ -77,3 +77,51 @@ for (const input of [
 }
 
 console.log("dispatch-if-unshipped: ok — five guards, each asserted");
+
+
+// The ceiling counts deploys that shipped, not dispatches attempted - and this is the fixture that
+// would have saved 2026-12-19. Three dispatches in the window: two died in the gate and deployed
+// nothing, one shipped. The honest count is 1, and one is below the ceiling, so the dispatcher may
+// still fire. Counting attempts read it as 3 and held every tick for the rest of the day.
+const gateFailure = [{ name: "Install dependencies", conclusion: "success" }, { name: "Verification suite", conclusion: "failure" }];
+const shippedThenSmokeFailed = [
+  { name: "Verification suite", conclusion: "success" },
+  { name: "Deploy", conclusion: "success" },
+  { name: "Deploy the admin worker", conclusion: "success" },
+  { name: "Post-deploy smoke (390px)", conclusion: "failure" },
+];
+assert.equal(deployStepsShipped(gateFailure), "not-shipped", "a run that died in the gate deployed nothing");
+assert.equal(deployStepsShipped(shippedThenSmokeFailed), "shipped", "a run that deployed and then failed a smoke is shipped");
+const window = [deployStepsShipped(gateFailure), deployStepsShipped(gateFailure), deployStepsShipped(shippedThenSmokeFailed)];
+assert.equal(countShipped(window), 1, "two failed attempts plus one shipped counts as one, not three");
+assert.equal(
+  decideDispatch({ ...base, shippedDispatchesLast24h: countShipped(window) }).dispatch,
+  true,
+  "and one shipped deploy in the window does not spend a ceiling of two",
+);
+
+// The hold has to be readable without opening a log: the summary is the only place a person looking at
+// a green run can see that the dispatcher stopped and why.
+const heldSummary = buildDispatchSummary({
+  served: "a780aae8ba6d07361b352c55bfad72f01a14b498",
+  main: "067ee7e400000000000000000000000000000000",
+  shipped: 2,
+  attempts: 20,
+  ceiling: MAX_DISPATCHES_PER_DAY,
+  reason: "already 2 deploys shipped in the last 24 hours (ceiling 2)",
+  dispatched: false,
+});
+assert.match(heldSummary, /HELD/, "a hold says so in the heading");
+assert.match(heldSummary, /\*\*2\*\* of a ceiling of 2 \(attempts in the window: 20\)/, "the summary names shipped, the ceiling and the attempts, so 20 attempts reads as 2 deploys");
+assert.match(heldSummary, /Production is behind main and this run did not dispatch/, "and when the served commit is behind main the summary says the two facts are one");
+const shippedSummary = buildDispatchSummary({
+  served: "a780aae8ba6d07361b352c55bfad72f01a14b498",
+  main: "067ee7e400000000000000000000000000000000",
+  shipped: 1,
+  attempts: 3,
+  ceiling: MAX_DISPATCHES_PER_DAY,
+  reason: "a real gap",
+  dispatched: true,
+});
+assert.match(shippedSummary, /DISPATCHED/);
+assert.doesNotMatch(shippedSummary, /Production is behind main/, "a dispatch does not carry the behind-main warning");

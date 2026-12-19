@@ -105,3 +105,27 @@ export function deployStepsShipped(steps) {
 export function countShipped(outcomes) {
   return (outcomes ?? []).filter((outcome) => outcome === "shipped").length;
 }
+
+/**
+ * The step-summary lines for a decision, so the hold is visible where a person looks.
+ *
+ * Pure and asserted, because a summary that says nothing is how a dispatcher holds for a day while
+ * production falls behind and every run looks fine from outside.
+ */
+export function buildDispatchSummary({ served, main, shipped, attempts, ceiling, reason, dispatched }) {
+  const short = (sha) => (typeof sha === "string" && sha.length >= 8 ? sha.slice(0, 8) : "unreadable");
+  const lines = [
+    `### Served-commit dispatch: ${dispatched ? "DISPATCHED" : "HELD"}`,
+    "",
+    `- served \`${short(served)}\`, main \`${short(main)}\``,
+    `- deploys shipped in the last 24h: **${shipped}** of a ceiling of ${ceiling} (attempts in the window: ${attempts})`,
+    `- decision: ${reason}`,
+  ];
+  if (!dispatched && served && main && served !== main) {
+    lines.push(
+      "",
+      "**Production is behind main and this run did not dispatch.** The served-commit check reports the same gap; the two are one fact, not two.",
+    );
+  }
+  return lines.join("\n") + "\n";
+}

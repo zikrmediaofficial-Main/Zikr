@@ -13,7 +13,8 @@
  */
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
-import { deployStepsShipped, countShipped, decideDispatch } from "./lib/dispatch-decision.mjs";
+import { appendFileSync } from "node:fs";
+import { buildDispatchSummary, countShipped, decideDispatch, deployStepsShipped, MAX_DISPATCHES_PER_DAY } from "./lib/dispatch-decision.mjs";
 
 const REPO = process.env.GITHUB_REPOSITORY ?? "zikrmediaofficial-Main/Zikr";
 const API = "https://api.github.com";
@@ -178,13 +179,34 @@ const decision = decideDispatch({
 console.log(`[dispatch] served=${served?.slice(0, 8) ?? "unreadable"} main=${main?.slice(0, 8) ?? "unreadable"} inFlight=${inFlight} shipped24h=${shippedDispatchesLast24h} attempts24h=${dispatchesLast24h} errorRate=${errorRatePct ?? "unreadable"}`);
 console.log(`[dispatch] decision: ${decision.dispatch ? "DISPATCH" : "hold"} — ${decision.reason}`);
 
-if (!decision.dispatch) {
-  // A hold is a report, not a failure: the gap is real but this is not the moment.
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    const summary = `### Served-commit dispatch: hold\n\n${decision.reason}\n`;
-    const { appendFileSync } = await import("node:fs");
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+// The hold has to be visible where a person looks, not only in a log nobody opens. A dispatcher that
+// quietly holds while production falls behind is the same defect as an export that quietly wrote
+// nothing: the mechanism that is supposed to carry the work has stopped and only its own log says so.
+{
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    try {
+      appendFileSync(
+        summaryPath,
+        buildDispatchSummary({
+          served,
+          main,
+          shipped: shippedDispatchesLast24h,
+          attempts: dispatchesLast24h,
+          ceiling: MAX_DISPATCHES_PER_DAY,
+          reason: decision.reason,
+          dispatched: decision.dispatch,
+        }),
+      );
+    } catch {
+      // A summary write that fails is not a reason to fail the dispatch decision.
+    }
   }
+}
+
+if (!decision.dispatch) {
+  // A hold is a report, not a failure: the gap is real but this is not the moment. The summary line
+  // above is what makes the hold visible; this only ends the run without dispatching.
   process.exit(0);
 }
 
