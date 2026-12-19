@@ -34,9 +34,10 @@ const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
   // different; past three the same pairs return in new arrangements.
   "zikr-memory": 3,
   // Fifty-two verified questions, counted by calling the reader the game calls rather than
-  // by reading a corpus file: the content module holds 53 items, one question text repeats,
-  // and the reader's visibility filter leaves 52.
-  "zikr-quiz": 52,
+  // by reading a corpus file. A run now walks the pool instead of re-shuffling a handful
+  // per level, so the number of levels that ask anything new is the pool divided by the
+  // per-level count: seven on normal (nine on easy, six on hard) before it wraps.
+  "zikr-quiz": 7,
   // Twelve authored deeds; a level offers three to seven of them, so levels differ in how
   // many, not in what.
   "good-deeds": 12,

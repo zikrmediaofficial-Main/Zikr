@@ -827,6 +827,15 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   const [seconds, setSeconds] = useState(0);
   const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.read-the-question-and-choose-an-answer"));
   const [hiddenOptions, setHiddenOptions] = useState<number[]>([]);
+  // A quiz with no way to lose is a worksheet. Three wrong answers on normal (four on easy,
+  // two on hard) close the level and it comes back exactly as it was, which is the same
+  // ending the memory board and the wudu station already use.
+  const missBudget = difficulty === "easy" ? 4 : difficulty === "normal" ? 3 : 2;
+  const [misses, setMisses] = useState(0);
+  const [levelFailed, setLevelFailed] = useState(false);
+  // The question clock reads the miss count from a ref: putting it in the timer's deps would
+  // restart the countdown every time a miss landed.
+  const missesRef = useRef(0);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
   const levelResetPendingRef = useRef(false);
@@ -840,9 +849,24 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   const count = Math.max(4, Math.min(allQuestions.length, pressure.goal ?? 5));
   // The clock is per question, not per level, and it tightens with the level.
   const questionSeconds = Math.max(5, Math.round(pressure.allowance ?? 20));
+  // A run walks the whole pool rather than re-shuffling a fresh handful each level: the
+  // order is fixed for the run, and each level continues where the last one stopped, so a
+  // child meets new questions until the pool is exhausted instead of meeting the same
+  // handful twice. Past the end it wraps, and that wrap is what the card's count means.
+  const runOrder = useMemo(
+    () => seededShuffle(allQuestions, "quiz-run:" + difficulty + ":" + restartToken),
+    [allQuestions, difficulty, restartToken]
+  );
   const questions = useMemo(() => {
-    return seededShuffle(allQuestions, "quiz:" + meta.seed).slice(0, count);
-  }, [allQuestions, count, meta.seed]);
+    if (runOrder.length === 0) return [];
+    let offset = 0;
+    for (let level = 0; level < levelIndex; level += 1) {
+      const goal = getLevelPressure("zikr-quiz", difficulty, level).goal ?? 5;
+      offset += Math.max(4, Math.min(runOrder.length, goal));
+    }
+    const start = offset % runOrder.length;
+    return Array.from({ length: Math.min(count, runOrder.length) }, (_, step) => runOrder[(start + step) % runOrder.length]);
+  }, [count, difficulty, levelIndex, runOrder]);
 
   useEffect(() => {
     setIndex(0);
@@ -853,6 +877,9 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     setSeconds(0);
     setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
     setHiddenOptions([]);
+    setMisses(0);
+    missesRef.current = 0;
+    setLevelFailed(false);
     levelResetPendingRef.current = true;
     advancingRef.current = false;
   }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
@@ -879,7 +906,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   }, [index, questionSeconds]);
 
   useEffect(() => {
-    if (paused || resolved || index >= questions.length) return;
+    if (paused || resolved || levelFailed || index >= questions.length) return;
     const timer = window.setInterval(() => {
       setSeconds(value => value + 1);
       setClock(current => ({
@@ -894,10 +921,20 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   // and the correct choice is shown so the moment still teaches something.
   useEffect(() => {
     if (clock.index !== index || clock.left > 0) return;
-    if (paused || resolved || index >= questions.length) return;
+    if (paused || resolved || levelFailed || index >= questions.length) return;
     setTimedOut(true);
     setStreak(0);
     onSound("miss");
+    const nextMisses = missesRef.current + 1;
+    missesRef.current = nextMisses;
+    setMisses(nextMisses);
+    if (nextMisses >= missBudget) {
+      setLevelFailed(true);
+      setFeedback(isEnglish
+        ? "Time ran out on the last question of this level. The same questions come back."
+        : "انتهى الوقت في آخر سؤال من هذا المستوى. تعود نفس الأسئلة مرة أخرى.");
+      return;
+    }
     setFeedback(isEnglish
       ? "Time is up. The right answer is marked: read it once, then carry on."
       : "انتهى الوقت. الإجابة الصحيحة معلّمة: اقرأها مرة واحدة ثم تابع.");
@@ -948,7 +985,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   };
 
   const choose = (answer: number) => {
-    if (paused || resolved || !question) return;
+    if (paused || resolved || levelFailed || !question) return;
     const ok = answer === question.correctAnswer;
     setSelected(answer);
     if (ok) {
@@ -956,11 +993,21 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
       setStreak(value => value + 1);
       onSound("success");
       setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct-answer-keep-your-streak-going"));
-    } else {
-      setStreak(0);
-      onSound("miss");
-      setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.that-is-not-correct-review-the-answer-and"));
+      advanceQuestion();
+      return;
     }
+    setStreak(0);
+    onSound("miss");
+    const nextMisses = misses + 1;
+    setMisses(nextMisses);
+    if (nextMisses >= missBudget) {
+      setLevelFailed(true);
+      setFeedback(isEnglish
+        ? "That was the last miss on this level. The same questions come back."
+        : "كان هذا آخر خطأ في هذا المستوى. تعود نفس الأسئلة مرة أخرى.");
+      return;
+    }
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.that-is-not-correct-review-the-answer-and"));
     advanceQuestion();
   };
 
@@ -991,7 +1038,34 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
         { label: isEnglish ? "Time left" : "الوقت المتبقي", value: formatSeconds(Math.max(0, remaining)), tone: remaining <= 5 ? "text-rose-200" : "text-sky-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
       ]} />
-      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="clock" total={questionSeconds} remaining={Math.max(0, remaining)} label={isEnglish ? "Time for this question" : "وقت هذا السؤال"}  isEnglish={isEnglish} /></div>
+      <div className="mt-3 grid gap-2 px-4 sm:grid-cols-2 sm:px-6">
+        <ScarcityMeter kind="clock" total={questionSeconds} remaining={Math.max(0, remaining)} label={isEnglish ? "Time for this question" : "وقت هذا السؤال"} isEnglish={isEnglish} />
+        <ScarcityMeter kind="chance" total={missBudget} remaining={Math.max(0, missBudget - misses)} label={isEnglish ? "Misses left" : "الأخطاء المتبقية"} isEnglish={isEnglish} />
+      </div>
+      {levelFailed && (
+        <LevelRetryCard
+          title={isEnglish ? "The level waits for you" : "المستوى في انتظارك"}
+          message={isEnglish
+            ? "You ran out of misses on this level. The same questions come back, in the same order."
+            : "نفدت أخطاؤك في هذا المستوى. تعود نفس الأسئلة، بالترتيب نفسه."}
+          spent={isEnglish ? "Misses used: " + Math.min(misses, missBudget) + " of " + missBudget : "الأخطاء المستخدمة: " + formatGameNumber(Math.min(misses, missBudget), "ar") + " من " + formatGameNumber(missBudget, "ar")}
+          retryLabel={isEnglish ? "Try the same questions again" : "أعد الأسئلة نفسها"}
+          onRetry={() => {
+            setMisses(0);
+            missesRef.current = 0;
+            setLevelFailed(false);
+            setIndex(0);
+            setCorrect(0);
+            setStreak(0);
+            setSelected(null);
+            setTimedOut(false);
+            setHiddenOptions([]);
+            setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
+            onSound("move");
+          }}
+          paused={paused}
+        />
+      )}
       <QuizPath theme={getQuizTheme(levelIndex)} total={questions.length} index={index} streak={streak} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n")}</p>
