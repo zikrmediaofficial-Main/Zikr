@@ -82,9 +82,40 @@ const SEQUENCES = [
   },
 ];
 
+/**
+ * The adhkar shelf: four sequences of six scenes, drawn from the night and warm plates. A gentler move
+ * set than quran's, because adhkar is what a person plays while reciting, not while watching.
+ */
+const ADHKAR = [
+  {
+    id: "adhkar-evening-town",
+    topic: "adhkar",
+    sceneIds: ["adhkar-gate-dusk", "adhkar-street-lamps", "adhkar-room-lamp", "adhkar-gate-sway", "adhkar-street-push", "adhkar-room-sway"],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.5, 4.7, 4.3],
+  },
+  {
+    id: "adhkar-warm-room",
+    topic: "adhkar",
+    sceneIds: ["adhkar-room-lamp", "adhkar-room-sway", "adhkar-camp-fire", "adhkar-well-sway", "adhkar-camp-sway", "adhkar-street-lamps"],
+    sceneSeconds: [4.7, 4.3, 4.9, 4.4, 4.6, 4.5],
+  },
+  {
+    id: "adhkar-night-water",
+    topic: "adhkar",
+    sceneIds: ["adhkar-sea-night", "adhkar-camp-sway", "adhkar-well-sway", "adhkar-camp-fire", "adhkar-sea-night", "adhkar-trench-dusk"],
+    sceneSeconds: [4.9, 4.5, 4.3, 4.6, 4.4, 4.8],
+  },
+  {
+    id: "adhkar-morning-water",
+    topic: "adhkar",
+    sceneIds: ["adhkar-well-morning", "adhkar-well-sway", "adhkar-gate-dusk", "adhkar-room-sway", "adhkar-street-push", "adhkar-trench-dusk"],
+    sceneSeconds: [4.6, 4.8, 4.4, 4.7, 4.3, 4.5],
+  },
+];
+
 const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
 const admitted = new Set(catalogue.clips.filter((c) => c.pickerId).map((c) => c.pickerId));
-for (const sequence of SEQUENCES) {
+for (const sequence of [...SEQUENCES, ...ADHKAR]) {
   const missing = sequence.sceneIds.filter((id) => !admitted.has(id));
   if (missing.length) throw new Error(`${sequence.id} names scenes that are not in the catalogue: ${missing.join(", ")}`);
   const over = sequence.sceneSeconds.filter((s) => s > 5);
@@ -96,8 +127,8 @@ for (const sequence of SEQUENCES) {
 
 if (write) {
   catalogue.sequences = [
-    ...catalogue.sequences.filter((s) => !SEQUENCES.some((n) => n.id === s.id)),
-    ...SEQUENCES.map((s) => ({ id: s.id, topic: s.topic, sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
+    ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR].some((n) => n.id === s.id)),
+    ...[...SEQUENCES, ...ADHKAR].map((s) => ({ id: s.id, topic: s.topic, sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
   ];
   writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
   console.log(`catalogue: ${catalogue.sequences.length} sequences written`);

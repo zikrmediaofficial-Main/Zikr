@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * Render a topic's scene shelf from recipes, and write the recipe table the store ingests.
+ *
+ * A scene is a recipe: a clay plate, a camera move, an exposure breath, grain, and how many seconds it
+ * runs. The table is what gets committed; the clip is what the recipe produces, rendered here for
+ * measurement and published to Cloudinary for the shelf, but never committed - a clip is reproducible
+ * from its recipe, so the recipe is the artefact and the file is the output.
+ *
+ * The table this writes is the input to `ingest-scenes.mjs`, which is the same script for a shelf of
+ * fifteen clips and a shelf of a hundred and twenty-three.
+ *
+ * Usage:
+ *   node scripts/background-store/scenes.mjs --topic adhkar            # render, measure, write the table
+ *   node scripts/background-store/scenes.mjs --topic adhkar --only adhkar-street-push
+ *   node scripts/background-store/scenes.mjs --topic adhkar --sheet     # contact sheet of first frames
+ */
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { renderScene, WIDTH, HEIGHT, FPS } from "./render-scene.mjs";
+
+const ROOT = process.cwd();
+const FLOOR = 50; // percent frame change, the picker's own floor on this scale
+const CHROMA_FLOOR = 0.08;
+const SECONDS = 5;
+
+/** The scene shelves, by topic. Each entry is a recipe, not a picture. */
+const TOPICS = {
+  adhkar: [
+    { id: "adhkar-street-lamps", plate: "set-02-town-street", move: "sway-gentle", breath: 0.016, subject: "city", mood: "calm", timeOfDay: "night" },
+    { id: "adhkar-street-push", plate: "set-02-town-street", move: "push", breath: 0.014, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "adhkar-gate-dusk", plate: "set-03-town-gate", move: "pull", breath: 0.012, subject: "city", mood: "hope", timeOfDay: "dusk" },
+    { id: "adhkar-gate-sway", plate: "set-03-town-gate", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "dusk" },
+    { id: "adhkar-room-lamp", plate: "set-08-interior-room", move: "push", breath: 0.022, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "adhkar-room-sway", plate: "set-08-interior-room", move: "sway-gentle", breath: 0.024, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "adhkar-well-morning", plate: "set-10-well-palms", move: "pan-lr", breath: 0.010, subject: "water", mood: "hope", timeOfDay: "dawn" },
+    { id: "adhkar-well-sway", plate: "set-10-well-palms", move: "sway-gentle", breath: 0.012, subject: "water", mood: "calm", timeOfDay: "day" },
+    { id: "adhkar-camp-fire", plate: "set-09-night-camp", move: "push", breath: 0.026, subject: "desert", mood: "warmth", timeOfDay: "night" },
+    { id: "adhkar-camp-sway", plate: "set-09-night-camp", move: "sway-gentle", breath: 0.028, subject: "desert", mood: "awe", timeOfDay: "night" },
+    { id: "adhkar-sea-night", plate: "set-01-night-sea", move: "sway-gentle", breath: 0.014, subject: "water", mood: "awe", timeOfDay: "night" },
+    { id: "adhkar-trench-dusk", plate: "set-11-trench-line", move: "pan-rl", breath: 0.010, subject: "ruins", mood: "solemn", timeOfDay: "dusk" },
+  ],
+};
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const topic = arg("--topic", "");
+const only = arg("--only", null);
+const sheet = args.includes("--sheet");
+const scenes = TOPICS[topic];
+if (!scenes) {
+  console.error(`scenes.mjs: no scene shelf for topic "${topic}". Known: ${Object.keys(TOPICS).join(", ")}`);
+  process.exit(2);
+}
+
+const OUT_DIR = path.join("/tmp/bg-scenes", topic);
+const TABLE = path.join(ROOT, "scripts/background-store", `scenes-${topic}.json`);
+mkdirSync(OUT_DIR, { recursive: true });
+
+function probe(file) {
+  const raw = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=width,height,r_frame_rate,duration", "-show_entries", "format=duration,size", "-of", "json", file], { encoding: "utf8" });
+  const j = JSON.parse(raw);
+  const s = (j.streams || [])[0] || {};
+  const [num, den] = String(s.r_frame_rate || "0/1").split("/").map(Number);
+  return { width: Number(s.width) || 0, height: Number(s.height) || 0, fps: den ? Math.round((num / den) * 100) / 100 : 0, duration: Number(s.duration || (j.format || {}).duration) || 0, bytes: Number((j.format || {}).size) || 0 };
+}
+
+function motion(file) {
+  const w = 160, h = 284, size = w * h;
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `fps=5,scale=${w}:${h},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 64 * 1024 * 1024 });
+  const count = Math.floor(raw.length / size);
+  if (count < 3) return { frames: count, medianDiff: 0, changingPairs: 0 };
+  const diffs = [];
+  for (let i = 1; i < count; i += 1) {
+    let sum = 0; const a = i * size, b = (i - 1) * size;
+    for (let p = 0; p < size; p += 1) sum += Math.abs(raw[a + p] - raw[b + p]);
+    diffs.push(sum / size);
+  }
+  const sorted = [...diffs].sort((x, y) => x - y);
+  const changing = diffs.filter((d) => d >= 2.0).length;
+  return { frames: count, medianDiff: Math.round(sorted[Math.floor(sorted.length / 2)] * 100) / 100, changingPairs: Math.round((changing / diffs.length) * 1000) / 10 };
+}
+
+function chroma(file) {
+  const w = 160, h = 284, pixels = w * h;
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `fps=2,scale=${w}:${h},format=rgb24`, "-f", "rawvideo", "-"], { maxBuffer: 64 * 1024 * 1024 });
+  const frames = Math.floor(raw.length / (pixels * 3));
+  let total = 0, samples = 0;
+  for (let f = 0; f < frames; f += 1) {
+    const base = f * pixels * 3;
+    for (let p = 0; p < pixels; p += 7) {
+      const r = raw[base + p * 3], g = raw[base + p * 3 + 1], b = raw[base + p * 3 + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      total += max === 0 ? 0 : (max - min) / max; samples += 1;
+    }
+  }
+  return Math.round((total / Math.max(1, samples)) * 1000) / 1000;
+}
+
+const platePath = (name) => {
+  const file = execFileSync("bash", ["-lc", `ls ${ROOT}/media/clay-sets | grep '${name}' | head -1`], { encoding: "utf8" }).trim();
+  if (!file) throw new Error("no plate file for " + name);
+  return path.join("media/clay-sets", file);
+};
+
+const rows = [];
+for (const scene of scenes) {
+  if (only && scene.id !== only) continue;
+  const plate = platePath(scene.plate);
+  const recipe = { plate, move: scene.move, breath: scene.breath, grain: 4, seconds: SECONDS };
+  const output = path.join(OUT_DIR, scene.id + ".mp4");
+  // A re-run resumes: the render is deterministic, so an existing file is measured rather than redrawn.
+  if (existsSync(output) && statSync(output).size > 100 * 1024 && !args.includes("--force")) {
+    console.log(`skip    ${scene.id}  already rendered`);
+  } else {
+    renderScene(recipe, output, ROOT);
+  }
+  const info = probe(output);
+  const m = motion(output);
+  const c = chroma(output);
+  const refused = m.changingPairs < FLOOR ? `motion ${m.changingPairs}% under the ${FLOOR}% floor` : c < CHROMA_FLOOR ? `chroma ${c} under the ${CHROMA_FLOOR} floor` : null;
+  rows.push({
+    id: scene.id, topic, subject: scene.subject, mood: scene.mood, timeOfDay: scene.timeOfDay,
+    recipe, fileSeconds: Math.round(info.duration * 100) / 100, bytes: statSync(output).size,
+    sha256: createHash("sha256").update(readFileSync(output)).digest("hex"),
+    delivery: { width: info.width, height: info.height, fps: info.fps },
+    motion: { ...m, floor: FLOOR }, chroma: { meanSaturation: c, floor: CHROMA_FLOOR }, refusal: refused,
+  });
+  console.log(`${refused ? "REFUSED" : "ok     "} ${scene.id}  motion ${m.changingPairs}%  chroma ${c}  ${Math.round(statSync(output).size / 1024)}kB  ${info.duration.toFixed(2)}s`);
+}
+
+if (!only) {
+  writeFileSync(TABLE, JSON.stringify({ version: 1, topic, renderedAt: new Date().toISOString(), scenes: rows }, null, 2) + "\n");
+  console.log(`table: ${path.relative(ROOT, TABLE)} (${rows.length} scenes)`);
+}
+
+if (sheet) {
+  const tmp = path.join(OUT_DIR, "sheet");
+  mkdirSync(tmp, { recursive: true });
+  const tiles = rows.filter((r) => !r.refusal).map((r, i) => {
+    const out = path.join(tmp, String(i).padStart(2, "0") + ".png");
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", "2.5", "-i", path.join(OUT_DIR, r.id + ".mp4"), "-frames:v", "1", out]);
+    return out;
+  });
+  const list = path.join(tmp, "list.txt");
+  writeFileSync(list, tiles.map((t) => `file '${t}'`).join("\n") + "\n");
+  const cols = 4, n = Math.ceil(tiles.length / cols);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-vf", `scale=270:480,tile=${cols}x${n}`, "-frames:v", "1", path.join(OUT_DIR, "contact-sheet.png")]);
+  console.log("sheet: " + path.join(OUT_DIR, "contact-sheet.png"));
+}
+
+const refused = rows.filter((r) => r.refusal);
+console.log(`scenes ${rows.length}, refused ${refused.length}`);
+for (const r of refused) console.log(`  refused ${r.id}: ${r.refusal}`);

@@ -51,11 +51,14 @@ for (const clip of catalogue.clips) {
   if (!clip.pickerId) continue;
   const score = motionFraction(clip);
   const repoPath = clip?.storage?.repo?.path ?? "";
+  const recipe = clip?.storage?.recipe ?? null;
   const licence = (clip.licenceLine ?? "").trim();
   const kind = clip.kind === "image" ? "plate" : "clip";
+  // A scene can be drawn two ways: a file the renderer opens, or a recipe it builds from. Both are
+  // admitted, because a shelf of clips that cannot be committed is still a shelf.
+  const drawable = repoPath && existsSync(path.join(ROOT, repoPath)) ? "file" : recipe?.plate && recipe?.move ? "recipe" : null;
   const reason =
-    !repoPath ? "no repo path" :
-    !existsSync(path.join(ROOT, repoPath)) ? `file missing: ${repoPath}` :
+    !drawable ? (repoPath ? `file missing: ${repoPath}` : "no repo path and no recipe") :
     score === null ? "no motion measurement" :
     score < FLOOR ? `under the floor: ${score}` :
     !licence ? "no one-line licence" :
@@ -69,14 +72,18 @@ for (const clip of catalogue.clips) {
     id: clip.pickerId,
     kind,
     topic: clip.topic,
-    path: repoPath,
+    path: drawable === "file" ? repoPath : "",
     cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
     licence,
     motionScore: score,
   };
   if (kind === "clip") {
+    // The file's own length, which is not the scene's on-screen time: the sequence decides that.
     const seconds = Number(clip.durationSeconds);
-    if (Number.isFinite(seconds) && seconds > 0) scene.seconds = Math.round(seconds * 100) / 100;
+    if (Number.isFinite(seconds) && seconds > 0) scene.fileSeconds = Math.round(seconds * 100) / 100;
+    if (drawable === "recipe") {
+      scene.source = { plate: recipe.plate, move: recipe.move, breath: recipe.breath ?? 0, grain: recipe.grain ?? 0 };
+    }
   }
   scenes.push(scene);
 }

@@ -18,6 +18,7 @@
  * number the store decides rather than a side effect of how long a file happens to be.
  */
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -41,6 +42,8 @@ export type SequenceRecipeScene = {
   kind: "plate" | "clip";
   /** The file the renderer read. */
   path: string;
+  /** True when the renderer built the clip from its recipe instead of opening a committed file. */
+  builtFromRecipe?: boolean;
   /** The still a clip was made from, when the store knows it. Null for a plate. */
   sourcePlate: string | null;
   /** When the scene starts in the rendered sequence, in seconds. */
@@ -101,12 +104,28 @@ export async function renderSequenceBackground(options: SequenceBackgroundOption
     if (!scene) throw new Error("Background sequence names a scene the store does not hold: " + id);
     const seconds = sceneRenderSecondsFor(sequence, index);
     // The store's paths are repo-relative, which is how the worker and a proof run both read them.
-    const file = path.isAbsolute(scene.path) ? scene.path : path.join(process.cwd(), scene.path);
-    return { scene, file, seconds, index };
+    const committed = scene.path && scene.path.trim().length > 0 ? (path.isAbsolute(scene.path) ? scene.path : path.join(process.cwd(), scene.path)) : "";
+    return { scene, committed, seconds, index };
   });
 
   const args: string[] = ["-y", "-loglevel", "error"];
-  for (const { scene, file, seconds } of resolved) {
+  // A clip with a recipe and no committed file is built here, once per render, into the temp
+  // directory. That is the difference between a store that grows and a clone that grows.
+  const built = new Map<string, string>();
+  for (const entry of resolved) {
+    if (entry.committed) continue;
+    if (!entry.scene.source) throw new Error("A scene has neither a file nor a recipe: " + entry.scene.id);
+    const out = path.join(temp, `built-${entry.scene.id}.mp4`);
+    const recipePath = path.join(temp, `built-${entry.scene.id}.recipe.json`);
+    await writeFile(recipePath, JSON.stringify({ ...entry.scene.source, seconds: entry.scene.source.seconds ?? entry.scene.fileSeconds ?? 5 }), "utf8");
+    await execFileAsync(process.execPath, [path.join(process.cwd(), "scripts/background-store/render-scene.mjs"), "--json-file", recipePath, "--out", out], { maxBuffer: 8 * 1024 * 1024, signal });
+    built.set(entry.scene.id, out);
+  }
+
+  for (const entry of resolved) {
+    const { scene, seconds } = entry;
+    const file = entry.committed || built.get(scene.id);
+    if (!file) throw new Error("A scene produced no file: " + scene.id);
     if (scene.kind === "clip") {
       args.push("-stream_loop", "-1", "-t", seconds.toFixed(3), "-i", file);
     } else {
@@ -146,8 +165,9 @@ export async function renderSequenceBackground(options: SequenceBackgroundOption
     return {
       id: scene.id,
       kind: scene.kind,
-      path: scene.path,
-      sourcePlate: (scene as unknown as { sourcePlate?: string }).sourcePlate ?? null,
+      path: scene.path || scene.source?.plate || "",
+      builtFromRecipe: Boolean(!scene.path && scene.source),
+      sourcePlate: scene.source?.plate ?? null,
       startSeconds: start,
       seconds,
     };

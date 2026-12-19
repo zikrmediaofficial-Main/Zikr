@@ -19537,6 +19537,978 @@
         "lastUsedAt": null
       },
       "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-street-lamps",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-street-lamps",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.86,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on set-02-town-street-f8fa3beb.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-street-lamps",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-02-town-street-f8fa3beb.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+          "move": "sway-gentle",
+          "breath": 0.016,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-street-push",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-street-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.42,
+        "changingPairs": 100,
+        "recipe": "push on set-02-town-street-f8fa3beb.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-street-push",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-02-town-street-f8fa3beb.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+          "move": "push",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-gate-dusk",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "dusk",
+      "topic": "adhkar",
+      "pickerId": "adhkar-gate-dusk",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.95,
+        "changingPairs": 100,
+        "recipe": "pull on set-03-town-gate-fe61aece.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-gate-dusk",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-03-town-gate-fe61aece.png with the move pull (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+          "move": "pull",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-gate-sway",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "topic": "adhkar",
+      "pickerId": "adhkar-gate-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.14,
+        "changingPairs": 100,
+        "recipe": "sway-gentle on set-03-town-gate-fe61aece.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-gate-sway",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-03-town-gate-fe61aece.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+          "move": "sway-gentle",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-room-lamp",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "topic": "adhkar",
+      "pickerId": "adhkar-room-lamp",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.27,
+        "changingPairs": 100,
+        "recipe": "push on set-08-interior-room-d4ae0b01.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-room-lamp",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-08-interior-room-d4ae0b01.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+          "move": "push",
+          "breath": 0.022,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-room-sway",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "adhkar",
+      "pickerId": "adhkar-room-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.46,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on set-08-interior-room-d4ae0b01.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-room-sway",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-08-interior-room-d4ae0b01.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+          "move": "sway-gentle",
+          "breath": 0.024,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-well-morning",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "topic": "adhkar",
+      "pickerId": "adhkar-well-morning",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.87,
+        "changingPairs": 100,
+        "recipe": "pan-lr on set-10-well-palms-e27cca58.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-well-morning",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-10-well-palms-e27cca58.png with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+          "move": "pan-lr",
+          "breath": 0.01,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-well-sway",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "adhkar",
+      "pickerId": "adhkar-well-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.56,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on set-10-well-palms-e27cca58.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-well-sway",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-10-well-palms-e27cca58.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+          "move": "sway-gentle",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-camp-fire",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "desert",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-camp-fire",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.22,
+        "changingPairs": 100,
+        "recipe": "push on set-09-night-camp-844a81d7.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-camp-fire",
+        "fetchedAt": "2026-12-19T22:56:36.451Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-09-night-camp-844a81d7.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+          "move": "push",
+          "breath": 0.026,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-camp-sway",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-camp-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.36,
+        "changingPairs": 100,
+        "recipe": "sway-gentle on set-09-night-camp-844a81d7.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-camp-sway",
+        "fetchedAt": "2026-12-19T22:56:36.452Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-09-night-camp-844a81d7.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+          "move": "sway-gentle",
+          "breath": 0.028,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-sea-night",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "water",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-sea-night",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.74,
+        "changingPairs": 91.7,
+        "recipe": "sway-gentle on set-01-night-sea-9deb30ef.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-sea-night",
+        "fetchedAt": "2026-12-19T22:56:36.452Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-01-night-sea-9deb30ef.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
+          "move": "sway-gentle",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-trench-dusk",
+      "kind": "video",
+      "category": "procedural",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "dusk",
+      "topic": "adhkar",
+      "pickerId": "adhkar-trench-dusk",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.94,
+        "changingPairs": 100,
+        "recipe": "pan-rl on set-11-trench-line-88fed223.png"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-trench-dusk",
+        "fetchedAt": "2026-12-19T22:56:36.452Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate set-11-trench-line-88fed223.png with the move pan-rl (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/clay-sets/set-11-trench-line-88fed223.png",
+          "move": "pan-rl",
+          "breath": 0.01,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     }
   ],
   "screened": {
@@ -19727,6 +20699,86 @@
         4.7,
         4.4,
         4.6
+      ]
+    },
+    {
+      "id": "adhkar-evening-town",
+      "topic": "adhkar",
+      "sceneIds": [
+        "adhkar-gate-dusk",
+        "adhkar-street-lamps",
+        "adhkar-room-lamp",
+        "adhkar-gate-sway",
+        "adhkar-street-push",
+        "adhkar-room-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.5,
+        4.7,
+        4.3
+      ]
+    },
+    {
+      "id": "adhkar-warm-room",
+      "topic": "adhkar",
+      "sceneIds": [
+        "adhkar-room-lamp",
+        "adhkar-room-sway",
+        "adhkar-camp-fire",
+        "adhkar-well-sway",
+        "adhkar-camp-sway",
+        "adhkar-street-lamps"
+      ],
+      "sceneSeconds": [
+        4.7,
+        4.3,
+        4.9,
+        4.4,
+        4.6,
+        4.5
+      ]
+    },
+    {
+      "id": "adhkar-night-water",
+      "topic": "adhkar",
+      "sceneIds": [
+        "adhkar-sea-night",
+        "adhkar-camp-sway",
+        "adhkar-well-sway",
+        "adhkar-camp-fire",
+        "adhkar-sea-night",
+        "adhkar-trench-dusk"
+      ],
+      "sceneSeconds": [
+        4.9,
+        4.5,
+        4.3,
+        4.6,
+        4.4,
+        4.8
+      ]
+    },
+    {
+      "id": "adhkar-morning-water",
+      "topic": "adhkar",
+      "sceneIds": [
+        "adhkar-well-morning",
+        "adhkar-well-sway",
+        "adhkar-gate-dusk",
+        "adhkar-room-sway",
+        "adhkar-street-push",
+        "adhkar-trench-dusk"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.8,
+        4.4,
+        4.7,
+        4.3,
+        4.5
       ]
     }
   ],

@@ -40,7 +40,10 @@ function main() {
       assert.equal(plateIsUsable(scene), true, `${scene.id} scores ${scene.motionScore} and carries a licence`);
     }
     assert.ok(scene.kind === "plate" || scene.kind === "clip", `${scene.id} says which kind of scene it is`);
-    assert.ok(scene.path.trim().length > 0, `${scene.id} has a path the renderer can open`);
+    assert.ok(
+      (scene.path ?? "").trim().length > 0 || (scene.source?.plate && scene.source?.move),
+      `${scene.id} can be drawn: a file the renderer opens, or a recipe it builds`,
+    );
   }
 
   // The two clay plates that measured under the floor - set-06-rock-interior and set-07-open-sky - are
@@ -52,6 +55,40 @@ function main() {
   // plates the renderer drifts. A store that held only one kind would mean one of the two paths is dead.
   assert.ok(scenes.some((scene) => scene.kind === "clip"), "the store holds clips, which move by themselves");
   assert.ok(scenes.some((scene) => scene.kind === "plate"), "the store still holds plates, which the renderer drifts");
+  // A scene can be drawn from a committed file or built from its recipe. The adhkar shelf is the second
+  // kind: twelve clips that exist as plate + move, published to Cloudinary and never committed.
+  assert.ok(scenes.some((scene) => scene.path && scene.path.trim().length > 0), "the store holds scenes the renderer opens as files");
+  assert.ok(scenes.some((scene) => !scene.path && scene.source?.plate && scene.source?.move), "and scenes it builds from a recipe");
+
+  // The file's real duration and the scene's on-screen time are two different numbers, and the second
+  // one is what the ceiling applies to. A 6.0s file serving a 5.0s scene is the shape the 123 recovered
+  // clips will arrive in: the file is never rewritten, the render trims at use time.
+  const sixSecondClip = {
+    id: "six-second-clip",
+    kind: "clip" as const,
+    topic: "quran",
+    path: "media/background-store/quran/quran-night-sea-push.mp4",
+    cloudinary: null,
+    licence: "own work",
+    motionScore: 0.9,
+    fileSeconds: 6,
+  };
+  assert.equal(plateIsUsable(sixSecondClip), true, "a six-second file is a usable scene");
+  const withSix = {
+    ...store,
+    scenes: [...storeScenes(store), sixSecondClip],
+    sequences: [{ id: "six", topic: "quran", sceneIds: ["six-second-clip", scenes[0].id], sceneSeconds: [5, 4.5] }],
+  } as BackgroundStore;
+  assert.equal(sequenceIsUsable(withSix, withSix.sequences[0]), true, "a six-second file may serve a five-second scene");
+  const withSixOver = { ...withSix, sequences: [{ id: "six-over", topic: "quran", sceneIds: ["six-second-clip", scenes[0].id], sceneSeconds: [6, 4.5] }] } as BackgroundStore;
+  assert.equal(sequenceIsUsable(withSixOver, withSixOver.sequences[0]), false, "but no scene may hold the frame for six");
+
+  // A scene with neither a file nor a recipe cannot be drawn, however good its numbers.
+  assert.equal(
+    plateIsUsable({ id: "nowhere", kind: "clip", topic: "quran", path: "", cloudinary: null, licence: "own work", motionScore: 1 }),
+    false,
+    "a scene with no file and no recipe is not usable",
+  );
 
   for (const sequence of store.sequences) {
     assert.equal(sequenceIsUsable(store, sequence), true, `${sequence.id} must be usable`);

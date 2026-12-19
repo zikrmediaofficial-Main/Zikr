@@ -36,22 +36,44 @@ export const BACKGROUND_CROSSFADE_SECONDS = 1;
 
 export type BackgroundSceneKind = "plate" | "clip";
 
+/**
+ * How to build a clip that is not committed as a file: the plate it starts from and the move that
+ * animates it. A clip is reproducible from this, which is why a shelf of them can grow without growing
+ * the repository - the recipe is the artefact, the mp4 is the output.
+ */
+export type BackgroundSceneSource = {
+  /** The still the clip is rendered from, repo-relative. */
+  plate: string;
+  /** A move named in scripts/background-store/moves.json. */
+  move: string;
+  /** Exposure breath, 0 to about 0.03. */
+  breath?: number;
+  /** Grain strength, 0 to disable. */
+  grain?: number;
+};
+
 export type BackgroundScene = {
   id: string;
   /** `plate` is a still the renderer drifts; `clip` is video that already moves. */
   kind: BackgroundSceneKind;
   /** The content topic this scene suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
-  /** Where the site serves it from. */
-  path: string;
+  /** Where the site serves it from. Empty for a clip that is built from its recipe instead. */
+  path?: string;
   /** The Cloudinary public id, once it is uploaded. Null means repo-only for now. */
   cloudinary: string | null;
   /** The licence line the provenance supports, in words the owner can defend. */
   licence: string;
   /** Share of consecutive frame pairs that move, 0 to 1. */
   motionScore: number;
-  /** A clip's own length in seconds. A plate has none: the renderer decides how long to hold it. */
-  seconds?: number;
+  /**
+   * The file's real duration, in seconds - never rewritten, and never the scene's on-screen time. The
+   * two are different numbers: a 6.0s file can serve a 5.0s scene, and the render trims at use time
+   * rather than re-encoding the file, because the file's hash is what makes the store verifiable.
+   */
+  fileSeconds?: number;
+  /** How to build the clip when it is not committed. Present on a clip with no path. */
+  source?: BackgroundSceneSource;
 };
 
 /** The name this type had when every scene was a still. Kept so older callers keep compiling. */
@@ -74,15 +96,16 @@ export type BackgroundStore = {
   plates?: readonly BackgroundScene[];
 };
 
-/** A scene is admitted when it moves and its licence is written down. */
+/** A scene is admitted when it moves, its licence is written down, and it can be drawn one way or another. */
 export function plateIsUsable(scene: BackgroundScene): boolean {
+  const hasFile = typeof scene.path === "string" && scene.path.trim().length > 0;
+  const hasRecipe = Boolean(scene.source && scene.source.plate?.trim() && scene.source.move?.trim());
   return (
     typeof scene.motionScore === "number" &&
     scene.motionScore >= BACKGROUND_MOTION_FLOOR &&
     typeof scene.licence === "string" &&
     scene.licence.trim().length > 0 &&
-    typeof scene.path === "string" &&
-    scene.path.trim().length > 0
+    (hasFile || hasRecipe)
   );
 }
 
