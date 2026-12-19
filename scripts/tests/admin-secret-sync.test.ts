@@ -313,3 +313,46 @@ for (const entry of SECRET_REGISTRY) {
 console.log(
   `admin-secret-sync: OK — seal survives a boot without the host key and a project move, ${SECRET_REGISTRY.length} variables registered, sync is insert-only`,
 );
+
+/**
+ * 4. The trigger belongs to the hook, not to a route.
+ *
+ * The sync was called from the OAuth callback alone, so a password sign-in - which
+ * finalises its session in a server action and never reaches the callback - skipped
+ * it silently, and the half that worked is the half anyone tests. Both sign-in
+ * paths must run the one hook, and neither route may call the sync itself.
+ */
+const readSource = (relativePath: string) =>
+  readFileSync(new URL(relativePath, import.meta.url), "utf8");
+
+const callbackSource = readSource("../../src/app/(ar)/auth/callback/route.ts");
+const loginActionSource = readSource("../../src/features/auth/actions.ts");
+const postAuthSource = readSource("../../src/lib/auth/post-auth.ts");
+
+assert.match(
+  callbackSource,
+  /runPostAuthenticationTasks\(/,
+  "the OAuth callback must run the post-authentication hook",
+);
+assert.match(
+  loginActionSource,
+  /runPostAuthenticationTasks\(/,
+  "a password sign-in must run the same hook, or it skips the sync again",
+);
+assert.ok(
+  !callbackSource.includes("syncSecretsFromEnvironment"),
+  "the callback must not call the sync directly: the trigger is the hook",
+);
+assert.ok(
+  !loginActionSource.includes("syncSecretsFromEnvironment"),
+  "the login action must not call the sync directly: the trigger is the hook",
+);
+assert.match(
+  postAuthSource,
+  /syncSecretsFromEnvironment\(userId, "login"\)/,
+  "the hook is the one place a login sync is triggered",
+);
+
+console.log(
+  "admin-secret-sync: the login sync is triggered from one hook that both sign-in paths call",
+);
