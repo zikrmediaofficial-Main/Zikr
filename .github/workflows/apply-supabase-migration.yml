@@ -81,7 +81,7 @@ jobs:
           # was not the reason. A check that cannot say why it failed sends the next reader to the
           # wrong line.
           constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
-          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
+          indexes=$(grep -hoE 'create (unique )?index (concurrently )?(if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (concurrently )?(if not exists )?//' | sort -u || true)
           # Triggers are objects too, and a migration that only creates a trigger is as provable as
           # one that only adds a constraint - but only if the read-back knows to look in pg_trigger.
           # Before this, such a file was refused as "creates nothing", which is the same shape as
@@ -295,7 +295,7 @@ jobs:
             fi
           fi
 
-          indexes=$(grep -hoE 'create (unique )?index (if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (if not exists )?//' | sort -u || true)
+          indexes=$(grep -hoE 'create (unique )?index (concurrently )?(if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (concurrently )?(if not exists )?//' | sort -u || true)
           if [ -n "$indexes" ]; then
             in_list=$(printf "'%s'," $indexes | sed 's/,$//')
             out=$(ask_rows "select c.relname, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname in ($in_list) order by 1") || exit 1
