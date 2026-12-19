@@ -31,7 +31,11 @@
 // The newest one is /admin/notes: the panel's open notes on a film, a post or a content entry.
 // A note is work that has not happened yet, so it is a page of its own rather than a tab on
 // the audit log, which records work that has.
-export const EXPECTED_PLATFORM_PAGES = 254;
+// The newest one is /preview-admin/[surface]: the surface the frames are shot from, outside
+// the public shell so an admin frame carries no site header and no install banner. It answers
+// 404 in production unless ADMIN_PREVIEW=1 is set, so it is a development page that exists in
+// the route inventory rather than a page the public can reach.
+export const EXPECTED_PLATFORM_PAGES = 255;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

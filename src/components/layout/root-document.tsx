@@ -17,7 +17,7 @@ import { getChromeSettings } from "@/features/site-content/services/site-content
 import { buildThemeCss, parseSiteExperience } from "@/lib/omnis/site-experience";
 import { Amiri, Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
 
-const notoNaskhArabic = Noto_Naskh_Arabic({
+export const notoNaskhArabic = Noto_Naskh_Arabic({
   subsets: ["arabic"],
   display: "swap",
   variable: "--font-noto-arabic-loaded",
@@ -25,7 +25,7 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
 });
 
 // Amiri is the scripture face in «نور»: Quran text, hadith and the mushaf.
-const amiri = Amiri({
+export const amiri = Amiri({
   subsets: ["arabic"],
   weight: ["400", "700"],
   display: "swap",
@@ -36,7 +36,7 @@ const amiri = Amiri({
 
 // Self-hosted (no render-blocking @import from fonts.googleapis.com) and with
 // size-adjusted fallbacks, which prevents the large layout shift on font swap.
-const notoSansArabic = Noto_Sans_Arabic({
+export const notoSansArabic = Noto_Sans_Arabic({
   subsets: ["arabic"],
   display: "swap",
   variable: "--font-noto-sans-arabic-loaded",

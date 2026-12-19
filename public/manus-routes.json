@@ -652,6 +652,9 @@
       "path": "/prayer-times"
     },
     {
+      "path": "/preview-admin/:surface"
+    },
+    {
       "path": "/privacy"
     },
     {

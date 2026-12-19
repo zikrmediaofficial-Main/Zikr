@@ -47,6 +47,9 @@ const buildCommit =
   process.env.ZIKR_COMMIT_SHA || process.env.GITHUB_SHA || '';
 
 const nextConfig: NextConfig = {
+  // The dev overlay badge sits in the corner of every screenshot taken from `next dev`, which is
+  // how the admin frames are shot. It is not part of the page, so it should not be in the picture.
+  devIndicators: false,
   env: {
     // Omitted when empty so an unconfigured build falls through to whatever the runtime
     // provides rather than inlining an empty string over it.
