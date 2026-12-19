@@ -180,6 +180,24 @@ async function exactCount(table, filters) {
 }
 
 /**
+ * The floor and the budget for shrinking a page after a statement timeout.
+ *
+ * A page that is too big for the API's statement ceiling is a real, observed failure: measured on
+ * 2026-12-19, a 2,000-row page of hadiths returns 57014 at 10.0 s while the same function at 250
+ * rows returns 200. It is per-dataset cost rather than a blanket size limit - quran_tafsir at 2,000
+ * rows succeeds in 5.4 s - which is why one fixed page size was always going to be fragile and why
+ * the answer is to shrink the page that failed rather than to pick a smaller constant for every
+ * table.
+ */
+const MIN_PAGE_SIZE = 25;
+const MAX_PAGE_HALVINGS = 6;
+
+/** A statement timeout, as the API reports it: a 57014 code, or the message when the body is text. */
+function isStatementTimeout(detail) {
+  return /"code"\s*:\s*"57014"/.test(detail) || /statement timeout/i.test(detail);
+}
+
+/**
  * One ordered page, asked for directly instead of through the page function.
  *
  * A dataset ordered in two directions has no row comparison to page by: (a, b) > (x, y) is not the
@@ -202,18 +220,37 @@ async function fetchOrderedPage(table, filters, orderFilter) {
   }
   params.set('order', orderFilter.replace(/^order=/, ''));
   params.set('limit', String(pageSize));
-  const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
-    headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(120_000),
-  });
+  const request = () =>
+    fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
+      headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(120_000),
+    });
+  let response = await request();
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 800);
-    throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
+    // This dataset is fetched in one page, so halving the limit would export fewer rows than the
+    // table holds. The count check further down would catch that, but the code should not create
+    // the situation: one retry at the same size for a busy moment, then say so.
+    if (isStatementTimeout(detail)) {
+      console.warn(`[offline-export] ${table}: statement timeout on its single ${pageSize}-row page; retrying once at the same size`);
+      response = await request();
+      if (!response.ok) {
+        const again = (await response.text()).slice(0, 800);
+        throw new Error(
+          `Offline export could not read ${table}: a statement timeout twice on a single ${pageSize}-row page. ` +
+            `This dataset is ordered in two directions, so it is fetched in one request and cannot be paged smaller without losing rows: ${again}`,
+        );
+      }
+    } else {
+      throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
+    }
   }
   const page = await response.json();
   if (!Array.isArray(page)) throw new Error(`Offline export returned a non-array for ${table}.`);
   return page;
 }
+
+const effectivePageSizes = new Map();
 
 async function fetchAll(table, filters) {
   const orderFilter = filters.find((filter) => filter.startsWith('order='));
@@ -225,7 +262,8 @@ async function fetchAll(table, filters) {
   const predicates = parseFilters(filters);
   // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
   // the statement budget on serialisation. See pageSizeFor.
-  const pageSize = pageSizeFor(table);
+  let pageSize = pageSizeFor(table);
+  let halvings = 0;
   const rows = [];
   let lastRow = null;
   for (;;) {
@@ -243,6 +281,29 @@ async function fetchAll(table, filters) {
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
+      if (isStatementTimeout(detail)) {
+        // A page that is too big is a fact about this dataset and this moment, not a reason to
+        // fail the run: halve the page and ask for the same cursor again. The smaller size is kept
+        // for the rest of the table, because whatever made this page expensive will still be true
+        // on the next one, and the alternative - retrying at the original size every page - turns
+        // one slow page into a walk that fails over and over.
+        if (pageSize > MIN_PAGE_SIZE && halvings < MAX_PAGE_HALVINGS) {
+          const next = Math.max(MIN_PAGE_SIZE, Math.floor(pageSize / 2));
+          halvings += 1;
+          console.warn(
+            `[offline-export] ${table}: statement timeout at ${pageSize} rows per page` +
+              `${lastRow ? ` after the row ${JSON.stringify(Object.fromEntries(order.map((entry) => [entry.column, lastRow[entry.column]])))}` : ' on the first page'}` +
+              `; halving ${halvings} of ${MAX_PAGE_HALVINGS}, retrying at ${next}`,
+          );
+          pageSize = next;
+          continue;
+        }
+        throw new Error(
+          `Offline export could not page ${table}: statement timeout at ${pageSize} rows per page after ` +
+            `${halvings} halving(s), which is the floor this export will go to` +
+            `${lastRow ? ` (last row ${JSON.stringify(lastRow)})` : ' (first page)'}: ${detail}`,
+        );
+      }
       throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
     }
     const page = await response.json();
@@ -257,6 +318,9 @@ async function fetchAll(table, filters) {
       );
     }
   }
+  // The size the walk actually settled on, so the per-dataset log line reports what happened rather
+  // than what the table's default would have been.
+  effectivePageSizes.set(table, pageSize);
   const expected = await exactCount(table, filters);
   if (expected !== null && rows.length !== expected) {
     throw new Error(
@@ -284,7 +348,7 @@ for (const [dataset, table, ...filters] of datasets) {
     // Printed so a completed run reports its own walk time: a page cost measured in the database is
     // not the same claim as a table walked through PostgREST end to end.
     console.log(
-      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${pageSizeFor(table)} per page)`,
+      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${effectivePageSizes.get(table) ?? pageSizeFor(table)} per page)`,
     );
   }
   // The basmala is a header on the page and must not be inside ayah 1 here either.

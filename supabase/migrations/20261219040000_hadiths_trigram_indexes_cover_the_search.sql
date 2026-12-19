@@ -1,0 +1,39 @@
+-- migration: concurrent
+--
+-- The admin search over hadiths was the slowest thing on the database that a person waits for,
+-- and the trigram index that should have served it had never been read once.
+--
+-- Measured on 2026-12-19 against the live table, same term, same statement shape the admin search
+-- builds in src/features/admin/services/platform.ts:
+--
+--   without the index's predicates  -> Seq Scan, 17,236 ms, 9,728 buffers
+--   with `published is true and grade_ar is not null`
+--                                   -> Bitmap Index Scan on hadiths_text_ar_trgm_idx, 539 ms,
+--                                      256 buffers
+--
+-- So the index was neither useless nor redundant: it was partial, on
+-- `published IS TRUE AND grade_ar IS NOT NULL`, and the search carries neither predicate, so the
+-- planner could not consider it. Adding the predicates would make it fast and would hide
+-- unpublished hadiths from the one tool that exists to find them, which is not a trade worth
+-- making: a cheap fix that removes a capability is not cheap.
+--
+-- So the index becomes full instead. The old partial index is replaced rather than supplemented,
+-- so the net disk is about one index rather than two, and grade_ar gets its own trigram so the
+-- search's OR across the two columns can become a BitmapOr of two indexes instead of one
+-- sequential scan of a 217 MB table.
+--
+-- Everything here runs CONCURRENTLY: the table stays writable, and no statement in this file is
+-- allowed to sit inside a transaction block. The file is marked `-- migration: concurrent` for
+-- that reason - apply-supabase-migration.yml runs a marked file statement by statement with no
+-- wrapper, because CREATE INDEX CONCURRENTLY refuses to run inside a transaction.
+--
+-- Order matters: the full text index is built before the partial one is dropped, so the search is
+-- never left without an index it can use.
+
+create index concurrently if not exists hadiths_text_ar_trgm_full_idx
+  on public.hadiths using gin (text_ar gin_trgm_ops);
+
+create index concurrently if not exists hadiths_grade_ar_trgm_idx
+  on public.hadiths using gin (grade_ar gin_trgm_ops);
+
+drop index concurrently if exists public.hadiths_text_ar_trgm_idx;
