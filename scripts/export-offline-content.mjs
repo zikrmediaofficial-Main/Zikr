@@ -225,6 +225,24 @@ async function fetchOrderedPage(table, filters, orderFilter) {
   return page;
 }
 
+/**
+ * The page size a table is walking at right now.
+ *
+ * The statement ceiling is per statement, not per run. A page that crossed it says the page was too
+ * big for the budget the database had at that moment, and asking the same question again at the
+ * same size usually waits the same 20 s to fail the same way. Halving asks a smaller question, so a
+ * table that is marginal under load finishes instead of taking the whole pack down with it.
+ *
+ * The size stays shrunk for the rest of that table's walk: a table that needed 125 rows once will
+ * need it again a few pages later, and growing back would only spend another ceiling to learn that.
+ */
+const MIN_PAGE_SIZE = 25;
+const pageSizes = new Map();
+function currentPageSize(table) {
+  if (!pageSizes.has(table)) pageSizes.set(table, pageSizeFor(table));
+  return pageSizes.get(table);
+}
+
 async function fetchAll(table, filters) {
   const orderFilter = filters.find((filter) => filter.startsWith('order='));
   if (!orderFilter) throw new Error(`Offline export needs an order for ${table} to page by keyset.`);
@@ -234,8 +252,10 @@ async function fetchAll(table, filters) {
   }
   const predicates = parseFilters(filters);
   // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
-  // the statement budget on serialisation. See pageSizeFor.
-  const pageSize = pageSizeFor(table);
+  // the statement budget on serialisation. See pageSizeFor. The size is not fixed for the walk: a
+  // page that crosses the ceiling halves it, because 146 pages against one ceiling means one page
+  // failing is enough to lose the pack.
+  let pageSize = currentPageSize(table);
   const rows = [];
   let lastRow = null;
   for (;;) {
@@ -253,6 +273,19 @@ async function fetchAll(table, filters) {
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
+      // 57014 is the database's statement ceiling, not a defect in the request: this page was too
+      // big for the budget at that moment. Halve and ask for the same page again - lastRow is
+      // untouched, so it is the same keyset position - down to a floor, where a page that still
+      // crosses the ceiling is saying something else is wrong and the run should fail loudly.
+      if (response.status === 500 && detail.includes('57014') && pageSize > MIN_PAGE_SIZE) {
+        const halved = Math.max(MIN_PAGE_SIZE, Math.floor(pageSize / 2));
+        console.warn(
+          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${halved}`,
+        );
+        pageSize = halved;
+        pageSizes.set(table, halved);
+        continue;
+      }
       throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
     }
     const page = await response.json();
@@ -292,7 +325,7 @@ for (const [dataset, table, ...filters] of datasets) {
     // Printed so a completed run reports its own walk time: a page cost measured in the database is
     // not the same claim as a table walked through PostgREST end to end.
     console.log(
-      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${pageSizeFor(table)} per page)`,
+      `[offline-export] ${dataset}: ${rows.length} rows from ${table} in ${Date.now() - walkStartedAt} ms (${currentPageSize(table)} per page)`,
     );
   }
   // The basmala is a header on the page and must not be inside ayah 1 here either.
