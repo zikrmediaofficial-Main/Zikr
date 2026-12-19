@@ -56,7 +56,15 @@ for (const file of walk(srcDir)) {
     const href = tag.match(/href=["']([^"']*)["']/)?.[1] ?? "";
     if (!href.startsWith("/") || href.startsWith("//")) continue;
     if (/^\/(_next|api|admin|auth)(\/|$)/.test(href)) continue;
-    if (tag.includes("data-arabic-tree")) continue;
+    if (tag.includes("data-arabic-tree")) {
+      // The marker means "a deliberate crossing into Arabic", so it is only valid on a link that
+      // actually crosses: a marked anchor pointing into the English tree is either a mistake or
+      // an attempt to silence this check, and both are failures.
+      if (href === "/en" || href.startsWith("/en/")) {
+        problems.push(`${rel}: marked data-arabic-tree but points into the English tree -> ${tag.trim().slice(0, 80)}`);
+      }
+      continue;
+    }
     problems.push(`${rel}: raw internal anchor -> ${tag.trim().slice(0, 80)}`);
   }
 }
