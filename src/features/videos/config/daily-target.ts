@@ -48,3 +48,44 @@ export function resolveWorkerDailyTarget(value: unknown): number {
   if (!Number.isFinite(n)) return DEFAULT_VIDEO_DAILY_TARGET;
   return Math.max(1, Math.min(MAX_VIDEO_DAILY_TARGET_OVERRIDE, Math.trunc(n)));
 }
+
+/**
+ * Pacing target: how many films the "due by now" check expects by this point in the window.
+ *
+ * This used to be the daily target itself, in
+ * `dueByNow = ceil((dailyTarget * scheduleWindow) / 4)`. With the daily target at 20 - which is
+ * headroom for retries and manual dispatches - that asked for twenty films across a window the
+ * schedule can only express four slots in, so the shortfall check answered "yes, overdue" for
+ * most of the day. A guard told to expect five times what can be produced is not a guard.
+ *
+ * Pacing is the publishing cadence, so its default is the number of slots the schedule can
+ * express. It is a separate setting precisely so headroom and cadence cannot be confused again.
+ */
+export const DEFAULT_VIDEO_PACING_TARGET = 4;
+export const MAX_VIDEO_PACING_TARGET = 50;
+
+export function effectiveVideoPacingTarget(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_VIDEO_PACING_TARGET;
+  return Math.max(1, Math.min(MAX_VIDEO_PACING_TARGET, Math.trunc(n)));
+}
+
+/**
+ * How many films the "due by now" check expects at this point in the publish window.
+ *
+ * The bug this exists to prevent: the check used the daily target for pacing, so with the target
+ * at 20 - headroom for retries and manual dispatches - it expected twenty films across a window
+ * the schedule can express four slots in. Every shortfall then looked overdue for most of the day.
+ *
+ * Pacing is the cadence, so it takes the pacing target. Written as one function so the arithmetic
+ * has one home and can be tested against the case that was wrong.
+ */
+export function videoDueByNow(pacingTarget: number, scheduleWindow: number): number {
+  const target = effectiveVideoPacingTarget(pacingTarget);
+  // scheduleWindow is which quarter of the Cairo day the worker is in: 1, 2, 3 or 4. The divisor
+  // is the number of windows, so the expectation grows through the day and reaches the target at
+  // the fourth window - which is why a target of 20 asked for twenty films by the end of a day the
+  // schedule can only publish four of.
+  const window = Number.isFinite(scheduleWindow) ? Math.max(1, Math.min(4, Math.trunc(scheduleWindow))) : 4;
+  return Math.ceil((target * window) / 4);
+}

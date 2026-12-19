@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
 const registry = read("src/features/admin/config/settings-registry.ts");
-const migration = read("supabase/migrations/20261125064252_zikr_admin_setting_versions.sql");
 // The value check is replaced by later migrations when settings are added, so the allow-list to test
-// against is the union of every migration that defines or redefines it, not one pinned file.
-const valueCheckMigrations = [
-  migration,
-  read("supabase/migrations/20261214020500_video_publish_lead_settings.sql"),
-].join("\n");
+// against is the union of every migration that defines or redefines it. That list used to be pinned
+// to two files by name, which meant adding a setting failed this test for the wrong reason and the
+// person adding it learned to edit the list rather than to add the migration. It is derived now: any
+// migration that mentions the constraint is part of the union, and a new one needs no edit here.
+const migration = read("supabase/migrations/20261125064252_zikr_admin_setting_versions.sql");
+const valueCheckMigrations = readdirSync("supabase/migrations")
+  .filter(name => name.endsWith(".sql"))
+  .sort()
+  .map(name => read(`supabase/migrations/${name}`))
+  .filter(sql => sql.includes("admin_setting_versions_value_check"))
+  .join("\n");
 const versionService = read("src/features/admin/services/setting-versions.ts");
 const versionPanel = read("src/features/admin/components/admin-setting-version-history.tsx");
 const actions = read("src/app/(ar)/admin/system-actions.ts");
@@ -36,7 +41,7 @@ for (const internalKey of [
   "video_automation_run_now",
   "video_custom_spaces",
 ]) {
-  assert.ok(!migration.includes(`'${internalKey}'`), `internal workflow state must not enter version history: ${internalKey}`);
+  assert.ok(!valueCheckMigrations.includes(`'${internalKey}'`), `internal workflow state must not enter version history: ${internalKey}`);
 }
 
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.admin_setting_versions/);

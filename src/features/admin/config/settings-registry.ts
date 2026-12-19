@@ -1,4 +1,9 @@
-import { DEFAULT_VIDEO_DAILY_TARGET, MAX_VIDEO_DAILY_TARGET } from "@/features/videos/config/daily-target";
+import {
+  DEFAULT_VIDEO_DAILY_TARGET,
+  DEFAULT_VIDEO_PACING_TARGET,
+  MAX_VIDEO_DAILY_TARGET,
+  MAX_VIDEO_PACING_TARGET,
+} from "@/features/videos/config/daily-target";
 import type { AdminPermission } from "@/features/admin/services/permissions";
 
 type StepUpPolicy = "always" | "policy" | "none";
@@ -214,6 +219,26 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     maximum: MAX_VIDEO_DAILY_TARGET,
     runtimeFallback: DEFAULT_VIDEO_DAILY_TARGET,
     formFallback: DEFAULT_VIDEO_DAILY_TARGET,
+    missingValuePolicy: "documented-fallback",
+    revalidatePaths: ["/admin/automation", "/admin/health"],
+  },
+  {
+    editable: true,
+    key: "video_automation_pacing_target",
+    label: "هدف الإيقاع اليومي",
+    description:
+      "ما يتوقعه فحص «مستحق الآن» من عدد الأفلام عند هذه النقطة من النافذة. هو إيقاع النشر، لا سقف اليوم: أعلى من عدد المناشر التي يعبّر عنها الجدول (أربعة) يجعل الفحص يطلب ما لا يمكن إنتاجه. الهدف اليومي وحده هو السقف.",
+    category: "video",
+    owner: "Video Operations",
+    dependencies: ["video-publish-schedule", "video-generation-worker"],
+    permission: "system.manage",
+    stepUpPolicy: "always",
+    storage: "public.admin_settings",
+    valueType: "integer",
+    minimum: 1,
+    maximum: MAX_VIDEO_PACING_TARGET,
+    runtimeFallback: DEFAULT_VIDEO_PACING_TARGET,
+    formFallback: DEFAULT_VIDEO_PACING_TARGET,
     missingValuePolicy: "documented-fallback",
     revalidatePaths: ["/admin/automation", "/admin/health"],
   },
