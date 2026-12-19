@@ -94,8 +94,15 @@ export function partition(records) {
   return { failed, challenged, answered };
 }
 
-export function exitCodeFor({ problems: realProblems, inconclusive: edgeNotes }) {
+export function exitCodeFor({ problems: realProblems, inconclusive: edgeNotes, probeFailed = false }) {
   if (realProblems.length > 0) return 1;
+  // A probe that is not exempt did not measure the site, and it did not fail to reach it either:
+  // it reached Cloudflare's guard and was refused. That is a third outcome with its own code, so a
+  // rollback condition can tell it apart from a site failure without parsing a sentence. On
+  // 2026-12-16 a challenged run failed the job and the rollback undid a good deploy; the fix then
+  // was to stop failing, which made an unmeasured run green. This is the other half: it fails, as
+  // its own thing, and nothing that acts on a site failure acts on it.
+  if (probeFailed) return PROBE_FAILURE_EXIT;
   if (edgeNotes.length > 0) return 0;
   return 0;
 }
@@ -128,8 +135,12 @@ export function reportEdgeVerdict(label, { problems: realProblems, inconclusive:
  * route answered. On 2026-12-16 a challenged run printed a pass while the rollback job undid a good
  * deploy behind it, which is why the sentence matters as much as the exit code.
  */
-export function loadCheckVerdict({ problems = [], inconclusive = [] } = {}) {
+/** The exit code for "the probe itself is not exempt", distinct from a site failure (1). */
+export const PROBE_FAILURE_EXIT = 3;
+
+export function loadCheckVerdict({ problems = [], inconclusive = [], probeFailed = false } = {}) {
   if (problems.length > 0) return "failed";
+  if (probeFailed) return "probe-failed";
   if (inconclusive.length > 0) return "inconclusive";
   return "passed";
 }
