@@ -20,6 +20,20 @@ A style that does not hold at 1080x1920 behind a caption is **dropped**, and dro
 not kept and the style is not added - not kept as an option. A store with four half-good styles is worse
 than a store with two good ones.
 
+## What a light has to do (learned across four plates)
+
+Two rules, both found by looking at plates the checker and the eye agreed on:
+
+1. **A light that lights a surface reads as a place; a light that is an object in the frame reads as a
+   picture of a light.** The accepted night mosque, the clay room with a lamp niche and the paper-cut
+   lane all have a source whose fall-off does work on a wall or a floor. The rejected dawn well had the
+   sun as a bright disc in the sky and read as a picture of a sun.
+2. **Daylight collapses the palette; night holds it.** Three attempts at a dawn or day plate on this
+   route all came back as a single warm wash - no second colour, no shadow side, nothing for the caption
+   to sit against. Every night plate held indigo plus amber without being asked twice. So the working
+   rule is to shoot a place at night or dusk, and if a day version is wanted, name the shadow side
+   explicitly ("deep indigo and teal only in the shadowed side of the wall") and expect to fail once.
+
 ## Style two: paper-cut
 
 **What it is.** A place built from layered cut paper: flat overlapping sheets, deckled cut edges, paper
