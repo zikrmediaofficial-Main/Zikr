@@ -45,6 +45,7 @@ import {
   contactTakesSpeed,
   escapeFrom,
   shouldShovePinned,
+  pushOut,
   destinations,
   driveInto,
   footprints,
@@ -2556,6 +2557,18 @@ export class RamlScene {
       this.blocked = false;
     }
     this.state = step.state;
+    // Contact can hold a car that is not out of grip: measured on production, full
+    // lock and reverse moved the heading twelve degrees in ten seconds with the
+    // throttle down. When the player is asking it to move and it has not for half
+    // a second, push it out of the contact a few centimetres per frame until it is
+    // clear. Reverse is not enough on its own.
+    if (step.blocked && Math.abs(this.state.speed) < PINCH_SPEED && (input.throttle > 0 || (input.reverse ?? 0) > 0)) {
+      if (this.pinnedSince === null) this.pinnedSince = performance.now();
+      else if ((performance.now() - this.pinnedSince) / 1000 >= 0.5) {
+        const out = pushOut(this.state, { shapes: this.shapes, barriers: this.barriers, radius: 1.5 });
+        if (out) this.state = out;
+      }
+    }
     // A car that has been at walking pace for a second with the throttle down is
     // not stuck on a wall: a wall refuses the step, and that case is handled
     // above. It is stuck on something the geometry cannot see - a pedestrian in
