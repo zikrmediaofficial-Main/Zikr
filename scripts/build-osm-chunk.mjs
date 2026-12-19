@@ -229,7 +229,8 @@ function assertStreetsAreClear(chunkBuildings, chunkRoads) {
   const driveable = chunkRoads.filter(
     (road) => road.p.length > 1 && road.w >= 5 && road.c !== "steps" && road.c !== "footway",
   );
-  const offenders = new Map();
+  const generated = new Map();
+  const mapped = new Map();
   for (const road of driveable) {
     for (let index = 1; index < road.p.length; index += 1) {
       const [ax, az] = road.p[index - 1];
@@ -246,19 +247,36 @@ function assertStreetsAreClear(chunkBuildings, chunkRoads) {
           if (x < Math.min(...xs) || x > Math.max(...xs) || z < Math.min(...zs) || z > Math.max(...zs)) continue;
           if (!pointInPolygon(x, z, building.p)) continue;
           const name = road.n ?? `${road.c ?? "road"} at ${Math.round(ax)},${Math.round(az)}`;
-          offenders.set(name, (offenders.get(name) ?? 0) + 1);
+          // Generated blocks are this build's own doing, so they fail it. A real
+          // OSM footprint over a carriageway is the map's existing state: the
+          // runtime refuses those footprints from the collision set, and this
+          // reports them rather than pretending the build can fix the source.
+          const bucket = building.g === 1 ? generated : mapped;
+          bucket.set(name, (bucket.get(name) ?? 0) + 1);
           break;
         }
       }
     }
   }
-  if (offenders.size === 0) return;
-  const worst = [...offenders.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const lines = [];
+  if (mapped.size) {
+    const worst = [...mapped.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    lines.push(
+      `note: ${mapped.size} street(s) have a mapped footprint over the centreline, refused at load by footprints()`,
+      ...worst.map(([name, count]) => `  ${name}: ${count} m`),
+    );
+  }
+  if (generated.size === 0) {
+    if (lines.length) console.log(lines.join("\n"));
+    return;
+  }
+  const worst = [...generated.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   throw new Error(
     [
-      `the map has a building on a street: ${offenders.size} street(s) with centreline inside a footprint`,
-      ...worst.map(([name, count]) => `  ${name}: ${count} m of centreline inside a building`),
+      `this build put a building on a street: ${generated.size} street(s) with a generated block over the centreline`,
+      ...worst.map(([name, count]) => `  ${name}: ${count} m of centreline inside a generated block`),
       "a car cannot drive through a wall, so this map is not shippable",
+      ...lines,
     ].join("\n"),
   );
 }
