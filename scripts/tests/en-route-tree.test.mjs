@@ -37,8 +37,23 @@ const publicPages = walk(arDir)
 
 assert.ok(publicPages.length > 50, "expected a substantial public route surface");
 
+const nextConfigSource = readFileSync(join(root, "next.config.ts"), "utf8");
+// An English URL served by a static redirect rule in next.config.ts needs no page file: the edge
+// answers the 308 before any rendering happens, which is cheaper and correct where a page that
+// only redirects is neither.
+function declaredAsConfigRedirect(rel) {
+  const englishPath = "/en/" + rel
+    .replace(/\/page\.tsx$/, "")
+    .replace(/\[([^\]]+)\]/g, ":$1");
+  return nextConfigSource.includes(`source: '${englishPath}'`);
+}
+
 for (const rel of publicPages) {
   const mirror = join(appDir, "en", rel);
+  if (declaredAsConfigRedirect(rel)) {
+    assert.ok(!existsSync(mirror), `/${rel} is a config redirect, so an English page file must not also exist`);
+    continue;
+  }
   assert.ok(existsSync(mirror), `missing English mirror for /${rel}`);
   const source = readFileSync(mirror, "utf8");
   // A route with no English page sends the reader to the Arabic one instead of mirroring it,

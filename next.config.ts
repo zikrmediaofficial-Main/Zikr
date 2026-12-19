@@ -193,6 +193,22 @@ const nextConfig: NextConfig = {
     { source: '/en/articles/:slug', destination: '/en/library/:slug', permanent: true },
     { source: '/en/content/:slug', destination: '/en/library/knowledge/:slug', permanent: true },
     { source: '/en/poetry', destination: '/en/tawasheeh/poetry', permanent: true },
+    // The lessons tree is Arabic - a fiqh lesson in English needs someone who can answer for it,
+    // not a translator - so there is no English page to render. These answer as static rules at
+    // the edge: no Worker invocation, no CPU, no cache entry. They were pages that called
+    // permanentRedirect, which Next bakes into static HTML as a NEXT_REDIRECT payload, so the edge
+    // answered 200 with a script instead of a 308 and a crawler saw an empty page.
+    // /duas was a page whose entire body was permanentRedirect('/dua'), declared force-static with a
+    // revalidate - so the redirect was baked into HTML and served as a 200 with a NEXT_REDIRECT
+    // payload. The guard in scripts/tests/redirect-reaches-the-edge.test.mjs found it.
+    { source: '/duas', destination: '/dua', permanent: true },
+    { source: '/en/duas', destination: '/en/dua', permanent: true },
+    { source: '/en/lessons', destination: '/lessons', permanent: true },
+    { source: '/en/lessons/:track', destination: '/lessons/:track', permanent: true },
+    { source: '/en/lessons/:track/:slug', destination: '/lessons/:track/:slug', permanent: true },
+    // /youtube was absorbed by /videos. Same reasoning: a rule, not a page that runs to redirect.
+    { source: '/youtube', destination: '/videos', permanent: true },
+    { source: '/en/youtube', destination: '/en/videos', permanent: true },
     { source: '/battles/qaynuqa', destination: '/battles/banu-qaynuqa', permanent: false },
     { source: '/battles/nadir', destination: '/battles/banu-nadir', permanent: false },
     { source: '/battles/qurayza', destination: '/battles/banu-qurayza', permanent: false },

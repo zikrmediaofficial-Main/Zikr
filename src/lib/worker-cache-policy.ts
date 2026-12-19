@@ -49,8 +49,6 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   // answers (measured: 404), so nothing deeper is admitted.
   { root: "/mushaf/", maxDepth: 1 },
   { root: "/en/mushaf/", maxDepth: 1 },
-  { root: "/duas/", maxDepth: 1 },
-  { root: "/en/duas/", maxDepth: 1 },
   // The kids content pages. Every one of them rendered on the Worker for each visit, at
   // 10.4 to 28.0 ms of CPU against a 10 ms allowance, which is what served readers a
   // Cloudflare 1102 page instead of a story. They are identical for every reader and change
@@ -70,7 +68,6 @@ export const CACHEABLE_HUBS: readonly string[] = [
   "/videos", "/en/videos",
   "/companions", "/en/companions",
   "/prophets", "/en/prophets",
-  "/duas", "/en/duas",
   "/library", "/en/library",
   // The Qur'an is the heaviest public family on the site and was the one content tree left out of
   // this cache: /mushaf/<surah> renders the surah, its tafsir and its reader state for every
