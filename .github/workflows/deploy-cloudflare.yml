@@ -371,6 +371,38 @@ jobs:
           ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: pnpm cf:build
 
+      # The bundle must survive being evaluated, not just being built.
+      #
+      # On 2026-12-19 the deploy uploaded a Worker that threw at module initialisation, so every
+      # uncached request answered 1101 - including a path no handler owns, which is the signature of
+      # an init throw rather than a route failure. Wrangler measured startup at 412 ms and reported
+      # success; every guard in this workflow ran before the upload and none of them imported what it
+      # was about to ship. The site was down for three and a half minutes and the run was green.
+      #
+      # Importing the built module in node is enough to catch it. A module-init throw fires before any
+      # binding matters, so a Cloudflare-only global that node lacks is not in the way: the first throw
+      # is the one that would have killed every request. The stack names the file and the line, which
+      # is more than the deployed Worker would tell you - its observability query returned zero events
+      # for that outage.
+      - name: Import the built worker before it is uploaded
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f .open-next/worker.js ]; then
+            echo "::error::.open-next/worker.js is missing, so this step cannot prove the bundle evaluates. Not a pass."
+            exit 1
+          fi
+          node --input-type=module -e '
+            try {
+              await import("./.open-next/worker.js");
+              console.log("The built worker module evaluated with no throw.");
+            } catch (error) {
+              console.error("::error::The built worker throws when its module is evaluated. This is the defect that took production down on 2026-12-19: every uncached request answers 1101 while the run reports success. Refusing to upload it.");
+              console.error(error && error.stack ? error.stack : String(error));
+              process.exit(1);
+            }
+          '
+
       # The build now holds the service-role key, so prove it is in nothing the browser
       # downloads before the bundle is uploaded. The scan never prints the value.
       - name: Assert the service-role key is not in the client assets
