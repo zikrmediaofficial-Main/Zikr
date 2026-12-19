@@ -78,11 +78,17 @@ for (const row of table.scenes) {
       cropStrategy: "none", upscaleFactor: 1, subjectPreservedInCrop: true,
       cropNote: "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped.",
     },
-    motion: { frames: row.motion.frames, medianDiff: row.motion.medianDiff, changingPairs: row.motion.changingPairs, recipe: `${row.recipe.move} on ${path.basename(row.recipe.plate)}` },
+    // A recovered clip has no recipe: its motion was measured on the file, and the file is what survives.
+    motion: {
+      frames: row.motion.frames,
+      medianDiff: row.motion.medianDiff,
+      changingPairs: row.motion.changingPairs,
+      recipe: row.recipe ? `${row.recipe.move} on ${path.basename(row.recipe.plate)}` : "measured on the recovered file",
+    },
     motionBand: row.motion.changingPairs >= 60 ? "high" : row.motion.changingPairs >= 25 ? "medium" : "low",
     motionFloor: "pass",
     source: {
-      site: "own render", pageUrl: "scripts/background-store/render-scene.mjs",
+      site: "own render", pageUrl: row.recipe ? "scripts/background-store/render-scene.mjs" : "scripts/background-store",
       fileUrl: hasFile ? repoPath : null, title: row.id, fetchedAt: new Date().toISOString(),
     },
     licence: {
@@ -92,7 +98,9 @@ for (const row of table.scenes) {
       restrictions: ["Objects, places and light only: no human figure of any kind in any frame."],
       whyItMatters: "No third-party right: the plate is ours and the move is a filter in this repo.",
     },
-    licenceLine: `Rendered by ZIKR from the clay plate ${path.basename(row.recipe.plate)} with the move ${row.recipe.move} (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.`,
+    licenceLine: row.recipe
+      ? `Rendered by ZIKR from the clay plate ${path.basename(row.recipe.plate)} with the move ${row.recipe.move} (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.`
+      : "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
     destinations: ["film", "public"],
     storage,
     usage: existing?.usage ?? { filmsUsed: 0, lastUsedFilmId: null, lastUsedAt: null },
