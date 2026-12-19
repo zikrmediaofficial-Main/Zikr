@@ -3,6 +3,7 @@ import { requireAdminApi } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
+import { recordRefusedAdminAction } from '@/features/admin/services/audit';
 import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
 import { supabaseServerAdminRequest } from '@/lib/supabase/server';
 import type { VideoGenerationRequest } from '@/lib/types/video';
@@ -305,7 +306,16 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status, headers: { 'Cache-Control': 'no-store' } });
     const body = parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value) ? parsed.value as Record<string, unknown> : {};
     if (body.confirmed !== true || typeof body.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(body.expectedUpdatedAt))) {
-      return NextResponse.json({ error: 'يلزم تأكيد الحذف وإرسال نسخة الطلب الحالية.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      const reason = 'يلزم تأكيد الحذف وإرسال نسخة الطلب الحالية.';
+      await recordRefusedAdminAction({
+        action: 'video_generation.delete_refused',
+        permission: 'video.delete',
+        resourceType: 'video_generation_requests',
+        resourceId: id,
+        reason,
+        metadata: { confirmed: body.confirmed === true, hasExpectedUpdatedAt: typeof body.expectedUpdatedAt === 'string' },
+      });
+      return NextResponse.json({ error: reason }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
     const currentRows = await supabaseServerAdminRequest<Array<VideoGenerationRequest>>(`/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(id)}&limit=1`);
     const current = currentRows?.[0];
@@ -320,7 +330,16 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       const ownerAuth = await requireAdminApi('security.manage');
       if (!ownerAuth.ok) return NextResponse.json({ error: ownerAuth.error }, { status: ownerAuth.status, headers: { 'Cache-Control': 'no-store' } });
       if (ownerAuth.profile.role !== 'admin' && ownerAuth.profile.role !== 'super_admin') {
-        return NextResponse.json({ error: 'الحذف الإجباري متاح للمالك فقط.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+        const reason = 'الحذف الإجباري متاح للمالك فقط.';
+        await recordRefusedAdminAction({
+          action: 'video_generation.force_delete_refused',
+          permission: 'security.manage',
+          resourceType: 'video_generation_requests',
+          resourceId: id,
+          reason,
+          metadata: { role: ownerAuth.profile.role },
+        });
+        return NextResponse.json({ error: reason }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
       }
       const forceReason = typeof body.reason === 'string' ? body.reason.trim() : '';
       if (forceReason.length < 3) {

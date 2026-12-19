@@ -12,7 +12,11 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
 import { PUBLIC_CONTENT_THRESHOLDS } from '@/lib/content-quality';
 
-export const dynamic = 'force-dynamic';
+// Not force-dynamic. It was declared dynamic rather than made dynamic by what it does, and the
+// declaration cost every visitor a fresh render. What it does read - published rows, the feed - is
+// read at build, so the page is prerendered and a visitor costs no database work at all; when the
+// database is unreachable it keeps serving its baked copy instead of failing.
+
 
 const MIN_PUBLIC_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 

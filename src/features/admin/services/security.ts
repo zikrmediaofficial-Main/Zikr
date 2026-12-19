@@ -1,9 +1,8 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
-import { createClient, supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { requireAdminPermission, requireAdminPermissionApi } from "@/features/admin/services/admin";
-import { sanitizeInternalPath } from "@/lib/safe-redirect";
 import type { AdminPermission } from "@/features/admin/services/permissions";
 import { abacAllows, currentEnvironment, parseAbacPolicy } from "@/features/admin/services/abac-policy";
 import { resolveDestructiveMfaRequirement } from "@/features/admin/services/security-policy";
@@ -27,49 +26,29 @@ function abacAllowed(permission: AdminPermission, role: string): boolean {
   return abacAllows({ permission, role, environment: currentEnvironment() }, parseAbacPolicy(process.env.ADMIN_ABAC_POLICY));
 }
 
-export async function requireAdminStepUp(permission: AdminPermission, nextPath = "/admin") {
+/**
+ * The permission check for an admin action. The second factor is gone by the owner's instruction
+ * (19 December 2026): the panel opens on the password alone and an action is not stopped for a code.
+ *
+ * What is still here is what makes an action attributable and refused when it should be:
+ *   - requireAdminPermission: the role must hold the permission this action needs.
+ *   - the ABAC policy: the permission must be allowed in this environment for this role.
+ *   - the audit record each action writes, naming who did what and when.
+ *   - the confirmation a destructive action asks for, naming the object and its consequences.
+ *
+ * The name is kept so the call sites read the same and so this stays one function to change, but it
+ * no longer asks for a step-up. Anything that used to lean on the step-up for authorisation was
+ * leaning on the wrong thing; the permission check below is the authorisation.
+ */
+export async function requireAdminStepUp(permission: AdminPermission, _nextPath = "/admin") {
   const profile = await requireAdminPermission(permission);
   if (!abacAllowed(permission, profile.role)) redirect("/profile?error=admin_permission_required");
-  if (!(await destructiveMfaRequired())) return profile;
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (error || data.currentLevel !== "aal2") {
-    const candidate = sanitizeInternalPath(nextPath);
-  const safeNext = candidate === "/admin" || candidate.startsWith("/admin/") ? candidate : "/admin";
-  redirect(`/admin/security/step-up?next=${encodeURIComponent(safeNext)}`);
-  }
   return profile;
 }
 
 
-export async function requireAdminStepUpApi(permission: AdminPermission, nextPath = "/admin") {
+export async function requireAdminStepUpApi(permission: AdminPermission, _nextPath = "/admin") {
   const auth = await requireAdminPermissionApi(permission);
   if (!auth.ok) return auth;
-  if (!(await destructiveMfaRequired())) return auth;
-
-  const candidate = sanitizeInternalPath(nextPath);
-  const safeNext = candidate === "/admin" || candidate.startsWith("/admin/") ? candidate : "/admin";
-  const stepUpPath = `/admin/security/step-up?next=${encodeURIComponent(safeNext)}`;
-
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error) {
-      console.error("[admin-security] API step-up assurance check failed:", error.message);
-      return { ok: false as const, status: 503 as const, error: "تعذر التحقق من مستوى المصادقة الإضافي. أعد المحاولة." };
-    }
-    if (data.currentLevel !== "aal2") {
-      return {
-        ok: false as const,
-        status: 403 as const,
-        error: "step_up_required",
-        nextPath: stepUpPath,
-      };
-    }
-    return auth;
-  } catch (error) {
-    console.error("[admin-security] API step-up verification unavailable:", error);
-    return { ok: false as const, status: 503 as const, error: "تعذر التحقق من المصادقة الإضافية حاليًا." };
-  }
+  return auth;
 }

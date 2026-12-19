@@ -31,11 +31,10 @@ export async function GET(request: NextRequest) {
 
   const publishStepUp = await requireAdminStepUpApi("social.publish", "/admin/social");
   if (!publishStepUp.ok) {
-    const nextPath = "nextPath" in publishStepUp ? publishStepUp.nextPath : undefined;
-    const destination = nextPath
-      ? new URL(nextPath, siteOrigin())
-      : new URL("/admin/social?facebook=step_up_unavailable", siteOrigin());
-    return NextResponse.redirect(destination, { headers: { "Cache-Control": "no-store" } });
+    // No step-up path any more: the owner removed the second factor on 19 December 2026. What is
+    // left here is the permission check or an unavailable auth service, and neither has a challenge
+    // to send him to, so the failure goes back to the panel with its reason.
+    return NextResponse.redirect(new URL("/admin/social?facebook=step_up_unavailable", siteOrigin()), { headers: { "Cache-Control": "no-store" } });
   }
 
   const env = getServerEnv();

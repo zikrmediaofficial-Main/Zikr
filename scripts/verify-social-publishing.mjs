@@ -52,10 +52,15 @@ const videoCatalog = read("src/features/videos/services/videos.ts");
 const facebookPublicPosts = read("src/features/social/services/facebook-public-posts.ts");
 const sitePublisher = read("scripts/jobs/content-publishing.ts");
 
+// The second factor came out of the admin path on 2026-12-19 by the owner's instruction, so the
+// assurance-level check is gone by design. What this check is really for stays and is asserted
+// below: publishing is its own permission, separate from managing, and it dispatches only the
+// controlled workflow. Asserting the absence of the aal2 check keeps that honest in both
+// directions - nobody can quietly reintroduce a code gate here either.
 if (!socialApi.includes('requireAdminApi("social.manage")') ||
     !socialApi.includes('requireAdminStepUpApi("social.publish"') ||
     !adminSecurity.includes("export async function requireAdminStepUpApi(") ||
-    !adminSecurity.includes('data.currentLevel !== "aal2"') ||
+    adminSecurity.includes('data.currentLevel !== "aal2"') ||
     !socialApi.includes('dispatchGitHubWorkflow("publish-social.yml"')) {
   failures.push("social API must retain separate management/publish permissions and dispatch only the controlled workflow");
 }
