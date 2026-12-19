@@ -30,6 +30,13 @@ export type RejectionVerdict = {
 const SOURCE_GAP_PATTERNS = [
   /a selected, published source is required/i,
   /source is missing, unpublished, unreferenced, or has no recorded grade/i,
+  // Every "video rejected" the worker raises is a verdict on the row's own content: the source did
+  // not resolve, the narration does not match it, the body is a brief rather than the text. Retrying
+  // produces the same rejection, so parking one in retry_wait reports work in progress while a
+  // content gap sits there - and on 2026-12-19 that is exactly what happened: a quran span was
+  // refused at 03:22Z, sat in retry_wait past its 08:00 slot, and no failure count moved.
+  /\b(quran|hadith|adhkar|dua|story) video rejected:/i,
+  /narration does not exactly match the current published source text/i,
 ];
 
 export function classifyRequestRejection(
