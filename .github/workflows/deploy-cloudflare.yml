@@ -2306,3 +2306,51 @@ jobs:
           name: contrast-baseline
           path: /tmp/contrast-baseline.json
           retention-days: 14
+
+  # THE RUN'S COLOUR IS THE DEPLOY'S COLOUR.
+  #
+  # On 2026-12-19 run 50437272938 concluded SUCCESS with freshness=success and gate, deploy
+  # and baseline all SKIPPED, because a newer commit had landed on main and the freshness
+  # guard stepped aside. GitHub has no conclusion for "every job skipped", so the run went
+  # green having deployed nothing, and a lane reported a merge as shipped on the strength of
+  # it while production served a commit four behind. That is the third green-that-was-not-a
+  # -deploy in two days, and the reason it keeps happening is that a run with no jobs is a
+  # run with no failure in it.
+  #
+  # This job is the run's conclusion. It is green only when the deploy job ran and succeeded,
+  # and it says SUPERSEDED rather than success when the guard stepped aside. The hand-off on
+  # the tip is still the behaviour (freshness dispatches it); what changes is that the run
+  # can no longer be read as evidence that this commit shipped.
+  conclusion:
+    name: The run's colour is the deploy's colour
+    needs: [freshness, gate, deploy]
+    # main only: a manual branch dispatch is a proof run that never deploys on purpose, and
+    # turning those red would teach people that red here means "proof run" rather than
+    # "nothing shipped". The false green this job exists to stop happened on main.
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say what actually happened
+        env:
+          FRESHNESS: ${{ needs.freshness.result }}
+          GATE: ${{ needs.gate.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          STALE: ${{ needs.freshness.outputs.stale }}
+          BLOCKED: ${{ needs.freshness.outputs.blocked }}
+        run: |
+          set -euo pipefail
+          echo "freshness=${FRESHNESS} gate=${GATE} deploy=${DEPLOY} stale=${STALE} blocked=${BLOCKED}"
+          if [ "${STALE}" = "true" ]; then
+            echo "::error::SUPERSEDED, NOT DEPLOYED. This run stepped aside because a newer commit is on main, so it deployed nothing. The hand-off dispatches a deploy on the tip; read that run for whether this commit shipped. This run is superseded, never shipped."
+            exit 1
+          fi
+          if [ "${BLOCKED}" = "true" ]; then
+            echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
+            exit 1
+          fi
+          if [ "${DEPLOY}" != "success" ]; then
+            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}', so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
+            exit 1
+          fi
+          echo "The deploy job succeeded: this run shipped."
