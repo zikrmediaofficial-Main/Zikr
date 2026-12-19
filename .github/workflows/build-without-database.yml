@@ -95,4 +95,9 @@ jobs:
             .next
             build-without-database.log
             build-summary.md
+          # upload-artifact@v4 and later exclude dot-paths by default, so the first run of this
+          # workflow uploaded the two log files and 12,862 bytes of nothing where .next should have
+          # been. The artifact is the point of the job: it is what a person inspects when the
+          # question is "what did the build actually produce with no database".
+          include-hidden-files: true
           retention-days: 7
