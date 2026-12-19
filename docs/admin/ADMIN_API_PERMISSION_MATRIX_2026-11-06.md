@@ -29,6 +29,7 @@
 | POST | `/api/admin/social` | `social.manage` + `social.publish` — step-up required for sensitive actions |
 | GET | `/api/admin/social/written` | `social.manage` — written queue read; conditional `kids.manage` for Kids rows. Social-only managers receive only positively classified general posts; unknown legacy rows are hidden. |
 | POST | `/api/admin/social/written` | `social.manage` + `social.publish` — MFA step-up before generation dispatch; `kids.manage` is conditional for explicit Kids or auto source selection |
+| PATCH | `/api/admin/social/queue/[id]/text` | `social.publish` — correct the title or description of a row that is still queued, with a compare-and-set and one audit row; MFA step-up. The video, the schedule and the targets are refused by name: changing one of those is a re-placement, not an edit. |
 | POST | `/api/admin/video-generation/narration-upload` | `video.manage` |
 | GET | `/api/admin/video-clips` | `video.manage` |
 | POST | `/api/admin/video-clips` | `video.manage` — MFA step-up; clip is created pending |
