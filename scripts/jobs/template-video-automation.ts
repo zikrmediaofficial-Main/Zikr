@@ -98,7 +98,11 @@ import {
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
 import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
-import { measureFilmMotion } from "../../src/features/videos/services/film-motion";
+import {
+  measureFilmMotion,
+  MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
+  MOTION_STILL_RUN_LIMIT_SECONDS,
+} from "../../src/features/videos/services/film-motion";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
@@ -5239,11 +5243,19 @@ const assPath = temp + "/captions.ass";
     // on its lowest sampled second rather than its average. The first long film made under the look moved
     // for two seconds and sat still for 283; a mean would have called that acceptable.
     if (look.enabled) {
-      const motion = measureFilmMotion(outputPath, renderedDurationSeconds);
+      // The shape decides how long a page may hold still. A long-form film holds one page across a whole
+      // long ayah; a card film turns its page every few seconds, and the seconds between two turns
+      // measure as still even though the film is exactly what it should be. The rule used to demand a
+      // change in every second, which refused the form - see film-motion.ts for the measurements.
+      const stillRunLimitSeconds = request.content.longForm === true
+        ? MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS
+        : MOTION_STILL_RUN_LIMIT_SECONDS;
+      const motion = measureFilmMotion(outputPath, renderedDurationSeconds, { limitSeconds: stillRunLimitSeconds });
       if (!motion.ok) throw new Error(`Film rejected at render: ${motion.reason}`);
       console.log(
-        `[template-video] motion ${request.id}: lowest ${(motion.minimum * 100).toFixed(1)}% of pixels changed across ` +
-          `${motion.samples.length} sampled seconds of ${renderedDurationSeconds.toFixed(1)}s`,
+        `[template-video] motion ${request.id}: longest still stretch ${motion.runs.longestStillSeconds}s of a ` +
+          `${stillRunLimitSeconds}s limit, ${motion.runs.movingSeconds} of ${motion.runs.totalSeconds} seconds moving, ` +
+          `over ${renderedDurationSeconds.toFixed(1)}s`,
       );
     }
     await assertAudibleAudio(outputPath, signal);
