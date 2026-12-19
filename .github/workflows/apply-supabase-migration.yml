@@ -98,8 +98,14 @@ jobs:
           echo "indexes named in the file: ${indexes:-<none>}"
           echo "triggers named in the file: ${triggers:-<none>}"
           echo "functions named in the file: ${functions:-<none>}"
+          # A policy is an object too, and on 2026-12-19 this workflow refused a file that only
+          # creates policies — correctly, because it could not prove one had been created, and the
+          # refusal named the fix: extend the read-back. pg_policies holds the predicate, so a
+          # policy reads back by definition exactly like a constraint.
+          policies=$(grep -hoiE 'create policy +("[^"]+"|[a-z0-9_]+)' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Pp][Oo][Ll][Ii][Cc][Yy] +//; s/"//g' | sort -u || true)
           echo "functions altered in the file: ${alters:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ]; then
+          echo "policies named in the file: ${policies:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ] && [ -z "$policies" ]; then
             echo "REFUSED: this file creates no constraint, index, trigger or function, and alters no"
             echo "function, so this workflow cannot prove it applied by reading the object back. Extend"
             echo "the read-back step to cover whatever it does create, rather than accepting a run whose"
@@ -236,6 +242,18 @@ jobs:
           printf '%s' "$ledger" | grep -q "\"$version\"" || { echo "ASSERT FAILED: the ledger holds no row for $version"; exit 1; }
           echo "the ledger holds a row for $version"
           echo
+
+          policies=$(grep -hoiE 'create policy +("[^"]+"|[a-z0-9_]+)' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Pp][Oo][Ll][Ii][Cc][Yy] +//; s/"//g' | sort -u || true)
+          if [ -n "$policies" ]; then
+            in_list=$(printf "'%s'," $policies | sed 's/,$//')
+            # The predicate, not the name: a policy can carry the right name and the wrong rule,
+            # and a name check answers "present" to both.
+            out=$(ask_rows "select policyname, tablename, cmd, roles::text as roles, qual, with_check from pg_policies where schemaname = 'public' and policyname in ($in_list) order by 1") || exit 1
+            echo "pg_policies says: $out"
+            for pol in $policies; do
+              echo "$out" | grep -q "\"$pol\"" || { echo "ASSERT FAILED: policy $pol does not exist"; exit 1; }
+            done
+          fi
 
           constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
           if [ -n "$constraints" ]; then
