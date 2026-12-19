@@ -28,7 +28,11 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
-export const EXPECTED_PLATFORM_PAGES = 253;
+// 253 until 19 December 2026, when /youtube, /en/youtube, /duas and /en/duas stopped being
+// pages: each was a page whose only answer was a redirect, and a prerendered redirect is served
+// as a 200 error document. They are answered at the edge from public/_redirects instead, which
+// verify-platform-routes asserts rule by rule.
+export const EXPECTED_PLATFORM_PAGES = 249;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

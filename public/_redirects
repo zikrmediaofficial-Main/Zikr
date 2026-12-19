@@ -7,6 +7,11 @@
 #
 # Exact paths only. /quran/{surah}/{ayah} is a real page in both trees and must not be
 # shadowed, so no rule carries a splat or a placeholder.
+#
+# The last four rules are the paths that moved and have nothing to render. They are here
+# because a page that redirects and is prerendered is not a redirect: it is served as a file
+# with the status of whatever threw, which on 19 December 2026 was 200 with an error document
+# on all four. At the edge no page renders, so there is no status to lose.
 /quran/1 /mushaf/1 307
 /quran/al-faatiha /mushaf/1 307
 /en/quran/1 /en/mushaf/1 307
@@ -463,3 +468,7 @@
 /quran/an-naas /mushaf/604 307
 /en/quran/114 /en/mushaf/604 307
 /en/quran/an-naas /en/mushaf/604 307
+/youtube /videos 307
+/en/youtube /en/videos 307
+/duas /dua 307
+/en/duas /en/dua 307

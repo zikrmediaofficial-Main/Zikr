@@ -46,9 +46,17 @@ for (const [path, token] of dbFirstServices) {
   }
 }
 
-const alias = read("src/app/(ar)/duas/page.tsx");
-if (!alias.includes("permanentRedirect('/dua')") && !alias.includes('permanentRedirect("/dua")')) {
-  failures.push("legacy /duas route must remain a redirect to canonical /dua");
+// The legacy /duas alias must keep redirecting to the canonical /dua, and it is answered at the
+// edge now: public/_redirects, evaluated before the Worker runs. It was a page whose only answer
+// was a redirect, and a prerendered page that redirects is served as a file with the status of
+// whatever threw - on 19 December 2026 that was 200 with an error document on all four aliases.
+// Either mechanism satisfies this check, and either way the rule has to name /dua.
+const edgeAlias = /^\/duas \/dua 30[78]$/m.test(read("public/_redirects"));
+const aliasPage = existsSync("src/app/(ar)/duas/page.tsx") ? read("src/app/(ar)/duas/page.tsx") : "";
+const pageAlias =
+  aliasPage.includes("permanentRedirect('/dua')") || aliasPage.includes('permanentRedirect("/dua")');
+if (!edgeAlias && !pageAlias) {
+  failures.push("legacy /duas route must remain a redirect to canonical /dua, in public/_redirects or in a page");
 }
 
 const publicRoutes = [

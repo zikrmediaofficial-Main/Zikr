@@ -4,6 +4,18 @@ import { EXPECTED_PLATFORM_APIS, EXPECTED_PLATFORM_PAGES, isPlatformRouteInvento
 
 const root = process.cwd();
 
+// /youtube and /duas used to be pages here. They are answered at the edge now
+// (public/_redirects) because a page that redirects and is prerendered is not a redirect: it is
+// served as a file with the status of whatever threw, which on 19 December 2026 was 200 with an
+// error document. The assertion moves with the redirect rather than being dropped: these four
+// rules must exist in the file the edge reads.
+const requiredRedirects = [
+  '/youtube /videos 307',
+  '/en/youtube /en/videos 307',
+  '/duas /dua 307',
+  '/en/duas /en/dua 307',
+];
+
 const requiredRoutes = [
   'src/app/(ar)/page.tsx',
   'src/app/(ar)/quran/page.tsx',
@@ -23,7 +35,6 @@ const requiredRoutes = [
   'src/app/(ar)/library/knowledge/[slug]/page.tsx',
   'src/app/(ar)/videos/page.tsx',
   'src/app/(ar)/videos/[slug]/page.tsx',
-  'src/app/(ar)/youtube/page.tsx',
   'src/app/(ar)/adhkar/page.tsx',
   'src/app/(ar)/dua/page.tsx',
   'src/app/(ar)/dua/[slug]/page.tsx',
@@ -97,6 +108,13 @@ const warnings = [];
 for (const route of requiredRoutes) {
   if (!existsSync(join(root, route))) {
     failures.push(`Missing required platform route or asset: ${route}`);
+  }
+}
+
+const edgeRedirects = readFileSync(join(root, 'public/_redirects'), 'utf8');
+for (const rule of requiredRedirects) {
+  if (!edgeRedirects.split('\n').includes(rule)) {
+    failures.push(`public/_redirects must carry the legacy alias: ${rule}`);
   }
 }
 

@@ -259,9 +259,6 @@
       "path": "/dua/:slug"
     },
     {
-      "path": "/duas"
-    },
-    {
       "path": "/editorial-policy"
     },
     {
@@ -320,9 +317,6 @@
     },
     {
       "path": "/en/dua/:slug"
-    },
-    {
-      "path": "/en/duas"
     },
     {
       "path": "/en/editorial-policy"
@@ -538,9 +532,6 @@
       "path": "/en/wird/plan"
     },
     {
-      "path": "/en/youtube"
-    },
-    {
       "path": "/en/zakat"
     },
     {
@@ -752,9 +743,6 @@
     },
     {
       "path": "/wird/plan"
-    },
-    {
-      "path": "/youtube"
     },
     {
       "path": "/zakat"
