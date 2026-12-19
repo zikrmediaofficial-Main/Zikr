@@ -147,6 +147,15 @@ jobs:
       # it. A guard that only the deploy runs makes the gate a promise it cannot keep, so
       # every source-only guard belongs here, and the deploy keeps its own copy as the last
       # line of defence rather than the first.
+      # The host refuses any single uploaded file over 25 MiB, and it refuses it at upload, so
+      # the first thing that noticed an oversized asset was a preview build and a deploy. On
+      # 2026-12-19 an automated content refresh grew public/offline-content/v1/hadith.json from
+      # 13.1 MiB to 96.1 MiB; the advisory Pages check went red on the PR, nothing required it,
+      # and every Pages build and the deploy on that commit failed. This runs here, on the
+      # required path, so the size is a gate rather than a surprise.
+      - name: No uploaded file exceeds the host's 25 MiB per-file limit
+        run: node scripts/check-upload-asset-sizes.mjs
+
       - name: Static shell guard (also runs in the deploy job)
         run: node scripts/verify-static-shell.mjs
 
