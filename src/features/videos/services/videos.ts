@@ -55,12 +55,26 @@ export async function getVideoCategories(): Promise<VideoCategory[]> {
 // deploy.
 const PUBLIC_VIDEO_CACHE = { cache: "force-cache" } as const;
 
-export async function getVideos(
-  categoryId?: string,
-  limit = 20,
-  options?: { cacheable?: boolean }
+/**
+ * A listing, plus the one thing a bare array cannot say: whether a failed read is why it is short.
+ *
+ * The two used to be the same value. The catch below returned [], and /videos then told the reader
+ * "0 videos published" - a content claim made on the strength of a failed request. Measured on
+ * 2026-12-19 against a build with a dead Supabase host: the page said 0 and "no original videos
+ * have been published yet", while production served 59 videos on the same path. The hadith detail
+ * path already separates "not published" from "database not answering" with databaseLookupFailed;
+ * this is the same distinction, named rather than guessed at the render site.
+ */
+export type VideoListing = { videos: Video[]; unavailable: boolean };
+
+type VideoReadStatus = { failed: boolean };
+
+async function readVideos(
+  categoryId: string | undefined,
+  safeLimit: number,
+  options: { cacheable?: boolean } | undefined,
+  status: VideoReadStatus,
 ): Promise<Video[]> {
-  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const fallback = categoryId && categoryId !== "all"
     ? FALLBACK_VIDEOS.filter((video) => video.categoryId === categoryId)
     : FALLBACK_VIDEOS;
@@ -83,6 +97,7 @@ export async function getVideos(
     options?.cacheable ? PUBLIC_VIDEO_CACHE : undefined
   ).catch(error => {
     console.error("[content] Failed to fetch videos:", error);
+    status.failed = true;
     return [];
   });
 
@@ -119,6 +134,49 @@ export async function getVideos(
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
     .slice(0, safeLimit);
   return publicVideos.length > 0 ? publicVideos : fallback.slice(0, safeLimit);
+}
+
+export async function getVideos(
+  categoryId?: string,
+  limit = 20,
+  options?: { cacheable?: boolean }
+): Promise<Video[]> {
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  return readVideos(categoryId, safeLimit, options, { failed: false });
+}
+
+/**
+ * The public listing, saying whether the database answered.
+ *
+ * When it did not, the list is empty rather than the stub fallback: a stub is still a claim about
+ * what the site has, and the page is the place that says "unavailable" in words a reader can act
+ * on.
+ */
+export async function getPublicVideoListing(
+  limit = 24,
+  options?: { cacheable?: boolean },
+): Promise<VideoListing> {
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  const status: VideoReadStatus = { failed: false };
+  const videos = await readVideos(undefined, safeLimit, options, status);
+  return { videos: status.failed ? [] : videos, unavailable: status.failed };
+}
+
+/** A video the site's own factory produced, as opposed to an imported or fallback row. */
+function isInternalGeneratedVideo(video: Video): boolean {
+  const metadata = video.metadata ?? {};
+  return metadata.generator === "zikr_internal_video_factory" &&
+    (typeof metadata.generatedVideoUrl === "string" ||
+      typeof metadata.sourceVideoUrl === "string" ||
+      Boolean(video.youtubeId));
+}
+
+export async function getInternalGeneratedVideosListing(
+  limit = 24,
+  options?: { cacheable?: boolean },
+): Promise<VideoListing> {
+  const listing = await getPublicVideoListing(limit, options);
+  return { videos: listing.videos.filter(isInternalGeneratedVideo), unavailable: listing.unavailable };
 }
 
 export async function getVideoBySlug(slug: string): Promise<Video | null> {
@@ -333,11 +391,5 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
 
 export async function getInternalGeneratedVideos(limit = 24, options?: { cacheable?: boolean }): Promise<Video[]> {
   const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))), options);
-  return rows.filter((video) => {
-    const metadata = video.metadata ?? {};
-    return metadata.generator === "zikr_internal_video_factory" &&
-      (typeof metadata.generatedVideoUrl === "string" ||
-        typeof metadata.sourceVideoUrl === "string" ||
-        Boolean(video.youtubeId));
-  });
+  return rows.filter(isInternalGeneratedVideo);
 }

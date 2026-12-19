@@ -335,7 +335,37 @@ async function bundledArticleResults(needle: string, answeredSlugs: Set<string>)
     }));
 }
 
-export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean; unavailable?: boolean };
+/**
+ * Search with no database at all: the Quran text that ships in the repository, and the article
+ * index built at build time (scripts/build-article-search-index.ts).
+ *
+ * Deliberately small. It answers when the index cannot, and it is the only path that keeps
+ * working when the database is restricted, so it must not reach for the database on the way.
+ */
+async function localOnlySearch(query: string, locale: SearchLocale): Promise<PublicSearchResult[]> {
+  const needle = normalizeArabicSearchText(query);
+  const [quran, index] = await Promise.all([
+    searchLocalQuran(query, "ar").catch(() => [] as LocalQuranMatch[]),
+    getArticleSearchIndex().catch(() => null),
+  ]);
+  const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
+  const articles = index ? matchArticleSearchIndex(index, needle, new Set(), MAX_RESULTS_PER_TYPE) : [];
+  return normalizeSurahRows([...verses, ...articles]).slice(0, 40);
+}
+
+export type SearchPageOutcome = {
+  results: PublicSearchResult[];
+  capped: boolean;
+  unavailable?: boolean;
+  /**
+   * True when the answer came from the text that ships with the build rather than from the index.
+   *
+   * The corpus is narrower - the Quran and the bundled articles, not hadith, duas, prophets or the
+   * content library - so the page says so. A search that silently returns less than it should is
+   * the same defect as a pack that silently held eight percent of its rows.
+   */
+  local?: boolean;
+};
 
 /**
  * The page needs one thing the API does not: whether the answer came from a sample.
@@ -357,14 +387,19 @@ export async function searchPage(
     searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
   ]);
   if (indexed !== null && indexed.failed) {
-    // The index did not answer, and the expensive thing to do here is what this function used to
-    // do: fan out to hadith, duas, prophets, companions, stories, articles, scholars and the
-    // content library IN ONE REQUEST. A request that is already in trouble then costs several
-    // times what a healthy one costs, and the Worker dies of CPU - which is the 1102 that readers
-    // were seeing. A failure path must never be more expensive than the success path, so this one
-    // returns nothing and says so.
-    console.error("[search] The index did not answer; returning an empty result rather than the repository-wide fallback.");
-    return { results: [], capped: false, unavailable: true };
+    // The index did not answer. The expensive thing to do here is what this function used to do:
+    // fan out to hadith, duas, prophets, companions, stories, articles, scholars and the content
+    // library IN ONE REQUEST. A request already in trouble then costs several times what a healthy
+    // one costs, and the Worker dies of CPU - the 1102 readers were seeing.
+    //
+    // But returning nothing is not the answer either: with the database restricted, search went
+    // dead and told the reader to try again later, while the text that ships with the build was
+    // sitting right there. So the failure path answers from the local corpus - the Quran in the
+    // repository and the article index built at build time - and says that it did, because that
+    // corpus is narrower than the index's.
+    console.error("[search] The index did not answer; answering from the local corpus and labelling the result.");
+    const local = await localOnlySearch(cleanQuery, locale);
+    return { results: local, capped: false, local: true };
   }
 
   if (indexed !== null) {

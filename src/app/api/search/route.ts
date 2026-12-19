@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  globalSearch,
   searchCacheKey,
+  searchPage,
   type SearchLocale,
 } from "@/features/search/services/search";
 
@@ -12,7 +12,7 @@ const SEARCH_CACHE_HEADERS = {
 const SEARCH_CACHE_MAX_ENTRIES = 100;
 const searchCache = new Map<
   string,
-  { expiresAt: number; results: Awaited<ReturnType<typeof globalSearch>> }
+  { expiresAt: number; results: Awaited<ReturnType<typeof searchPage>>["results"]; local: boolean }
 >();
 
 export async function GET(request: NextRequest) {
@@ -34,15 +34,23 @@ export async function GET(request: NextRequest) {
 
   const cached = searchCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.results, { headers: SEARCH_CACHE_HEADERS });
+    return NextResponse.json(cached.results, {
+      // The body stays an array so nothing that already reads it breaks; the source is a header.
+      headers: cached.local ? { ...SEARCH_CACHE_HEADERS, "x-zikr-search-source": "local" } : SEARCH_CACHE_HEADERS,
+    });
   }
   if (cached) searchCache.delete(cacheKey);
 
   try {
-    const results = await globalSearch(query, locale);
+    // searchPage rather than globalSearch: the caller needs to know whether the answer came from
+    // the local copy, and globalSearch throws that away.
+    const outcome = await searchPage(query, locale);
+    const results = outcome.results;
+    const local = outcome.local === true;
     searchCache.set(cacheKey, {
       expiresAt: Date.now() + SEARCH_CACHE_TTL_MS,
       results,
+      local,
     });
 
     if (searchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
@@ -50,7 +58,9 @@ export async function GET(request: NextRequest) {
       if (oldestKey) searchCache.delete(oldestKey);
     }
 
-    return NextResponse.json(results, { headers: SEARCH_CACHE_HEADERS });
+    return NextResponse.json(results, {
+      headers: local ? { ...SEARCH_CACHE_HEADERS, "x-zikr-search-source": "local" } : SEARCH_CACHE_HEADERS,
+    });
   } catch (error) {
     console.error("[api/search] GET error:", error);
     return NextResponse.json(

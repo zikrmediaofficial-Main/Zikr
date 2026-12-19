@@ -53,6 +53,7 @@ const LABELS = {
       `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أخرى خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     unavailable: 'البحث غير متاح الآن. لم نستطع الوصول إلى الفهرس، وحاول مرة أخرى بعد قليل.',
+    local: 'نتائج من النسخة المحلية: القرآن والمقالات فقط. الحديث والدعاء والأنبياء والمكتبة لا تُبحث الآن، لأن الفهرس غير متاح.',
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
   },
@@ -68,6 +69,7 @@ const LABELS = {
       `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have more matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     unavailable: 'Search is not available right now: we could not reach the index. Please try again in a moment.',
+    local: 'Results from the local copy: the Quran and the articles only. Hadith, duas, the prophets and the library are not searched right now because the index is unavailable.',
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
   },
@@ -88,10 +90,17 @@ export function SearchView({
   results,
   capped = false,
   unavailable = false,
+  local = false,
 }: {
   query: string;
   results: PublicSearchResult[];
   capped?: boolean;
+  /**
+   * True when the answer came from the text that ships with the build. The corpus is narrower,
+   * and the line above the results says which parts are missing rather than letting a reader
+   * believe a short answer is a complete one.
+   */
+  local?: boolean;
   /**
    * True when the index did not answer. It is not the same as "no results": telling a reader
    * there are no matches when the search never ran is the kind of plausible-but-wrong answer
@@ -170,6 +179,12 @@ export function SearchView({
             </button>
           ))}
         </section>
+      )}
+
+      {searched && local && (
+        <Card className="text-center p-6 space-y-2">
+          <p className="text-sm text-brand-cream/60">{copy.local}</p>
+        </Card>
       )}
 
       {searched && unavailable && (
