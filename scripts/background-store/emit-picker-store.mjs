@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+/**
+ * Emit the picker's store from the catalogue.
+ *
+ * The catalogue (`background-catalogue.json`) is everything the store has measured: every plate, its
+ * source, its licence, its motion. The picker's store (`background-store.json`) is the small subset the
+ * renderer may actually pick from, in the schema `src/features/videos/services/background-store.ts`
+ * defines. Two files, one of them generated.
+ *
+ * They used to be one file, and the two schemas are not compatible: the catalogue's `clips` are not the
+ * picker's `plates`, so committing the catalogue to the picker's path leaves `plates` undefined, fails
+ * the test, and makes `pickSequence` answer null for every topic - every film silently falls back and
+ * nothing says so. This script exists so that cannot happen twice.
+ *
+ * A plate is admitted only when all of these hold, and each refusal is printed with its reason:
+ *
+ *   - it is a clay plate with a `pickerId` and a `topic` (the only plates with a repo path today);
+ *   - its file exists on disk at `storage.repo.path`;
+ *   - its motion clears the picker's own floor, on the picker's own 0-to-1 scale;
+ *   - it has a one-line licence.
+ *
+ * Usage: node scripts/background-store/emit-picker-store.mjs [--check]
+ *   --check  write nothing, exit 1 if the emitted store would differ from the committed one
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const CATALOGUE = path.join(ROOT, "src/features/videos/data/background-catalogue.json");
+const STORE = path.join(ROOT, "src/features/videos/data/background-store.json");
+const FLOOR = 0.5; // must match BACKGROUND_MOTION_FLOOR in the picker
+
+const checkOnly = process.argv.includes("--check");
+
+const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
+
+/** The picker's score is a 0-to-1 fraction; the catalogue measures a percentage. */
+function motionFraction(clip) {
+  const pct = clip?.motion?.changingPairs;
+  if (typeof pct !== "number") return null;
+  return Math.round((pct / 100) * 1000) / 1000;
+}
+
+const plates = [];
+const refusals = [];
+for (const clip of catalogue.clips) {
+  if (clip.category !== "clay" || !clip.pickerId) continue;
+  const score = motionFraction(clip);
+  const repoPath = clip?.storage?.repo?.path ?? "";
+  const licence = (clip.licenceLine ?? "").trim();
+  const reason =
+    !repoPath ? "no repo path" :
+    !existsSync(path.join(ROOT, repoPath)) ? `file missing: ${repoPath}` :
+    score === null ? "no motion measurement" :
+    score < FLOOR ? `under the floor: ${score}` :
+    !licence ? "no one-line licence" :
+    !clip.topic ? "no topic" :
+    null;
+  if (reason) {
+    refusals.push({ id: clip.pickerId, reason });
+    continue;
+  }
+  plates.push({
+    id: clip.pickerId,
+    topic: clip.topic,
+    path: repoPath,
+    cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
+    licence,
+    motionScore: score,
+  });
+}
+
+const byId = new Map(plates.map((p) => [p.id, p]));
+const sequences = [];
+for (const sequence of catalogue.sequences ?? []) {
+  const missing = sequence.plateIds.filter((id) => !byId.has(id));
+  if (missing.length) {
+    refusals.push({ id: sequence.id, reason: `sequence names plates that are not admitted: ${missing.join(", ")}` });
+    continue;
+  }
+  if (sequence.plateIds.length < 2) {
+    refusals.push({ id: sequence.id, reason: "a sequence needs at least two plates" });
+    continue;
+  }
+  sequences.push({ id: sequence.id, topic: sequence.topic, plateIds: [...sequence.plateIds] });
+}
+
+/**
+ * Fail loudly. An emit that produces nothing would leave the renderer with no sequence for any topic,
+ * and the renderer treats that as "keep the old background" - a silent fallback, which is the failure
+ * mode this whole file exists to prevent.
+ */
+if (plates.length === 0) {
+  console.error("emit-picker-store: no plate was admitted - the store would be empty");
+  for (const r of refusals) console.error(`  refused ${r.id}: ${r.reason}`);
+  process.exit(1);
+}
+if (sequences.length === 0) {
+  console.error("emit-picker-store: no sequence survived - every topic would fall back to the old path");
+  for (const r of refusals) console.error(`  refused ${r.id}: ${r.reason}`);
+  process.exit(1);
+}
+
+const emitted = {
+  version: 1,
+  plates: plates.sort((a, b) => a.id.localeCompare(b.id)),
+  sequences: sequences.sort((a, b) => a.id.localeCompare(b.id)),
+};
+const text = `${JSON.stringify(emitted, null, 2)}\n`;
+
+const topics = [...new Set(sequences.map((s) => s.topic))].sort();
+console.log(`plates ${plates.length}, sequences ${sequences.length}, topics ${topics.join(" ")}`);
+for (const r of refusals) console.log(`  not admitted: ${r.id} - ${r.reason}`);
+
+if (checkOnly) {
+  // Compare what the two files MEAN, not how they are formatted: the writer runs prettier and the
+  // checker does not, so a text comparison would fail on indentation forever.
+  const current = existsSync(STORE) ? readFileSync(STORE, "utf8") : "";
+  const same = (() => {
+    try {
+      return JSON.stringify(JSON.parse(current)) === JSON.stringify(emitted);
+    } catch {
+      return false;
+    }
+  })();
+  if (!same) {
+    console.error("emit-picker-store: the committed store differs from the catalogue; re-run without --check");
+    process.exit(1);
+  }
+  console.log("the committed store matches the catalogue");
+} else {
+  writeFileSync(STORE, text);
+  // A generated file must be formattable the same way the repo formats everything else.
+  try {
+    execFileSync("npx", ["prettier", "--write", STORE], { stdio: "ignore" });
+  } catch {
+    /* prettier is optional here; the JSON is already valid and stable */
+  }
+  console.log(`wrote ${path.relative(ROOT, STORE)}`);
+}
