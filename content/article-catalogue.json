@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T20:01:42.498Z",
+  "generatedAt": "2026-12-19T03:27:43.230Z",
   "source": "public.articles + public.article_categories",
   "publishedState": "file",
   "database": {
@@ -160,7 +160,7 @@
   "notInDatabase": [],
   "articles": {
     "adhkar-number-and-meaning": {
-      "shelf": "duas-adhkar",
+      "shelf": "tazkiyah",
       "published": true
     },
     "battles-reading-method": {
