@@ -2508,15 +2508,6 @@ jobs:
           path: /tmp/last-good-deployment.json
           retention-days: 90
 
-      - name: Upload build output
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: open-next-build
-          path: .open-next
-          retention-days: 7
-          include-hidden-files: true
-
 
   # The contrast baseline the deploy net compares against, captured from the build that just
   # shipped.
