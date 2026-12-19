@@ -30,8 +30,12 @@ function main() {
       assert.equal(plateIsUsable(plate), true, `${plate.id} scores ${plate.motionScore} and carries a licence`);
     }
   }
+  // The two clay plates that measured under the floor - set-06-rock-interior and set-07-open-sky - were
+  // carried in the store anyway, so a pick could land on a plate that scores zero, which is exactly the
+  // flat-plate case the floor exists to prevent. The store is now emitted from the catalogue and refuses
+  // anything under the floor at emit time, so the assertion is that none is left rather than that two are.
   const flat = store.plates.filter((plate) => plate.motionScore < BACKGROUND_MOTION_FLOOR).map((plate) => plate.id);
-  assert.deepEqual(flat.sort(), ["set-06-rock-interior", "set-07-open-sky"]);
+  assert.equal(flat.length, 0, "no plate under the floor may be in the store at all");
   for (const sequence of store.sequences) {
     for (const id of sequence.plateIds) {
       assert.ok(!flat.includes(id), `${sequence.id} uses a plate that does not move: ${id}`);
@@ -56,7 +60,12 @@ function main() {
   const b = pickSequence(store, "adhkar", "video-1");
   assert.deepEqual(a, b);
   assert.ok(a !== null);
-  assert.equal(pickSequence(store, "kids", "video-1"), null);
+  // kids and general used to have no sequence at all, so every film of those topics fell back to the old
+  // background path. Both are covered now, and a topic nobody wrote a sequence for still returns null -
+  // which is the signal the render reads as "keep the old background", not as "pick anything".
+  assert.ok(pickSequence(store, "kids", "video-1") !== null, "kids is covered");
+  assert.ok(pickSequence(store, "general", "video-1") !== null, "general is covered");
+  assert.equal(pickSequence(store, "a-topic-nobody-covered", "video-1"), null);
 
   // The render picks from this store by topic, and a topic with no sequence keeps the old background path
   // rather than falling back to a flat plate. Both are asserted against the worker's own source, because

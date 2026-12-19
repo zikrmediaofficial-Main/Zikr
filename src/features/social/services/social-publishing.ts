@@ -1262,6 +1262,12 @@ async function publishYoutubeItem(
       : null;
   const manualApproval = readManualEpisodeApproval(item.metadata ?? null);
   const requestedPrivacy = manualApproval.ok ? manualApproval.approval.privacyStatus ?? undefined : undefined;
+  // The caption track is the card's own string. The render writes it onto the film's row, and a row that
+  // does not carry one gets no track at all rather than a track built from the description: a transcript
+  // that repeats the boilerplate is the defect this replaces, not a fallback for it.
+  const captionText = typeof item.metadata?.captionText === "string" ? item.metadata.captionText.trim() : "";
+  const captionSourceLine = typeof item.metadata?.captionSourceLine === "string" ? item.metadata.captionSourceLine.trim() : "";
+  const captionDuration = Number(item.metadata?.durationSeconds);
   return publishToYoutube(
     item.id,
     {
@@ -1280,6 +1286,13 @@ async function publishYoutubeItem(
       ...disclosure,
       thumbnailUrl: cover,
       privacyStatus: requestedPrivacy,
+      captionTrack: captionText
+        ? {
+            text: captionText,
+            sourceLine: captionSourceLine || null,
+            durationSeconds: Number.isFinite(captionDuration) && captionDuration > 0 ? captionDuration : 0,
+          }
+        : null,
     },
   );
 }
