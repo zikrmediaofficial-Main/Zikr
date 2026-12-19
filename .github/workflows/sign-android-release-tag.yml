@@ -56,12 +56,84 @@ jobs:
             TAG="${GITHUB_REF_NAME#android-release-sign-}"
             COMMIT_SHA="$(git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main | awk '{print $1}')"
           fi
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid semantic release tag"; exit 1; }
           [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid release commit SHA"; exit 1; }
           MAIN_SHA="$(git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main | awk '{print $1}')"
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Cannot read main's head, so nothing about this commit can be checked"; exit 1; }
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-signing-anchor$ ]]; then
+            # AN ANCHOR IS AN ATTESTATION, NOT A RELEASE MARKER: a key saying "I saw this commit", under
+            # a name no installer, release asset or download refers to. It exists because v1.1.22,
+            # v1.1.23 and v1.1.24 were published before this workflow did, and replacing a published
+            # tag would leave two truths and no way to tell which is authoritative.
+            MODE="anchor"
+            RELEASE_TAG="${TAG%-signing-anchor}"
+            # A release tag pointing at exactly this commit is the strongest reason to attest it, and
+            # it is the only reason these anchors exist. Checked first, because none of v1.1.22,
+            # v1.1.23 or v1.1.24 points at a commit in main's history at all - they were tagged from
+            # branch heads - so an ancestry-only rule would refuse the very commits it was written for.
+            ANCHORED_RELEASE=""
+            while read -r tag_sha tag_ref; do
+              [[ "$tag_sha" == "$COMMIT_SHA" ]] || continue
+              [[ "${tag_ref#refs/tags/}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+              ANCHORED_RELEASE="${tag_ref#refs/tags/}"
+              break
+            done < <(git ls-remote --tags "https://github.com/${GITHUB_REPOSITORY}.git" 2>/dev/null)
+            if [[ -n "$ANCHORED_RELEASE" ]]; then
+              if [[ "$ANCHORED_RELEASE" != "$RELEASE_TAG" ]]; then
+                echo "::error::The anchor name says ${RELEASE_TAG} but the release tag at this commit is ${ANCHORED_RELEASE}; name the anchor for the release it attests."
+                exit 1
+              fi
+              echo "${COMMIT_SHA} is the commit ${ANCHORED_RELEASE} points at."
+            else
+              # No release tag here, so the commit has to be one this repository shipped from: in
+              # main's history. Fail closed - if git cannot answer, that is not a yes.
+              set +e
+              git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+              FETCH_RC=$?
+              if [[ $FETCH_RC -eq 0 ]]; then
+                git merge-base --is-ancestor "$COMMIT_SHA" "$MAIN_SHA"
+                ANCESTRY_RC=$?
+              else
+                ANCESTRY_RC=2
+              fi
+              set -e
+              if [[ $ANCESTRY_RC -eq 1 ]]; then
+                echo "::error::Refusing to anchor ${COMMIT_SHA}: no release tag points at it and it is not in main's history, so it is not a commit this repository shipped from."
+                exit 1
+              fi
+              if [[ $ANCESTRY_RC -ne 0 ]]; then
+                echo "::error::Refusing to anchor ${COMMIT_SHA}: git could not answer whether it is in main's history (exit ${ANCESTRY_RC}). An unanswerable question is not a yes."
+                exit 1
+              fi
+              echo "${COMMIT_SHA} is in main's history."
+              # ...and it must not wear a release's name while attesting a different commit: an
+              # anchor called v1.1.24-signing-anchor has to be about v1.1.24's commit.
+              if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+                echo "::error::${RELEASE_TAG} already points at a different commit; an anchor named for it must attest the commit that release was published from."
+                exit 1
+              fi
+            fi
+            if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::An anchor named $TAG already exists; anchors are never replaced"
+              exit 1
+            fi
+            echo "MODE=$MODE" >> "$GITHUB_ENV"
+            echo "TAG=$TAG" >> "$GITHUB_ENV"
+            echo "COMMIT_SHA=$COMMIT_SHA" >> "$GITHUB_ENV"
+            echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+            # The preflight proves the key and GitHub's verdict, which is a property of the
+            # repository rather than of this old commit - and an old commit's preflight is exactly
+            # what was red until it was fixed. So the anchor is gated on main's preflight.
+            echo "PREFLIGHT_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+            echo "Anchoring ${RELEASE_TAG}'s commit ${COMMIT_SHA}."
+            exit 0
+          fi
+          MODE="release"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid semantic release tag"; exit 1; }
           test "$MAIN_SHA" = "$COMMIT_SHA" || { echo "::error::Release commit is not the current main HEAD"; exit 1; }
+          echo "MODE=$MODE" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "COMMIT_SHA=$COMMIT_SHA" >> "$GITHUB_ENV"
+          echo "PREFLIGHT_SHA=$COMMIT_SHA" >> "$GITHUB_ENV"
           PACKAGE_VERSION="$(node -p 'require("./package.json").version')"
           RELEASE_TAG="$(tr -d '\r\n' < .release-tag)"
           test "v$PACKAGE_VERSION" = "$TAG"
@@ -78,19 +150,22 @@ jobs:
             exit 1
           fi
 
-      - name: Require successful exact-commit GPG signing preflight
+      # For a release this is the exact release commit. For an anchor it is main's head, because the
+      # preflight proves the key and GitHub's verdict - a property of the repository, not of the
+      # commit - and an old release commit's preflight is exactly the red that was fixed today.
+      - name: Require successful GPG signing preflight for the commit being signed
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            CHECK_RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/check-runs?per_page=100")"
+            CHECK_RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${PREFLIGHT_SHA}/check-runs?per_page=100")"
             PREFLIGHT="$(jq -c '[.check_runs[]? | select(.name == "Verify protected Android Git-tag signing configuration")] | sort_by(.started_at // .created_at) | last // {}' <<< "$CHECK_RUNS")"
             STATUS="$(jq -r '.status // empty' <<< "$PREFLIGHT")"
             CONCLUSION="$(jq -r '.conclusion // empty' <<< "$PREFLIGHT")"
             if [[ "$STATUS" == "completed" && "$CONCLUSION" == "success" ]]; then
-              echo "PASS: Protected GPG preflight succeeded for exact release commit $COMMIT_SHA."
+              echo "PASS: Protected GPG preflight succeeded for ${PREFLIGHT_SHA} (signing commit ${COMMIT_SHA})."
               exit 0
             fi
             if [[ "$STATUS" == "completed" && -n "$CONCLUSION" && "$CONCLUSION" != "success" ]]; then
@@ -143,7 +218,15 @@ jobs:
           chmod 700 "$GPG_WRAPPER"
           git config gpg.program "$GPG_WRAPPER"
           git config user.signingkey "$EXPECTED_FINGERPRINT"
-          git tag -s -u "$EXPECTED_FINGERPRINT" "$TAG" "$COMMIT_SHA" -m "ZIKR Android $TAG"
+          if [[ "${MODE:-release}" == "anchor" ]]; then
+            # An attestation, and the message says so: a person finding this tag in a year should
+            # not have to read a workflow to learn what it is.
+            git tag -s -u "$EXPECTED_FINGERPRINT" "$TAG" "$COMMIT_SHA" \
+              -m "ZIKR signing anchor for ${RELEASE_TAG}" \
+              -m "This key saw commit ${COMMIT_SHA}, which ${RELEASE_TAG} points at. It is an attestation, not a release marker: nothing an installer or a release asset refers to depends on it."
+          else
+            git tag -s -u "$EXPECTED_FINGERPRINT" "$TAG" "$COMMIT_SHA" -m "ZIKR Android $TAG"
+          fi
           git verify-tag --raw "$TAG" > "$TMP_DIR/verify-tag.txt" 2>&1
           VERIFIED_PRIMARY_FINGERPRINT="$(awk '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { print toupper(NF >= 12 ? $NF : $3); exit }' "$TMP_DIR/verify-tag.txt")"
           test "$VERIFIED_PRIMARY_FINGERPRINT" = "$EXPECTED_FINGERPRINT" || {
@@ -182,6 +265,7 @@ jobs:
           echo "::error::GitHub did not verify the signed tag or exact tag target"; exit 1
 
       - name: Create the draft release only after GitHub tag verification
+        if: env.MODE != 'anchor'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

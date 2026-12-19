@@ -392,6 +392,26 @@ for (const workflow of [signingPreflightWorkflow, signingWorkflow]) {
 assert.ok(signingWorkflow.includes("git tag -s -u"), "Protected runner must create a cryptographically signed annotated tag");
 assert.ok(signingWorkflow.includes("git verify-tag --raw"), "Protected runner must verify the tag locally");
 assert.ok(signingWorkflow.includes(".verification.verified") && signingWorkflow.includes("reason"), "Protected runner must require GitHub cryptographic verification");
+assert.ok(
+  signingWorkflow.includes("-signing-anchor") && signingWorkflow.includes("git merge-base --is-ancestor"),
+  "the signer may create a signing anchor, and only for a commit a release tag points at or one in main's history",
+);
+assert.ok(
+  signingWorkflow.includes("An unanswerable question is not a yes"),
+  "the ancestry test must fail closed: a git that cannot answer is not a yes",
+);
+assert.ok(
+  signingWorkflow.includes("if: env.MODE != 'anchor'"),
+  "an anchor is an attestation, not a release: it must not create a draft release",
+);
+assert.ok(
+  signingWorkflow.includes("must attest the commit that release was published from"),
+  "an anchor must not wear a release's name while attesting a different commit",
+);
+assert.ok(
+  signingWorkflow.includes("anchors are never replaced"),
+  "an anchor, like a release tag, must never be replaced",
+);
 assert.ok(signingWorkflow.includes("Create the draft release only after GitHub tag verification"), "Draft Release creation must follow GitHub signature verification");
 assert.ok(
   signingPreflightWorkflow.includes('NEWEST_TAG') && signingPreflightWorkflow.includes(".verification.verified") && signingPreflightWorkflow.includes("git verify-tag --raw"),
