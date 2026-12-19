@@ -51,6 +51,31 @@ export function findErrorShells(entries) {
   return violations;
 }
 
+/**
+ * The exempt documents that WOULD have been reported if the exemption did not exist.
+ *
+ * findErrorShells() skips an exempt route before it reads the document, which is what makes the
+ * exemption cheap. It also means a run's "0 found" cannot tell a reader whether the guard looked
+ * and found nothing, or was never asked about the one document that is a shell on purpose.
+ * Counting the exempt shells is what keeps the line legible: "7080 read, 0 found, 1 exempt" says
+ * the scan ran, detection fired, and the one hit was a document whose whole job is to be an error
+ * document. The first deploy carrying the exemption printed "7080 read, 0 found" and nothing
+ * else, which reads exactly like a guard that has stopped working.
+ *
+ * @param {{route: string, html: unknown, source?: string}[]} entries
+ * @returns {{route: string, source: string}[]} the exempt entries whose document is an error shell
+ */
+export function findExemptErrorShells(entries) {
+  const exempt = [];
+  for (const entry of entries ?? []) {
+    if (!entry || typeof entry.route !== "string") continue;
+    if (!ERROR_SHELL_EXEMPT_ROUTES.has(entry.route)) continue;
+    if (!isErrorShell(entry.html)) continue;
+    exempt.push({ route: entry.route, source: entry.source ?? "" });
+  }
+  return exempt;
+}
+
 /** @param {unknown} html */
 export function isErrorShell(html) {
   return typeof html === "string" && html.includes(ERROR_SHELL_MARKER);

@@ -24,7 +24,7 @@
  */
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ERROR_SHELL_MARKER, findErrorShells } from "./lib/error-shell.mjs";
+import { ERROR_SHELL_MARKER, findErrorShells, findExemptErrorShells } from "./lib/error-shell.mjs";
 
 const argv = process.argv;
 const valueOf = (flag, fallback) => {
@@ -140,6 +140,9 @@ for (const file of walkCache(join(ROOT, "cache"))) {
   });
 }
 const errorShells = findErrorShells(shellEntries);
+// Exempt routes are skipped before detection, so this count is the only thing that separates
+// "the scan looked and found nothing" from "the scan was never asked". Both print 0 found.
+const exemptShells = findExemptErrorShells(shellEntries);
 
 // A scan that read nothing must not pass. The deploy publishes about 1,720 prerendered documents,
 // so zero means the tree was not where this script looked - and a guard that reports success for
@@ -184,7 +187,11 @@ const lines = [
   `[prerendered-content] scanned ${files.length} published page files, ${pagesChecked} of ${pages.length} declared pages are on the asset layer`,
   ...(notPublished.length ? [`[prerendered-content] declared but not published (nothing to check): ${notPublished.join(", ")}`] : []),
   `[prerendered-content] ${markersChecked} marker checks, ${failures.length} hit, ${stale.length} stale`,
-  `[prerendered-content] ${shellEntries.length} prerendered documents read for an error shell, ${errorShells.length} found`,
+  `[prerendered-content] ${shellEntries.length} prerendered documents read for an error shell, ${errorShells.length} found, ${exemptShells.length} exempt`,
+  // Name them: a count alone tells a reader the exemption did something, not what it covered.
+  ...(exemptShells.length
+    ? [`[prerendered-content] exempt, an error document on purpose: ${exemptShells.map((s) => s.route).join(", ")}`]
+    : []),
 ];
 for (const shell of errorShells) {
   lines.push(
