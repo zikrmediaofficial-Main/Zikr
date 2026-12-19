@@ -324,7 +324,11 @@ jobs:
               before_file="/tmp/before-functions/$fn"
               [ -f "$before_file" ] || { echo "ASSERT FAILED: no before-definition was read for $fn, so this run cannot say what it changed"; exit 1; }
               before_norm=$(cat "$before_file")
-              after_norm=$(normalise "$(printf '%s' "$out" | jq -r --arg fn "$fn" '.[] | select(.proname == $fn) | .definition' | head -1)")
+              # No `head -1` here: the definition is a multi-line string, so taking its first line
+              # would digest the reconstructed CREATE header and report a 233-character "after" for a
+              # 5,000-character body. The first dispatch of this step did exactly that, which is why
+              # the line is gone and why the digest is printed next to the character count.
+              after_norm=$(normalise "$(printf '%s' "$out" | jq -r --arg fn "$fn" '.[] | select(.proname == $fn) | .definition')")
               echo "$fn before: sha256 $(digest "$before_norm") chars ${#before_norm}"
               echo "$fn after:  sha256 $(digest "$after_norm") chars ${#after_norm}"
               if [ -z "$before_norm" ]; then
