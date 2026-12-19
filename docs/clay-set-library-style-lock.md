@@ -178,17 +178,30 @@ Known weak spots, so a new plate does not repeat them: set-01 night sea and set-
 slightly more CG than the interiors, because water is the hardest surface for this model; set-05
 desert valley carries the most drift risk, because dust and distance invite realism.
 
-## A second visual language is the failure, whatever it arrives as
+## Two styles in one frame is the failure. Two styles in the store is a range.
 
-The photograph rule says a photographic mosque behind clay figures reads as two visual languages in one
-frame. The same is true of an abstract gradient: on 20 Dec 2026, 123 recovered clips from the store's
-own archive were opened at six points across the set, and every one was a soft glowing orb on a smooth
-colour field - violet, navy, cyan, magenta, rose, teal. No material, no place, no horizon. Two of the
-six were magenta and rose, which are not outside the palette so much as the opposite of it.
+Corrected 20 Dec 2026 by the owner, after this document said the opposite: «مش لازم كله طين المهم ليه
+علاقه بالمحتوي و الفيديوهات» - it does not all have to be clay; what matters is that it relates to the
+content and the videos.
 
-They were not ingested, and the archive stays an archive. The test is **material, not subject**: a
-scene belongs to this world if you can see how it was made - clay, thumbprints, tool marks, pressed
-seams - and no amount of fitting the subject ("night", "desert", "sky") makes a gradient a place.
+So the store is not one material. A scene belongs to a **visual family**, and the line is drawn per
+film, not per store:
+
+- `clay` - the eleven plates and everything derived from them: the narrative episodes, seerah, the
+  prophets series, the battles.
+- `light` - abstract light plates: a glowing source on a colour field. They suit a short contemplative
+  piece where there is no place to show - a verse over light, an adhkar passage with no narrative.
+
+What is wrong is one film mixing the two, because that is what the eye catches: a clay courtyard cut
+against a glowing gradient reads as two productions. What is not wrong is a store that holds both and a
+picker that keeps them apart - which is why the family is a property of the scene and the sequence, and
+why a sequence that mixes families is refused rather than rendered.
+
+The evidence that produced the correction: six frames across the 123 recovered clips, every one a soft
+glowing orb on a smooth colour field - violet, navy, cyan, magenta, rose, teal - with no material and no
+place. They were first read as a second visual language that did not belong. They are a second family
+that belongs to a different kind of film. The test is still **material, not subject** - but it decides
+which family a scene is in, not whether the scene may exist.
 
 ## The diorama drift, which is the failure mode of this route
 
