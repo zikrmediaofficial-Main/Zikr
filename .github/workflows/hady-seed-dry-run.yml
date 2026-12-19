@@ -1,0 +1,32 @@
+name: hady seed dry run
+
+# DRY RUN. Answers one question that cannot be answered by reading the code: would the weekly هادي
+# seed fire on a given date, and for which episode? VIDEO_AUTOMATION_DRY_RUN=true makes the seed
+# resolve the episode, the source and the gate, print the automation key it planned, and return
+# before the POST. Nothing is written, no episode is seeded early, and the run is read-only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      VIDEO_AUTOMATION_DRY_RUN: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Would the seed fire on the season's dates?
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/tests/hady-seed-scheduling.proof.ts
