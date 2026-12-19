@@ -60,7 +60,11 @@ assert.match(migration, /FROM public\.social_publish_queue/);
 assert.doesNotMatch(migration, /UPDATE public\.social_publish_queue|DELETE FROM public\.social_publish_queue/i);
 assert.match(integration, /safeYoutubeErrorMessage/);
 assert.doesNotMatch(integration, /YouTube API failed \(\$\{response\.status\}\):/);
-assert.match(stories, /export const dynamic = 'force-dynamic'/);
+// /stories stopped being force-dynamic on 2026-12-19: it reads no request API, so it is
+// prerendered with a revalidate window and keeps its content when the database is unreachable.
+// The contract that matters is that it is not per-visitor dynamic any more, and that it still
+// carries a revalidate window so published stories reach it.
+assert.doesNotMatch(stories, /export const dynamic = ["']force-dynamic["']/);
 // /videos now serves a revalidated render: the YouTube feed refresh runs after the
 // response (after()), so the page no longer has to be dynamic per visitor.
 assert.match(videos, /export const revalidate = 300/);
