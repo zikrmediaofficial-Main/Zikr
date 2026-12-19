@@ -542,6 +542,17 @@ jobs:
           # fails the deploy when they differ. ARTICLE_CATALOGUE_PUBLISHED_STATE=database here is
           # the flip; unset, the row's published state is measured but the files still decide.
           ARTICLE_CATALOGUE_STRICT=1 ARTICLE_CATALOGUE_SOURCE=committed node scripts/bake-article-catalogue.mjs
+          # The hadith corpus, baked into per-book chunks that the public Worker serves as
+          # assets instead of asking Postgres for one row per page view. It sits here rather
+          # than in prebuild because prebuild also runs for the admin Worker and for every
+          # gate build, and the `git clean -fd -- src public` between the two builds would
+          # take untracked shards away again. A bake that fails says so and leaves the deploy
+          # on the query path, so this step cannot fail a deploy over an optimisation.
+          HADITH_SHARDS_SOURCE=live node scripts/bake-hadith-shards.mjs
+          # Between the bake and the upload, on purpose: a corpus that does not match the
+          # database fails here, before anything is deployed. With no shards in the build it
+          # reports that and lets the deploy continue on the query path.
+          node scripts/verify-hadith-shards.mjs --allow-missing
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report.txt"
 
