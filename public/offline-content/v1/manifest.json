@@ -1,6 +1,6 @@
 {
-  "version": "20261219-20261219084747",
-  "generatedAt": "2026-12-19T08:47:47.075Z",
+  "version": "20261219-20261219093758",
+  "generatedAt": "2026-12-19T09:37:58.625Z",
   "migrations": {
     "latest": "20261219100000_search_public_content_dedupes_articles_by_slug.sql",
     "count": 623,
