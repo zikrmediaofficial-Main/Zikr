@@ -17,7 +17,12 @@ import { notFound } from "next/navigation";
  *
  * Delete this page and its sibling index, and their entries in scripts/generate-en-routes.mjs,
  * the day the stories are translated.
- */
+  *
+ * HAND-WRITTEN ENGLISH PAGE: this file is not a mirror of the Arabic page, so it declares its
+ * own English metadata here rather than inheriting it. The marker is what scripts/tests/
+ * en-route-tree.test.mjs reads to grant the exemption, and it is granted only to a page that
+ * also exports metadata.
+*/
 
 const MIN_PUBLIC_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 

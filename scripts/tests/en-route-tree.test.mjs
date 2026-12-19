@@ -49,6 +49,21 @@ for (const rel of publicPages) {
   // the Arabic page component or declare English metadata. A page that quietly lost its
   // metadata export therefore cannot hide in here, which is the difference between relaxing
   // this test and sharpening it.
+  // A hand-written English page: the content behind it is Arabic and a mirror of the Arabic
+  // page would not be honest, so the English page is written by hand and declares its own
+  // English metadata. The exemption is granted on evidence - the marker AND a metadata export -
+  // so a page that quietly lost its metadata cannot hide here, and a page that merely deleted
+  // its redirect without writing anything does not qualify either.
+  if (source.includes("HAND-WRITTEN ENGLISH PAGE")) {
+    assert.match(
+      source,
+      /export (const metadata|async function generateMetadata)/,
+      `${rel} hand-written English page must declare its own English metadata`,
+    );
+    assert.doesNotMatch(source, /withEnglishLocale\(ArabicPage\)/, `${rel} hand-written English page must not render the Arabic page component`);
+    assert.doesNotMatch(source, /permanentRedirect\(/, `${rel} hand-written English page must not redirect`);
+    continue;
+  }
   if (source.includes("permanentRedirect(")) {
     assert.match(
       source,
