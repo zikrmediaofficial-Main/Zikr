@@ -6,9 +6,12 @@ import { VoiceRecorder } from './voice-recorder';
 import { ProgressTracker } from './progress-tracker';
 import { getMemorizationProgress } from './actions';
 
-export const dynamic = 'force-dynamic';
 
 import { pageMetadata } from '@/lib/site';
+
+// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
+// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
+// rather than made dynamic by what it does.
 
 export const metadata = pageMetadata({
   title: 'حفظ القرآن',

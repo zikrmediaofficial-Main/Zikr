@@ -10,7 +10,10 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { RelatedContent } from "@/components/content/related-content";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
-export const dynamic = 'force-dynamic';
+// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
+// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
+// rather than made dynamic by what it does.
+
 // No timer: this route is force-dynamic, so a revalidate value here never takes effect
 // and only reads as if it did. Behaviour is unchanged by its removal.
 
