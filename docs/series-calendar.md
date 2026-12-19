@@ -75,7 +75,7 @@ row; the other 25 dates are ours and nothing is behind them yet.
 
 | # | date | day | episode | gen | state | note |
 |---|------|-----|---------|-----|-------|------|
-| 1 | 20 Dec 2026 | Sun | نوح | 5 | **scheduled** | planned 14 Dec; aired 20 Dec |
+| 1 | 19 Dec 2026 | Sat | نوح | 5 | **scheduled** | planned 14 Dec, moved to 20 Dec, went out 19 Dec - finished and verified a day early, see below |
 | 2 | 21 Dec 2026 | Mon | صالح | 5 | **scheduled** | queue row exists |
 | 3 | 24 Dec 2026 | Thu | إبراهيم | 6 | **scheduled** | queue row exists |
 | 4 | 28 Dec 2026 | Mon | لوط | 5 | **scheduled** | queue row exists |
@@ -105,6 +105,18 @@ row; the other 25 dates are ours and nothing is behind them yet.
 | 28 | 18 Mar 2027 | Thu | مصر | 5 | **planned** | date is ours; no queue row yet |
 | 29 | 22 Mar 2027 | Mon | المدائن أو نهاوند | 5 | **planned** | date is ours; no queue row yet |
 | 30 | 25 Mar 2027 | Thu | إفريقية أو الأندلس | 5 | **planned** | date is ours; no queue row yet |
+
+### Battles series - episode 1 goes out early
+
+| # | date | day | episode | gen | state | note |
+|---|------|-----|---------|-----|-------|------|
+| 1 | 23 Dec 2026 | Wed | بدر الكبرى | - | **scheduled** | queue row 637ad9a2; four days after نوح, so the two films do not compete for the same feed window and the week still carries two episodes |
+
+The battles series has its own start. بدر is finished and verified, and it goes out on Wednesday
+23 December at 20:00 Cairo rather than waiting for the prophets run to finish in March: the week
+then carries two episodes, which is what this calendar promises, and the rest of the battles run
+keeps the dates below. A series with no slot is a series that waits on a decision every time, which
+is what this one did until now.
 
 Last episode lands Thu 25 Mar 2027. Whole run: 20 Dec 2026 to 25 Mar 2027. The earlier date comes
 from the rows rather than from a decision: with five scheduled episodes and 25 planned ones filling
