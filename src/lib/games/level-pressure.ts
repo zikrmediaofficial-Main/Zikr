@@ -94,12 +94,15 @@ export const PRESSURE_SPECS: Partial<Record<GameId, PressureSpec>> = {
     unit: "mistakes",
     endsLevel: true,
     // The board grows to six pairs and stops: the verified pool is eleven pairs
-    // and two cards may never carry the same dhikr text.
-    goal: { start: { easy: 3, normal: 4, hard: 5 }, every: 4, add: 1, cap: 6 },
-    // Ten wrong pairs on easy, down to four; three on hard, down to two.
+    // and two cards may never carry the same dhikr text. It steps every level, not every
+    // fourth: the game has three authored boards, so a curve that grew every four levels left
+    // all three at the same size, and "levels that get harder" was a claim with nothing behind
+    // it. Three, four and five pairs on easy is a ramp a child can feel.
+    goal: { start: { easy: 3, normal: 4, hard: 5 }, every: 1, add: 1, cap: 6 },
+    // Ten wrong pairs on easy, down to four; three on hard, down to two - one fewer each level.
     allowance: {
       start: { easy: 10, normal: 8, hard: 6 },
-      every: 3,
+      every: 1,
       subtract: 1,
       floor: { easy: 5, normal: 4, hard: 3 },
     },

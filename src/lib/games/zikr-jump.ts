@@ -77,7 +77,10 @@ function buildLevel(index: number, difficulty: GameDifficulty): ZikrJumpLevel {
     x: platform.x + (i % 2 === 0 ? -25 : 25),
     y: platform.y - 58,
   }));
-  const hazards = Array.from({ length: Math.min(spec.hazards, Math.max(0, spec.platforms - 2)) }, (_, i) => ({
+  // Easy keeps its promise of a climb with nothing to fall on: the table's hazard count is the
+  // normal one, easy removes them and hard adds one.
+  const hazardCount = difficulty === "easy" ? 0 : spec.hazards + (difficulty === "hard" ? 1 : 0);
+  const hazards = Array.from({ length: Math.min(hazardCount, Math.max(0, spec.platforms - 2)) }, (_, i) => ({
     platformIndex: 2 + ((i * 3 + index) % Math.max(1, spec.platforms - 3)),
     offset: ((i + index) % 2 === 0 ? 1 : -1) * (18 + ((index + i) % 4) * 12),
   }));

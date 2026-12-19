@@ -743,7 +743,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     // only evidence of finishing a verse was the next verse appearing.
     setVerseDone(true);
     setFeedback(isEnglishRef.current ? "The verse is complete." : "اكتملت الآية.");
-  }, [answer.length, complete, levelIndex, mistakes, onHud, onResult, onSound, rules.mistakePenalty, scheduleTimeout, score]);
+  }, [answer.length, complete, levelIndex, mistakes, onHud, onResult, onSound, rules.mistakePenalty, score]);
 
   const useVerseHint = () => {
     if (paused || complete || hintVisible || answer.length >= tokens.length) return;

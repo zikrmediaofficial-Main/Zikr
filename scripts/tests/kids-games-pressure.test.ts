@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { GAME_REGISTRY, type GameDifficulty, type GameId } from "../../src/lib/games/registry";
 import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
+import { getGameLevelCount } from "../../src/lib/games/level-counts";
 import {
   ACTION_GAME_RUNTIMES,
   PRESSURE_SPECS,
@@ -52,10 +53,14 @@ for (const gameId of Object.keys(PRESSURE_SPECS) as GameId[]) {
 
 // 3. Every curve is monotonic, clamped, and survivable.
 for (const gameId of Object.keys(PRESSURE_SPECS) as GameId[]) {
+  // Each game's curve is checked over the levels it actually has. It used to be checked over the
+  // shared thirty, which meant most of the loop asked about levels the content cannot produce and
+  // the clamp answered for them.
+  const levelTotal = getGameLevelCount(gameId) ?? 1;
   for (const difficulty of difficulties) {
     let previousGoal = -Infinity;
     let previousAllowance = Infinity;
-    for (let levelIndex = 0; levelIndex < KIDS_LEVEL_COUNT; levelIndex += 1) {
+    for (let levelIndex = 0; levelIndex < levelTotal; levelIndex += 1) {
       const pressure = getLevelPressure(gameId, difficulty, levelIndex);
       assert.equal(pressure.levelNumber, levelIndex + 1);
 
@@ -87,7 +92,7 @@ for (const gameId of Object.keys(PRESSURE_SPECS) as GameId[]) {
   // is not a penalty allowance and the ordering does not apply to it.
   const penaltyShapes = new Set(["peeks", "water", "clock", "throughput", "glimpse", "slack", "route"]);
   const isPenaltyAllowance = penaltyShapes.has(getLevelPressure(gameId, "normal", 0).shape);
-  for (let levelIndex = 0; levelIndex < KIDS_LEVEL_COUNT && isPenaltyAllowance; levelIndex += 1) {
+  for (let levelIndex = 0; levelIndex < levelTotal && isPenaltyAllowance; levelIndex += 1) {
     const easy = getLevelPressure(gameId, "easy", levelIndex);
     const normal = getLevelPressure(gameId, "normal", levelIndex);
     const hard = getLevelPressure(gameId, "hard", levelIndex);
@@ -106,7 +111,7 @@ for (const gameId of Object.keys(PRESSURE_SPECS) as GameId[]) {
 const sample = getLevelPressure("zikr-memory", "normal", 7);
 assert.deepEqual(getLevelPressure("zikr-memory", "normal", 7), sample);
 assert.equal(getLevelPressure("zikr-memory", "normal", -3).levelIndex, 0);
-assert.equal(getLevelPressure("zikr-memory", "normal", 999).levelIndex, KIDS_LEVEL_COUNT - 1);
+assert.equal(getLevelPressure("zikr-memory", "normal", 999).levelIndex, getGameLevelCount("zikr-memory")! - 1, "the pressure clamp is the game's authored count");
 assert.equal(getLevelPressure("zikr-memory", "normal", Number.NaN).levelIndex, 0);
 
 // 6. The set keeps at least one game with nothing to run out of, on purpose.

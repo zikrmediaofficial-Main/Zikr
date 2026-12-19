@@ -12,6 +12,7 @@ import { getMosqueAdventureRules } from "../../src/lib/games/mosque-adventure";
 import { getVerifiedMemoryPairs } from "../../src/lib/games/verified-content";
 import { getLevelPressure } from "../../src/lib/games/level-pressure";
 import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
+import { getGameLevelCount } from "../../src/lib/games/level-counts";
 
 const difficulties = ["easy", "normal", "hard"] as const;
 const runner = difficulties.map(getZikrRunnerRules);
@@ -31,7 +32,10 @@ assert.ok(jump[0].lives > jump[1].lives && jump[1].lives > jump[2].lives, "Jump 
 assert.ok(jump[0].gravity < jump[1].gravity && jump[1].gravity < jump[2].gravity, "Jump gravity must increase by difficulty");
 assert.ok(jump[0].horizontalSpeed < jump[1].horizontalSpeed && jump[1].horizontalSpeed < jump[2].horizontalSpeed, "Jump horizontal speed must increase by difficulty");
 const jumpLevels = difficulties.map(getZikrJumpLevels);
-assert.equal(jumpLevels[0].length, KIDS_LEVEL_COUNT, "Easy Jump must expose the full level catalog");
+// The catalogue's number, not the shared thirty-level constant: each game exposes the levels its
+// content authored, and every difficulty exposes the same set.
+assert.equal(jumpLevels[0].length, getGameLevelCount("zikr-jump"), "Easy Jump must expose its authored level catalog");
+assert.ok(jumpLevels.every(levels => levels.length === jumpLevels[0].length), "Jump must expose the same levels at every difficulty");
 assert.ok(jumpLevels[0].every(level => level.hazards.length === 0), "Easy Jump must omit hazards");
 const jumpHazards = jumpLevels.map(levels => levels.reduce((sum, level) => sum + level.hazards.length, 0));
 assert.ok(jumpHazards[0] < jumpHazards[1] && jumpHazards[1] < jumpHazards[2], "Jump hazard count must rise by difficulty");
@@ -42,7 +46,8 @@ assert.ok(hilal[0].gapHeight > hilal[1].gapHeight && hilal[1].gapHeight > hilal[
 assert.ok(hilal[0].spawnInterval > hilal[1].spawnInterval && hilal[1].spawnInterval > hilal[2].spawnInterval, "Crescent Flight obstacles must spawn more frequently at higher difficulty");
 assert.ok(hilal[0].lives > hilal[1].lives && hilal[1].lives > hilal[2].lives, "Crescent Flight lives must decrease by difficulty");
 const hilalLevels = difficulties.map(getHilalFlyLevels);
-assert.equal(hilalLevels[0].length, KIDS_LEVEL_COUNT, "Crescent Flight must retain the full level catalog");
+assert.equal(hilalLevels[0].length, getGameLevelCount("hilal-fly"), "Crescent Flight must retain its authored level catalog");
+assert.ok(hilalLevels.every(levels => levels.length === hilalLevels[0].length), "Crescent Flight must expose the same levels at every difficulty");
 
 const deeds = difficulties.map(difficulty => getGoodDeedsRules(difficulty, 0));
 assert.deepEqual(deeds.map(rule => rule.sceneCount), [3, 4, 5], "Good Deeds scene count must increase by difficulty");
@@ -120,8 +125,11 @@ const learningSource = readFileSync("src/features/kids/components/games/kids-lea
 // the target must still rise with difficulty and now also climb with the level.
 const memoryGoals = difficulties.map(difficulty => getLevelPressure("zikr-memory", difficulty, 0).goal ?? 0);
 assert.ok(memoryGoals[0] < memoryGoals[1] && memoryGoals[1] < memoryGoals[2], "Memory must increase its pair target by difficulty");
+// Checked over the levels the game has. It used to ask about level 12 of a game with three
+// boards, and the clamp answered for a level that does not exist.
+const memoryLevels = getGameLevelCount("zikr-memory") ?? 1;
 assert.ok(
-  (getLevelPressure("zikr-memory", "easy", 12).goal ?? 0) > (getLevelPressure("zikr-memory", "easy", 0).goal ?? 0),
+  (getLevelPressure("zikr-memory", "easy", memoryLevels - 1).goal ?? 0) > (getLevelPressure("zikr-memory", "easy", 0).goal ?? 0),
   "Memory boards must grow as the levels climb, not alternate"
 );
 assert.match(learningSource, /const pairTarget = Math\.max\(2, Math\.min\(pairs\.length, pressure\.goal \?\? 3\)\)/, "Memory board size must come from the level curve");

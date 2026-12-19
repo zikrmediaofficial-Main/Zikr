@@ -35,14 +35,18 @@ const verse = section(learning, "export function VersePuzzleGame", "export funct
 const quiz = section(learning, "export function ZikrQuizGame");
 for (const [name, source, count] of [
   ["Wudu", wudu, 1],
-  ["Verse Puzzle", verse, 2],
+  ["Verse Puzzle", verse, 1],
   ["Quiz", quiz, 2],
 ] as const) {
   assert.ok(source.includes('useManagedTimeouts(difficulty + ":" + restartToken + ":" + levelIndex, paused)'), name + " must scope pending callbacks to difficulty, restart, and level");
   assert.equal((source.match(/scheduleTimeout\(/g) ?? []).length, count, name + " must use managed timers for every delayed state transition");
   assert.ok(!source.includes("window.setTimeout("), name + " must not own unmanaged timeouts");
 }
-assert.ok(verse.includes("rules.mistakePenalty, scheduleTimeout, score]"), "Verse Puzzle completion effect must declare its managed scheduler dependency");
+// The verse used to schedule its own advance 650ms after a completed verse, which was both a
+// managed-timer dependency and the reason finishing a verse had no surface: the level changed
+// underneath the child. The completion is now a card the child dismisses, so the component has
+// one managed timer left - the hint's reveal - and its completion effect declares no scheduler.
+assert.ok(verse.includes("rules.mistakePenalty, score]"), "Verse Puzzle completion effect must declare its dependencies");
 assert.ok(quiz.includes("onSound, scheduleTimeout, score, streak]"), "Quiz completion effect must declare its managed scheduler dependency");
 
 const runner = section(runnerRoad, "export function ZikrRunnerGame", "export function ZikrRoadGame");

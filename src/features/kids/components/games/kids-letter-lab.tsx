@@ -356,7 +356,7 @@ export function KidsLetterLabGame({
 
         <p className="mt-4 text-xs" style={{ color: "rgba(246,239,221,0.70)" }}>
           {isEnglish
-            ? "The letter appears for a moment, then hides. Find it among the cards."
+            ? "The letter appears for a moment. Watch it, then find it among the cards."
             : "يظهر الحرف لحظة ثم يختفي. اعثر عليه بين البطاقات."}
         </p>
       </div>
