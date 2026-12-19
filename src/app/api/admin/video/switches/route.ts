@@ -67,9 +67,14 @@ export async function POST(request: Request) {
       );
     }
   }
-  if (reason.length < 4) {
+  // A reason is required to stop, not to start. Publishing must never stop, so stopping is the hard
+  // direction and starting is the easy one — and this rule was inverted in practice: the control
+  // centre says «الفتح يبقى نقرة واحدة في أي وقت», and then opening answered «اكتب سبب التغيير
+  // أولًا» and changed nothing. A factory that is down and will not come back up without a
+  // four-character explanation is a worse failure than a flip whose reason is one word.
+  if (body.value === false && reason.length < 4) {
     return NextResponse.json(
-      { error: "اكتب سبب التغيير. مفتاح بلا سبب لا يُترك أثرًا لمن فعله ولماذا." },
+      { error: "اكتب سبب الإيقاف. إيقاف بلا سبب لا يترك أثرًا لمن فعله ولماذا." },
       { status: 422, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -113,7 +118,7 @@ export async function POST(request: Request) {
     permission: "video.manage",
     resourceType: "admin_settings",
     resourceId: key,
-    metadata: { previous, next: body.value, reason, versionId },
+    metadata: { previous, next: body.value, reason: reason || null, versionId },
   })
     .then(() => true)
     .catch((error) => {

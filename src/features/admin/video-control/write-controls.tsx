@@ -46,8 +46,13 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
 
   async function flip(item: SwitchItem) {
     const reason = (reasons[item.key] ?? "").trim();
-    if (reason.length < 4) {
-      setOne(item.key, { kind: "error", text: "اكتب سبب التغيير أولًا." });
+    // Opening does not wait for a reason. The panel says «الفتح يبقى نقرة واحدة في أي وقت» in the
+    // same box that then refused to open without one — measured on 2026-12-19 by stopping the
+    // factory and trying to open it again: the click answered «اكتب سبب التغيير أولًا» and the
+    // setting stayed false. Stopping is the direction that needs the friction.
+    const isOpening = item.value !== true;
+    if (!isOpening && reason.length < 4) {
+      setOne(item.key, { kind: "error", text: "اكتب سبب الإيقاف أولًا." });
       return;
     }
     setOne(item.key, { kind: "busy", text: "جارٍ الحفظ…" });
