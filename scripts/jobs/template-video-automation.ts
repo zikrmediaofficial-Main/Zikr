@@ -1,6 +1,7 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
 import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
+import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -7181,7 +7182,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         body: JSON.stringify({
           status: terminalStatus,
           generation_attempts: attempts,
-          next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
+          next_retry_at: terminalStatus === "retry_wait" ? retryAtNextWorkerWindow(new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000)).toISOString() : null,
           last_attempt_at: recoveredAt,
           error_message: terminalStatus === "failed" ? "تجاوزت عملية الفيديو حد المحاولات بعد الاستعادة." : "تمت استعادة عملية فيديو عالقة تلقائيًا.",
           error_details: "The worker reclaimed a stale processing item and counted the recovery as an attempt.",
@@ -7782,7 +7783,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           scene: failedScene,
           render_duration_ms: Date.now() - attemptStartedAt,
           generation_attempts: attempts,
-          next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
+          next_retry_at: terminalStatus === "retry_wait" ? retryAtNextWorkerWindow(new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000)).toISOString() : null,
           last_attempt_at: new Date().toISOString(),
           error_message: verdict.summary ?? "Template generation failed",
           error_details: message.slice(0, 2000),
