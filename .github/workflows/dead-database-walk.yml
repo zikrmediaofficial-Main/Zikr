@@ -63,51 +63,51 @@ jobs:
         run: |
           set -uo pipefail
           if [ ! -d .next ]; then echo "::error::no .next directory: the build did not produce a server"; exit 1; fi
-          routes="/ /en /library /en/library /hadith /en/hadith /hadith/muslim/1 /en/hadith/muslim/1 /dua /en/dua /prophets /en/prophets /prophets/nuh /battles /en/battles /companions /en/companions /videos /en/videos /stories /en/stories /scholars /en/scholars /kids /en/kids /quran /en/quran /mushaf /en/mushaf /search /en/search /sitemap.xml"
 
-          # Two ways for a database to be gone. A name that does not resolve fails at once, which is the
-          # kindest case. A blackholed address accepts the connection and then says nothing, which is the
-          # case that hangs a page - and a page that hangs for the crawler is worse than one that 500s.
-          walk() {
-            label="$1"; url="$2"
-            echo "===== $label  (SUPABASE_URL=$url)"
-            SUPABASE_URL="$url" npx next start -p 3000 > "/tmp/start-$label.log" 2>&1 &
-            pid=$!
-            code=000
-            for i in $(seq 1 60); do
-              code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://localhost:3000/ || true)
-              [ "$code" = "200" ] && break
-              sleep 2
-            done
-            echo "server answered $code"
-            printf '%-24s %-5s %-7s %-6s %-8s %s\n' ROUTE CODE SECONDS BYTES MARKER NOTE
-            for r in $routes; do
-              out=/tmp/page.html
-              res=$(curl -s -o "$out" -m 20 -w '%{http_code} %{time_total} %{redirect_url}' "http://localhost:3000$r" || echo "000 20 timeout")
-              set -- $res
-              rcode="$1"; secs="$2"; redirect="${3:-}"
-              bytes=$(wc -c < "$out")
-              marker=$(grep -c 'main-content\|<main' "$out" 2>/dev/null || true)
-              note=""
-              [ "$rcode" = "000" ] && note="no answer within 20s"
-              [ "${rcode#3}" != "$rcode" ] && note="redirect -> $redirect"
-              [ "$rcode" = "200" ] && [ "$bytes" -lt 20000 ] && note="rendered thin"
-              printf '%-24s %-5s %-7s %-6s %-8s %s\n' "$r" "$rcode" "$secs" "$bytes" "${marker:-0}" "$note"
-            done | tee "/tmp/walk-$label.txt"
-            kill $pid 2>/dev/null || true
-            wait $pid 2>/dev/null || true
+          # Bytes are not content. A client-rendered shell is a large HTML document with an empty body:
+          # 640 KB of scripts and markup, no text. scripts/visible-text-chars.py counts the visible text
+          # that actually reached the client, which separates a page that renders from one that would have
+          # filled in later - and later never comes with no database.
+          # The Arabic list is the one that matters: his audience reads Arabic, and the Arabic routes are
+          # the ones measured as client-rendered shells. The English twin is walked alongside to show the
+          # gap on the same page.
+          paths="/about /adhkar /battles /companions /competitions /contact /dua /favorites /kids/progress /kids/videos /kids/wudu-steps /library /platform /privacy /profile /prophets /qibla /radio /reciters /scholars /search /sections/remember /spiritual-ai /stories /tafsir /tasbeeh /tawasheeh /tawasheeh/poetry /terms /videos /wird /wird/memorization /zakat /hadith /hadith/muslim/1 /quran /mushaf /kids /prophets/nuh /stories/story-of-musa /tafsir/1 /"
+
+          SUPABASE_URL="${SUPABASE_URL:-https://dead-database.invalid}" npx next start -p 3000 > /tmp/start.log 2>&1 &
+          pid=$!
+          code=000
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://localhost:3000/ || true)
+            [ "$code" = "200" ] && break
             sleep 2
-          }
-
-          walk dead-dns https://dead-database.invalid
-          walk blackhole http://10.255.255.1:54321
+          done
+          echo "server answered $code with SUPABASE_URL=$SUPABASE_URL"
+          printf '%-26s %-5s %-7s %-10s %-8s %s\n' ROUTE CODE SECONDS TEXTCHARS EN_TWIN NOTE
+          for r in $paths; do
+            res=$(curl -s -o /tmp/page.html -m 25 -w '%{http_code} %{time_total}' "http://localhost:3000$r" || echo "000 25")
+            set -- $res
+            rcode="$1"; secs="$2"
+            ar_chars=$(python3 scripts/visible-text-chars.py /tmp/page.html)
+            en_chars="-"
+            note=""
+            if [ "$rcode" = "200" ]; then
+              enres=$(curl -s -o /tmp/en.html -m 25 -w '%{http_code}' "http://localhost:3000/en$r" || echo "000")
+              if [ "$enres" = "200" ]; then en_chars=$(python3 scripts/visible-text-chars.py /tmp/en.html); else en_chars="en:$enres"; fi
+              if [ "$ar_chars" -lt 400 ]; then note="SHELL: no server text"; fi
+            else
+              note="no answer / error"
+            fi
+            printf '%-26s %-5s %-7s %-10s %-8s %s\n' "$r" "$rcode" "$secs" "$ar_chars" "$en_chars" "$note"
+          done | tee /tmp/walk-dead-dns.txt
+          kill $pid 2>/dev/null || true
+          wait $pid 2>/dev/null || true
 
       - name: Summary
         if: always()
         run: |
           {
-            echo "### Public routes with a dead database"
+            echo "### Public Arabic routes with a database that does not answer"
             echo '```'
-            cat /tmp/walk-*.txt 2>/dev/null || echo "no walk output"
+            cat /tmp/walk-dead-dns.txt 2>/dev/null || echo "no walk output"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
