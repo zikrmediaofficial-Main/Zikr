@@ -4,6 +4,7 @@ Each case builds a small fixture in a temp directory, points the gate at it, and
 refusal message. Run: python3 test_gate.py
 """
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -15,7 +16,12 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
-FF = "ffmpeg"
+# The deploy gate installs ffmpeg as a bundled binary at vendor/ffmpeg (scripts/ensure-ffmpeg.mjs)
+# and never puts it on PATH, so a bare "ffmpeg" here failed with FileNotFoundError on 2026-12-19 and
+# blocked the deploy in front of production. Prefer the bundle, then the environment, then PATH.
+FF = os.environ.get("FFMPEG") or (
+    str(pathlib.Path("vendor/ffmpeg")) if pathlib.Path("vendor/ffmpeg").exists() else "ffmpeg"
+)
 
 
 def tone(path, seconds=2.0):
