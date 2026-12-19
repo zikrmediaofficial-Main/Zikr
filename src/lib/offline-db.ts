@@ -4,7 +4,10 @@
  */
 
 const DB_NAME = 'ZikrOfflineDB';
-const DB_VERSION = 6;
+// 7 adds the index the per-book hadith reader needs: the pack ships one file per book, so reading a
+// book must be a lookup rather than a scan of the whole corpus. The old 'collection' index is kept
+// because an index cannot be dropped without a version bump, and this is that bump.
+const DB_VERSION = 7;
 
 type OfflineRecord = Record<string, unknown>;
 
@@ -17,7 +20,7 @@ interface DbStore {
 const STORES: DbStore[] = [
   { name: 'surahs', keyPath: 'id', indexes: [{ name: 'number', keyPath: 'number' }] },
   { name: 'ayahs', keyPath: 'id', indexes: [{ name: 'surahId', keyPath: 'surahId' }] },
-  { name: 'hadith', keyPath: 'id', indexes: [{ name: 'collection', keyPath: 'collection' }] },
+  { name: 'hadith', keyPath: 'id', indexes: [{ name: 'collection', keyPath: 'collection' }, { name: 'bookId', keyPath: 'book_id' }] },
   { name: 'adhkar', keyPath: 'id', indexes: [{ name: 'category', keyPath: 'category' }] },
   { name: 'duas', keyPath: 'id', indexes: [{ name: 'category', keyPath: 'category' }] },
   { name: 'tafsir', keyPath: 'id', indexes: [{ name: 'surahId', keyPath: 'surah_id' }] },
@@ -167,6 +170,88 @@ export class OfflineDatabase {
         const request = store.put(row);
         request.onerror = () => transaction.abort();
       }
+    });
+  }
+
+  /**
+   * Atomically replaces the rows of ONE book inside a shared store.
+   *
+   * The hadith store holds nine books. Clearing the store before a download and writing books into
+   * it means a download that fails on book four has already destroyed books one to three - a
+   * failure that costs a reader their working corpus. This deletes only the rows whose indexed
+   * value matches and inserts the new ones, in one transaction, so a failure costs the book that
+   * failed and nothing else.
+   */
+  async replaceByIndex<T>(storeName: string, indexName: string, value: IDBValidKey, rows: T[]): Promise<number> {
+    await this.initialize();
+    // Two steps, in this order, because the first version of this was wrong: it walked the index
+    // cursor and issued the puts into the same transaction at the same time, so a new row could
+    // land inside the range the cursor had not yet reached and be deleted by it - or, worse, a row
+    // reusing an existing primary key could be written and then deleted by the cursor.
+    //
+    // First collect the keys to remove with a read-only cursor; then, in one read-write
+    // transaction, delete those explicit keys and only then put the new rows. Atomic now covers
+    // exactly this: the deletes and the puts commit together or not at all, and nothing is
+    // discovered by a cursor afterwards.
+    const staleKeys = await this.collectKeys(storeName, indexName, value);
+    const store = this.getStore(storeName, 'readwrite');
+    return new Promise((resolve, reject) => {
+      const transaction = store.transaction;
+      transaction.oncomplete = () => resolve(rows.length);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB replacement failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB replacement aborted'));
+      for (const key of staleKeys) {
+        const request = store.delete(key);
+        request.onerror = () => transaction.abort();
+      }
+      for (const row of rows) {
+        const request = store.put(row);
+        request.onerror = () => transaction.abort();
+      }
+    });
+  }
+
+  /** Primary keys whose indexed value matches, read before anything is written. */
+  private async collectKeys(storeName: string, indexName: string, value: IDBValidKey): Promise<IDBValidKey[]> {
+    await this.initialize();
+    const store = this.getStore(storeName, 'readonly');
+    return new Promise((resolve, reject) => {
+      const keys: IDBValidKey[] = [];
+      const transaction = store.transaction;
+      transaction.oncomplete = () => resolve(keys);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB key scan failed'));
+      const request = store.index(indexName).openKeyCursor(IDBKeyRange.only(value));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        keys.push(cursor.primaryKey);
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB key scan failed'));
+    });
+  }
+
+  /** Removes rows of a shared store whose indexed value is not in the given set. */
+  async deleteWhereIndexNotIn(storeName: string, indexName: string, keep: Set<IDBValidKey>): Promise<number> {
+    await this.initialize();
+    const store = this.getStore(storeName, 'readwrite');
+    return new Promise((resolve, reject) => {
+      const transaction = store.transaction;
+      let removed = 0;
+      transaction.oncomplete = () => resolve(removed);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB sweep failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB sweep aborted'));
+      const cursorRequest = store.index(indexName).openKeyCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        if (!keep.has(cursor.key)) {
+          store.delete(cursor.primaryKey);
+          removed += 1;
+        }
+        cursor.continue();
+      };
+      cursorRequest.onerror = () => transaction.abort();
     });
   }
 

@@ -12,6 +12,7 @@ import {
   assertDatasetWithinSizeCeiling,
   assertPackComplete,
 } from "./lib/offline-export-guards.mjs";
+import { splitHadithByBook } from "./lib/offline-pack-split.mjs";
 
 const root = process.cwd();
 const outputDir = path.join(root, 'public/offline-content/v1');
@@ -368,17 +369,41 @@ const manifest = {
   ])].sort(),
 };
 
-for (const { dataset, rows, stale, source } of exported) {
-  const fileName = `${dataset}.json`;
+// The hadith corpus ships one file per book rather than one 96 MiB file. The reason is memory
+// rather than the per-file ceiling: the complete corpus parses into ~126 MiB of JS heap, one book
+// into ~12 MiB, so the client can hold a book and release it. See scripts/lib/offline-pack-split.mjs
+// for the measurement. Nothing else about the pack changes shape.
+const writeEntries = [];
+for (const entry of exported) {
+  if (entry.dataset !== 'hadith') {
+    writeEntries.push({ ...entry, fileName: `${entry.dataset}.json`, manifestPath: `/offline-content/v1/${entry.dataset}.json` });
+    continue;
+  }
+  const bookRows = exported.find((candidate) => candidate.dataset === 'hadith_books')?.rows ?? [];
+  for (const group of splitHadithByBook(entry.rows, bookRows)) {
+    writeEntries.push({
+      dataset: group.dataset,
+      rows: group.rows,
+      stale: entry.stale,
+      source: entry.source,
+      fileName: `hadith/${group.slug}.json`,
+      manifestPath: group.path,
+    });
+  }
+}
+
+for (const { dataset, rows, stale, source, fileName, manifestPath } of writeEntries) {
   if (!stale) {
-    await writeFile(path.join(outputDir, fileName), `${JSON.stringify(rows)}\n`, 'utf8');
+    const target = path.join(outputDir, fileName);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, `${JSON.stringify(rows)}\n`, 'utf8');
     // Measured after writing, because the file on disk is what a deploy uploads and a string's
     // length in memory is not the same number once it is encoded.
-    const { size } = await stat(path.join(outputDir, fileName));
+    const { size } = await stat(target);
     assertDatasetWithinSizeCeiling(dataset, size);
   }
   manifest.datasets[dataset] = {
-    path: `/offline-content/v1/${fileName}`,
+    path: manifestPath,
     count: rows.length,
     source,
     stale,

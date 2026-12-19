@@ -55,8 +55,11 @@ for (const [dataset, definition] of Object.entries(manifest.datasets ?? {})) {
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zqtssvlvmkzeeyqghqfk.supabase.co";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
 
+// hadith is split one file per book (see scripts/lib/offline-pack-split.mjs), so its completeness
+// question is asked of the SUM of the book files rather than of one entry that no longer exists.
+const HADITH_DATASET = "hadith";
 const SCRIPTURE = [
-  ["hadith", "hadiths", ["published=eq.true"]],
+  [HADITH_DATASET, "hadiths", ["published=eq.true"]],
   ["battles", "battles", ["published=eq.true"]],
   ["prophets", "prophets", ["published=eq.true"]],
 ];
@@ -87,7 +90,11 @@ if (!KEY) {
     } catch (error) {
       fail(`could not count ${table}: ${error.message}`);
     }
-    const exported = manifest.datasets?.[dataset]?.count;
+    const exported = dataset === HADITH_DATASET
+      ? Object.entries(manifest.datasets ?? {})
+          .filter(([name]) => name === HADITH_DATASET || name.startsWith(`${HADITH_DATASET}_`))
+          .reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0)
+      : manifest.datasets?.[dataset]?.count;
     if (Number.isInteger(expected)) {
       try {
         assertPackComplete(dataset, exported, expected);

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { getPublishedKidsRoutes, isValidOfflineDatasetCount } from './lib/offline-kids-route-safety.mjs';
 
@@ -182,7 +182,40 @@ if (!exporter.includes('/rest/v1/rpc/offline_export_page') || !exporter.includes
 if (!exporter.includes('previous-validated-snapshot') || !exporter.includes('staleDatasets') || !exporter.includes('previousRows.length !== previousDefinition.count')) failures.push('Offline exporter must preserve only an integrity-checked prior tafsir corpus when the live curated table is empty, and label it stale');
 if (!exporter.includes('loadPreviousOfflineSnapshot') || !previousSnapshot.includes('export async function loadPreviousOfflineSnapshot') || !previousSnapshot.includes('error.code === "ENOENT"')) failures.push('Offline exporter must distinguish a missing first-export snapshot from corrupt or unreadable prior state and fail closed');
 if (!exporter.includes("if (previousPath !== '/offline-content/v1/tafsir.json' ||")) failures.push('Offline Tafsir fallback must reject non-canonical snapshot paths before reading the previous file');
-if (!offlineDb.includes('DB_VERSION = 6')) failures.push('IndexedDB schema must be version 6');
+// 7 adds the bookId index the per-book hadith reader needs. The guard follows the schema rather than
+// pinning a number for its own sake: it must move when the schema moves, and it must fail if the
+// index the reader depends on is missing.
+if (!offlineDb.includes('DB_VERSION = 7')) failures.push('IndexedDB schema must be version 7 (the per-book hadith reader needs the bookId index)');
+if (!offlineDb.includes("name: 'bookId', keyPath: 'book_id'")) failures.push('IndexedDB hadith store must index book_id so a reader can open one book without scanning the corpus');
+// The split is a manifest shape as well as a code path, and this checks whichever shape the pack
+// actually carries rather than demanding one: a bare `hadith` entry is the legacy whole-corpus file
+// and must be a single consistent entry, while `hadith_<slug>` entries must point under hadith/ and
+// add up to what the files hold. The one thing it refuses is both at once, because a pack that
+// carries the corpus twice is 96 MiB of download nobody asked for. (hadith_books is a dataset of
+// book metadata, not a book, so it is excluded by name.)
+try {
+  const manifest = JSON.parse(readFileSync('public/offline-content/v1/manifest.json', 'utf8'));
+  const datasets = manifest.datasets ?? {};
+  const bookEntries = Object.entries(datasets).filter(([name]) => name.startsWith('hadith_') && name !== 'hadith_books');
+  const legacy = datasets.hadith;
+  if (legacy && bookEntries.length > 0) failures.push('the offline manifest carries both a bare hadith entry and per-book hadith_* entries; the corpus must ship one way or the other, not twice');
+  for (const [name, definition] of bookEntries) {
+    if (typeof definition?.path !== 'string' || !definition.path.startsWith('/offline-content/v1/hadith/')) {
+      failures.push(`${name} must point under /offline-content/v1/hadith/, not ${definition?.path}`);
+    }
+    if (!Number.isInteger(definition?.count) || definition.count < 0) failures.push(`${name} must declare a non-negative integer count`);
+  }
+  if (bookEntries.length > 0) {
+    const declared = bookEntries.reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0);
+    const dir = 'public/offline-content/v1/hadith';
+    const files = existsSync(dir) ? readdirSync(dir).filter(name => name.endsWith('.json')) : [];
+    const onDisk = files.reduce((total, name) => total + JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')).length, 0);
+    if (declared !== onDisk) failures.push(`the manifest declares ${declared} hadith rows across the book files and the files hold ${onDisk}`);
+    if (files.length !== bookEntries.length) failures.push(`the manifest declares ${bookEntries.length} hadith book files and ${files.length} exist`);
+  }
+} catch (error) {
+  failures.push(`could not verify the hadith split in the manifest: ${error.message}`);
+}
 if (!offlineDb.includes('replaceAllMany(datasets: Record<string, unknown[]>')) failures.push('IndexedDB atomic full-pack replacement method is missing');
 for (const token of [
   'offline_manifest',
