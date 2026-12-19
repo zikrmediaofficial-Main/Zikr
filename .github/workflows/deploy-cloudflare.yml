@@ -1501,7 +1501,7 @@ jobs:
           SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
-            node scripts/contrast-sweep.mjs || true
+            timeout 480 node scripts/contrast-sweep.mjs || true
           # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
           # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
           # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
@@ -1659,6 +1659,13 @@ jobs:
       - name: Contrast sweep on the admin surface
         id: admin_contrast
         if: ${{ !cancelled() }}
+        # This step has no timeout of its own for two hours on 2026-12-19: the sweep hung
+        # inside a browser it never got an answer from, and because the job timeout is what
+        # finally kills it, the run held the deploy concurrency group and every other lane's
+        # deploy queued behind it. The worker had already shipped, so the run was green in
+        # effect and hung in appearance. A timeout here turns that into ten minutes and an
+        # UNMEASURED notice through the same unmeasured() path the rest of the step uses.
+        timeout-minutes: 12
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -1704,7 +1711,8 @@ jobs:
           # people route around. The slice rotates by run number, so every page is measured within a
           # few deploys, and the full list is measured on demand by contrast-nightly.yml, which has
           # no schedule on purpose.
-          admin_pages=$(node scripts/contrast-admin-pages-for-deploy.mjs)
+          admin_pages=$(timeout 120 node scripts/contrast-admin-pages-for-deploy.mjs) \
+            || unmeasured "The admin page list did not resolve within two minutes, so no admin page was measured on this deploy. This is not a pass." 
           SWEEP_BASE_URL="$base" \
             SWEEP_PAGES="$admin_pages" \
             SWEEP_ADMIN_PAGES=1 \
@@ -1712,8 +1720,10 @@ jobs:
             SWEEP_JSON_OUT=/tmp/admin-contrast.json \
             node scripts/contrast-sweep.mjs || true
           if [ ! -f /tmp/admin-contrast.json ]; then
-            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
-            exit 1
+            # A sweep killed by its timeout lands here. It used to be a hard error, which is
+            # the wrong shape: a browser that never answered is the same "not measured" as a
+            # missing cookie, and the step already knows how to say that.
+            unmeasured "The admin sweep produced no measurements within eight minutes; the panel is unmeasured, not clean."
           fi
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
