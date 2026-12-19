@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { migrationInventory } from './lib/android-pack-freshness.mjs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertCanonicalSupabaseProjectUrl } from './lib/canonical-supabase-project.mjs';
 import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMinimum } from './lib/offline-kids-route-safety.mjs';
@@ -302,6 +302,16 @@ for (const [dataset, table, ...filters] of datasets) {
     rows = rows.filter((row) => row && (row.type !== 'story' || row.metadata?.age_appropriate === true));
     rows = rows.map(normalizeKidsAgeBounds);
   }
+  // A dataset that names its columns gets exactly those columns in the pack. The walk goes through
+  // offline_export_page, which returns whole rows and ignores `select`, so the trim happens here
+  // rather than being assumed from the request. Without this the hadith files carried
+  // searchable_normalized - 38.7 percent of the payload - and bukhari sat 0.27 MiB under the size
+  // guard instead of 8 MiB under it.
+  const selectFilter = filters.find((filter) => filter.startsWith('select='));
+  if (selectFilter && selectFilter !== 'select=*') {
+    const columns = selectFilter.slice('select='.length).split(',').map((column) => column.trim()).filter(Boolean);
+    rows = rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
+  }
   const configuredMinimum = minimumRecords[dataset] ?? 0;
   const minimum = isParentScopedOfflineDataset(dataset)
     ? 0
@@ -409,5 +419,25 @@ for (const { dataset, rows, stale, source, fileName, manifestPath } of writeEntr
     stale,
   };
 }
+// Anything in the pack directory that the manifest does not carry is deleted. A dataset that stops
+// existing - hadith.json, when the corpus split into nine books - otherwise stays in the repository
+// and in the deploy, so every reader who downloads the pack pays for the corpus twice. This is the
+// only place that knows the whole set of files, which is why the deletion lives here.
+//
+// It deletes exactly what the PREVIOUS manifest declared and this one does not - not everything the
+// new manifest happens not to mention. kids_level_catalog.json lives in this directory and is not an
+// exported dataset, so "not in the manifest" would have deleted a file the app reads.
+const writtenPaths = new Set(Object.values(manifest.datasets).map((definition) => definition.path));
+const previousPaths = Object.values(previous.datasets ?? {})
+  .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
+  .filter((value) => value !== null);
+for (const stalePath of previousPaths) {
+  if (writtenPaths.has(stalePath)) continue;
+  const relative = stalePath.replace(/^\/offline-content\/v1\//, '');
+  if (!relative || relative.includes('..')) continue;
+  await rm(path.join(outputDir, relative), { force: true });
+  console.log(`[offline-export] removed ${stalePath}: the previous manifest carried it and this one does not`);
+}
+
 await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 console.log(`[offline-export] Wrote ${Object.keys(manifest.datasets).length} validated datasets; version ${manifest.version}`);
