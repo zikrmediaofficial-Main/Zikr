@@ -1192,6 +1192,10 @@ export class RamlScene {
   /** Guardrails and the like: they stop the car, and they are tuned apart from the buildings. */
   private barriers: ReturnType<typeof railBarriers>;
   private input: DriveInput = { throttle: 0, brake: 0, steer: 0, reverse: 0 };
+  /** The last setInput() call, for telling a broken binding from a car that cannot turn. */
+  private inputAccepted = "(none)";
+  private inputAcceptedAt = 0;
+  private inputAcceptedCount = 0;
   private destination: Destination | null = null;
   private seconds = 0;
   private damage = 0;
@@ -1592,6 +1596,20 @@ export class RamlScene {
       delivered: this.economy.delivered,
       target: this.economy.target,
       cash: this.economy.cash,
+      // What the scene was last told, and how long ago. A car that will not turn reads the same
+      // from the outside whether the input never arrived or the physics ignored it; these fields
+      // are the difference, and their absence is why a stuck car cost four sessions.
+      input: {
+        throttle: this.input.throttle,
+        brake: this.input.brake,
+        steer: this.input.steer,
+        reverse: this.input.reverse ?? 0,
+      },
+      inputAccepted: this.inputAccepted,
+      inputAgeMs: Math.round(
+        (typeof performance !== "undefined" ? performance.now() : 0) - this.inputAcceptedAt,
+      ),
+      inputAcceptedCount: this.inputAcceptedCount,
     };
   }
 
@@ -2451,6 +2469,12 @@ export class RamlScene {
   setInput(input: Partial<DriveInput>) {
     if (input.throttle || input.brake || input.reverse) this.cruise = null;
     this.input = { ...this.input, ...input };
+    // Stamped so snapshot() can answer "did the input arrive?" separately from "did the car
+    // turn?". Those two questions look identical from outside the car and need different fixes:
+    // one is a binding, the other is the physics or a constraint.
+    this.inputAccepted = Object.keys(input).join("+") || "(empty)";
+    this.inputAcceptedAt = typeof performance !== "undefined" ? performance.now() : 0;
+    this.inputAcceptedCount += 1;
   }
 
   start() {
