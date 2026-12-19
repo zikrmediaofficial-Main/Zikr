@@ -28,11 +28,14 @@ Two rules, both found by looking at plates the checker and the eye agreed on:
    picture of a light.** The accepted night mosque, the clay room with a lamp niche and the paper-cut
    lane all have a source whose fall-off does work on a wall or a floor. The rejected dawn well had the
    sun as a bright disc in the sky and read as a picture of a sun.
-2. **Daylight collapses the palette; night holds it.** Three attempts at a dawn or day plate on this
-   route all came back as a single warm wash - no second colour, no shadow side, nothing for the caption
-   to sit against. Every night plate held indigo plus amber without being asked twice. So the working
-   rule is to shoot a place at night or dusk, and if a day version is wanted, name the shadow side
-   explicitly ("deep indigo and teal only in the shadowed side of the wall") and expect to fail once.
+2. **Observed, not a law: on this route and this material, three dawn or day prompts came back as a
+   single warm wash** - no second colour, no shadow side, nothing for the caption to sit against - while
+   every night plate held indigo plus amber without being asked twice. The count is three failures out of
+   three attempts, all on clay or paper-cut, all through the same free image route. That is evidence
+   about a route, not a rule about daylight, and a different model or a different material could falsify
+   it in one attempt. What it justifies is a habit: try a place at night or dusk first, and if a day
+   version is wanted, name the shadow side explicitly ("deep indigo and teal only in the shadowed side of
+   the wall") and budget one failed attempt.
 
 ## Style two: paper-cut
 
