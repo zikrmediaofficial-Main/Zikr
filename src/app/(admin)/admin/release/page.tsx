@@ -210,7 +210,9 @@ export default async function AdminReleasePage({
                     : "لم ينجح فحص مفتاح توقيع Git بعد. لن يتم إنشاء commit أو tag حتى يمر الفحص."}
             </p>
             {signingPreflight?.mainSha ? (
-              <p className="mt-1 break-all font-mono text-xs text-brand-cream/45">main: {signingPreflight.mainSha}</p>
+              <p className="mt-1 break-all font-mono text-xs text-brand-cream/45">
+                آخر commit على main، وهو ما يقرأه فحص التوقيع: {signingPreflight.mainSha}
+              </p>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -352,14 +354,37 @@ export default async function AdminReleasePage({
         ) : null}
       </section>
 
+      {/* Four different commits appear on this page and, unlabelled, they read as a page that
+          cannot make up its mind: what is on main, what this deployment was built from, what the
+          last release operation built from, and what the newest stable tag points at. They are
+          four answers to four questions, and during a deploy or a release they are supposed to
+          differ. Each one says which question it answers now. */}
+      <AdminCard title="أي التزام تقرأ؟">
+        <p className="text-sm leading-7 arabic-muted">
+          أربعة التزامات تظهر في هذه الصفحة، ولكل واحد منها سؤال مختلف: ما على main (يقرأه فحص
+          التوقيع)، وما بُني منه هذا النشر، وما بنت منه آخر عملية إصدار، وما يشير إليه أحدث وسم
+          مستقر. اختلافها ليس خطأً؛ اختلافها هو الفرق بين ما شُحن وما يُشحن.
+        </p>
+      </AdminCard>
+
       <section className="grid gap-4 md:grid-cols-3">
         <AdminCard>
-          <p className="text-xs text-ink-faint">الفرع الحالي</p>
+          <p className="text-xs text-ink-faint">فرع هذا النشر</p>
           <p className="mt-2 font-mono text-sm text-brand-cream/70">{branch}</p>
+          {branch === "غير متاح" ? (
+            <p className="mt-2 text-xs leading-6 text-ink-faint">
+              غير متاح لأن بيئة النشر لا تزوّد اسم الفرع؛ الالتزام أدناه هو ما بُني منه النشر فعلًا.
+            </p>
+          ) : null}
         </AdminCard>
         <AdminCard className="md:col-span-2">
-          <p className="text-xs text-ink-faint">Commit الواجهة الحالية</p>
+          <p className="text-xs text-ink-faint">الالتزام الذي بُني منه هذا النشر</p>
           <p className="mt-2 break-all font-mono text-sm text-brand-cream/70">{commit}</p>
+          {commit === "غير متاح" ? (
+            <p className="mt-2 text-xs leading-6 text-ink-faint">
+              غير متاح لأن بيئة النشر لا تزوّد الالتزام؛ ما على main أعلاه هو أقرب مرجع.
+            </p>
+          ) : null}
         </AdminCard>
       </section>
 

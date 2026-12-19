@@ -215,8 +215,12 @@ export default function AdminMediaPage() {
 
       <AdminCardGrid columns={3}>
         <AdminCard><p className="text-xs text-ink-faint">إجمالي الأصول</p><p className="mt-2 text-3xl font-bold text-brand-cream">{totalCount ?? "غير متاح"}</p></AdminCard>
-        <AdminCard><p className="text-xs text-ink-faint">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{pendingRights}</p></AdminCard>
-        <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></AdminCard>
+        {/* A zero has two meanings on this page and they are not the same: "no asset in the newest
+            three hundred needs rights review" and "there are no assets at all". Printed as 0 the
+            second reads as the first, which is a clean bill of health for an empty library. So an
+            empty library prints «—» and the sentence under the cards says why. */}
+        <AdminCard><p className="text-xs text-ink-faint">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{assets.length ? pendingRights : "—"}</p></AdminCard>
+        <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{assets.length ? published : "—"}</p></AdminCard>
       </AdminCardGrid>
 
       <AdminCard title="رفع أصل جديد" className="space-y-4">
@@ -231,7 +235,15 @@ export default function AdminMediaPage() {
         <Button variant="primary" disabled={busy || !file} onClick={() => void upload()}>{busy ? "جاري التنفيذ..." : "رفع وتسجيل الأصل"}</Button>
       </AdminCard>
 
-      <p className="text-xs text-ink-faint">يعرض الجدول أحدث 300 أصل؛ إجمالي العدد أعلاه محسوب من قاعدة البيانات. مؤشرا الحقوق وحالة النشر محسوبان على هذه الـ300 فقط.</p>
+      {/* The caption claimed the total above is computed from the database while the card above
+          it could print «غير متاح»: the sentence and the number disagreed on the same screen.
+          Now the sentence says which of the two happened. */}
+      <p className="text-xs text-ink-faint">
+        {totalCount === null
+          ? "يعرض الجدول أحدث 300 أصل. تعذّرت قراءة إجمالي الأصول من قاعدة البيانات الآن، فالرقم أعلاه «غير متاح» وليس صفرًا."
+          : `يعرض الجدول أحدث 300 أصل من ${totalCount.toLocaleString("ar-EG-u-nu-latn")}؛ الإجمالي مقروء من قاعدة البيانات. مؤشرا الحقوق وحالة النشر محسوبان على هذه الـ300 فقط.`}
+        {assets.length === 0 ? " ولا أصول بعد، فالشُرَط أعلاه تعني «لا شيء بعد» لا «لا مشكلة»." : ""}
+      </p>
 
       <AdminCard padded={false}>
         <AdminTable

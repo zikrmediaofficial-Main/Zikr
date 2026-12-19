@@ -203,9 +203,13 @@ export async function AdminPlatformCommandCenter() {
               <BellRing size={18} className="text-red-300" />
               <h2 id="automatic-queue-alerts-heading" className="text-lg font-bold text-red-100">تنبيهات تشغيلية تلقائية</h2>
             </div>
-            {hasAdminPermission(role, "notifications.manage") ? (
-              <Link href="/admin/notifications" className="text-xs text-brand-gold hover:underline">سجل التنبيهات</Link>
-            ) : null}
+            {/* These alerts are computed from queue state at render time. They are not rows in
+                the notifications table, so /admin/notifications — which lists exactly those rows —
+                answered «لا توجد تنبيهات» to the operator who followed this link from a page that
+                was showing one. A link that promises a log has to open a log; this one promised
+                one that has never existed, so the promise is gone and the sentence says where the
+                numbers come from instead. */}
+            <p className="text-xs text-brand-cream/60">محسوبة من حالة الطوابير الآن، لا من سجل التنبيهات.</p>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {queueAlerts.map((alert) => (

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/card";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { readAdminRows } from "@/features/admin/services/safe-read";
@@ -44,10 +45,25 @@ async function getRecentAdminActions(): Promise<{ rows: AdminActionAudit[]; ok: 
   }
 }
 
-async function getUsers(): Promise<{ rows: UserProfile[]; ok: boolean }> {
+/**
+ * A page of users, newest first.
+ *
+ * The list used to be one read with limit=200 and no way past it: the 201st account had no
+ * route, and the page could not say so. It pages by cursor on created_at now — the same shape
+ * as the audit log — so «عرض 200 من 340» comes with a way to the other 140.
+ */
+const PAGE_SIZE = 200;
+
+function buildUsersHref(params: { before?: string | null }): string {
+  return params.before ? `/admin/users?before=${encodeURIComponent(params.before)}` : "/admin/users";
+}
+
+async function getUsers(before: string): Promise<{ rows: UserProfile[]; ok: boolean }> {
   try {
     const users = await supabaseServerAdminRequest<UserProfile[]>(
-      "/rest/v1/profiles?select=id,display_name,email,role,avatar_url,created_at,updated_at&order=created_at.desc&limit=200",
+      "/rest/v1/profiles?select=id,display_name,email,role,avatar_url,created_at,updated_at" +
+        (before ? `&created_at=lt.${encodeURIComponent(before)}` : "") +
+        `&order=created_at.desc&limit=${PAGE_SIZE}`,
       { cache: "no-store" }
     );
     const userIds = (users ?? []).map((user) => user.id).filter(Boolean);
@@ -82,7 +98,13 @@ async function getTotalUsers(): Promise<number | null> {
   }
 }
 
-export default async function AdminUsersPage() {
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ before?: string }>;
+}) {
+  const params = await searchParams;
+  const before = typeof params.before === "string" && params.before.trim() ? params.before.trim() : "";
   const currentAdmin = await requireAdminPermission("users.read");
   const canReadAudit = hasAdminPermission(currentAdmin.role, "audit.read");
   const canManageRoles = hasAdminPermission(currentAdmin.role, "users.roles");
@@ -91,7 +113,7 @@ export default async function AdminUsersPage() {
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const [users, totalUsers, recentActions, adminAssignments, legacyAdmins, recentProfiles] = await Promise.all([
-    getUsers(),
+    getUsers(before),
     getTotalUsers(),
     canReadAudit ? getRecentAdminActions() : Promise.resolve({ rows: [], ok: false }),
     readAdminRows<{ user_id: string }>(
@@ -117,6 +139,10 @@ export default async function AdminUsersPage() {
   ]);
   const adminCount = adminIds.size;
   const recentCount = recentProfiles.ok ? recentProfiles.rows.length : 0;
+  const oldestLoaded = users.rows[users.rows.length - 1]?.created_at ?? null;
+  const olderHref =
+    users.ok && users.rows.length === PAGE_SIZE && oldestLoaded ? buildUsersHref({ before: oldestLoaded }) : null;
+  const newerHref = before ? buildUsersHref({}) : null;
 
   return (
     <Container className="space-y-8 py-10 text-right">
@@ -151,7 +177,9 @@ export default async function AdminUsersPage() {
             </p>
           </div>
           <span className="rounded-full bg-brand-gold/10 px-3 py-1 text-xs text-brand-gold">
-            حتى 200 مستخدم في الصفحة
+            {totalUsers === null
+              ? `حتى ${PAGE_SIZE} مستخدم في الدفعة`
+              : `${users.rows.length.toLocaleString("ar-EG-u-nu-latn")} من ${totalUsers.toLocaleString("ar-EG-u-nu-latn")} مستخدم`}
           </span>
         </div>
         {!users.ok ? (
@@ -166,6 +194,27 @@ export default async function AdminUsersPage() {
             canAssignFullAdminAccounts={canAssignFullAdminAccounts}
           />
         )}
+        {users.ok ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/10 pt-3 text-xs arabic-muted">
+            <span>
+              {totalUsers === null
+                ? `الدفعة تعرض ${users.rows.length.toLocaleString("ar-EG-u-nu-latn")} مستخدم، وتعذر قراءة الإجمالي من قاعدة البيانات.`
+                : `الدفعة تعرض ${users.rows.length.toLocaleString("ar-EG-u-nu-latn")} من ${totalUsers.toLocaleString("ar-EG-u-nu-latn")} مستخدم، مرتبين بالأحدث تسجيلًا.`}
+            </span>
+            <span className="flex items-center gap-3">
+              {newerHref ? (
+                <Link href={newerHref} className="text-brand-gold hover:underline">
+                  الأحدث ←
+                </Link>
+              ) : null}
+              {olderHref ? (
+                <Link href={olderHref} className="text-brand-gold hover:underline">
+                  الأقدم من هذه الدفعة ←
+                </Link>
+              ) : null}
+            </span>
+          </div>
+        ) : null}
       </Card>
 
       <RolePermissionsMatrix />

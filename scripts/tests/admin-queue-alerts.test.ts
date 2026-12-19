@@ -146,3 +146,24 @@ for (const workflow of [videoWorkflow, socialWorkflow]) {
 }
 
 console.log("Queue alert retry window and per-channel delivery contracts passed.");
+
+// The dashboard's queue alerts are computed from queue state, not read from the notifications
+// table. The card used to carry a «سجل التنبيهات» link to /admin/notifications, and that page
+// lists notifications rows only — so an operator who followed it from a page that was showing a
+// failed queue landed on «لا توجد تنبيهات». A link that promises a log has to open a log.
+{
+  const commandCenter = readFileSync(
+    "src/features/admin/components/admin-platform-command-center.tsx",
+    "utf8",
+  );
+  assert.doesNotMatch(
+    commandCenter,
+    /href="\/admin\/notifications"[^>]*>\s*سجل التنبيهات/,
+    "the queue alerts must not promise a log the notifications page cannot show",
+  );
+  assert.match(
+    commandCenter,
+    /محسوبة من حالة الطوابير الآن/,
+    "and the section has to say where its numbers come from instead",
+  );
+}
