@@ -1080,6 +1080,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     <KidsGameStage theme="library" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}>
       <KidsGameWorld gameId="zikr-quiz" />
       <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish, QUIZ_LEVELS)} /></div>} />
+      {isEnglish && <p role="note" className="mx-4 mt-3 text-xs leading-6 text-brand-cream/55 sm:mx-6">Question text and answer choices remain in their verified original Arabic wording.</p>}
       <div className="px-3 sm:px-6">
       <div className="p-3 sm:p-4" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #10242e, #081820)" }}>
         {isEnglish && <p role="note" className="mb-2 text-[11px] leading-5" style={{ color: "rgba(246,239,221,0.55)" }}>Questions and answers stay in their verified Arabic. Only the game's own text follows the language setting.</p>}

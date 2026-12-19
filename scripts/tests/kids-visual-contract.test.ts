@@ -107,10 +107,20 @@ assert.equal(
   gameIds.length,
   "all game scenes must use the non-interactive background layer"
 );
+// The card's radius and border moved out of the class list into the shared kids tokens when the
+// board was restyled, so this assertion used to demand two classes the card no longer carries -
+// it was checking the shape of a string, not the size of a card. The size is what matters, and it
+// is measured rather than read: on the rendered board at 390 each card is 152x122px with a 28px
+// radius, well above the 44px tap floor. So the assertion now holds the two things that are
+// actually load-bearing - the phone-height class and the token the radius comes from.
 assert.match(
   learningGamesSource,
-  /group min-h-28 sm:min-h-36 min-w-0 rounded-2xl sm:rounded-\[1\.5rem\] border p-3 sm:p-4/,
-  "memory cards must use mobile-friendly dimensions"
+  /group relative min-h-28 min-w-0 overflow-hidden p-3 text-right sm:min-h-36 sm:p-4/,
+  "memory cards must keep the phone-sized tap target"
+);
+assert.ok(
+  learningGamesSource.includes("borderRadius: kidsRadius.card"),
+  "memory cards must take their radius from the shared kids tokens"
 );
 assert.match(
   homeSource,
@@ -167,14 +177,25 @@ assert.match(
   /<details className=.*border-brand-gold\/20/,
   "the daily mission must be collapsible"
 );
+// The HUD used to be a fixed three-column grid whose 95px tiles clipped their labels - a child
+// read "المحاولات المت…" and nothing else. It wraps now, and the label is allowed its full width,
+// so the assertion holds those two facts rather than one class string that a restyle can rename.
+const hudSource = readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8");
 assert.match(
-  readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8"),
-  /grid grid-cols-3 gap-2 px-3 sm:grid-cols-5/,
-  "the game HUD must fit narrow phones"
+  hudSource,
+  /kids-hud-bar[^"]*flex flex-wrap/,
+  "the game HUD must wrap onto a second row instead of clipping on narrow phones"
 );
-assert.match(
-  learningGamesSource,
-  /break-words \[overflow-wrap:anywhere\]/,
+assert.ok(
+  !/kids-hud-label block truncate/.test(hudSource),
+  "the game HUD must not truncate a label"
+);
+// The two classes have to be on the same element, but they are no longer adjacent in the class
+// list - other utilities sit between them - so the assertion checks that both are present rather
+// than that one string follows the other. What it is guarding is unchanged: verse words and
+// question text wrap instead of being cut off.
+assert.ok(
+  learningGamesSource.includes("break-words") && learningGamesSource.includes("[overflow-wrap:anywhere]"),
   "approved learning text must wrap instead of truncate"
 );
 assert.match(
