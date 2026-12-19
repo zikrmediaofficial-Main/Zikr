@@ -273,13 +273,15 @@ async function handlePurge(
  * appears for them. It stops by itself at the timestamp below - a probe that needs a deploy to
  * turn off is a probe that stays on.
  *
- * It writes at console.error, not console.log, and that is not a mistake. The first version used
- * console.log and produced nothing: on 2026-12-19 between 04:42Z and 05:12Z this account's
- * Workers Logs recorded 215 events at level=error and ZERO at level=log, while 190 API requests
- * of my own were recorded as request events in the same window. The probe was in the deployed
- * bundle (verified in the served script), was called before the handler, and was invisible
- * because of the level it wrote at. console.error is the level this account actually captures,
- * which the cache-version lines prove (26 events in 24h).
+ * Reading these lines back needs the right key, and the first reader (me) got it wrong twice.
+ * A JSON console line is not stored as a message: the object is parsed into structured fields and
+ * $metadata.message is EMPTY, so the query is on `zikrApiProbe`, `path` and `host`, never on the
+ * message text. And console.log IS captured - at $metadata.level = info, not at level = log.
+ * On 2026-12-19 a window that recorded 35 zikrApiProbe lines at level=info also recorded zero at
+ * level=log, which is how "the probe is silent" was concluded about a probe that was working.
+ *
+ * The level here is console.error only because that change was already made and is harmless; it
+ * is not what made the probe visible.
  */
 const API_PROBE_UNTIL = Date.parse("2026-12-19T14:00:00Z");
 const API_PROBE_SAMPLE = 0.1;
