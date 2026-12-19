@@ -374,6 +374,7 @@ assert.ok(releaseAdminPage.includes("android-signing-preflight") && releaseAdmin
 assert.ok(releaseAdminPage.includes("disabled={!signingPreflight?.ready || operationIsActive || operationNeedsReview}"), "Release action must remain disabled until protected GPG preflight succeeds");
 assert.equal(releaseAdminPage.includes("SIGNED_RELEASE_BLOCKER"), false, "Release page must not retain the permanent signing blocker");
 const signingPreflightWorkflow = read(".github/workflows/android-release-signing-preflight.yml");
+const releaseTagSignatureWorkflow = read(".github/workflows/android-release-tag-must-be-signed.yml");
 const signingWorkflow = read(".github/workflows/sign-android-release-tag.yml");
 for (const workflow of [signingPreflightWorkflow, signingWorkflow]) {
   assert.ok(
@@ -402,6 +403,26 @@ assert.ok(
   "GPG workflows must not gate on a username key listing: it answered 404 for the configured account while GitHub verified every production tag",
 );
 assert.ok(publish.includes("GitHub cryptographic tag signature and exact commit target"), "Publisher must re-check the signed tag before uploading APK/AAB");
+assert.ok(
+  releaseTagSignatureWorkflow.includes('tags:') && releaseTagSignatureWorkflow.includes('- "v*"'),
+  "the tag-signature check must run when a release tag is pushed, which is the only moment the failure can be acted on",
+);
+assert.ok(
+  releaseTagSignatureWorkflow.includes('.object.type') && releaseTagSignatureWorkflow.includes("lightweight"),
+  "it must tell a lightweight tag from a signed tag object and say so, rather than failing on a signature that does not exist",
+);
+assert.ok(
+  releaseTagSignatureWorkflow.includes(".verification.verified") && releaseTagSignatureWorkflow.includes('"valid"'),
+  "a tag object is not enough: GitHub must verify its signature",
+);
+assert.ok(
+  releaseTagSignatureWorkflow.includes("ANDROID_RELEASE_SIGNING_EMAIL") && releaseTagSignatureWorkflow.includes(".tagger.email"),
+  "it must bind the tag to the configured signing identity, not only to any key GitHub happens to know",
+);
+assert.ok(
+  !releaseTagSignatureWorkflow.includes("ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY"),
+  "this check needs no key material: holding the private key to verify a public signature is exposure for nothing",
+);
 
 const applicationBuildDocsJob = releaseWorkflow.split("- application-build-docs:")[1]?.split("\n      - ")[0] ?? "";
 assert.ok(applicationBuildDocsJob.includes("branches:\n              only:\n                - main"), "Application build/docs verification must remain required for main");

@@ -1,0 +1,95 @@
+name: Android release tag is signed
+
+# A release tag that is not a signed tag object ties a release to a commit by trust alone: anyone
+# with push access can move the ref to another commit and nothing anywhere would notice.
+#
+# On 2026-12-19 the repository had three of them - v1.1.22, v1.1.23 and v1.1.24 are all lightweight
+# refs straight to commits, and sign-android-release-tag.yml, the workflow that creates signed tags,
+# had never run. The fact was found by accident, in a preflight that ran on every push to main and
+# reported it as a signing-key failure, which was both wrong and unactionable: the tag was not
+# signed by the wrong key, it was not signed at all.
+#
+# So the failure lives here, where it can be acted on and where it costs nothing until it matters:
+# the moment a vX.Y.Z tag is pushed. The preflight on main keeps proving the key and GitHub's
+# verdict on a signed tag; this proves the thing that actually ships.
+#
+# It needs no key material. GitHub's own verdict on the tag object is the answer, read through the
+# API with the workflow's token, so this job cannot leak a signing key by being the one that holds
+# it. The identity is bound with the repository variables the signer already uses.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to check, for a re-run against a tag that already exists"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  signed:
+    name: The release tag is a signed tag object
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The pushed tag must be a signed tag object
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_NAME: ${{ vars.ANDROID_RELEASE_SIGNING_NAME }}
+          SIGNING_EMAIL: ${{ vars.ANDROID_RELEASE_SIGNING_EMAIL }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          api() {
+            curl --fail --silent --show-error \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "$@"
+          }
+          REF_JSON="$(api "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          OBJECT_TYPE="$(jq -r '.object.type // ""' <<< "$REF_JSON")"
+          OBJECT_SHA="$(jq -r '.object.sha // ""' <<< "$REF_JSON")"
+          if [[ "$OBJECT_TYPE" == "commit" ]]; then
+            cat <<MSG
+          ::error title=Release tag is not signed::${TAG} is a lightweight tag: it points straight at commit ${OBJECT_SHA}, so it carries no signature at all. A release published under it is tied to its commit by trust, and the ref can be moved to another commit without anything noticing. Create it with the sign-android-release-tag workflow, which makes a signed tag object.
+          MSG
+            {
+              echo "### ${TAG} is not a signed tag"
+              echo
+              echo "It is a lightweight ref to \`${OBJECT_SHA}\`: no tag object, no signature, nothing to verify."
+              echo
+              echo "Use **Sign Android release tag** to create a signed tag object for the release commit."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          [[ "$OBJECT_TYPE" == "tag" ]] || { echo "::error::Cannot read tag ${TAG} (object type: ${OBJECT_TYPE:-unknown})"; exit 1; }
+          TAG_JSON="$(api "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/tags/${OBJECT_SHA}")"
+          VERIFIED="$(jq -r '.verification.verified // false' <<< "$TAG_JSON")"
+          REASON="$(jq -r '.verification.reason // ""' <<< "$TAG_JSON")"
+          TAGGER_NAME="$(jq -r '.tagger.name // ""' <<< "$TAG_JSON")"
+          TAGGER_EMAIL="$(jq -r '.tagger.email // ""' <<< "$TAG_JSON")"
+          TARGET_SHA="$(jq -r '.object.sha // ""' <<< "$TAG_JSON")"
+          if [[ "$VERIFIED" != "true" || "$REASON" != "valid" ]]; then
+            echo "::error title=Release tag signature is not valid::GitHub does not verify ${TAG} (verified=${VERIFIED}, reason=${REASON}). A tag object exists but its signature is unknown or invalid, so it proves no more than a lightweight tag would."
+            exit 1
+          fi
+          if [[ -n "${SIGNING_EMAIL:-}" && "$TAGGER_EMAIL" != "$SIGNING_EMAIL" ]]; then
+            echo "::error title=Release tag was signed by another identity::${TAG} is tagged by ${TAGGER_EMAIL}, not the configured ${SIGNING_EMAIL}"
+            exit 1
+          fi
+          if [[ -n "${SIGNING_NAME:-}" && "$TAGGER_NAME" != "$SIGNING_NAME" ]]; then
+            echo "::error title=Release tag was signed by another identity::${TAG} is tagged by '${TAGGER_NAME}', not the configured '${SIGNING_NAME}'"
+            exit 1
+          fi
+          echo "${TAG} is a signed tag object GitHub verifies, tagged by ${TAGGER_NAME} <${TAGGER_EMAIL}>, pointing at commit ${TARGET_SHA}."
+          {
+            echo "### ${TAG} is signed"
+            echo
+            echo "GitHub verifies the signature (reason: \`${REASON}\`), the tagger is \`${TAGGER_NAME} <${TAGGER_EMAIL}>\`, and it points at \`${TARGET_SHA}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
