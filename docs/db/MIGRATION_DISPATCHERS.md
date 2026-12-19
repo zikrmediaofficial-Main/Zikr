@@ -16,7 +16,7 @@ dispatched on this instance; either record points at the other.
 | `apply-hadith-index-migrations.yml` | none | Its two hadith index files, on every dispatch | Not applicable - the dispatch is the instruction. |
 | `apply-tiktok-provider-migration.yml` | none | `20261212083000_tiktok_oauth_provider_allowed.sql`, on every dispatch | Not applicable - the dispatch is the instruction. |
 | `apply-videos-public-read-policy.yml` | none | `20261212110000_videos_public_read_audience_marker.sql`, on every dispatch | Not applicable - the dispatch is the instruction. |
-| `apply-supabase-migration.yml` | `migration`, `dry_run` | Exactly the one file named in `migration`, refused unless it is `supabase/migrations/<14 digits>_<name>.sql`, present at the commit, and creates a constraint or an index it can read back | Nothing. An empty input is refused before the token is read; `dry_run=true` prints the file and what would be verified without applying anything. |
+| `apply-supabase-migration.yml` | `migration`, `dry_run` | Exactly the one file named in `migration`, refused unless it is `supabase/migrations/<14 digits>_<name>.sql`, present at the commit, and creates a constraint, an index, a trigger or a function it can read back | Nothing. An empty input is refused before the token is read; `dry_run=true` prints the file and what would be verified without applying anything. |
 
 ### The generic dispatcher, and why it is the one to reach for
 
@@ -26,7 +26,17 @@ in this table carried a hardcoded list, which made applying a migration mean wri
 migration. It also writes the `schema_migrations` row itself in the same run, since the management query
 endpoint does not touch the ledger, and it prints the definitions it reads back - `pg_get_constraintdef`
 with an assertion that every literal the file allows appears in it, `pg_get_indexdef` with `indisvalid` and
-`indisready` - so a green run carries its own evidence.
+`indisready`, `pg_get_triggerdef` with `tgenabled` - so a green run carries its own evidence.
+
+A function is the fourth kind of object, and the hardest to prove, because it has no name-and-shape check
+that means anything: a function that exists with the wrong body is the same lie as a trigger that exists
+and does nothing. So the workflow reads `pg_get_functiondef` for every function the file names **before**
+it applies anything, then reads it again afterwards, prints both digests, and asserts that the definition
+the catalog now holds contains the body the file declares and does not contain the definition it replaced.
+That pair is the proof: the after-body alone cannot tell an apply that wrote the body from an apply that
+found it already there. On 2026-12-19 this is what turned `20261219023000_offline_export_page_direction_and_empty_where.sql`
+from a file whose object the route could not prove into an apply that printed the replaced body and the
+new one.
 
 ## Rules that follow from the table
 
