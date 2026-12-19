@@ -48,7 +48,7 @@ export const APPROVED_RECITATION_SOURCES = [
     "sourceUrl": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
     "coverage": "verses",
     "aliases": [],
-    "workTitle": null,
+    "workTitle": "Qur'an recitation, murattal Hafs an Asim, by AbdulBaset AbdulSamad (عبد الباسط عبد الصمد)",
     "usableChapters": [
       [
         1,
@@ -67,7 +67,7 @@ export const APPROVED_AUDIO_HOSTS = [
 /** One digest per register field, so a drift can be named rather than described. */
 export const APPROVED_SOURCES_FIELD_DIGESTS = {
   "version": "d4735e3a265e16ee",
-  "sources": "3c9b0b3d6954aa05",
+  "sources": "57b8e7a5d2c0022a",
   "sourceHosts": "649f51cd7637c775"
 } as const;
 
