@@ -1371,6 +1371,7 @@ jobs:
       # It runs after the warm step on purpose: a cold isolate legitimately takes seconds here,
       # and a gate that fails on cold is a gate that gets re-run until it passes.
       - name: Assert search answers with results
+        id: search
         if: ${{ !cancelled() }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -1738,6 +1739,7 @@ jobs:
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
       - name: Roll back when the deploy fails its health check or its contrast net
+        id: rollback
         # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
         # failed deploy, and under the old `failure() && (...)` shape a failed deploy that tripped
         # neither check left a bad build serving while the condition read as false. Requiring the
@@ -1810,6 +1812,68 @@ jobs:
           ' "$previous" "$previous_admin" "$uploaded" "$uploaded_admin"
           node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
           echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check (both Workers), and the rollback was verified by reading the active version back."
+
+      # A rollback and a cancellation are the two ways production ends up on a commit nobody chose,
+      # and until 2026-12-19 neither said so. That morning a contrast failure on b63a42e6 tripped
+      # the rollback above, which rebound production to 2e6a375a. The run concluded "failure" while
+      # naming the contrast check, and production sat eleven commits behind main for an hour with
+      # nothing in the workflow saying where it was. The rollback was the right safety action; the
+      # silence was the defect.
+      #
+      # This reads the served commit the way the rest of the pipeline reads it - unique
+      # cache-buster, no cf-cache-status and no age - and states both numbers in the log and the
+      # summary. It cannot re-dispatch: this job holds contents: read and actions: read, and
+      # widening that so a failed deploy can start another deploy is a worse trade than a red that
+      # names the gap, which deploy-drift-watch.yml picks up within half an hour.
+      - name: Say where production actually is after a rollback or a cancellation
+        if: always() && (cancelled() || steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure')
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          base=https://zikrmediaofficial.dpdns.org
+          served=""
+          for attempt in 1 2 3; do
+            body=$(curl -sS -m 20 -H "cache-control: no-cache" -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" "$base/api/health?cb=$(date +%s%N)-$attempt" || true)
+            served=$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)
+            [ -n "$served" ] && break
+            sleep 5
+          done
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2>/dev/null || true)
+          read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if [ -z "$served" ]; then
+            echo "::warning::Could not read the served commit from $base/api/health at $read_at, so this step cannot say where production is after the rollback or cancellation. That is not a pass."
+            exit 0
+          fi
+          echo "production serves ${served:0:8} at $read_at (this run: ${GITHUB_SHA:0:8}, main: ${main:0:8})"
+          {
+            echo "### Where production is after this run"
+            echo ""
+            echo "- production serves: \`${served:0:8}\` at $read_at"
+            echo "- this run deployed: \`${GITHUB_SHA:0:8}\`"
+            echo "- main is: \`${main:0:8}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$served" = "$GITHUB_SHA" ]; then
+            echo "Production serves this run's commit, so the rollback or cancellation left it where this run put it."
+            exit 0
+          fi
+          if [ -n "$main" ] && [ "$served" = "$main" ]; then
+            echo "Production serves main's head even though this run deployed ${GITHUB_SHA:0:8}; a later deploy has overtaken this one."
+            exit 0
+          fi
+          # Why the deploy failed belongs in the same line as where production is: "rolled back for
+          # a search failure; production serves X, main is Y" tells the whole story, and two
+          # separate places tell half of it each. These are the checks whose failure trips the
+          # rollback; any other failing step is named in its own step in this same job.
+          why=""
+          [ "${{ steps.guard.outcome }}" = "failure" ] && why="$why health-guard"
+          [ "${{ steps.search.outcome }}" = "failure" ] && why="$why search"
+          [ "${{ steps.contrast.outcome }}" = "failure" ] && why="$why contrast"
+          [ "${{ steps.admin_contrast.outcome }}" = "failure" ] && why="$why admin-contrast"
+          [ -z "$why" ] && why=" no post-deploy check reported a failure, so read this run's steps"
+          echo "::error::Rolled back or cancelled for:${why}. Production serves ${served:0:8}, not the ${GITHUB_SHA:0:8} this run deployed (main is ${main:0:8}). A rollback or a cancellation moved it and no other line in this run says so. deploy-drift-watch.yml dispatches on main's head within half an hour; if production still trails main after that, it is stranded and needs a hand dispatch."
+          exit 1
 
       # Burst check against the deployed Worker: six concurrent browser tabs loading the
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.
