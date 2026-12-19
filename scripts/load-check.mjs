@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CHALLENGE_TITLES, classify, exitCodeFor, loadCheckVerdict, titleOf } from "./lib/edge-verdict.mjs";
+import { CHALLENGE_TITLES, PROBE_FAILURE_EXIT, classify, exitCodeFor, loadCheckVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
@@ -44,6 +44,7 @@ import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips 
  * Env: LOAD_CHECK_BASE_URL, LOAD_CHECK_PUBLIC_DOMAIN, CHROME_BIN (default google-chrome).
  */
 import { spawn } from "node:child_process";
+import { appendFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const base = (
@@ -405,6 +406,68 @@ async function publicDomainProbe() {
   }
 }
 
+// ── The probe's own precondition ─────────────────────────────────────────────────────────────
+//
+// Everything below this line measures the site only if this runner is exempt from the zone's
+// traffic guard. It has not been: every burst run from at least 2026-12-18 06:37Z to 2026-12-19
+// 10:32Z was answered by the edge on all 25 routes, ended green, and said "inconclusive" in a line
+// nothing reads. A check that cannot tell "the site is fine" from "I was not allowed to look" has
+// never run, and a green one is worse than none.
+//
+// So one request goes first, with the same shape the burst uses - the CI header when the token is
+// set, and a browser user agent - and it has to come back as a page. If the edge answers instead,
+// that is a probe failure: loud, its own exit code, and the rollback job is told not to act on it,
+// because rolling back a good deploy over a misconfigured probe is the 2026-12-16 mistake.
+const PROBE_USER_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+function writeOutput(name, value) {
+  const file = process.env.GITHUB_OUTPUT;
+  if (!file) return;
+  try {
+    appendFileSync(file, `${name}=${value}\n`);
+  } catch {
+    // A run that cannot write its output still measured; the exit code carries the verdict too.
+  }
+}
+
+async function probeExemption() {
+  const token = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  const headers = { "user-agent": PROBE_USER_AGENT };
+  if (token) headers["x-zikr-ci-smoke"] = token;
+  try {
+    const res = await fetchWithTimeout(`${base}/`, { headers, redirect: "manual" });
+    const body = await res.text();
+    return {
+      status: res.status,
+      verdict: classify({
+        status: res.status,
+        mitigated: res.headers.get("cf-mitigated") ?? "",
+        title: titleOf(body),
+        body,
+      }),
+      headerSent: Boolean(token),
+      body: body.slice(0, 160),
+    };
+  } catch (error) {
+    // Unreachable is not a probe failure: the burst will say the site is down, which is true.
+    return { status: 0, verdict: "unreachable", headerSent: Boolean(token), error: String(error).slice(0, 160) };
+  }
+}
+
+const probe = await probeExemption();
+if (probe.verdict === "challenge" || probe.verdict === "throttled") {
+  console.error(
+    `load check PROBE FAILURE: the edge answered this runner instead of the site - status ${probe.status}, classified ${probe.verdict}, CI header ${probe.headerSent ? "sent" : "NOT SET"}.`,
+  );
+  console.error(
+    `  Nothing about the Worker was measured. This is a broken probe, not a broken site: check that ZIKR_CI_SMOKE_TOKEN is set on the step and that scripts/ci-fetch-header.mjs is still loaded, then re-run.`,
+  );
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::load check PROBE FAILURE: the runner is not exempt from the zone's traffic guard, so this run measured the edge and not the site.`);
+  writeOutput("verdict", "probe-failed");
+  process.exit(PROBE_FAILURE_EXIT);
+}
+
 let tabs = [];
 try {
   await launchChrome();
@@ -654,6 +717,7 @@ if (publicDomain.wall !== "none") {
 
 
 const verdict = loadCheckVerdict({ problems, inconclusive });
+writeOutput("verdict", verdict);
 
 if (verdict === "failed") {
   for (const problem of problems) console.error(`load check FAILED: ${problem}`);
