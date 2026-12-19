@@ -9,6 +9,7 @@ import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/adm
 import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import {
   buildFreeTierRows,
+  describeFreeTierLimit,
   freeTierRegistry,
   readUsageMap,
   summarizeFreeTierRows,
@@ -43,6 +44,22 @@ const WINDOW_LABELS: Record<string, string> = {
 function formatNumber(value: number | null): string {
   if (value === null) return "—";
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+
+/**
+ * Three different facts used to render as one number, and the reader could not tell them apart:
+ *
+ *   usage not recorded  -> the used side prints «—» and the state says «غير مسجل» (already true)
+ *   limit not configured -> nothing in the registry said so, and a missing limit printed as
+ *                           «undefined» or, worse, as a 0 nobody had chosen
+ *   limit set to zero    -> printed as a bare 0 next to «من», which reads as "zero capacity" when
+ *                           the registry means it as a guard: Gemini is at 0 because
+ *                           VIDEO_FREE_ONLY=true, and any usage at all is the breach
+ *
+ * So the limit prints a phrase, not a number, and a zero says what it is for.
+ */
+function unitLabel(service: { unit: string; unitAr?: string }): string {
+  return service.unitAr ?? service.unit;
 }
 
 function formatPercent(value: number | null): string {
@@ -110,7 +127,10 @@ export default async function AdminFreeTierPage() {
       render: (row) => (
         <>
           <p className="whitespace-nowrap tabular-nums">
-            {formatNumber(row.used)} <span className="text-xs text-ink-faint">من {formatNumber(row.limit)} {row.service.unit}</span>
+            {formatNumber(row.used)}{" "}
+            <span className="text-xs text-ink-faint">
+              من {describeFreeTierLimit(row.limit).label} {unitLabel(row.service)}
+            </span>
           </p>
           <p className="mt-1 text-xs tabular-nums text-brand-cream/55">
             {formatPercent(row.percent)}
@@ -182,7 +202,7 @@ export default async function AdminFreeTierPage() {
             {attention.map((row) => (
               <li key={row.service.id}>
                 <span className="font-bold">{row.service.labelAr ?? row.service.name}</span> — {formatNumber(row.used)} من{" "}
-                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallbackAr ?? row.service.fallback ?? "غير محدد"}
+                {describeFreeTierLimit(row.limit).label} {unitLabel(row.service)} ({formatPercent(row.percent)}). البديل: {row.service.fallbackAr ?? row.service.fallback ?? "غير محدد"}
               </li>
             ))}
           </ul>
@@ -221,6 +241,14 @@ export default async function AdminFreeTierPage() {
           emptyDescription="تُقرأ الخدمات من سجل الحدود في المستودع."
           columns={columns}
         />
+        {/* The three states a reader has to be able to tell apart, in the page's own words, because
+            the numbers alone cannot: «—» is a usage nobody recorded, «غير مضبوط» is a limit nobody
+            set, and a zero is a guard somebody set on purpose. */}
+        <p className="border-t border-brand-gold/8 px-4 py-3 text-xs leading-6 text-ink-faint">
+          «—» في خانة الاستهلاك تعني أن الاستهلاك لم يُسجَّل، لا أنه صفر. و«غير مضبوط» تعني أن الحد
+          نفسه غير مضبوط في السجل. و«0 (حد حاجز)» تعني أن الحد صفر لأنه حاجز مقصود — أي استخدام عليه
+          تجاوز، لا أنه خطة بلا سعة.
+        </p>
       </AdminCard>
       <AdminCard className="text-sm leading-7 text-brand-cream/55">
         <h2 className="text-base font-bold text-brand-gold">قواعد الاستهلاك</h2>

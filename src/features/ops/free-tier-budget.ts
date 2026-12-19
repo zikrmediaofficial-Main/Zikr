@@ -26,6 +26,9 @@ export type FreeTierService = {
   /** The same metric in Arabic, for the admin screen; the CLI report keeps `metric`. */
   metricAr?: string;
   unit: string;
+  /** The same unit in Arabic, for the admin screen; the CLI report keeps `unit`. */
+  unitAr?: string;
+  /** A limit of 0 is a guard, not a quota: any usage at all is the breach. */
   limit: number;
   window: FreeTierWindow;
   selfCap?: number;
@@ -63,6 +66,34 @@ export type FreeTierRow = {
 };
 
 export const freeTierRegistry = registryJson as unknown as FreeTierRegistry;
+
+/**
+ * What the limit cell says.
+ *
+ * Three different facts about a limit, and until now the screen could show only two of them as
+ * anything but a number: a limit nobody set (printed as `undefined` or as a 0 nobody chose), a
+ * limit set to zero on purpose (printed as a bare 0 beside «من», which reads as zero capacity),
+ * and a limit that is simply a number. They are separated here rather than in the JSX so the
+ * three cases can be tested without rendering a page.
+ */
+export type FreeTierLimitDescription = {
+  kind: "unconfigured" | "guard" | "set";
+  label: string;
+};
+
+export function describeFreeTierLimit(limit: number | null | undefined): FreeTierLimitDescription {
+  if (typeof limit !== "number" || !Number.isFinite(limit)) {
+    return { kind: "unconfigured", label: "غير مضبوط" };
+  }
+  if (limit === 0) {
+    // Gemini is at 0 because VIDEO_FREE_ONLY=true: the zero is the switch, not the provider.
+    return { kind: "guard", label: "0 (حد حاجز)" };
+  }
+  return {
+    kind: "set",
+    label: Number.isInteger(limit) ? String(limit) : String(Number(limit.toFixed(2))),
+  };
+}
 
 export function effectiveLimit(service: FreeTierService): number {
   return typeof service.selfCap === "number" ? service.selfCap : service.limit;
