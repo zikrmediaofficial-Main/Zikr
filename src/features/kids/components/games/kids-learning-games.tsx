@@ -4,6 +4,15 @@ import { t } from "@/lib/i18n/messages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useManagedTimeouts } from "@/features/kids/components/games/use-managed-timeouts";
+import {
+  kidsCream,
+  kidsEmerald,
+  kidsGold,
+  kidsLine,
+  kidsMotion,
+  kidsRadius,
+  kidsSurfaceStrong,
+} from "@/lib/games/kids-visual-language";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
@@ -328,25 +337,87 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
               ? (isEnglish ? "Card " + (index + 1) + ", hint: matching pair" : "البطاقة " + formatGameNumber(index + 1, isEnglish ? "en" : "ar") + "، تلميح: ضمن الزوج")
               : (isEnglish ? "Card " + (index + 1) + ", hidden" : "البطاقة " + formatGameNumber(index + 1, isEnglish ? "en" : "ar") + "، مخفية");
           const sceneArt = MEMORY_SCENE_ART[card.pairId] ?? MEMORY_SCENE_ART["before-sleep"];
+          const isMatched = matched.includes(card.id);
+          const isHint = hintId === card.pairId && !visible;
+          // One card shape for the whole set: a face that reads at arm's length on a
+          // phone, a back that looks like a card rather than a hole in the board, and a
+          // matched pair that settles into the board instead of fading out of it.
           return (
-            <button key={card.id} type="button" aria-label={cardAccessibleLabel} aria-pressed={visible} disabled={paused || locked || levelFailed || matched.includes(card.id)} onClick={() => choose(card.id)}
+            <button
+              key={card.id}
+              type="button"
+              aria-label={cardAccessibleLabel}
+              aria-pressed={visible}
+              disabled={paused || locked || levelFailed || isMatched}
+              onClick={() => choose(card.id)}
               className={[
-                "group min-h-28 sm:min-h-36 min-w-0 rounded-2xl sm:rounded-[1.5rem] border p-3 sm:p-4 " + (isEnglish && card.side === "situation" ? "text-left" : "text-right") + " transition duration-200",
-                visible ? "border-brand-gold/45 bg-brand-gold/10 shadow-[0_12px_30px_rgba(243,201,105,.08)]" : hintId === card.pairId ? "border-brand-gold/80 bg-brand-gold/5 ring-2 ring-brand-gold/20 animate-pulse" : "border-white/10 bg-[#081823]/90 hover:-translate-y-1 hover:border-brand-emerald/40",
-                matched.includes(card.id) ? "opacity-55" : "",
-              ].join(" ")}>
-              {visible ? <>
-                <div className="flex items-center justify-between"><span className="text-xs font-black text-brand-emerald">{card.side === "situation" ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.situation")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.dhikr"))}</span><StarToken size={26} /></div>
-                <div className="mt-3 flex justify-center">
+                "group relative min-h-28 min-w-0 overflow-hidden p-3 text-right sm:min-h-36 sm:p-4",
+                isEnglish ? "text-left" : "text-right",
+                isMatched ? "cursor-default" : "hover:-translate-y-0.5",
+              ].join(" ")}
+              style={{
+                borderRadius: kidsRadius.card,
+                border: "1px solid " + (isMatched ? "rgba(95,209,166,0.45)" : visible ? "rgba(243,201,105,0.42)" : isHint ? kidsGold : kidsLine),
+                background: visible
+                  ? "linear-gradient(165deg, rgba(243,201,105,0.13), rgba(7,23,31,0.86))"
+                  : "linear-gradient(165deg, rgba(255,255,255,0.07), rgba(7,23,31,0.92))",
+                boxShadow: visible
+                  ? "inset 0 1px 0 rgba(255,255,255,0.07), 0 14px 30px rgba(0,0,0,0.35)"
+                  : "inset 0 1px 0 rgba(255,255,255,0.05), 0 8px 18px rgba(0,0,0,0.28)",
+                transition: `transform ${kidsMotion.reveal} ${kidsMotion.easing}, border-color ${kidsMotion.reveal} ${kidsMotion.easing}, background ${kidsMotion.reveal} ${kidsMotion.easing}`,
+                opacity: isMatched ? 0.82 : 1,
+              }}
+            >
+              {visible ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[11px] font-black"
+                      style={{
+                        color: card.side === "situation" ? kidsGold : kidsEmerald,
+                        background: card.side === "situation" ? "rgba(243,201,105,0.14)" : "rgba(95,209,166,0.14)",
+                      }}
+                    >
+                      {card.side === "situation"
+                        ? t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.situation")
+                        : t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.dhikr")}
+                    </span>
+                    {isMatched ? <span aria-hidden="true" style={{ color: kidsEmerald }}>✓</span> : <StarToken size={22} />}
+                  </div>
+                  <div className="mt-3 flex justify-center">
+                    <div
+                      aria-hidden="true"
+                      className="grid h-16 w-16 place-items-center text-3xl"
+                      style={{
+                        borderRadius: kidsRadius.tile,
+                        border: "1px solid " + (card.side === "situation" ? "rgba(255,255,255,0.12)" : "rgba(243,201,105,0.28)"),
+                        background: card.side === "situation" ? "rgba(255,255,255,0.05)" : "rgba(243,201,105,0.08)",
+                        color: card.side === "situation" ? kidsCream : kidsGold,
+                      }}
+                    >
+                      {card.side === "situation" ? sceneArt.icon : "۞"}
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[13px] leading-6 sm:text-sm sm:leading-7" style={{ color: kidsCream }}>
+                    {cardText}
+                  </p>
+                </>
+              ) : (
+                <div className="grid h-full min-h-24 place-items-center">
                   <div
                     aria-hidden="true"
-                    className={"grid h-16 w-16 place-items-center rounded-2xl border text-4xl shadow-inner " + (card.side === "situation" ? sceneArt.tone : "border-brand-gold/25 bg-brand-gold/5 text-brand-gold")}
+                    className="grid h-14 w-14 place-items-center text-2xl"
+                    style={{
+                      borderRadius: kidsRadius.tile,
+                      border: "1px solid " + (isHint ? kidsGold : "rgba(255,255,255,0.10)"),
+                      background: isHint ? "rgba(243,201,105,0.12)" : "rgba(255,255,255,0.03)",
+                      color: isHint ? kidsGold : "rgba(246,239,221,0.30)",
+                    }}
                   >
-                    {card.side === "situation" ? sceneArt.icon : "۞"}
+                    ۞
                   </div>
                 </div>
-                <p className="mt-3 text-sm leading-7 text-brand-cream">{cardText}</p>
-              </> : <div className="grid h-full min-h-28 place-items-center text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border-2 text-2xl text-white shadow-md" style={{ background: memoryCardBack(getMemoryTheme(levelIndex)).back, borderColor: memoryCardBack(getMemoryTheme(levelIndex)).ring }}>{memoryCardBack(getMemoryTheme(levelIndex)).glyph}</div><p className="mt-3 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hidden-card")}</p></div></div>}
+              )}
             </button>
           );
         })}
