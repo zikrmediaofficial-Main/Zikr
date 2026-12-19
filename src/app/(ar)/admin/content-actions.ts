@@ -126,7 +126,7 @@ export async function scheduleContentPublishAction(formData: FormData) {
   const select = table === "stories"
     ? "id,published,is_approved,user_id"
     : table === "articles"
-      ? "id,published,metadata"
+      ? "id,published,metadata,category_id"
       : "id,published";
   const targets = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -134,6 +134,7 @@ export async function scheduleContentPublishAction(formData: FormData) {
     is_approved?: boolean | null;
     user_id?: string | null;
     metadata?: unknown;
+    category_id?: string | null;
   }>>(
     `/rest/v1/${table}?id=eq.${encodeURIComponent(id)}&select=${select}&limit=1`,
     { method: "GET" },
@@ -150,6 +151,14 @@ export async function scheduleContentPublishAction(formData: FormData) {
       : {};
     if (metadata.automationPublicationHold === true) {
       throw new Error("لا يمكن جدولة المقال أثناء وجود إيقاف نشر صريح؛ أعد مراجعته وانشره يدويًا أولاً.");
+    }
+    // A scheduled article without a shelf cannot publish, and the refusal used to arrive hours
+    // later in a queue row nobody reads: on 19 December two articles were scheduled at 03:08Z and
+    // 08:03Z and both died with "has no shelf (articles.category_id is null)". The publisher is
+    // right to refuse them; the mistake is telling the person who scheduled it hours after they
+    // left the screen. So the same rule is applied here, where the person is still standing.
+    if (!target.category_id) {
+      throw new Error("لا يمكن جدولة مقال بلا قسم: اختَر قسماً للمقال أولاً، لأن النشر سيرفضه بلا قسم بعد ساعات.");
     }
   }
   const activeSchedules = await supabaseServerAdminRequest<Array<{ id: string; status: string }>>(
