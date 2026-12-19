@@ -101,13 +101,12 @@ const EXEMPT = /resource-gate:\s*(bounded|batched|allowed)\b/i;
 /** A whole-line comment, in the three shapes this repository writes: //, /* and a leading *. */
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 
-function git(args, cwd) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+function git(args, cwd, options = {}) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options });
 }
 
 /** Added lines from the diff against `base`, as {file, line, text}. */
 export function addedLines(cwd, base) {
-  const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
   const headSha = git(["rev-parse", "HEAD"], cwd).trim();
   let range = `${base}...HEAD`;
   let baseSha = "";
@@ -128,12 +127,37 @@ export function addedLines(cwd, base) {
     range = "HEAD~1..HEAD";
     note = `base ${base} is HEAD; using HEAD~1`;
   }
+  // The gate reads added lines in source files and nothing else, so the diff is asked for those
+  // paths only. Asking for the whole diff is what broke this on the offline snapshot branch: its
+  // content JSON makes the diff 194 MB, the 64 MB buffer dies with ENOBUFS, and the old code then
+  // fell back to a diff against git's empty tree - the whole repository - which died the same way.
+  // A gate that cannot read its own input must say so rather than report what a failed read looks
+  // like, which is "no finding".
+  const readDiff = (revision) => {
+    const names = git(["diff", "--name-only", "--diff-filter=ACMR", revision], cwd, { stdio: ["ignore", "pipe", "pipe"] })
+      .split("\n")
+      .filter(Boolean)
+      .filter((file) => SOURCE_FILE.test(file) && !SKIP.some((re) => re.test(file)));
+    if (!names.length) return "";
+    return git(["diff", "--unified=0", "--no-color", revision, "--", ...names], cwd);
+  };
   let diff;
   try {
-    diff = git(["diff", "--unified=0", "--no-color", range], cwd);
-  } catch {
-    diff = git(["diff", "--unified=0", "--no-color", `${EMPTY_TREE}..HEAD`], cwd);
-    note = `${note ? note + "; " : ""}no usable parent; reading the whole tree`;
+    diff = readDiff(range);
+  } catch (error) {
+    // A three-dot range needs a merge base, and a shallow checkout of a long-lived branch may not
+    // have one: automation/offline-content-snapshot is merged with main by its own workflow, so its
+    // tip is a merge commit whose parents are outside a depth-1 clone. A two-dot diff needs no
+    // merge base and the path filter above keeps it small, so that is the fallback.
+    try {
+      diff = readDiff(`${base}..HEAD`);
+      note = `${note ? note + "; " : ""}no merge base for ${base}...HEAD; read ${base}..HEAD`;
+    } catch {
+      throw new Error(
+        `resource gate cannot read a diff against ${base}: neither ${base}...HEAD nor ${base}..HEAD could be produced (${error.message}). ` +
+          "Refusing to scan the whole tree, which is what this used to do and what made a shallow checkout fail with ENOBUFS.",
+      );
+    }
   }
   const out = [];
   let file = null;

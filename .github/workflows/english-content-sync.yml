@@ -68,6 +68,12 @@ jobs:
         shell: bash
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # A key that is present but still fails with HTTP 403 "Your API key was reported as
+          # leaked. Please use another API key." is not a transient error and not a missing
+          # secret: Google revoked that key because it found it exposed in public. A revoked key
+          # stays revoked, so the fix is a new key in Google AI Studio, set as this secret and
+          # nowhere else. Never commit a key and never paste one into a workflow, a log or an
+          # issue: that is how the last one was revoked.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
         run: |

@@ -9,9 +9,10 @@ import { getMemorizationProgress } from './actions';
 
 import { pageMetadata } from '@/lib/site';
 
-// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
-// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
-// rather than made dynamic by what it does.
+// Not force-dynamic. It was declared dynamic rather than made dynamic by what it does, and the
+// declaration cost every visitor a fresh render. What it does read - published rows, the feed - is
+// read at build, so the page is prerendered and a visitor costs no database work at all; when the
+// database is unreachable it keeps serving its baked copy instead of failing.
 
 export const metadata = pageMetadata({
   title: 'حفظ القرآن',

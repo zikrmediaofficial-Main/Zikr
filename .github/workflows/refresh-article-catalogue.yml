@@ -145,11 +145,11 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         shell: bash
         env:
-          # Not secrets.GITHUB_TOKEN: this repository has can_approve_pull_request_reviews off, so a
-          # pull request opened with the workflow token is refused - "GitHub Actions is not permitted
-          # to create or approve pull requests". The GH_TOKEN secret is a token that can. The push
-          # still uses the checkout's credentials, which do have contents: write.
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The repository setting can_approve_pull_request_reviews is now on, so the workflow token
+          # can open the pull request itself. GH_TOKEN stays in front only as an override: an
+          # admin-scope personal token sitting in a repo secret used by CI is a blast radius with no
+          # upside, and this job does not need one.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
           set -euo pipefail
           branch="automation/article-catalogue-refresh"

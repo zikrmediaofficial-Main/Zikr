@@ -894,10 +894,18 @@ assert.match(
   /requireAdminStepUpApi\("social\.publish"/,
   "Facebook OAuth connect must require social.publish MFA step-up before starting a publishing-capable flow",
 );
-assert.match(
+// The second factor is gone (19 December 2026), so the result no longer carries a nextPath to
+// narrow. The gate itself must still be there: the flow still refuses a caller without
+// social.publish, and it still refuses when the auth service cannot answer.
+assert.doesNotMatch(
   facebookOAuthConnectSource,
   /"nextPath"\s+in\s+publishStepUp/,
-  "Facebook OAuth connect must narrow the MFA result union before reading its optional nextPath",
+  "Facebook OAuth connect must not read a step-up nextPath any more: the second factor is gone",
+);
+assert.match(
+  facebookOAuthConnectSource,
+  /if \(!publishStepUp\.ok\) \{[\s\S]{0,400}?NextResponse\.redirect\(/,
+  "Facebook OAuth connect must still refuse and send the caller back to the panel when the gate fails",
 );
 assert.match(
   facebookOAuthCallbackSource,
