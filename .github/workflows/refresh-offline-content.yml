@@ -83,6 +83,36 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: pnpm offline:export
 
+      # A prune only deletes. When one deleted a file the app reads - article-search-index.json on
+      # 2026-12-19 - the branch kept the deletion, because this job checks out the existing snapshot
+      # branch and writes only datasets and the manifest, so nothing ever put the file back and the
+      # gate kept failing on an ENOENT that the export had caused and could not see. Anything the
+      # declaration says the pack carries and the branch does not have is taken from main. Driven by
+      # PACK_FILES, so the next generated file is covered by its own declaration rather than by
+      # somebody remembering to add a second list here.
+      - name: Restore the declared pack files the branch has lost
+        run: |
+          set -euo pipefail
+          files="$(node --input-type=module -e 'import { PACK_FILES } from "./scripts/lib/offline-pack-prune.mjs"; console.log(Object.keys(PACK_FILES).join(" "))')"
+          if [ -z "${files}" ]; then
+            echo "::error::PACK_FILES declares no pack files, so this step cannot tell what to restore"
+            exit 1
+          fi
+          for file in ${files}; do
+            path="public/offline-content/v1/${file}"
+            if [ -f "${path}" ]; then
+              echo "present: ${path}"
+              continue
+            fi
+            if git cat-file -e "origin/main:${path}" 2>/dev/null; then
+              git checkout origin/main -- "${path}"
+              echo "restored from main: ${path}"
+            else
+              echo "::error::${path} is declared in PACK_FILES and neither the branch nor main carries it"
+              exit 1
+            fi
+          done
+
       - name: Verify complete snapshot and manifest
         run: pnpm offline:check
 
