@@ -8,15 +8,26 @@ import {
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as unknown;
 const booksPayload = readJson("public/offline-content/v1/hadith_books.json");
-const hadithPayload = readJson("public/offline-content/v1/hadith.json");
 const manifest = readJson("public/offline-content/v1/manifest.json") as {
-  datasets?: { hadith?: { count?: number; source?: string; stale?: boolean } };
+  datasets?: Record<string, { path?: string; count?: number; source?: string; stale?: boolean } | undefined>;
 };
 assert.ok(Array.isArray(booksPayload));
+// The corpus ships either as one file (legacy) or one file per book (the split). The test follows
+// whichever the manifest declares, and asserts the count of whichever it read - the invariant is
+// "the committed rows match the committed manifest", not the file layout.
+const bookEntries = Object.entries(manifest.datasets ?? {}).filter(
+  ([name]) => name.startsWith("hadith_") && name !== "hadith_books",
+);
+const hadithPayload = bookEntries.length > 0
+  ? bookEntries.flatMap(([, definition]) => readJson(`public${definition?.path}`) as unknown[])
+  : (readJson("public/offline-content/v1/hadith.json") as unknown[]);
+const declaredCount = bookEntries.length > 0
+  ? bookEntries.reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0)
+  : manifest.datasets?.hadith?.count;
 assert.ok(Array.isArray(hadithPayload));
 assert.equal(
   hadithPayload.length,
-  manifest.datasets?.hadith?.count,
+  declaredCount,
   "the raw offline hadith corpus must match its committed manifest count",
 );
 

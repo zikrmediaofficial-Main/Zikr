@@ -69,6 +69,8 @@ function expectedCountsByStore(manifest: OfflineManifest): Record<string, number
   return counts;
 }
 
+import { planHadithHydration } from "@/lib/offline-hadith-plan";
+
 const MANIFEST_URL = "/offline-content/v1/manifest.json";
 const MANIFEST_DB_KEY = "offline_manifest";
 const COMPLETION_DB_KEY = "offline_completion_v1";
@@ -552,16 +554,23 @@ export async function hydrateOfflineContent(
   const failedBooks = new Set<string>();
   const datasetCounts: Record<string, number> = {};
   const pendingDatasets: Record<string, unknown[]> = {};
-  for (const dataset of OFFLINE_CONTENT_STORES) {
-    if (!manifest.datasets[dataset]) failedDatasets.push(dataset);
-  }
+  // A pack is judged against the datasets it carries, not against a fixed list of stores. This is
+  // the same rule verifyCompletedDatasets applies, and it has to be the same rule here: after the
+  // hadith split the manifest has nine hadith_* entries and no bare "hadith", and requiring the
+  // bare entry would push it into failedDatasets on every hydrate - the pack would download
+  // correctly and report itself broken forever.
 
   // The hadith books are written in their own pass below, one at a time, so a download of nine
   // books never holds nine parsed corpora in memory before the first write. That was the whole
   // point of splitting them.
-  const hadithBookDatasets = Object.entries(manifest.datasets).filter(([dataset]) =>
-    dataset === "hadith" || dataset.startsWith(HADITH_DATASET_PREFIX),
-  );
+  // A bare "hadith" entry is the legacy whole-corpus file, from a manifest written before the
+  // split. It is handled separately below and deliberately: it replaces the store whole, it does
+  // not join keptBookIds, and no sweep runs after it - a bare entry carries every book, so sweeping
+  // against it would delete the corpus it just wrote. The plan is a pure function so the decision
+  // can be tested without an IndexedDB.
+  const hadithPlan = planHadithHydration(manifest);
+  const hadithBookDatasets = hadithPlan.books;
+  const legacyHadithDataset = hadithPlan.legacy;
 
   for (const [dataset, definition] of Object.entries(manifest.datasets)) {
     const storeName = storeForDataset(dataset);
@@ -608,6 +617,20 @@ export async function hydrateOfflineContent(
 
       // Hadith books: clear once, then fetch, write and release each book in turn. A book that
       // fails leaves the pack incomplete and named, rather than silently missing from the corpus.
+      if (legacyHadithDataset?.path) {
+        const response = await fetch(legacyHadithDataset.path, { cache: "no-store" });
+        if (!response.ok) {
+          failedDatasets.push("hadith");
+        } else {
+          const rows: unknown = await response.json();
+          if (!Array.isArray(rows) || rows.length !== legacyHadithDataset.count) {
+            failedDatasets.push("hadith");
+          } else {
+            datasetCounts.hadith = await offlineDb.replaceAll("hadith", rows);
+          }
+        }
+      }
+
       if (hadithBookDatasets.length > 0) {
         // Each book replaces its own rows and nothing else. Clearing the store first would mean a
         // download that fails on book four has already destroyed books one to three, which is the
@@ -628,7 +651,12 @@ export async function hydrateOfflineContent(
               continue;
             }
             const bookId = (rows[0] as { book_id?: unknown } | undefined)?.book_id;
-            if (typeof bookId !== "string") {
+            // Every row must belong to the book the file is named for. A file carrying two books
+            // would write rows the sweep then removes, so it is refused rather than half-written.
+            const mixedBook = rows.some(
+              row => (row as { book_id?: unknown } | undefined)?.book_id !== bookId,
+            );
+            if (typeof bookId !== "string" || mixedBook) {
               failedBooks.add(dataset);
               failedDatasets.push(dataset);
               continue;
