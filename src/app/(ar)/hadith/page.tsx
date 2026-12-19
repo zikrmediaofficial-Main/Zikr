@@ -158,8 +158,19 @@ title={t(locale, "hadith.page.hadith-collections")}
       </section>
 
       <section className="space-y-4 text-center">
-        <Card className="space-y-4 bg-brand-gold/5 py-8">
-          <h2 className="text-2xl text-brand-gold">{t(locale, "hadith.page.search-the-content")}</h2>
+        {/*
+          This card is the light reading surface (a Card is bg-paper-raised) and it sat inside a
+          dark section, so it inherited the section's cream as its text colour: the contrast gate
+          measured 1.06:1 against rgb(251,247,239) on /en/hadith on 19 December 2026, the first
+          time that page had been measured - a near-white label on cream, text a reader cannot
+          see. text-ink is 15.6:1 on the same surface.
+
+          The heading was gold, which on this surface measures 2.13:1: also below the floor, and
+          not caught because the gate measured the card rather than each text node inside it. The
+          gold elsewhere on this page sits on the dark surface and is fine; these two do not.
+        */}
+        <Card className="space-y-4 bg-brand-gold/5 py-8 text-ink">
+          <h2 className="text-2xl text-ink">{t(locale, "hadith.page.search-the-content")}</h2>
           <p className="mx-auto max-w-xl leading-7 arabic-muted">
             {t(locale, "hadith.page.search-hadith-and-the-rest-of-the-zikr-lib")}
           </p>
