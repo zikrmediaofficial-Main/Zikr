@@ -128,7 +128,7 @@ for (const sequence of [...SEQUENCES, ...ADHKAR]) {
 if (write) {
   catalogue.sequences = [
     ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR].some((n) => n.id === s.id)),
-    ...[...SEQUENCES, ...ADHKAR].map((s) => ({ id: s.id, topic: s.topic, sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
+    ...[...SEQUENCES, ...ADHKAR].map((s) => ({ id: s.id, topic: s.topic, family: "clay", sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
   ];
   writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
   console.log(`catalogue: ${catalogue.sequences.length} sequences written`);

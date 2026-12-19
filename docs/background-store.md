@@ -54,6 +54,22 @@ Real clips by kind: mountain 7, desert 8, sea 15, forest 4, sky 4, waterfall 4, 
 city 5, architecture 2, mosque 1, interior 1 (plus 2 still interiors), coast, beach, creek, river,
 lake, field and ruins one each. `procedural:123`, `clay:11`.
 
+## Two families, and the line is drawn per film
+
+The store holds two visual families, and a scene says which one it is in:
+
+- **`clay`** - the eleven plates and everything derived from them: the narrative episodes, seerah, the
+  prophets series, the battles.
+- **`light`** - abstract light plates: a glowing source on a colour field, for the short contemplative
+  pieces where there is no place to show.
+
+The rule is the owner's, in his words: «مش لازم كله طين المهم ليه علاقه بالمحتوي و الفيديوهات» - it does
+not all have to be clay; what matters is that it relates to the content and the videos. Two styles in
+one *frame* is the failure; two styles in the *store* is a range. So `sequenceIsUsable` refuses a
+sequence whose scenes are not all in its family, and the render records the family on the film's own
+row (`content.render.background.family`) with every scene it drew - which is what lets a published film
+be attributed to the scenes that made it when the store is steered by how films perform.
+
 ## The motion floor
 
 **50% frame change.** A clip below it does not go in the pool at all.

@@ -18324,1224 +18324,10 @@
       "motionFloor": "pass"
     },
     {
-      "id": "quran-night-sea-push",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "awe",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-night-sea-push",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.75,
-        "changingPairs": 100,
-        "recipe": "plate set-01-night-sea-9deb30ef.png + move push + breath 0.01 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-night-sea-push.mp4",
-        "title": "quran-night-sea-push",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-night-sea-push",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719047/background-store/quran/quran-night-sea-push.mp4",
-          "bytes": 371491,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-night-sea-push.mp4",
-          "sha256": "a8b4d99877727842dd1a9f0ac31e0d752a9c55b97423fdb0a908675d3a8d44b4",
-          "bytes": 371491
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-night-sea-sway",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "calm",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-night-sea-sway",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 11.08,
-        "changingPairs": 100,
-        "recipe": "plate set-01-night-sea-9deb30ef.png + move sway + breath 0.014 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-night-sea-sway.mp4",
-        "title": "quran-night-sea-sway",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-night-sea-sway",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719049/background-store/quran/quran-night-sea-sway.mp4",
-          "bytes": 225913,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-night-sea-sway.mp4",
-          "sha256": "d33fe6d0fbebb5b1eae0c972862b69ea71da3f9306b55158abdf96dcbf2965b2",
-          "bytes": 225913
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-shore-pull",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "hope",
-      "timeOfDay": "dawn",
-      "topic": "quran",
-      "pickerId": "quran-shore-pull",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.32,
-        "changingPairs": 100,
-        "recipe": "plate set-04-shore-11637a37.png + move pull + breath 0.012 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-shore-pull.mp4",
-        "title": "quran-shore-pull",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-shore-pull",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719051/background-store/quran/quran-shore-pull.mp4",
-          "bytes": 487740,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-shore-pull.mp4",
-          "sha256": "8406363127f3a483b3ae30c7998dc4309f1bde25eb92f1320b51f313142fe7f4",
-          "bytes": 487740
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-shore-pan",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "hope",
-      "timeOfDay": "dawn",
-      "topic": "quran",
-      "pickerId": "quran-shore-pan",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 7.3,
-        "changingPairs": 100,
-        "recipe": "plate set-04-shore-11637a37.png + move pan-lr + breath 0.01 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-shore-pan.mp4",
-        "title": "quran-shore-pan",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-shore-pan",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719053/background-store/quran/quran-shore-pan.mp4",
-          "bytes": 266103,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-shore-pan.mp4",
-          "sha256": "c9fc925f804eb1aa9013022a45e0fb2ca54808467a52567d64d2853bf14ee693",
-          "bytes": 266103
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-desert-push",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "desert",
-      "mood": "awe",
-      "timeOfDay": "day",
-      "topic": "quran",
-      "pickerId": "quran-desert-push",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.93,
-        "changingPairs": 100,
-        "recipe": "plate set-05-desert-valley-e7cbe495.png + move push + breath 0.008 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-desert-push.mp4",
-        "title": "quran-desert-push",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-desert-push",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719055/background-store/quran/quran-desert-push.mp4",
-          "bytes": 414676,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-desert-push.mp4",
-          "sha256": "6774ed71103c58bdba0719b949c36eb4fc6b66e6caa84b60ce50575713460581",
-          "bytes": 414676
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-desert-sway",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "desert",
-      "mood": "calm",
-      "timeOfDay": "day",
-      "topic": "quran",
-      "pickerId": "quran-desert-sway",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 11.18,
-        "changingPairs": 100,
-        "recipe": "plate set-05-desert-valley-e7cbe495.png + move sway + breath 0.012 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-desert-sway.mp4",
-        "title": "quran-desert-sway",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-desert-sway",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719056/background-store/quran/quran-desert-sway.mp4",
-          "bytes": 274088,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-desert-sway.mp4",
-          "sha256": "ef8c6ecc47c778e6034689b12772f5b479ddede18b09c92927a759a13d1679c6",
-          "bytes": 274088
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-well-palms-pan",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "reflective",
-      "timeOfDay": "day",
-      "topic": "quran",
-      "pickerId": "quran-well-palms-pan",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 9.88,
-        "changingPairs": 100,
-        "recipe": "plate set-10-well-palms-e27cca58.png + move pan-lr + breath 0.01 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-well-palms-pan.mp4",
-        "title": "quran-well-palms-pan",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-well-palms-pan",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719058/background-store/quran/quran-well-palms-pan.mp4",
-          "bytes": 197606,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-well-palms-pan.mp4",
-          "sha256": "52e14871fe47b24b884ecd46ae2d121084c27010ab327ecfde36e02dceae20df",
-          "bytes": 197606
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-well-palms-pull",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "water",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "topic": "quran",
-      "pickerId": "quran-well-palms-pull",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.48,
-        "changingPairs": 100,
-        "recipe": "plate set-10-well-palms-e27cca58.png + move pull + breath 0.014 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-well-palms-pull.mp4",
-        "title": "quran-well-palms-pull",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-well-palms-pull",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719059/background-store/quran/quran-well-palms-pull.mp4",
-          "bytes": 465750,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-well-palms-pull.mp4",
-          "sha256": "b4c702c9772a9b401ff9c231f895f7a3e306d065b73d75f40f3a1ca8ac16757d",
-          "bytes": 465750
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-night-camp-push",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "desert",
-      "mood": "warmth",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-night-camp-push",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.01,
-        "changingPairs": 100,
-        "recipe": "plate set-09-night-camp-844a81d7.png + move push + breath 0.02 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-night-camp-push.mp4",
-        "title": "quran-night-camp-push",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-night-camp-push",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719060/background-store/quran/quran-night-camp-push.mp4",
-          "bytes": 425314,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-night-camp-push.mp4",
-          "sha256": "4f54faf038db7a64d40b187c82af14d781f2a8e048a7f741a23de01b0566d28c",
-          "bytes": 425314
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-night-camp-sway",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "desert",
-      "mood": "awe",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-night-camp-sway",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 11.82,
-        "changingPairs": 100,
-        "recipe": "plate set-09-night-camp-844a81d7.png + move sway + breath 0.022 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-night-camp-sway.mp4",
-        "title": "quran-night-camp-sway",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-night-camp-sway",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719061/background-store/quran/quran-night-camp-sway.mp4",
-          "bytes": 272533,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-night-camp-sway.mp4",
-          "sha256": "4978bc277190a423576a0c42cbb7a966be8db5f75c9cdf9aa7b15df70f40e2a2",
-          "bytes": 272533
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-town-gate-pull",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "city",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
-      "topic": "quran",
-      "pickerId": "quran-town-gate-pull",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.95,
-        "changingPairs": 100,
-        "recipe": "plate set-03-town-gate-fe61aece.png + move pull + breath 0.012 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-town-gate-pull.mp4",
-        "title": "quran-town-gate-pull",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-03-town-gate-fe61aece.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-town-gate-pull",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719063/background-store/quran/quran-town-gate-pull.mp4",
-          "bytes": 423682,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-town-gate-pull.mp4",
-          "sha256": "0df153dbb3a8813f93c3da9ffa43333dd20ac0e584edb282f300c7b4eec84fdc",
-          "bytes": 423682
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-town-street-pan",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "city",
-      "mood": "reflective",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-town-street-pan",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 7.45,
-        "changingPairs": 100,
-        "recipe": "plate set-02-town-street-f8fa3beb.png + move pan-rl + breath 0.016 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-town-street-pan.mp4",
-        "title": "quran-town-street-pan",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-02-town-street-f8fa3beb.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-town-street-pan",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719065/background-store/quran/quran-town-street-pan.mp4",
-          "bytes": 230298,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-town-street-pan.mp4",
-          "sha256": "28bd213b4a996506319ec3bf3df44d5ec2df6df1b2238a7971d0b92576269af4",
-          "bytes": 230298
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-trench-sway",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "ruins",
-      "mood": "solemn",
-      "timeOfDay": "day",
-      "topic": "quran",
-      "pickerId": "quran-trench-sway",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 11.89,
-        "changingPairs": 100,
-        "recipe": "plate set-11-trench-line-88fed223.png + move sway + breath 0.01 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-trench-sway.mp4",
-        "title": "quran-trench-sway",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-11-trench-line-88fed223.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-trench-sway",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719066/background-store/quran/quran-trench-sway.mp4",
-          "bytes": 258451,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-trench-sway.mp4",
-          "sha256": "91af7ceef334d5099c37479aaea5ea44eeda9109eb50f48d1cac75ec2c0c3b7e",
-          "bytes": 258451
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-interior-push",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "interior",
-      "mood": "warmth",
-      "timeOfDay": "day",
-      "topic": "quran",
-      "pickerId": "quran-interior-push",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.65,
-        "changingPairs": 95.8,
-        "recipe": "plate set-08-interior-room-d4ae0b01.png + move push + breath 0.018 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-interior-push.mp4",
-        "title": "quran-interior-push",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-08-interior-room-d4ae0b01.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-interior-push",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719068/background-store/quran/quran-interior-push.mp4",
-          "bytes": 347188,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-interior-push.mp4",
-          "sha256": "886b94ec54680405b4b46f5de45fda46e60675bc563763d61683148084adb94b",
-          "bytes": 347188
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
-      "id": "quran-rock-interior-pan",
-      "kind": "video",
-      "category": "procedural",
-      "subject": "interior",
-      "mood": "calm",
-      "timeOfDay": "night",
-      "topic": "quran",
-      "pickerId": "quran-rock-interior-pan",
-      "orientation": "vertical",
-      "aspect": "9:16",
-      "durationSeconds": 5,
-      "loops": true,
-      "native": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "aspect": "9:16"
-      },
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30,
-        "cropStrategy": "none",
-        "upscaleFactor": 1,
-        "subjectPreservedInCrop": true,
-        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 6.74,
-        "changingPairs": 100,
-        "recipe": "plate set-06-rock-interior-73bcd2c0.png + move pan-wide + breath 0.02 + grain, 5s at 30fps"
-      },
-      "motionBand": "high",
-      "motionFloor": "pass",
-      "source": {
-        "site": "own render",
-        "pageUrl": "scripts/background-store/scenes-quran.mjs",
-        "fileUrl": "media/background-store/quran/quran-rock-interior-pan.mp4",
-        "title": "quran-rock-interior-pan",
-        "fetchedAt": "2026-12-19T22:31:13.357Z"
-      },
-      "licence": {
-        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
-        "url": "scripts/background-store/scenes-quran.mjs",
-        "readOn": "2026-12-20",
-        "commercialUse": true,
-        "attributionRequired": false,
-        "redistribution": "allowed",
-        "restrictions": [
-          "Objects, places and light only: no human figure of any kind in any frame."
-        ],
-        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
-      },
-      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-06-rock-interior-73bcd2c0.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
-      "destinations": [
-        "film",
-        "public"
-      ],
-      "storage": {
-        "cloudinary": {
-          "publicId": "background-store/quran/quran-rock-interior-pan",
-          "delivery": "upload",
-          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719071/background-store/quran/quran-rock-interior-pan.mp4",
-          "bytes": 167703,
-          "format": "mp4"
-        },
-        "repo": {
-          "path": "media/background-store/quran/quran-rock-interior-pan.mp4",
-          "sha256": "747769369a1bbd8abd5f2267d250224db23cfdf818976448e34043eb617c4269",
-          "bytes": 167703
-        }
-      },
-      "usage": {
-        "filmsUsed": 0,
-        "lastUsedFilmId": null,
-        "lastUsedAt": null
-      },
-      "screenedAt": "2026-12-20"
-    },
-    {
       "id": "adhkar-street-lamps",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "city",
       "mood": "calm",
       "timeOfDay": "night",
@@ -19579,7 +18365,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-street-lamps",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.652Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19625,6 +18411,7 @@
       "id": "adhkar-street-push",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "city",
       "mood": "reflective",
       "timeOfDay": "night",
@@ -19662,7 +18449,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-street-push",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19708,6 +18495,7 @@
       "id": "adhkar-gate-dusk",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "city",
       "mood": "hope",
       "timeOfDay": "dusk",
@@ -19745,7 +18533,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-gate-dusk",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19791,6 +18579,7 @@
       "id": "adhkar-gate-sway",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "city",
       "mood": "calm",
       "timeOfDay": "dusk",
@@ -19828,7 +18617,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-gate-sway",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19874,6 +18663,7 @@
       "id": "adhkar-room-lamp",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "interior",
       "mood": "warmth",
       "timeOfDay": "day",
@@ -19911,7 +18701,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-lamp",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19957,6 +18747,7 @@
       "id": "adhkar-room-sway",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "interior",
       "mood": "calm",
       "timeOfDay": "day",
@@ -19994,7 +18785,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-sway",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20040,6 +18831,7 @@
       "id": "adhkar-well-morning",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "water",
       "mood": "hope",
       "timeOfDay": "dawn",
@@ -20077,7 +18869,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-well-morning",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20123,6 +18915,7 @@
       "id": "adhkar-well-sway",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "water",
       "mood": "calm",
       "timeOfDay": "day",
@@ -20160,7 +18953,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-well-sway",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20206,6 +18999,7 @@
       "id": "adhkar-camp-fire",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "desert",
       "mood": "warmth",
       "timeOfDay": "night",
@@ -20243,7 +19037,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-camp-fire",
-        "fetchedAt": "2026-12-19T22:56:36.451Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20289,6 +19083,7 @@
       "id": "adhkar-camp-sway",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "desert",
       "mood": "awe",
       "timeOfDay": "night",
@@ -20326,7 +19121,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-camp-sway",
-        "fetchedAt": "2026-12-19T22:56:36.452Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20372,6 +19167,7 @@
       "id": "adhkar-sea-night",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "water",
       "mood": "awe",
       "timeOfDay": "night",
@@ -20409,7 +19205,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-sea-night",
-        "fetchedAt": "2026-12-19T22:56:36.452Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20455,6 +19251,7 @@
       "id": "adhkar-trench-dusk",
       "kind": "video",
       "category": "procedural",
+      "family": "clay",
       "subject": "ruins",
       "mood": "solemn",
       "timeOfDay": "dusk",
@@ -20492,7 +19289,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-trench-dusk",
-        "fetchedAt": "2026-12-19T22:56:36.452Z"
+        "fetchedAt": "2026-12-19T23:25:55.653Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20525,6 +19322,1236 @@
           "breath": 0.01,
           "grain": 4,
           "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-night-sea-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-night-sea-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "recipe": "plate set-01-night-sea-9deb30ef.png + move push + breath 0.01 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-night-sea-push.mp4",
+        "title": "quran-night-sea-push",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-night-sea-push",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719047/background-store/quran/quran-night-sea-push.mp4",
+          "bytes": 371491,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-night-sea-push.mp4",
+          "sha256": "a8b4d99877727842dd1a9f0ac31e0d752a9c55b97423fdb0a908675d3a8d44b4",
+          "bytes": 371491
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-night-sea-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-night-sea-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.08,
+        "changingPairs": 100,
+        "recipe": "plate set-01-night-sea-9deb30ef.png + move sway + breath 0.014 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-night-sea-sway.mp4",
+        "title": "quran-night-sea-sway",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-night-sea-sway",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719049/background-store/quran/quran-night-sea-sway.mp4",
+          "bytes": 225913,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-night-sea-sway.mp4",
+          "sha256": "d33fe6d0fbebb5b1eae0c972862b69ea71da3f9306b55158abdf96dcbf2965b2",
+          "bytes": 225913
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-shore-pull",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "topic": "quran",
+      "pickerId": "quran-shore-pull",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.32,
+        "changingPairs": 100,
+        "recipe": "plate set-04-shore-11637a37.png + move pull + breath 0.012 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-shore-pull.mp4",
+        "title": "quran-shore-pull",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-shore-pull",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719051/background-store/quran/quran-shore-pull.mp4",
+          "bytes": 487740,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-shore-pull.mp4",
+          "sha256": "8406363127f3a483b3ae30c7998dc4309f1bde25eb92f1320b51f313142fe7f4",
+          "bytes": 487740
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-shore-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "topic": "quran",
+      "pickerId": "quran-shore-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.3,
+        "changingPairs": 100,
+        "recipe": "plate set-04-shore-11637a37.png + move pan-lr + breath 0.01 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-shore-pan.mp4",
+        "title": "quran-shore-pan",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-shore-pan",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719053/background-store/quran/quran-shore-pan.mp4",
+          "bytes": 266103,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-shore-pan.mp4",
+          "sha256": "c9fc925f804eb1aa9013022a45e0fb2ca54808467a52567d64d2853bf14ee693",
+          "bytes": 266103
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-desert-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "quran-desert-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.93,
+        "changingPairs": 100,
+        "recipe": "plate set-05-desert-valley-e7cbe495.png + move push + breath 0.008 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-desert-push.mp4",
+        "title": "quran-desert-push",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-desert-push",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719055/background-store/quran/quran-desert-push.mp4",
+          "bytes": 414676,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-desert-push.mp4",
+          "sha256": "6774ed71103c58bdba0719b949c36eb4fc6b66e6caa84b60ce50575713460581",
+          "bytes": 414676
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-desert-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "quran-desert-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.18,
+        "changingPairs": 100,
+        "recipe": "plate set-05-desert-valley-e7cbe495.png + move sway + breath 0.012 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-desert-sway.mp4",
+        "title": "quran-desert-sway",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-desert-sway",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719056/background-store/quran/quran-desert-sway.mp4",
+          "bytes": 274088,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-desert-sway.mp4",
+          "sha256": "ef8c6ecc47c778e6034689b12772f5b479ddede18b09c92927a759a13d1679c6",
+          "bytes": 274088
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-well-palms-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "quran-well-palms-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.88,
+        "changingPairs": 100,
+        "recipe": "plate set-10-well-palms-e27cca58.png + move pan-lr + breath 0.01 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-well-palms-pan.mp4",
+        "title": "quran-well-palms-pan",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-well-palms-pan",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719058/background-store/quran/quran-well-palms-pan.mp4",
+          "bytes": 197606,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-well-palms-pan.mp4",
+          "sha256": "52e14871fe47b24b884ecd46ae2d121084c27010ab327ecfde36e02dceae20df",
+          "bytes": 197606
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-well-palms-pull",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "topic": "quran",
+      "pickerId": "quran-well-palms-pull",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.48,
+        "changingPairs": 100,
+        "recipe": "plate set-10-well-palms-e27cca58.png + move pull + breath 0.014 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-well-palms-pull.mp4",
+        "title": "quran-well-palms-pull",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-well-palms-pull",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719059/background-store/quran/quran-well-palms-pull.mp4",
+          "bytes": 465750,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-well-palms-pull.mp4",
+          "sha256": "b4c702c9772a9b401ff9c231f895f7a3e306d065b73d75f40f3a1ca8ac16757d",
+          "bytes": 465750
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-night-camp-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-night-camp-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.01,
+        "changingPairs": 100,
+        "recipe": "plate set-09-night-camp-844a81d7.png + move push + breath 0.02 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-night-camp-push.mp4",
+        "title": "quran-night-camp-push",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-night-camp-push",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719060/background-store/quran/quran-night-camp-push.mp4",
+          "bytes": 425314,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-night-camp-push.mp4",
+          "sha256": "4f54faf038db7a64d40b187c82af14d781f2a8e048a7f741a23de01b0566d28c",
+          "bytes": 425314
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-night-camp-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-night-camp-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.82,
+        "changingPairs": 100,
+        "recipe": "plate set-09-night-camp-844a81d7.png + move sway + breath 0.022 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-night-camp-sway.mp4",
+        "title": "quran-night-camp-sway",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-night-camp-sway",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719061/background-store/quran/quran-night-camp-sway.mp4",
+          "bytes": 272533,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-night-camp-sway.mp4",
+          "sha256": "4978bc277190a423576a0c42cbb7a966be8db5f75c9cdf9aa7b15df70f40e2a2",
+          "bytes": 272533
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-town-gate-pull",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "topic": "quran",
+      "pickerId": "quran-town-gate-pull",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.95,
+        "changingPairs": 100,
+        "recipe": "plate set-03-town-gate-fe61aece.png + move pull + breath 0.012 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-town-gate-pull.mp4",
+        "title": "quran-town-gate-pull",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-03-town-gate-fe61aece.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-town-gate-pull",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719063/background-store/quran/quran-town-gate-pull.mp4",
+          "bytes": 423682,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-town-gate-pull.mp4",
+          "sha256": "0df153dbb3a8813f93c3da9ffa43333dd20ac0e584edb282f300c7b4eec84fdc",
+          "bytes": 423682
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-town-street-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-town-street-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.45,
+        "changingPairs": 100,
+        "recipe": "plate set-02-town-street-f8fa3beb.png + move pan-rl + breath 0.016 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-town-street-pan.mp4",
+        "title": "quran-town-street-pan",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-02-town-street-f8fa3beb.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-town-street-pan",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719065/background-store/quran/quran-town-street-pan.mp4",
+          "bytes": 230298,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-town-street-pan.mp4",
+          "sha256": "28bd213b4a996506319ec3bf3df44d5ec2df6df1b2238a7971d0b92576269af4",
+          "bytes": 230298
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-trench-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "quran-trench-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.89,
+        "changingPairs": 100,
+        "recipe": "plate set-11-trench-line-88fed223.png + move sway + breath 0.01 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-trench-sway.mp4",
+        "title": "quran-trench-sway",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-11-trench-line-88fed223.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-trench-sway",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719066/background-store/quran/quran-trench-sway.mp4",
+          "bytes": 258451,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-trench-sway.mp4",
+          "sha256": "91af7ceef334d5099c37479aaea5ea44eeda9109eb50f48d1cac75ec2c0c3b7e",
+          "bytes": 258451
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-interior-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "topic": "quran",
+      "pickerId": "quran-interior-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "changingPairs": 95.8,
+        "recipe": "plate set-08-interior-room-d4ae0b01.png + move push + breath 0.018 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-interior-push.mp4",
+        "title": "quran-interior-push",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-08-interior-room-d4ae0b01.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-interior-push",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719068/background-store/quran/quran-interior-push.mp4",
+          "bytes": 347188,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-interior-push.mp4",
+          "sha256": "886b94ec54680405b4b46f5de45fda46e60675bc563763d61683148084adb94b",
+          "bytes": 347188
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-rock-interior-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "quran",
+      "pickerId": "quran-rock-interior-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/scenes-quran.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.74,
+        "changingPairs": 100,
+        "recipe": "plate set-06-rock-interior-73bcd2c0.png + move pan-wide + breath 0.02 + grain, 5s at 30fps"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/scenes-quran.mjs",
+        "fileUrl": "media/background-store/quran/quran-rock-interior-pan.mp4",
+        "title": "quran-rock-interior-pan",
+        "fetchedAt": "2026-12-19T23:25:55.617Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/scenes-quran.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this file."
+      },
+      "licenceLine": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-06-rock-interior-73bcd2c0.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": "background-store/quran/quran-rock-interior-pan",
+          "delivery": "upload",
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719071/background-store/quran/quran-rock-interior-pan.mp4",
+          "bytes": 167703,
+          "format": "mp4"
+        },
+        "repo": {
+          "path": "media/background-store/quran/quran-rock-interior-pan.mp4",
+          "sha256": "747769369a1bbd8abd5f2267d250224db23cfdf818976448e34043eb617c4269",
+          "bytes": 167703
         }
       },
       "usage": {
@@ -20646,6 +20673,7 @@
     {
       "id": "quran-night-passage",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-night-sea-push",
         "quran-night-camp-push",
@@ -20668,6 +20696,7 @@
     {
       "id": "quran-dawn-coast",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-shore-pull",
         "quran-shore-pan",
@@ -20688,6 +20717,7 @@
     {
       "id": "quran-clay-and-clip",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "set-09-night-camp",
         "quran-night-sea-push",
@@ -20708,6 +20738,7 @@
     {
       "id": "quran-quiet-places",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-interior-push",
         "quran-rock-interior-pan",
@@ -20728,6 +20759,7 @@
     {
       "id": "adhkar-evening-town",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-gate-dusk",
         "adhkar-street-lamps",
@@ -20748,6 +20780,7 @@
     {
       "id": "adhkar-warm-room",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-room-lamp",
         "adhkar-room-sway",
@@ -20768,6 +20801,7 @@
     {
       "id": "adhkar-night-water",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-sea-night",
         "adhkar-camp-sway",
@@ -20788,6 +20822,7 @@
     {
       "id": "adhkar-morning-water",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-well-morning",
         "adhkar-well-sway",

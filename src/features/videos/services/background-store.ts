@@ -170,12 +170,26 @@ export function sequenceDurationSeconds(sequence: BackgroundSequence): number {
 export function sequenceIsUsable(store: BackgroundStore, sequence: BackgroundSequence): boolean {
   const ids = sequenceSceneIds(sequence);
   if (ids.length < 2) return false;
+  const family = sequenceFamily(store, sequence);
   for (const [index, id] of ids.entries()) {
     const scene = sceneById(store, id);
     if (!scene || !sceneIsUsable(scene)) return false;
     if (sceneSecondsFor(sequence, index) > BACKGROUND_SCENE_SECONDS_MAX) return false;
+    // One film, one world: a sequence that mixes families is refused rather than rendered.
+    if (family && scene.family && scene.family !== family) return false;
   }
   return true;
+}
+
+/**
+ * The family a sequence draws from: its own, or the first scene's when it does not say. A film is made
+ * in one world; two families in one film is the failure the family field exists to prevent, and two in
+ * the store is a range.
+ */
+export function sequenceFamily(store: BackgroundStore, sequence: BackgroundSequence): BackgroundFamily | null {
+  if (sequence.family) return sequence.family;
+  const first = sequenceSceneIds(sequence)[0];
+  return first ? (sceneById(store, first)?.family ?? null) : null;
 }
 
 export function usableSequencesForTopic(store: BackgroundStore, topic: string): BackgroundSequence[] {

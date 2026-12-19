@@ -68,9 +68,12 @@ for (const clip of catalogue.clips) {
     refusals.push({ id: clip.pickerId, reason });
     continue;
   }
+  // The family: clay for the plates and everything drawn from them, light for the abstract plates.
+  const family = clip.family ?? (clip.category === "clay" || clip?.storage?.recipe ? "clay" : "light");
   const scene = {
     id: clip.pickerId,
     kind,
+    family,
     topic: clip.topic,
     path: drawable === "file" ? repoPath : "",
     cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
@@ -106,7 +109,7 @@ for (const sequence of catalogue.sequences ?? []) {
     refusals.push({ id: sequence.id, reason: `a scene holds the frame over ${SCENE_SECONDS_MAX}s` });
     continue;
   }
-  const emitted = { id: sequence.id, topic: sequence.topic, sceneIds: [...ids] };
+  const emitted = { id: sequence.id, topic: sequence.topic, family: sequence.family ?? byId.get(ids[0])?.family ?? null, sceneIds: [...ids] };
   if (seconds.length) emitted.sceneSeconds = [...seconds];
   sequences.push(emitted);
 }

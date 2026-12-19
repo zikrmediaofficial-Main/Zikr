@@ -4,6 +4,7 @@
     {
       "id": "adhkar-camp-fire",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-camp-fire",
@@ -20,6 +21,7 @@
     {
       "id": "adhkar-camp-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-camp-sway",
@@ -36,6 +38,7 @@
     {
       "id": "adhkar-gate-dusk",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-gate-dusk",
@@ -52,6 +55,7 @@
     {
       "id": "adhkar-gate-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-gate-sway",
@@ -68,6 +72,7 @@
     {
       "id": "adhkar-room-lamp",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-room-lamp",
@@ -84,6 +89,7 @@
     {
       "id": "adhkar-room-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-room-sway",
@@ -100,6 +106,7 @@
     {
       "id": "adhkar-sea-night",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-sea-night",
@@ -116,6 +123,7 @@
     {
       "id": "adhkar-street-lamps",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-street-lamps",
@@ -132,6 +140,7 @@
     {
       "id": "adhkar-street-push",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-street-push",
@@ -148,6 +157,7 @@
     {
       "id": "adhkar-trench-dusk",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-trench-dusk",
@@ -164,6 +174,7 @@
     {
       "id": "adhkar-well-morning",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-well-morning",
@@ -180,6 +191,7 @@
     {
       "id": "adhkar-well-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "adhkar",
       "path": "",
       "cloudinary": "background-store/adhkar/adhkar-well-sway",
@@ -196,6 +208,7 @@
     {
       "id": "quran-desert-push",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-desert-push.mp4",
       "cloudinary": "background-store/quran/quran-desert-push",
@@ -206,6 +219,7 @@
     {
       "id": "quran-desert-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-desert-sway.mp4",
       "cloudinary": "background-store/quran/quran-desert-sway",
@@ -216,6 +230,7 @@
     {
       "id": "quran-interior-push",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-interior-push.mp4",
       "cloudinary": "background-store/quran/quran-interior-push",
@@ -226,6 +241,7 @@
     {
       "id": "quran-night-camp-push",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-night-camp-push.mp4",
       "cloudinary": "background-store/quran/quran-night-camp-push",
@@ -236,6 +252,7 @@
     {
       "id": "quran-night-camp-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-night-camp-sway.mp4",
       "cloudinary": "background-store/quran/quran-night-camp-sway",
@@ -246,6 +263,7 @@
     {
       "id": "quran-night-sea-push",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-night-sea-push.mp4",
       "cloudinary": "background-store/quran/quran-night-sea-push",
@@ -256,6 +274,7 @@
     {
       "id": "quran-night-sea-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-night-sea-sway.mp4",
       "cloudinary": "background-store/quran/quran-night-sea-sway",
@@ -266,6 +285,7 @@
     {
       "id": "quran-rock-interior-pan",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-rock-interior-pan.mp4",
       "cloudinary": "background-store/quran/quran-rock-interior-pan",
@@ -276,6 +296,7 @@
     {
       "id": "quran-shore-pan",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-shore-pan.mp4",
       "cloudinary": "background-store/quran/quran-shore-pan",
@@ -286,6 +307,7 @@
     {
       "id": "quran-shore-pull",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-shore-pull.mp4",
       "cloudinary": "background-store/quran/quran-shore-pull",
@@ -296,6 +318,7 @@
     {
       "id": "quran-town-gate-pull",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-town-gate-pull.mp4",
       "cloudinary": "background-store/quran/quran-town-gate-pull",
@@ -306,6 +329,7 @@
     {
       "id": "quran-town-street-pan",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-town-street-pan.mp4",
       "cloudinary": "background-store/quran/quran-town-street-pan",
@@ -316,6 +340,7 @@
     {
       "id": "quran-trench-sway",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-trench-sway.mp4",
       "cloudinary": "background-store/quran/quran-trench-sway",
@@ -326,6 +351,7 @@
     {
       "id": "quran-well-palms-pan",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-well-palms-pan.mp4",
       "cloudinary": "background-store/quran/quran-well-palms-pan",
@@ -336,6 +362,7 @@
     {
       "id": "quran-well-palms-pull",
       "kind": "clip",
+      "family": "clay",
       "topic": "quran",
       "path": "media/background-store/quran/quran-well-palms-pull.mp4",
       "cloudinary": "background-store/quran/quran-well-palms-pull",
@@ -346,6 +373,7 @@
     {
       "id": "set-01-night-sea",
       "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-01-night-sea-9deb30ef.png",
       "cloudinary": "clay-sets/set-01-night-sea-9deb30ef",
@@ -355,6 +383,7 @@
     {
       "id": "set-02-town-street",
       "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-02-town-street-f8fa3beb.png",
       "cloudinary": "clay-sets/set-02-town-street-f8fa3beb",
@@ -364,6 +393,7 @@
     {
       "id": "set-03-town-gate",
       "kind": "plate",
+      "family": "clay",
       "topic": "hadith",
       "path": "media/clay-sets/set-03-town-gate-fe61aece.png",
       "cloudinary": "clay-sets/set-03-town-gate-fe61aece",
@@ -373,6 +403,7 @@
     {
       "id": "set-04-shore",
       "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-04-shore-11637a37.png",
       "cloudinary": "clay-sets/set-04-shore-11637a37",
@@ -382,6 +413,7 @@
     {
       "id": "set-05-desert-valley",
       "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-05-desert-valley-e7cbe495.png",
       "cloudinary": "clay-sets/set-05-desert-valley-e7cbe495",
@@ -391,6 +423,7 @@
     {
       "id": "set-08-interior-room",
       "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
       "cloudinary": "clay-sets/set-08-interior-room-d4ae0b01",
@@ -400,6 +433,7 @@
     {
       "id": "set-09-night-camp",
       "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-09-night-camp-844a81d7.png",
       "cloudinary": "clay-sets/set-09-night-camp-844a81d7",
@@ -409,6 +443,7 @@
     {
       "id": "set-10-well-palms",
       "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-10-well-palms-e27cca58.png",
       "cloudinary": "clay-sets/set-10-well-palms-e27cca58",
@@ -418,6 +453,7 @@
     {
       "id": "set-11-trench-line",
       "kind": "plate",
+      "family": "clay",
       "topic": "hadith",
       "path": "media/clay-sets/set-11-trench-line-88fed223.png",
       "cloudinary": "clay-sets/set-11-trench-line-88fed223",
@@ -429,6 +465,7 @@
     {
       "id": "adhkar-dusk",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
@@ -438,6 +475,7 @@
     {
       "id": "adhkar-evening-town",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-gate-dusk",
         "adhkar-street-lamps",
@@ -458,6 +496,7 @@
     {
       "id": "adhkar-morning-water",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-well-morning",
         "adhkar-well-sway",
@@ -478,6 +517,7 @@
     {
       "id": "adhkar-night-water",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-sea-night",
         "adhkar-camp-sway",
@@ -498,6 +538,7 @@
     {
       "id": "adhkar-warm",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "set-02-town-street",
         "set-08-interior-room",
@@ -507,6 +548,7 @@
     {
       "id": "adhkar-warm-room",
       "topic": "adhkar",
+      "family": "clay",
       "sceneIds": [
         "adhkar-room-lamp",
         "adhkar-room-sway",
@@ -527,6 +569,7 @@
     {
       "id": "dua-well",
       "topic": "dua",
+      "family": "clay",
       "sceneIds": [
         "set-10-well-palms",
         "set-04-shore",
@@ -536,6 +579,7 @@
     {
       "id": "general-desert-day",
       "topic": "general",
+      "family": "clay",
       "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
@@ -545,6 +589,7 @@
     {
       "id": "general-town",
       "topic": "general",
+      "family": "clay",
       "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
@@ -554,6 +599,7 @@
     {
       "id": "hadith-street",
       "topic": "hadith",
+      "family": "clay",
       "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
@@ -563,6 +609,7 @@
     {
       "id": "hadith-valley",
       "topic": "hadith",
+      "family": "clay",
       "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
@@ -572,6 +619,7 @@
     {
       "id": "kids-garden",
       "topic": "kids",
+      "family": "clay",
       "sceneIds": [
         "set-04-shore",
         "set-10-well-palms",
@@ -581,6 +629,7 @@
     {
       "id": "kids-town",
       "topic": "kids",
+      "family": "clay",
       "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
@@ -590,6 +639,7 @@
     {
       "id": "quran-clay-and-clip",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "set-09-night-camp",
         "quran-night-sea-push",
@@ -610,6 +660,7 @@
     {
       "id": "quran-dawn",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "set-04-shore",
         "set-10-well-palms",
@@ -619,6 +670,7 @@
     {
       "id": "quran-dawn-coast",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-shore-pull",
         "quran-shore-pan",
@@ -639,6 +691,7 @@
     {
       "id": "quran-night",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "set-09-night-camp",
         "set-01-night-sea",
@@ -648,6 +701,7 @@
     {
       "id": "quran-night-passage",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-night-sea-push",
         "quran-night-camp-push",
@@ -670,6 +724,7 @@
     {
       "id": "quran-quiet-places",
       "topic": "quran",
+      "family": "clay",
       "sceneIds": [
         "quran-interior-push",
         "quran-rock-interior-pan",

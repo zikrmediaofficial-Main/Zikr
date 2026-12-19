@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 
 import {
   BACKGROUND_MOTION_FLOOR,
+  sequenceFamily,
   BACKGROUND_SCENE_SECONDS_MAX,
   pickSequence,
   plateIsUsable,
@@ -82,6 +83,33 @@ function main() {
   assert.equal(sequenceIsUsable(withSix, withSix.sequences[0]), true, "a six-second file may serve a five-second scene");
   const withSixOver = { ...withSix, sequences: [{ id: "six-over", topic: "quran", sceneIds: ["six-second-clip", scenes[0].id], sceneSeconds: [6, 4.5] }] } as BackgroundStore;
   assert.equal(sequenceIsUsable(withSixOver, withSixOver.sequences[0]), false, "but no scene may hold the frame for six");
+
+  // One film, one world. A sequence that mixes a clay scene with a light scene is refused even when every
+  // scene in it is individually usable, because two visual languages in one frame is the failure - while a
+  // store that holds both is a range.
+  const lightScene = {
+    id: "light-orb",
+    kind: "clip" as const,
+    family: "light" as const,
+    topic: "quran",
+    path: "media/background-store/quran/quran-night-sea-push.mp4",
+    cloudinary: null,
+    licence: "own work",
+    motionScore: 0.9,
+    fileSeconds: 6,
+  };
+  const clayScene = { ...sixSecondClip, id: "clay-plate", family: "clay" as const };
+  const mixed = {
+    ...store,
+    scenes: [...storeScenes(store), lightScene, clayScene],
+    sequences: [{ id: "mixed", topic: "quran", family: "clay" as const, sceneIds: ["clay-plate", "light-orb"], sceneSeconds: [4.5, 4.5] }],
+  } as BackgroundStore;
+  assert.equal(sequenceIsUsable(mixed, mixed.sequences[0]), false, "a sequence that mixes families is refused");
+  assert.equal(sequenceFamily(mixed, mixed.sequences[0]), "clay", "the sequence's own family wins");
+  const lightOnly = { ...mixed, sequences: [{ id: "light", topic: "quran", family: "light" as const, sceneIds: ["light-orb"], sceneSeconds: [4.5] }] } as BackgroundStore;
+  assert.equal(sequenceIsUsable(lightOnly, lightOnly.sequences[0]), false, "and a one-scene sequence is still not a film");
+  const lightPair = { ...mixed, scenes: [...storeScenes(store), lightScene, { ...lightScene, id: "light-orb-2" }], sequences: [{ id: "light", topic: "quran", family: "light" as const, sceneIds: ["light-orb", "light-orb-2"], sceneSeconds: [4.5, 4.5] }] } as BackgroundStore;
+  assert.equal(sequenceIsUsable(lightPair, lightPair.sequences[0]), true, "a light-family sequence is usable on its own");
 
   // A scene with neither a file nor a recipe cannot be drawn, however good its numbers.
   assert.equal(

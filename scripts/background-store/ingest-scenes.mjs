@@ -62,6 +62,9 @@ for (const row of table.scenes) {
     id: row.id,
     kind: "video",
     category: "procedural",
+    // A scene built from a clay plate is clay; a recovered file with no recipe belongs to the light
+    // family unless its table says otherwise. The family is what keeps a film from mixing two worlds.
+    family: row.family ?? (row.recipe ? "clay" : "light"),
     subject: row.subject,
     mood: row.mood,
     timeOfDay: row.timeOfDay,

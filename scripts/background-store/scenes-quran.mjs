@@ -289,6 +289,7 @@ function main() {
         id: s.id,
         kind: "video",
         category: "procedural",
+        family: "clay",
         subject: s.subject,
         mood: s.mood,
         timeOfDay: s.timeOfDay,
