@@ -19,7 +19,13 @@ const deploy = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 const deadHost = readFileSync(".github/workflows/build-without-database.yml", "utf8");
 
 /** Build-time flags that change which routes exist, as opposed to what they contain. */
-const ROUTE_SHAPING_FLAGS = ["NEXT_PUBLIC_TIYAR_FEED", "HADITH_PRERENDER"];
+const ROUTE_SHAPING_FLAGS = ["NEXT_PUBLIC_TIYAR_FEED"];
+
+// HADITH_PRERENDER is deliberately NOT here. It is a route-shaping flag the deploy sets, but
+// hadith-prerender-deploy-only.test.mjs refuses it in any other build, because baking the hadith
+// corpus anywhere but the deploy would prerender pages from a corpus that build did not verify. So
+// the dead-host build answers for production with the corpus unprerendered, and that difference is
+// the deploy's, not this harness's to copy.
 
 for (const flag of ROUTE_SHAPING_FLAGS) {
   const inDeploy = new RegExp(`^\\s*${flag}:`, "m").test(deploy);
