@@ -1,7 +1,7 @@
 import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
 import { formatFatalFailureVerdict, formatRunFailureAnnotation, type FailedVideoItem } from "./jobs/run-failure-annotation";
-import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
+import { MAX_VIDEO_DAILY_TARGET, MAX_VIDEO_PACING_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay, effectiveVideoPacingTarget } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/template-video-automation";
@@ -31,6 +31,7 @@ type VideoAutomationSettings = {
   aiEnabled: boolean;
   autoPublish: boolean;
   dailyTarget: number;
+  pacingTarget: number;
   aiAttemptsPerRun: number;
   videoSeconds: number;
   runNowRequest: VideoAutomationRunNow | null;
@@ -80,7 +81,7 @@ function cairoDateKey(value: Date): string {
 
 async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
   const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces,video_look_defaults,video_audio_defaults,video_publish_defaults,video_automation_defaults)&select=key,value",
+    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_pacing_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces,video_look_defaults,video_audio_defaults,video_publish_defaults,video_automation_defaults)&select=key,value",
   ).catch((error) => {
     console.error("[background-jobs] Could not read Admin video settings; video automation will remain disabled:", error);
     return [];
@@ -126,6 +127,15 @@ async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
       Math.max(1, Number(process.env.AUTO_VIDEO_BATCH_SIZE ?? 3) || 3),
       1,
       10,
+    ),
+    // The cadence, not the headroom. The daily target above is how many films a day may be made;
+    // this is how many the schedule expects by now, and they were the same number until the target
+    // was raised for retries and manual dispatches.
+    pacingTarget: parseBoundedNumberSetting(
+      values.video_automation_pacing_target,
+      effectiveVideoPacingTarget(process.env.VIDEO_PACING_TARGET),
+      1,
+      MAX_VIDEO_PACING_TARGET,
     ),
     aiEnabled: parseBoolSetting(values.video_automation_ai_enabled, true),
     autoPublish: parseBoolSetting(values.video_automation_auto_publish, false),
@@ -190,6 +200,7 @@ function applyVideoAutomationSettings(settings: VideoAutomationSettings) {
   process.env.VIDEO_AI_ENABLED = String(settings.aiEnabled);
   process.env.AUTO_VIDEO_PUBLISH_ENABLED = String(settings.autoPublish);
   process.env.DAILY_VIDEO_TARGET = String(settings.dailyTarget);
+  process.env.VIDEO_PACING_TARGET = String(settings.pacingTarget);
   process.env.VIDEO_AI_ATTEMPTS_PER_RUN = String(settings.aiAttemptsPerRun);
   process.env.AUTO_VIDEO_SECONDS = String(settings.videoSeconds);
 }

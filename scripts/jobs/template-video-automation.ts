@@ -11,7 +11,7 @@ import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
-import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
+import { effectiveVideoPacingTarget, resolveWorkerDailyTarget, videoDueByNow } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
@@ -2626,7 +2626,11 @@ export async function seedAutomatedVideoRequests(
   const alreadySeededToday = dailyQuota.reservedCount + promoCreated;
   // The worker runs in four six-hour windows; pace against Cairo local time, including DST.
   const scheduleWindow = Math.min(4, Math.max(1, Math.floor(quotaWindow.localHour / 6) + 1));
-  const dueByNow = Math.ceil((dailyTarget * scheduleWindow) / 4);
+  // What "due by now" expects is the publishing cadence, not the headroom. With the daily target of
+  // twenty, the schedule that expresses four slots was told it owed five films in the first window
+  // and ten by the second, so every shortfall read as overdue for most of the day.
+  const pacingTarget = effectiveVideoPacingTarget(process.env.VIDEO_PACING_TARGET);
+  const dueByNow = videoDueByNow(pacingTarget, scheduleWindow);
   const urgent = process.env.AUTO_VIDEO_URGENT?.toLowerCase() === "true";
   const remainingDailyQuota = Math.max(0, dailyTarget - alreadySeededToday);
   const pacedAllowance = Math.max(0, dueByNow - alreadySeededToday);
