@@ -6,6 +6,7 @@ import { getAllScholars, getScholarBySlug } from "@/features/scholars/services/s
 import { siteConfig } from "@/lib/site";
 import { ContentReferences, getContentReferences } from "@/components/content/content-references";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { englishNameFromSlug } from "@/lib/i18n/en-titles";
 import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
 
 
@@ -17,23 +18,32 @@ export async function generateMetadata({
   params,
 }: ScholarPageProps): Promise<Metadata> {
   const { slug } = await params;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   const scholar = await getScholarBySlug(slug);
 
   if (!scholar) {
-    return { title: "العالم غير موجود" };
+    return { title: isEnglish ? "Scholar not found" : "العالم غير موجود" };
   }
 
-  const locale = await getRequestLocale();
+  // An English address must not carry an Arabic title tag. The row names the scholar in both
+  // scripts, so the English page uses the English name, and the English description falls back
+  // to a statement about the page rather than to the Arabic biography.
+  const title = isEnglish
+    ? scholar.nameEn || englishNameFromSlug(slug, "scholars")
+    : scholar.nameAr;
   const description =
-    (locale === "en" ? scholar.bioEn ?? scholar.bioAr : scholar.bioAr) ??
-    `صفحة ${scholar.nameAr} ضمن قسم العلماء في ${siteConfig.shortName}.`;
+    (isEnglish ? scholar.bioEn : scholar.bioAr) ??
+    (isEnglish
+      ? `A profile of ${title}: biography, fields and references, in the ZIKR scholars section.`
+      : `صفحة ${scholar.nameAr} ضمن قسم العلماء في ${siteConfig.shortName}.`);
 
   return {
-    title: scholar.nameAr,
+    title,
     description,
     alternates: { canonical: `/scholars/${scholar.slug}` },
     openGraph: {
-      title: scholar.nameAr,
+      title,
       description,
       type: "profile",
       url: `${siteConfig.url}/scholars/${scholar.slug}`,

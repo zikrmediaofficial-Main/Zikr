@@ -6,8 +6,10 @@
  * to an English reader. The mirror cannot ask the page for an English title it never
  * declared, so the pages that were reported are listed here until each one declares both.
  *
- * Keyed by the Arabic-tree path. A page absent from this map keeps its Arabic title, which
- * is honest: it has not been written in English yet.
+ * Keyed by the Arabic-tree path. A section page absent from this map keeps its Arabic title,
+ * which is honest: it has not been written in English yet. A detail page does not get that
+ * exemption - an English address must not answer with an Arabic title tag - so it is named
+ * from its slug instead, by englishTitleFor below.
  */
 export type EnglishTitle = { title: string; description?: string };
 
@@ -228,17 +230,98 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
   "/youtube": { title: "Videos and social channels", description: "ZIKR's official video channels and the latest published videos." },
 };
 
+/**
+ * Detail routes have no entry in the map above: their title comes from the row, and the row is
+ * Arabic. An English address must not answer with an Arabic title tag, so a detail page whose
+ * inherited title is Arabic is named from its own slug instead - the last path segment, with
+ * the section as the qualifier. Nothing is translated and nothing is invented: the slug is the
+ * one identifier the two trees already share.
+ */
+const SECTION_LABELS: Record<string, string> = {
+  stories: "Story",
+  dua: "Dua",
+  lessons: "Lesson",
+  prophets: "Prophet",
+  companions: "Companion",
+  scholars: "Scholar",
+  battles: "Battle",
+  conquests: "Conquest",
+  seerah: "Seerah",
+  library: "Article",
+  videos: "Video",
+  reciters: "Reciter",
+  kids: "Kids",
+  sections: "Sections",
+  hadith: "Hadith",
+  quran: "Quran",
+  tafsir: "Tafsir",
+  mushaf: "Mushaf",
+};
+
+const SMALL_WORDS = new Set(["al", "el", "of", "the", "and", "wa"]);
+
+/** True when a string carries Arabic script, which must not reach an English title tag. */
+export function hasArabic(text: string): boolean {
+  return ARABIC.test(text);
+}
+
+/** A slug a reader can say: "abu-bakr-siddiq" becomes "Abu Bakr Siddiq". */
+export function nameFromSlug(slug: string): string {
+  const words = slug.split(/[-_]+/).filter(Boolean);
+  return words
+    .map((word, index) =>
+      index > 0 && SMALL_WORDS.has(word.toLowerCase())
+        ? word.toLowerCase()
+        : word.charAt(0).toUpperCase() + word.slice(1)
+    )
+    .join(" ");
+}
+
+/**
+ * A slug that names nothing: an id such as "zikr-036baaef-960d-4437-8b7d-ef418f4e91cc".
+ * Those pages are named by their section alone rather than by a string of hex.
+ */
+function isOpaqueSlug(slug: string): boolean {
+  return slug.split(/[-_]+/).some((part) => /^[0-9a-f]{10,}$/i.test(part));
+}
+
+/** The English name for a detail page, from the slug both trees share. */
+export function englishNameFromSlug(slug: string, section?: string): string {
+  const label = section ? SECTION_LABELS[section] : undefined;
+  const clean = (slug ?? "").trim();
+  if (!clean) return label ?? "Page";
+  if (/^\d+$/.test(clean)) return label ? `${label} ${clean}` : clean;
+  if (isOpaqueSlug(clean)) return label ?? "Page";
+  const name = nameFromSlug(clean);
+  return label ? `${name} — ${label}` : name;
+}
+
 const ARABIC = /[\u0600-\u06FF]/;
 
-/** Replace an Arabic title with the English one when the page declares it. */
+/**
+ * Replace an Arabic title with the English one when the page declares it.
+ *
+ * A static page declares its English title in the map above. A detail page cannot: its title
+ * comes from the row, in Arabic. So when the inherited title carries Arabic and the path names
+ * a detail route, the title is derived from the slug rather than left in Arabic on an English
+ * page. A title that is already English is never touched.
+ */
 export function englishTitleFor(path: string, metadata: { title?: unknown; description?: unknown }) {
-  const entry = ENGLISH_TITLES[path];
-  if (!entry) return metadata;
   const title = typeof metadata.title === "string" ? metadata.title : "";
-  if (title && !ARABIC.test(title)) return metadata;
-  return {
-    ...metadata,
-    title: entry.title,
-    description: entry.description ?? metadata.description,
-  };
+  const entry = ENGLISH_TITLES[path];
+  if (entry) {
+    if (title && !ARABIC.test(title)) return metadata;
+    return {
+      ...metadata,
+      title: entry.title,
+      description: entry.description ?? metadata.description,
+    };
+  }
+  if (!title || !ARABIC.test(title)) return metadata;
+  const segments = path.split("?")[0].split("#")[0].split("/").filter(Boolean);
+  if (segments[0] === "en") segments.shift();
+  if (segments.length < 2) return metadata; // a section page, not a detail route
+  const derived = englishNameFromSlug(segments[segments.length - 1], segments[0]);
+  if (!derived || ARABIC.test(derived)) return metadata;
+  return { ...metadata, title: derived };
 }
