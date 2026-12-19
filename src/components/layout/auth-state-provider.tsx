@@ -3,19 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { NAV_AUTH_RESOLUTION_BOUND_MS, type NavAuthResolution } from "./nav-auth-view";
+import { hasSupabaseAuthCookie } from "@/lib/supabase/has-auth-cookie";
 
-/**
- * @supabase/ssr keeps the session in a cookie named sb-<ref>-auth-token (chunked
- * into .0, .1 … when it is large). A visitor without that cookie has no session
- * to read, so the auth client itself is not needed: skipping it keeps the
- * Supabase bundle off every signed-out page load.
- */
-function hasSupabaseAuthCookie(): boolean {
-  if (typeof document === "undefined") return false;
-  return document.cookie
-    .split(";")
-    .some((part) => part.trim().startsWith("sb-") && part.includes("-auth-token"));
-}
 
 export type NavUser = { id: string; email: string | null };
 

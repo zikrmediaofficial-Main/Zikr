@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { hasSupabaseAuthCookie } from "@/lib/supabase/has-auth-cookie";
 import type { SettingsDocument } from "@/features/settings/services/settings-document";
 import {
   mirrorSettingsToDevice,
@@ -31,6 +32,11 @@ export function SettingsSync() {
 
     const run = async (session: Session | null) => {
       if (cancelled || !session?.user) return;
+      // A visitor with no session cookie has nothing for this endpoint to return. Asking anyway
+      // costs a Worker invocation and answers 401: on 2026-12-19 a fifth of that route's traffic
+      // was exactly this. The check is the same one the header uses, and it runs before the
+      // Supabase client is even created.
+      if (!hasSupabaseAuthCookie()) return;
       const userId = session.user.id;
       try {
         const response = await fetch("/api/user/settings", {

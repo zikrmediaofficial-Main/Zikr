@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
 import { saveOfflinePreference } from '@/lib/offline-settings';
 import { localizePath } from '@/lib/i18n/paths';
+import { hasSupabaseAuthCookie } from '@/lib/supabase/has-auth-cookie';
 
 type LanguageContextValue = {
   locale: Locale;
@@ -50,8 +51,14 @@ function persistLocale(locale: Locale) {
   }
   void saveOfflinePreference(LOCALE_STORAGE_KEY, locale);
   // The language is a setting like any other: keep the account in step so the
-  // next phone opens in the language this reader chose. Signed-out visitors get
-  // a 401 here and keep the device choice, which is the right behaviour.
+  // next phone opens in the language this reader chose.
+  //
+  // Only when there is an account. This used to fire for every visitor and take a 401 for an
+  // answer: on 2026-12-19 the route logged 382 refusals in 24 hours, a fifth of everything it
+  // served, and every one of them was a request that could not have done anything. The cookie
+  // is the same signal the header uses to decide whether to read the session at all, so the
+  // device keeps its choice and the account is updated only when there is one.
+  if (!hasSupabaseAuthCookie()) return;
   void fetch("/api/user/settings", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
