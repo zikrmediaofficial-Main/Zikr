@@ -19,6 +19,14 @@
 -- Verified before writing, on 2026-12-20: catalog row 6a588c95 master 56.100s (ffprobe on the
 -- Cloudinary file), surviving row 036baaef plays https://www.youtube.com/embed/vS1j-uGX4sQ.
 --
+-- migration: requires-row
+--
+-- This file asserts on data: the DO block below refuses the whole migration unless the row it
+-- names exists, carries the expected slug, and its survivor carries the expected youtube_id.
+-- A replay against an empty database therefore cannot pass it, and should not: the refusal is
+-- the point. scripts/validate-migrations.mjs reads this marker, skips the replay, and still
+-- checks the version, the filename and the rollback.
+--
 -- Rollback: supabase/rollbacks/20270107120000_retire_duplicate_kafirun_catalog_row.rollback.sql
 
 begin;
