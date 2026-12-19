@@ -13,7 +13,8 @@
  */
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
-import { decideDispatch } from "./lib/dispatch-decision.mjs";
+import { appendFileSync } from "node:fs";
+import { buildDispatchSummary, countShipped, decideDispatch, deployStepsShipped, MAX_DISPATCHES_PER_DAY } from "./lib/dispatch-decision.mjs";
 
 const REPO = process.env.GITHUB_REPOSITORY ?? "zikrmediaofficial-Main/Zikr";
 const API = "https://api.github.com";
@@ -102,9 +103,14 @@ const [served, main, runs, errorRatePct] = await Promise.all([
 
 const inFlight = runs.some((run) => run.status === "queued" || run.status === "in_progress");
 const dayAgo = Date.now() - 24 * 3600_000;
-const dispatchesLast24h = runs.filter(
+const dispatchesInWindow = runs.filter(
   (run) => run.event === "workflow_dispatch" && new Date(run.created_at).getTime() > dayAgo,
-).length;
+);
+// What the ceiling counts: dispatches whose deploy steps actually put code on Cloudflare. An
+// attempt that failed in the gate deployed nothing, and counting it spends the ceiling on a failure.
+const shippedFlags = await Promise.all(dispatchesInWindow.map((run) => shippedFromSteps(run)));
+const shippedDispatchesLast24h = shippedFlags.filter((flag) => flag === "shipped").length;
+const dispatchesLast24h = dispatchesInWindow.length;
 // "The last deploy attempt on this commit" - the newest run whose head is main's tip.
 const attemptOnTarget = main
   ? runs.find((run) => run.head_sha === main)
@@ -122,6 +128,26 @@ const lastAttemptOnTarget = attemptOnTarget
  * f104631b shipped the commit and then failed the smoke, and the run read `failure`. This asks the
  * narrower question the rule needs: did the deploy steps succeed?
  */
+
+/**
+ * Did this run's deploy steps put code on Cloudflare, whatever the run's conclusion says?
+ *
+ * The counter needs this for every dispatch in the window, not only for the newest attempt, so it
+ * asks the deploy steps directly. A run that failed in the gate has no deploy steps at all and is
+ * not-shipped; a run that deployed and then failed a smoke assertion is shipped.
+ */
+async function shippedFromSteps(run) {
+  if (!run) return "unknown";
+  if (run.conclusion === null || run.conclusion === undefined) return "unknown";
+  try {
+    const data = await gh(`/actions/runs/${run.id}/jobs`);
+    const steps = (data.jobs ?? []).flatMap((job) => job.steps ?? []);
+    return deployStepsShipped(steps);
+  } catch {
+    return "unknown";
+  }
+}
+
 async function deployOutcomeOf(run) {
   if (!run || run.conclusion !== "failure") return "unknown";
   try {
@@ -146,20 +172,41 @@ const decision = decideDispatch({
   deployInFlight: inFlight,
   lastAttemptOnTarget,
   deployOutcome,
-  dispatchesLast24h,
+  shippedDispatchesLast24h,
   errorRatePct,
 });
 
-console.log(`[dispatch] served=${served?.slice(0, 8) ?? "unreadable"} main=${main?.slice(0, 8) ?? "unreadable"} inFlight=${inFlight} dispatches24h=${dispatchesLast24h} errorRate=${errorRatePct ?? "unreadable"}`);
+console.log(`[dispatch] served=${served?.slice(0, 8) ?? "unreadable"} main=${main?.slice(0, 8) ?? "unreadable"} inFlight=${inFlight} shipped24h=${shippedDispatchesLast24h} attempts24h=${dispatchesLast24h} errorRate=${errorRatePct ?? "unreadable"}`);
 console.log(`[dispatch] decision: ${decision.dispatch ? "DISPATCH" : "hold"} — ${decision.reason}`);
 
-if (!decision.dispatch) {
-  // A hold is a report, not a failure: the gap is real but this is not the moment.
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    const summary = `### Served-commit dispatch: hold\n\n${decision.reason}\n`;
-    const { appendFileSync } = await import("node:fs");
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+// The hold has to be visible where a person looks, not only in a log nobody opens. A dispatcher that
+// quietly holds while production falls behind is the same defect as an export that quietly wrote
+// nothing: the mechanism that is supposed to carry the work has stopped and only its own log says so.
+{
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    try {
+      appendFileSync(
+        summaryPath,
+        buildDispatchSummary({
+          served,
+          main,
+          shipped: shippedDispatchesLast24h,
+          attempts: dispatchesLast24h,
+          ceiling: MAX_DISPATCHES_PER_DAY,
+          reason: decision.reason,
+          dispatched: decision.dispatch,
+        }),
+      );
+    } catch {
+      // A summary write that fails is not a reason to fail the dispatch decision.
+    }
   }
+}
+
+if (!decision.dispatch) {
+  // A hold is a report, not a failure: the gap is real but this is not the moment. The summary line
+  // above is what makes the hold visible; this only ends the run without dispatching.
   process.exit(0);
 }
 
