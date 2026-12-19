@@ -9,6 +9,8 @@
  *
  * Usage: node scripts/check-sitemap-cost.mjs https://zikrmediaofficial.dpdns.org
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 const base = process.argv[2];
 if (!base) {
   console.error("usage: node scripts/check-sitemap-cost.mjs <base-url>");

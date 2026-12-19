@@ -15,6 +15,7 @@
 //
 // Options: --concurrency (default 4), --attempts (default 3), --gap-ms (default 500),
 //          --limit (cap the number of routes, for a dry run), --json <path>
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";

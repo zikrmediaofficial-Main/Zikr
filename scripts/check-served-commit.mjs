@@ -10,6 +10,8 @@
  * Exit 0 only when the served commit is main's tip. Everything else is a failure, including the
  * cases where the answer cannot be read at all: a quota page or a 5xx is not a pass.
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 const BASE = process.env.SERVED_BASE_URL ?? "https://zikrmediaofficial.dpdns.org";
 const REPO = process.env.GITHUB_REPOSITORY ?? "zikrmediaofficial-Main/Zikr";
 const TOKEN = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? "";

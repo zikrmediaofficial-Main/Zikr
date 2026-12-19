@@ -93,7 +93,7 @@ async function getDatabaseTawasheeh(): Promise<TawasheehItem[]> {
   try {
     return await supabaseServerAnonRequest<TawasheehItem[]>(
       "/rest/v1/tawasheeh?select=id,title_ar,title_en,slug,description_ar,description_en,artist_ar,artist_en,duration,views,featured,audio_url,thumbnail_url,metadata,category:tawasheeh_categories(id,name_ar,name_en,slug,icon)&published=eq.true&audio_url=not.is.null&order=featured.desc,created_at.desc&limit=1000",
-      { timeoutMs: 5000, retries: 0 },
+      { timeoutMs: 3500, retries: 0 },
     );
   } catch (error) {
     console.error("[tawasheeh] Database catalogue unavailable:", error);
@@ -148,7 +148,7 @@ export async function getTawasheehCategories(): Promise<TawasheehCategory[]> {
   try {
     return await supabaseServerAnonRequest<TawasheehCategory[]>(
       "/rest/v1/tawasheeh_categories?select=id,name_ar,name_en,slug,description_ar,description_en,icon,order_num&published=eq.true&order=order_num.asc",
-      { timeoutMs: 5000, retries: 0 },
+      { timeoutMs: 3500, retries: 0 },
     );
   } catch (error) {
     console.error("[tawasheeh] Category catalogue unavailable:", error);

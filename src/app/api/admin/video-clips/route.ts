@@ -251,7 +251,7 @@ export async function PATCH(request: NextRequest) {
     const rows = await supabaseServerAdminRequest<ClipLibraryRow[]>(
       '/rest/v1/video_clip_library?id=eq.' + encodeURIComponent(id) +
         '&select=' + encodeURIComponent(SELECT_FIELDS) + '&limit=1',
-      { retries: 0, method: 'GET', timeoutMs: 10000 },
+      { retries: 0, method: 'GET', timeoutMs: 8500 },
     );
     const current = rows?.[0];
     if (!current) return responseError('المقطع غير موجود.', 404);
@@ -285,7 +285,7 @@ export async function PATCH(request: NextRequest) {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({ status: nextStatus, ...approvalMetadata }),
-        timeoutMs: 10000,
+        timeoutMs: 8500,
       },
     );
     const changed = updated?.[0];

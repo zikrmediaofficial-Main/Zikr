@@ -15,7 +15,25 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
-FF = "ffmpeg"
+# The fixtures are two-second tones made with ffmpeg. PATH first, then the binary the repository
+# pins at vendor/ffmpeg (scripts/ensure-ffmpeg.mjs writes it there, mode 0755): the deploy job
+# installs that binary and, until this looked for it, never put it on PATH - so the suite failed for
+# a missing file while the file sat in the workspace, and the deploy was skipped.
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+_VENDORED = _REPO_ROOT / "vendor" / "ffmpeg"
+FF = shutil.which("ffmpeg") or (str(_VENDORED) if _VENDORED.exists() else None)
+if FF is None:
+    # Say it in the run summary as well as the log: a skip that looks like a pass in the summary is
+    # how "the check ran" becomes a belief rather than a fact. CI installs the binary, so a skip
+    # there is a signal that the install broke, not a normal day.
+    import os
+    message = "recitation gate suite: SKIPPED - no ffmpeg, so its 14 checks did not run"
+    print("skipped: ffmpeg is not available, so the gate fixtures cannot be built")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("**" + message + "**\n")
+    sys.exit(0)
 
 
 def tone(path, seconds=2.0):

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import assert from "node:assert/strict";
 
 const deploymentUrl = process.env.DEPLOYMENT_URL?.trim();
