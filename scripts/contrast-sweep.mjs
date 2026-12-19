@@ -344,6 +344,31 @@ const unmeasured = [];
 const fixtureMisses = [];
 const perPage = [];
 
+// Write what has been measured so far, after every page.
+//
+// A sweep that is killed - by the deploy's own cap, by a cancelled run, by the runner - writes
+// nothing at the end, and a missing artifact is then read downstream as "no measurements at all".
+// On 2026-12-19 that is exactly what happened: the sweep was killed at 482 s against a 480 s cap
+// after measuring 21 pages, every one of them clean, and the deploy rolled back a good build
+// because the file it would have written never existed. A kill must leave the reading it took.
+function flushPartialArtifact() {
+  if (!JSON_OUT) return;
+  try {
+    writeFileSync(JSON_OUT, JSON.stringify({
+      floor: FLOOR,
+      viewport: { width: WIDTH, sliceHeight: SLICE },
+      base: BASE,
+      pages: perPage,
+      unmeasured,
+      notHtml: nonHtmlPages,
+      complete: false,
+      verdict: null,
+    }, null, 2));
+  } catch {
+    // A sweep that cannot write is still a sweep that measured; the console carries the reading.
+  }
+}
+
 let lastFetch = null;
 
 // One entry per measurement: the page list, plus a deliberate pass per declared error state.
@@ -565,6 +590,7 @@ for (const target of SWEEP_TARGETS) {
       const contentType = lastError.contentType ?? null;
       nonHtmlPages.push({ path, contentType });
       perPage.push({ path, elements: 0, below: 0, unmeasured: false, notHtml: true, contentType });
+      flushPartialArtifact();
       console.log(`[contrast] ${path}: not an HTML document (${contentType ?? "no content type"}); skipped, not a failure`);
       continue;
     }
@@ -575,6 +601,7 @@ for (const target of SWEEP_TARGETS) {
       ...(lastError?.refused ? { refused: true, status: lastError.status } : {}),
     });
     perPage.push({ path, elements: 0, below: 0, unmeasured: true, refused: Boolean(lastError?.refused), error: reason, fetch: lastFetch ?? null });
+    flushPartialArtifact();
     console.warn(
       lastError?.refused
         ? `[contrast] ${path}: refused by the host (${reason}); not measured`
@@ -809,6 +836,8 @@ for (const target of SWEEP_TARGETS) {
     axeNodes,
     axeError,
   });
+  // Every page, as it lands, so a kill at any point leaves the pages already read.
+  flushPartialArtifact();
   console.log(
     `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below by both methods — normal text below ${FLOOR}:1: ${belowNormal}, large text below ${LARGE_FLOOR}:1: ${belowLarge} (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
   );
@@ -905,6 +934,7 @@ if (JSON_OUT) {
     pages: perPage,
     unmeasured,
     notHtml: nonHtmlPages,
+    complete: true,
     verdict: { ...verdict, kind: kindForArtifact },
   }, null, 2));
   if (verdict.reasons.length > 0) {

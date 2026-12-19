@@ -8,7 +8,14 @@
  * itself, so a row only ever expresses a deliberate choice.
  */
 
-import { MAX_WEEKLY_PROMO_VIDEO_TARGET } from "../data/promotional-video-campaign";
+/**
+ * The cap on the weekly promo target an operator may store.
+ *
+ * It used to come from the promo concept module, which is gone (19 Dec 2026): promos are rendered
+ * from the library now, so nothing seeds a weekly promo request. The cap stays because the stored
+ * row still carries the field and a value above it must still be refused rather than stored.
+ */
+export const MAX_WEEKLY_PROMO_VIDEO_TARGET = 2;
 
 /** The two programmes the worker actually implements; anything else produces nothing. */
 export const VIDEO_AUTOMATION_PROGRAMS = ["all-types", "quran-adhkar-series"] as const;

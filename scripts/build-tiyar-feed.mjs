@@ -95,26 +95,50 @@ const duaCards = duas
  * text, with the book and number on the card. The isnad before the matn is not shown and
  * is not paraphrased: the card quotes a verbatim span of the stored record.
  */
-const MATN_MARKERS = [
-  "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ",
-  "أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا",
-  "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الآخِرِ فَلْيَقُلْ خَيْرًا",
-  "الدِّينُ النَّصِيحَةُ",
-  "الطُّهُورُ شَطْرُ الْإِيمَانِ",
-  "مِنْ حُسْنِ إِسْلَامِ الْمَرْءِ تَرْكُهُ مَا لَا يَعْنِيهِ",
-  "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ",
-  "الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ",
-  "مَنْ نَفَّسَ عَنْ مُؤْمِنٍ كُرْبَةً",
-  "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ",
-  "اتَّقِ اللَّهَ حَيْثُمَا كُنْتَ",
-  "كُلُّ مَعْرُوفٍ صَدَقَةٌ",
+/**
+ * The hadith cards are chosen by reference, not by search.
+ *
+ * This used to find each card by looking for a matn phrase anywhere in the corpus and taking the
+ * first row that contained it. That is a search, and it made the card depend on which row sorts
+ * first: on 2026-12-19 the offline pack went from a 2,964-row sample to the full 36,296-row corpus,
+ * and eleven of the feed's hadith cards changed - different book, different number, different text -
+ * because a different row now came first. Nothing about the app changed; the corpus grew.
+ *
+ * A card that someone chose must not move when the corpus does. These are the references the search
+ * actually selected on the sampled corpus, taken from the ids in the committed feed
+ * (src/features/tiyar/feed.generated.json), so the page is identical to what it was. The marker stays
+ * because the card quotes the record from where its matn begins, and the matn still has to be found
+ * inside the row that was chosen.
+ *
+ * Adding a card is a deliberate edit here, not a side effect of a bigger corpus.
+ */
+const HADITH_CARD_REFERENCES = [
+  { book: "muslim", number: "82", marker: "الدِّينُ النَّصِيحَةُ" },
+  { book: "muslim", number: "64", marker: "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ" },
 ];
 const norm = (s) => s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u08D3-\u08FF\uFEFF\u200f\u200e]/g, "").replace(/[أإآ]/g, "ا").replace(/\s+/g, " ");
+/** Row lookup by the reference a card names, built once. */
+const hadithByReference = new Map();
+for (const row of hadiths) hadithByReference.set(`${row.book_id}:${String(row.hadith_number)}`, row);
+const bookBySlug = new Map(books.map((book) => [book.slug, book]));
+
+function rowForReference({ book: slug, number }) {
+  const book = bookBySlug.get(slug);
+  if (!book) throw new Error(`Tiyar feed names the book "${slug}", which the pack does not carry.`);
+  const row = hadithByReference.get(`${book.id}:${String(number)}`);
+  if (!row) {
+    throw new Error(
+      `Tiyar feed names ${slug} ${number}, which the pack does not carry. A card is chosen, not found: update HADITH_CARD_REFERENCES or CHAIN_CARD_REFERENCES deliberately, or restore the record.`,
+    );
+  }
+  return { row, book };
+}
+
 const hadithCards = [];
-for (const marker of MATN_MARKERS) {
-  const target = norm(marker);
-  const row = hadiths.find((h) => h.text_ar && norm(h.text_ar).includes(target));
-  if (!row) continue;
+for (const reference of HADITH_CARD_REFERENCES) {
+  const target = norm(reference.marker);
+  const { row, book } = rowForReference(reference);
+  if (!row.text_ar) continue;
   let flat = "";
   const map = [];
   for (let i = 0; i < row.text_ar.length; i += 1) {
@@ -143,8 +167,6 @@ for (const marker of MATN_MARKERS) {
   // A record whose visible span still carries a chain is skipped rather than trimmed:
   // the card must show the whole matn it quotes.
   if (span.length > 180) continue;
-  const book = books.find((b) => b.id === row.book_id);
-  if (!book) continue;
   hadithCards.push({
     id: `hadith-${book.slug}-${row.hadith_number}`,
     kind: "hadith",
@@ -156,7 +178,6 @@ for (const marker of MATN_MARKERS) {
     href: `https://sunnah.com/${book.slug}:${row.hadith_number}`,
     external: true,
   });
-  if (hadithCards.length >= 2) break;
 }
 
 /**
@@ -195,20 +216,30 @@ function firstIndicatorIndex(text) {
   }
   return best < 0 ? -1 : map[best];
 }
+/**
+ * The same rule for the chain cards, and it matters more here: this loop used to walk the corpus and
+ * take the first six eligible records, one per book. On the sampled corpus that was six particular
+ * narrations; on the full corpus the first eligible record in several books is a different one, so
+ * five of the six cards changed identity when the corpus grew. These six are the ones the committed
+ * feed shows, by reference.
+ */
+const CHAIN_CARD_REFERENCES = [
+  { book: "muslim", number: "102" },
+  { book: "bukhari", number: "16" },
+  { book: "tirmidhi", number: "126" },
+  { book: "ibnmajah", number: "1" },
+  { book: "muwatta", number: "132" },
+  { book: "ahmad", number: "113" },
+];
 const chainCards = [];
-for (const row of hadiths) {
-  if (chainCards.length >= 6) break;
+for (const reference of CHAIN_CARD_REFERENCES) {
+  const { row, book } = rowForReference(reference);
   if (!row.text_ar) continue;
   const whole = clean(row.text_ar);
   if (whole.length < 90 || whole.length > 280) continue;
   const flat = norm(whole);
   if (!CHAIN_INDICATORS.some((indicator) => flat.includes(norm(indicator)))) continue;
-  const book = books.find((b) => b.id === row.book_id);
-  if (!book) continue;
   const id = `hadith-chain-${book.slug}-${row.hadith_number}`;
-  if (chainCards.some((c) => c.id === id)) continue;
-  if (hadithCards.some((c) => c.id === `hadith-${book.slug}-${row.hadith_number}`)) continue;
-  if (chainCards.some((c) => c.title === clean(book.name_ar))) continue;
   // The card shows the matn at poster scale; the isnad stays on the card, whole, behind a
   // disclosure. The chain is evidence, not the headline, and it is never trimmed: it is
   // either shown in full or the record is skipped.

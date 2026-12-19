@@ -17,6 +17,35 @@ import { splitHadithByBook } from "./lib/offline-pack-split.mjs";
 
 const root = process.cwd();
 const outputDir = path.join(root, 'public/offline-content/v1');
+const manifestPath = path.join(outputDir, 'manifest.json');
+
+// A way to see the prune's decision without taking it. The prune names every file it removes, but only
+// after removing it: a file baked into this directory by hand and never declared is gone by the time
+// anyone reads the log, and it is noticed when whatever read it stops working. This reads the manifest
+// that is on disk now, prints what the next export would delete, and stops before any database work.
+if (process.argv.includes('--prune-dry-run')) {
+  const onDisk = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const onDiskPaths = Object.values(onDisk.datasets ?? {})
+    .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
+    .filter((value) => value !== null);
+  const onDiskFiles = (await readdir(outputDir, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => entry.name);
+  console.log(`[offline-export] prune dry run: ${onDiskFiles.length} file(s) on disk, ${onDiskPaths.length} datasets declared by the manifest on disk`);
+  // The manifest on disk is both sides of the comparison, so nothing reads as a retired dataset here.
+  // What this reports is the undeclared file, which is the case with no other warning: the planner
+  // refuses it by name instead of removing it.
+  const dryPlan = planPackPrune({ files: onDiskFiles, declaredPaths: onDiskPaths, previousPaths: onDiskPaths });
+  for (const stalePath of dryPlan.remove) {
+    console.log(`[offline-export] prune dry run would remove ${stalePath}`);
+  }
+  if (dryPlan.remove.length === 0) {
+    console.log('[offline-export] prune dry run would remove nothing');
+  }
+  console.log(`[offline-export] prune dry run kept ${dryPlan.keep.length} file(s)`);
+  process.exit(0);
+}
+
 const rawSupabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
 const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const apiKey = (serviceRoleKey || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLIC_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '').trim();
@@ -327,34 +356,6 @@ async function fetchAll(table, filters) {
   return rows;
 }
 
-const manifestPath = path.join(outputDir, 'manifest.json');
-
-// A way to see the prune's decision without taking it. The prune names every file it removes, but only
-// after removing it: a file baked into this directory by hand and never declared is gone by the time
-// anyone reads the log, and it is noticed when whatever read it stops working. This reads the manifest
-// that is on disk now, prints what the next export would delete, and stops before any database work.
-if (process.argv.includes('--prune-dry-run')) {
-  const onDisk = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const onDiskPaths = Object.values(onDisk.datasets ?? {})
-    .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
-    .filter((value) => value !== null);
-  const onDiskFiles = (await readdir(outputDir, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
-    .map((entry) => entry.name);
-  console.log(`[offline-export] prune dry run: ${onDiskFiles.length} file(s) on disk, ${onDiskPaths.length} datasets declared by the manifest on disk`);
-  // The manifest on disk is both sides of the comparison, so nothing reads as a retired dataset here.
-  // What this reports is the undeclared file, which is the case with no other warning: the planner
-  // refuses it by name instead of removing it.
-  const dryPlan = planPackPrune({ files: onDiskFiles, declaredPaths: onDiskPaths, previousPaths: onDiskPaths });
-  for (const stalePath of dryPlan.remove) {
-    console.log(`[offline-export] prune dry run would remove ${stalePath}`);
-  }
-  if (dryPlan.remove.length === 0) {
-    console.log('[offline-export] prune dry run would remove nothing');
-  }
-  console.log(`[offline-export] prune dry run kept ${dryPlan.keep.length} file(s)`);
-  process.exit(0);
-}
 const { previous, previousKidsRows } = await loadPreviousOfflineSnapshot(
   manifestPath,
   path.join(outputDir, 'kids.json'),

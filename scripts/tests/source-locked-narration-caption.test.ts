@@ -72,4 +72,23 @@ assert.equal(vttTimestamp(0), "00:00:00.000");
 assert.equal(vttTimestamp(9.9999), "00:00:10.000");
 assert.equal(vttTimestamp(3661.5), "01:01:01.500");
 
+// 7. A quran row that would draw its own label is refused at the render, not only at the seeder.
+//    Five films published showing «سورة الماعون، الآيات ١-٧» twice and no ayah, because every refusal
+//    lived in the seeding path and a row written by any other door reached the render unguarded.
+import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
+const quranLabel = resolveQuranFilmBody({
+  surahId: 107,
+  cardText: "سورة الماعون — الآيات ١-٧",
+  bodyText: "سورة الماعون، الآيات ١-٧",
+  ayahs: [],
+});
+assert.equal(quranLabel.ok, false, "a quran row carrying its label and no ayahs must be refused");
+const quranGood = resolveQuranFilmBody({
+  surahId: 107,
+  cardText: "سورة الماعون — الآيات ١-٧",
+  bodyText: "أَرَءَيْتَ ٱلَّذِى يُكَذِّبُ بِٱلدِّينِ",
+  ayahs: [{ ayahNumber: 1, text: "أَرَءَيْتَ ٱلَّذِى يُكَذِّبُ بِٱلدِّينِ" }],
+});
+assert.equal(quranGood.ok, true, "a quran row with its verse must still render");
+
 console.log("source-locked narration and caption track: ok");

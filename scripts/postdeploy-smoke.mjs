@@ -46,27 +46,63 @@ const BASE = (
 // browser work against the wrong build. Outside CI neither variable is set, and the served commit
 // is reported rather than asserted.
 const expectedCommit = process.env.SMOKE_EXPECTED_COMMIT ?? process.env.GITHUB_SHA ?? "";
-try {
-  const health = await fetch(`${BASE}/api/health`);
-  const healthBody = await health.json().catch(() => null);
-  const served = typeof healthBody?.commit === "string" ? healthBody.commit : "";
-  if (!served) {
-    fail(`/api/health named no commit, so the smoke cannot say which code it measured (status ${health.status})`);
-  } else if (
-    expectedCommit &&
-    !served.startsWith(expectedCommit.slice(0, 12)) &&
-    !expectedCommit.startsWith(served.slice(0, 12))
-  ) {
-    fail(
-      `the site serves ${served.slice(0, 12)} but this run is deploying ${expectedCommit.slice(0, 12)}: every check below would measure code nobody is running`,
-    );
-  } else {
-    ok(
-      `serving ${served.slice(0, 12)}${expectedCommit ? " (this run's commit)" : " (no expected commit in the environment; measured as served)"}`,
-    );
+
+// Declared here, above the first thing that can fail. They used to be declared eighty lines down,
+// and on 2026-12-19 the health check below failed and the report of it crashed with
+// "Cannot access 'failures' before initialization" - so the one line that says WHY the run was red
+// was destroyed by the code that was supposed to print it.
+const failures = [];
+const notes = [];
+// One attempt is not a measurement. This smoke runs seconds after the deploy, so a health check
+// that fires before the new version has propagated fails on a deploy that is perfectly good - and
+// on 2026-12-19 that is what happened: the site was serving b4d51ec5 while the smoke called it
+// unhealthy, and the crash that followed destroyed the only line that would have said so.
+// So the read is retried inside a deadline, and the three outcomes are named apart:
+//   it served this run's commit          -> measured
+//   it answered with another commit      -> wrong, after waiting the whole deadline
+//   it never answered                    -> unreachable, after waiting the whole deadline
+// "Not yet" is not "wrong", and only the deadline decides which one it was.
+const HEALTH_WAIT_MS = Number(process.env.SMOKE_HEALTH_WAIT_MS ?? 60_000);
+const HEALTH_ATTEMPT_TIMEOUT_MS = 10_000;
+const HEALTH_PAUSE_MS = 5_000;
+
+async function readServedCommit() {
+  const started = Date.now();
+  let attempts = 0;
+  let served = "";
+  let status = 0;
+  let error = "";
+  while (Date.now() - started <= HEALTH_WAIT_MS) {
+    attempts += 1;
+    try {
+      const health = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(HEALTH_ATTEMPT_TIMEOUT_MS) });
+      status = health.status;
+      const body = await health.json().catch(() => null);
+      served = typeof body?.commit === "string" ? body.commit : "";
+      const matches =
+        served && (!expectedCommit || served.startsWith(expectedCommit.slice(0, 12)) || expectedCommit.startsWith(served.slice(0, 12)));
+      if (matches) return { ok: true, served, attempts, waitedMs: Date.now() - started };
+    } catch (caught) {
+      error = String(caught).slice(0, 120);
+    }
+    if (Date.now() - started + HEALTH_PAUSE_MS > HEALTH_WAIT_MS) break;
+    await new Promise((resolve) => setTimeout(resolve, HEALTH_PAUSE_MS));
   }
-} catch (error) {
-  fail(`/api/health did not answer: ${String(error).slice(0, 120)}`);
+  return { ok: false, served, status, error, attempts, waitedMs: Date.now() - started };
+}
+
+const health = await readServedCommit();
+const waited = `${health.attempts} attempt(s) over ${Math.round(health.waitedMs / 1000)}s`;
+if (health.ok) {
+  ok(`serving ${health.served.slice(0, 12)}${expectedCommit ? " (this run's commit)" : " (no expected commit in the environment; measured as served)"}, after ${waited}`);
+} else if (health.served) {
+  fail(
+    `the site serves ${health.served.slice(0, 12)} but this run is deploying ${expectedCommit.slice(0, 12)}: after ${waited} it still had not served this run's commit, so every check below would measure code nobody is running`,
+  );
+} else if (health.status) {
+  fail(`/api/health answered ${health.status} and named no commit after ${waited}, so the smoke cannot say which code it measured`);
+} else {
+  fail(`/api/health did not answer after ${waited}: ${health.error || "no response"}`);
 }
 
 const PUBLIC_ROUTES = [
@@ -107,8 +143,6 @@ const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
 // control), so a challenge that slipped through fails as a missing control rather than passing.
 const SMOKE_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const failures = [];
-const notes = [];
 
 // A failure and a pass print the same prefix, so the log of a red run reads as a list of things
 // that happened and the one thing that did not is indistinguishable from the rest. On 2026-12-18

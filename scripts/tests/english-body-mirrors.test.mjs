@@ -69,11 +69,34 @@ async function main() {
 
   const slugs = [...seeds.keys()];
   const query = `/rest/v1/content_library?select=slug,body_en,published,review_status&slug=in.(${slugs.map((slug) => `"${slug}"`).join(",")})`;
-  const response = await fetch(`${SUPABASE_URL}${query}`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-  });
+
+  // A read that fails has to say WHEN, WHERE and WHAT, because this check is the only one that
+  // touches the production database on every pull request and its red is read by people deciding
+  // whether their change is broken. On 2026-12-19 the project accepted the connection and then
+  // answered nothing for forty minutes: this test threw a stack trace naming neither the host nor
+  // the time, and a Cloudflare 522 dumped two kilobytes of HTML into the log. Both are now one
+  // line that can be acted on: the timestamp, the host, the status, and the first 200 characters.
+  const startedAt = new Date().toISOString();
+  const startedMs = Date.now();
+  let response;
+  try {
+    response = await fetch(`${SUPABASE_URL}${query}`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    const elapsed = ((Date.now() - startedMs) / 1000).toFixed(1);
+    console.error(
+      `[english-body-mirrors] ${startedAt} ${SUPABASE_URL} did not answer within ${elapsed}s: ${error instanceof Error ? error.message : String(error)}. That is the database or the network in front of it, not a disagreement between the two copies.`,
+    );
+    process.exit(1);
+  }
   if (!response.ok) {
-    console.error(`[english-body-mirrors] mirror read failed (${response.status}): ${await response.text()}`);
+    const elapsed = ((Date.now() - startedMs) / 1000).toFixed(1);
+    const body = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 200);
+    console.error(
+      `[english-body-mirrors] ${startedAt} ${SUPABASE_URL} answered ${response.status} after ${elapsed}s: ${body}`,
+    );
     process.exit(1);
   }
 

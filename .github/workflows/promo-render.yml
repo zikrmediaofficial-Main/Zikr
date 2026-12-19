@@ -55,7 +55,13 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-dejavu-core
+          # fonts-noto-extra is not optional: on noble, fonts-noto-core carries only the Regular and
+          # Bold faces of Noto Sans Arabic and Noto Kufi Arabic, and the renderer names Medium and
+          # SemiBold, which live in fonts-noto-extra. Without it the font preflight below fails at step
+          # 5 and the job dies in 26 seconds without drawing a frame - which is exactly what run
+          # 50012283721 did on 17 December. The preflight stays as it is: it is what stops the image
+          # changing under us silently, and it is what caught this.
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-extra fonts-dejavu-core
           # The ten films were rendered with Pillow 12.3.0. Pinning it keeps a
           # re-render comparable to the reference instead of merely similar.
           python3 -m pip install --upgrade "pillow==12.3.0"
@@ -122,6 +128,16 @@ jobs:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          # The uploader refuses before it uploads anything unless it can write the request row
+          # that every film must have - "Refusing here is the only order that leaves no such
+          # state", in its own words. On 2026-12-19 the first real render died exactly here: the
+          # film rendered and verified, and the step stopped on
+          # "SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY مطلوبة" because this env carried only the
+          # three Cloudinary values. Both already exist in this repository - the URL as the
+          # variable NEXT_PUBLIC_SUPABASE_URL (the uploader reads SUPABASE_URL or that name) and
+          # the key as the SUPABASE_SERVICE_ROLE_KEY secret - so nothing new is introduced.
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           node scripts/upload-promo-library.mjs --source-dir "$RUNNER_TEMP/promos" --only "${{ inputs.slug }}"

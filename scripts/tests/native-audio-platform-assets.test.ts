@@ -173,7 +173,15 @@ assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "adhan").lengt
 assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "salawat").length, 10);
 assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "dhikr").length, 10);
 assert.match(siteAudioServiceSource, /const missingKindFallbacks = getCuratedFallbackLibrary\(\)\.filter/);
-assert.match(siteAudioServiceSource, /return \[\.\.\.databaseAssets, \.\.\.missingKindFallbacks\]/);
+// The invariant is that the library combines the database rows with the curated fallbacks for the
+// kinds those rows do not cover - not the exact shape of the return statement. On 19 December the
+// statement gained a source field (so the route can report which catalogue answered) and this
+// assertion failed on the wrapping while the combination it guards was untouched.
+assert.match(
+  siteAudioServiceSource,
+  /\[\s*\.\.\.databaseAssets,\s*\.\.\.missingKindFallbacks\s*\]/,
+  "the audio library must combine the database rows with the curated fallbacks",
+);
 assert.match(audioLibrarySource, /import \{ CURATED_AUDIO_LIBRARY \} from "@\/lib\/audio\/curated-library"/,
   "the browser audio library must import the reviewed public catalogue for a first-render fallback");
 assert.match(audioLibrarySource, /useState<AudioAsset\[]>\(\(\) => getCuratedFallbackLibrary\(\)\)/,

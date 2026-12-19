@@ -23,7 +23,6 @@ const requiredRoutes = [
   'src/app/(ar)/library/knowledge/[slug]/page.tsx',
   'src/app/(ar)/videos/page.tsx',
   'src/app/(ar)/videos/[slug]/page.tsx',
-  'src/app/(ar)/youtube/page.tsx',
   'src/app/(ar)/adhkar/page.tsx',
   'src/app/(ar)/dua/page.tsx',
   'src/app/(ar)/dua/[slug]/page.tsx',

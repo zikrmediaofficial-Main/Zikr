@@ -371,6 +371,45 @@ jobs:
           ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: pnpm cf:build
 
+      # The bundle must survive being evaluated, not just being built.
+      #
+      # On 2026-12-19 the deploy uploaded a Worker that threw at module initialisation, so every
+      # uncached request answered 1101 - including a path no handler owns, which is the signature of
+      # an init throw rather than a route failure. Wrangler measured startup at 412 ms and reported
+      # success; every guard in this workflow ran before the upload and none of them imported what it
+      # was about to ship. The site was down for three and a half minutes and the run was green.
+      #
+      # Importing the built module in node is enough to catch it. A module-init throw fires before any
+      # binding matters, so a Cloudflare-only global that node lacks is not in the way: the first throw
+      # is the one that would have killed every request. The stack names the file and the line, which
+      # is more than the deployed Worker would tell you - its observability query returned zero events
+      # for that outage.
+      # REMOVED on 2026-12-19, hours after it landed, because it could never pass. The step imported
+      # .open-next/worker.js in bare Node and failed the run if the module threw. It failed on main
+      # for every build, and the stack says why:
+      #
+      #   Error [ERR_UNSUPPORTED_ESM_URL_SCHEME]: Only URLs with a scheme in: file, data, and node
+      #   are supported by the default ESM loader. Received protocol 'cloudflare:'
+      #
+      # The bundle imports "cloudflare:workers" at the top, which is a workerd scheme. Node rejects
+      # it before evaluating a single line, so the check never reached the code it was written to
+      # judge: it reported "the built worker throws" about a module it never loaded. It stopped
+      # every deploy of main (run 50498096387) and, being before the upload, took the smoke gate
+      # down with it.
+      #
+      # The intent was right and the runtime was wrong. The module-init throw this exists to catch
+      # is real - it is what took production down at 13:55 - but the only honest way to evaluate
+      # that module is where it runs: a workerd process, e.g. `wrangler dev` or miniflare, started
+      # against the built output with the deploy's bindings. That belongs in its own workflow, where
+      # a minute of startup is acceptable, not in the deploy path. Until then the protection is the
+      # post-upload smoke gate below ("The Worker answers before anything else is checked"), which
+      # asks the live Worker the only question that matters and cannot be fooled by a runtime
+      # difference.
+      #
+      # The rule this is an instance of, for the guard-rule doc: a guard that has never been seen
+      # to pass is not a guard. This one was only ever seen to fail, and that was read as it
+      # working.
+
       # The build now holds the service-role key, so prove it is in nothing the browser
       # downloads before the bundle is uploaded. The scan never prints the value.
       - name: Assert the service-role key is not in the client assets
@@ -791,6 +830,72 @@ jobs:
             exit 1
           done
 
+      # The upload above is not proof that the Worker answers. On 19 December at 13:55:36Z a deploy
+      # uploaded a version whose fetch handler threw on its first line: every request the edge cache
+      # did not already hold answered 500 with a 17-byte "error code: 1101", and every guard in this
+      # workflow passed, because they all ran before the upload and none of them made a request
+      # through the Worker afterwards. The site looked up the whole time - the cache kept serving
+      # the pages it already had - so the outage was invisible from the pages people were reading.
+      #
+      # Three requests, each with the answer a live Worker must give, and none of them answerable
+      # from the edge cache in a way that hides a dead Worker:
+      #   a path that cannot exist  -> 404   (a live Worker says 404; a Worker that failed to start
+      #                                       says 500, which is what a 1101 is behind the edge)
+      #   /robots.txt               -> 200 with a robots body
+      #   /api/health               -> 200 with a commit in it
+      # The first one is the cheapest proof and the one that cannot be faked by a cached page: it is
+      # not on the cache allowlist, so it always reaches the Worker.
+      #
+      # This runs immediately after the upload, before the admin Worker deploy, so a dead public
+      # Worker stops the run instead of being carried into the next step. A failure here also names
+      # itself to the rollback below, which pins both Workers back to the versions recorded before
+      # this deploy.
+      - name: The Worker answers before anything else is checked
+        id: worker_answers
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -uo pipefail
+          base="${SMOKE_BASE_URL:-https://zikrmediaofficial.dpdns.org}"
+          fail=0
+          fetch() { curl -sS -m 20 -o "$2" -w '%{http_code}' \
+            -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" "$1" || echo 000; }
+
+          code=$(fetch "$base/no-such-path-334525173" /tmp/probe-404.txt)
+          echo "a path that cannot exist: $code (want 404)"
+          if [ "$code" != "404" ]; then
+            echo "::error::the Worker answered $code for a path that cannot exist, so it is not routing. Body: $(head -c 200 /tmp/probe-404.txt 2>/dev/null)"
+            fail=1
+          fi
+
+          code=$(fetch "$base/robots.txt" /tmp/probe-robots.txt)
+          echo "/robots.txt: $code, $(wc -c < /tmp/probe-robots.txt | tr -d ' ') bytes (want 200 and a body)"
+          if [ "$code" != "200" ] || ! grep -qi "user-agent" /tmp/probe-robots.txt 2>/dev/null; then
+            echo "::error::/robots.txt did not answer 200 with a robots body: $code. Body: $(head -c 200 /tmp/probe-robots.txt 2>/dev/null)"
+            fail=1
+          fi
+
+          code=$(fetch "$base/api/health?cb=$(date +%s%N)" /tmp/probe-health.json)
+          commit=$(jq -r '.commit // ""' /tmp/probe-health.json 2>/dev/null || true)
+          echo "/api/health: $code, commit '${commit:-<none>}' (want 200 and a commit)"
+          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::error::/api/health answered $code, which is the smoke token or the zone's scripted-client rule, not the Worker. Check ZIKR_CI_SMOKE_TOKEN before reading this as a bad build."
+            fail=1
+          elif [ "$code" != "200" ] || [ -z "$commit" ]; then
+            echo "::error::/api/health did not answer 200 with a commit: $code, commit '${commit:-<none>}'. Body: $(head -c 200 /tmp/probe-health.json 2>/dev/null)"
+            fail=1
+          fi
+
+          if [ "$fail" != "0" ]; then
+            {
+              echo ""
+              echo "**The Worker is not answering.** The upload succeeded and every guard before it passed; these are the first requests made through the Worker afterwards. A 500 on a path that cannot exist is the shape of a bundle that throws when it starts. The rollback below pins both Workers back to the versions recorded before this deploy; docs/rollback-a-deployed-worker.md has the by-hand version."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "the Worker answers: 404 for a path that cannot exist, robots.txt with a body, /api/health with commit ${commit}" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # The prerender cache reaches the uploaded assets only inside the deploy command: the
       # CLI's populate step copies .open-next/cache into .open-next/assets/cdn-cgi/_next_cache
       # immediately before wrangler uploads, and it picks that copy by switching on the
@@ -813,16 +918,39 @@ jobs:
                 console.log("expected cache name: unreadable (" + (error?.message ?? error) + ")");
               }
             ' 2>&1
-            build_files=$(find .open-next/cache -type f 2>/dev/null | wc -l)
-            asset_files=$(find .open-next/assets/cdn-cgi/_next_cache -type f 2>/dev/null | wc -l)
+            # `find` exits 1 when the directory is absent, and the runner's shell is `bash -e`,
+            # so the assignment failed and the step stopped before printing a single count. On
+            # 19 Dec run 50506172330 this step reported failure having measured nothing: the log
+            # said the expected cache name and then "Process completed with exit code 1", and no
+            # reader could tell an empty cache from an unread one. Ask the directory directly and
+            # print the answer either way, so "absent" and "empty" and "present" are three
+            # different sentences rather than one stack trace.
+            count_files() {
+              if [ -d "$1" ]; then
+                find "$1" -type f 2>/dev/null | wc -l | tr -d ' '
+              else
+                echo absent
+              fi
+            }
+            build_files=$(count_files .open-next/cache)
+            asset_files=$(count_files .open-next/assets/cdn-cgi/_next_cache)
             echo "cache files in the build:            $build_files"
             echo "cache files in the uploaded assets:  $asset_files"
             echo "assets total: $(du -sh .open-next/assets 2>/dev/null | cut -f1)"
             echo "cache build ids under the assets:"
-            find .open-next/assets/cdn-cgi/_next_cache -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -5
-            if [ "$asset_files" -eq 0 ]; then
-              echo "::warning::No prerender cache files are inside .open-next/assets after the deploy. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
-            elif [ "$build_files" -gt 0 ] && [ "$asset_files" -lt "$build_files" ]; then
+            if [ -d .open-next/assets/cdn-cgi/_next_cache ]; then
+              find .open-next/assets/cdn-cgi/_next_cache -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -5
+            else
+              echo "  (the directory does not exist)"
+            fi
+            if [ "$build_files" = "absent" ]; then
+              echo "::warning::The build has no .open-next/cache directory at all, so there is no prerender cache to reach the assets. That is a fact about the build, not about the copy."
+            fi
+            if [ "$asset_files" = "absent" ]; then
+              echo "::warning::The uploaded assets hold no .open-next/assets/cdn-cgi/_next_cache directory: the copy is absent, not empty. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
+            elif [ "$asset_files" -eq 0 ]; then
+              echo "::warning::No prerender cache files are inside .open-next/assets after the deploy. The directory exists and holds no files. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
+            elif [ "$build_files" != "absent" ] && [ "$build_files" -gt 0 ] && [ "$asset_files" -lt "$build_files" ]; then
               echo "::warning::The build holds $build_files cache files and the assets hold $asset_files. The copy is partial, not absent."
             fi
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -1355,9 +1483,9 @@ jobs:
 
       # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
       # so the cache is cleared on every deploy and the guard immediately below
-      # warms it again. Purge before the warm, never after: purging after the warm
-      # would hand visitors a cold Worker, which is the 1102 burst the guard exists
-      # to prevent.
+      # warms it again, followed by the broad warm two steps later. Purge before the
+      # warm, never after: purging after the warm would hand visitors a cold Worker,
+      # which is the 1102 burst the guard exists to prevent.
       - name: Purge the edge cache
         if: ${{ !cancelled() }}
         env:
@@ -1384,6 +1512,125 @@ jobs:
         env:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
+
+      # Measured on 2026-12-17: 44 of 243 public routes answered Cloudflare 1102, and every 200
+      # carried cf-cache-status: HIT while every failure carried no cache header at all. The
+      # failing set is the set that has to render cold, so warming the cache after the deploy is
+      # what keeps a reader from being the first one through.
+      #
+      # IT RUNS HERE, BEFORE THE PROBES, AND THAT IS THE FIX RATHER THAN A PREFERENCE.
+      # Measured on 2026-12-19, 12:19-13:35 EET, with every failure bucketed by minute and by
+      # address: the purge at 13:04:57 was followed by 61 failures in the twelve minutes 13:07 to
+      # 13:18, and every one of them came from 20.84.151.66 - the deploy runner, running our own
+      # contrast sweeps, load check, smoke and warmer - while every reader address in the same
+      # hour had zero. The Worker swap at 13:02-13:04 produced none. The failures stop at 13:18,
+      # when the warm finished. So the cold renders were provoked by the probes, five minutes
+      # before anything warmed the pages they walked, and a reader who had arrived at 13:09 on
+      # /profile would have met the same 503. Warming first moves that cold render inside the
+      # warmer, which is built to absorb it, instead of inside the checks, which treat it as the
+      # site being broken.
+      #
+      # It used to run last for one reason: a build that fails its contrast net is rolled back,
+      # and warming a rolled-back build would fill the cache with the wrong pages. That hazard is
+      # closed on the rollback path itself, which now purges the cache before it warms - see
+      # "Roll back when the deploy fails its health check or its contrast net". Do not move this
+      # step back after the contrast net without also removing that purge: the two changes are
+      # one decision.
+      #
+      # Concurrency is 4 because this must not compete with readers for the same CPU budget: at
+      # ~1 s per cold render, four in flight fills a few hundred routes in about a minute while
+      # adding four renders at a time to a worker whose limit is already being hit one at a time.
+      # Eight would double that pressure to save thirty seconds.
+      #
+      # The app tree gives families - about sixty routes. The detail pages are the bulk of the
+      # site and they are exactly the ones a reader arrives on from search, so the list is widened
+      # from the build's own prerender manifest when there is one. Each route is warmed once; the
+      # script still makes its own decision about whether a page cached.
+      - name: Warm the public cache
+        if: success()
+        # Non-fatal on purpose. The warm exists to make the first visitor fast; a warm that runs out
+        # of time is a performance problem, not a reason to mark a deploy failed that has already
+        # served - and the failure triggers a rollback job that can undo the change it just
+        # delivered. On 18 December the manifest grew to 3701 routes, the ten-minute budget set when
+        # it held 1701 stopped fitting, and a healthy deploy was marked failed by its own warmer.
+        # It now reports what it attempted, what it warmed and how long it took, and never fails the
+        # deploy. The route cap in select-warm-routes.mjs is what keeps the work bounded; this keeps
+        # a surprise from costing an afternoon.
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          # The warm walks the routes this deploy changed, plus the landing pages - not all 1701.
+          # On 18 December the hourly 504 count peaked at 2764 and 2369 on exactly the hours a
+          # deploy's full warm and five preview sweeps were running, against a baseline of 1 to 600:
+          # our own warming was making the site time out for readers. A route that changed nothing
+          # has the same cached bytes it had before this deploy.
+          # The base for "what changed" is the PREVIOUS deployment, not what the site serves: the
+          # warm runs AFTER the Worker is promoted, so /api/health already reports this deploy's own
+          # commit and the diff was HEAD against HEAD - zero files, every time. That is why the first
+          # two attempts at this step fell back and warmed 3701 routes for fifteen minutes.
+          #
+          # HEAD^ is the previous commit on main and is in the clone (fetch-depth 2). The ideal base
+          # is the commit in the last-good-deployment artifact, which "Record the last good
+          # deployment" writes and the rollback job already reads; reading it here is the next step.
+          SERVED=$(git rev-parse --verify -q "HEAD^" || true)
+          # The deploy job checks out with fetch-depth 2, so the commit readers are being served is
+          # NOT in the clone and `git cat-file -e` fails - which sent the first deploy of this change
+          # straight to the fallback and warmed all 3701 routes for fifteen minutes. Fetch that one
+          # commit before deciding, and only fall back when even that fails.
+          if [ -n "$SERVED" ] && ! git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
+            git fetch --depth 1 --quiet origin "$SERVED" 2>/dev/null || true
+          fi
+          if [ -n "$SERVED" ] && git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
+            git diff --name-only "$SERVED" HEAD > /tmp/changed-files.txt || true
+            echo "[warm] diff ${SERVED:0:8}..HEAD: $(wc -l < /tmp/changed-files.txt) changed files"
+          else
+            echo "[warm] served commit unknown (${SERVED:-none}); the selector will warm every route"
+          fi
+          # The list to warm is the Worker's own cache allowlist, resolved against this build's
+          # prerender manifest: every hub, then detail pages round-robin across the families. The
+          # purge above empties that cache, and on 2026-12-19 the thirty-three minutes after a purge
+          # carried 174 edge cache 504s, every one an edgeWorkerCacheAPI miss - our own
+          # caches.default.match() - while no reader request returned a 504 at any hour. Warming the
+          # allowlist is what fills the cache before a reader arrives. The resolver prints the list
+          # already ordered, so the route cap spends its budget on the hubs first.
+          if node --import tsx scripts/ci/warm-cache-paths.ts --manifest .next/prerender-manifest.json > /tmp/cacheable-routes.txt; then
+            echo "[warm] cacheable paths: $(wc -l < /tmp/cacheable-routes.txt)"
+          else
+            echo "[warm] the allowlist resolver failed; warming landing and changed routes only"
+            : > /tmp/cacheable-routes.txt
+          fi
+          SELECT_ARGS=(--manifest .next/prerender-manifest.json --max-routes 400)
+          if [ -s /tmp/changed-files.txt ]; then SELECT_ARGS+=(--changed-files /tmp/changed-files.txt); fi
+          if [ -s /tmp/cacheable-routes.txt ]; then SELECT_ARGS+=(--cacheable-file /tmp/cacheable-routes.txt); fi
+          node scripts/ci/select-warm-routes.mjs "${SELECT_ARGS[@]}" > /tmp/public-routes.txt
+          ATTEMPTED=$(wc -l < /tmp/public-routes.txt)
+          echo "[warm] ${ATTEMPTED} routes selected of $(node -e 'try{console.log(Object.keys(require("./.next/prerender-manifest.json").routes??{}).length)}catch{console.log("unknown")}') in the manifest"
+          STARTED=$(date +%s)
+          node scripts/ci/warm-public-routes.mjs \
+            --base "${SITE_URL:-https://zikrmediaofficial.dpdns.org}" \
+            --from-app-dir \
+            $([ -s /tmp/public-routes.txt ] && echo "--routes-file /tmp/public-routes.txt") \
+            --concurrency 4 \
+            --attempts 3 \
+            --gap-ms 500 \
+            --json /tmp/warm-public-routes.json | tee /tmp/warm-public-routes.txt || echo "[warm] the warm itself exited non-zero; this does not fail the deploy"
+          echo "[warm] attempted ${ATTEMPTED} in $(( $(date +%s) - STARTED ))s"
+
+      # The before-and-after is the point of the step above. A warming run that says "warmed 243
+      # routes" without saying how many answered, and which ones never did, is the same silence
+      # the 1102 hunt spent a day on.
+      - name: Keep the warming report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: warm-public-routes
+          path: |
+            /tmp/warm-public-routes.txt
+            /tmp/warm-public-routes.json
+          if-no-files-found: warn
+          retention-days: 14
 
       # Every gate above asks whether the Worker is up. None of them asked whether search answers.
       # On 2026-12-13 the deploy of dc80b79 passed the commit assertion at 10:39Z and from that
@@ -1517,16 +1764,56 @@ jobs:
             pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
           fi
           echo "In scope: $pages"
+          # Say which build this measured before it judges anything. This step runs even when
+          # Deploy was skipped (!cancelled()), and then it sweeps whatever production is
+          # serving, not this commit. On 19 Dec it failed on /en/hadith - a real defect, but one
+          # on the old build - and nothing in the log said which build it had read, so the next
+          # reader would take the finding as a fact about the new one. It was right to fail; it
+          # was not right about what it had measured.
+          served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" \
+            "https://zikrmediaofficial.dpdns.org/api/health?cb=$(date +%s%N)" 2>/dev/null | jq -r '.commit // ""' 2>/dev/null) || served=""
+          if [ -z "$served" ]; then
+            echo "::warning::Could not read the served commit before this sweep, so this run cannot say which build it measured. Every finding below is a fact about whatever production was serving."
+          elif [ "$served" = "$GITHUB_SHA" ]; then
+            echo "This sweep measures production at ${served}, which is the commit this run built."
+          else
+            echo "::warning::This sweep measures production at ${served}, NOT this run's commit ${GITHUB_SHA}. Every finding below is a fact about ${served}: it says nothing about the build in this run, and a red gate here does not mean this commit made anything worse."
+          fi
           printf '%s\n' "$pages" > /tmp/contrast-scope.txt
+          # The cap scales with the scope, because a fixed one was sized for the default eight
+          # pages and on 2026-12-19 it killed a 21-page sweep at 482 s, eight seconds past its
+          # 480 s limit. That kill was then read downstream as "no measurements at all" and the
+          # deploy rolled back a build whose every measured page was clean.
+          #   cap = 120 s of startup + 30 s per page in scope, never below 480 s
+          # 30 s/page is the observed rate, not a guess: 21 pages took 482 s and the eight-page
+          # default took 215 s. The cap is therefore about twice the time the pages actually need,
+          # which leaves room for a slow edge without letting a hung sweep run forever.
+          scope_count=$(printf '%s' "$pages" | tr ',' '\n' | sed '/^$/d' | wc -l)
+          cap=$((120 + 30 * scope_count))
+          [ "$cap" -lt 480 ] && cap=480
+          echo "Scope is ${scope_count} page(s), so the sweep's cap is ${cap}s."
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
           # the gate reported every one as unmeasured, so the net could not fail. The Worker's
           # own hostname is not behind the bot rule and is what the load check already measures.
+          # No `|| true` here. A timeout is the sweep failing, and it must leave the step red
+          # under its own name rather than let the next line decide what a kill meant. The sweep
+          # writes its artifact after every page, so a kill still leaves what it measured.
+          set +e
           SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
-            timeout 480 node scripts/contrast-sweep.mjs || true
+            timeout "$cap" node scripts/contrast-sweep.mjs
+          sweep_rc=$?
+          set -e
+          if [ "$sweep_rc" -eq 124 ]; then
+            killed_pages=$(jq -r '(.pages // []) | length' /tmp/deployed-contrast.json 2>/dev/null || echo 0)
+            killed_below=$(jq -r '[(.pages // [])[] | (.below // 0)] | add // 0' /tmp/deployed-contrast.json 2>/dev/null || echo 0)
+            echo "::error::The deployed sweep was killed at its ${cap}s cap after measuring ${killed_pages} of ${scope_count} page(s), ${killed_below} element(s) below the floor. A killed sweep is not a colour result: nothing here says a page is worse than production, and nothing may be rolled back on it."
+            echo "verdict=killed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
           # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
           # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
@@ -1535,8 +1822,16 @@ jobs:
           # element, which is normal, so the artifact and its page count are what get checked.
           if [ ! -f /tmp/deployed-contrast.json ]; then
             echo "::error::The deployed sweep produced no measurements at all; the net cannot vouch for the pages it was asked to check, so this deploy fails instead of passing."
+            echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
             exit 1
           fi
+          # The sweep's own verdict, published before the gate runs so a red gate cannot hide it.
+          # `fail` means a page or an element was read and is wrong; `unmeasured` means the host
+          # would not let the sweep read; `pass` means it looked and the site is fine. The rollback
+          # below acts on `fail` alone.
+          sweep_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/deployed-contrast.json)
+          echo "verdict=${sweep_kind}" >> "$GITHUB_OUTPUT"
+          echo "The sweep's own verdict: ${sweep_kind}." 
           # A page that navigates under the sweep and crashes it twice is a flake, not a
           # regression, and failing the deploy on it lets one flaky page block every change on
           # a busy night. The sweep records such a page as unmeasured and names it; it fails
@@ -1703,6 +1998,9 @@ jobs:
           # fail the deploy. The flag used to be a comment promising this and nothing implemented it:
           # the sweep never read the flag, so an unmeasured panel could only ever be a notice.
           unmeasured() {
+            # The rollback below reads this, not the step's outcome: an unmeasured panel is not a
+            # colour result and must never revert a deploy.
+            echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
             if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ]; then
               echo "::error::ADMIN SURFACE UNMEASURED. $1"
               exit 1
@@ -1750,6 +2048,9 @@ jobs:
             # missing cookie, and the step already knows how to say that.
             unmeasured "The admin sweep produced no measurements within eight minutes; the panel is unmeasured, not clean."
           fi
+          admin_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/admin-contrast.json)
+          echo "verdict=${admin_kind}" >> "$GITHUB_OUTPUT"
+          echo "The admin sweep's own verdict: ${admin_kind}."
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
 
@@ -1779,7 +2080,18 @@ jobs:
         # neither check left a bad build serving while the condition read as false. Requiring the
         # deploy to have succeeded removes that, and stops the condition depending on steps it
         # never names: an unrelated failing step no longer decides whether a rollback happens.
-        if: always() && steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')
+        # A Worker that answers nothing is the earliest possible failure and it happens before the
+        # admin Worker is deployed, so it is named here on its own: the shape that requires
+        # deploy_admin to have succeeded would let a dead public Worker through and leave the bad
+        # build serving. Every other path still needs both Workers deployed, as before.
+        # Two refusals added on 2026-12-19, both after a rollback that should not have happened.
+        # `!cancelled()`: the run was cancelled at 19:19 and this step, gated on `always()`, ran
+        # anyway and rolled back a deploy that had been verified by hand. A cancel means stop.
+        # `verdict == 'fail'`: a step outcome cannot tell "a page is worse" from "the sweep was
+        # killed", and on 2026-12-19 the second one rolled back a build whose 21 measured pages
+        # were all clean. Only a measured regression rolls back now; a killed or unmeasured sweep
+        # fails the run under its own name and leaves production alone.
+        if: ${{ !cancelled() && (steps.worker_answers.outcome == 'failure' || (steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1791,7 +2103,7 @@ jobs:
           # turned a failed deploy into a panel that could not open (ChunkLoadError, then the
           # global error boundary). They deploy together, so they roll back together, and this
           # step fails loudly if the second one does not go.
-          echo "Post-deploy guard or contrast net failed; rolling both Workers back to the version they served before this deploy."
+          echo "Post-deploy check failed (the Worker is not answering, or the guard or contrast net failed); rolling both Workers back to the version they served before this deploy."
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
@@ -1850,6 +2162,20 @@ jobs:
             verify("zikr", process.argv[1], process.argv[3]);
             verify("zikr-admin", process.argv[2], process.argv[4]);
           ' "$previous" "$previous_admin" "$uploaded" "$uploaded_admin"
+          # The warm now runs BEFORE the contrast net, so a build that fails that net has already
+          # filled the edge cache with its own pages. Rolling the Workers back without clearing it
+          # would leave the previous build's Worker serving the failed build's HTML - the chunk
+          # mismatch that puts a visitor on the global error boundary. Purge first, then warm the
+          # build that is actually serving again.
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/0911e4e9448d31f2be1a206becf266c6/purge_cache" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data '{"purge_everything":true}' | jq -e '.success == true' > /dev/null \
+              || echo "::warning::The cache purge after the rollback failed, so the edge may still hold the rolled-back build's pages until the TTL expires."
+          else
+            echo "::warning::No Cloudflare token in the rollback path, so the edge cache was not purged after the rollback."
+          fi
           node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
           echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check (both Workers), and the rollback was verified by reading the active version back."
 
@@ -2191,107 +2517,6 @@ jobs:
           retention-days: 7
           include-hidden-files: true
 
-      # Measured on 2026-12-17: 44 of 243 public routes answered Cloudflare 1102, and every 200
-      # carried cf-cache-status: HIT while every failure carried no cache header at all. The
-      # failing set is the set that has to render cold, so warming the cache after the deploy is
-      # what keeps a reader from being the first one through.
-      #
-      # Concurrency is 4 because this must not compete with readers for the same CPU budget: at
-      # ~1 s per cold render, four in flight fills a few hundred routes in about a minute while
-      # adding four renders at a time to a worker whose limit is already being hit one at a time.
-      # Eight would double that pressure to save thirty seconds.
-      #
-      # It runs last in the job on purpose: a build that fails its contrast net is rolled back
-      # above, and warming a rolled-back build would fill the cache with the wrong pages.
-      # The app tree gives families - about sixty routes. The detail pages are the bulk of the
-      # site and they are exactly the ones a reader arrives on from search, so the list is widened
-      # from the build's own prerender manifest when there is one. Each route is warmed once; the
-      # script still makes its own decision about whether a page cached.
-      - name: Warm the public cache
-        if: success()
-        # Non-fatal on purpose. The warm exists to make the first visitor fast; a warm that runs out
-        # of time is a performance problem, not a reason to mark a deploy failed that has already
-        # served - and the failure triggers a rollback job that can undo the change it just
-        # delivered. On 18 December the manifest grew to 3701 routes, the ten-minute budget set when
-        # it held 1701 stopped fitting, and a healthy deploy was marked failed by its own warmer.
-        # It now reports what it attempted, what it warmed and how long it took, and never fails the
-        # deploy. The route cap in select-warm-routes.mjs is what keeps the work bounded; this keeps
-        # a surprise from costing an afternoon.
-        continue-on-error: true
-        shell: bash
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          # The warm walks the routes this deploy changed, plus the landing pages - not all 1701.
-          # On 18 December the hourly 504 count peaked at 2764 and 2369 on exactly the hours a
-          # deploy's full warm and five preview sweeps were running, against a baseline of 1 to 600:
-          # our own warming was making the site time out for readers. A route that changed nothing
-          # has the same cached bytes it had before this deploy.
-          # The base for "what changed" is the PREVIOUS deployment, not what the site serves: the
-          # warm runs AFTER the Worker is promoted, so /api/health already reports this deploy's own
-          # commit and the diff was HEAD against HEAD - zero files, every time. That is why the first
-          # two attempts at this step fell back and warmed 3701 routes for fifteen minutes.
-          #
-          # HEAD^ is the previous commit on main and is in the clone (fetch-depth 2). The ideal base
-          # is the commit in the last-good-deployment artifact, which "Record the last good
-          # deployment" writes and the rollback job already reads; reading it here is the next step.
-          SERVED=$(git rev-parse --verify -q "HEAD^" || true)
-          # The deploy job checks out with fetch-depth 2, so the commit readers are being served is
-          # NOT in the clone and `git cat-file -e` fails - which sent the first deploy of this change
-          # straight to the fallback and warmed all 3701 routes for fifteen minutes. Fetch that one
-          # commit before deciding, and only fall back when even that fails.
-          if [ -n "$SERVED" ] && ! git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
-            git fetch --depth 1 --quiet origin "$SERVED" 2>/dev/null || true
-          fi
-          if [ -n "$SERVED" ] && git cat-file -e "$SERVED^{commit}" 2>/dev/null; then
-            git diff --name-only "$SERVED" HEAD > /tmp/changed-files.txt || true
-            echo "[warm] diff ${SERVED:0:8}..HEAD: $(wc -l < /tmp/changed-files.txt) changed files"
-          else
-            echo "[warm] served commit unknown (${SERVED:-none}); the selector will warm every route"
-          fi
-          # The list to warm is the Worker's own cache allowlist, resolved against this build's
-          # prerender manifest: every hub, then detail pages round-robin across the families. The
-          # purge above empties that cache, and on 2026-12-19 the thirty-three minutes after a purge
-          # carried 174 edge cache 504s, every one an edgeWorkerCacheAPI miss - our own
-          # caches.default.match() - while no reader request returned a 504 at any hour. Warming the
-          # allowlist is what fills the cache before a reader arrives. The resolver prints the list
-          # already ordered, so the route cap spends its budget on the hubs first.
-          if node --import tsx scripts/ci/warm-cache-paths.ts --manifest .next/prerender-manifest.json > /tmp/cacheable-routes.txt; then
-            echo "[warm] cacheable paths: $(wc -l < /tmp/cacheable-routes.txt)"
-          else
-            echo "[warm] the allowlist resolver failed; warming landing and changed routes only"
-            : > /tmp/cacheable-routes.txt
-          fi
-          SELECT_ARGS=(--manifest .next/prerender-manifest.json --max-routes 400)
-          if [ -s /tmp/changed-files.txt ]; then SELECT_ARGS+=(--changed-files /tmp/changed-files.txt); fi
-          if [ -s /tmp/cacheable-routes.txt ]; then SELECT_ARGS+=(--cacheable-file /tmp/cacheable-routes.txt); fi
-          node scripts/ci/select-warm-routes.mjs "${SELECT_ARGS[@]}" > /tmp/public-routes.txt
-          ATTEMPTED=$(wc -l < /tmp/public-routes.txt)
-          echo "[warm] ${ATTEMPTED} routes selected of $(node -e 'try{console.log(Object.keys(require("./.next/prerender-manifest.json").routes??{}).length)}catch{console.log("unknown")}') in the manifest"
-          STARTED=$(date +%s)
-          node scripts/ci/warm-public-routes.mjs \
-            --base "${SITE_URL:-https://zikrmediaofficial.dpdns.org}" \
-            --from-app-dir \
-            $([ -s /tmp/public-routes.txt ] && echo "--routes-file /tmp/public-routes.txt") \
-            --concurrency 4 \
-            --attempts 3 \
-            --gap-ms 500 \
-            --json /tmp/warm-public-routes.json | tee /tmp/warm-public-routes.txt || echo "[warm] the warm itself exited non-zero; this does not fail the deploy"
-          echo "[warm] attempted ${ATTEMPTED} in $(( $(date +%s) - STARTED ))s"
-
-      # The before-and-after is the point of the step above. A warming run that says "warmed 243
-      # routes" without saying how many answered, and which ones never did, is the same silence
-      # the 1102 hunt spent a day on.
-      - name: Keep the warming report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: warm-public-routes
-          path: |
-            /tmp/warm-public-routes.txt
-            /tmp/warm-public-routes.json
-          if-no-files-found: warn
-          retention-days: 14
 
   # The contrast baseline the deploy net compares against, captured from the build that just
   # shipped.

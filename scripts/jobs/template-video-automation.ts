@@ -105,14 +105,6 @@ import {
 } from "../../src/features/videos/services/film-motion";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
-import {
-  DEFAULT_PROMO_VIDEO_TIME_ZONE,
-  resolvePromotionalVideoScheduledAt,
-  resolvePromotionalVideoConcept,
-  resolveWeeklyPromoVideoTarget,
-  selectPromotionalVideoConcept,
-  selectUpcomingWeeklyPromoSlots,
-} from "../../src/features/videos/data/promotional-video-campaign";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
 import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
@@ -207,6 +199,15 @@ const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;
 const VIDEO_OUTPUT_CRF = Math.min(23, Math.max(16, Number(process.env.VIDEO_OUTPUT_CRF ?? 18) || 18));
 const VIDEO_AUDIO_BITRATE = process.env.VIDEO_AUDIO_BITRATE?.trim() || "192k";
 const MAX_VIDEO_AUDIO_BYTES = 15 * 1024 * 1024;
+/**
+ * The Cairo wall-clock zone the daily quota window and the priority day-index are computed in.
+ *
+ * It used to be imported from the promo concept module. That module is gone (19 Dec 2026): a promo
+ * is rendered from the library by tools/promo-renderer now, so nothing in this worker knows about a
+ * promo cadence. The zone itself still matters, because the quota window is what it names, and the
+ * operator's PROMO_VIDEO_TIMEZONE keeps overriding it.
+ */
+const DEFAULT_PUBLISH_TIME_ZONE = "Africa/Cairo";
 const engineConfig = () => getVideoEngineConfig();
 
 function throwIfVideoLeaseAborted(signal?: AbortSignal): void {
@@ -1016,30 +1017,6 @@ function siteUrl() {
     console.warn("[video-worker] NEXT_PUBLIC_SITE_URL names " + configured + "; publishing the canonical origin " + canonical + " instead.");
   }
   return canonical;
-}
-
-function resolveScheduledPromotionalConcept(content: Record<string, unknown>) {
-  const key = typeof content.automationKey === "string" ? content.automationKey.split(":") : [];
-  if (key.length !== 4 || (key[0] !== "promo-weekly" && key[0] !== "promo-manual")) return null;
-  const localDate = key[1];
-  const slot = Number(key[2]);
-  const timeZone = typeof content.promoScheduleTimeZone === "string" ? content.promoScheduleTimeZone : "";
-  if (!timeZone.trim()) return null;
-  let scheduledAt: Date | null;
-  try {
-    scheduledAt = resolvePromotionalVideoScheduledAt(localDate, slot, timeZone);
-  } catch {
-    return null;
-  }
-  if (!scheduledAt || content.promoScheduledAt !== scheduledAt.toISOString()) return null;
-  const day = Math.floor(Date.parse(`${localDate}T00:00:00.000Z`) / 86_400_000);
-  if (!Number.isSafeInteger(day) || !Number.isSafeInteger(slot) || slot < 0) return null;
-  const concept = key[0] === "promo-manual"
-    ? resolvePromotionalVideoConcept(key[3])
-    : selectPromotionalVideoConcept(day, slot);
-  if (!concept || concept.key !== key[3] || concept.key !== content.campaignKey ||
-      concept.variationIndex !== content.campaignVariant) return null;
-  return concept;
 }
 
 type BoundTemplateVersion = {
@@ -2328,7 +2305,9 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
+// Exported so the weekly path can be exercised directly: a schedule that fires once a week cannot be
+// proved by reading it, and running the whole seeder to reach this function drags in every other branch.
+export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   if (now.getUTCDay() !== 4) return 0;
   const week = isoWeekKey(now);
   if (!week) return 0;
@@ -2461,112 +2440,6 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: number, catalog: TemplateSelectionCatalog): Promise<number> {
-  const target = resolveWeeklyPromoVideoTarget(process.env.PROMO_VIDEO_WEEKLY_TARGET);
-  if (target === 0 || dailyCapacity <= 0) return 0;
-  const timeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PROMO_VIDEO_TIME_ZONE;
-  let slots: ReturnType<typeof selectUpcomingWeeklyPromoSlots>;
-  try {
-    // A zero-minute lead lets a recovered worker still enqueue the approved slot;
-    // scheduled_at remains authoritative even if rendering finishes after the slot.
-    slots = selectUpcomingWeeklyPromoSlots(now, timeZone, target, 0);
-  } catch (error) {
-    console.error("[template-video] Invalid weekly promo schedule configuration:", error instanceof Error ? error.message : String(error));
-    return 0;
-  }
-
-  let created = 0;
-  for (const publishSlot of slots) {
-    if (created >= dailyCapacity || await isVideoGenerationPaused()) break;
-    const day = Math.floor(Date.parse(`${publishSlot.localDate}T00:00:00.000Z`) / 86_400_000);
-    const concept = selectPromotionalVideoConcept(day, publishSlot.slot);
-    const automationKey = `promo-weekly:${publishSlot.localDate}:${publishSlot.slot}:${concept.key}`;
-    if (await findByAutomationKey("video_generation_requests", automationKey)) continue;
-
-    const featureUrl = `${siteUrl()}${concept.featurePath}`;
-    const downloadUrl = `${siteUrl()}${concept.ctaPath}`;
-    const content: Record<string, unknown> = {
-      renderer: "template",
-      type: "promotional_product_video",
-      sourceType: "marketing",
-      sourceId: `promo:${concept.key}:${publishSlot.localDate}:${publishSlot.slot}`,
-      sourceUrl: featureUrl,
-      sourceLabel: "محتوى ترويجي أصلي من منصة ذِكر — عرض لمزايا الموقع والتطبيق",
-      campaignKey: concept.key,
-      campaignVariant: concept.variationIndex,
-      campaignFeature: concept.featureKey,
-      campaignFeaturePath: concept.featurePath,
-      campaignCtaPath: concept.ctaPath,
-      hook: concept.hook,
-      ctaUrl: downloadUrl,
-      textAr: concept.narration,
-      publicPath: concept.featurePath,
-      visualTheme: concept.visualTheme,
-      automationKey,
-      promoScheduleTimeZone: publishSlot.timeZone,
-      promoScheduledAt: publishSlot.scheduledAt,
-      aiMode: "marketing_promo",
-      aiProviderHint: publishSlot.slot === 0 ? "hf_ltx_fast" : "hf_wan",
-      voiceProfile: "egyptian_male_story",
-    };
-    const payload: Record<string, unknown> = {
-      title: concept.title,
-      description: concept.description,
-      category: "other",
-      content,
-      duration: TARGET_VIDEO_SECONDS,
-      status: "pending",
-      automation_key: automationKey,
-    };
-    const boundContent = bindAutomatedVideoContent(catalog, content, "other", automationKey);
-    const format = boundContent.videoFormat === "horizontal" ? "horizontal" : "vertical";
-    const templateVersion = String(boundContent.templateVersion);
-    const contentHash = videoContentHash({
-      category: "other",
-      sourceId: String(content.sourceId),
-      text: concept.narration,
-      format,
-      templateVersion,
-      language: "ar",
-      style: String(boundContent.templateAssetKey),
-    });
-    const sourceHashValue = sourceHash({ sourceId: String(content.sourceId), sourceUrl: featureUrl, text: concept.narration });
-    payload.content = { ...boundContent, contentHash, sourceHash: sourceHashValue };
-
-    if (engineConfig().dryRun) {
-      console.log(`[template-video] dry-run planned ${automationKey} at ${publishSlot.scheduledAt}`);
-      created += 1;
-      continue;
-    }
-
-    try {
-      await supabaseServerAdminRequest("/rest/v1/video_generation_requests", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          ...payload,
-          ...publishSlotStamp(),
-          content_hash: contentHash,
-          source_hash: sourceHashValue,
-          provider: "template",
-          template_version: VIDEO_TEMPLATE_VERSION,
-        }),
-      });
-      console.log(`[template-video] Seeded promo ${automationKey} for ${publishSlot.scheduledAt} (${publishSlot.timeZone}).`);
-      created += 1;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const duplicateAutomationKey = message.includes("duplicate key value violates unique constraint") && message.toLowerCase().includes("automation_key");
-      if (isContentHashConflict(error) || duplicateAutomationKey) {
-        console.info(`[template-video] Promo slot already exists for ${publishSlot.localDate}/${publishSlot.slot}; skipped duplicate.`);
-        continue;
-      }
-      console.error(`[template-video] Could not seed promo slot ${publishSlot.localDate}/${publishSlot.slot}:`, message.slice(0, 500));
-    }
-  }
-  return created;
-}
-
 /**
  * A batch run must cover every video type we ship, not one rotating category
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
@@ -2641,7 +2514,7 @@ export async function seedAutomatedVideoRequests(
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
   const now = new Date();
-  const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PROMO_VIDEO_TIME_ZONE;
+  const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PUBLISH_TIME_ZONE;
   const quotaWindow = resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone);
   const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
   const fridayProgramEnabled = seriesProgramEnabled && isCairoFriday(now);
@@ -2654,28 +2527,32 @@ export async function seedAutomatedVideoRequests(
   // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
   // "Seeded 0" carries its reason.
   let duplicateSlots = 0;
-  if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
+  // The هادي season seeds on Thursdays whatever the daily programme is set to. This call used to sit
+  // behind `!seriesProgramEnabled`, the same guard the weekly Layl episode has, which reads as "the
+  // daily programme replaces the weekly series". For هادي that reading is wrong twice over: the season
+  // has a published start (24 December 2026, week 1) that the owner expects to run, and the guard was
+  // inverted in effect - the seed was skipped exactly while the programme was running normally, which
+  // is the normal state, so it would never have fired at all. seedWeeklyHadyEpisodeRequest limits
+  // itself: Thursday only, one row per ISO week by automation key, and the gate refuses a week whose
+  // record does not measure. One extra weekly film is the whole cost.
+  created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
   // midnight cannot reset the generation cap early or late.
   // Urgent admin "Run Now" may bypass time-of-day pacing, but never the daily quota.
   const quotaDayStartIso = encodeURIComponent(quotaWindow.startIso);
   const quotaNextDayStartIso = encodeURIComponent(quotaWindow.nextStartIso);
-  const [dailyRows, promotionalRows] = await Promise.all([
-    supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null }>>(
-      `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key&limit=1000`,
-    ),
-    // Promotional requests use publish-date keys rather than the numeric daily
-    // slot key. Count those created today so campaigns cannot bypass the
-    // three-short-video generation ceiling. Weekly Layl episodes are excluded.
-    supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null }>>(
-      `/rest/v1/video_generation_requests?automation_key=like.promo-*&created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key&limit=1000`,
-    ),
-  ]);
+  // The second query here counted promo rows by their publish-date keys, because this worker was
+  // the thing that seeded them. It no longer seeds one (19 Dec 2026): a promo is rendered from the
+  // library, so there is no promo key for a campaign to slip past the daily ceiling. Rows of that
+  // shape already in the table are still counted, because this query is the table.
+  const dailyRows = await supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null }>>(
+    `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key&limit=1000`,
+  );
   const quotaInventoryRows = [...new Map(
-    [...(dailyRows ?? []), ...(promotionalRows ?? [])].map((row) => [row.id, row] as const),
+    (dailyRows ?? []).map((row) => [row.id, row] as const),
   ).values()];
-  if ((dailyRows ?? []).length >= 1000 || (promotionalRows ?? []).length >= 1000 || quotaInventoryRows.length >= 1000) {
+  if ((dailyRows ?? []).length >= 1000 || quotaInventoryRows.length >= 1000) {
     throw new Error(
       "Daily video quota inventory reached 1,000 rows; refusing to seed requests from a truncated slot history.",
     );
@@ -2687,15 +2564,10 @@ export async function seedAutomatedVideoRequests(
   const dailyQuota = calculateDailyVideoQuotaState(todaysRows);
   // Enforce a hard three-short-video daily ceiling, including urgent admin dispatches.
   const dailyTarget = resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET);
-  const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount));
   const templateCatalog = dailyQuota.reservedCount < dailyTarget && batchSize > 0
     ? await loadTemplateSelectionCatalog(now)
     : { candidates: [], usage: [] };
-  const promoCreated = !seriesProgramEnabled && templateCatalog.candidates.length
-    ? await seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)
-    : 0;
-  created += promoCreated;
-  const alreadySeededToday = dailyQuota.reservedCount + promoCreated;
+  const alreadySeededToday = dailyQuota.reservedCount;
   // The worker runs in four six-hour windows; pace against Cairo local time, including DST.
   const scheduleWindow = Math.min(4, Math.max(1, Math.floor(quotaWindow.localHour / 6) + 1));
   const dueByNow = Math.ceil((dailyTarget * scheduleWindow) / 4);
@@ -2703,7 +2575,7 @@ export async function seedAutomatedVideoRequests(
   const remainingDailyQuota = Math.max(0, dailyTarget - alreadySeededToday);
   const pacedAllowance = Math.max(0, dueByNow - alreadySeededToday);
   // Run Now bypasses time-of-day pacing only. It never bypasses the daily quota.
-  const remainingRunBatch = Math.max(0, batchSize - promoCreated);
+  const remainingRunBatch = batchSize;
   // An all-types batch is defined by type coverage, so it seeds one request per
   // type and is not paced down to the rotating short-form ceiling. Dedupe keys
   // still prevent a second request for the same type on the same day.
@@ -4503,6 +4375,28 @@ const assPath = temp + "/captions.ass";
     if (request.category === "adhkar") {
       assertAdhkarCardText(narrationText, String(request.id ?? request.title ?? "adhkar render"));
     }
+    // The same hole, one category over. Three refusals guard a quran film's body, and all three run at
+    // the seeder: resolveQuranFilmBody before the row is written, the no-ayahs check in the branch loop,
+    // and the label check at creation. The render had none, so a quran row written by any other door -
+    // and every row seeded before 2026-12-18 - still drew its own label in the verse panel, which is how
+    // films published showing «سورة الماعون، الآيات ١-٧» twice and no ayah; the header of
+    // quran-film-body.ts carries the count of rows seeded and of rows published before anyone looked at
+    // a frame. That header also said the render refused a row with no ayahs, and until this check it did
+    // not - a docstring promising a guarantee nobody implemented is a check that reads as passing. The
+    // predicate is the seeder's own, so a row it would have refused is refused here too.
+    if (request.category === "quran") {
+      const quranBody = resolveQuranFilmBody({
+        surahId: Number(request.content?.surahId) || 0,
+        cardText: String(request.title ?? ""),
+        bodyText: narrationText,
+        ayahs: request.content?.quranAyahs,
+      });
+      if (!quranBody.ok) {
+        throw new Error(
+          "quran film " + String(request.id ?? request.title ?? "?") + " would draw its label instead of its verse: " + quranBody.reasonAr,
+        );
+      }
+    }
     const narrationTextQuality = evaluateArabicNarrationText(narrationText, request.category);
     if (!narrationTextQuality.ok) {
       throw new Error("Narration content QA failed: " + narrationTextQuality.errors.join(" | "));
@@ -5472,27 +5366,10 @@ export function buildAutomatedVideoQaChecklist(
     content.sourceType === "editorial" &&
     sourceLabel === "محتوى تحريري أصلي من منصة ذِكر" &&
     !hasSuspiciousReligiousAttribution(contentText(request));
-  const promoConcept = resolveScheduledPromotionalConcept(content);
-  const isOriginalPromo = content.audience !== "kids" &&
-    category === "other" &&
-    content.type === "promotional_product_video" &&
-    content.aiMode === "marketing_promo" &&
-    content.sourceType === "marketing" &&
-    Boolean(promoConcept) &&
-    content.campaignFeature === promoConcept?.featureKey &&
-    content.campaignFeaturePath === promoConcept?.featurePath &&
-    content.campaignCtaPath === promoConcept?.ctaPath &&
-    content.hook === promoConcept?.hook &&
-    request.title === promoConcept?.title &&
-    request.description === promoConcept?.description &&
-    content.publicPath === promoConcept?.featurePath &&
-    sourceId === `promo:${promoConcept?.key}:${String(content.automationKey ?? "").split(":")[1]}:${String(content.automationKey ?? "").split(":")[2]}` &&
-    sourceUrl === `${siteUrl()}${promoConcept?.featurePath}` &&
-    content.ctaUrl === `${siteUrl()}${promoConcept?.ctaPath}` &&
-    contentText(request) === promoConcept?.narration &&
-    sourceLabel === "محتوى ترويجي أصلي من منصة ذِكر — عرض لمزايا الموقع والتطبيق" &&
-    /^https:\/\//i.test(sourceUrl) &&
-    !hasSuspiciousReligiousAttribution(contentText(request));
+  // The promotional_product_video acceptance stood here. It verified a request against the concept
+  // set that no longer exists (19 Dec 2026), so a row of that shape now has no way to prove its
+  // source and is held rather than rendered. That is the point of removing the second path: the
+  // only promo that can be produced is the one the renderer produces from the library.
   const laylEpisode = content.workflow === "layl-program" &&
     content.programId === LAYL_PROGRAM_ID &&
     content.seriesId === LAYL_PROGRAM_ID &&
@@ -5563,7 +5440,7 @@ export function buildAutomatedVideoQaChecklist(
     content.visualTheme === "kids-nature";
   const sourceVerified = sourceCategories.has(category)
     ? Boolean(sourceId && /^https:\/\//i.test(sourceUrl) && sourceLabel.trim() && render.sourceLocked === true)
-    : isKidsSeries || isVerifiedProphetStory || isOriginalEditorial || isOriginalPromo || isVerifiedLaylEditorial || isVerifiedHadyEditorial;
+    : isKidsSeries || isVerifiedProphetStory || isOriginalEditorial || isVerifiedLaylEditorial || isVerifiedHadyEditorial;
 
   const audioKind = typeof audio.kind === "string" ? audio.kind : "";
   const voiceProfile = typeof audio.voiceProfile === "string" ? audio.voiceProfile : "";
@@ -5732,13 +5609,11 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
   const content = request.content ?? {};
   const ai = content.ai && typeof content.ai === "object" ? content.ai as Record<string, unknown> : {};
   const generatedCaption = typeof ai.socialCaption === "string" ? ai.socialCaption.trim() : "";
-  const promoConcept = resolveScheduledPromotionalConcept(content);
-  const promoCta = promoConcept && content.sourceType === "marketing" &&
-    content.aiMode === "marketing_promo" &&
-    content.ctaUrl === `${siteUrl()}${promoConcept.ctaPath}`
-    ? "نزّل تطبيق ذِكر لأندرويد من الرابط الرسمي: " + String(content.ctaUrl)
-    : "";
-  const hook = promoConcept?.hook ?? resolveDeterministicVideoHook({
+  // The promo download CTA was built here until 19 Dec 2026: "نزّل تطبيق ذِكر لأندرويد من الرابط
+  // الرسمي" plus a store path, printed in the caption of every promo this worker published. It was
+  // the same call to action the end-card rule forbids, and it only existed because the concept set
+  // asked for it. The concept set is gone, so the caption no longer has a CTA to print.
+  const hook = resolveDeterministicVideoHook({
     id: request.id,
     category: request.category,
     audience: content.audience,
@@ -5752,7 +5627,7 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     dua: "احفظ الدعاء وارجع إليه وقت الحاجة.",
     adhkar: "اجعل الذكر جزءًا ثابتًا من يومك.",
     story: "تابع القصة وشارك العبرة.",
-    other: promoConcept ? "" : content.workflow === "hady-program" ? "تابع برنامج دقيقتين مع هادي." : content.audience === "kids" ? "شارك الحلقة مع الأسرة وتحدثوا عن فكرتها." : "احفظ الرسالة وشاركها لمن قد تنفعه.",
+    other: content.workflow === "hady-program" ? "تابع برنامج دقيقتين مع هادي." : content.audience === "kids" ? "شارك الحلقة مع الأسرة وتحدثوا عن فكرتها." : "احفظ الرسالة وشاركها لمن قد تنفعه.",
   };
   const tags: Record<string, string> = {
     quran: "#القرآن_الكريم #تدبر",
@@ -5793,7 +5668,6 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     hook,
     request.title.trim(),
     generatedCaption || request.description?.trim() || "",
-    promoCta,
     callToAction[request.category] ?? callToAction.other,
     visualDisclosure,
     tags[request.category] ?? tags.other,
@@ -6531,9 +6405,6 @@ export async function queueSocialItems(
         "&select=id,status,target_platforms,scheduled_at,published_at,created_at&order=created_at.desc&limit=1000" +
         excluded,
     );
-    const promoSlot = content.type === "promotional_product_video"
-      ? new Date(String(content.promoScheduledAt ?? ""))
-      : null;
     const programSlot = content.type === "quran" || content.type === "adhkar" || content.fridayProgram === true
       ? new Date(String(content.programScheduledAt ?? ""))
       : null;
@@ -6543,7 +6414,7 @@ export async function queueSocialItems(
     // centre could never have shown that publish. canReserveVideoPublishAt accepted it because it only
     // asks whether the slot is free, not whether the schedule contains it. The table is what the owner
     // edits, so the table wins and the row falls through to the next safe slot below.
-    const namedSlot = promoSlot ?? programSlot;
+    const namedSlot = programSlot;
     if (!notBefore && namedSlot && Number.isFinite(namedSlot.getTime())) {
       const namedMinute = cairoMinuteOfDayFor(namedSlot);
       const scheduleHoldsIt = publishSlots.some((slot) => slot.hour * 60 + slot.minute === namedMinute);

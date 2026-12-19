@@ -495,8 +495,55 @@ jobs:
         # where one listed route has HTML and one does not, and asserts the second one fails.
         run: node scripts/tests/verify-static-pages.test.mjs
 
+      # Which mode this build runs in, said out loud before it runs.
+      #
+      # The gate spent 2026-12-19 building as a preview and nothing in the log said so: with no
+      # service-role key every public content read falls back to anon and notes it once, and only
+      # the admin path refuses - which is how a green build and a degraded build looked identical
+      # from the outside until a downstream throw discovered the difference. A build that says its
+      # mode is the difference between a green that means something and a green that means nothing.
+      - name: Say which mode this build runs in
+        shell: bash
+        # A warning is not enough for a branch in this repository: a green that quietly built as a
+        # preview is exactly the defect this step exists for, with better logging. A fork genuinely
+        # cannot be given a repository secret, so it degrades and says so and the run continues;
+        # anything pushed here builds the way production builds or does not report success.
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          # Scoped to this step and to the build step rather than the whole job: a secret at
+          # job-level env reaches every step, and the workflow policy test refuses that.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Server-admin Supabase: enabled - the service-role key is present in this job, so build-time reads run with it, as the module intends."
+            exit 0
+          fi
+          if [ "${HEAD_REPO}" != "${GITHUB_REPOSITORY}" ]; then
+            echo "::warning::Server-admin Supabase: DEGRADED to the anon key - this is a pull request from ${HEAD_REPO}, which cannot be given a repository secret. Public content reads fall back and say so once; a build-time server-admin read would throw. Preview mode, accepted for a fork."
+            exit 0
+          fi
+          echo "::error::Server-admin Supabase: DEGRADED to the anon key on a branch of this repository. The service-role key is a repository secret and this job passes it, so its absence means the secret is gone or renamed. Refusing to report a green build that ran as a preview: fix the secret, or say in the workflow why this job should build without it."
+          exit 1
+
       - name: Build the application
         shell: bash
+        # The build reads the public corpus with the service key, by design: the anon key is
+        # published in wrangler.jsonc, so an anon SELECT grant is a grant to anyone who reads the
+        # repo. supabaseServerContentRequest falls back to anon when this is absent - for a bare
+        # build or a preview without secrets - but the admin path (supabaseServerAdminRequest) throws
+        # instead, and one build-time caller reaches it: on 2026-12-19 the gate died on
+        # "Missing SUPABASE_SERVICE_ROLE_KEY for server-admin Supabase request" while the repository
+        # secret had been set all along. The job simply never passed it, and a gate that fails for a
+        # secret it was never given is the same class as a green that measured nothing.
+        #
+        # It is a repository secret, not an environment one, so a pull request from a fork still gets
+        # nothing here - which is correct: that build degrades to anon rather than failing.
+        #
+        # Passed here, not at job level: the policy test refuses a secret in a job-level env block,
+        # because that hands it to every step in the job whether or not the step reads it.
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm build
 
       - name: Every listed static page has prerendered HTML

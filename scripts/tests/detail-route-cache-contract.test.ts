@@ -30,11 +30,11 @@ const source = readFileSync("worker.ts", "utf8");
 assert.deepEqual(
   [...CACHEABLE_HUBS].sort(),
   [
-    "/companions", "/dua", "/duas", "/en/companions", "/en/dua", "/en/duas",
+    "/companions", "/dua", "/en/companions", "/en/dua",
     "/en/hadith", "/en/library", "/en/prophets", "/en/quran", "/en/videos",
     "/hadith", "/library", "/prophets", "/quran", "/videos",
   ],
-  "the hub set must be exactly these sixteen, in both trees",
+  "the hub set must be exactly these fourteen, in both trees",
 );
 
 assert.deepEqual(
@@ -47,7 +47,6 @@ assert.deepEqual(
     ["/prophets/", 1, null], ["/en/prophets/", 1, null],
     ["/library/", 2, null], ["/en/library/", 2, null],
     ["/mushaf/", 1, null], ["/en/mushaf/", 1, null],
-    ["/duas/", 1, null], ["/en/duas/", 1, null],
     ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
   ],
   "the detail roots and their depths must be exactly these",

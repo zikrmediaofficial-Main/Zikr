@@ -32,7 +32,6 @@ import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } 
 import { approveHadyEpisodeForRender, measureHadySeason } from "@/features/videos/services/hady-episode-approval";
 import { buildMushafCorpus, type MushafAyahRow } from "@/features/videos/services/verse-gate";
 import { readPublicJson } from "@/lib/server/public-asset";
-import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
@@ -455,49 +454,18 @@ export async function POST(request: NextRequest) {
     }
 
     if (content.workflow === "promo-campaign") {
-      const campaignKey = typeof submittedContent.campaignKey === "string" ? submittedContent.campaignKey : "";
-      const localDate = typeof submittedContent.localDate === "string" ? submittedContent.localDate : "";
-      const slot = Number(submittedContent.slot);
-      const timeZone = DEFAULT_PROMO_VIDEO_TIME_ZONE;
-      const concept = resolvePromotionalVideoConcept(campaignKey);
-      const scheduledAt = resolvePromotionalVideoScheduledAt(localDate, slot, timeZone);
-      if (!concept || !scheduledAt || scheduledAt.getTime() < Date.now() + 15 * 60_000 ||
-          title !== concept.title || description !== concept.description) {
-        return NextResponse.json({ error: "فكرة الحملة أو موعدها غير صالح. اختر أحد المواعيد الترويجية المعتمدة القادمة." }, { status: 422 });
-      }
-      const baseUrl = getServerEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-      const featureUrl = baseUrl + concept.featurePath;
-      const downloadUrl = baseUrl + concept.ctaPath;
-      const automationKey = `promo-manual:${localDate}:${slot}:${concept.key}`;
-      content = {
-        ...content,
-        type: "promotional_product_video",
-        workflow: "promo-campaign",
-        sourceType: "marketing",
-        sourceId: `promo:${concept.key}:${localDate}:${slot}`,
-        sourceUrl: featureUrl,
-        sourceLabel: "محتوى ترويجي أصلي من منصة ذِكر — عرض لمزايا الموقع والتطبيق",
-        campaignKey: concept.key,
-        campaignVariant: concept.variationIndex,
-        campaignFeature: concept.featureKey,
-        campaignFeaturePath: concept.featurePath,
-        campaignCtaPath: concept.ctaPath,
-        hook: concept.hook,
-        ctaUrl: downloadUrl,
-        textAr: concept.narration,
-        text: concept.narration,
-        script: concept.narration,
-        publicPath: concept.featurePath,
-        visualTheme: concept.visualTheme,
-        automationKey,
-        promoScheduleTimeZone: timeZone,
-        promoScheduledAt: scheduledAt.toISOString(),
-        aiMode: "marketing_promo",
-        voiceProfile: "egyptian_male_story",
-        videoFormat: "vertical",
-        resolution: "1080x1920",
-      };
-      narration = concept.narration;
+      // The concept set that made this request shape is gone (19 Dec 2026). A promo is rendered by
+      // tools/promo-renderer from the promo library, and «أعد رندر الفيلم» on a library card is the
+      // only way to start one. This refuses rather than letting the body fall through to the generic
+      // path: a row shaped like the old campaign would be accepted here and then held by the
+      // worker's source-lock gate hours later, which reads as a system fault instead of a removed path.
+      return NextResponse.json(
+        {
+          error: "الحملات الترويجية تُنتَج من مكتبة الفيديوهات: افتح بطاقة الفيلم واضغط «أعد رندر الفيلم».",
+          code: "promo_rendered_from_library",
+        },
+        { status: 410 },
+      );
     }
 
     if (content.workflow === "hady-program") {

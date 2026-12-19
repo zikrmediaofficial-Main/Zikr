@@ -14,6 +14,7 @@ import {
 import { pageMetadata } from "@/lib/site";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { englishNameFromSlug } from "@/lib/i18n/en-titles";
 import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
 
 
@@ -36,13 +37,22 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   const companion = await loadCompanion(slug);
 
   return pageMetadata({
-    title: companion?.name_ar ?? "صحابي",
-    description:
-      companion?.bio_ar?.slice(0, 160) ??
-      "سيرة صحابي ومواقف تعليمية من مكتبة ذِكر.",
+    // An English address must not carry an Arabic title tag. The row names the companion in
+    // both scripts, so the English page uses the English name; the biography itself is Arabic
+    // and the page says so, which is why the description describes the page rather than
+    // translating a sentence of it.
+    title: isEnglish
+      ? companion?.name_en || englishNameFromSlug(slug, "companions")
+      : companion?.name_ar ?? "صحابي",
+    description: isEnglish
+      ? "A companion of the Prophet Muhammad ﷺ, from the ZIKR companions section. The biography is written in Arabic and is linked from this page."
+      : companion?.bio_ar?.slice(0, 160) ??
+        "سيرة صحابي ومواقف تعليمية من مكتبة ذِكر.",
     path: `/companions/${slug}`,
     noindex: !companion,
   });

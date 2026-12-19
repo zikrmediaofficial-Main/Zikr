@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { buildKidsSeriesEpisode } from "@/features/videos/data/kids-story-factory";
-import { DEFAULT_PROMO_VIDEO_TIME_ZONE, ZIKR_PROMOTIONAL_VIDEO_CONCEPTS, selectUpcomingWeeklyPromoSlots } from "@/features/videos/data/promotional-video-campaign";
+import promoLibrary from "@/features/promos/data/promo-library.json";
+import { RenderPromoButton } from "@/features/admin/video-library/render-promo-button";
 import { HADY_SHOW, SEASON_ONE } from "@/features/videos/shows/hady-show";
 import { buildStoryEpisodeDraft } from "@/features/videos/shows/story-to-episode";
 
@@ -91,45 +92,40 @@ export function KidsGenerator() {
   </Card>;
 }
 
+/**
+ * «الحملات» — the promo panel, and the only way to start a promo from the studio.
+ *
+ * It used to build a request from one of fourteen concepts held in the app: a narration, a hook,
+ * a feature path and a download CTA, posted to /api/admin/videos/create and rendered by the
+ * template pipeline. Those concepts carried «حمّل تطبيق» and a store link, which the end-card rule
+ * forbids, and they were a second way to make a promo next to the renderer that produced the ten
+ * real films. The set is gone (19 Dec 2026).
+ *
+ * What is left is the renderer. The films it produces are in the promo library manifest, so this
+ * panel reads that manifest and presses the same control the library cards carry: a slug goes to
+ * /api/admin/videos/promo-render, the workflow dispatches, and the answer is a run link or the
+ * failure's own words. No narration lives here, so nothing here can contradict the end card.
+ */
+const PROMO_FILMS = (
+  (promoLibrary as unknown as { items?: Array<{ slug?: string; title_ar?: string }> }).items ?? []
+).filter((item): item is { slug: string; title_ar: string } => typeof item.slug === "string" && item.slug.length > 0);
+
 export function PromoGenerator() {
-  const [campaign, setCampaign] = useState(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS[0]?.key ?? "");
-  const [slot, setSlot] = useState("0");
-  const [status, setStatus] = useState(blankStatus);
-  const slots = useMemo(() => selectUpcomingWeeklyPromoSlots(new Date(), DEFAULT_PROMO_VIDEO_TIME_ZONE, 2, 60), []);
-  const concept = ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.find((entry) => entry.key === campaign) ?? ZIKR_PROMOTIONAL_VIDEO_CONCEPTS[0];
-  const selectedSlot = slots[Number(slot)];
-  async function create() {
-    if (!concept || !selectedSlot) return;
-    await submitRequest({
-      title: concept.title, description: concept.description, category: "other", narration: concept.narration,
-      content: {
-        renderer: "template", workflow: "promo-campaign", campaignKey: concept.key,
-        localDate: selectedSlot.localDate, slot: selectedSlot.slot,
-        videoFormat: "vertical", resolution: "1080x1920", language: "ar",
-      },
-    }, setStatus);
-  }
+  const [slug, setSlug] = useState(PROMO_FILMS[0]?.slug ?? "");
   return <Card className={cardClass}>
     <div><h3 className="text-lg font-bold text-brand-gold">الحملات الترويجية لذِكر</h3>
-      <p className="mt-1 text-sm leading-6 text-brand-cream/60">فيديو أصلي يعرّف بأقسام الموقع والتطبيق، مع افتتاحية ودعوة واضحة للتنزيل وموعد ثابت بتوقيت القاهرة مرتين أسبوعيًا.</p></div>
-    <label className="block text-sm text-brand-cream/70">فكرة الحملة
-      <select value={campaign} onChange={(event) => setCampaign(event.target.value)} className={inputClass}>
-        {ZIKR_PROMOTIONAL_VIDEO_CONCEPTS.map((entry) => <option key={entry.key} value={entry.key}>{entry.title}</option>)}
+      <p className="mt-1 text-sm leading-6 text-brand-cream/60">الأفلام العشرة يُنتجها مولّد المشروع نفسه (tools/promo-renderer): افتتاحية، ومشاهد من الموقع، وبطاقة نهاية تحمل العلامة والقسم والنطاق وحق التلاوة، ولا تحمل دعوة ولا رابط تنزيل. اختر الفيلم ثم ابدأ الرندر.</p></div>
+    <label className="block text-sm text-brand-cream/70">الفيلم
+      <select value={slug} onChange={(event) => setSlug(event.target.value)} disabled={!PROMO_FILMS.length} className={inputClass}>
+        {PROMO_FILMS.map((entry) => <option key={entry.slug} value={entry.slug}>{entry.title_ar} — {entry.slug}</option>)}
       </select>
     </label>
-    <label className="block text-sm text-brand-cream/70">موعد النشر
-      <select value={slot} onChange={(event) => setSlot(event.target.value)} disabled={!slots.length} className={inputClass}>
-        {slots.map((entry, index) => <option key={entry.localDate + ":" + entry.slot} value={String(index)}>
-          {entry.localDate} · {entry.slot === 0 ? "الأربعاء 18:00" : "الجمعة 16:00"} بتوقيت القاهرة
-        </option>)}
-      </select>
-    </label>
-    {concept && <div className="rounded-lg border border-brand-gold/15 bg-black/15 p-3">
-      <p className="font-semibold text-brand-gold">{concept.hook}</p><p className="mt-2 text-sm leading-7 text-brand-cream/75">{concept.narration}</p>
-    </div>}
-    {!slots.length && <p className="text-sm text-amber-200">لا يوجد موعد ترويجي مستقبلي متاح في نافذة الجدولة.</p>}
-    <Result status={status}/>
-    <Button onClick={() => void create()} disabled={!selectedSlot || status.loading}>{status.loading ? "جارٍ إعداد الحملة…" : "إنشاء الحملة وحجز موعدها"}</Button>
+    {!PROMO_FILMS.length && <p className="text-sm text-amber-200">لا يوجد فيلم في مكتبة الحملات.</p>}
+    {slug ? <div className="on-dark rounded-lg border border-brand-gold/15 bg-black/15 p-3 text-sm leading-7 text-brand-cream/70">
+      <p>لا نص مكتوب في هذه اللوحة: النص والبطاقة الأخيرة يعيشان في المولّد وحده، فلا يوجد نص ثانٍ يمكن أن يخالف القاعدة.</p>
+      <p className="mt-2 text-xs leading-6 text-brand-cream/50">الرندر يجري في التشغيل الآلي لأنه يحتاج Pillow وffmpeg. يبدأ التشغيل في نحو دقيقة، ثم يظهر الملف الجديد في المكتبة بعد أن يصل تحديث المانيفست إلى النشر. <a href="/admin/video/library" className="text-brand-gold underline decoration-dotted">بطاقات الحملات في المكتبة</a></p>
+    </div> : null}
+    {slug ? <RenderPromoButton slug={slug} /> : null}
   </Card>;
 }
 

@@ -259,9 +259,6 @@
       "path": "/dua/:slug"
     },
     {
-      "path": "/duas"
-    },
-    {
       "path": "/editorial-policy"
     },
     {
@@ -322,9 +319,6 @@
       "path": "/en/dua/:slug"
     },
     {
-      "path": "/en/duas"
-    },
-    {
       "path": "/en/editorial-policy"
     },
     {
@@ -380,15 +374,6 @@
     },
     {
       "path": "/en/layl"
-    },
-    {
-      "path": "/en/lessons"
-    },
-    {
-      "path": "/en/lessons/:track"
-    },
-    {
-      "path": "/en/lessons/:track/:slug"
     },
     {
       "path": "/en/library"
@@ -536,9 +521,6 @@
     },
     {
       "path": "/en/wird/plan"
-    },
-    {
-      "path": "/en/youtube"
     },
     {
       "path": "/en/zakat"
@@ -752,9 +734,6 @@
     },
     {
       "path": "/wird/plan"
-    },
-    {
-      "path": "/youtube"
     },
     {
       "path": "/zakat"
