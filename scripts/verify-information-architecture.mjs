@@ -17,7 +17,11 @@ function extractQuoted(text, pattern) {
 }
 
 const catalog = await read('src/lib/navigation/catalog.ts');
-const sitemap = await read('src/app/sitemap.ts');
+// The sitemap's entries are built in lib/seo/sitemap-entries and served by the route, so this reads
+// both: the assertions below are about what the sitemap derives and with which locale, not about which
+// file holds the builder. On 19 December the builder moved to give the build-time bake a second caller
+// and this check failed on the move rather than on any change in behaviour.
+const sitemap = [await read('src/lib/seo/sitemap-entries.ts'), await read('src/app/sitemap.ts')].join('\n');
 const rootLayout = await read('src/components/layout/root-document.tsx');
 const videosPage = await read('src/app/(ar)/videos/page.tsx');
 const audioPage = await read('src/app/(ar)/audio/page.tsx');
