@@ -1,0 +1,10 @@
+{
+ "series_ar": "أنبياء الله",
+ "rule_card": {
+  "text": "لا يُصوَّر الأنبياء في هذه السلسلة\\N{\\fs28}الحكاية تُروى بالمكان والضوء",
+  "style": "Rule",
+  "from": 2,
+  "to": 2,
+  "_why": "The series' promise to the viewer: prophets are not depicted, the story is told through place and light. Declared once here so no episode can drop it or say it differently."
+ }
+}
