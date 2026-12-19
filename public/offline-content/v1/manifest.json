@@ -1,6 +1,6 @@
 {
-  "version": "20261219-20261219030136",
-  "generatedAt": "2026-12-19T03:01:36.148Z",
+  "version": "20261219-20261219034127",
+  "generatedAt": "2026-12-19T03:41:27.905Z",
   "migrations": {
     "latest": "20261219023000_offline_export_page_direction_and_empty_where.sql",
     "count": 619,
