@@ -52,12 +52,30 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          if git diff --quiet -- scripts/resource-usage-latest.json; then
+          git config user.name "zikr-resource-gate"
+          git config user.email "bot@zikrmediaofficial.com"
+          SNAPSHOT=scripts/resource-usage-latest.json
+          # A file git has never tracked is not an unchanged file, and `git diff --quiet`
+          # cannot tell the two apart: it is quiet about both. That is how this workflow
+          # reported success while committing nothing every day since it was written - the
+          # first run wrote the snapshot, the guard said "unchanged", and no run after it
+          # ever asked again. So the untracked case is named out loud rather than inferred
+          # from a silence, and it is named as the defect it is.
+          if [ -f "$SNAPSHOT" ] && ! git ls-files --error-unmatch -- "$SNAPSHOT" >/dev/null 2>&1; then
+            MESSAGE="the usage snapshot exists but git has never tracked it: this workflow has been committing nothing, and its numbers have only ever existed in its own run log"
+            echo "::warning title=Usage snapshot was never committed::$MESSAGE"
+            {
+              echo "### Usage snapshot was never committed"
+              echo ""
+              echo "$MESSAGE"
+              echo ""
+              echo "This run commits it, so the trend starts recording from here."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          git add -- "$SNAPSHOT"
+          if git diff --cached --quiet -- "$SNAPSHOT"; then
             echo "snapshot unchanged"
             exit 0
           fi
-          git config user.name "zikr-resource-gate"
-          git config user.email "bot@zikrmediaofficial.com"
-          git add scripts/resource-usage-latest.json
           git commit -m "chore(resources): usage snapshot $(date -u +%Y-%m-%d)"
           git push
