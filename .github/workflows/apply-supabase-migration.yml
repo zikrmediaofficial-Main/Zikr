@@ -89,15 +89,21 @@ jobs:
           # reads as a verdict.
           triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
           functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          # A file that only alters a function creates no object at all: `alter function ... set
+          # statement_timeout` changes a setting the catalog holds in pg_proc.proconfig, and there is
+          # no name, definition or body to read back. It is provable, but only by reading that column,
+          # so it gets its own list rather than being refused as "creates nothing".
+          alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
           echo "triggers named in the file: ${triggers:-<none>}"
           echo "functions named in the file: ${functions:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ]; then
-            echo "REFUSED: this file creates no constraint, index, trigger or function, so this"
-            echo "workflow cannot prove it applied by reading the object back. Extend the read-back"
-            echo "step to cover whatever it does create, rather than accepting a run whose only"
-            echo "evidence is a 200."
+          echo "functions altered in the file: ${alters:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ]; then
+            echo "REFUSED: this file creates no constraint, index, trigger or function, and alters no"
+            echo "function, so this workflow cannot prove it applied by reading the object back. Extend"
+            echo "the read-back step to cover whatever it does create, rather than accepting a run whose"
+            echo "only evidence is a 200."
             exit 1
           fi
 
@@ -338,10 +344,45 @@ jobs:
               else
                 echo "$fn: changed by this run"
               fi
-              if [ -n "$before_norm" ] && printf '%s' "$after_norm" | grep -qF "$before_norm"; then
-                echo "ASSERT FAILED: the body comparison accepts the definition this run replaced, so it cannot tell one body from another"
-                exit 1
+              if [ -n "$before_norm" ] && [ "$before_norm" != "$after_norm" ]; then
+                if printf '%s' "$after_norm" | grep -qF "$before_norm"; then
+                  echo "ASSERT FAILED: the body comparison accepts the definition this run replaced, so it cannot tell one body from another"
+                  exit 1
+                fi
+                echo "$fn: control A - the definition this run replaced is rejected by this comparison"
+              else
+                # A re-apply of a file that is already in place replaces nothing, so there is no
+                # replaced body to hand the comparison. It gets the body the file declares with two
+                # characters appended instead. Either way the run shows the comparison failing on
+                # something, which is the only way to know it can.
+                if printf '%s' "$after_norm" | grep -qF "${body_norm}ZZ"; then
+                  echo "ASSERT FAILED: the body comparison accepts a body that is not the one the file declares, so it cannot tell one body from another"
+                  exit 1
+                fi
+                echo "$fn: control B - a body that is not the one the file declares is rejected by this comparison"
               fi
-              [ -z "$before_norm" ] || echo "$fn: the definition this run replaced is rejected by this comparison"
+            done
+          fi
+
+          alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$alters" ]; then
+            in_list=$(printf "'%s'," $alters | sed 's/,$//')
+            # pg_proc.proconfig is where `alter function ... set` lands. It is a text[] of name=value
+            # pairs, so the setting the file assigns is the thing to look for - the function existing
+            # is not evidence that the alter ran, which is the same blindness a name check has
+            # everywhere else in this step.
+            out=$(ask_rows "select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($in_list) order by 1") || exit 1
+            echo "pg_proc settings say: $out"
+            for fn in $alters; do
+              echo "$out" | grep -q "\"$fn\"" || { echo "ASSERT FAILED: function $fn, which this file alters, does not exist"; exit 1; }
+            done
+            settings=$(grep -hoiE "set +[a-z_]+ *= *'[^']*'" "$MIGRATION" | sed -E "s/^[Ss][Ee][Tt] +//; s/ *= */=/; s/'//g" | sort -u || true)
+            if [ -z "$settings" ]; then
+              echo "ASSERT FAILED: this file alters a function but sets no setting this step can read back"
+              exit 1
+            fi
+            for setting in $settings; do
+              printf '%s' "$out" | grep -qF "\"$setting\"" || { echo "ASSERT FAILED: the catalog does not carry the setting $setting"; exit 1; }
+              echo "$setting is in pg_proc.proconfig"
             done
           fi
