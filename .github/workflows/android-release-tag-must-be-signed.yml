@@ -16,6 +16,13 @@ name: Android release tag is signed
 # It needs no key material. GitHub's own verdict on the tag object is the answer, read through the
 # API with the workflow's token, so this job cannot leak a signing key by being the one that holds
 # it. The identity is bound with the repository variables the signer already uses.
+#
+# ANCHORS. A tag named `<release>-signing-anchor` is an ATTESTATION, not a release marker: a key
+# saying "I saw this commit", under a name no installer, release asset or download refers to. It
+# exists because three releases (v1.1.22, v1.1.23, v1.1.24) were published before the signer existed
+# and rewriting a published tag would leave two truths and no way to tell which is authoritative.
+# An anchor is held to the same proof as a release tag - a tag object, GitHub-verified, by the
+# configured identity - because an attestation that cannot be verified attests nothing.
 on:
   push:
     tags:
@@ -44,7 +51,14 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-signing-anchor$ ]]; then
+            KIND="anchor"
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            KIND="release"
+          else
+            echo "::error::Not a release tag or a signing anchor: $TAG"
+            exit 1
+          fi
           api() {
             curl --fail --silent --show-error \
               -H "Accept: application/vnd.github+json" \
@@ -52,17 +66,20 @@ jobs:
               -H "X-GitHub-Api-Version: 2022-11-28" \
               "$@"
           }
-          REF_JSON="$(api "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          REF_JSON="$(api "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")" || {
+            echo "::error title=Tag not found::Cannot read ${TAG} from the repository. If it was just pushed, the ref may not be readable yet; re-run this workflow."
+            exit 1
+          }
           OBJECT_TYPE="$(jq -r '.object.type // ""' <<< "$REF_JSON")"
           OBJECT_SHA="$(jq -r '.object.sha // ""' <<< "$REF_JSON")"
           if [[ "$OBJECT_TYPE" == "commit" ]]; then
             cat <<MSG
-          ::error title=Release tag is not signed::${TAG} is a lightweight tag: it points straight at commit ${OBJECT_SHA}, so it carries no signature at all. A release published under it is tied to its commit by trust, and the ref can be moved to another commit without anything noticing. Create it with the sign-android-release-tag workflow, which makes a signed tag object.
+          ::error title=${KIND^} tag is not signed::${TAG} is a lightweight tag: it points straight at commit ${OBJECT_SHA}, so it carries no signature at all. A release published under it is tied to its commit by trust, and the ref can be moved to another commit without anything noticing. Create it with the sign-android-release-tag workflow, which makes a signed tag object.
           MSG
             {
               echo "### ${TAG} is not a signed tag"
               echo
-              echo "It is a lightweight ref to \`${OBJECT_SHA}\`: no tag object, no signature, nothing to verify."
+              echo "It is a lightweight ref to \`${OBJECT_SHA}\`: no tag object, no signature, nothing to verify. This tag is a ${KIND}."
               echo
               echo "Use **Sign Android release tag** to create a signed tag object for the release commit."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -92,4 +109,8 @@ jobs:
             echo "### ${TAG} is signed"
             echo
             echo "GitHub verifies the signature (reason: \`${REASON}\`), the tagger is \`${TAGGER_NAME} <${TAGGER_EMAIL}>\`, and it points at \`${TARGET_SHA}\`."
+            if [[ "$KIND" == "anchor" ]]; then
+              echo
+              echo "This is a signing anchor: an attestation that this key saw this commit. It is not a release marker, and nothing an installer or a release asset refers to depends on it."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

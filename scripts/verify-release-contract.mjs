@@ -420,6 +420,14 @@ assert.ok(
   "it must bind the tag to the configured signing identity, not only to any key GitHub happens to know",
 );
 assert.ok(
+  releaseTagSignatureWorkflow.includes("-signing-anchor"),
+  "a signing anchor is an attestation rather than a release marker, and it must be verified under the same rule instead of being an unchecked tag that looks like one",
+);
+assert.ok(
+  releaseTagSignatureWorkflow.includes("attestation that this key saw this commit"),
+  "the run summary must say what an anchor is: in six months someone will find a tag that is not a release and wonder",
+);
+assert.ok(
   !releaseTagSignatureWorkflow.includes("ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY"),
   "this check needs no key material: holding the private key to verify a public signature is exposure for nothing",
 );
