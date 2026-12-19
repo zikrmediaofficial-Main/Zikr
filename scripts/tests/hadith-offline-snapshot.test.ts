@@ -5,6 +5,7 @@ import {
   getOfflineHadithRowsForBook,
   normalizeOfflineHadithSnapshot,
 } from "../../src/features/hadith/services/offline-hadith-loader";
+import { planHadithHydration } from "../../src/lib/offline-hadith-plan";
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as unknown;
 const booksPayload = readJson("public/offline-content/v1/hadith_books.json");
@@ -15,15 +16,23 @@ assert.ok(Array.isArray(booksPayload));
 // The corpus ships either as one file (legacy) or one file per book (the split). The test follows
 // whichever the manifest declares, and asserts the count of whichever it read - the invariant is
 // "the committed rows match the committed manifest", not the file layout.
-const bookEntries = Object.entries(manifest.datasets ?? {}).filter(
-  ([name]) => name.startsWith("hadith_") && name !== "hadith_books",
-);
-const hadithPayload = bookEntries.length > 0
-  ? bookEntries.flatMap(([, definition]) => readJson(`public${definition?.path}`) as unknown[])
-  : (readJson("public/offline-content/v1/hadith.json") as unknown[]);
-const declaredCount = bookEntries.length > 0
-  ? bookEntries.reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0)
-  : manifest.datasets?.hadith?.count;
+// The test asks the same module the app asks, rather than deciding the shape itself: a pack that
+// carries the corpus both ways must be refused here too, and a test with its own ternary would
+// pick one and pass.
+const hadithPlan = planHadithHydration({
+  datasets: Object.fromEntries(
+    Object.entries(manifest.datasets ?? {}).map(([name, definition]) => [
+      name,
+      definition ? { path: String(definition.path), count: Number(definition.count) || 0 } : undefined,
+    ]),
+  ),
+});
+const hadithPayload = hadithPlan.legacy
+  ? (readJson(`public${hadithPlan.legacy.path}`) as unknown[])
+  : hadithPlan.books.flatMap(([, definition]) => readJson(`public${definition.path}`) as unknown[]);
+const declaredCount = hadithPlan.legacy
+  ? hadithPlan.legacy.count
+  : hadithPlan.books.reduce((total, [, definition]) => total + definition.count, 0);
 assert.ok(Array.isArray(hadithPayload));
 assert.equal(
   hadithPayload.length,

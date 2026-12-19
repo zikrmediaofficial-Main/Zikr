@@ -18,6 +18,7 @@ import {
   type OfflineHadithBookRecord,
 } from "@/features/hadith/services/offline-hadith-loader";
 import { shouldFallbackToExternalHadith } from "@/features/hadith/services/database-fallback-policy";
+import { planHadithHydration } from "@/lib/offline-hadith-plan";
 import type { Locale } from "@/lib/i18n";
 import type { PaginationMeta } from "@/lib/types/common";
 
@@ -35,11 +36,39 @@ const HADITH_API_BASE =
  */
 const EXTERNAL_FALLBACK_BUDGET = { timeout: 5000, retries: 0 } as const;
 
+type PackManifestDataset = { path: string; count: number };
+
+/**
+ * The pack's own manifest decides which hadith files exist.
+ *
+ * This used to read `hadith.json` by name. The corpus split into one file per book, so that name
+ * stopped existing and this loader asked for a file the pack does not carry - the export was
+ * right and the reader was wrong, which is the failure a pack test cannot see. Asking the
+ * manifest means the next book is read without this file changing, and a pack that carries the
+ * corpus twice is refused by planHadithHydration rather than silently double-counted.
+ */
+function offlineHadithDatasetPaths(manifest: unknown): string[] {
+  const datasets = (manifest as { datasets?: Record<string, PackManifestDataset | undefined> } | null)?.datasets;
+  if (!datasets || typeof datasets !== "object") {
+    throw new Error("The offline pack manifest carries no datasets; refusing to serve an empty hadith snapshot.");
+  }
+  const plan = planHadithHydration({ datasets });
+  const paths = plan.legacy ? [plan.legacy.path] : plan.books.map(([, definition]) => definition.path);
+  if (!paths.length) {
+    throw new Error("The offline pack manifest declares no hadith dataset; refusing to serve an empty hadith snapshot.");
+  }
+  return paths;
+}
+
 const loadOfflineHadithSnapshot = createOfflineHadithSnapshotLoader(async () => {
-  const [books, hadiths] = await Promise.all([
+  const [books, manifest] = await Promise.all([
     readPublicJson<unknown>("offline-content/v1/hadith_books.json"),
-    readPublicJson<unknown>("offline-content/v1/hadith.json"),
+    readPublicJson<unknown>("offline-content/v1/manifest.json"),
   ]);
+  const pages = await Promise.all(
+    offlineHadithDatasetPaths(manifest).map((path) => readPublicJson<unknown>(path.replace(/^\//, ""))),
+  );
+  const hadiths = pages.flatMap((page) => (Array.isArray(page) ? page : []));
   return normalizeOfflineHadithSnapshot(books, hadiths);
 });
 

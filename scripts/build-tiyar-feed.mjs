@@ -23,8 +23,24 @@ const duas = read("duas.json");
 const stories = read("stories.json");
 const battles = read("battles.json");
 const prophets = read("prophets.json");
-const hadiths = read("hadith.json");
 const books = read("hadith_books.json");
+// Read the corpus the way the manifest says it ships: one file per book, or the legacy single file.
+// A card that names a hadith must come from the file the pack actually carries, not from a name
+// this script remembers.
+const manifest = read("manifest.json");
+const hadithDatasets = Object.entries(manifest?.datasets ?? {})
+  .filter(([name]) => name.startsWith("hadith_") && name !== "hadith_books");
+if (hadithDatasets.length > 0 && manifest?.datasets?.hadith) {
+  throw new Error("The pack carries the hadith corpus twice: a bare hadith entry and per-book entries.");
+}
+if (hadithDatasets.length === 0 && !manifest?.datasets?.hadith) {
+  throw new Error("The pack manifest declares no hadith dataset; the tiyar feed cannot be built without it.");
+}
+const hadiths = hadithDatasets.length > 0
+  ? hadithDatasets.flatMap(([, definition]) =>
+      JSON.parse(readFileSync(join(ROOT, "public", String(definition?.path).replace(/^\//, "")), "utf8")),
+    )
+  : read("hadith.json");
 
 const surahRow = (id) => surahs.find((s) => s.id === id);
 const surahName = (id) => surahRow(id)?.name_ar ?? String(id);
