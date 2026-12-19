@@ -37,7 +37,12 @@ if (!backgroundRunner.includes("evaluateBackgroundJobOutcome") ||
   failures.push("background runner must allow downstream social publishing after a partially successful video batch");
 }
 if (!worker.includes("KIDS_SERIES_START_DAY_INDEX")) failures.push("kids series schedule must have a stable launch reference");
-if (!worker.includes("Math.ceil((dailyTarget * scheduleWindow) / 4)")) failures.push("daily target must be spread across four six-hour workflow windows");
+// The spread lives in one place the tests can call directly, and the worker must pace through it.
+// Asserting the literal here alone let a refactor that moved the arithmetic look like a lost guard.
+const pacingConfig = read("src/features/videos/config/daily-target.ts");
+if (!worker.includes("videoDueByNow(") || !pacingConfig.includes("Math.ceil((target * window) / 4)")) {
+  failures.push("daily target must be spread across four six-hour workflow windows: the worker must pace through videoDueByNow and the shared config must divide by four");
+}
 for (const field of ["seriesId:", "seriesTitle:", "seasonNumber:", "episodeNumber:", "learningObjective:", "factorySequence:"]) {
   if (!worker.includes(field)) failures.push("internal video catalog must retain kids series metadata: " + field);
 }
