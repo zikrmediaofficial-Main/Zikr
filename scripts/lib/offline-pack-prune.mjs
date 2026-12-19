@@ -44,7 +44,24 @@ export const PACK_FILES = Object.freeze({
     // that only knows how to restore the ones that answer yes to both.
     carriedInRepository: false,
   },
+  // The /ramadan season schedule, baked at prebuild so the section carries the dates it knows when the
+  // database cannot be read. Same reasoning as the sitemap artefact above: a static asset in this
+  // directory has to be declared here or the next refresh deletes it, and it is baked rather than
+  // committed, so the restore step must not try to take it from main.
+  "occasion-catalogue.json": {
+    generatedBy: "scripts/bake-occasion-catalogue.ts",
+    readBy: "src/features/occasions/services/occasions.ts",
+    carriedInRepository: false,
+  },
 });
+
+/**
+ * Anything a build step bakes into the pack directory must be declared in PACK_FILES above.
+ *
+ * Two artefacts have now been caught by verify-pack-paths.mjs within an hour of being written - the
+ * sitemap entries and then the occasion catalogue - and both times the fix was a declaration rather
+ * than a loosening. This note is here so the third one is found by reading rather than by a red gate.
+ */
 
 /** Datasets this pack no longer ships. Deleting these is what the prune is for. */
 export const RETIRED_DATASET_FILES = Object.freeze(["hadith.json"]);
