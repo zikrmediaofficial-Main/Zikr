@@ -45,6 +45,30 @@ const STORE_BY_DATASET: Record<string, string> = {
   dua_categories: "duaCategories",
 };
 
+/**
+ * The pack ships the hadith corpus one file per book (`hadith_bukhari`, `hadith_muslim`, ...), all
+ * of them into the one `hadith` store. Every other dataset keeps its own store. A dataset name with
+ * no store is a manifest this client cannot read, and the callers treat that as a failed pack
+ * rather than guessing - so the rule is here, once, instead of in three places.
+ */
+const HADITH_DATASET_PREFIX = "hadith_";
+function storeForDataset(dataset: string): string | undefined {
+  const direct = STORE_BY_DATASET[dataset];
+  if (direct) return direct;
+  return dataset.startsWith(HADITH_DATASET_PREFIX) ? "hadith" : undefined;
+}
+
+/** How many rows a store should end up holding: the sum of every dataset that maps to it. */
+function expectedCountsByStore(manifest: OfflineManifest): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const [dataset, definition] of Object.entries(manifest.datasets)) {
+    const storeName = storeForDataset(dataset);
+    if (!storeName) continue;
+    counts[storeName] = (counts[storeName] ?? 0) + (Number(definition?.count) || 0);
+  }
+  return counts;
+}
+
 const MANIFEST_URL = "/offline-content/v1/manifest.json";
 const MANIFEST_DB_KEY = "offline_manifest";
 const COMPLETION_DB_KEY = "offline_completion_v1";
@@ -268,16 +292,17 @@ async function readPersistedManifest(): Promise<OfflineManifest | null> {
 async function verifyCompletedDatasets(
   manifest: OfflineManifest
 ): Promise<OfflineCompletion | null> {
-  if (OFFLINE_CONTENT_STORES.some(dataset => !manifest.datasets[dataset])) return null;
-  if (Object.keys(manifest.datasets).some(dataset => !STORE_BY_DATASET[dataset])) return null;
+  // A pack is only judged against the stores it actually carries. Requiring every store on every
+  // pack is how "downloaded three books" would read as "broken" once hadith is split.
+  if (Object.keys(manifest.datasets).some(dataset => !storeForDataset(dataset))) return null;
+  const expectedByStore = expectedCountsByStore(manifest);
   try {
     const completion = await offlineDb.getSetting<OfflineCompletion>(COMPLETION_DB_KEY);
     if (!completion || completion.version !== manifest.version || !Array.isArray(completion.cachedRoutes)) return null;
 
-    for (const [dataset, definition] of Object.entries(manifest.datasets)) {
-      const storeName = STORE_BY_DATASET[dataset];
-      if (!storeName || completion.datasetCounts?.[storeName] !== definition.count) return null;
-      if ((await offlineDb.count(storeName)) !== definition.count) return null;
+    for (const [storeName, expected] of Object.entries(expectedByStore)) {
+      if (completion.datasetCounts?.[storeName] !== expected) return null;
+      if ((await offlineDb.count(storeName)) !== expected) return null;
     }
     if (!(await verifyCompletedRoutes(completion.cachedRoutes))) return null;
     return completion;
@@ -528,12 +553,20 @@ export async function hydrateOfflineContent(
     if (!manifest.datasets[dataset]) failedDatasets.push(dataset);
   }
 
+  // The hadith books are written in their own pass below, one at a time, so a download of nine
+  // books never holds nine parsed corpora in memory before the first write. That was the whole
+  // point of splitting them.
+  const hadithBookDatasets = Object.entries(manifest.datasets).filter(([dataset]) =>
+    dataset === "hadith" || dataset.startsWith(HADITH_DATASET_PREFIX),
+  );
+
   for (const [dataset, definition] of Object.entries(manifest.datasets)) {
-    const storeName = STORE_BY_DATASET[dataset];
+    const storeName = storeForDataset(dataset);
     if (!storeName || !definition?.path || !Number.isInteger(definition.count) || definition.count < 0) {
       failedDatasets.push(dataset);
       continue;
     }
+    if (dataset === "hadith" || dataset.startsWith(HADITH_DATASET_PREFIX)) continue;
 
     try {
       const response = await fetch(definition.path, {
@@ -569,9 +602,40 @@ export async function hydrateOfflineContent(
     try {
       const committedCounts = await offlineDb.replaceAllMany(pendingDatasets);
       Object.assign(datasetCounts, committedCounts);
-      for (const [dataset, definition] of Object.entries(manifest.datasets)) {
-        const storeName = STORE_BY_DATASET[dataset];
-        if (!storeName || datasetCounts[storeName] !== definition.count) failedDatasets.push(dataset);
+
+      // Hadith books: clear once, then fetch, write and release each book in turn. A book that
+      // fails leaves the pack incomplete and named, rather than silently missing from the corpus.
+      if (hadithBookDatasets.length > 0) {
+        await offlineDb.clear("hadith");
+        let written = 0;
+        for (const [dataset, definition] of hadithBookDatasets) {
+          try {
+            const response = await fetch(definition.path, { cache: "no-store" });
+            if (!response.ok) {
+              failedDatasets.push(dataset);
+              continue;
+            }
+            const rows: unknown = await response.json();
+            if (!Array.isArray(rows) || rows.length !== definition.count) {
+              failedDatasets.push(dataset);
+              continue;
+            }
+            written += await offlineDb.setMany("hadith", rows);
+          } catch (error) {
+            failedDatasets.push(dataset);
+            console.warn(`[OfflinePack] Failed to hydrate ${dataset}`, error);
+          }
+        }
+        datasetCounts.hadith = written;
+      }
+
+      const expectedByStore = expectedCountsByStore(manifest);
+      for (const [storeName, expected] of Object.entries(expectedByStore)) {
+        if (datasetCounts[storeName] !== expected) {
+          for (const [dataset] of Object.entries(manifest.datasets)) {
+            if (storeForDataset(dataset) === storeName) failedDatasets.push(dataset);
+          }
+        }
       }
       if (failedDatasets.length === 0) {
         await offlineDb.delete("settings", COMPLETION_DB_KEY);
@@ -678,6 +742,17 @@ export async function getOfflineLibraryStatus(expectedRoutes: string[] = []): Pr
   } catch {
     return { complete: false, cachedRoutes: 0 };
   }
+}
+
+/**
+ * One book, read from IndexedDB by its book_id index.
+ *
+ * `getOfflineDataset("hadith")` reads the whole store, which after the split is the whole corpus -
+ * the exact thing the split exists to avoid. This reads the book the reader opened and nothing else.
+ */
+export async function getOfflineHadithBook<T>(bookId: string): Promise<T[]> {
+  await offlineDb.initialize();
+  return offlineDb.query<T>("hadith", "bookId", bookId);
 }
 
 export async function getOfflineDataset<T>(dataset: string): Promise<T[]> {

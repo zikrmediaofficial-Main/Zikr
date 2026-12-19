@@ -4,7 +4,10 @@
  */
 
 const DB_NAME = 'ZikrOfflineDB';
-const DB_VERSION = 6;
+// 7 adds the index the per-book hadith reader needs: the pack ships one file per book, so reading a
+// book must be a lookup rather than a scan of the whole corpus. The old 'collection' index is kept
+// because an index cannot be dropped without a version bump, and this is that bump.
+const DB_VERSION = 7;
 
 type OfflineRecord = Record<string, unknown>;
 
@@ -17,7 +20,7 @@ interface DbStore {
 const STORES: DbStore[] = [
   { name: 'surahs', keyPath: 'id', indexes: [{ name: 'number', keyPath: 'number' }] },
   { name: 'ayahs', keyPath: 'id', indexes: [{ name: 'surahId', keyPath: 'surahId' }] },
-  { name: 'hadith', keyPath: 'id', indexes: [{ name: 'collection', keyPath: 'collection' }] },
+  { name: 'hadith', keyPath: 'id', indexes: [{ name: 'collection', keyPath: 'collection' }, { name: 'bookId', keyPath: 'book_id' }] },
   { name: 'adhkar', keyPath: 'id', indexes: [{ name: 'category', keyPath: 'category' }] },
   { name: 'duas', keyPath: 'id', indexes: [{ name: 'category', keyPath: 'category' }] },
   { name: 'tafsir', keyPath: 'id', indexes: [{ name: 'surahId', keyPath: 'surah_id' }] },
