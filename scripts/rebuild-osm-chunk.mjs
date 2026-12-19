@@ -94,7 +94,10 @@ async function fetchExtract(target) {
       });
       const text = await response.text();
       if (!response.ok) {
-        console.error(`${endpoint}: HTTP ${response.status}`);
+        // Overpass says what is wrong with the query in the body of a 400, and a
+        // bare status is the difference between "the network" and "our query".
+        const detail = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+        console.error(`${endpoint}: HTTP ${response.status} - ${detail}`);
         continue;
       }
       let parsed;
