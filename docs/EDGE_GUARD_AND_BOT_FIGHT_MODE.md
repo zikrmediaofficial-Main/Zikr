@@ -263,3 +263,38 @@ same time, and the load check is not the only candidate: it runs only inside a d
 Which scripts in `scripts/` are never invoked by any workflow, any step of the test chain or
 any other script has not been worked out. When someone does, the answer belongs here, and the
 first thing to do with it is give each one either a caller or a note saying why it has none.
+
+## 2026-12-19: the shape rule blocked our own smoke runs from installing the service worker
+
+Between 2026-12-12 and 2026-12-19 the scripted-client and crawler-shape rules blocked
+`/sw.js` for every headless browser that did not carry the CI bypass header. Our own smoke
+and contrast runs load the page WITH the header, so the page rendered - but the browser's
+own service-worker fetch is made by the browser, not by the page, and cannot carry a custom
+header. It was refused 403, and the service worker never installed.
+
+Measured, not assumed. In the clean hour 12:34Z-13:34Z on 19 Dec every `/sw.js` request in
+the zone log was a 403 from a HeadlessChrome user agent, 36 of 36, while every real browser
+that asked for it - Chrome 158 on Linux, Windows Chrome, Android Chrome, a Redmi webview -
+was served 304 or 200. The addresses behind the 403s were the same ones loading pages
+successfully with the bypass header: our CI.
+
+The consequence is the part worth keeping: no smoke run in that week exercised offline
+behaviour or service-worker update, and that is the surface the Android app's whole argument
+rests on.
+
+The fix exempts four paths from both rules - `/sw.js`, `/sw-prayer-times-cache.js`,
+`/manifest.json`, `/manifest.webmanifest`. The second one is not decoration: `sw.js` calls
+`importScripts("/sw-prayer-times-cache.js")` at evaluation time, so exempting only `/sw.js`
+left the worker failing with "ServiceWorker script evaluation failed". That was found by
+asking the browser whether a registration existed rather than by reading a 200 off the
+network: the first attempt returned 200 on `/sw.js` and still registered nothing.
+
+Proved with a headless Chrome driven over CDP, loading the page exactly as CI does - bypass
+header on the document and its assets, bare requests for the worker and its import. Before:
+`getRegistrations()` empty. After: one registration at `https://zikrmediaofficial.dpdns.org/`.
+
+`scripts/apply-edge-traffic-guards.mjs` still carries its own 2026-12-12-era copy of these
+rules and has drifted from what the zone actually runs; running it would replace the live
+rules with that older set and undo this exemption. Reconciling the script with the zone is
+its own piece of work, and until it is done the script is not the source of truth it says it
+is.
