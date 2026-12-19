@@ -4,6 +4,10 @@ name: deploy-cloudflare
 # sandbox that edits this repo has 2 GB of RAM and the Next.js build workers
 # die there; a runner has enough.
 #
+# Rolling back a deploy that put a broken Worker live: docs/rollback-a-deployed-worker.md. The
+# deployments/{id}/rollback endpoint returns 405 on this account; pinning the previous version with a
+# new deployment is what works, for all three Workers, and the document has the proof requests.
+#
 # Required repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
 # Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
 on:
