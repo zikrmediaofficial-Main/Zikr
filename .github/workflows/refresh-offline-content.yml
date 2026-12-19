@@ -115,6 +115,21 @@ jobs:
             fi
           done
 
+      # The feed is generated from the pack, and this run is what rewrites the pack. Leaving it
+      # behind makes the next prebuild fail with feed drift that looks exactly like a stale branch
+      # and is not: on 2026-12-19 a completed corpus changed eleven hadith cards, and the snapshot
+      # PR could not go green until someone regenerated the file by hand.
+      - name: Regenerate the feed from the pack this run wrote
+        run: |
+          set -euo pipefail
+          node scripts/build-tiyar-feed.mjs
+          if git diff --quiet -- src/features/tiyar/feed.generated.json; then
+            echo "feed unchanged by this pack"
+          else
+            echo "feed regenerated from this pack:"
+            git diff --stat -- src/features/tiyar/feed.generated.json
+          fi
+
       - name: Verify complete snapshot and manifest
         run: pnpm offline:check
 
@@ -137,7 +152,7 @@ jobs:
           gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/offline-content/v1
+          git add public/offline-content/v1 src/features/tiyar/feed.generated.json
           if git diff --cached --quiet; then
             if [[ "${OFFLINE_CONTENT_BRANCH_EXISTS}" == "true" ]] && ! git diff --quiet "origin/${OFFLINE_CONTENT_BRANCH}" HEAD; then
               git push origin "${OFFLINE_CONTENT_BRANCH}"
