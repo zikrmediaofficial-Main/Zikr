@@ -11,6 +11,10 @@ name: dead-database-walk
 # It runs here rather than in production because a failure costs nothing here, and because the list
 # it prints is worth more than any claim about what the fallbacks should do.
 on:
+  # GitHub only registers workflow_dispatch for a workflow that exists on the default branch, so this
+  # branch's own copy is triggered by its own pushes instead.
+  push:
+    branches: [ops/dead-database-walk]
   workflow_dispatch:
     inputs:
       base_url:
