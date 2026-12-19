@@ -29,6 +29,13 @@ export const ERROR_SHELL_MARKER = 'id="__next_error__"';
 export const ERROR_SHELL_EXEMPT_ROUTES = new Map([
   ["/404", "the not-found document renders through the same boundary; its status is 404, not 200"],
   ["/_not-found", "Next's own name for the not-found document"],
+  // Added 19 Dec 2026, after the first deploy carrying this guard failed on it. src/app/global-error.tsx
+  // is the app's own error boundary, and Next prerenders it as /_global-error - a document that is an
+  // error shell by definition, because that is what it is for. It is not a page claiming success while
+  // showing a failure; it is the page that shows a failure when everything else has. Without this entry
+  // the guard can never pass, so it would block every deploy rather than the four pages it was written
+  // to catch - the exact failure mode a guard must not have.
+  ["/_global-error", "the app's global error boundary: its document is an error shell by definition, and it is not a page claiming success"],
 ]);
 
 /**

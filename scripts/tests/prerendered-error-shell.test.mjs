@@ -51,6 +51,23 @@ assert.deepEqual(
   "the not-found document renders through the same boundary and is not a violation",
 );
 
+// The app's own global error boundary, which Next prerenders as /_global-error. It is an error shell
+// by definition - that is the document a reader sees when the whole app throws - so a guard that
+// refuses it can never pass, and the first deploy carrying this one failed on exactly this route.
+assert.deepEqual(
+  findErrorShells([{ route: "/_global-error", html: SHELL }]),
+  [],
+  "the global error boundary is a shell on purpose and is not a violation",
+);
+assert.deepEqual(
+  findErrorShells([
+    { route: "/_global-error", html: SHELL },
+    { route: "/en/lessons", html: SHELL },
+  ]),
+  [{ route: "/en/lessons", source: "" }],
+  "and exempting it does not exempt a real page beside it",
+);
+
 // 2 and 3. The deploy step, run as the deploy runs it.
 const root = mkdtempSync(join(tmpdir(), "prerendered-shell-"));
 const script = join(process.cwd(), "scripts", "verify-prerendered-content.mjs");
