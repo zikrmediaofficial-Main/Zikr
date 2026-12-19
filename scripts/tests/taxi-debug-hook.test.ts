@@ -5,7 +5,7 @@
  * altering it: a flag that quietly changes the game would corrupt exactly the
  * numbers it exists to produce. So the gate is tested by its own rules - the
  * flag absent means nothing is attached and nothing is called, the flag present
- * means exactly three functions that call through to the scene, and the one
+ * means exactly four functions that call through to the scene, and the one
  * call site is asserted to pass the page's own query string rather than a
  * constant.
  */
@@ -33,6 +33,10 @@ function fakeScene() {
         calls.push("cost");
         return { calls: 61, triangles: 1_092_136 };
       },
+      streetReport: (range?: number) => {
+        calls.push("streetReport:" + String(range));
+        return { cars: 4, walkers: 9, carsAhead: [{ ahead: 31 }], walkersAhead: [] };
+      },
     },
   };
 }
@@ -47,14 +51,15 @@ for (const search of ["", "?", "?x=1", "?debug=0", "?debug=10", "?debug", "?debu
 }
 
 // With it: three functions, and each one calls the scene's own method.
-const target: { __taxi?: Record<string, () => unknown> } = {};
+const target: { __taxi?: Record<string, (arg?: number) => unknown> } = {};
 const { calls, scene } = fakeScene();
 assert.equal(attachDebugHook(scene, "?debug=1", target), true);
-assert.deepEqual(Object.keys(target.__taxi ?? {}).sort(), ["collisionStats", "cost", "snapshot"]);
+assert.deepEqual(Object.keys(target.__taxi ?? {}).sort(), ["collisionStats", "cost", "snapshot", "street"]);
 assert.deepEqual(target.__taxi?.snapshot(), { speed: 12, street: "طريق الجيش" });
 assert.deepEqual(target.__taxi?.collisionStats(), { carHits: 2, personHits: 0 });
 assert.deepEqual(target.__taxi?.cost(), { calls: 61, triangles: 1_092_136 });
-assert.deepEqual(calls, ["snapshot", "collisionStats", "cost"]);
+assert.deepEqual(target.__taxi?.street(60), { cars: 4, walkers: 9, carsAhead: [{ ahead: 31 }], walkersAhead: [] });
+assert.deepEqual(calls, ["snapshot", "collisionStats", "cost", "streetReport:60"]);
 
 // It also works when the flag rides along with other parameters.
 const withOthers: { __taxi?: unknown } = {};
