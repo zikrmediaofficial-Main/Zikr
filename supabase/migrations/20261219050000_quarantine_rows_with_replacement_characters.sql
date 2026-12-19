@@ -114,57 +114,57 @@ update public.battles
 
 -- adam: أخبار هذا الفصل تُنقل بلا إسناد
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', '��لفصل', 'الفصل')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', '' || chr(65533) || chr(65533) || 'لفصل', 'الفصل')))
  where slug = 'adam'
-   and position('��لفصل' in metadata->>'narrative') > 0;
+   and position('' || chr(65533) || chr(65533) || 'لفصل' in metadata->>'narrative') > 0;
 
 -- harun: سُجّل الاستثناء هنا
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'الاستث��اء', 'الاستثناء')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'الاستث' || chr(65533) || chr(65533) || 'اء', 'الاستثناء')))
  where slug = 'harun'
-   and position('الاستث��اء' in metadata->>'narrative') > 0;
+   and position('الاستث' || chr(65533) || chr(65533) || 'اء' in metadata->>'narrative') > 0;
 
 -- ibrahim: بأنه صلى فيه حين جاء معينًا للوط
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ح��ن جاء', 'حين جاء')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ح' || chr(65533) || chr(65533) || 'ن جاء', 'حين جاء')))
  where slug = 'ibrahim'
-   and position('ح��ن جاء' in metadata->>'narrative') > 0;
+   and position('ح' || chr(65533) || chr(65533) || 'ن جاء' in metadata->>'narrative') > 0;
 
 -- ibrahim: عند صاحب «كتاب المبتدأ»
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', '«��تاب المبتدأ', '«كتاب المبتدأ')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', '«' || chr(65533) || chr(65533) || 'تاب المبتدأ', '«كتاب المبتدأ')))
  where slug = 'ibrahim'
-   and position('«��تاب المبتدأ' in metadata->>'narrative') > 0;
+   and position('«' || chr(65533) || chr(65533) || 'تاب المبتدأ' in metadata->>'narrative') > 0;
 
 -- idris: والنبي الصالح
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ال��الح', 'الصالح')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ال' || chr(65533) || chr(65533) || 'الح', 'الصالح')))
  where slug = 'idris'
-   and position('ال��الح' in metadata->>'narrative') > 0;
+   and position('ال' || chr(65533) || chr(65533) || 'الح' in metadata->>'narrative') > 0;
 
 -- lut: الأول منقول عن مسمَّين بلا إسناد
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'الأول ��نقول', 'الأول منقول')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'الأول ' || chr(65533) || chr(65533) || 'نقول', 'الأول منقول')))
  where slug = 'lut'
-   and position('الأول ��نقول' in metadata->>'narrative') > 0;
+   and position('الأول ' || chr(65533) || chr(65533) || 'نقول' in metadata->>'narrative') > 0;
 
 -- musa: وعدد الطرق والتفصيلات ليست فيها
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'التفصيل��ت ليست', 'التفصيلات ليست')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'التفصيل' || chr(65533) || chr(65533) || 'ت ليست', 'التفصيلات ليست')))
  where slug = 'musa'
-   and position('التفصيل��ت ليست' in metadata->>'narrative') > 0;
+   and position('التفصيل' || chr(65533) || chr(65533) || 'ت ليست' in metadata->>'narrative') > 0;
 
 -- musa: أنها تكسرت والله أعلم
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'وال��ه أعلم', 'والله أعلم')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'وال' || chr(65533) || chr(65533) || 'ه أعلم', 'والله أعلم')))
  where slug = 'musa'
-   and position('وال��ه أعلم' in metadata->>'narrative') > 0;
+   and position('وال' || chr(65533) || chr(65533) || 'ه أعلم' in metadata->>'narrative') > 0;
 
 -- salih: التي نصّ عليها القرآن
 update public.prophets
-   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ال��رآن', 'القرآن')))
+   set metadata = jsonb_set(metadata, '{narrative}', to_jsonb(replace(metadata->>'narrative', 'ال' || chr(65533) || chr(65533) || 'رآن', 'القرآن')))
  where slug = 'salih'
-   and position('ال��رآن' in metadata->>'narrative') > 0;
+   and position('ال' || chr(65533) || chr(65533) || 'رآن' in metadata->>'narrative') > 0;
 
 -- 4. The file asserts its own outcome: if any replacement character survives in a published
 --    scripture row or in a prophets note, this migration fails instead of reporting success.
