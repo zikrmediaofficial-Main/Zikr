@@ -118,6 +118,13 @@ jobs:
         env:
           LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
+          # The zone's traffic guard blocks a scripted client on page paths (custom rule
+          # 9856cf34: not cf.client.bot and a user agent containing node, python, curl, Go-http-client
+          # or nothing at all, on GET outside /api/). load-check.mjs sends no user agent of its own,
+          # so without this token every route it loads answers 403 and the check reports the site
+          # down while nothing is wrong with the site. The token makes scripts/ci-fetch-header.mjs
+          # attach x-zikr-ci-smoke, which the skip rule above the block rule matches.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           sleep 20
           # One tab, one load per route, in order. A six-tab burst trips our own limiter and the
