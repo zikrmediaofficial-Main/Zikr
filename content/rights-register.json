@@ -337,8 +337,8 @@
         "en": "The nine hadith books served on the site."
       },
       "source": {
-        "ar": "مصدر كل صف مذكور في حقل المرجع الخاص به: أغلبها من hadith-api بإحالة إلى sunnah.com، وبعضها من Open-Hadith-Data، وثلاثة من dorar.net.",
-        "en": "Each row's own reference field names its source: most from hadith-api citing sunnah.com, some from Open-Hadith-Data, three from dorar.net."
+        "ar": "مصدر كل صف مذكور في حقل المرجع الخاص به. من ٢٥١٨ صفًا إنجليزيًا منشورًا، ١٨٨٥ صفًا منها من hadith-api بإحالة إلى sunnah.com، و٦٣٣ من Open-Hadith-Data وdorar.net.",
+        "en": "Each row's own reference field names its source. Of 2,518 published rows carrying English, 1,885 come from hadith-api citing sunnah.com and 633 from Open-Hadith-Data and dorar.net."
       },
       "licence": null,
       "stateSentence": {
@@ -372,6 +372,63 @@
       "record": {
         "path": "docs/HADITH_SOURCE_AND_RIGHTS_RECORD_2026-12-12.md",
         "date": "2026-12-16"
+      }
+    },
+    {
+      "id": "hadith-english-translation",
+      "kind": "text",
+      "state": "under-review",
+      "name": {
+        "ar": "الترجمة الإنجليزية للحديث",
+        "en": "The English translation of the hadith"
+      },
+      "what": {
+        "ar": "النص الإنجليزي في ٢٥١٨ صفًا منشورًا من أصل ٣٦٢٩٦. باقي الصفوف عربية فقط.",
+        "en": "The English text in 2,518 published rows of 36,296. The rest are Arabic only."
+      },
+      "source": {
+        "ar": "hadith-api (رخصة Unlicense) لـ١٨٨٥ صفًا، ويسمّي المترجم في بياناته: محسن خان للبخاري، وعبد الحميد صدّيقي لمسلم، والباقي «Unknown». وهو بدوره ينقل عن sunnah.com.",
+        "en": "hadith-api (Unlicense) for 1,885 rows, whose edition data names the underlying translator - Muhsin Khan for Bukhari, Abdul Hamid Siddiqui for Muslim, 'Unknown' for the rest - and which in turn cites sunnah.com."
+      },
+      "licence": {
+        "id": "Unlicense",
+        "label": {
+          "ar": "Unlicense (إهداء إلى الملك العام)",
+          "en": "The Unlicense (public-domain dedication)"
+        },
+        "url": "https://github.com/fawazahmed0/hadith-api/blob/1/LICENSE"
+      },
+      "stateSentence": {
+        "ar": "الرخصة تغطي ما يملكه مؤلف المستودع: التجميع والسكربتات. ولا تغطي الترجمة نفسها، لأن الإهداء إلى الملك العام لا يملكه المهدي. لذلك الصف «تحت المراجعة» لا «مُصرَّح».",
+        "en": "The licence covers what the repository's author owns - the compilation and the scripts. It does not cover the translation itself, because a public-domain dedication cannot convey rights its author does not hold. That is why this row is under review and not cleared."
+      },
+      "covers": {
+        "ar": "نشر الصفوف الإنجليزية الموجودة بمرجعها كما هي، دون إضافة صف إنجليزي جديد.",
+        "en": "Publishing the English rows that already exist, with their reference, and adding no new English row."
+      },
+      "limits": {
+        "ar": "لا تُضاف ترجمة إنجليزية جديدة حتى يوجد إذن مكتوب. ولا تُنشر ترجمة من نموذج آلي. والترجمات المسمّاة (محسن خان، صدّيقي) حقوقها لناشرها لا لـUnlicense.",
+        "en": "No new English row is added until a written permission exists. No machine translation is ever published. The named translations (Muhsin Khan, Siddiqui) belong to their publishers, not to the Unlicense."
+      },
+      "credit": {
+        "required": true,
+        "line": {
+          "ar": "كل صف إنجليزي يعرض مرجعه، والرابط إلى sunnah.com حيث وُجد.",
+          "en": "Every English row shows its reference, and links to sunnah.com where a per-hadith page resolves."
+        }
+      },
+      "appearsOn": [
+        {
+          "href": "/hadith",
+          "label": {
+            "ar": "الحديث الشريف",
+            "en": "Hadith"
+          }
+        }
+      ],
+      "record": {
+        "path": "docs/HADITH_SOURCE_AND_RIGHTS_RECORD_2026-12-12.md",
+        "date": "2026-12-19"
       }
     },
     {
