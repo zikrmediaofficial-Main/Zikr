@@ -3524,6 +3524,16 @@ export function contentText(request: GeneratedRequest) {
     const value = content[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
+  // A source-locked film is the source or it is nothing.
+  //
+  // The description fallback below is what let JuOV5ssu4KA (published 2026-12-19T09:32:02Z) go out with
+  // no dhikr in it: the row carried a title, a source and a grade, its text field was empty, and this
+  // function answered with the request's description - which for the adhkar branch is the template's own
+  // boilerplate. The film narrated that, the card drew nothing, and YouTube's speech recognition
+  // transcribed the narration, so the transcript said the boilerplate too. The description is what the
+  // publisher writes under a video; it is never the thing the video says. Returning "" here makes the
+  // narration QA refuse the film instead of shipping it.
+  if (content.aiMode === "source_locked") return "";
   if (typeof request.description === "string" && request.description.trim()) return request.description.trim();
   return "";
 }
@@ -4379,6 +4389,13 @@ const assPath = temp + "/captions.ass";
 
     const narrationProfile = narrationProfileForRequest(request);
     const narrationText = contentText(request);
+    // The card and the narration are the same string, and two of the doors that write an adhkar request
+    // run this guard. The render did not, so a row written by any other door - a seeder, a migration, the
+    // studio route before it called it - drew an empty card and narrated its description. This is the
+    // last place before the words become a film.
+    if (request.category === "adhkar") {
+      assertAdhkarCardText(narrationText, String(request.id ?? request.title ?? "adhkar render"));
+    }
     const narrationTextQuality = evaluateArabicNarrationText(narrationText, request.category);
     if (!narrationTextQuality.ok) {
       throw new Error("Narration content QA failed: " + narrationTextQuality.errors.join(" | "));
@@ -5877,6 +5894,14 @@ async function registerGeneratedVideoOnSite(
     videoUrl: rendered.videoUrl,
     thumbnailUrl: resolveCloudinaryVideoPoster(rendered.videoUrl),
     caption: request.description ?? "",
+    // The caption track is built from these two, never from the description: the transcript then carries
+    // the same string the card draws, with the attribution under it.
+    captionText: contentText(request),
+    captionSourceLine:
+      typeof request.content?.sourceLabel === "string" && request.content.sourceLabel.trim()
+        ? request.content.sourceLabel.trim()
+        : typeof request.content?.gradeAr === "string" ? request.content.gradeAr.trim() : "",
+    durationSeconds: Number(request.content?.durationSeconds) || 0,
     storyText: kidsStoryText,
     socialCaption: kidsSocialCaption,
     sourceUrl: typeof request.content.sourceUrl === "string" ? request.content.sourceUrl : null,

@@ -2,6 +2,7 @@ import { supabaseServerAdminRequest } from '@/lib/supabase/admin-rest';
 import { fitTitle, pickTitleHook, resolveSeoTerms } from './video-seo';
 import { getServerEnv } from '@/lib/env';
 import { getYouTubeUploadRefreshToken } from '@/features/social/services/youtube-oauth-credentials';
+import { listYouTubeCaptionTracks, uploadYouTubeCaptionTrack, type CaptionTrackOutcome } from '@/features/social/services/youtube-caption-track';
 import { assertCloudinaryVideoUrl } from '@/features/videos/services/video-media-url';
 import { invalidateApprovalForReplacedMaster } from '@/features/videos/services/video-publish-approval';
 import {
@@ -598,8 +599,17 @@ export async function publishToYoutube(
     containsSyntheticMedia?: boolean;
     thumbnailUrl?: string | null;
     privacyStatus?: "public" | "unlisted" | "private";
+    /**
+     * The caption track, built from the same string the card draws.
+     *
+     * The pipeline used to upload none, so YouTube's speech recognition wrote the transcript. That made
+     * the transcript a measurement of the audio rather than a statement of the content, and on
+     * 2026-12-19 a film whose narration was the template's boilerplate had a transcript that said so
+     * while the dhikr appeared nowhere. A real track cannot drift from the card, because it is the card.
+     */
+    captionTrack?: { text: string; sourceLine?: string | null; durationSeconds: number } | null;
   } = {},
-): Promise<string | { remoteId: string; thumbnail: YouTubeThumbnailOutcome | null }> {
+): Promise<string | { remoteId: string; thumbnail: YouTubeThumbnailOutcome | null; caption?: CaptionTrackOutcome }> {
   void videoId;
   const accessToken = await getYoutubeAccessToken();
   const source = assertRemoteVideoUrl(videoUrl, 'YouTube');
@@ -676,11 +686,25 @@ export async function publishToYoutube(
     selfDeclaredMadeForKids: options.selfDeclaredMadeForKids === true,
   });
   const cover = options.thumbnailUrl?.trim();
-  if (!cover) return payload.id;
+  // The film is already uploaded, so a caption that fails must not become a retry: the retry would
+  // upload it a second time. The answer is recorded on the receipt instead.
+  let caption: (CaptionTrackOutcome & { tracks?: Array<{ id: string; language: string; name: string; kind: string }> }) | null = null;
+  if (options.captionTrack && options.captionTrack.text.trim()) {
+    const outcome = await uploadYouTubeCaptionTrack(payload.id, accessToken, options.captionTrack);
+    caption = outcome;
+    if (outcome.set) {
+      const listed = await listYouTubeCaptionTracks(payload.id, accessToken);
+      if (listed.ok) caption = { ...outcome, tracks: listed.tracks };
+      console.log(`::notice::YouTube ${payload.id} carries an uploaded caption track (${outcome.captionId ?? "id not returned"}); the transcript no longer depends on speech recognition.`);
+    } else {
+      console.log(`::warning::YouTube ${payload.id} uploaded without a caption track: ${outcome.error}`);
+    }
+  }
+  if (!cover) return caption ? { remoteId: payload.id, thumbnail: null, caption } : payload.id;
   // The upload has already happened, so a cover that fails must not turn into a retry: the retry
   // would upload the film a second time. It is reported instead, and the backfill picks it up.
   const thumbnail = await setYouTubeThumbnail(payload.id, cover, accessToken);
-  return { remoteId: payload.id, thumbnail };
+  return { remoteId: payload.id, thumbnail, ...(caption ? { caption } : {}) };
 }
 
 type FacebookVideoApiResponse = {
