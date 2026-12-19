@@ -50,7 +50,7 @@ async function getDatabaseKidsContent(): Promise<KidsDatabaseState> {
     Promise.resolve().then(async () => requireSupabaseRows<KidsDbRow>(
       await supabaseServerAnonRequest<unknown>(
         `/rest/v1/kids_content?select=*&published=eq.true&is_active=eq.true&order=created_at.desc&limit=1000`,
-        { timeoutMs: 5000, retries: 0 },
+        { timeoutMs: 3500, retries: 0 },
       ),
       "Kids public content query",
     )),
@@ -59,7 +59,7 @@ async function getDatabaseKidsContent(): Promise<KidsDatabaseState> {
     Promise.resolve().then(async () => requireSupabaseRows<KidsVisibilityDbRow>(
       await supabaseServerAdminRequest<unknown>(
         `/rest/v1/kids_content?select=slug&${FALLBACK_SLUG_FILTER}`,
-        { timeoutMs: 5000, retries: 0 },
+        { timeoutMs: 3500, retries: 0 },
       ),
       "Kids fallback visibility query",
     )),
