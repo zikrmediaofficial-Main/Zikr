@@ -19600,9 +19600,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-street-lamps",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721177/background-store/adhkar/adhkar-street-lamps.mp4",
+          "bytes": 198464,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
@@ -19681,9 +19683,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-street-push",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721178/background-store/adhkar/adhkar-street-push.mp4",
+          "bytes": 413581,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
@@ -19762,9 +19766,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-gate-dusk",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721179/background-store/adhkar/adhkar-gate-dusk.mp4",
+          "bytes": 423682,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
@@ -19843,9 +19849,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-gate-sway",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721180/background-store/adhkar/adhkar-gate-sway.mp4",
+          "bytes": 201100,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
@@ -19924,9 +19932,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-room-lamp",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721182/background-store/adhkar/adhkar-room-lamp.mp4",
+          "bytes": 351083,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
@@ -20005,9 +20015,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-room-sway",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721183/background-store/adhkar/adhkar-room-sway.mp4",
+          "bytes": 185623,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
@@ -20086,9 +20098,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-well-morning",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721184/background-store/adhkar/adhkar-well-morning.mp4",
+          "bytes": 193646,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
@@ -20167,9 +20181,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-well-sway",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721185/background-store/adhkar/adhkar-well-sway.mp4",
+          "bytes": 202560,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
@@ -20248,9 +20264,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-camp-fire",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721187/background-store/adhkar/adhkar-camp-fire.mp4",
+          "bytes": 428211,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
@@ -20329,9 +20347,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-camp-sway",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721188/background-store/adhkar/adhkar-camp-sway.mp4",
+          "bytes": 201502,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
@@ -20410,9 +20430,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-sea-night",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721189/background-store/adhkar/adhkar-sea-night.mp4",
+          "bytes": 191681,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
@@ -20491,9 +20513,11 @@
       ],
       "storage": {
         "cloudinary": {
-          "publicId": null,
+          "publicId": "background-store/adhkar/adhkar-trench-dusk",
           "delivery": "upload",
-          "url": null
+          "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797721190/background-store/adhkar/adhkar-trench-dusk.mp4",
+          "bytes": 223368,
+          "format": "mp4"
         },
         "recipe": {
           "plate": "media/clay-sets/set-11-trench-line-88fed223.png",

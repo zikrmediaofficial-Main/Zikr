@@ -20,11 +20,17 @@ import path from "node:path";
 const ROOT = process.cwd();
 const CATALOGUE = path.join(ROOT, "src/features/videos/data/background-catalogue.json");
 const MANIFEST = path.join(ROOT, "scripts/background-store/quran-scenes.json");
-const FOLDER = "background-store/quran";
+const DEFAULT_FOLDER = "background-store/quran";
 
 const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const dryRun = args.includes("--dry-run");
+const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+// A shelf published from a scene table (adhkar onward) names its own table and its own scratch
+// directory; the quran shelf still publishes from its manifest and its committed files.
+const tablePath = arg("--table", "");
+const sourceDir = arg("--dir", "");
+const FOLDER = arg("--folder", DEFAULT_FOLDER);
 
 const cloud = process.env.CLOUDINARY_CLOUD_NAME;
 const key = process.env.CLOUDINARY_API_KEY;
@@ -35,7 +41,9 @@ if (!dryRun && (!cloud || !key || !secret)) {
 }
 
 const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
-const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+const table = tablePath
+  ? JSON.parse(readFileSync(path.join(ROOT, tablePath), "utf8")).scenes.map((scene) => ({ ...scene, repoPath: path.join(sourceDir, scene.id + ".mp4") }))
+  : JSON.parse(readFileSync(MANIFEST, "utf8")).scenes;
 
 function signature(params) {
   const toSign = Object.keys(params)
@@ -60,7 +68,7 @@ async function upload(file, publicId) {
 }
 
 let uploaded = 0;
-for (const scene of manifest.scenes) {
+for (const scene of table) {
   if (scene.refusal) continue;
   if (only && scene.id !== only) continue;
   const entry = catalogue.clips.find((c) => c.id === scene.id);
@@ -76,7 +84,7 @@ for (const scene of manifest.scenes) {
     console.log(`would upload ${scene.repoPath} -> ${FOLDER}/${scene.id}`);
     continue;
   }
-  const body = await upload(path.join(ROOT, scene.repoPath), scene.id);
+  const body = await upload(path.isAbsolute(scene.repoPath) ? scene.repoPath : path.join(ROOT, scene.repoPath), scene.id);
   entry.storage = entry.storage ?? {};
   entry.storage.cloudinary = { publicId: body.public_id, delivery: "upload", url: body.secure_url, bytes: body.bytes, format: body.format };
   scene.cloudinary = { publicId: body.public_id, url: body.secure_url };
@@ -86,6 +94,6 @@ for (const scene of manifest.scenes) {
 
 if (!dryRun) {
   writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
-  writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+  if (!tablePath) writeFileSync(MANIFEST, JSON.stringify({ version: 1, topic: "quran", scenes: table }, null, 2) + "\n");
 }
 console.log(`published ${uploaded} scene(s) to ${FOLDER}`);
