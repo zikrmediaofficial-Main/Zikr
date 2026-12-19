@@ -1,3 +1,4 @@
+import { LocaleLink } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { getStoryBySlug } from "@/features/stories/services/stories";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
@@ -108,13 +109,13 @@ export default async function EnglishStoryPage({ params }: StoryPageProps) {
         </p>
       </div>
       <p className="mt-6">
-        <a
+        <LocaleLink
           href={`/stories/${story.slug}`}
-          data-arabic-tree
+          arabicTree
           className="inline-block rounded-lg bg-brand-gold px-5 py-3 font-semibold text-white"
         >
           Read the story in Arabic
-        </a>
+        </LocaleLink>
       </p>
     </Container>
   );

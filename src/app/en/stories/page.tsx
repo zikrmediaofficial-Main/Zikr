@@ -121,9 +121,9 @@ export default async function EnglishStoriesPage() {
         <p className="mt-8 text-ink-soft">
           The list of stories could not be read just now. The stories themselves are still
           available on the Arabic section at{" "}
-          <a href="/stories" data-arabic-tree className="text-brand-gold underline">
+          <Link href="/stories" arabicTree className="text-brand-gold underline">
             /stories
-          </a>
+          </Link>
           .
         </p>
       )}
