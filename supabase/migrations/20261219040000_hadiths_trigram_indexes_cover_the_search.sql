@@ -36,4 +36,28 @@ create index concurrently if not exists hadiths_text_ar_trgm_full_idx
 create index concurrently if not exists hadiths_grade_ar_trgm_idx
   on public.hadiths using gin (grade_ar gin_trgm_ops);
 
+-- The public search, which is a different index and a different defect of the same shape.
+--
+-- search_public_content does not use text_ar ILIKE. It matches `searchable_normalized @@ tsquery`,
+-- and its hadith branch runs per book: `where book_id = hb.id and published is true and
+-- searchable_normalized @@ query limit 57`, over nine books. hadiths_searchable_normalized_idx is a
+-- GIN on that column PARTIAL on `published IS TRUE AND grade_ar IS NOT NULL`, and the branch carries
+-- only `published` - so the index that exists for exactly this query is unusable and every book is
+-- scanned. Measured on 2026-12-19, one book, same tsquery:
+--
+--   as the function writes it:                          Index Scan on hadiths_book_id_idx, 322 ms
+--   with `grade_ar is not null` added, so the partial   Index Scan on hadiths_book_id_idx,  10 ms
+--   GIN's predicate is satisfied:
+--
+-- Nine books at 322 ms is three seconds before the quran branch and the ranking, which is why
+-- 'الله' and 'الصبر' crossed the function's own 5 s ceiling and returned 57014 while 'quran' did
+-- not. The predicate is not added to the function because it would silently drop every hadith whose
+-- grade is null from search results; the index becomes full instead, so the branch can be
+-- index-driven without changing what it returns.
+
+create index concurrently if not exists hadiths_searchable_normalized_full_idx
+  on public.hadiths using gin (searchable_normalized);
+
+drop index concurrently if exists public.hadiths_searchable_normalized_idx;
+
 drop index concurrently if exists public.hadiths_text_ar_trgm_idx;
