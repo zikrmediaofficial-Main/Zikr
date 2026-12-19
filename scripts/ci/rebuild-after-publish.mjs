@@ -14,6 +14,7 @@
  *      minutes is noise people learn to ignore.
  */
 
+import "../ci-fetch-header.mjs"; // the site answers a scripted client with 403 without it
 import { appendFileSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
