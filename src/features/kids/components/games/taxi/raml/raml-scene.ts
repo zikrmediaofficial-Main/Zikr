@@ -26,6 +26,7 @@ import {
 } from "./raml-real";
 import shopData from "./shops.json";
 import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
+import { CAR_BUDGET, carsForRoad } from "./raml-traffic-density";
 import { createDamageMarks, type DamageMarks } from "./raml-damage";
 import buildingData from "./buildings.json";
 import {
@@ -1735,8 +1736,11 @@ export class RamlScene {
     // player is off the road they started on within five seconds. Filling only
     // that road put six walkers behind the camera by the time the frame was
     // taken. Fill every road within sight instead, nearest first, until the
-    // plan's street budget is spent: 40 cars, 60 walkers.
-    const CARS = 40;
+    // plan's street budget is spent. Cars are spaced per road, so the budget is
+    // large enough that the roads in sight are filled before it runs out - see
+    // raml-traffic-density.ts for why 16 m and 110, and for the reading that
+    // decides whether those numbers are right.
+    const CARS = CAR_BUDGET;
     const WALKERS = 60;
     const carCount = { total: 0 };
     const walkerCount = { total: 0 };
@@ -1754,10 +1758,7 @@ export class RamlScene {
         Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 6 : entry.distance < 60 ? 8 : 10))),
         WALKERS - walkerCount.total,
       );
-      const cars = Math.min(
-        Math.max(1, Math.round(entry.length / 32)),
-        CARS - carCount.total,
-      );
+      const cars = carsForRoad(entry.length, CARS - carCount.total);
 
       for (let k = 0; k < cars; k += 1) {
         let distance = (entry.length * (k + 0.5)) / cars;
