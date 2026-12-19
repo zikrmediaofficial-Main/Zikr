@@ -1,4 +1,6 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
+import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
+import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -2653,7 +2655,21 @@ export async function seedAutomatedVideoRequests(
   // broken catalogue throws inside loadTemplateSelectionCatalog before this point.
   if (!templateCatalog.candidates.length) return created;
 
+  // Every slot this run decides to attempt must end in exactly one of two rows: a request, or a
+  // recorded skip. On 2026-12-19 four slots were attempted, three films came out, and the fourth
+  // left no trace anywhere - no request, no skip row - and nothing noticed for hours. Arithmetic
+  // notices: the loop counts what it attempted, and the run refuses to finish when the two do not
+  // add up.
+  const createdAtLoopStart = created;
+  let skippedSlots = 0;
+  const recordSkip = async (input: Parameters<typeof recordBranchSkip>[0]) => {
+    skippedSlots += 1;
+    await recordSkip(input);
+  };
+
   for (let i = 0; i < allowed; i += 1) {
+    let branchKey = "";
+    try {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // The quota ordinal drifts as the day fills (it is the highest automation-key suffix + 1), so it
@@ -2692,6 +2708,13 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       // The quran category films one whole short surah from the bundled CC0 recitation.
@@ -2723,7 +2746,7 @@ export async function seedAutomatedVideoRequests(
         // The general sentence counts the list instead of typing a number: it said twelve while
         // twenty-one chapters were bundled, so the card the owner reads was wrong twice over.
         const missingRecording = requestedSurahId !== null && !surahContent;
-        await recordBranchSkip({
+        await recordSkip({
           branch: "quran",
           automationKey: key,
           reasonAr: missingRecording
@@ -2765,7 +2788,7 @@ export async function seedAutomatedVideoRequests(
         ayahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
       });
       if (!filmBody.ok) {
-        await recordBranchSkip({
+        await recordSkip({
           branch: "quran",
           automationKey: key,
           reasonAr: filmBody.reasonAr,
@@ -2839,6 +2862,13 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       let row: HadithRow;
@@ -2847,7 +2877,7 @@ export async function seedAutomatedVideoRequests(
         if (!pick.row) {
           // A slot with nothing to film is the owner's business, not a log line: the control centre
           // reads video_branch_skips through publish_slot_id and prints the reason on the slot card.
-          await recordBranchSkip({ branch: "hadith", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          await recordSkip({ branch: "hadith", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
           console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
           continue;
         }
@@ -2888,13 +2918,20 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       let row: DuaRow;
       if (fridayProgramEnabled) {
         const pick = await getFridayDuaRow(slot - 2);
         if (!pick.row) {
-          await recordBranchSkip({ branch: "dua", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          await recordSkip({ branch: "dua", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
           console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
           continue;
         }
@@ -2939,6 +2976,13 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       const sources = await listVideoSources("adhkar");
@@ -2966,7 +3010,7 @@ export async function seedAutomatedVideoRequests(
         ? dropEditorialAdhkarSources(sources.map((entry) => resolveAdhkarEntry(entry)), ADHKAR_EDITORIAL_BRIEFS, key)
         : dropEditorialAdhkarSources(curated!.usable, ADHKAR_EDITORIAL_BRIEFS, key);
       if (!pool.length) {
-        await recordBranchSkip({
+        await recordSkip({
           branch: "adhkar",
           automationKey: key,
           reasonAr: curated && curated.refused.length
@@ -3014,6 +3058,13 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       const sources = await listVideoSources("story");
@@ -3022,7 +3073,7 @@ export async function seedAutomatedVideoRequests(
       // of the surah it tells; anything else is refused by name and recorded as a skip for this branch.
       const curatedStories = sources.length ? null : await narratableCuratedSources("story");
       if (curatedStories?.refused.length) {
-        await recordBranchSkip({
+        await recordSkip({
           branch: "story",
           automationKey: key,
           reasonAr: `${curatedStories.refused.length} مدخل قصة لا يشير إلى نطاق آيات في المصحف، فلا يوجد نص يُقرأ بدل الموجز.`,
@@ -3049,7 +3100,7 @@ export async function seedAutomatedVideoRequests(
           targetSeconds: TARGET_VIDEO_SECONDS,
         });
         if (!plan.ok) {
-          await recordBranchSkip({ branch: "story", automationKey: key, reasonAr: plan.reasonAr, refusedIds: [row.id] });
+          await recordSkip({ branch: "story", automationKey: key, reasonAr: plan.reasonAr, refusedIds: [row.id] });
           continue;
         }
         storyEpisode = {
@@ -3094,11 +3145,25 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
-      const kidsSlotsPerDay = Math.max(1, Math.ceil(Math.max(1, dailyTarget - 5) / 7));
-      const daysSinceFactoryLaunch = Math.max(0, day - KIDS_SERIES_START_DAY_INDEX);
-      const episodeSequence = daysSinceFactoryLaunch * kidsSlotsPerDay + Math.floor(slot / 7) + 1;
+      // The episode number comes from the record, not from a plan. It used to be computed as days
+      // since launch times the daily kids capacity plus the slot's position, which made the number a
+      // function of a capacity setting and the calendar: changing the setting renumbered a series a
+      // reader was following, and a skipped episode left a hole the plan walked straight past. The
+      // record is the only thing that knows what was published, and the Layl programme already reads
+      // its next number this way.
+      const kidsEpisodeRows = await supabaseServerAdminRequest<Array<{ content: unknown }>>(
+        "/rest/v1/video_generation_requests?automation_key=like.kids-series:*&select=content&order=created_at.desc&limit=200",
+      );
+      const episodeSequence = nextKidsEpisodeSequence(highestKidsEpisodeSequence(kidsEpisodeRows ?? []), 1);
       const episode = buildKidsSeriesEpisode(episodeSequence);
       const episodeValidation = validateGeneratedKidsEpisode(episode);
       if (!episodeValidation.ok) {
@@ -3162,6 +3227,13 @@ export async function seedAutomatedVideoRequests(
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        await recordSkip({
+          branch: key.split(/[-:]/)[0] || "slot",
+          automationKey: key,
+          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
@@ -3173,6 +3245,13 @@ export async function seedAutomatedVideoRequests(
         console.warn(
           `[template-video] Reminder pool exhausted (${reminders.length} texts all used); ${key} is left without a video rather than repeating one.`,
         );
+        await recordSkip({
+          branch: "other",
+          automationKey: key,
+          reasonAr: `نُفدت نصوص التذكير (${reminders.length}) كلها؛ الفتحة تُترك بلا فيلم بدل تكرار نص.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
         continue;
       }
       const textAr = picked.text;
@@ -3198,6 +3277,7 @@ export async function seedAutomatedVideoRequests(
       };
     }
 
+    branchKey = key;
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
     // A quran film draws its body from the row's text. Rows seeded before 2026-12-18 carried the card
@@ -3206,7 +3286,7 @@ export async function seedAutomatedVideoRequests(
     // The verses travel with the row now, and a quran row without them is refused rather than rendered
     // with the only text it has.
     if (String(content.type) === "quran" && !(Array.isArray(content.quranAyahs) && content.quranAyahs.length > 0)) {
-      await recordBranchSkip({
+      await recordSkip({
         branch: "quran",
         automationKey: key,
         reasonAr: "لا آيات على الطلب: نص الفيلم عنوان البطاقة لا آيات السورة، فالبطاقة كانت ستكرّر العنوان بلا آية.",
@@ -3236,6 +3316,13 @@ export async function seedAutomatedVideoRequests(
     if (narrationVerdict.brief) {
       refusedAsBrief += 1;
       console.warn(`[template-video] Refusing ${key}: ${narrationVerdict.reasonAr}`);
+      await recordSkip({
+        branch: "text",
+        automationKey: key,
+        reasonAr: narrationVerdict.reasonAr,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
       continue;
     }
     // Both limits the render enforces, checked where the row is made rather than where it is refused.
@@ -3249,7 +3336,7 @@ export async function seedAutomatedVideoRequests(
     // email. A row that already has its video is complete work, not work to do.
     const payloadContent = payload.content as Record<string, unknown>;
     if (!payloadContent.sourceId && !payloadContent.curatedSourceId && !payloadContent.videoUrl) {
-      await recordBranchSkip({
+      await recordSkip({
         branch: String(payload.category),
         automationKey: key,
         reasonAr: "الطلب بلا مصدر: لا يوجد sourceId ولا curatedSourceId ولا فيديو جاهز، فالصف لا يُنشأ بدل أن يُرفض عند كل تشغيل.",
@@ -3267,7 +3354,7 @@ export async function seedAutomatedVideoRequests(
       const declaredText = String((payload.content as Record<string, unknown>).textAr ?? "").trim();
       const looksLikeLabel = /^سورة\s/u.test(declaredText) && declaredText.length < 40;
       if (!declaredText || looksLikeLabel) {
-        await recordBranchSkip({
+        await recordSkip({
           branch: "quran",
           automationKey: key,
           reasonAr: !declaredText
@@ -3285,7 +3372,7 @@ export async function seedAutomatedVideoRequests(
       ? (bundledQuranDurationSeconds(Number(content.surahId)) ?? (Number(payload.duration) || TARGET_VIDEO_SECONDS))
       : Number(payload.duration) || TARGET_VIDEO_SECONDS;
     if (plannedSeconds > classCeilingSeconds) {
-      await recordBranchSkip({
+      await recordSkip({
         branch: String(payload.category),
         automationKey: key,
         reasonAr: `مدة الفيلم ${Math.round(plannedSeconds)} ثانية تتجاوز سقف هذه الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ بدل أن يُرفض عند التصيير.`,
@@ -3299,7 +3386,7 @@ export async function seedAutomatedVideoRequests(
     // audio outgrows its ceiling, and this is the same arithmetic done before the work exists.
     const estimatedNarrationSeconds = text.trim().length / 11;
     if (String(payload.category) !== "quran" && estimatedNarrationSeconds > classCeilingSeconds) {
-      await recordBranchSkip({
+      await recordSkip({
         branch: String(payload.category),
         automationKey: key,
         reasonAr: `التعليق يحتاج نحو ${estimatedNarrationSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
@@ -3351,6 +3438,21 @@ export async function seedAutomatedVideoRequests(
         `[template-video] Skipping duplicate content hash for ${key} (${contentHash.slice(0, 12)}); an equivalent video request already exists.`,
       );
     }
+    } catch (error) {
+      // A decision is recorded and the batch moves on; a fault stops it. Recording four skips
+      // because the database is down would satisfy the arithmetic and make a broken run look
+      // complete, which is worse than the silence this replaced.
+      if (isSeedingInfrastructureFault(error)) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      await recordSkip({
+        branch: branchKey.split(/[-:]/)[0] || "slot",
+        automationKey: branchKey || `slot-${i}`,
+        reasonAr: `تعذّر إنتاج طلب لهذه الفتحة: ${message.slice(0, 200)}`,
+        refusedIds: [],
+        publishSlotId: null,
+      });
+      console.warn(`[video-worker] slot ${i} (${branchKey || "no key"}) ended without a request: ${message.slice(0, 200)}`);
+    }
   }
 
   if (refusedAsBrief > 0) {
@@ -3386,7 +3488,7 @@ export async function seedAutomatedVideoRequests(
         );
         for (const slot of emptySlots) {
           const stamp = await publishSlotStampFor(slot.hour * 60 + slot.minute);
-          await recordBranchSkip({
+          await recordSkip({
             branch: "schedule",
             automationKey: `unprepared-slot:${cairoDateKeyFor(now)}:${slot.hour}:${slot.minute}`,
             reasonAr:
@@ -3402,6 +3504,19 @@ export async function seedAutomatedVideoRequests(
         error instanceof Error ? error.message : error,
       );
     }
+  }
+
+  // The invariant, in one place instead of at every exit: what the loop attempted must equal what it
+  // produced plus what it explained. A slot that ends any other way is a hole in the accounting, and
+  // a hole is how a short batch went unnoticed while looking like a decision.
+  const accountingGap = describeSeedingAccountingGap({
+    attempted: allowed,
+    requests: created - createdAtLoopStart,
+    skips: skippedSlots,
+  });
+  if (accountingGap) {
+    console.error(`[video-worker] ${accountingGap}`);
+    throw new Error(accountingGap);
   }
   return created;
 }
