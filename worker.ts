@@ -348,7 +348,7 @@ export default {
     ) {
       return finish(await servePublicWithCache(request, url, env, ctx));
     }
-    return finish(await (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, url, env, ctx));
+    return finish(await (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx));
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
     const handler = (openNextWorker as { scheduled?: ExportedHandlerScheduledHandler }).scheduled;

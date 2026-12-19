@@ -26,4 +26,22 @@ const startIndex = worker.indexOf('phase: "start"');
 const fetchIndex = worker.indexOf("const probe = startApiProbe(url, request);");
 assert.ok(startIndex > 0 && fetchIndex > startIndex, "the start line is emitted before the handler runs");
 
+// The entry must hand the OpenNext handler its own three arguments. Its second argument is `env` and
+// its third is `ctx`; inserting anything between `request` and `env` shifts both, so the handler reads
+// the URL as its bindings and the bindings as its context, and the first `ctx.waitUntil.bind(...)`
+// inside it throws "Cannot read properties of undefined (reading 'bind')" on every request that is not
+// served from the edge cache. That is what took the site down for 3m43s on 19 December: a fourth
+// argument, added for the probe, shipped because worker.ts is not in the tsconfig include and nothing
+// type-checked the call.
+assert.match(
+  worker,
+  /\.fetch\(request, env, ctx\)/,
+  "the OpenNext handler is called with (request, env, ctx) and nothing else",
+);
+assert.doesNotMatch(
+  worker,
+  /\.fetch\(request, url,/,
+  "no extra argument may sit between request and env: it shifts env and ctx and every request throws",
+);
+
 console.log("api-probe-outcome: ok — start and done are paired, timed and stop by themselves");
