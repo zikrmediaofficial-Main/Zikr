@@ -63,6 +63,41 @@ The last one is the sharpest: the guard's own fixture found that the guard read 
 wrong place, and it had been passing for the wrong reason. Only a failing case can reveal that, which
 is why the negative test is part of the guard rather than a manual run quoted in a report.
 
+## A cast on the callee is a claim nobody verifies
+
+19 December 2026, and it cost three minutes and forty-three seconds of production.
+
+The Worker entrypoint called the OpenNext handler like this:
+
+```ts
+(openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, url, env, ctx)
+```
+
+The handler's signature is `(request, env, ctx)`. Inserting `url` shifted both remaining arguments, so
+the handler read the URL as its bindings and the bindings as its context, and its first
+`ctx.waitUntil.bind(...)` threw `Cannot read properties of undefined (reading 'bind')` on every request
+the edge cache did not answer. A path that does not exist and a static file failed identically, which
+is the signature of a throw at the top of the handler rather than in a route.
+
+The cast is the part to remember. `as { fetch: ExportedHandlerFetchHandler }` is not a type
+annotation; it is a switch that turns the checker off for every call to that value. Without it,
+TypeScript says "Expected 3 arguments, but got 4" at the call site, before anything is built. With it,
+the call is unchecked and the mistake is invisible to `tsc`, to the lint, and to every guard in the
+deploy.
+
+The rule: a cast on a callee is a claim nobody verifies. Either the callee is typed properly - which
+usually means fixing the declaration rather than the call - or the call site carries an assertion that
+the shape is what it claims. A cast that narrows a function's type is the same defect as a test that
+asserts nothing, with the extra harm that it looks like diligence.
+
+Two corollaries, both from the same incident:
+
+- `worker.ts` was not in `tsconfig.json`'s include, so even an uncast mistake there would not have been
+  type-checked. A file that the typechecker does not read is a file where every type is a comment.
+- The guard that now holds this is an assertion about arity at the call site, and it says why: no
+  argument may sit between `request` and `env`. A guard on the call shape survives a change of callee;
+  a guard on the callee's name does not.
+
 ## The other side
 
 Not every verifier is in this class. The boundary checks - `supabase-client-boundary.test.mjs` is the
