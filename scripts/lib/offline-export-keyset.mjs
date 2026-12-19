@@ -93,3 +93,25 @@ export const WIDE_TABLES = Object.freeze(['hadiths', 'quran_ayahs', 'quran_tafsi
 export function pageSizeFor(table) {
   return WIDE_TABLES.includes(table) ? WIDE_PAGE_SIZE : DEFAULT_PAGE_SIZE;
 }
+
+/**
+ * The smallest page the walk will ask for. Below this, a page that still fails is not saying the page
+ * was too big: it is saying something else is wrong, and the run should fail loudly rather than keep
+ * shrinking until it reads a row at a time.
+ */
+export const MIN_OFFLINE_PAGE_SIZE = 25;
+
+/**
+ * The page size to retry at, or null when there is no smaller size left to try.
+ *
+ * Two different failures reach this: the database refusing a page that crossed its statement ceiling
+ * (57014), and the client giving up on a page that did not answer within the request timeout. Both
+ * cost the whole run - the pack is written at the end, so one page takes the refresh down - and both
+ * are answered the same way, by asking a smaller question at the same keyset position. The size is
+ * not grown back afterwards: a table that needed a smaller page once will need it again a few pages
+ * later, and growing back spends another timeout to learn that.
+ */
+export function retryPageSize(pageSize, minPageSize = MIN_OFFLINE_PAGE_SIZE) {
+  if (!Number.isFinite(pageSize) || pageSize <= minPageSize) return null;
+  return Math.max(minPageSize, Math.floor(pageSize / 2));
+}
