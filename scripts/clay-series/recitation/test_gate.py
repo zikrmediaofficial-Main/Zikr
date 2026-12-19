@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, "/downloads/recitation")
+# The gate next to this test, not the deployed copy: a test that imports the deployed file passes
+# while the repository version is broken, and the two were identical until an edit made them differ.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
 FF = "ffmpeg"
@@ -27,15 +29,15 @@ def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def spec(units=("v1",), source_id="__absent__"):
+def spec(units=("v1",), source_id="rec-a"):
     seg = {"img": "x.png", "cam": "in", "items": [["q", u] for u in units]}
     s = {"id": "t", "segments": [seg], "verses": {u: {"chapter": 8} for u in units}}
-    if source_id != "__absent__":
+    if source_id is not None:
         s["audio_source"] = {"source_id": source_id}
     return s
 
 
-def run(name, expect, mutate, sources=None, spec_units=("v1",), spec_source="__absent__"):
+def run(name, expect, mutate, sources=None, spec_units=("v1",), spec_source="rec-a"):
     tmp = pathlib.Path(tempfile.mkdtemp())
     gate.APPROVED_PATH = tmp / "approved.json"
     entry = {
@@ -149,12 +151,17 @@ tone(a)
 a.with_suffix(".json").write_text(json.dumps({
     "source_id": "rec-a", "reciter_id": "rec-a", "sha256": sha(a), "work_title": "Work A"}))
 gate.APPROVED_PATH.write_text(json.dumps({"version": 1, "sources": [e]}))
-s = spec()
-gate.resolve(s)
-ok = s["audio_source"].get("defaulted") is True and s["audio_source"]["source_id"] == "rec-a"
-print(("  ok   " if ok else "  FAIL ") + "silence takes the first approved source and records it")
+s = spec(source_id=None)
+try:
+    gate.resolve(s)
+    ok = False
+    got = "PASSED"
+except SystemExit as exc:
+    got = str(exc)
+    ok = "declares no audio_source.source_id" in got
+print(("  ok   " if ok else "  FAIL ") + "a manifest that names no recitation source is refused, not defaulted")
 results.append(ok)
-print("         -> audio_source = %s" % json.dumps(s["audio_source"], ensure_ascii=False))
+print("         -> " + got[:160])
 shutil.rmtree(tmp)
 
 credit = gate.credit(s, e, {"v1": (a, {"work_title": "Work A"})})
