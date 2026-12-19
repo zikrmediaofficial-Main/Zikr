@@ -121,7 +121,7 @@ export function PromoGenerator() {
       </select>
     </label>
     {!PROMO_FILMS.length && <p className="text-sm text-amber-200">لا يوجد فيلم في مكتبة الحملات.</p>}
-    {slug ? <div className="rounded-lg border border-brand-gold/15 bg-black/15 p-3 text-sm leading-7 text-brand-cream/70">
+    {slug ? <div className="on-dark rounded-lg border border-brand-gold/15 bg-black/15 p-3 text-sm leading-7 text-brand-cream/70">
       <p>لا نص مكتوب في هذه اللوحة: النص والبطاقة الأخيرة يعيشان في المولّد وحده، فلا يوجد نص ثانٍ يمكن أن يخالف القاعدة.</p>
       <p className="mt-2 text-xs leading-6 text-brand-cream/50">الرندر يجري في التشغيل الآلي لأنه يحتاج Pillow وffmpeg. يبدأ التشغيل في نحو دقيقة، ثم يظهر الملف الجديد في المكتبة بعد أن يصل تحديث المانيفست إلى النشر. <a href="/admin/video/library" className="text-brand-gold underline decoration-dotted">بطاقات الحملات في المكتبة</a></p>
     </div> : null}
