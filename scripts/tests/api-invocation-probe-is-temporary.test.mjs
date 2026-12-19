@@ -16,7 +16,15 @@ import { readFileSync } from "node:fs";
  */
 
 const worker = readFileSync("worker.ts", "utf8");
-const probe = worker.slice(worker.indexOf("function probeApiInvocation"), worker.indexOf("export default"));
+// The region is delimited by what the probe must contain, not by the name of one function: the probe
+// grew a second half on 19 December (a done line with the outcome and the time) and the slice below
+// was pinned to the old function's name, so it went empty and failed on a change that kept every
+// property it asserts. If the expiry constant ever goes, indexOf returns -1 and the slice is empty -
+// so the assertions below still fail on the defect they name.
+const probeStart = worker.indexOf("const API_PROBE_UNTIL");
+const probeEnd = worker.indexOf("export default");
+assert.ok(probeStart > 0 && probeEnd > probeStart, "the probe region must exist in worker.ts");
+const probe = worker.slice(probeStart, probeEnd);
 
 assert.match(probe, /API_PROBE_UNTIL/, "the probe must carry the timestamp it stops at");
 assert.match(worker, /const API_PROBE_UNTIL = Date\.parse\("[\d-]+T[\d:]+Z"\)/, "the stop time must be a fixed instant, not a duration from boot");
@@ -32,8 +40,11 @@ assert.match(probe, /pathname\.startsWith\("\/api\/"\)/, "the probe covers the A
 assert.match(probe, /console\.error\(/, "the probe must write at console.error: level=log is not captured on this account");
 assert.doesNotMatch(probe, /console\.log\(/, "and it must not write at console.log, which produced nothing for a whole window");
 
-const callSite = worker.indexOf("probeApiInvocation(url, request);");
-const handler = worker.indexOf("return (openNextWorker as { fetch");
+// The call is found by what it does, not by the name of the function it calls: the probe gained a
+// second half on 19 December and the entry point was renamed with it, so a search for the old name
+// reported "the probe must be called" about a probe that was being called on every request.
+const callSite = worker.search(/const probe = startApiProbe\(url, request\);/);
+const handler = worker.search(/return finish\(await \(openNextWorker as \{ fetch/);
 assert.ok(callSite !== -1, "the probe must be called");
-assert.ok(handler !== -1, "the OpenNext handler dispatch must still exist");
+assert.ok(handler !== -1, "the OpenNext handler dispatch must still exist, wrapped so its probe closes");
 assert.ok(callSite < handler, "the probe must be called BEFORE the handler, so a killed invocation still leaves its line");
