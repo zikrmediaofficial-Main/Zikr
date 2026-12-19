@@ -179,10 +179,49 @@ async function exactCount(table, filters) {
   return Number.isFinite(total) ? total : null;
 }
 
+/**
+ * One ordered page, asked for directly instead of through the page function.
+ *
+ * A dataset ordered in two directions has no row comparison to page by: (a, b) > (x, y) is not the
+ * order `a desc, b asc` describes, and the function refuses it rather than walking it wrongly. The
+ * two datasets in that shape, articles and stories, hold 175 and 21 rows, so they never take a
+ * second page - the reason the function refuses them is the same reason they do not need it.
+ *
+ * They also cannot be asked for through it: the function returns one jsonb value, and aggregating
+ * articles costs 5.3 s in the database and 7.3 MB on the wire, which does not fit the API's
+ * statement ceiling. A plain GET returns the same rows without building that value. The function
+ * exists for the deep keyset walks, and these two tables are not one.
+ */
+async function fetchOrderedPage(table, filters, orderFilter) {
+  const pageSize = pageSizeFor(table);
+  const params = new URLSearchParams();
+  for (const filter of filters) {
+    if (filter.startsWith('order=')) continue;
+    const index = filter.indexOf('=');
+    params.append(filter.slice(0, index), filter.slice(index + 1));
+  }
+  params.set('order', orderFilter.replace(/^order=/, ''));
+  params.set('limit', String(pageSize));
+  const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${params}`, {
+    headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 800);
+    throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
+  }
+  const page = await response.json();
+  if (!Array.isArray(page)) throw new Error(`Offline export returned a non-array for ${table}.`);
+  return page;
+}
+
 async function fetchAll(table, filters) {
   const orderFilter = filters.find((filter) => filter.startsWith('order='));
   if (!orderFilter) throw new Error(`Offline export needs an order for ${table} to page by keyset.`);
   const order = parseOrder(orderFilter);
+  if (order.some((entry) => !entry.ascending) && order.some((entry) => entry.ascending)) {
+    return fetchOrderedPage(table, filters, orderFilter);
+  }
   const predicates = parseFilters(filters);
   // Wide tables page smaller: a 1,000-row page of hadiths is ~2 MB of bodies and spends most of
   // the statement budget on serialisation. See pageSizeFor.
