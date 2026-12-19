@@ -26,7 +26,18 @@ assert.match(!unnamed.ok ? unnamed.reason : "", /names no recitation source/);
 
 const unregistered = assertApprovedAudioSource({ sourceId: "alafasy", urls: ["bundled-quran://surah/105"] });
 assert.equal(unregistered.ok, false);
-assert.match(!unregistered.ok ? unregistered.reason : "", /not in the rights register \(aqib-azeez-cc0\)/);
+// The refusal must name the sources the register actually holds, not a list frozen when the register
+// had one entry: adding a source is a change to the register, not a change to this assertion. It still
+// has to name every one of them, so a message that names none, or names a source that is not there,
+// fails here.
+assert.match(!unregistered.ok ? unregistered.reason : "", /not in the rights register \(/);
+const REGISTER = JSON.parse(readFileSync("scripts/clay-series/recitation/approved-sources.json", "utf8"));
+for (const source of REGISTER.sources) {
+  assert.ok(
+    (!unregistered.ok ? unregistered.reason : "").includes(source.id),
+    "the refusal must name " + source.id + ", which the register holds",
+  );
+}
 
 const mirror = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["https://mirror.example.test/105.mp3"] });
 assert.equal(mirror.ok, false);
