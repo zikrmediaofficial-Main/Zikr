@@ -35,6 +35,13 @@ const FAILURE_STATUSES = [499, 500, 502, 503, 504, 429];
 // finding about the pages, not about the readers.
 const OWN_AGENT = /^zikr-warm\//i;
 
+// Not every row the zone counts is a reader's request. The Worker's own cache lookups are logged
+// as edgeWorkerCacheAPI rows with no user agent, and they are where the 504s are: on 2026-12-19
+// between 09:38Z and 10:11Z all 359 of the zone's 504s were that source. The user-agent exclusion
+// above cannot catch them, because the row that fails is the internal call, not the warm's own
+// request. So the count is restricted to reader requests, and the exclusion is named in one place.
+import { isReaderRequest } from "./lib/reader-request.mjs";
+
 // The live classification pass lives in its own module: this file queries the analytics at
 // import time, so nothing can load it in a test.
 import { classifyLive } from "./lib/edge-resource-kill.mjs";
@@ -44,7 +51,7 @@ const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [Str
   viewer { zones(filter: { zoneTag: $zone }) {
     httpRequestsAdaptiveGroups(limit: 2000, filter: { datetime_geq: $since${ownOnly ? ", clientIP_in: $own" : ""} }, orderBy: [count_DESC]) {
       count
-      dimensions { clientRequestPath edgeResponseStatus userAgent }
+      dimensions { clientRequestPath edgeResponseStatus userAgent requestSource }
     }
   } }
 }`;
@@ -70,6 +77,7 @@ const groups = await fetchGroups(false);
 
 const byPath = new Map();
 for (const group of groups) {
+  if (!isReaderRequest(group.dimensions)) continue;
   if (OWN_AGENT.test(group.dimensions.userAgent ?? "")) continue;
   const path = group.dimensions.clientRequestPath ?? "?";
   const status = Number(group.dimensions.edgeResponseStatus);
@@ -83,6 +91,7 @@ for (const group of groups) {
 }
 
 for (const group of ours) {
+  if (!isReaderRequest(group.dimensions)) continue;
   const path = group.dimensions.clientRequestPath ?? "?";
   const status = Number(group.dimensions.edgeResponseStatus);
   const entry = byPath.get(path);
@@ -106,6 +115,7 @@ const totals = [...byPath.values()].reduce(
 
 console.log(`[error-rate] window ${HOURS}h, ${totals.total} requests, ${totals.failed} failed (${(100 * (totals.failed / Math.max(1, totals.total))).toFixed(2)}%)`);
 console.log(`[error-rate] our inspection addresses are excluded upstream: ${OWN_ADDRESSES.join(", ")}`);
+console.log("[error-rate] internal requests are not counted: only requestSource=eyeball rows are judged, so the Worker's own cache 504s cannot be read as route failures");
 for (const row of rows.slice(0, 15)) {
   if (row.failed === 0) continue;
   const statuses = Object.entries(row.byStatus).map(([status, count]) => `${status}x${count}`).join(" ");
