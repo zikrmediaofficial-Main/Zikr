@@ -5274,6 +5274,12 @@ const assPath = temp + "/captions.ass";
               kind: entry.kind,
               seconds: entry.seconds,
               startSeconds: entry.startSeconds,
+              // How this scene was drawn, recorded with the film rather than derived later: a scene that
+              // gains a committed file after the fact would otherwise make every older film read as
+              // file-backed, retroactively and wrongly.
+              builtFromRecipe: entry.builtFromRecipe === true,
+              fromRelease: entry.fromRelease === true,
+              sourcePlate: entry.sourcePlate ?? null,
             })),
           },
         } : {}),
