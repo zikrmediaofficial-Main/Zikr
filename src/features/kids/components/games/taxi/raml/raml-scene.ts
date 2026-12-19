@@ -2613,7 +2613,11 @@ export class RamlScene {
     // front of it - so it is shoved out along the free line that gets farthest
     // from the buildings. "Free" was the wrong question; "moving" is the right one.
     const pinnedSeconds = this.pinnedSince === null ? 0 : (performance.now() - this.pinnedSince) / 1000;
-    if (shouldShovePinned(pinnedSeconds, input.throttle, performance.now() - this.lastShoveAt)) {
+    // Reverse counts as asking to move: a player stopped nose-first against a wall
+    // holds reverse, and the shove used to require the throttle, so that was the
+    // one case it never fired for.
+    const demand = Math.max(input.throttle, input.reverse ?? 0);
+    if (shouldShovePinned(pinnedSeconds, demand, performance.now() - this.lastShoveAt)) {
       const out = escapeFrom(this.state, { shapes: this.shapes, barriers: this.barriers, radius: 1.5 });
       if (out) {
         this.state = { ...out, speed: this.state.speed };
