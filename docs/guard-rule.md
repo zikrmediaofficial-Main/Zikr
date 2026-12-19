@@ -63,6 +63,34 @@ The last one is the sharpest: the guard's own fixture found that the guard read 
 wrong place, and it had been passing for the wrong reason. Only a failing case can reveal that, which
 is why the negative test is part of the guard rather than a manual run quoted in a report.
 
+## Two more, from the afternoon of 19 December
+
+Both are the same rule in a disguise, so they go here as instances rather than as principles.
+
+**A slice delimited by a name that can be deleted.** `layl-program-contract.test.ts` read the weekly
+Layl seeder out of `scripts/jobs/template-video-automation.ts` and ended the slice at the next
+function's name: `worker.slice(indexOf("async function seedWeeklyLaylEpisodeRequest"),
+indexOf("async function seedWeeklyPromotionalVideoRequests"))`. A change that removed the promo
+seeder - a real, intended removal - made the second `indexOf` return `-1`, and
+`slice(start, -1)` is not an empty slice: it is everything from the seeder to the end of the file.
+The assertion then failed on `skipSocialPublish` usages hundreds of lines away from the seeder, and
+before that deletion it would have been quietly reading them as if they were inside it. The
+boundary is now the next top-level function, which is a property of the text rather than a name
+someone may one day delete. The assertion's meaning did not change; only what it was looking at.
+
+The general form: `slice(a, indexOf(x))` and `split(name)[1]` are only safe when `x` is guaranteed
+to exist. When the name is a neighbour rather than the thing being read, its absence silently
+widens the guard instead of failing it, and a guard that widens is a guard that passes for the wrong
+reason.
+
+**A census that names elements, not surfaces.** `contrast-gold-on-dark-census.mjs` reports an
+offender as `file|tag|className` - the element carrying the gold text. The first fix for a new
+offender put `.on-dark` on that element, the anchor, and the census reported the same offender
+unchanged, because what it checks is the nearest ancestor that paints a dark background. The
+declaration belongs on the surface that paints the dark, not on the element the report names. A
+census whose output names one element while its rule is about another will send every reader to the
+wrong line, and the fix that looks obvious will do nothing.
+
 ## The other side
 
 Not every verifier is in this class. The boundary checks - `supabase-client-boundary.test.mjs` is the
