@@ -192,7 +192,7 @@ import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATE
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
-import { resolveHadyEpisodeReview } from "../../src/features/videos/services/hady-episode-review";
+import { approveHadyEpisodeForRender, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -2337,12 +2337,23 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     text: episode[id],
     ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
   }));
-  const approval = resolveHadyEpisodeReview(HADY_EPISODE_REVIEWS, episode.week, segments, hadyEpisodeSourceId(segments));
+  // The approval is produced here, per episode, and it carries what the gate measured and what it
+  // could not. A week with a segment resting on nothing refuses on its own record and no other
+  // week is affected.
+  const approval = approveHadyEpisodeForRender({
+    week: episode.week,
+    sourceId: hadyEpisodeSourceId(segments),
+    segments,
+    corpus: mushafCorpus(),
+    humanReviews: HADY_EPISODE_REVIEWS,
+    now,
+  });
   if (!approval.approved) {
     console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
     return 0;
   }
-  const review = approval.review;
+  const review = approval.record;
+  console.log("[template-video] Hady week " + episode.week + " approved by " + review.approvedBy.kind + ": " + review.measured.summary);
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,
@@ -3880,6 +3891,17 @@ export async function validateSourceContent(request: GeneratedRequest) {
     const episodeCheck = episode
       ? validateHadyEpisodeForProduction(episode, backgroundSet)
       : { ok: false, errors: ["Hady episode snapshot is missing."] };
+    // The row is not trusted to say it passed. The script is re-measured against the mushaf here and
+    // the record on the row has to agree with what the gate measures now.
+    const approvalCheck = episode
+      ? verifyHadyApprovalForRender({
+          review,
+          week: episode.week,
+          sourceId: hadyEpisodeSourceId(episode.segments),
+          segments: episode.segments,
+          corpus: mushafCorpus(),
+        })
+      : { ok: false as const, reason: "Hady episode snapshot is missing." };
     if (
       request.category !== "other" ||
       content.hadyShowId !== HADY_SHOW.id ||
@@ -3887,15 +3909,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
       episode.titleAr !== request.title ||
       episode.theme !== content.theme ||
       episode.background !== content.visualBackground ||
-      review?.status !== "approved" ||
-      typeof review.reviewer !== "string" ||
-      !review.reviewer.trim() ||
-      review.reviewer.startsWith("system:") ||
-      !review.reviewedAt ||
-      !Number.isFinite(Date.parse(String(review.reviewedAt))) ||
+      !approvalCheck.ok ||
       !episode.review ||
-      episode.review.reviewer !== review.reviewer ||
-      episode.review.reviewedAt !== review.reviewedAt ||
+      episode.review.status !== "approved" ||
+      episode.review.reviewedAt !== review?.reviewedAt ||
+      JSON.stringify(episode.review.approvedBy ?? null) !== JSON.stringify(review?.approvedBy ?? null) ||
       !reference ||
       reference.id !== content.sourceId ||
       reference.url !== content.sourceUrl ||
@@ -3905,7 +3923,10 @@ export async function validateSourceContent(request: GeneratedRequest) {
       !episodeCheck.ok ||
       text !== episode.segments.map((segment) => segment.text).join("\n\n")
     ) {
-      throw new Error("Hady episode failed server-side source, five-part script, Egyptian dialect, duration or human-review validation: " + episodeCheck.errors.join(" | "));
+      throw new Error(
+        "Hady episode failed server-side source, five-part script, Egyptian dialect, duration or approval validation: " +
+          [...episodeCheck.errors, ...(approvalCheck.ok ? [] : [approvalCheck.reason])].join(" | "),
+      );
     }
     const sourceCategory = reference.category as "quran" | "hadith" | "story";
     const source = await resolveVideoSource(sourceCategory, String(reference.id));
