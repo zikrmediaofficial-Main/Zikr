@@ -1,4 +1,6 @@
 import { hadithTextOpensWithChain, stripIsnadFromHadithText } from "./hadith-matn";
+import { buildQuranSpanSource, type QuranSpanAyahRow } from "./quran-span-source";
+import { parseQuranSpanSourceId, type QuranVerseSpan } from "./quran-verse-span";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   BUNDLED_QURAN_RECITER,
@@ -244,6 +246,41 @@ async function quranSource(
   };
 }
 /**
+ * The source for a quran film whose text is a span of ayahs.
+ *
+ * The factory films spans by design - a short ayah is joined with the next complete one so the
+ * narration clears its floor - but the gate below only matched a single-ayah id, so every span was
+ * refused and the refusal blamed the film's text. The id format, the parser and the card all
+ * already understood spans; only this resolver did not.
+ */
+async function quranSpanSource(span: QuranVerseSpan): Promise<VideoSource | null> {
+  const [ayahRows, nameRows] = await Promise.all([
+    supabaseServerAdminRequest<QuranSpanAyahRow[]>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${span.surahId}&ayah_number=gte.${span.fromAyah}&ayah_number=lte.${span.toAyah}` +
+        `&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc`
+    ),
+    supabaseServerAdminRequest<Array<{ name_ar: string }>>(
+      `/rest/v1/quran_surahs?id=eq.${span.surahId}&select=name_ar&limit=1`
+    ),
+  ]);
+  const built = buildQuranSpanSource({
+    span,
+    ayahs: ayahRows ?? [],
+    surahNameAr: nameRows?.[0]?.name_ar || `السورة ${span.surahId}`,
+    timings: QURAN_AYAH_TIMINGS.get(span.surahId),
+    audioUrl: bundledQuranAudioUrl(span.surahId),
+    reciterNameAr: BUNDLED_QURAN_RECITER.nameAr,
+    reciterLicence: BUNDLED_QURAN_RECITER.licence,
+    baseUrl: QURAN_BASE,
+  });
+  if (!built.ok) {
+    console.warn(`[video-sources] quran span refused: ${built.message}`);
+    return null;
+  }
+  return built.source as VideoSource;
+}
+
+/**
  * The source for a whole-chapter quran film, which needs no ayah boundary.
  *
  * A window film cuts the recording at two measured numbers, so it cannot be made without them. A
@@ -384,8 +421,12 @@ export async function resolveVideoSource(
 ): Promise<VideoSource | null> {
   if (!sourceId) return null;
   if (category === "quran") {
-    const match = sourceId.match(/^quran:(\d+):(\d+)$/);
-    return match ? quranSource(Number(match[1]), Number(match[2])) : null;
+    // The id format carries the span: `quran:94:5` for one ayah, `quran:94:5-6` for two. Matching
+    // only the single-ayah form refused every span the factory makes, and said the text was wrong.
+    const span = parseQuranSpanSourceId(sourceId);
+    if (!span) return null;
+    if (span.fromAyah === span.toAyah) return quranSource(span.surahId, span.fromAyah);
+    return quranSpanSource(span);
   }
   if (category === "hadith" || category === "adhkar") {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sourceId)) {

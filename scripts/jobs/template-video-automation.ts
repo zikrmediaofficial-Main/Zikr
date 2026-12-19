@@ -3922,7 +3922,7 @@ export async function validateSourceContent(request: GeneratedRequest) {
         throw new Error(
           "quran video rejected: " +
             (detail.ok
-              ? "the chapter resolves but the film's own text does not match it"
+              ? `the chapter resolves but the source id ${sourceId} did not resolve to a filmable verse or span`
               : `${detail.failure.message} (${detail.failure.reason})`),
         );
       }
