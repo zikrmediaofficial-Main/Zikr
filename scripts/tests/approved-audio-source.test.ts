@@ -97,8 +97,8 @@ assert.match(
 const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
 assert.match(
   publisher,
-  /assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: \[audioUrl\] \}\)/u,
-  "the publish path still refuses an unregistered recitation at dispatch",
+  /assertApprovedAudioSource\(\{ sourceId: recitationSourceId, urls: \[audioUrl, \.\.\.declaredAudioUrls\] \}\)/u,
+  "the publish path still refuses an unregistered recitation at dispatch, and checks every file the row declares",
 );
 
 console.log("approved audio source: refused at both ends - render and dispatch");
@@ -139,6 +139,35 @@ assert.equal(
   hasApprovedAudioSource(row({}), request(null)),
   true,
   "a row with no request snapshot cannot be judged here and is left to the other gates",
+);
+
+// A film that plays four ayahs plays four files. Naming one of them in `audioUrl` and leaving the rest
+// unrecorded is a half-truth in the field whose job is to prove where the audio came from, so the set is
+// declared in `recitationAudioUrls` and every entry is checked. One unapproved host in the set refuses the
+// whole row - otherwise a film could list its approved file and play three others.
+assert.equal(
+  hasApprovedAudioSource(
+    row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://commons.wikimedia.org/wiki/File:105.mp3", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3"] }),
+    request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://commons.wikimedia.org/wiki/File:105.mp3", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3"] }),
+  ),
+  true,
+  "a declared set of approved-host files passes",
+);
+assert.equal(
+  hasApprovedAudioSource(
+    row({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://commons.wikimedia.org/wiki/File:105.mp3", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3", "https://mirror.example.test/107.mp3"] }),
+    request({ recitationSourceId: "aqib-azeez-cc0", audioUrl: "https://commons.wikimedia.org/wiki/File:105.mp3", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3", "https://mirror.example.test/107.mp3"] }),
+  ),
+  false,
+  "one file in the declared set from another host refuses the row, so the set cannot hide an unapproved copy",
+);
+assert.equal(
+  hasApprovedAudioSource(
+    row({ recitationSourceId: "aqib-azeez-cc0", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3"] }),
+    request({ recitationSourceId: "aqib-azeez-cc0", recitationAudioUrls: ["https://commons.wikimedia.org/wiki/File:106.mp3"] }),
+  ),
+  true,
+  "a per-ayah film may declare its files without a single audioUrl",
 );
 
 console.log("approved audio source: a queue row on an unregistered source is stopped by the publish path");

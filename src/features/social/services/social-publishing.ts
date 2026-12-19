@@ -194,9 +194,15 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   const row = content as Record<string, unknown>;
   const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
   const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
+  // A film that plays four ayahs plays four files, and naming one of them would be a half-truth in the
+  // field whose whole job is to prove where the audio came from. `recitationAudioUrls` carries the set;
+  // every entry is checked, so a row cannot list its one approved file and play three others.
+  const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
+    ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
   // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
-  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://"))) return true;
-  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl] });
+  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0) return true;
+  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
   if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
   return verdict.ok;
 }
