@@ -77,6 +77,21 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // visitor, and /quran is its index. Neither carries a reader's own data - the reader's position
   // is a cookie, and a request carrying one is refused before this list is consulted.
   "/quran", "/en/quran",
+  // The landing page and the hub roots that carry the rest of the page traffic, added on
+  // 2026-12-19. Measured over the 33 minutes after that day's purge: 1,260 reader requests reached
+  // pages this list did not cover, 118 of them missed, and the busiest of those pages were these
+  // roots rather than detail pages. Each one is listed because it renders the same HTML for every
+  // reader; where that was not true the root is left out and the reason is written below.
+  "/", "/en",                       // force-static, revalidate false: identical for every reader.
+  "/sections", "/en/sections",       // the catalogue and its ordering come from site settings, not from the reader.
+  "/en/contact",                    // a client form; the served HTML is the empty form, state lives after hydration.
+  "/en/tawasheeh",                  // a client player; same reasoning, the initial HTML carries no reader state.
+  "/en/adhkar",                     // the adhkar set is the same for everyone; counts are client-side.
+  "/en/faq",                        // static questions and answers.
+  "/en/knowledge",                  // static index of where to look things up.
+  // NOT HERE, and the omission is the decision: /ramadan and /en/ramadan are force-dynamic
+  // because the page is the reader's own month - their governorate's timings, their khatmah
+  // progress, the station playing while they read. A cached copy would be somebody else's month.
 ];
 
 export function normalisePath(pathname: string): string {
