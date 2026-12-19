@@ -1,5 +1,6 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT, getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 export type MosqueAdventureRules = {
   levelCount: number;
@@ -10,7 +11,7 @@ export type MosqueAdventureRules = {
 
 export function getMosqueAdventureRules(difficulty: GameDifficulty): MosqueAdventureRules {
   return {
-    levelCount: KIDS_LEVEL_COUNT,
+    levelCount: levelCountFor("mosque-adventure"),
     nodeCount: 5 + (difficulty === "hard" ? 2 : difficulty === "normal" ? 1 : 0),
     questionStationIndexes: [1, 3, 5].filter(index => index < 5 + (difficulty === "hard" ? 2 : difficulty === "normal" ? 1 : 0)),
     mistakePenalty: difficulty === "hard" ? 70 : difficulty === "normal" ? 35 : 0,

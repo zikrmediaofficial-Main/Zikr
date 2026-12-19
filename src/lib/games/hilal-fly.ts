@@ -1,5 +1,6 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT, getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 export type HilalFlyLevel = {
   id: string;
@@ -30,9 +31,9 @@ export type HilalFlyRules = {
 };
 
 const RULES: Record<GameDifficulty, HilalFlyRules> = {
-  easy: { levelCount: KIDS_LEVEL_COUNT, goalDistance: 20000, speed: 165, gravity: 365, liftVelocity: 415, maxVerticalSpeed: 295, spawnInterval: 820, starInterval: 450, gapHeight: 205, lives: 5, collisionPenalty: 35, starReward: 85, levelBonus: 250, completionBonus: 900 },
-  normal: { levelCount: KIDS_LEVEL_COUNT, goalDistance: 22000, speed: 195, gravity: 420, liftVelocity: 465, maxVerticalSpeed: 330, spawnInterval: 710, starInterval: 380, gapHeight: 172, lives: 4, collisionPenalty: 65, starReward: 100, levelBonus: 350, completionBonus: 1100 },
-  hard: { levelCount: KIDS_LEVEL_COUNT, goalDistance: 24000, speed: 230, gravity: 465, liftVelocity: 515, maxVerticalSpeed: 370, spawnInterval: 610, starInterval: 320, gapHeight: 142, lives: 3, collisionPenalty: 100, starReward: 120, levelBonus: 450, completionBonus: 1400 },
+  easy: { levelCount: levelCountFor("hilal-fly"), goalDistance: 20000, speed: 165, gravity: 365, liftVelocity: 415, maxVerticalSpeed: 295, spawnInterval: 820, starInterval: 450, gapHeight: 205, lives: 5, collisionPenalty: 35, starReward: 85, levelBonus: 250, completionBonus: 900 },
+  normal: { levelCount: levelCountFor("hilal-fly"), goalDistance: 22000, speed: 195, gravity: 420, liftVelocity: 465, maxVerticalSpeed: 330, spawnInterval: 710, starInterval: 380, gapHeight: 172, lives: 4, collisionPenalty: 65, starReward: 100, levelBonus: 350, completionBonus: 1100 },
+  hard: { levelCount: levelCountFor("hilal-fly"), goalDistance: 24000, speed: 230, gravity: 465, liftVelocity: 515, maxVerticalSpeed: 370, spawnInterval: 610, starInterval: 320, gapHeight: 142, lives: 3, collisionPenalty: 100, starReward: 120, levelBonus: 450, completionBonus: 1400 },
 };
 
 const COLORS = [
@@ -47,7 +48,7 @@ export function getHilalFlyRules(difficulty: GameDifficulty): HilalFlyRules { re
 export function getHilalFlyLevels(difficulty: GameDifficulty): HilalFlyLevel[] {
   const cached = cache.get(difficulty);
   if (cached) return cached;
-  const levels = Array.from({ length: KIDS_LEVEL_COUNT }, (_, index) => {
+  const levels = Array.from({ length: levelCountFor("hilal-fly") }, (_, index) => {
     const meta = getKidsLevelMeta("hilal-fly", difficulty, index);
     const c = COLORS[index % COLORS.length];
     return {

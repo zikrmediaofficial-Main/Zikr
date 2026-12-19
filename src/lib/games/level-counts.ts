@@ -52,7 +52,34 @@ const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
   // anyone perceives. Level 25 is a configuration the child has already seen, so 24 is the
   // last level that is a new level.
   "hilal-fly": 24,
+  // Thirty verified verse references, and the game draws one per level by index. Counted by
+  // the array's own length rather than by a number someone typed next to it.
+  "verse-puzzle": 30,
 };
+
+/**
+ * How many levels a game may run, and there is no default.
+ *
+ * A game with no authored count runs one course. That is not a punishment: it is the
+ * difference between a game that has not written its levels yet and a game that claims thirty
+ * because a shared constant says thirty. The shelf says "levels are being written" for these,
+ * and the number a child sees in the HUD is now the number of levels that exist.
+ */
+export function levelCountFor(gameId: string): number {
+  return getGameLevelCount(gameId) ?? 1;
+}
+
+/** Whether a game's level count is authored, and the reason when it is not. */
+export type LevelClaim =
+  | { kind: "authored"; count: number }
+  | { kind: "none"; reason: "levels-not-authored" };
+
+export function getLevelClaim(gameId: string): LevelClaim {
+  const count = getGameLevelCount(gameId);
+  return typeof count === "number" && count > 0
+    ? { kind: "authored", count }
+    : { kind: "none", reason: "levels-not-authored" };
+}
 
 /** The number of levels a game's catalogue holds, or null when it has none yet. */
 export function getGameLevelCount(gameId: string): number | null {

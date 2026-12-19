@@ -1,5 +1,6 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT, getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 export type VersePuzzleRules = {
   levelCount: number;
@@ -10,9 +11,9 @@ export type VersePuzzleRules = {
 };
 
 const RULES: Record<GameDifficulty, VersePuzzleRules> = {
-  easy: { levelCount: KIDS_LEVEL_COUNT, allowHint: true, tolerateMistakes: true, resetOnMistake: false, mistakePenalty: 0 },
-  normal: { levelCount: KIDS_LEVEL_COUNT, allowHint: false, tolerateMistakes: true, resetOnMistake: false, mistakePenalty: 35 },
-  hard: { levelCount: KIDS_LEVEL_COUNT, allowHint: false, tolerateMistakes: false, resetOnMistake: true, mistakePenalty: 70 },
+  easy: { levelCount: levelCountFor("verse-puzzle"), allowHint: true, tolerateMistakes: true, resetOnMistake: false, mistakePenalty: 0 },
+  normal: { levelCount: levelCountFor("verse-puzzle"), allowHint: false, tolerateMistakes: true, resetOnMistake: false, mistakePenalty: 35 },
+  hard: { levelCount: levelCountFor("verse-puzzle"), allowHint: false, tolerateMistakes: false, resetOnMistake: true, mistakePenalty: 70 },
 };
 
 export function getVersePuzzleRules(difficulty: GameDifficulty): VersePuzzleRules { return RULES[difficulty]; }
@@ -58,7 +59,7 @@ export function getVersePuzzleReference(
   levelIndex = 0,
 ): VersePuzzleReference {
   const safeLevelIndex = Number.isInteger(levelIndex)
-    ? Math.max(0, Math.min(KIDS_LEVEL_COUNT - 1, levelIndex))
+    ? Math.max(0, Math.min(levelCountFor("verse-puzzle") - 1, levelIndex))
     : 0;
   const difficultyOffset = difficulty === "easy" ? 0 : difficulty === "normal" ? 7 : 13;
   return VERIFIED_VERSE_REFERENCES[

@@ -1,5 +1,5 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 import type { TaxiLane } from "@/lib/games/taxi";
 
 /**
@@ -182,7 +182,8 @@ export function rideSpeed(plan: RidePlan, stage: number): number {
  */
 export function rideDistrict(progress: number): number {
   const clamped = Math.max(0, Math.min(0.999999, progress));
-  return Math.min(KIDS_LEVEL_COUNT - 1, Math.floor(clamped * KIDS_LEVEL_COUNT));
+  const stages = levelCountFor("alexandria-taxi");
+  return Math.min(stages - 1, Math.floor(clamped * stages));
 }
 
 export type PassengerStop = {

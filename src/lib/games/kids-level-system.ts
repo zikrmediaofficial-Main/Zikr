@@ -252,20 +252,15 @@ export function getKidsLevelMeta(
       " " +
       new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(index + 1),
     titleEn: "Level " + (index + 1),
-    subtitleAr:
-      index === 0
-        ? "ابدأ بهدوء وتعرّف على طريقة اللعب."
-        : index === KIDS_LEVEL_COUNT - 1
-          ? "المرحلة الأخيرة في هذه الصعوبة. اجمع ما تستطيع."
-          : "مرحلة مختلفة بنمط " +
-            ["ألف", "باء", "جيم", "دال", "هاء", "واو", "زاي"][index % 7] +
-            "؛ ركّز قبل الحركة.",
-    subtitleEn:
-      index === 0
-        ? "Start calmly and learn how the game works."
-        : index === KIDS_LEVEL_COUNT - 1
-          ? "The final level at this difficulty. Collect what you can."
-          : "A different pattern is waiting. Focus before you move.",
+    // A level's subtitle is authored or absent. It used to be assembled here by
+    // concatenating a letter name chosen by the level number - "مرحلة مختلفة بنمط باء" -
+    // which is not a wrong sentence, it is a meaningless one, shown to a child as
+    // instruction. The first level keeps its authored line; every other level says nothing,
+    // because nothing written for it exists yet. And the "final level" branch that used to
+    // sit here read the shared thirty-level constant, so it called level 30 the last level of
+    // games that can only produce five.
+    subtitleAr: index === 0 ? "ابدأ بهدوء وتعرّف على طريقة اللعب." : "",
+    subtitleEn: index === 0 ? "Start calmly and learn how the game works." : "",
     seed,
     pace: 0.92 + difficultyBoost + index * 0.018 + random() * 0.08,
     density:

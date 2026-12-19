@@ -15,7 +15,8 @@ import { GameToast, GardenBackdrop, KidsGameHeader, KidsGameHud, KidsGameStage, 
 import { getGoodDeedsRules } from "@/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "@/lib/games/mosque-cleanup";
 import { getZikrColoringRules, getZikrColoringSheetIndex } from "@/lib/games/zikr-coloring";
-import { getKidsLevelMeta, KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 import { getLevelPressure } from "@/lib/games/level-pressure";
 import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
 import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
@@ -25,7 +26,8 @@ import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visual
 
 type Props = { difficulty: GameDifficulty; restartToken: number; paused: boolean; onHud: (hud: WorldHud) => void; onResult: (result: WorldHud) => void; onSound: (event: GameSoundEvent) => void };
 
-const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1, en ? "en" : "ar") + "/" + formatGameNumber(KIDS_LEVEL_COUNT, en ? "en" : "ar");
+const COLORING_LEVELS = levelCountFor("zikr-coloring");
+const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + COLORING_LEVELS : "المستوى " + formatGameNumber(n + 1, en ? "en" : "ar") + "/" + formatGameNumber(COLORING_LEVELS, en ? "en" : "ar");
 const difficultyLabel = (d: GameDifficulty, en: boolean) => en ? (d === "easy" ? "Easy" : d === "normal" ? "Normal" : "Advanced") : (d === "easy" ? "سهل" : d === "normal" ? "متوسط" : "متقدم");
 
 type Deed = { id: string; title: string; titleEn: string; description: string; descriptionEn: string; icon: string; color: string };
@@ -92,7 +94,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-scene-and-complete-it")); }, [isEnglish]);
 
   useEffect(() => {
-    const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: done.length, distance: 0, combo: done.length, level: levelIndex + 1, completed: complete && levelIndex === KIDS_LEVEL_COUNT - 1 };
+    const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: done.length, distance: 0, combo: done.length, level: levelIndex + 1, completed: complete && levelIndex === COLORING_LEVELS - 1 };
     onHud(levelHud);
     if (levelResetPendingRef.current) {
       levelResetPendingRef.current = false;
@@ -101,9 +103,9 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
     if (!complete || advancingRef.current) return;
     advancingRef.current = true;
     const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < COLORING_LEVELS) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. New scenes are ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + ". مشاهد جديدة في الطريق.");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + COLORING_LEVELS + " complete. New scenes are ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + COLORING_LEVELS + ". مشاهد جديدة في الطريق.");
       onSound("success");
       scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
     } else {
@@ -188,7 +190,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
           })}
         </div>
       </div>
-      <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={complete && levelIndex === COLORING_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
@@ -281,7 +283,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo")); }, [isEnglish]);
 
   useEffect(() => {
-    const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: Object.keys(placed).length, distance: 0, combo: Math.max(0, Object.keys(placed).length - mistakes), level: levelIndex + 1, completed: complete && levelIndex === KIDS_LEVEL_COUNT - 1 };
+    const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: Object.keys(placed).length, distance: 0, combo: Math.max(0, Object.keys(placed).length - mistakes), level: levelIndex + 1, completed: complete && levelIndex === COLORING_LEVELS - 1 };
     onHud(levelHud);
     if (levelResetPendingRef.current) {
       levelResetPendingRef.current = false;
@@ -291,9 +293,9 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
     advancingRef.current = true;
     onSound("success");
     const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < COLORING_LEVELS) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. A new item layout is ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + ". توزيع جديد للعناصر جاهز.");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + COLORING_LEVELS + " complete. A new item layout is ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + COLORING_LEVELS + ". توزيع جديد للعناصر جاهز.");
       scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
     } else {
       const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
@@ -349,7 +351,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
           {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || levelFailed || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
         </div>
       </div>
-      <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={complete && levelIndex === COLORING_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
@@ -548,7 +550,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
   const complete = paintedThisLevel >= rules.regionTarget;
 
   useEffect(() => {
-    const levelHud: WorldHud = { score: paintedThisLevel * 115 + (complete ? rules.completionBonus : 0), collectibles: paintedThisLevel, distance: 0, combo: paintedThisLevel, level: levelIndex + 1, completed: complete && levelIndex === KIDS_LEVEL_COUNT - 1 };
+    const levelHud: WorldHud = { score: paintedThisLevel * 115 + (complete ? rules.completionBonus : 0), collectibles: paintedThisLevel, distance: 0, combo: paintedThisLevel, level: levelIndex + 1, completed: complete && levelIndex === COLORING_LEVELS - 1 };
     onHud(levelHud);
     if (levelResetPendingRef.current) {
       levelResetPendingRef.current = false;
@@ -558,9 +560,9 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
     advancingRef.current = true;
     onSound("success");
     const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < COLORING_LEVELS) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. A new picture is ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + ". لوحة مختلفة جاهزة.");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + COLORING_LEVELS + " complete. A new picture is ready." : "اكتمل المستوى " + (levelIndex + 1) + "/" + COLORING_LEVELS + ". لوحة مختلفة جاهزة.");
       scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
     } else {
       const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
@@ -585,7 +587,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
           <div className="rounded-[2rem] border border-brand-emerald/15 bg-brand-emerald/[0.04] p-5"><p className="text-sm leading-7 text-brand-cream/65">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.each-level-uses-a-different-picture-and-co")}</p></div>
         </div>
       </div>
-      <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={complete && levelIndex === COLORING_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }

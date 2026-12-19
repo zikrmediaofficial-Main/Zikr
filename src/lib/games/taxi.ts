@@ -1,5 +1,5 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 /**
  * Alexandria taxi: the child drives a taxi along the Corniche, picks up
@@ -33,7 +33,7 @@ export type AlexandriaTaxiRules = {
 
 const RULES: Record<GameDifficulty, AlexandriaTaxiRules> = {
   easy: {
-    levelCount: KIDS_LEVEL_COUNT,
+    levelCount: levelCountFor("alexandria-taxi"),
     goalDistance: 18000,
     speed: 150,
     speedPerLevel: 6,
@@ -47,7 +47,7 @@ const RULES: Record<GameDifficulty, AlexandriaTaxiRules> = {
     minGap: 260,
   },
   normal: {
-    levelCount: KIDS_LEVEL_COUNT,
+    levelCount: levelCountFor("alexandria-taxi"),
     goalDistance: 20000,
     speed: 180,
     speedPerLevel: 8,
@@ -61,7 +61,7 @@ const RULES: Record<GameDifficulty, AlexandriaTaxiRules> = {
     minGap: 240,
   },
   hard: {
-    levelCount: KIDS_LEVEL_COUNT,
+    levelCount: levelCountFor("alexandria-taxi"),
     goalDistance: 22000,
     speed: 215,
     speedPerLevel: 10,

@@ -36,7 +36,8 @@ import {
 import { getVersePuzzleRules, getVersePuzzleLevelSeed } from "@/lib/games/verse-puzzle";
 import { isVerseOrderComplete, seededShuffle, shuffleVerseTokens, type IndexedVerseToken } from "@/lib/games/gameplay-helpers";
 import { quizLevelCountFor } from "@/lib/games/quiz-progression";
-import { getKidsLevelMeta, KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 import { getLevelPressure } from "@/lib/games/level-pressure";
 import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
 import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
@@ -52,7 +53,14 @@ export type LearningGameProps = {
   onSound: (event: GameSoundEvent) => void;
 };
 
-const levelLabel = (levelIndex: number, isEnglish = false) => isEnglish ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(KIDS_LEVEL_COUNT, isEnglish ? "en" : "ar");
+// Each game's own authored count. The shared thirty-level constant used to stand in for all
+// four of them here, so every game's progress label promised levels it could not produce.
+const MEMORY_LEVELS = levelCountFor("zikr-memory");
+const WUDU_LEVELS = levelCountFor("wudu-challenge");
+const VERSE_LEVELS = levelCountFor("verse-puzzle");
+const QUIZ_LEVELS = levelCountFor("zikr-quiz");
+
+const levelLabel = (levelIndex: number, isEnglish = false, total = 1) => isEnglish ? "Level " + (levelIndex + 1) + "/" + total : "المستوى " + formatGameNumber(levelIndex + 1, "ar") + "/" + formatGameNumber(total, "ar");
 
 function learningHud(score: number, collectibles: number, combo: number, levelIndex: number, completed = false): WorldHud {
   return {
@@ -60,7 +68,7 @@ function learningHud(score: number, collectibles: number, combo: number, levelIn
     collectibles: Math.max(0, Math.floor(collectibles)),
     distance: 0,
     combo: Math.max(0, Math.floor(combo)),
-    level: Math.min(KIDS_LEVEL_COUNT, levelIndex + 1),
+    level: Math.max(1, levelIndex + 1),
     completed,
   };
 }
@@ -239,9 +247,9 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     const finalScore = score + 500;
     const totals = accumulateGameLevel(runTotalsRef.current, { score: finalScore, collectibles: pairTarget, combo });
     runTotalsRef.current = totals;
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < MEMORY_LEVELS) {
       advancingRef.current = true;
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. A new board is ready..." : "اكتمل المستوى " + (levelIndex + 1) + ". جهّزنا لك لوحة مختلفة...");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + MEMORY_LEVELS + " complete. A new board is ready..." : "اكتمل المستوى " + (levelIndex + 1) + ". جهّزنا لك لوحة مختلفة...");
       onSound("success");
       scheduleTimeout(() => {
         setLevelIndex(value => value + 1);
@@ -292,7 +300,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
   };
 
   useEffect(() => {
-    onHud(learningHud(score, matched.length / 2, combo, levelIndex, complete && levelIndex === KIDS_LEVEL_COUNT - 1));
+    onHud(learningHud(score, matched.length / 2, combo, levelIndex, complete && levelIndex === MEMORY_LEVELS - 1));
   }, [combo, complete, levelIndex, matched.length, onHud, score]);
 
   return (
@@ -424,7 +432,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
           );
         })}
       </div>
-      <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={complete && levelIndex === WUDU_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
@@ -510,10 +518,10 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
     if (nextIndex >= steps.length) {
       const finalScore = nextScore + 500;
       setState(prev => ({ ...prev, order: [...prev.order, order], score: finalScore, streak: nextStreak, stepIndex: nextIndex, completed: true }));
-      if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+      if (levelIndex + 1 < WUDU_LEVELS) {
         runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, { score: finalScore, collectibles: steps.length, combo: nextStreak });
         advancingRef.current = true;
-        setFeedback(isEnglish ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. A new water station is ahead..." : "اكتمل المستوى " + (levelIndex + 1) + ". محطة ماء جديدة في الطريق...");
+        setFeedback(isEnglish ? "Level " + (levelIndex + 1) + "/" + WUDU_LEVELS + " complete. A new water station is ahead..." : "اكتمل المستوى " + (levelIndex + 1) + ". محطة ماء جديدة في الطريق...");
         onSound("success");
         scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
       } else {
@@ -532,14 +540,14 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
   };
 
   useEffect(() => {
-    onHud(learningHud(state.score, state.stepIndex, state.streak, levelIndex, state.completed && levelIndex === KIDS_LEVEL_COUNT - 1));
+    onHud(learningHud(state.score, state.stepIndex, state.streak, levelIndex, state.completed && levelIndex === WUDU_LEVELS - 1));
   }, [levelIndex, onHud, state]);
 
   const waterLevel = Math.min(100, Math.round((state.stepIndex / Math.max(1, steps.length)) * 100));
 
   return (
     <KidsGameStage theme="sea" ariaLabel={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))}><KidsGameWorld gameId="wudu-challenge" />
-      <KidsGameHeader eyebrow="WUDU CHALLENGE" title={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))} description={isEnglish ? "Order the verified Arabic wudu steps from the lesson." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={waterLevel} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="WUDU CHALLENGE" title={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))} description={isEnglish ? "Order the verified Arabic wudu steps from the lesson." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={waterLevel} label={levelLabel(levelIndex, isEnglish, WUDU_LEVELS)} /></div>} />
       <div className="px-4 sm:px-6">
       {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Step wording remains in the verified Arabic source.</p>}
       <KidsGameHud items={[
@@ -631,7 +639,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
           ))}
         </div>
       </div>
-      <GameToast tone={state.completed && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={state.completed && levelIndex === VERSE_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
@@ -715,7 +723,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
   const score = Math.max(0, answer.length * 220 + (complete ? 500 : 0) - mistakes * rules.mistakePenalty);
 
   useEffect(() => {
-    const levelHud = learningHud(score, answer.length, Math.max(0, answer.length - mistakes), levelIndex, complete && levelIndex === KIDS_LEVEL_COUNT - 1);
+    const levelHud = learningHud(score, answer.length, Math.max(0, answer.length - mistakes), levelIndex, complete && levelIndex === VERSE_LEVELS - 1);
     onHud(levelHud);
     if (levelResetPendingRef.current) {
       levelResetPendingRef.current = false;
@@ -724,10 +732,10 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     if (!complete || completionRef.current) return;
     completionRef.current = true;
     const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < VERSE_LEVELS) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
       onSound("success");
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. A new word order is ready..." : "أكملت المستوى " + (levelIndex + 1) + ". ترتيب جديد للكلمات جاهز...");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + VERSE_LEVELS + " complete. A new word order is ready..." : "أكملت المستوى " + (levelIndex + 1) + ". ترتيب جديد للكلمات جاهز...");
       scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
     } else {
       const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
@@ -781,7 +789,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
 
   return (
     <KidsGameStage theme="library" ariaLabel={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))}><KidsGameWorld gameId="verse-puzzle" />
-      <KidsGameHeader eyebrow="VERSE PUZZLE" title={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="VERSE PUZZLE" title={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish, VERSE_LEVELS)} /></div>} />
       {isEnglish && <p role="note" className="mx-4 mt-3 text-xs leading-6 text-brand-cream/55 sm:mx-6">Quran text is kept in its verified original Arabic wording.</p>}
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "gold" },
@@ -806,7 +814,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
           })}
         </div>
       </div>
-      <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      <GameToast tone={complete && levelIndex === QUIZ_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
@@ -860,7 +868,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     [allQuestions, difficulty, restartToken]
   );
   const quizLevelCount = useMemo(
-    () => quizLevelCountFor(difficulty, runOrder.length, KIDS_LEVEL_COUNT),
+    () => quizLevelCountFor(difficulty, runOrder.length, QUIZ_LEVELS),
     [difficulty, runOrder.length]
   );
 
@@ -965,7 +973,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     if (levelIndex + 1 < quizLevelCount) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
       onSound("success");
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. More questions are ahead..." : "أكملت المستوى " + (levelIndex + 1) + ". أسئلة مختلفة في الطريق...");
+      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + QUIZ_LEVELS + " complete. More questions are ahead..." : "أكملت المستوى " + (levelIndex + 1) + ". أسئلة مختلفة في الطريق...");
       scheduleTimeout(() => setLevelIndex(value => value + 1), 700);
     } else {
       const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
@@ -1023,7 +1031,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
       <KidsGameStage theme="library" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}><KidsGameWorld gameId="zikr-quiz" />
         <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "You have finished the current set of verified Arabic questions." : meta.subtitleAr} />
         <div className="mx-4 rounded-[2rem] border border-brand-gold/20 bg-black/20 p-8 text-center sm:mx-6">
-          <KidCharacter variant="reader" state={levelIndex === KIDS_LEVEL_COUNT - 1 ? "celebrate" : "think"} size={92} />
+          <KidCharacter variant="reader" state={levelIndex === QUIZ_LEVELS - 1 ? "celebrate" : "think"} size={92} />
           <h4 className="mt-3 text-3xl font-black text-brand-cream">{isEnglish ? (levelIndex === quizLevelCount - 1 ? "Journey complete" : "Level complete") : (levelIndex === quizLevelCount - 1 ? "أنهيت الرحلة" : "اكتمل المستوى")}</h4>
           <p className="mt-2 text-brand-cream/60">{isEnglish ? "Correct answers: " + correct + " of " + questions.length + "." : "أجبت بشكل صحيح عن " + correct + " من " + questions.length + "."}</p>
         </div>
@@ -1035,7 +1043,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   return (
     <KidsGameStage theme="library" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}>
       <KidsGameWorld gameId="zikr-quiz" />
-      <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish, QUIZ_LEVELS)} /></div>} />
       <div className="px-3 sm:px-6">
       <div className="p-3 sm:p-4" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #10242e, #081820)" }}>
         {isEnglish && <p role="note" className="mb-2 text-[11px] leading-5" style={{ color: "rgba(246,239,221,0.55)" }}>Questions and answers stay in their verified Arabic. Only the game's own text follows the language setting.</p>}

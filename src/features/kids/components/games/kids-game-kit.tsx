@@ -148,9 +148,14 @@ export function KidsGameHeader({
         <h3 className="kids-stage-title mt-2 break-words text-2xl font-black leading-tight text-brand-cream sm:text-3xl lg:text-4xl">
           {title}
         </h3>
-        <p className="kids-stage-copy mt-2 break-words text-sm leading-6 text-brand-cream/65 sm:text-base sm:leading-7">
-          {description}
-        </p>
+        {/* A level's subtitle is authored or absent. An absent one is skipped rather than
+            rendered as an empty line: the header already has a title, and a gap under it reads
+            as something that failed to load. */}
+        {description ? (
+          <p className="kids-stage-copy mt-2 break-words text-sm leading-6 text-brand-cream/65 sm:text-base sm:leading-7">
+            {description}
+          </p>
+        ) : null}
       </div>
       {right}
     </header>
@@ -218,7 +223,11 @@ export function KidsGameHud({
           </span>
           <strong
             className="block break-words text-lg font-black leading-tight tabular-nums"
-            style={{ color: HUD_INK[item.tone ?? "plain"] }}
+            /* A count at zero is neutral, whatever its tone says. "الأخطاء ٠" in red is an
+               error indicator that reads as ON when nothing has gone wrong, and "النقاط ٠" in
+               gold makes an empty score look like an achievement. The tone arrives when the
+               number does. */
+            style={{ color: typeof item.value === "number" && item.value === 0 ? HUD_INK.plain : HUD_INK[item.tone ?? "plain"] }}
             title={typeof item.value === "number" ? String(safeGameNumber(item.value)) : undefined}
           >
             {typeof item.value === "number"

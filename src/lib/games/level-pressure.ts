@@ -1,5 +1,5 @@
 import type { GameDifficulty, GameId } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 /**
  * What each kids game spends.
@@ -218,9 +218,11 @@ export type LevelPressure = {
   allowance: number | null;
 };
 
-function safeLevelIndex(levelIndex: number) {
+function safeLevelIndex(levelIndex: number, gameId: GameId) {
   if (!Number.isFinite(levelIndex)) return 0;
-  return Math.max(0, Math.min(KIDS_LEVEL_COUNT - 1, Math.floor(levelIndex)));
+  // The bound is the game's own authored count. It used to be the shared thirty-level
+  // constant, which let a game with five levels be asked for its twenty-second.
+  return Math.max(0, Math.min(levelCountFor(gameId) - 1, Math.floor(levelIndex)));
 }
 
 function rampUp(spec: GoalSpec, difficulty: GameDifficulty, levelIndex: number) {
@@ -245,7 +247,7 @@ export function getLevelPressure(
   difficulty: GameDifficulty,
   levelIndex = 0
 ): LevelPressure {
-  const index = safeLevelIndex(levelIndex);
+  const index = safeLevelIndex(levelIndex, gameId);
   const spec = PRESSURE_SPECS[gameId];
   if (!spec) {
     // Action games keep their scarcity in their own rules; nothing to declare here.

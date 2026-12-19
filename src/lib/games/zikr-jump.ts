@@ -1,5 +1,6 @@
 import type { GameDifficulty } from "@/lib/games/registry";
-import { KIDS_LEVEL_COUNT, getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { levelCountFor } from "@/lib/games/level-counts";
 
 export type JumpPlatform = { x: number; y: number; width: number };
 export type JumpStar = { x: number; y: number };
@@ -28,9 +29,9 @@ export type ZikrJumpRules = {
 };
 
 const RULES: Record<GameDifficulty, ZikrJumpRules> = {
-  easy: { levelCount: KIDS_LEVEL_COUNT, lives: 5, gravity: 1450, jumpVelocity: 860, horizontalSpeed: 245, maxFallDistance: 2600, levelBonus: 260, starReward: 90, completionBonus: 900, hazardPenalty: 45 },
-  normal: { levelCount: KIDS_LEVEL_COUNT, lives: 4, gravity: 1525, jumpVelocity: 900, horizontalSpeed: 275, maxFallDistance: 2600, levelBonus: 380, starReward: 105, completionBonus: 1100, hazardPenalty: 80 },
-  hard: { levelCount: KIDS_LEVEL_COUNT, lives: 3, gravity: 1600, jumpVelocity: 940, horizontalSpeed: 300, maxFallDistance: 2600, levelBonus: 500, starReward: 125, completionBonus: 1400, hazardPenalty: 115 },
+  easy: { levelCount: levelCountFor("zikr-jump"), lives: 5, gravity: 1450, jumpVelocity: 860, horizontalSpeed: 245, maxFallDistance: 2600, levelBonus: 260, starReward: 90, completionBonus: 900, hazardPenalty: 45 },
+  normal: { levelCount: levelCountFor("zikr-jump"), lives: 4, gravity: 1525, jumpVelocity: 900, horizontalSpeed: 275, maxFallDistance: 2600, levelBonus: 380, starReward: 105, completionBonus: 1100, hazardPenalty: 80 },
+  hard: { levelCount: levelCountFor("zikr-jump"), lives: 3, gravity: 1600, jumpVelocity: 940, horizontalSpeed: 300, maxFallDistance: 2600, levelBonus: 500, starReward: 125, completionBonus: 1400, hazardPenalty: 115 },
 };
 
 const THEMES: ZikrJumpLevel["theme"][] = ["dawn","garden","courtyard","sky","moon","gold"];
@@ -78,7 +79,7 @@ export function getZikrJumpRules(difficulty: GameDifficulty): ZikrJumpRules { re
 export function getZikrJumpLevels(difficulty: GameDifficulty): ZikrJumpLevel[] {
   const cached = cache.get(difficulty);
   if (cached) return cached;
-  const levels = Array.from({ length: KIDS_LEVEL_COUNT }, (_, index) => buildLevel(index, difficulty));
+  const levels = Array.from({ length: levelCountFor("zikr-jump") }, (_, index) => buildLevel(index, difficulty));
   cache.set(difficulty, levels);
   return levels;
 }
