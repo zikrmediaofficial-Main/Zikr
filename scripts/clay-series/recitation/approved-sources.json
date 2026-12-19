@@ -1,6 +1,8 @@
 {
   "version": 2,
   "note": "The only sources a build may use for recitation. Editing a builder cannot widen this list. v1 populated 2026-12-15 from the rights record at docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md; v2 adds the Quran Foundation per-ayah AbdulBaset source on 2026-12-19, with its basis, hosts, credit line, storage condition, and the one thing the terms do not answer (advertising on a video).",
+  "whole_surah_files_note": "Byte counts in these records are measured from the downloaded file, never copied from an API. The Quran.com chapter API overstates every one of the nine surah files downloaded on 2026-12-19 - by between 1,200 and 118,368 bytes - so a record built from API metadata carries a size that never existed on disk.",
+  "verification_method": "A hash proves the bytes did not change; it does not prove the file is the chapter it claims. Every record here was verified twice: the downloaded file was hashed and measured, and its opening was matched against the per-ayah file for that chapter's first verse from the same source (verses.quran.com/AbdulBaset/Murattal/mp3/007001.mp3 and so on). The nine records from 2026-12-19 match at 0.964 to 0.981. A record without that second check says only that a file exists.",
   "sources": [
     {
       "id": "aqib-azeez-cc0",

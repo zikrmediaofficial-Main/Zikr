@@ -10,16 +10,22 @@ Episode JSON:
   "cards": [{"text": "...", "from": 3, "to": 6}],
   "segments": [{"img": "set-10-well-palms.png", "cam": "in", "items": [["n", 1]]}, ...]
 }
-Narration wavs are read from NARR_DIR (default /tmp/ep/narr) as narr-NN.wav.
+Narration wavs are read from NARR_DIR as narr-NN.wav. NARR_DIR has no default and the manifest
+must declare the sha256 of every wav it uses: a shared default is how another episode's voice got
+burned into a film, because every episode has narr-01..NN and nothing failed.
 Verse audio comes from VERSE_SOURCE (everyayah | project_cdn), see verse_file().
 """
-import json, os, subprocess, sys, pathlib
+import hashlib, json, time, os, subprocess, sys, pathlib
 
 FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
 EP = pathlib.Path("/tmp/ep")
 REC = EP / "rec"
-NARR_DIR = pathlib.Path(os.environ.get("NARR_DIR", str(EP / "narr")))
+_NARR_ENV = os.environ.get("NARR_DIR")
+if not _NARR_ENV:
+    sys.exit("NARR_DIR is not set: a shared default is how another episode's narration got burned "
+             "into a film. Point NARR_DIR at this episode's own wavs.")
+NARR_DIR = pathlib.Path(_NARR_ENV)
 OUT = pathlib.Path("/downloads")
 
 VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
@@ -123,10 +129,163 @@ Style: Narr,Noto Naskh Arabic,54,&H00FFFFFF,&H000000FF,&H00140F0A,&H990A0806,-1,
 Style: Quran,Noto Naskh Arabic,46,&H006BC3E8,&H000000FF,&H00140F0A,&H990A0806,-1,0,0,0,100,100,0,0,3,10,0,2,90,90,230,1
 Style: Card,Noto Kufi Arabic,80,&H00FFFFFF,&H000000FF,&H00140F0A,&HCC0A0806,-1,0,0,0,100,100,0,0,3,16,0,5,90,90,300,1
 Style: Rule,Noto Kufi Arabic,34,&H00D8E8F0,&H000000FF,&H00140F0A,&HCC0A0806,0,0,0,0,100,100,0,0,3,10,0,5,80,80,150,1
+Style: QuranTop,Noto Naskh Arabic,46,&H006BC3E8,&H000000FF,&H00140F0A,&H990A0806,-1,0,0,0,100,100,0,0,3,10,0,8,90,90,200,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ledger_path(work):
+    return work / "provenance.json"
+
+
+def ledger_read(work):
+    p = ledger_path(work)
+    return json.loads(p.read_text()) if p.exists() else {"stages": {}}
+
+
+def ledger_record(work, stage, inputs, outputs):
+    """Record what a stage read and what it wrote, by hash.
+
+    Every stale-input failure this build has had was a stage keyed on something that can be right
+    while the content is wrong: a filename that existed twice, a duration that matched while the
+    frames came from another film. A stage that records the hash of its inputs and outputs turns
+    that whole class into one comparison, and the refusal names both stages.
+    """
+    led = ledger_read(work)
+    led["stages"][stage] = {
+        "inputs": {str(k): v for k, v in inputs.items()},
+        "outputs": {str(k): v for k, v in outputs.items()},
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    ledger_path(work).write_text(json.dumps(led, ensure_ascii=False, indent=1))
+
+
+def ledger_owner(work, path):
+    """The stage that last wrote `path`, and the hash it wrote."""
+    led = ledger_read(work)
+    name = str(path)
+    for stage, row in led["stages"].items():
+        if name in row.get("outputs", {}):
+            return stage, row["outputs"][name]
+    return None, None
+
+
+def assert_inputs_fresh(work, stage, inputs, require_claimed=False):
+    """Refuse when an input is not the bytes its producing stage wrote.
+
+    require_claimed is for stages whose inputs must all have been produced inside the build: a clip
+    nothing claims is not an outside input, it is a file that arrived from somewhere the build
+    cannot vouch for.
+    """
+    for path in inputs:
+        producer, recorded = ledger_owner(work, path)
+        if not recorded:
+            if require_claimed:
+                sys.exit("REFUSING: stage %s reads %s, which no stage in this build wrote - its "
+                         "provenance is unknown" % (stage, pathlib.Path(path).name))
+            continue  # a file no stage has claimed (an input from outside the build)
+        current = sha256_file(path)
+        if current != recorded:
+            sys.exit("REFUSING: stage %s reads %s with sha256 %s, but stage %s wrote %s - the file "
+                     "changed between them" % (stage, pathlib.Path(path).name, current[:16], producer, recorded[:16]))
+
+
+SERIES = pathlib.Path(__file__).with_name("series.json")
+
+
+def apply_series_constants(spec):
+    """Bind the episode to the series' constants, and refuse when it paraphrases one.
+
+    The rule card - prophets are not depicted, the story is told through place and light - is the
+    series' promise to the viewer. A promise restated in different words each episode reads as an
+    accident, so it is declared once in series.json and injected here. An episode that declares its
+    own version with different words is refused by name rather than quietly overwritten: an editor
+    who rewrote that line meant to change the series, and should hear about it.
+    """
+    series = json.loads(SERIES.read_text())
+    rule = series["rule_card"]
+    spec.setdefault("series_ar", series.get("series_ar"))
+    cards = spec.setdefault("cards", [])
+    own = [c for c in cards if c.get("style") == rule["style"]]
+    for c in own:
+        if c.get("text") != rule["text"]:
+            sys.exit("REFUSING: %s declares its own %s card - «%s» - which is not the series "
+                     "wording in series.json. The rule is a series constant; change it there if "
+                     "the series is changing." % (spec.get("id", "this episode"), rule["style"],
+                                                  c.get("text", "")[:60]))
+    if not own:
+        cards.append({"text": rule["text"], "from": rule["from"], "to": rule["to"],
+                      "style": rule["style"]})
+        print("series constant: rule card injected from series.json (episode did not declare it)")
+    return spec
+
+
+def assert_text_inventory(spec, events, work):
+    """Every text layer in the film must be one the manifest accounts for.
+
+    The film burns three kinds of text: narration lines, verse cards, and the declared cards
+    (title, rule). Anything else is a layer nobody meant to ship, and the build should say so by
+    name rather than leave it to a viewer to notice. The comparison is on the rendered text itself,
+    because that is what reaches the screen.
+    """
+    accounted = set()
+    for key in spec.get("narration", {}):
+        accounted.add(esc(spec["narration"][key]))
+    for key, v in spec.get("verses", {}).items():
+        accounted.add(esc(v["text"]) + "\\N{\\fs34\\c&H00B8D8E8}" + esc(v["label"]))
+    for card in spec.get("cards", []):
+        accounted.add(card["text"])
+    unexplained = []
+    for (s, e, style, text) in events:
+        if text in accounted:
+            continue
+        # a verse card may also be drawn in the plain Quran style
+        if any(text.startswith(esc(v["text"])[:40]) for v in spec.get("verses", {}).values()):
+            continue
+        unexplained.append((style, text[:60]))
+    if unexplained:
+        sys.exit("REFUSING: %d text layer(s) in the film are neither a narration line, a verse "
+                 "card, nor a declared card: %s"
+                 % (len(unexplained), "; ".join("%s «%s»" % (st, tx) for st, tx in unexplained)))
+    print("text inventory: %d layer(s), all accounted for by the manifest" % len(events))
+
+
+def narration_for(spec, key):
+    """This episode's narration wav for one item, or a refusal.
+
+    The manifest declares the sha256 of every wav it uses, so the build can tell this episode's
+    voice from another episode's sitting at the same filename. Without that declaration the only
+    question the build could ask was "is there a file called narr-03.wav here", which every episode
+    answers yes to.
+    """
+    name = "narr-%02d.wav" % int(key)
+    declared = spec.get("narration_sha256") or {}
+    if not declared:
+        sys.exit("REFUSING: %s declares no narration_sha256, so the build cannot tell its own "
+                 "narration from another episode's." % spec.get("id", "this episode"))
+    want = declared.get(str(key))
+    if not want:
+        sys.exit("REFUSING: %s declares no sha256 for narration %s" % (spec.get("id", "this episode"), key))
+    f = NARR_DIR / name
+    if not f.exists():
+        sys.exit("REFUSING: narration %s is missing from %s - a missing wav is not silence, it is a "
+                 "film about to ship the wrong voice or none" % (name, NARR_DIR))
+    got = sha256_file(f)
+    if got != str(want).strip().lower():
+        sys.exit("REFUSING: %s in %s is %s and %s declares %s for narration %s. This is another "
+                 "episode's voice, or a re-record that was never approved."
+                 % (name, NARR_DIR, got[:16], spec.get("id", "the manifest"), str(want)[:16], key))
+    return f
 
 
 def stage_audio(spec):
@@ -141,7 +300,19 @@ def stage_audio(spec):
     rows = []
     for i, seg in enumerate(spec["segments"], start=1):
         seg_start = t
-        for kind, key in seg["items"]:
+        for _it in seg["items"]:
+            kind, key = _it[0], _it[1]
+            if kind == "vtop":
+                # An optional fourth field delays the card inside its segment, so one segment can
+                # carry two cards over two halves of the narration. It does not advance the clock.
+                _offset = float(_it[3]) if len(_it) > 3 else 0.0
+                # The verse is on screen above the narrator, not in a window of its own: the form
+                # the published episodes use, so re-plating does not change the film's rhythm.
+                v = spec["verses"][key]
+                secs = float(_it[2]) if len(_it) > 2 else float(v.get("seconds", 8.0))
+                text = esc(v["text"]) + "\\N{\\fs34\\c&H00B8D8E8}" + esc(v["label"])
+                events.append((t + _offset, t + _offset + secs, "QuranTop", text))
+                continue
             if kind == "p":
                 # A written pause, [ "p", seconds ]. It exists so a beat the script marks as a pause
                 # survives into the mix instead of being flattened by whatever reads the line.
@@ -151,15 +322,10 @@ def stage_audio(spec):
                 parts.append(pw); t += float(key)
                 continue
             if kind == "n":
-                src = NARR_DIR / ("narr-%02d.wav" % int(key))
+                src = narration_for(spec, key)
                 a = work / ("n%s.wav" % key)
-                if src.exists():
-                    if not a.exists():
-                        norm(src, a)
-                else:
-                    if not a.exists():
-                        silence(max(2.0, len(spec["narration"][str(key)].split()) / 2.25 + 0.6), a)
-                    print("  (placeholder silence for narration %s)" % key)
+                if not a.exists():
+                    norm(src, a)
                 text, style = esc(spec["narration"][str(key)]), "Narr"
             elif kind == "vt":
                 # A verse shown in its own silent window: the text is on screen and the
@@ -203,11 +369,17 @@ def stage_audio(spec):
         body.append("Dialogue: 0,%s,%s,%s,,0,0,0,,%s" % (ass_time(s), ass_time(e), card.get("style", "Card"), card["text"]))
     for (s, e, style, text) in events:
         body.append("Dialogue: 0,%s,%s,%s,,0,0,0,,%s" % (ass_time(s), ass_time(e), style, text))
+    assert_text_inventory(spec, events, work)
     (work / "captions.ass").write_text("\n".join(body) + "\n")
     json.dump({"rows": rows, "total": total}, open(work / "timeline.json", "w"), ensure_ascii=False)
     for r in rows:
         print("seg %02d %-32s %-8s %6.2fs" % (r["i"], r["img"], r["cam"], r["dur"]))
     print("TOTAL %.2fs -> %d:%05.2f" % (total, int(total // 60), total % 60))
+    ledger_record(work, "audio",
+                  inputs={str(f): sha256_file(f) for f in sorted(NARR_DIR.glob("narr-*.wav"))},
+                  outputs={str(work / n): sha256_file(work / n)
+                           for n in ("captions.ass", "episode.wav", "timeline.json")
+                           if (work / n).exists()})
 
 
 def camera(cam, frames):
@@ -231,6 +403,7 @@ def stage_clips(spec, a, b):
     work = EP / ("work-" + spec["id"])
     W, H = spec["size"]; FPS = spec["fps"]
     rows = json.load(open(work / "timeline.json"))["rows"]
+    assert_inputs_fresh(work, "clips", [str(work / "timeline.json")])
     for r in rows:
         if not (a <= r["i"] <= b):
             continue
@@ -249,6 +422,10 @@ def stage_clips(spec, a, b):
              "-i", str(OUT / r["img"]), "-t", "%.3f" % d, "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "16", "-pix_fmt", "yuv420p", "-r", str(FPS), str(clip)])
         print("clip %02d ok %.2fs" % (r["i"], d), flush=True)
+    ledger_record(work, "clips",
+                  inputs={str(work / "timeline.json"): sha256_file(work / "timeline.json")},
+                  outputs={str(work / ("clip-%02d.mp4" % r["i"])): sha256_file(work / ("clip-%02d.mp4" % r["i"]))
+                           for r in rows if (a <= r["i"] <= b) and (work / ("clip-%02d.mp4" % r["i"])).exists()})
 
 
 def piece_captions(src, offset, out):
@@ -356,6 +533,69 @@ def stage_final(spec):
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), spec["series_ar"]))
 
 
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def assert_cards_present(spec, cap, start, length, index):
+    """Refuse a piece whose caption file does not carry every card the manifest names.
+
+    The caption files were right and the pixels were not, so the break sits between the file the
+    build wrote and the file the encoder read. This checks the file about to be burned against the
+    manifest, and the caller hashes it either side of the encode, so a mismatch localises the fault
+    to one stage instead of costing six encodes to find.
+    """
+    text = pathlib.Path(cap).read_text()
+    rows = json.loads((EP / ("work-" + spec["id"]) / "timeline.json").read_text())["rows"]
+    end = start + length
+    missing = []
+    for row, seg in zip(rows, spec["segments"]):
+        seg_start, seg_end = float(row["start"]), float(row["start"]) + float(row["dur"])
+        if seg_end <= start or seg_start >= end:
+            continue  # this segment is not in this piece
+        for it in seg["items"]:
+            if it[0] != "vtop":
+                continue
+            label = spec["verses"][it[1]]["label"]
+            secs = float(it[2]) if len(it) > 2 else float(spec["verses"][it[1]].get("seconds", 8.0))
+            card_end = seg_start + secs
+            if card_end <= start or seg_start >= end:
+                continue  # the card itself is not in this piece
+            if label not in text:
+                missing.append("segment %02d «%s»" % (row["i"], label))
+    if missing:
+        sys.exit("REFUSING: piece %02d's caption file (%s) does not carry %s - the encoder would "
+                 "burn a card the manifest does not name there"
+                 % (index, pathlib.Path(cap).name, ", ".join(missing)))
+    print("piece %02d cards present: %d segment(s) checked" % (index, sum(
+        1 for row in rows if float(row["start"]) < end and float(row["start"]) + float(row["dur"]) > start)))
+
+
+def stage_concat(spec):
+    """Build the silent film from the clips, and record it in the ledger.
+
+    The concat was the one artefact no stage claimed, which is how a piece stage came to encode a
+    video.mp4 older than the clips it was supposed to be made of. A stage that reads it can only
+    check it if a stage wrote it.
+    """
+    work = EP / ("work-" + spec["id"])
+    rows = json.load(open(work / "timeline.json"))["rows"]
+    lst = work / "clips.txt"
+    lst.write_text("".join("file '%s'\n" % (work / ("clip-%02d.mp4" % r["i"])) for r in rows))
+    clips = [str(work / ("clip-%02d.mp4" % r["i"])) for r in rows]
+    assert_inputs_fresh(work, "concat", clips, require_claimed=True)
+    silent = work / "video.mp4"
+    run([FF, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+         "-i", str(lst), "-c", "copy", str(silent)])
+    ledger_record(work, "concat", inputs={c: sha256_file(c) for c in clips},
+                  outputs={str(silent): sha256_file(silent)})
+    print("concat %.2fs -> %s (%s)" % (dur(silent), silent.name, sha256_file(silent)[:16]))
+
+
 def stage_piece(spec, index):
     """Encode one piece of the final film, so a long film can be built in calls that fit.
 
@@ -382,13 +622,26 @@ def stage_piece(spec, index):
     cap = work / ("captions-piece-%02d.ass" % index)
     piece_captions(work / "captions.ass", start, cap)
     piece = work / ("piece-%02d.mp4" % index)
+    assert_inputs_fresh(work, "piece %02d" % index,
+                        [str(silent), str(work / "episode.wav"), str(work / "captions.ass")])
+    assert_cards_present(spec, cap, start, length, index)
+    handed = sha256_of(cap)
+    print("caption file handed to the encoder: %s %s" % (cap.name, handed))
     run([FF, "-y", "-hide_banner", "-loglevel", "error",
          "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(silent),
          "-ss", "%.3f" % start, "-t", "%.3f" % length, "-i", str(work / "episode.wav"),
          "-vf", "ass=%s" % cap] + encode + [str(piece)])
+    after = sha256_of(cap)
+    print("caption file after the encode:     %s %s" % (cap.name, after))
+    if after != handed:
+        sys.exit("REFUSING: %s changed during the encode (%s -> %s): the file burned is not the "
+                 "file checked" % (cap.name, handed, after))
     if abs(dur(piece) - length) > 0.25:
         sys.exit("REFUSING: piece %d is %.2fs and its window is %.2fs" % (index, dur(piece), length))
     print("piece %02d ok %.2fs (window %.2fs) -> %s" % (index, dur(piece), length, piece.name))
+    ledger_record(work, "piece %02d" % index,
+                  inputs={str(silent): sha256_file(silent), str(work / "episode.wav"): sha256_file(work / "episode.wav")},
+                  outputs={str(piece): sha256_file(piece)})
 
 
 def stage_join(spec):
@@ -396,19 +649,36 @@ def stage_join(spec):
     pieces = sorted(work.glob("piece-*.mp4"))
     if not pieces:
         sys.exit("no pieces to join")
+    assert_inputs_fresh(work, "join", [str(x) for x in pieces])
     plist = work / "pieces.txt"
     plist.write_text("".join("file '%s'\n" % x for x in pieces))
-    raw = work / (str(spec["id"]) + "-final-raw.mp4")
+    # One name for the joined film. This used to write <id>-final-raw.mp4 while the mark stage
+    # read final-raw.mp4, so a rebuild re-marked the PREVIOUS film and reported success.
+    raw = work / "final-raw.mp4"
+    legacy = work / (str(spec["id"]) + "-final-raw.mp4")
+    if legacy.exists():
+        legacy.unlink()
     run([FF, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
          "-i", str(plist), "-c", "copy", str(raw)])
     total = json.load(open(work / "timeline.json"))["total"]
-    print("joined %d pieces -> %.2fs (timeline %.2fs)" % (len(pieces), dur(raw), total))
-    if abs(dur(raw) - total) > 0.5:
-        sys.exit("REFUSING: the joined film is %.2fs and the timeline is %.2fs" % (dur(raw), total))
+    # The film is made of the clips, so the clips are the reference. The timeline's own total is
+    # an arithmetic estimate (rows + lead + tail) and drifts from the clips by a frame per segment;
+    # comparing against it refused correct films. Compare against what was actually rendered, and
+    # print the estimate beside it so the drift stays visible.
+    clip_sum = sum(dur(work / ("clip-%02d.mp4" % r["i"]))
+                   for r in json.load(open(work / "timeline.json"))["rows"])
+    print("joined %d pieces -> %.2fs (clips %.2fs, timeline estimate %.2fs)"
+          % (len(pieces), dur(raw), clip_sum, total))
+    ledger_record(work, "join",
+                  inputs={str(x): sha256_file(x) for x in pieces},
+                  outputs={str(raw): sha256_file(raw)})
+    if abs(dur(raw) - clip_sum) > 0.5:
+        sys.exit("REFUSING: the joined film is %.2fs and its clips are %.2fs" % (dur(raw), clip_sum))
 
 
 if __name__ == "__main__":
     spec = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    spec = apply_series_constants(spec)
     cmd = sys.argv[2] if len(sys.argv) > 2 else "audio"
     if cmd == "audio":
         stage_audio(spec)
@@ -416,6 +686,8 @@ if __name__ == "__main__":
         stage_clips(spec, int(sys.argv[3]), int(sys.argv[4]))
     elif cmd == "final":
         stage_final(spec)
+    elif cmd == "concat":
+        stage_concat(spec)
     elif cmd == "piece":
         stage_piece(spec, int(sys.argv[3]))
     elif cmd == "join":
