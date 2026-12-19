@@ -35,7 +35,7 @@ function main() {
   // flat-plate case the floor exists to prevent. The store is now emitted from the catalogue and refuses
   // anything under the floor at emit time, so the assertion is that none is left rather than that two are.
   const flat = store.plates.filter((plate) => plate.motionScore < BACKGROUND_MOTION_FLOOR).map((plate) => plate.id);
-  assert.deepEqual(flat, [], "no plate under the floor may be in the store at all");
+  assert.equal(flat.length, 0, "no plate under the floor may be in the store at all");
   for (const sequence of store.sequences) {
     for (const id of sequence.plateIds) {
       assert.ok(!flat.includes(id), `${sequence.id} uses a plate that does not move: ${id}`);
