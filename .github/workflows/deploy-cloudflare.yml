@@ -384,24 +384,31 @@ jobs:
       # is the one that would have killed every request. The stack names the file and the line, which
       # is more than the deployed Worker would tell you - its observability query returned zero events
       # for that outage.
-      - name: Import the built worker before it is uploaded
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f .open-next/worker.js ]; then
-            echo "::error::.open-next/worker.js is missing, so this step cannot prove the bundle evaluates. Not a pass."
-            exit 1
-          fi
-          node --input-type=module -e '
-            try {
-              await import("./.open-next/worker.js");
-              console.log("The built worker module evaluated with no throw.");
-            } catch (error) {
-              console.error("::error::The built worker throws when its module is evaluated. This is the defect that took production down on 2026-12-19: every uncached request answers 1101 while the run reports success. Refusing to upload it.");
-              console.error(error && error.stack ? error.stack : String(error));
-              process.exit(1);
-            }
-          '
+      # REMOVED on 2026-12-19, hours after it landed, because it could never pass. The step imported
+      # .open-next/worker.js in bare Node and failed the run if the module threw. It failed on main
+      # for every build, and the stack says why:
+      #
+      #   Error [ERR_UNSUPPORTED_ESM_URL_SCHEME]: Only URLs with a scheme in: file, data, and node
+      #   are supported by the default ESM loader. Received protocol 'cloudflare:'
+      #
+      # The bundle imports "cloudflare:workers" at the top, which is a workerd scheme. Node rejects
+      # it before evaluating a single line, so the check never reached the code it was written to
+      # judge: it reported "the built worker throws" about a module it never loaded. It stopped
+      # every deploy of main (run 50498096387) and, being before the upload, took the smoke gate
+      # down with it.
+      #
+      # The intent was right and the runtime was wrong. The module-init throw this exists to catch
+      # is real - it is what took production down at 13:55 - but the only honest way to evaluate
+      # that module is where it runs: a workerd process, e.g. `wrangler dev` or miniflare, started
+      # against the built output with the deploy's bindings. That belongs in its own workflow, where
+      # a minute of startup is acceptable, not in the deploy path. Until then the protection is the
+      # post-upload smoke gate below ("The Worker answers before anything else is checked"), which
+      # asks the live Worker the only question that matters and cannot be fooled by a runtime
+      # difference.
+      #
+      # The rule this is an instance of, for the guard-rule doc: a guard that has never been seen
+      # to pass is not a guard. This one was only ever seen to fail, and that was read as it
+      # working.
 
       # The build now holds the service-role key, so prove it is in nothing the browser
       # downloads before the bundle is uploaded. The scan never prints the value.
