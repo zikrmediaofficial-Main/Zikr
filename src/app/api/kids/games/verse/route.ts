@@ -12,7 +12,11 @@ export async function GET(request: NextRequest) {
   const requestedLevel = Number(request.nextUrl.searchParams.get("level") ?? "0");
   const levelIndex = Number.isInteger(requestedLevel) ? requestedLevel : 0;
   const reference = getVersePuzzleReference(difficulty, levelIndex);
-  const ayah = await getAyahFromDb(reference.surah, reference.ayah, "ar");
+  // One ayah, one row. The default local path parses the whole mushaf file and
+  // exceeds the Worker's resource limit, which is why this route answered 503.
+  const ayah = await getAyahFromDb(reference.surah, reference.ayah, "ar", {
+    local: false,
+  });
 
   if (!ayah?.text?.trim()) {
     return NextResponse.json(

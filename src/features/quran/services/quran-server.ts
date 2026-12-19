@@ -394,9 +394,18 @@ export async function searchLocalQuran(
 export async function getAyahFromDb(
   surahId: number,
   ayahNumber: number,
-  locale: Locale = "ar"
+  locale: Locale = "ar",
+  /**
+   * The local path reads the whole mushaf file (about 8 MB) and parses it to answer
+   * for one ayah. That is fine on a server with a warm cache and it is what a Worker
+   * cannot do inside a request budget: the verse route answered 503 to every call
+   * because of it. A caller that wants one ayah on a Worker passes local: false and
+   * takes the single-row query instead.
+   */
+  options: { local?: boolean } = {}
 ): Promise<Ayah | null> {
-  if (locale !== "en") {
+  const useLocal = options.local !== false;
+  if (useLocal && locale !== "en") {
     try {
       const rows = await getLocalSurahRows(surahId);
       const local = rows.find((row) => row.ayah_number === ayahNumber);
