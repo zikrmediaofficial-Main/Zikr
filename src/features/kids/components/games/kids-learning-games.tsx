@@ -858,6 +858,22 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     () => seededShuffle(allQuestions, "quiz-run:" + difficulty + ":" + restartToken),
     [allQuestions, difficulty, restartToken]
   );
+  // The card says seven levels on normal, and the game has to end where the card says.
+  // The level count is the pool divided by what each level asks for, computed by walking the
+  // same curve the levels use, so the number a parent reads and the number of levels a child
+  // plays are the same number.
+  const quizLevelCount = useMemo(() => {
+    if (runOrder.length === 0) return 1;
+    let used = 0;
+    let level = 0;
+    while (used < runOrder.length && level < KIDS_LEVEL_COUNT) {
+      const goal = getLevelPressure("zikr-quiz", difficulty, level).goal ?? 5;
+      used += Math.max(4, Math.min(runOrder.length, goal));
+      level += 1;
+    }
+    return Math.max(1, level);
+  }, [difficulty, runOrder.length]);
+
   const questions = useMemo(() => {
     if (runOrder.length === 0) return [];
     let offset = 0;
@@ -947,7 +963,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   const score = correct * 280 + streak * 60 + Math.max(0, correct * 5 - Math.floor(seconds / 20));
 
   useEffect(() => {
-    const levelHud = learningHud(score, correct, streak, levelIndex, complete && levelIndex === KIDS_LEVEL_COUNT - 1);
+    const levelHud = learningHud(score, correct, streak, levelIndex, complete && levelIndex === quizLevelCount - 1);
     onHud(levelHud);
     if (levelResetPendingRef.current) {
       levelResetPendingRef.current = false;
@@ -956,7 +972,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     if (!complete || advancingRef.current) return;
     advancingRef.current = true;
     const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < KIDS_LEVEL_COUNT) {
+    if (levelIndex + 1 < quizLevelCount) {
       runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
       onSound("success");
       setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT + " complete. More questions are ahead..." : "أكملت المستوى " + (levelIndex + 1) + ". أسئلة مختلفة في الطريق...");
@@ -1018,10 +1034,10 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
         <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "You have finished the current set of verified Arabic questions." : meta.subtitleAr} />
         <div className="mx-4 rounded-[2rem] border border-brand-gold/20 bg-black/20 p-8 text-center sm:mx-6">
           <KidCharacter variant="reader" state={levelIndex === KIDS_LEVEL_COUNT - 1 ? "celebrate" : "think"} size={92} />
-          <h4 className="mt-3 text-3xl font-black text-brand-cream">{isEnglish ? (levelIndex === KIDS_LEVEL_COUNT - 1 ? "Journey complete" : "Level complete") : (levelIndex === KIDS_LEVEL_COUNT - 1 ? "أنهيت الرحلة" : "اكتمل المستوى")}</h4>
+          <h4 className="mt-3 text-3xl font-black text-brand-cream">{isEnglish ? (levelIndex === quizLevelCount - 1 ? "Journey complete" : "Level complete") : (levelIndex === quizLevelCount - 1 ? "أنهيت الرحلة" : "اكتمل المستوى")}</h4>
           <p className="mt-2 text-brand-cream/60">{isEnglish ? "Correct answers: " + correct + " of " + questions.length + "." : "أجبت بشكل صحيح عن " + correct + " من " + questions.length + "."}</p>
         </div>
-        <GameToast tone={levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+        <GameToast tone={levelIndex === quizLevelCount - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
       </KidsGameStage>
     );
   }
