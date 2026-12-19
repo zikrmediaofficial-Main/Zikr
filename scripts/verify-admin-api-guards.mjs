@@ -106,6 +106,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/social/facebook/connect/route.ts GET": ["social.manage", "social.publish"],
   "src/app/api/admin/social/youtube/callback/route.ts GET": ["social.manage", "social.publish"],
   "src/app/api/admin/social/youtube/connect/route.ts GET": ["social.manage", "social.publish"],
+  "src/app/api/admin/social/queue/[id]/text/route.ts PATCH": ["social.publish"],
   "src/app/api/admin/social/route.ts GET": ["social.manage"],
   "src/app/api/admin/social/route.ts POST": ["social.manage", "social.publish"],
   // Kids queue rows require the same administrator to also hold kids.manage; unknown legacy rows fail closed.
