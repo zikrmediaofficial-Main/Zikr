@@ -6,10 +6,10 @@ import type { YoutubeQueuePublicationState } from "../../src/features/videos/ser
 
 test("public summaries sanitize markup and redact service credentials", () => {
   const oldSecret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "example-secret-value";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-secret";
   try {
     assert.equal(
-      safePublicSummaryText("first line\n| <tag> `Bearer abc123 example-secret-value"),
+      safePublicSummaryText("first line\n| <tag> `Bearer abc123 test-secret"),
       "first line \\| &lt;tag&gt; \\`Bearer [redacted] [redacted]",
     );
   } finally {
