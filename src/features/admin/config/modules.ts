@@ -18,97 +18,87 @@ export type AdminModuleDefinition = {
 const routesFor = (key: string) =>
   ADMIN_NAVIGATION.find((group) => group.key === key)?.items.map((item) => item.href) ?? [];
 
+const permissionsFor = (key: string) =>
+  [...new Set((ADMIN_NAVIGATION.find((group) => group.key === key)?.items ?? []).map((item) => item.permission))];
+
 /**
  * بيانات ملكية الوحدات ومصادرها. المسارات نفسها لا تُنسخ هنا؛ تُقرأ من
  * ADMIN_NAVIGATION حتى لا ينفصل سجل الوحدات عن القائمة أو تتكرر المسارات.
  *
- * مالك الوحدة هو أقل دور يغطي كل صلاحياتها. وحيث لا يغطي أي دور مُفوَّض كل
- * الصلاحيات في وحدة واحدة (الإنتاج يجمع الفيديو والصوت، والنشر يجمع الاجتماعي
- * والتحليلات)، يكون المالك هو المدير الأعلى، وتبقى صلاحية كل صفحة هي ما يحكم
- * الوصول إليها فعليًا.
+ * مالك الوحدة هو أقل دور يغطي كل صلاحياتها. وستّ وحدات فقط: نفس الستة التي
+ * يراها المشرف في الشريط، لأن سجلًا يفصل ما يراه عن ما يملكه هو سجل يُخالف الواقع
+ * بعد أول تعديل.
  */
 export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
   {
-    key: "today",
-    label: "اليوم",
-    description: "لوحة التحكم ومركز القيادة والطوابير والتنبيهات والتذكيرات وصحة النظام.",
+    key: "now",
+    label: "الآن",
+    description: "ما يجري الآن: حالة النشر، والطوابير، والتنبيهات، والتذكيرات، وصحة النظام، ومركز القيادة.",
     basePath: "/admin",
-    routes: routesFor("today"),
+    routes: routesFor("now"),
     permission: "dashboard.view",
-    permissions: ["dashboard.view", "system.manage", "notifications.manage"],
-    sourceTables: ["admin_audit_events", "admin_queue_alert_deliveries", "admin_queue_alert_rules"],
+    permissions: permissionsFor("now"),
+    sourceTables: ["admin_audit_events", "admin_queue_alert_deliveries", "admin_queue_alert_rules", "video_publish_slots"],
+    ownerRole: "super_admin",
+    status: "active",
+  },
+  {
+    key: "publishing",
+    label: "النشر",
+    description: "النشر: التحكم بأوقات النشر ومفاتيحه، والنشر الاجتماعي والمكتوب، وحملات الإشعارات.",
+    basePath: "/admin/video/control-centre",
+    routes: routesFor("publishing"),
+    permission: "social.manage",
+    permissions: permissionsFor("publishing"),
+    sourceTables: ["video_publish_slots", "video_publish_slot_versions", "social_publish_queue", "social_sync_jobs", "admin_settings"],
     ownerRole: "super_admin",
     status: "active",
   },
   {
     key: "content",
     label: "المحتوى",
-    description: "المكتبة والتحرير والتصنيفات والأقسام والبحث، ومصادر المحتوى والمعرفة والأنبياء والغزوات.",
+    description: "المحتوى: المكتبة والتحرير والبحث، والمعرفة الإسلامية، والتصنيفات والأقسام والمناسبات، والمصادر، وعالم الأطفال.",
     basePath: "/admin/content",
     routes: routesFor("content"),
-    permission: "content.manage",
-    permissions: ["content.manage", "library.manage", "knowledge.manage", "sections.manage", "sources.manage", "prophets.manage", "battles.manage"],
-    sourceTables: ["content_library", "articles", "stories", "content_publish_queue", "content_translation_queue", "content_sources", "hadiths", "duas", "prophets"],
+    permission: "battles.manage",
+    permissions: permissionsFor("content"),
+    sourceTables: ["content_library", "articles", "stories", "content_publish_queue", "content_translation_queue", "content_sources", "hadiths", "duas", "prophets", "kids_content", "kids_games", "kids_game_levels", "kids_game_questions", "kids_game_results"],
     ownerRole: "content_manager",
     status: "active",
   },
   {
     key: "production",
     label: "الإنتاج",
-    description: "الفيديو من الطلب إلى النشر، والصوت والتلاوات، ومكتبة الوسائط والذاكرة الداخلية.",
+    description: "الإنتاج: الفيديو من الطلب إلى النشر، والصوت والتلاوات، ومكتبة الوسائط والذاكرة الداخلية.",
     basePath: "/admin/video",
     routes: routesFor("production"),
-    permission: "video.manage",
-    permissions: ["video.read", "video.manage", "audio.manage", "media.manage", "system.manage"],
+    permission: "audio.manage",
+    permissions: permissionsFor("production"),
     sourceTables: ["video_generation_requests", "videos", "video_templates", "video_template_versions", "media_assets", "quran_audio", "site_audio_assets", "tawasheeh"],
     ownerRole: "super_admin",
     status: "active",
   },
   {
-    key: "publishing",
-    label: "النشر والتحليلات",
-    description: "النشر الاجتماعي والمكتوب، وحملات الإشعارات، وتحليلات المنصة والظهور والنمو والإيرادات.",
-    basePath: "/admin/social",
-    routes: routesFor("publishing"),
-    permission: "social.manage",
-    permissions: ["social.manage", "social.publish", "analytics.read", "site.metadata.manage", "system.manage"],
-    sourceTables: ["social_publish_queue", "social_sync_jobs", "social_platform_credentials", "articles", "videos"],
-    ownerRole: "super_admin",
-    status: "active",
-  },
-  {
-    key: "kids",
-    label: "عالم الأطفال",
-    description: "محتوى الأطفال والألعاب والمستويات والأصول والتحليلات.",
-    basePath: "/admin/kids",
-    routes: routesFor("kids"),
-    permission: "kids.manage",
-    permissions: ["kids.manage"],
-    sourceTables: ["kids_content", "kids_games", "kids_game_levels", "kids_game_questions", "kids_game_results"],
-    ownerRole: "moderator",
-    status: "active",
-  },
-  {
-    key: "techops",
-    label: "التشغيل التقني",
-    description: "أدوات أومنيس للمشروع والصفحات وسير العمل وقاعدة البيانات والوكلاء والكود والسحابة، وتجربة الموقع والتشغيل الآلي وحدود الخطط.",
-    basePath: "/admin/omnis/project",
-    routes: routesFor("techops"),
-    permission: "system.manage",
-    permissions: ["system.manage"],
-    sourceTables: ["admin_settings", "omnis_plan_entries", "admin_audit_events"],
-    ownerRole: "super_admin",
+    key: "measurement",
+    label: "القياس",
+    description: "القياس: تحليلات المنصة والأطفال والجمهور، وتحسين الظهور والبيانات الوصفية.",
+    basePath: "/admin/analytics",
+    routes: routesFor("measurement"),
+    permission: "analytics.read",
+    permissions: permissionsFor("measurement"),
+    sourceTables: ["admin_page_views", "site_settings", "articles", "videos"],
+    ownerRole: "seo_manager",
     status: "active",
   },
   {
     key: "system",
     label: "النظام",
-    description: "التدقيق والإصدار والمستخدمون والأمن وإعدادات النظام وأندرويد ومتغيرات التشغيل.",
-    basePath: "/admin/audit",
+    description: "النظام: الصحة، والمستخدمون والأدوار، والأمن وسجل التدقيق، والإصدار وأندرويد، والإعدادات والأسرار، وأدوات أومنيس.",
+    basePath: "/admin/health",
     routes: routesFor("system"),
-    permission: "audit.read",
-    permissions: ["audit.read", "release.manage", "users.read", "users.roles", "security.manage", "android.manage", "settings.manage"],
-    sourceTables: ["profiles", "admin_role_assignments", "admin_settings", "admin_audit_events"],
+    permission: "android.manage",
+    permissions: permissionsFor("system"),
+    sourceTables: ["profiles", "admin_role_assignments", "admin_settings", "admin_audit_events", "omnis_plan_entries"],
     ownerRole: "super_admin",
     status: "active",
   },

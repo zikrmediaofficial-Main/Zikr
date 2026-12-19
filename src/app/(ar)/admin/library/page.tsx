@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { countLabel } from "@/lib/i18n/arabic-count";
 import { LibraryPublishConfirm } from "@/features/admin/components/library-publish-confirm";
+import { AdminDestructiveAction } from "@/features/admin/components/admin-destructive-action";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { revalidatePath, updateTag } from 'next/cache';
 import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/server';
@@ -161,6 +162,12 @@ async function mutate(formData: FormData) {
 
   if (id && action === 'delete') {
     await requireAdminStepUp('content.delete', '/admin/library');
+    // The row used to carry a bare submit button: one click, no question. The question now
+    // lives in AdminDestructiveAction, and this is the half that a request cannot skip.
+    const confirmed = String(formData.get('confirmed') ?? '').trim();
+    const reason = String(formData.get('reason') ?? '').trim();
+    if (confirmed !== 'حذف') redirectLibrary({ error: 'الحذف يتطلب كتابة «حذف» في نافذة التأكيد.' });
+    if (reason.length < 4) redirectLibrary({ error: 'الحذف يتطلب سببًا يُسجَّل في سجل التدقيق.' });
     try {
       const current = await supabaseServerAdminRequest<Array<{ published: boolean }>>(
         `/rest/v1/content_library?select=published&id=eq.${encodeURIComponent(id)}&limit=1`,
@@ -300,7 +307,7 @@ export default async function AdminLibraryPage({
           {canSetReviewStatus && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="draft">مسودة</option><option value="editorial_review">مراجعة تحريرية</option><option value="scholarly_review">مراجعة علمية</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select><button className="rounded-lg border border-brand-gold/20 px-2 py-1 text-xs">حفظ</button></form>}
           {canPublish && !item.published && <LibraryPublishConfirm itemId={item.id} title={item.title_ar ?? item.title_en ?? "بدون عنوان"} sources={(sources ?? []).filter((s) => s.verified).map((s) => ({ id: s.id, label: s.name_ar ?? s.name_en ?? "بدون اسم" }))} action={mutate} disabled={!sourcesAvailable} disabledReason="تعذر قراءة المصادر، فلا يمكن اختيار مصدر للنشر." />}
           {canPublish && item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 px-2 py-1 text-xs text-amber-300">إلغاء النشر</button></form>}
-          {canDelete && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300">حذف</button></form>}
+          {canDelete && <AdminDestructiveAction action={mutate} fields={{ _action: 'delete', id: item.id }} label="حذف" title="حذف نهائي" objectLabel={item.title_ar ?? item.title_en ?? 'بدون عنوان'} verb="حذف" consequences={["تختفي من مكتبة المحتوى ومن الموقع عند التحديث القادم.", "لا يمكن استرجاعها من اللوحة؛ يبقى أثرها في سجل التدقيق فقط."]} />}
         </div>
       ),
     },

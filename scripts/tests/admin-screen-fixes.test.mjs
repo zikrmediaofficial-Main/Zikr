@@ -64,7 +64,10 @@ assert.ok(library.includes("{canSetReviewStatus && <form"), "Review-status form 
 assert.ok(library.includes("{canPublish && !item.published && <LibraryPublishConfirm"), "Publish control must render only for roles that may run it");
 assert.ok(library.includes("action={mutate}"), "Publish confirm must submit the page's own server action");
 assert.ok(library.includes("{canPublish && item.published && <form"), "Unpublish form must render only for roles that may run it");
-assert.ok(library.includes("{canDelete && <form"), "Delete form must render only for roles that may run it");
+// The delete control is now the shared destructive-action dialog rather than a bare form, so the
+// shape changed while the guard did not: it still renders only for a role that may run it, and it
+// still submits the page's own server action.
+assert.ok(library.includes("{canDelete && <AdminDestructiveAction action={mutate}"), "Delete control must render only for roles that may run it");
 assert.ok(library.includes("تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك"), "Library page must explain that hidden actions are role-gated");
 assert.ok(contentService.includes("getManagedContentCounts"), "Content service must expose exact inventory counts");
 assert.ok(contentService.split("count: \"exact\"").length - 1 >= 2 || contentService.split("count: 'exact'").length - 1 >= 2, "Content counts must use exact head counts");

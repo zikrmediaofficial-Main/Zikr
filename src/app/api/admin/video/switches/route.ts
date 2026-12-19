@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { key?: unknown; value?: unknown; reason?: unknown };
+  let body: { key?: unknown; value?: unknown; reason?: unknown; confirm?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -54,6 +54,18 @@ export async function POST(request: Request) {
   }
   if (typeof body.value !== "boolean") {
     return NextResponse.json({ error: "القيمة يجب أن تكون صحيحًا أو خطأ." }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  }
+  // Closing the factory stops publishing for everyone, and publishing must not stop by accident.
+  // The screen asks for the word «إيقاف» typed by hand; this refuses a request that did not carry
+  // it, so a curl with a reason alone cannot do what the screen refuses to do in one click.
+  if (key === "video_automation_enabled" && body.value === false) {
+    const confirm = typeof body.confirm === "string" ? body.confirm.trim() : "";
+    if (confirm !== "إيقاف") {
+      return NextResponse.json(
+        { error: "إيقاف التشغيل الآلي يتطلب كتابة «إيقاف» في نافذة التأكيد." },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    }
   }
   if (reason.length < 4) {
     return NextResponse.json(

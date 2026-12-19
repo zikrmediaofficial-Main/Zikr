@@ -93,15 +93,15 @@ for (const group of groups) {
   }
 }
 const items = groups.flatMap((group) => group.items);
-if (groups.length !== 7) failures.push("expected exactly seven canonical admin navigation zones");
-for (const label of ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"]) {
+if (groups.length !== 6) failures.push("expected exactly six canonical admin navigation zones");
+for (const label of ["الآن", "النشر", "المحتوى", "الإنتاج", "القياس", "النظام"]) {
   if (!groups.some((group) => group.label === label)) failures.push("missing canonical admin navigation zone: " + label);
 }
 const routeInventorySection = docs.split("## 1. جرد المسارات والصلاحيات")[1]?.split("## 2. نطاق الأدوار")[0] ?? "";
 const documentedGroups = [...routeInventorySection.matchAll(/^### (.+)$/gm)].map((match) => match[1].trim());
-const canonicalGroupLabels = ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"];
+const canonicalGroupLabels = ["الآن", "النشر", "المحتوى", "الإنتاج", "القياس", "النظام"];
 if (documentedGroups.join("|") !== canonicalGroupLabels.join("|")) {
-  failures.push("admin governance headings must match the seven canonical navigation zones in the same order");
+  failures.push("admin governance headings must match the six canonical navigation zones in the same order");
 }
 if (!items.length) failures.push("no canonical navigation items were parsed");
 if (items.some((item) => !item.label.trim() || !item.permission.trim())) failures.push("navigation item has an empty label or permission");

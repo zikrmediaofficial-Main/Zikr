@@ -9,6 +9,7 @@ import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/adm
 import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { Button } from "@/components/ui/button";
 import { scheduleContentPublishAction, cancelContentPublishAction, safeDeleteContentAction, safeTogglePublishAction } from "../content-actions";
+import { AdminDestructiveAction } from "@/features/admin/components/admin-destructive-action";
 import type { ManagedContentItem, ScheduledContentItem } from "@/features/admin/services/content";
 import { formatLocalDateTimeInputValue, getLocalDateTimeOffsetMinutes, localDateTimeToUtcIso } from "@/features/admin/services/content-schedule";
 
@@ -147,14 +148,19 @@ export function ContentConsole({ content, scheduled, scheduledAvailable = true, 
               </form>
             ) : null}
             {canDelete ? (
-              <form action={safeDeleteContentAction}>
-                <input type="hidden" name="table" value={item.table} />
-                <input type="hidden" name="id" value={item.id} />
-                <input type="hidden" name="updatedAt" value={item.updated_at} />
-                <Button size="sm" variant="ghost" type="submit" className="text-red-300">
-                  حذف
-                </Button>
-              </form>
+              <AdminDestructiveAction
+                action={safeDeleteContentAction}
+                fields={{ table: item.table, id: item.id, updatedAt: item.updated_at }}
+                label="حذف"
+                title="حذف نهائي"
+                objectLabel={item.title}
+                verb="حذف"
+                consequences={[
+                  "يختفي من الموقع والتطبيق عند التحديث القادم.",
+                  "لا يمكن استرجاعه من اللوحة؛ يبقى أثره في سجل التدقيق فقط.",
+                ]}
+                buttonClassName="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300"
+              />
             ) : null}
           </div>
         );

@@ -4,6 +4,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import { Fragment, createElement, useEffect, useMemo, useRef, useState } from "react";
 import { matchesAdminSearch } from "@/features/admin/utils/admin-search";
+import { doorForPath } from "@/features/admin/config/navigation-layout";
 import {
   Activity,
   Baby,
@@ -62,7 +63,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type AdminNavItem = { href: string; label: string; icon: string; caption?: string };
+export type AdminNavItem = { href: string; label: string; icon: string; caption?: string; door?: true; parent?: string };
 export type AdminNavGroup = { key: string; group: string; icon: string; items: AdminNavItem[] };
 
 const ICONS: Record<string, LucideIcon> = {
@@ -141,6 +142,10 @@ function getActiveHref(pathname: string, groups: AdminNavGroup[]) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
+function doorCount(group: AdminNavGroup) {
+  return group.items.filter((item) => item.door).length;
+}
+
 function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2 px-3 text-[10px] font-bold tracking-wide text-ink-faint" dir="rtl">
@@ -148,7 +153,7 @@ function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean 
         <AdminIcon name={group.icon} size={14} />
         <span className="truncate">{group.group}</span>
       </span>
-      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-ink-faint">{group.items.length}</span> : null}
+      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-ink-faint">{doorCount(group)}</span> : null}
     </div>
   );
 }
@@ -162,15 +167,15 @@ function NavCaption({ caption, className = "" }: { caption: string; className?: 
   );
 }
 
-function NavItemLink({ item, active, compact = false }: { item: AdminNavItem; active: boolean; compact?: boolean }) {
+function NavItemLink({ item, active, compact = false, nested = false }: { item: AdminNavItem; active: boolean; compact?: boolean; nested?: boolean }) {
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`group flex items-center gap-2.5 rounded-xl border text-sm transition-colors ${compact ? "px-2.5 py-2 text-xs" : "px-3 py-2.5"} ${active ? "border-brand-gold/25 bg-brand-gold/15 text-brand-gold" : "border-transparent text-ink-soft hover:border-brand-gold/15 hover:bg-brand-gold/8 hover:text-brand-gold"}`}
+      className={`group flex items-center gap-2.5 rounded-xl border text-sm transition-colors ${nested ? "me-1 ms-5 px-2.5 py-1.5 text-[12.5px]" : compact ? "px-2.5 py-2 text-xs" : "px-3 py-2.5"} ${active ? "border-brand-gold/25 bg-brand-gold/15 text-brand-gold" : "border-transparent text-ink-soft hover:border-brand-gold/15 hover:bg-brand-gold/8 hover:text-brand-gold"}`}
       dir="rtl"
     >
-      <AdminIcon name={item.icon} size={compact ? 14 : 16} strokeWidth={active ? 2.2 : 1.8} className="shrink-0" />
+      <AdminIcon name={item.icon} size={nested ? 13 : compact ? 14 : 16} strokeWidth={active ? 2.2 : 1.8} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {active ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-gold" aria-hidden="true" /> : null}
     </Link>
@@ -180,6 +185,7 @@ function NavItemLink({ item, active, compact = false }: { item: AdminNavItem; ac
 export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname();
   const activeHref = getActiveHref(pathname, groups);
+  const activeDoor = doorForPath(groups, pathname);
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const filteredGroups = useMemo(() => {
@@ -201,10 +207,13 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  // The nav is taller than the viewport at every admin route: 61 links across ten
-  // groups. With a min-height it stretched the flex row to its own height, so a short
-  // page ended its content a third of the way down and left the rest empty cream. It
-  // now owns its own scroll and stops at the viewport, and the page ends with its content.
+  // The nav is taller than the viewport at every admin route. With a min-height it
+  // stretched the flex row to its own height, so a short page ended its content a third
+  // of the way down and left the rest empty cream. It now owns its own scroll and stops
+  // at the viewport, and the page ends with its content.
+  //
+  // It draws 22 doors and the children of the open one, not all 62 pages: the rest are
+  // one click away under their door and always findable from Ctrl+K.
   return (
     <aside data-admin-nav className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-brand-gold/12 bg-paper-raised lg:flex" style={{ height: "calc(100vh - 4rem)", maxHeight: "calc(100vh - 4rem)", position: "sticky", top: "4rem" }}>
       <div className="border-b border-brand-gold/10 px-5 py-5">
@@ -230,12 +239,14 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
           <section key={group.key} className="mb-5">
             <GroupHeading group={group} count />
             <ul className="space-y-1" role="list">
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  {item.caption ? <NavCaption caption={item.caption} /> : null}
-                  <NavItemLink item={item} active={item.href === activeHref} />
-                </li>
-              ))}
+              {group.items
+                .filter((item) => item.door || (item.parent && item.parent === activeDoor))
+                .map((item) => (
+                  <li key={item.href}>
+                    {item.caption ? <NavCaption caption={item.caption} /> : null}
+                    <NavItemLink item={item} active={item.href === activeHref} nested={!item.door} />
+                  </li>
+                ))}
             </ul>
           </section>
         ))}
@@ -249,6 +260,7 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
 export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname();
   const activeHref = getActiveHref(pathname, groups);
+  const activeDoor = doorForPath(groups, pathname);
   const activeGroup = useMemo(() => groups.find((group) => group.items.some((item) => item.href === activeHref)) ?? groups[0], [activeHref, groups]);
   // Collapsed by default. This used to open on the active group, so on a phone the
   // first screen of every admin page was a menu instead of the page.
@@ -318,7 +330,7 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
             <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
             <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-white px-3 py-3 text-sm text-ink outline-none focus:border-brand-gold/40">
               <option value="">اختر مجموعة الإدارة</option>
-              {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
+              {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({doorCount(group)})</option>)}
             </select>
           </div>
           {mobileQuery.trim() ? (
@@ -328,12 +340,14 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
           ) : open ? (
             <div className="rounded-xl border border-brand-gold/10 bg-paper-sunk p-2">
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">
-                {(groups.find((group) => group.group === open)?.items ?? []).map((item) => (
-                  <Fragment key={item.href}>
-                    {item.caption ? <NavCaption caption={item.caption} className="col-span-full px-1 pt-1" /> : null}
-                    <NavItemLink item={item} active={item.href === activeHref} compact />
-                  </Fragment>
-                ))}
+                {(groups.find((group) => group.group === open)?.items ?? [])
+                  .filter((item) => item.door || (item.parent && item.parent === activeDoor))
+                  .map((item) => (
+                    <Fragment key={item.href}>
+                      {item.caption ? <NavCaption caption={item.caption} className="col-span-full px-1 pt-1" /> : null}
+                      <NavItemLink item={item} active={item.href === activeHref} compact />
+                    </Fragment>
+                  ))}
               </div>
             </div>
           ) : null}

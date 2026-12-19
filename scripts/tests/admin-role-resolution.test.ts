@@ -73,7 +73,9 @@ assert.match(contentPage, /canDelete=\{canDelete\}/);
 // the gate being on the action, not about how the JSX is wrapped.
 assert.match(contentConsole, /canPublish \? \(\s*<form action=\{safeTogglePublishAction\}/);
 assert.match(contentConsole, /canPublish && scheduledAvailable/);
-assert.match(contentConsole, /canDelete \? \(\s*<form action=\{safeDeleteContentAction\}/);
+// The delete control became the shared destructive-action dialog; the gate is still on the action
+// itself, so the assertion follows the action and not the element around it.
+assert.match(contentConsole, /canDelete \? \(\s*<AdminDestructiveAction\s+action=\{safeDeleteContentAction\}/);
 
 assert.equal(hasAdminPermission("moderator", "kids.manage"), true);
 assert.equal(hasAdminPermission("moderator", "media.manage"), false);

@@ -34,14 +34,28 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   // ADMIN_NAVIGATION remains the registry; the sidebar layout only groups it for display.
   void ADMIN_NAVIGATION;
+  const allowed = (permission: string) => hasAdminPermission(role, permission as AdminPermission);
+  // A door stays visible when the door page is allowed or when any child under it is:
+  // hiding a door because its own page is denied would hide every child with it, and a
+  // role that may open «المصادر» but not «إدارة المحتوى» would lose the way there.
   const visibleGroups: AdminNavGroup[] = buildSidebarGroups()
     .map((group) => ({
       key: group.key,
       group: group.group,
       icon: group.icon,
       items: group.items
-        .filter((item) => hasAdminPermission(role, item.permission as AdminPermission))
-        .map(({ href, label, icon, caption }) => ({ href, label, icon, ...(caption ? { caption } : {}) })),
+        .filter((item) =>
+          item.door
+            ? allowed(item.permission) || group.items.some((child) => child.parent === item.href && allowed(child.permission))
+            : allowed(item.permission),
+        )
+        .map(({ href, label, icon, door, parent }) => ({
+          href,
+          label,
+          icon,
+          ...(door ? { door: true as const } : {}),
+          ...(parent ? { parent } : {}),
+        })),
     }))
     .filter((group) => group.items.length > 0);
 

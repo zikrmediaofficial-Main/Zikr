@@ -37,6 +37,10 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
   const [slotOutcome, setSlotOutcome] = useState<Record<string, Outcome>>({});
   const [slotReason, setSlotReason] = useState<Record<string, string>>({});
   const [slotMinute, setSlotMinute] = useState<Record<string, string>>({});
+  // Stopping the factory is the one write on this screen that stops publishing for everyone.
+  // It gets its own panel and a typed word; opening it stays one click, as he asked.
+  const [stopOpen, setStopOpen] = useState(false);
+  const [stopTyped, setStopTyped] = useState("");
 
   const setOne = (key: string, value: Outcome) => setOutcome((current) => ({ ...current, [key]: value }));
 
@@ -51,7 +55,13 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
       const response = await fetch("/api/admin/video/switches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: item.key, value: !(item.value === true), reason }),
+        body: JSON.stringify({
+          key: item.key,
+          value: !(item.value === true),
+          reason,
+          // Only the stop carries it; opening is one click and stays one click.
+          ...(item.key === "video_automation_enabled" && item.value === true ? { confirm: stopTyped.trim() } : {}),
+        }),
       });
       const payload = (await response.json().catch(() => null)) as
         | { error?: string; current?: boolean; versionId?: string | null; versionError?: string | null }
@@ -117,6 +127,8 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
         <div className="grid gap-3 md:grid-cols-2">
           {switches.map((item) => {
             const state = outcome[item.key] ?? { kind: "idle" as const };
+            const isStop = item.key === "video_automation_enabled" && item.value === true;
+            const stopReady = (reasons[item.key] ?? "").trim().length >= 4 && stopTyped.trim() === "إيقاف";
             return (
               <div key={item.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 surface-light p-5">
                 <p className="text-xs text-ink-faint">{item.labelAr}</p>
@@ -133,17 +145,62 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
                   className="mt-1 w-full rounded-xl border border-brand-gold/15 bg-black/25 px-3 py-2 text-sm text-brand-cream/85"
                   placeholder="لماذا تُغيّر هذا المفتاح الآن؟"
                 />
-                <button
-                  type="button"
-                  onClick={() => flip(item)}
-                  disabled={state.kind === "busy"}
-                  className="mt-3 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-bold text-brand-gold disabled:opacity-50"
-                >
-                  {/* The label is derived from the state it acts on and names that switch: a button that
-                      reads the same on an open and a closed switch is the control not reflecting what it
-                      controls, which is the defect this whole night has been about. */}
-                  {item.value === true ? "اقفل " + item.labelAr : "افتح " + item.labelAr}
-                </button>
+                {isStop ? (
+                  <div className="mt-3 rounded-xl border border-red-400/25 bg-red-500/5 p-3">
+                    <p className="text-[11px] leading-6 text-red-200/85">
+                      إيقاف التشغيل الآلي يوقف التوليد والنشر معًا. الأوقات القادمة تُتخطّى ولا تُنشر لاحقًا تلقائيًا.
+                      الفتح يبقى نقرة واحدة في أي وقت.
+                    </p>
+                    {stopOpen ? (
+                      <>
+                        <label className="mt-3 block text-[11px] text-ink-faint" htmlFor="stop-confirm">
+                          للمتابعة اكتب <b className="text-red-200">إيقاف</b>
+                        </label>
+                        <input
+                          id="stop-confirm"
+                          value={stopTyped}
+                          onChange={(event) => setStopTyped(event.target.value)}
+                          autoComplete="off"
+                          className="mt-1 w-full rounded-xl border border-red-400/25 bg-black/25 px-3 py-2 text-sm text-brand-cream/85"
+                        />
+                        <div className="mt-3 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => { if (stopReady) void flip(item); }}
+                            disabled={!stopReady || state.kind === "busy"}
+                            className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-200 disabled:opacity-40"
+                          >
+                            إيقاف التشغيل الآلي
+                          </button>
+                          <button type="button" onClick={() => { setStopOpen(false); setStopTyped(""); }} className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-cream/60">
+                            إلغاء
+                          </button>
+                        </div>
+                        <p className="mt-2 text-[10px] leading-5 text-brand-cream/40">الزر معطّل حتى يُكتب السبب (٤ أحرف على الأقل) وكلمة «إيقاف».</p>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setStopOpen(true)}
+                        className="mt-3 rounded-xl border border-red-400/30 px-4 py-2 text-sm font-bold text-red-200/90"
+                      >
+                        إيقاف…
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => flip(item)}
+                    disabled={state.kind === "busy"}
+                    className="mt-3 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-bold text-brand-gold disabled:opacity-50"
+                  >
+                    {/* The label is derived from the state it acts on and names that switch: a button that
+                        reads the same on an open and a closed switch is the control not reflecting what it
+                        controls, which is the defect this whole night has been about. */}
+                    {item.value === true ? "اقفل " + item.labelAr : "افتح " + item.labelAr}
+                  </button>
+                )}
                 {state.kind !== "idle" ? <p className={"mt-2 text-xs leading-6 " + tone(state)}>{state.text}</p> : null}
               </div>
             );

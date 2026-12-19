@@ -1,38 +1,39 @@
 import { ADMIN_NAVIGATION } from "@/features/admin/config/navigation";
 
-export type AdminSidebarCaption = {
-  /** يُعرض العنوان الفرعي فوق هذا المسار داخل القسم. */
-  before: string;
-  label: string;
-};
-
 export type AdminSidebarSection = {
   key: string;
   label: string;
   icon: string;
+  /** Every page in this section, in display order: doors and the children that follow them. */
   hrefs: readonly string[];
-  /**
-   * عناوين فرعية داخل القسم عندما يجمع القسم أكثر من نوع عمل، مثل الفيديو والصوت
-   * داخل «الإنتاج». لا تُكرَّر الصفحة ولا يتغيّر ترتيبها؛ العنوان يُلصق بأول صفحة
-   * في مقطعه فقط.
-   */
-  captions?: readonly AdminSidebarCaption[];
 };
 
 /**
  * ترتيب العرض في الشريط الجانبي فقط. ADMIN_NAVIGATION يبقى سجل الملكية والصلاحيات،
- * وهذا الملف يحدد كيف تُجمّع الصفحات للمشرف: سبعة أقسام بدل عشرة، بترتيب يبدأ من
- * ما يحتاجه كل يوم وينتهي بما يُلمس مرة في الشهر.
+ * وهذا الملف يحدد كيف تُرتّب الصفحات للمشرف: ستة أقسام، تبدأ من ما يجري الآن وتنتهي
+ * بما يُلمس مرة في الشهر.
  *
- * أي صفحة غير مذكورة هنا تظهر تلقائيًا في قسم "أخرى" حتى لا تختفي صفحة من القائمة،
- * واختبار admin-navigation-coverage يمنع أن نحتاج هذا الاحتياط.
+ * كل صفحة مسجّلة تظهر هنا مرة واحدة بالضبط، لكن الشريط لا يرسمها كلها: يرسم الأبواب
+ * (door) دائمًا، وأبناء الباب المفتوح فقط. الصفحة لا تفقد مكانها، تفقد فقط ثمنها على
+ * كل شاشة.
  */
 export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
   {
-    key: "today",
-    label: "اليوم",
+    key: "now",
+    label: "الآن",
     icon: "activity",
-    hrefs: ["/admin", "/admin/omnis", "/admin/queues", "/admin/notifications", "/admin/reminders", "/admin/health"],
+    hrefs: ["/admin", "/admin/queues", "/admin/notifications", "/admin/reminders"],
+  },
+  {
+    key: "publishing",
+    label: "النشر",
+    icon: "send",
+    hrefs: [
+      "/admin/video/control-centre",
+      "/admin/social",
+      "/admin/social/written-studio",
+      "/admin/omnis/push",
+    ],
   },
   {
     key: "content",
@@ -42,17 +43,20 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/content",
       "/admin/library",
       "/admin/editorial",
-      "/admin/categories",
-      "/admin/occasions",
-      "/admin/relations",
-      "/admin/sections",
       "/admin/search",
-      "/admin/sources",
       "/admin/knowledge",
       "/admin/prophets",
       "/admin/battles",
+      "/admin/categories",
+      "/admin/sections",
+      "/admin/relations",
+      "/admin/occasions",
+      "/admin/sources",
+      "/admin/kids",
+      "/admin/kids/games",
+      "/admin/kids/levels",
+      "/admin/kids/assets",
     ],
-    captions: [{ before: "/admin/sources", label: "المادة المرجعية" }],
   },
   {
     key: "production",
@@ -60,7 +64,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     icon: "clapperboard",
     hrefs: [
       "/admin/video",
-      "/admin/video/control-centre",
       "/admin/video/requests",
       "/admin/video/studio",
       "/admin/video/studio/curated",
@@ -77,38 +80,27 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/site-audio",
       "/admin/memory",
     ],
-    captions: [
-      { before: "/admin/video", label: "الفيديو" },
-      { before: "/admin/audio", label: "الصوت والوسائط" },
-    ],
   },
   {
-    key: "publishing",
-    label: "النشر والتحليلات",
-    icon: "send",
+    key: "measurement",
+    label: "القياس",
+    icon: "bar-chart-3",
+    hrefs: ["/admin/analytics", "/admin/seo"],
+  },
+  {
+    key: "system",
+    label: "النظام",
+    icon: "shield",
     hrefs: [
-      "/admin/social",
-      "/admin/social/written-studio",
-      "/admin/omnis/push",
-      "/admin/analytics",
-      "/admin/seo",
-    ],
-    captions: [
-      { before: "/admin/social", label: "النشر" },
-      { before: "/admin/analytics", label: "التحليلات والقياس" },
-    ],
-  },
-  {
-    key: "kids",
-    label: "عالم الأطفال",
-    icon: "baby",
-    hrefs: ["/admin/kids", "/admin/kids/games", "/admin/kids/levels", "/admin/kids/assets"],
-  },
-  {
-    key: "techops",
-    label: "التشغيل التقني",
-    icon: "workflow",
-    hrefs: [
+      "/admin/health",
+      "/admin/users",
+      "/admin/security",
+      "/admin/audit",
+      "/admin/release",
+      "/admin/android",
+      "/admin/settings",
+      "/admin/secrets",
+      "/admin/omnis",
       "/admin/omnis/project",
       "/admin/omnis/studio",
       "/admin/omnis/pages",
@@ -121,24 +113,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/automation",
       "/admin/free-tier",
     ],
-    captions: [
-      { before: "/admin/omnis/project", label: "أومنيس" },
-      { before: "/admin/omnis/experience", label: "التشغيل والصيانة" },
-    ],
-  },
-  {
-    key: "system",
-    label: "النظام",
-    icon: "shield",
-    hrefs: [
-      "/admin/audit",
-      "/admin/release",
-      "/admin/users",
-      "/admin/security",
-      "/admin/android",
-      "/admin/settings",
-      "/admin/secrets",
-    ],
   },
 ];
 
@@ -146,27 +120,42 @@ export type AdminSidebarGroup = {
   key: string;
   group: string;
   icon: string;
-  items: { href: string; label: string; icon: string; permission: string; caption?: string }[];
+  items: {
+    href: string;
+    label: string;
+    icon: string;
+    permission: string;
+    /** The door this page hangs under, when it is not itself a door. */
+    parent?: string;
+    door?: true;
+  }[];
 };
 
-/** يبني مجموعات الشريط الجانبي من السجل، دون إسقاط أي مسار ودون تكراره. */
+/**
+ * يبني مجموعات الشريط الجانبي من السجل، دون إسقاط أي مسار ودون تكراره.
+ *
+ * الأبواب والأبناء يُشتقّان من السجل: الباب هو ما يحمل `door`، وما يليه في نفس القسم
+ * بلا `door` هو ابنه. لا قائمة أبواب ثانية تُصان يدويًا، فلا يمكن أن ينفصل ما يُرسم
+ * عما هو مسجَّل.
+ */
 export function buildSidebarGroups(): AdminSidebarGroup[] {
   const registry = new Map(ADMIN_NAVIGATION.flatMap((group) => group.items).map((item) => [item.href, item] as const));
   const placed = new Set<string>();
   const groups: AdminSidebarGroup[] = ADMIN_SIDEBAR_LAYOUT.map((section) => {
-    const captions = new Map((section.captions ?? []).map((caption) => [caption.before, caption.label] as const));
-    return {
-      key: section.key,
-      group: section.label,
-      icon: section.icon,
-      items: section.hrefs.flatMap((href) => {
-        const item = registry.get(href);
-        if (!item || placed.has(href)) return [];
-        placed.add(href);
-        const caption = captions.get(href);
-        return [{ href: item.href, label: item.label, icon: item.icon, permission: item.permission, ...(caption ? { caption } : {}) }];
-      }),
-    };
+    const items: AdminSidebarGroup["items"] = [];
+    let door: string | undefined;
+    for (const href of section.hrefs) {
+      const item = registry.get(href);
+      if (!item || placed.has(href)) continue;
+      placed.add(href);
+      if (item.door) {
+        door = href;
+        items.push({ href: item.href, label: item.label, icon: item.icon, permission: item.permission, door: true });
+      } else {
+        items.push({ href: item.href, label: item.label, icon: item.icon, permission: item.permission, ...(door ? { parent: door } : {}) });
+      }
+    }
+    return { key: section.key, group: section.label, icon: section.icon, items };
   });
   const rest = [...registry.values()].filter((item) => !placed.has(item.href));
   if (rest.length) {
@@ -178,4 +167,22 @@ export function buildSidebarGroups(): AdminSidebarGroup[] {
     });
   }
   return groups;
+}
+
+/** الأبواب وحدها: ما يُرسم في الشريط دائمًا. */
+export function sidebarDoors(groups: AdminSidebarGroup[]) {
+  return groups.flatMap((group) => group.items.filter((item) => item.door).map((item) => ({ ...item, group: group.group })));
+}
+
+/**
+ * الباب الذي تنتمي إليه صفحة ما: الباب نفسه إن كانت بابًا، أو أبوها إن كانت ابنًا.
+ * تُستخدم لإبراز الباب في الشريط ولإظهار أبنائه، فصفحة داخل باب مفتوح لا تختفي.
+ */
+export function doorForPath(groups: readonly { items: readonly { href: string; door?: true; parent?: string }[] }[], pathname: string): string | undefined {
+  const items = groups.flatMap((group) => group.items);
+  const match = (href: string) => href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const exact = items.filter((item) => match(item.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  if (!exact) return undefined;
+  if (exact.door) return exact.href;
+  return exact.parent ?? exact.href;
 }

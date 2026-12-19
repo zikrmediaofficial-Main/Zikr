@@ -44,7 +44,10 @@ if (!seoManagerPermissions.includes("site.metadata.manage")) {
   failures.push("seo_manager must retain the dedicated public site metadata permission.");
 }
 
-const kidsModule = ADMIN_MODULES.find((item) => item.key === "kids");
+// Kids is no longer a module of its own: its pages hang under المحتوى as one door with three
+// children. The invariant is unchanged - whichever module owns the kids routes must declare
+// the restricted-answer table - so it is found by route rather than by key.
+const kidsModule = ADMIN_MODULES.find((item) => item.routes.includes("/admin/kids"));
 if (!kidsModule?.sourceTables.includes("kids_game_questions")) {
   failures.push("Kids module ownership inventory must include the restricted-answer kids_game_questions table.");
 }

@@ -20,28 +20,41 @@ const navigation = read(navigationPath);
 // The spec of record is the seven-section rebuild: اليوم، المحتوى، الإنتاج، النشر والتحليلات،
 // عالم الأطفال، التشغيل التقني، النظام. It replaced the nine-group shape when the sections
 // were rebuilt, so this list is the rebuild's own architecture, not a description of it.
+// The spec of record is the six-section rebuild: الآن، النشر، المحتوى، الإنتاج، القياس،
+// النظام. It replaced the seven-group shape when the sidebar stopped listing all 62 pages
+// and started drawing 22 doors with their children under them, so this list is the
+// rebuild's own architecture, not a description of it. Every page is still here: a door
+// and its children are the same list, ordered.
 const CANONICAL_ARCHITECTURE = {
-  "اليوم": [
-    ["/admin", "لوحة التحكم", "dashboard.view"],
-    ["/admin/omnis", "مركز القيادة والتحكم", "system.manage"],
+  "الآن": [
+    ["/admin", "لوحة اليوم", "dashboard.view"],
     ["/admin/queues", "مركز الطوابير", "dashboard.view"],
     ["/admin/notifications", "التنبيهات", "notifications.manage"],
     ["/admin/reminders", "التذكيرات", "notifications.manage"],
-    ["/admin/health", "صحة النظام", "system.manage"],
+  ],
+  "النشر": [
+    ["/admin/video/control-centre", "مركز التحكم بالنشر", "video.read"],
+    ["/admin/social", "مركز النشر الاجتماعي", "social.manage"],
+    ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.manage"],
+    ["/admin/omnis/push", "حملات الإشعارات", "system.manage"],
   ],
   "المحتوى": [
     ["/admin/content", "إدارة المحتوى", "content.manage"],
     ["/admin/library", "مكتبة المحتوى", "library.manage"],
     ["/admin/editorial", "التحرير والنشر", "knowledge.manage"],
-    ["/admin/categories", "التصنيفات", "content.manage"],
-    ["/admin/occasions", "المناسبات", "content.manage"],
-    ["/admin/relations", "الربط بين المحتوى", "content.manage"],
-    ["/admin/sections", "الأقسام وترتيبها", "sections.manage"],
     ["/admin/search", "البحث والفهرسة", "content.manage"],
-    ["/admin/sources", "مصادر المحتوى", "sources.manage"],
     ["/admin/knowledge", "المعرفة الإسلامية", "knowledge.manage"],
     ["/admin/prophets", "الأنبياء", "prophets.manage"],
     ["/admin/battles", "الغزوات", "battles.manage"],
+    ["/admin/categories", "التصنيفات", "content.manage"],
+    ["/admin/sections", "الأقسام وترتيبها", "sections.manage"],
+    ["/admin/relations", "الربط بين المحتوى", "content.manage"],
+    ["/admin/occasions", "المناسبات", "content.manage"],
+    ["/admin/sources", "مصادر المحتوى", "sources.manage"],
+    ["/admin/kids", "محتوى الأطفال", "kids.manage"],
+    ["/admin/kids/games", "الألعاب", "kids.manage"],
+    ["/admin/kids/levels", "المستويات", "kids.manage"],
+    ["/admin/kids/assets", "الأصول", "kids.manage"],
   ],
   "الإنتاج": [
     ["/admin/video", "مركز الفيديو والإنتاج", "video.read"],
@@ -49,6 +62,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/studio", "استوديو الفيديو", "video.read"],
     ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.read"],
     ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.read"],
+    ["/admin/video/library", "مكتبة الفيديو", "video.read"],
     ["/admin/video/templates", "استوديو القوالب", "video.read"],
     ["/admin/video/qa", "ضبط الجودة", "video.read"],
     ["/admin/video/performance", "أداء الهوك", "video.read"],
@@ -60,20 +74,20 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/site-audio", "صوت الموقع والتذكيرات", "audio.manage"],
     ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.manage"],
   ],
-  "النشر والتحليلات": [
-    ["/admin/social", "مركز النشر الاجتماعي", "social.manage"],
-    ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.manage"],
-    ["/admin/omnis/push", "حملات الإشعارات", "system.manage"],
+  "القياس": [
     ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
     ["/admin/seo", "تحسين الظهور", "site.metadata.manage"],
   ],
-  "عالم الأطفال": [
-    ["/admin/kids", "محتوى الأطفال", "kids.manage"],
-    ["/admin/kids/games", "الألعاب", "kids.manage"],
-    ["/admin/kids/levels", "المستويات", "kids.manage"],
-    ["/admin/kids/assets", "الأصول", "kids.manage"],
-  ],
-  "التشغيل التقني": [
+  "النظام": [
+    ["/admin/health", "صحة النظام", "system.manage"],
+    ["/admin/users", "المستخدمون والأدوار", "users.read"],
+    ["/admin/security", "أمن لوحة الإدارة", "security.manage"],
+    ["/admin/audit", "سجل التدقيق", "audit.read"],
+    ["/admin/release", "مركز الإصدار", "release.manage"],
+    ["/admin/android", "إصدار أندرويد", "android.manage"],
+    ["/admin/settings", "إعدادات الإدارة", "settings.manage"],
+    ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.manage"],
+    ["/admin/omnis", "مركز القيادة والتحكم", "system.manage"],
     ["/admin/omnis/project", "مستكشف المشروع", "system.manage"],
     ["/admin/omnis/studio", "استوديو الموقع والتطبيق", "system.manage"],
     ["/admin/omnis/pages", "منشئ الصفحات", "system.manage"],
@@ -85,15 +99,6 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/omnis/experience", "تجربة الموقع", "system.manage"],
     ["/admin/automation", "التشغيل الآلي", "system.manage"],
     ["/admin/free-tier", "حدود الخطط المجانية", "system.manage"],
-  ],
-  "النظام": [
-    ["/admin/audit", "سجل التدقيق", "audit.read"],
-    ["/admin/release", "مركز الإصدار", "release.manage"],
-    ["/admin/users", "المستخدمون والأدوار", "users.read"],
-    ["/admin/security", "أمن لوحة الإدارة", "security.manage"],
-    ["/admin/android", "إصدار أندرويد", "android.manage"],
-    ["/admin/settings", "إعدادات الإدارة", "settings.manage"],
-    ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.manage"],
   ],
 };
 

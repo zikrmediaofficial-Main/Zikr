@@ -98,6 +98,13 @@ export async function safeTogglePublishAction(formData: FormData) {
 export async function safeDeleteContentAction(formData: FormData) {
   const admin = await requireAdminStepUp("content.delete", "/admin/content");
   await enforceAdminRateLimit(admin, "content.delete", 10, 60);
+  // The dialog is the question; this is the answer. A request that did not come through the
+  // dialog carries neither the typed verb nor a reason, and a dialog that only exists in the
+  // browser is a dialog a curl can skip.
+  const confirmed = String(formData.get("confirmed") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (confirmed !== "حذف") throw new Error("الحذف يتطلب كتابة «حذف» في نافذة التأكيد.");
+  if (reason.length < 4) throw new Error("الحذف يتطلب سببًا يُسجَّل في سجل التدقيق.");
   const { table, id, updatedAt } = getTarget(formData);
   if (!updatedAt) throw new Error("The content changed or the page is stale. Refresh before deleting.");
   await deleteManagedContent(table, id, updatedAt);
@@ -110,7 +117,7 @@ export async function safeDeleteContentAction(formData: FormData) {
     permission: "content.delete",
     resourceType: table,
     resourceId: id,
-    metadata: { protectedPublishedDelete: true, optimisticUpdatedAt: updatedAt },
+    metadata: { protectedPublishedDelete: true, optimisticUpdatedAt: updatedAt, reason },
   });
 }
 
