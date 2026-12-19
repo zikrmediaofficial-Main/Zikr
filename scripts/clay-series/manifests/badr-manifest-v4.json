@@ -175,7 +175,12 @@
     "note": "replaces the everyayah copies named in verses[*].files; those files are not to be used"
   },
   "audio_source": {
-    "source_id": "quran-foundation-abdulbaset-murattal"
+    "source_id": "quran-foundation-abdulbaset-murattal",
+    "chapters": [
+      3,
+      8
+    ],
+    "chapters_note": "الأنفال ٧ و٩ و١١ (الفصل ٨) وآل عمران ١٢٣ (الفصل ٣): الفصول التي تُتلى فعلاً في هذا الفيلم، مكتوبة هنا حتى يتحقق بوّابة النشر من النطاق دون تشغيل المُحلِّل."
   },
   "mark": {
     "position": "top-left",
