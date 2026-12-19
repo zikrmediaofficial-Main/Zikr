@@ -176,7 +176,6 @@ const expectedDatasets = {
   ayahs: 'ayahs',
   tafsir: 'tafsir',
   hadith_books: 'hadithBooks',
-  hadith: 'hadith',
   prophets: 'prophets',
   prophet_sections: 'prophetSections',
   battles: 'battles',
@@ -199,6 +198,32 @@ for (const [dataset, store] of Object.entries(expectedDatasets)) {
   if (!offlinePackSource.includes(`${dataset}: '${store}'`) && !offlinePackSource.includes(`${dataset}: "${store}"`)) failures.push(`Offline pack mapping missing ${dataset} -> ${store}`);
   if (!offlineDbSource.includes(`name: '${store}'`) && !offlineDbSource.includes(`name: "${store}"`)) failures.push(`IndexedDB store missing: ${store}`);
 }
+// The hadith corpus ships as one file or one file per book, and the manifest is what says which. This
+// check used to demand a bare `hadith` entry, so a correct split pack failed the gate with "Offline
+// manifest missing dataset: hadith" - the same defect as the readers that named the monolith by hand,
+// in the one place that was supposed to be checking the manifest rather than assuming its shape.
+const manifestDatasets = offlineManifest.datasets ?? {};
+const hadithBookDatasets = Object.keys(manifestDatasets).filter(
+  (name) => name.startsWith("hadith_") && name !== "hadith_books",
+);
+if (manifestDatasets.hadith && hadithBookDatasets.length > 0) {
+  failures.push("Offline manifest carries the corpus twice: a bare hadith entry and per-book entries");
+}
+if (!manifestDatasets.hadith && hadithBookDatasets.length === 0) {
+  failures.push("Offline manifest declares no hadith dataset");
+}
+for (const name of hadithBookDatasets) {
+  if (!manifestDatasets[name]) failures.push(`Offline manifest missing dataset: ${name}`);
+}
+const mapsHadithStore =
+  offlinePackSource.includes("hadith: 'hadith'") ||
+  offlinePackSource.includes('hadith: "hadith"') ||
+  offlinePackSource.includes("HADITH_DATASET_PREFIX");
+if (!mapsHadithStore) failures.push("Offline pack mapping missing the hadith store");
+if (!offlineDbSource.includes("name: 'hadith'") && !offlineDbSource.includes('name: "hadith"')) {
+  failures.push("IndexedDB store missing: hadith");
+}
+
 const expandedOfflineStores = {
   tawasheeh: 'tawasheeh',
   quran_reciters: 'quranReciters',
