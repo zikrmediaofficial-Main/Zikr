@@ -272,15 +272,23 @@ async function handlePurge(
  * invocations this exists to find are the ones that die, and a line written after the work never
  * appears for them. It stops by itself at the timestamp below - a probe that needs a deploy to
  * turn off is a probe that stays on.
+ *
+ * It writes at console.error, not console.log, and that is not a mistake. The first version used
+ * console.log and produced nothing: on 2026-12-19 between 04:42Z and 05:12Z this account's
+ * Workers Logs recorded 215 events at level=error and ZERO at level=log, while 190 API requests
+ * of my own were recorded as request events in the same window. The probe was in the deployed
+ * bundle (verified in the served script), was called before the handler, and was invisible
+ * because of the level it wrote at. console.error is the level this account actually captures,
+ * which the cache-version lines prove (26 events in 24h).
  */
-const API_PROBE_UNTIL = Date.parse("2026-12-19T08:00:00Z");
+const API_PROBE_UNTIL = Date.parse("2026-12-19T14:00:00Z");
 const API_PROBE_SAMPLE = 0.1;
 
 function probeApiInvocation(url: URL, request: Request): void {
   if (!url.pathname.startsWith("/api/")) return;
   if (Date.now() > API_PROBE_UNTIL) return;
   if (Math.random() >= API_PROBE_SAMPLE) return;
-  console.log(
+  console.error(
     JSON.stringify({ zikrApiProbe: 1, path: url.pathname, method: request.method, host: url.hostname }),
   );
 }
