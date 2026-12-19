@@ -38,3 +38,42 @@ export async function recordAdminAuditEvent(event: AdminAuditEvent): Promise<voi
     }),
   });
 }
+
+/**
+ * Record a refused administrative action, at the point where the refusal fires.
+ *
+ * The audit stream used to hold only what succeeded: a guard that returns before its handler
+ * leaves no trace, so a probe against a destructive route looked exactly like nothing happening.
+ * A record of successes is a history, not an audit - the event you most want is the one where
+ * somebody tried.
+ *
+ * `denied` is the vocabulary the table already carries (`success`, `denied`, `failed`), and it is
+ * the panel's own word for it («مرفوض»). The reason string is the sentence the caller would have
+ * received, stored as metadata so the record explains itself.
+ *
+ * This never throws: an audit write that fails must not turn a refusal into a 500, and it must not
+ * let the request through.
+ */
+export async function recordRefusedAdminAction(event: {
+  action: string;
+  permission?: AdminPermission;
+  resourceType?: string;
+  resourceId?: string | null;
+  reason: string;
+  requestId?: string | null;
+  metadata?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    await recordAdminAuditEvent({
+      action: event.action,
+      permission: event.permission,
+      resourceType: event.resourceType,
+      resourceId: event.resourceId ?? null,
+      outcome: "denied",
+      requestId: event.requestId ?? null,
+      metadata: { ...(event.metadata ?? {}), reason: event.reason },
+    });
+  } catch (error) {
+    console.error("[admin-audit] a refused action could not be recorded:", error);
+  }
+}
