@@ -117,6 +117,19 @@ jobs:
         shell: bash
         run: node scripts/generate-db-inventory.mjs
 
+      # The same class as the step above, one dataset further along. public/content-bundles/ is
+      # generated, gitignored and written by the build, and scripts/tests/article-english-body.test.ts
+      # reads public/content-bundles/article-files.json. The Quality Gate generates the bundles before
+      # its suite; this mirror did not, so the suite died on ENOENT for a file the gate had just
+      # written, and the required status ci/github: source-verify went red on commits whose real gate
+      # was green. Mirror the gate's step rather than teaching the test to tolerate a missing file.
+      - name: Generate the content bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-content-bundles.mjs
+        timeout-minutes: 5
+
       - name: Run the canonical verification suite
         shell: bash
         run: |
