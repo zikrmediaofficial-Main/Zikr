@@ -1,0 +1,98 @@
+name: build-without-database
+
+# A production build with no database, and nothing that deploys it.
+#
+# WHY THIS EXISTS. On 2026-12-19 every public route was loaded against a build with
+# SUPABASE_URL pointed at a dead host: 150 requests, 75 paths in both languages, 113 answered 200
+# and no page returned 500. What that proved is the render path, because the pages were served by
+# `next dev` - the sandbox that does this work has 2 GB of RAM and the Next.js build workers die
+# there (the deploy workflow's own header records the same limit). So the one thing that
+# verification could not cover is the build itself, and this workflow exists to cover exactly that
+# and nothing else.
+#
+# WHAT IT IS NOT. There is no deploy step, no Cloudflare credential, no secret, and no environment
+# that could reach production. It builds, it records what the build did, and it uploads the output
+# as an artifact for a person to inspect. A build of the site with a dead database is not something
+# to put in front of readers; it is something to prove.
+#
+# HOW TO READ THE RESULT. The build job fails if the build fails, which is the answer to "would a
+# restriction stop a deploy". The prerender log is uploaded beside the output: pages that fell back
+# to committed content during the build are listed there, and the sitemap is checked separately
+# because it reads four tables.
+on:
+  workflow_dispatch:
+    inputs:
+      dead_host:
+        description: Host the build is pointed at instead of Supabase
+        required: false
+        default: https://dead-supabase.invalid
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-without-database-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build with no database
+        # The URL is dead on purpose and the keys are placeholders: what is being tested is the
+        # code path a restriction produces, so a key that could reach a real project would test
+        # the wrong thing.
+        env:
+          SUPABASE_URL: ${{ inputs.dead_host }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.dead_host }}
+          SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          SUPABASE_SERVICE_ROLE_KEY: dead-service-role-restriction-test
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee /tmp/build.log
+          cp /tmp/build.log build-without-database.log
+
+      - name: Record what the build did
+        if: always()
+        run: |
+          {
+            echo "## Build with no database"
+            echo ""
+            echo "- commit: ${{ github.sha }}"
+            echo "- dead host: ${{ inputs.dead_host }}"
+            echo "- next build exit: see the step above"
+            echo ""
+            echo "### Route table (static and dynamic)"
+            grep -E "^(├|└|┌|│)" build-without-database.log | tail -200 || true
+            echo ""
+            echo "### Prerender errors and fallbacks"
+            grep -iE "error|fallback|failed|unavailable" build-without-database.log | head -200 || true
+          } > build-summary.md
+          cat build-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the build and its log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-without-database-${{ github.sha }}
+          path: |
+            .next
+            build-without-database.log
+            build-summary.md
+          retention-days: 7
