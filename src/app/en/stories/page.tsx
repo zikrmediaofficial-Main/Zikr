@@ -1,3 +1,4 @@
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { getStories } from "@/features/stories/services/stories";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
@@ -102,14 +103,14 @@ export default async function EnglishStoriesPage() {
         <ul className="mt-8 divide-y divide-ink/10">
           {listed.map((story) => (
             <li key={story.id} className="py-4">
-              <a
+              <Link
                 href={`/stories/${story.slug}`}
                 className="text-lg font-semibold text-ink hover:text-brand-gold"
               >
                 <span lang="ar" dir="rtl">
                   {story.title}
                 </span>
-              </a>
+              </Link>
               <p className="mt-1 text-sm text-ink-soft">
                 {categoryLabelEn(story.category)} &middot; Read the story in Arabic
               </p>
@@ -120,7 +121,7 @@ export default async function EnglishStoriesPage() {
         <p className="mt-8 text-ink-soft">
           The list of stories could not be read just now. The stories themselves are still
           available on the Arabic section at{" "}
-          <a href="/stories" className="text-brand-gold underline">
+          <a href="/stories" data-arabic-tree className="text-brand-gold underline">
             /stories
           </a>
           .

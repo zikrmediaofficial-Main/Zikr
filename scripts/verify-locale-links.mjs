@@ -47,11 +47,17 @@ for (const file of walk(srcDir)) {
   // A raw anchor to an internal path bypasses the wrapper just as surely.
   // Paths with no English mirror (/auth, /admin, /api) and asset paths are correct as
   // plain anchors: there is no English page to send the reader to.
-  const rawAnchors = source.match(/<a\s[^>]*href=["']\/[^"']*["']/g) ?? [];
-  for (const anchor of rawAnchors) {
-    const href = anchor.match(/href=["']([^"']*)["']/)?.[1] ?? "";
+  // A marked anchor is a deliberate link INTO the Arabic tree from an English page: the English
+  // page exists to explain what the Arabic content is, and the link has to land on the Arabic
+  // story rather than on the English page about it. The marker is explicit and greppable, so an
+  // accidental raw anchor is still a failure.
+  const anchorTags = source.match(/<a\s[^>]*>/g) ?? [];
+  for (const tag of anchorTags) {
+    const href = tag.match(/href=["']([^"']*)["']/)?.[1] ?? "";
+    if (!href.startsWith("/") || href.startsWith("//")) continue;
     if (/^\/(_next|api|admin|auth)(\/|$)/.test(href)) continue;
-    problems.push(`${rel}: raw internal anchor -> ${anchor.trim().slice(0, 80)}`);
+    if (tag.includes("data-arabic-tree")) continue;
+    problems.push(`${rel}: raw internal anchor -> ${tag.trim().slice(0, 80)}`);
   }
 }
 

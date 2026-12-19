@@ -110,6 +110,7 @@ export default async function EnglishStoryPage({ params }: StoryPageProps) {
       <p className="mt-6">
         <a
           href={`/stories/${story.slug}`}
+          data-arabic-tree
           className="inline-block rounded-lg bg-brand-gold px-5 py-3 font-semibold text-white"
         >
           Read the story in Arabic
