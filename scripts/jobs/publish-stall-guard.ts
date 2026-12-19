@@ -280,17 +280,44 @@ export function slotOccurrences(
  * #1128 closed on a row that published 1m51s after its slot with nothing scheduled for it. Such a
  * publish is recorded as a late publish and named in the issue body: an outcome with no plan.
  */
-export type SlotRequest = { publish_slot_id?: string | null; created_at?: string | null };
+export type SlotRequest = { publish_slot_id?: string | null; created_at?: string | null; status?: string | null };
+
+/**
+ * How long after its slot a request may still be running before "planned" stops counting as "in
+ * flight" and starts counting as a miss.
+ *
+ * The distinction exists because of what the #1260 skip-counter regression looked like from here: a
+ * request was created for every slot, so every slot read as planned, and nothing was ever produced.
+ * A slot that was planned and never produced is a dead factory, and calling it covered is how a
+ * guard reports health while the thing it watches is dead.
+ *
+ * The window is the false-positive guard. A request younger than this may simply not have finished,
+ * and an in-flight film is neither coverage nor a miss - judging it either way invents an answer the
+ * data does not have. Ninety minutes is the longest a scheduled film has been observed to take from
+ * dispatch to completion (the stamped programme films on 17-18 December ran 22 to 64 minutes),
+ * rounded up, and it deliberately matches the publish cover window so a slot cannot stay "in flight"
+ * for longer than a late publish could still fill it.
+ */
+export const SLOT_IN_FLIGHT_GRACE_MINUTES = 90;
 
 export type SlotState = {
   at: string;
   minutesOfDay: number;
   slotId: string | null;
-  state: "covered" | "uncovered" | "unjudged";
+  /**
+   * Three answers, not two. "covered" means something was planned AND produced, or a row kept the
+   * slot's time. "planned_never_produced" means a request was created for the slot and is past the
+   * grace window without completing - the factory is dead while the plan looks healthy.
+   * "in_flight" means that request is younger than the window and may still finish, so it is neither.
+   */
+  state: "covered" | "uncovered" | "unjudged" | "in_flight" | "planned_never_produced";
   rowsAtSlot: number;
   stampedRequests: number;
+  plannedRequests: number;
   latePublishes: string[];
   unjudgedReason?: string;
+  note?: string;
+  plannedStatuses?: string[];
 };
 
 export function slotCoverageStates(input: {
@@ -302,6 +329,8 @@ export function slotCoverageStates(input: {
   timeZone: string;
   toleranceMinutes?: number;
   coverMinutes?: number;
+  /** Overrides SLOT_IN_FLIGHT_GRACE_MINUTES. Present so the tests can pin the boundary. */
+  inFlightGraceMinutes?: number;
   /**
    * Before this instant the stamp did not exist, so a slot with no queue row is unjudged rather than
    * uncovered. Defaults to the day the column was added.
@@ -335,7 +364,12 @@ export function slotCoverageStates(input: {
   // calendar day alone let a request written after a slot cover it, which is the same late-cover defect
   // in another costume; and a request created a day ahead for tomorrow's 06:30 must still count, which
   // a same-day match would lose.
+  //
+  // A request COVERS its slot only once it has completed. A request that exists and has not completed
+  // is a plan, not a product: it is remembered separately and judged by age below. This is the whole
+  // difference between "the factory made the film" and "the factory was asked to".
   const coveredByStamp = new Set<number>();
+  const plannedByStamp = new Map<number, { createdAt: number; statuses: string[] }>();
   for (const request of input.requests ?? []) {
     const slotId = typeof request.publish_slot_id === "string" ? request.publish_slot_id : "";
     const created = request.created_at ? Date.parse(request.created_at) : Number.NaN;
@@ -344,10 +378,18 @@ export function slotCoverageStates(input: {
       const occurrence = occurrences[index];
       if (occurrence.slotId !== slotId) continue;
       if (occurrence.at < created) continue;
-      coveredByStamp.add(index);
+      if (request.status === "completed") {
+        coveredByStamp.add(index);
+      } else {
+        const planned = plannedByStamp.get(index) ?? { createdAt: created, statuses: [] };
+        planned.createdAt = Math.min(planned.createdAt, created);
+        planned.statuses.push(request.status ?? "unknown");
+        plannedByStamp.set(index, planned);
+      }
       break;
     }
   }
+  const inFlightGraceMs = (input.inFlightGraceMinutes ?? SLOT_IN_FLIGHT_GRACE_MINUTES) * 60_000;
   const states: SlotState[] = [];
   for (let occurrenceIndex = 0; occurrenceIndex < occurrences.length; occurrenceIndex += 1) {
     const occurrence = occurrences[occurrenceIndex];
@@ -368,16 +410,42 @@ export function slotCoverageStates(input: {
       latePublishes.push(new Date(published).toISOString());
     }
     const stampedRequests = coveredByStamp.has(occurrenceIndex) ? 1 : 0;
+    const planned = plannedByStamp.get(occurrenceIndex);
     const base = {
       at: new Date(occurrence.at).toISOString(),
       minutesOfDay: occurrence.minutesOfDay,
       slotId: occurrence.slotId ?? null,
       rowsAtSlot,
       stampedRequests,
+      plannedRequests: planned ? planned.statuses.length : 0,
       latePublishes,
     };
     if (rowsAtSlot > 0 || stampedRequests > 0) {
       states.push({ ...base, state: "covered" });
+      continue;
+    }
+    if (planned) {
+      const ageMs = input.toMs - occurrence.at;
+      if (ageMs < inFlightGraceMs) {
+        states.push({
+          ...base,
+          state: "in_flight",
+          plannedStatuses: planned.statuses,
+          note:
+            "a request was created for this slot and is younger than the " + Math.round(inFlightGraceMs / 60_000)
+            + "-minute in-flight window (" + planned.statuses.join(", ") + "), so it may still finish",
+        });
+      } else {
+        states.push({
+          ...base,
+          state: "planned_never_produced",
+          plannedStatuses: planned.statuses,
+          note:
+            "a request was created for this slot " + Math.round(ageMs / 60_000) + " minutes ago and never completed ("
+            + planned.statuses.join(", ") + "), and the " + Math.round(inFlightGraceMs / 60_000)
+            + "-minute in-flight window has passed",
+        });
+      }
       continue;
     }
     if (occurrence.at < stampFloorMs) {
@@ -815,10 +883,14 @@ async function main() {
     coverMinutes: number;
     occurrences: number;
     uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number; stampedRequests: number; latePublishes: string[] }>;
+    neverProducedSlots: Array<{ at: string; minutesOfDay: number; plannedRequests: number; statuses: string[] }>;
+    inFlightSlots: Array<{ at: string; minutesOfDay: number; plannedRequests: number; statuses: string[] }>;
     unjudgedSlots: Array<{ at: string; minutesOfDay: number; reason: string }>;
     latestSlotAt: string | null;
     latestSlotUncovered: boolean;
-    latestSlotState: "covered" | "uncovered" | "unjudged" | null;
+    /** A slot is alarming when nothing filled it OR when a plan for it never produced anything. */
+    latestSlotAlarming: boolean;
+    latestSlotState: "covered" | "uncovered" | "unjudged" | "in_flight" | "planned_never_produced" | null;
     readError: string | null;
   } = {
     slotsChecked: 0,
@@ -827,9 +899,12 @@ async function main() {
     coverMinutes: slotCoverMinutes,
     occurrences: 0,
     uncoveredSlots: [],
+    neverProducedSlots: [],
+    inFlightSlots: [],
     unjudgedSlots: [],
     latestSlotAt: null,
     latestSlotUncovered: false,
+    latestSlotAlarming: false,
     latestSlotState: null,
     readError: null,
   };
@@ -862,7 +937,7 @@ async function main() {
     let stampReadError: string | null = null;
     try {
       stampedRequests = await supabaseServerAdminRequest<SlotRequest[]>(
-        "/rest/v1/video_generation_requests?select=publish_slot_id,created_at"
+        "/rest/v1/video_generation_requests?select=publish_slot_id,created_at,status"
         + "&publish_slot_id=not.is.null"
         + "&created_at=gte." + stampSince + "&created_at=lte." + stampUntil
         + "&order=created_at.asc&limit=1000",
@@ -897,8 +972,15 @@ async function main() {
       unjudgedSlots: states
         .filter((slot) => slot.state === "unjudged")
         .map((slot) => ({ at: slot.at, minutesOfDay: slot.minutesOfDay, reason: slot.unjudgedReason ?? "no reason recorded" })),
+      neverProducedSlots: states
+        .filter((slot) => slot.state === "planned_never_produced")
+        .map((slot) => ({ at: slot.at, minutesOfDay: slot.minutesOfDay, plannedRequests: slot.plannedRequests, statuses: slot.plannedStatuses ?? [] })),
+      inFlightSlots: states
+        .filter((slot) => slot.state === "in_flight")
+        .map((slot) => ({ at: slot.at, minutesOfDay: slot.minutesOfDay, plannedRequests: slot.plannedRequests, statuses: slot.plannedStatuses ?? [] })),
       latestSlotAt: latestIso,
       latestSlotUncovered: latestState === "uncovered",
+      latestSlotAlarming: latestState === "uncovered" || latestState === "planned_never_produced",
       latestSlotState: latestState,
     };
   } catch (error) {
@@ -991,10 +1073,13 @@ async function main() {
   // calendar cannot produce four issues a day and get the alarm muted.
   if (slotCoverage.readError) {
     console.log("[publish-stall-guard] slot alarm not evaluated: " + slotCoverage.readError);
-  } else if (slotCoverage.latestSlotUncovered) {
+  } else if (slotCoverage.latestSlotAlarming) {
     const latest = slotCoverage.latestSlotAt as string;
-    const latestMinutes = slotCoverage.uncoveredSlots.find((slot) => slot.at === latest)?.minutesOfDay ?? 0;
-    const slotTitle = SLOT_TITLE_PREFIX + " (" + clockLabel(latestMinutes) + " Cairo, " + latest.slice(0, 10) + ")";
+    const latestMinutes = (slotCoverage.uncoveredSlots.find((slot) => slot.at === latest)
+      ?? slotCoverage.neverProducedSlots.find((slot) => slot.at === latest))?.minutesOfDay ?? 0;
+    const latestNeverProduced = slotCoverage.neverProducedSlots.some((slot) => slot.at === latest);
+    const slotTitle = SLOT_TITLE_PREFIX + " (" + clockLabel(latestMinutes) + " Cairo, " + latest.slice(0, 10) + ")"
+      + (latestNeverProduced ? " - planned, never produced" : "");
     const slotBody = [
       "A publish slot passed and no row was ever scheduled for it, at " + new Date(now).toISOString() + ".",
       "",
@@ -1003,6 +1088,9 @@ async function main() {
       "- Slot that passed empty: " + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + " (" + latest + ")",
       "- Every slot in the last " + slotLookbackHours + " hours: " + slotCoverage.occurrences + " (" + slotCoverage.slotsChecked + " slot times in the schedule)",
       "- Empty among them: " + slotCoverage.uncoveredSlots.length,
+      "- Planned but never produced: " + slotCoverage.neverProducedSlots.length
+        + " (a request was created for the slot, nothing completed, and the in-flight window has passed)",
+      "- Still in flight, not judged: " + slotCoverage.inFlightSlots.length,
       "- How this is measured: a slot is covered when a queue row was scheduled for it - scheduled_at at the slot or within " + slotToleranceMinutes + " minutes before it - or when a video generation request carries the slot's id for that slot's day. A publish does not cover a slot by itself: publishing is the outcome, and this alarm asks whether anything was ever planned for the slot.",
       "- Why the request is read: publishing nulls the queue row's scheduled_at on success, so a slot that worked leaves no scheduled time behind. The stamp on the generation request is the record that survives.",
       "- Not judged: " + slotCoverage.unjudgedSlots.length + " slot(s) in the window carry no evidence either way (before the stamp existed, or no slot id to match). They are listed below and are not counted as empty.",
@@ -1021,6 +1109,8 @@ async function main() {
         + (slot.latePublishes.length
           ? "; a publish landed at " + slot.latePublishes.join(", ") + " with no row planned for the slot - an outcome with no plan, which does not cover it"
           : "")),
+      ...slotCoverage.neverProducedSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - PLANNED BUT NEVER PRODUCED: "
+        + slot.plannedRequests + " request(s) were created for it (" + slot.statuses.join(", ") + ") and none completed, and the in-flight window has passed"),
       ...slotCoverage.unjudgedSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - NOT JUDGED: " + slot.reason),
       "",
       "```json",
@@ -1091,7 +1181,9 @@ async function main() {
       + "- Verdict: " + kindLine + "\n"
       + "- Checked: " + report.checkedAt + "\n"
       + "- Queued: " + queued.length + " (" + lateRows.length + " overdue, " + report.deferredQueuedRows + " deferred, " + retired.length + " with no media)\n"
-      + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n",
+      + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n"
+      + "- Slots: " + slotCoverage.occurrences + " checked, " + slotCoverage.uncoveredSlots.length + " empty, "
+      + slotCoverage.neverProducedSlots.length + " planned but never produced, " + slotCoverage.inFlightSlots.length + " in flight\n",
     );
     return;
   }
@@ -1177,7 +1269,9 @@ async function main() {
     + "- Queued: " + queued.length + " (" + lateRows.length + " overdue, " + report.deferredQueuedRows + " deferred, " + retired.length + " with no media)\n"
     + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n"
     + "- Channels: webhook " + (channels.webhook ? "configured" : "not configured") + ", email " + (channels.email ? "configured" : "not configured") + ", self-heal token " + (channels.selfHealToken ? "present" : "absent") + "\n"
-    + "- Issue: " + issueResult + "\n",
+    + "- Issue: " + issueResult + "\n"
+    + "- Slots: " + slotCoverage.occurrences + " checked, " + slotCoverage.uncoveredSlots.length + " empty, "
+    + slotCoverage.neverProducedSlots.length + " planned but never produced, " + slotCoverage.inFlightSlots.length + " in flight\n",
   );
   process.exitCode = 1;
 }
