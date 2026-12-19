@@ -202,6 +202,77 @@ for (const element of elements) {
 }
 
 
+/** The car's collision radius, the same 1.5 m raml-scene drives with. */
+const CAR_RADIUS = 1.5;
+/** Metres of frontage a generated block keeps clear of the carriageway edge. */
+const ROAD_MARGIN = 1.0;
+/** Bounding-box slack when hunting for the nearest road to a box. */
+const ROAD_KEEPOUT = 24;
+
+function distanceToSegment(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared === 0) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lengthSquared));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+/**
+ * Fails the build when a driveable centreline runs through a building.
+ *
+ * This is the rule that makes the map playable, asserted where the map is made,
+ * so a later change to the infill or to the footprint handling cannot quietly
+ * reintroduce a street with a block on it.
+ */
+function assertStreetsAreClear(chunkBuildings, chunkRoads) {
+  const driveable = chunkRoads.filter(
+    (road) => road.p.length > 1 && road.w >= 5 && road.c !== "steps" && road.c !== "footway",
+  );
+  const offenders = new Map();
+  for (const road of driveable) {
+    for (let index = 1; index < road.p.length; index += 1) {
+      const [ax, az] = road.p[index - 1];
+      const [bx, bz] = road.p[index];
+      const length = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.ceil(length));
+      for (let step = 0; step <= steps; step += 1) {
+        const t = step / steps;
+        const x = ax + (bx - ax) * t;
+        const z = az + (bz - az) * t;
+        for (const building of chunkBuildings) {
+          const xs = building.p.map((point) => point[0]);
+          const zs = building.p.map((point) => point[1]);
+          if (x < Math.min(...xs) || x > Math.max(...xs) || z < Math.min(...zs) || z > Math.max(...zs)) continue;
+          if (!pointInPolygon(x, z, building.p)) continue;
+          const name = road.n ?? `${road.c ?? "road"} at ${Math.round(ax)},${Math.round(az)}`;
+          offenders.set(name, (offenders.get(name) ?? 0) + 1);
+          break;
+        }
+      }
+    }
+  }
+  if (offenders.size === 0) return;
+  const worst = [...offenders.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  throw new Error(
+    [
+      `the map has a building on a street: ${offenders.size} street(s) with centreline inside a footprint`,
+      ...worst.map(([name, count]) => `  ${name}: ${count} m of centreline inside a building`),
+      "a car cannot drive through a wall, so this map is not shippable",
+    ].join("\n"),
+  );
+}
+
+function pointInPolygon(x, z, polygon) {
+  let inside = false;
+  for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index, index += 1) {
+    const [xi, zi] = polygon[index];
+    const [xj, zj] = polygon[previous];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 /**
  * Infill.
  *
@@ -214,6 +285,9 @@ for (const element of elements) {
  */
 function addInfill(chunkBuildings, roads, half, target) {
   if (chunkBuildings.length >= target) return 0;
+  const driveableRoads = roads.filter(
+    (road) => road.p.length > 1 && road.w >= 5 && road.c !== "steps" && road.c !== "footway",
+  );
   const boxes = chunkBuildings.map((building) => {
     const xs = building.p.map((point) => point[0]);
     const zs = building.p.map((point) => point[1]);
@@ -221,6 +295,29 @@ function addInfill(chunkBuildings, roads, half, target) {
   });
   const overlaps = (x0, x1, z0, z1) =>
     boxes.some((box) => x0 < box.x1 + 3 && x1 > box.x0 - 3 && z0 < box.z1 + 3 && z1 > box.z0 - 3);
+
+  // The box must not land on a street. It used to be placed at road.w/2 + 9 with
+  // a half-width up to 8 m and checked only against other buildings, so nothing
+  // ever asked whether it had put a block across a road: measured against the
+  // shipped chunk, 5.0% of driveable centreline sits inside a footprint.
+  const nearRoad = (x0, x1, z0, z1) =>
+    driveableRoads.some((road) => {
+      for (let index = 1; index < road.p.length; index += 1) {
+        const [ax, az] = road.p[index - 1];
+        const [bx, bz] = road.p[index];
+        if (Math.max(ax, bx) < x0 - ROAD_KEEPOUT && Math.min(ax, bx) > x1 + ROAD_KEEPOUT) continue;
+        if (Math.max(az, bz) < z0 - ROAD_KEEPOUT && Math.min(az, bz) > z1 + ROAD_KEEPOUT) continue;
+        const distance = distanceToSegment(x0, z0, ax, az, bx, bz);
+        const corners = [
+          distanceToSegment(x1, z1, ax, az, bx, bz),
+          distanceToSegment(x0, z1, ax, az, bx, bz),
+          distanceToSegment(x1, z0, ax, az, bx, bz),
+        ];
+        const nearest = Math.min(distance, ...corners);
+        if (nearest < road.w / 2 + CAR_RADIUS + ROAD_MARGIN) return true;
+      }
+      return false;
+    });
 
   const heights = chunkBuildings.map((building) => building.h).sort((a, b) => a - b);
   const median = heights.length ? heights[Math.floor(heights.length / 2)] : 13;
@@ -252,6 +349,7 @@ function addInfill(chunkBuildings, roads, half, target) {
           const z0 = pz - depth / 2;
           const z1 = pz + depth / 2;
           if (overlaps(x0, x1, z0, z1)) continue;
+          if (nearRoad(x0, x1, z0, z1)) continue;
           const height = Math.round((median * (0.75 + ((along % 9) / 12))) * 10) / 10;
           chunkBuildings.push({
             p: [
@@ -292,6 +390,12 @@ const chunk = {
 };
 
 mkdirSync(dirname(output), { recursive: true });
+
+// The map's own guard: a driveable centreline inside a building footprint is a
+// street no car can drive down, and no collision response can rescue it. The
+// build fails here rather than shipping it and letting a player find it.
+assertStreetsAreClear(buildings, roads);
+
 writeFileSync(output, JSON.stringify(chunk));
 
 const bytes = readFileSync(output).length;

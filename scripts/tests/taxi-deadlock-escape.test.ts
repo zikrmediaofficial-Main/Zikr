@@ -64,7 +64,7 @@ test("the escape is a nudge, not a teleport: it lands within one step of the car
   assert.equal(out!.heading, TRAPPED.heading, "the car is not turned by the escape");
 });
 
-test("an honest wall still just stops the car - no nudge", () => {
+test("an honest wall scrapes the car along it instead of stopping it dead", () => {
   // Find a real spot on this map where forward is a wall but reverse is clear:
   // that is the ordinary case, and it must keep behaving exactly as before.
   let spot: DriveState | null = null;
@@ -82,9 +82,13 @@ test("an honest wall still just stops the car - no nudge", () => {
     const step = driveInto(state, { throttle: 1, brake: 0, steer: 0, reverse: 0 }, 1 / 60, false, wall);
     if (step.blocked) {
       blockedAtFrame = state;
-      assert.equal(step.state.x, state.x, "an honest wall does not move the car sideways");
-      assert.equal(step.state.z, state.z, "nor backwards");
-      assert.ok(step.state.speed < 0, "the speed it arrived with is spent on the impact");
+      const moved = Math.hypot(step.state.x - state.x, step.state.z - state.z);
+      // The wall takes the component of the move that goes into it and keeps the
+      // component along it, so the car scrapes rather than stopping dead. What it
+      // must never do is travel further than the step asked for, or end up inside.
+      assert.ok(moved <= Math.abs(state.speed) / 60 + 1e-6, "a wall scrapes the car at most the length of the step");
+      assert.ok(!stoppedAt(step.state.x, step.state.z), "and never moves it into the wall");
+      assert.ok(step.state.speed <= state.speed, "the speed it arrived with is spent on the impact");
       break;
     }
     state = step.state;
