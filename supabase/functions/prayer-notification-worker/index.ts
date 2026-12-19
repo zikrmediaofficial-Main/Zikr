@@ -15,6 +15,7 @@ import { fetchScheduleOrSkip, normalizePrayerTimings } from "./schedule-fetch.ts
 import { getPrayerCalculationMethodId } from "./calculation-method.ts";
 import { parseSchedulerBearerToken } from "./scheduler-auth.ts";
 import { isAllowedPushEndpoint } from "../../../src/features/notifications/services/push-endpoint.ts";
+import { stampVapidBundle } from "./vapid-bundle.ts";
 import { createAsyncSerialQueue } from "../../../src/lib/async-serial-queue.ts";
 import { getDeliveryLeaseHeartbeatIntervalMs, startDeliveryLeaseHeartbeat } from "./delivery-lease.ts";
 import {
@@ -268,13 +269,19 @@ async function fetchTimings(
 async function loadVapidBundle(): Promise<VapidBundle> {
   const { data: existing, error } = await supabase.rpc("get_push_vapid_bundle");
   if (error) throw error;
+  // An existing bundle is returned as stored. It carries no creation time if it was written before
+  // this stamp existed, and inventing one now would be a date we cannot stand behind.
   if (existing && typeof existing === "object") return existing as VapidBundle;
 
   const generated = await generateVapidKeys({ extractable: true });
-  const candidate: VapidBundle = {
-    publicKey: await exportApplicationServerKey(generated),
-    keys: await exportVapidKeys(generated),
-  };
+  const candidate: VapidBundle = stampVapidBundle(
+    null,
+    {
+      publicKey: await exportApplicationServerKey(generated),
+      keys: await exportVapidKeys(generated),
+    },
+    new Date().toISOString(),
+  ) as VapidBundle;
   const { data: stored, error: storeError } = await supabase.rpc(
     "ensure_push_vapid_bundle",
     {
@@ -1042,6 +1049,49 @@ function constantTimeEqual(left: string, right: string) {
   return diff === 0;
 }
 
+/**
+ * How long a prayer reminder stays worth sending. A notification hours after its prayer is noise
+ * rather than a reminder, and the row that would carry it is a queue entry that will never run.
+ */
+const DELIVERY_EXPIRY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Mark pending deliveries whose moment has passed as expired.
+ *
+ * The claim path only ever looks at deliveries for active subscriptions, so a delivery left behind
+ * by a subscription that went inactive is never claimed and never cancelled - it sits pending for
+ * ever and the queue reports work it will never do. That is what eleven rows from 2026-11-21 were
+ * still doing on 2026-12-19. This sweep does not depend on the subscription being alive, because
+ * the question it answers is about the delivery, not the device.
+ */
+async function expireStaleDeliveries(now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - DELIVERY_EXPIRY_MS).toISOString();
+  const { data, error } = await supabase
+    .from("prayer_notification_deliveries")
+    .select("id")
+    .eq("status", "pending")
+    .lt("scheduled_at", cutoff)
+    .order("scheduled_at", { ascending: true })
+    .limit(500);
+  if (error) throw error;
+
+  const ids = ((data ?? []) as Array<{ id: string }>).map(row => row.id);
+  if (!ids.length) return 0;
+
+  const { error: expireError } = await supabase
+    .from("prayer_notification_deliveries")
+    .update({
+      status: "expired",
+      processed_at: now.toISOString(),
+      error_message: `Expired: still pending ${DELIVERY_EXPIRY_MS / 3_600_000} hours after its prayer time, so it was never attempted`,
+    })
+    .in("id", ids)
+    .eq("status", "pending");
+  if (expireError) throw expireError;
+
+  return ids.length;
+}
+
 Deno.serve(async request => {
   if (request.method !== "POST")
     return json({ error: "Method not allowed" }, 405);
@@ -1061,7 +1111,8 @@ Deno.serve(async request => {
     const bundle = await loadVapidBundle();
     const planned = await ensureSchedules(now);
     const delivery = await deliverDue(bundle, now);
-    return json({ ok: true, planned, ...delivery });
+    const expired = await expireStaleDeliveries(now);
+    return json({ ok: true, planned, expired, ...delivery });
   } catch (error) {
     console.error(
       "[prayer-notification-worker] failed:",
