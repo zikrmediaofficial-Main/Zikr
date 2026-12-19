@@ -377,14 +377,71 @@ export function pick(record, arKey, enKey) {
 
 const cache = new Map();
 
+/**
+ * One hadith book resident at a time, and the eviction point is here rather than in a screen.
+ *
+ * Every `load()` used to be cached forever, which was invisible while the pack held 2,964 hadiths
+ * and stops being invisible now that it holds 36,296. Measured on V8: the complete corpus parses
+ * into about 126 MiB of heap, one book (bukhari, 7,539 rows) into 11.7 MiB. A reader who opens a few
+ * books would have kept every one of them parsed, so "we only load one book" would have been true
+ * of the network and false of memory.
+ *
+ * The file is still fetched per book and the HTTP cache still holds it (cache: "force-cache"), so
+ * evicting here costs a re-parse, never a re-download. Re-inserting on every hit keeps the map in
+ * least-recently-used order, so navigating back into the book you just left re-parses once rather
+ * than every screen.
+ */
+const HADITH_PREFIX = "hadith/";
+const MAX_RESIDENT_HADITH_BOOKS = 1;
+
+function remember(path, json) {
+  cache.delete(path);
+  cache.set(path, json);
+  if (!path.startsWith(HADITH_PREFIX)) return;
+  const books = [...cache.keys()].filter((key) => key.startsWith(HADITH_PREFIX));
+  for (const stale of books.slice(0, Math.max(0, books.length - MAX_RESIDENT_HADITH_BOOKS))) {
+    cache.delete(stale);
+  }
+}
+
 export async function load(path) {
-  if (cache.has(path)) return cache.get(path);
+  if (cache.has(path)) {
+    const cached = cache.get(path);
+    // Re-insert so the least-recently-used book is the one evicted, not the one that happens to be
+    // first in insertion order.
+    remember(path, cached);
+    return cached;
+  }
   const response = await fetch(`data/${path}`, { cache: "force-cache" });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   const json = await response.json();
-  cache.set(path, json);
+  remember(path, json);
   return json;
 }
+
+/**
+ * What is resident right now, for the tests and for a reader-facing diagnostic.
+ *
+ * Named for what it counts - hadith book slugs - because it is NOT the app's footprint. The search
+ * index is a separate 33.7 MiB of heap and is held on purpose (see SEARCH_INDEX_RESIDENT_NOTE).
+ * A diagnostic that reads as "one book, so 12 MiB" while the process holds 46 is the same kind of
+ * half-truth this whole change exists to remove.
+ */
+export function residentHadithBookSlugs() {
+  return [...cache.keys()].filter((key) => key.startsWith(HADITH_PREFIX));
+}
+
+/**
+ * The decision this file makes about the search index, written down so it is a decision.
+ *
+ * `search-index.json` is 43,017 entries, 14.8 MiB of text, and costs 33.7 MiB of heap once parsed
+ * (measured on V8 2026-12-19: parse 91 ms). It is deliberately NOT evicted: it is loaded on the
+ * first search and held, because re-parsing 91 ms on every search is a worse experience than 33.7
+ * MiB held, and the eviction rule above covers hadith books only for exactly that reason. If that
+ * number ever becomes the thing that pushes a device over its heap budget, the lever is a sharded
+ * index searched per book and merged, not a cache timeout here.
+ */
+export const SEARCH_INDEX_RESIDENT_NOTE = "search-index.json is held deliberately: 43,017 entries, 14.8 MiB of text, 33.7 MiB of heap, 91 ms to parse";
 
 export async function bootstrapData() {
   state.meta = await load("meta.json");
