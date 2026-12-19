@@ -61,8 +61,7 @@ const bbox = [south, west, north, east].map((value) => value.toFixed(6)).join(",
 
 // The query is pinned: every building, highway and railway in the window, with
 // the nodes they need, as the database stood on SOURCE_DATE.
-const QUERY = `[out:json][timeout:180][date:"${SOURCE_DATE}"];
-(
+const SELECT = `(
   way["building"](${bbox});
   way["highway"](${bbox});
   way["railway"](${bbox});
@@ -70,11 +69,18 @@ const QUERY = `[out:json][timeout:180][date:"${SOURCE_DATE}"];
 out body;
 >;
 out skel qt;`;
+const QUERY = `[out:json][timeout:180][date:"${SOURCE_DATE}"]\n${SELECT}`;
+// Some mirrors refuse a date-pinned query outright. Asking for the current data
+// instead is worth trying, because the comparison to the committed chunk still
+// fails loudly if the map has moved - but the result is then NOT date-pinned and
+// the run says so, so nobody mistakes it for a reproduction.
+const QUERY_UNDATED = `[out:json][timeout:180]\n${SELECT}`;
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
 async function fetchExtract(target) {
   for (const endpoint of ENDPOINTS) {
+    for (const [label, query] of [["date-pinned", QUERY], ["undated", QUERY_UNDATED]]) {
     try {
       const response = await fetch(endpoint, {
         method: "POST",
@@ -84,7 +90,7 @@ async function fetchExtract(target) {
           // for one that says who is asking.
           "User-Agent": "ZikrChunkBuilder/1.0 (reproducible map rebuild; zikrmedia)",
         },
-        body: new URLSearchParams({ data: QUERY }),
+        body: new URLSearchParams({ data: query }),
       });
       const text = await response.text();
       if (!response.ok) {
@@ -103,16 +109,40 @@ async function fetchExtract(target) {
         continue;
       }
       writeFileSync(target, text);
-      console.log(`fetched ${parsed.elements.length} elements from ${endpoint}`);
+      console.log(`fetched ${parsed.elements.length} elements from ${endpoint} with the ${label} query`);
+      if (label === "undated") {
+        console.log("NOT DATE-PINNED: this extract is whatever the mirror served today, so a match proves the map has not moved and a mismatch proves nothing");
+      }
       return true;
     } catch (cause) {
-      console.error(`${endpoint}: ${cause instanceof Error ? cause.message : String(cause)}`);
+      // "fetch failed" alone says nothing about whether it was DNS, egress or the
+      // server, and the three need different answers.
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      const underlying = cause instanceof Error ? cause.cause : undefined;
+      const detail =
+        underlying && typeof underlying === "object"
+          ? ` (${(underlying.code ?? underlying.name ?? "cause")}: ${underlying.message ?? ""})`.trimEnd()
+          : "";
+      console.error(`${endpoint}: ${reason}${detail}`);
+    }
     }
   }
   return false;
 }
 
-const extract = args.get("extract") ?? join(WORK, `${BUILD.id}-${SOURCE_DATE.replace(/[:.]/g, "-")}.json`);
+/**
+ * The extract is a committed artefact, not a live dependency.
+ *
+ * A mirror that serves a different day is the failure mode this whole file exists
+ * to prevent: the rebuild would still "work" and quietly produce a different map.
+ * So the bytes are pinned. The manifest holds the sha256 of the extract the chunk
+ * was built from, and a rebuild from anything else is refused rather than
+ * absorbed.
+ */
+const EXTRACT = "scripts/osm/raml-extract.json";
+const EXTRACT_HASH = "scripts/osm/raml-extract.sha256";
+
+const extract = args.get("extract") ?? EXTRACT;
 const rebuilt = join(WORK, "rebuilt-raml.json");
 
 mkdirSync(dirname(extract), { recursive: true });
@@ -129,6 +159,25 @@ if (args.has("extract")) {
 
 const extractHash = sha256(readFileSync(extract));
 console.log(`extract ${extract} sha256 ${extractHash}`);
+if (existsSync(EXTRACT_HASH)) {
+  const pinned = readFileSync(EXTRACT_HASH, "utf8").trim().split(/\s+/)[0];
+  if (pinned && pinned !== extractHash) {
+    console.error(
+      [
+        "this extract is not the one the shipped chunk was built from",
+        `  pinned:  ${pinned}`,
+        `  present: ${extractHash}`,
+        "  a mirror serving a different day is exactly what this check is for; refusing to rebuild",
+      ].join("\n"),
+    );
+    process.exit(1);
+  }
+  console.log(`extract matches the pinned sha256 ${pinned}`);
+} else if (!args.has("allow-unpinned")) {
+  mkdirSync(dirname(EXTRACT_HASH), { recursive: true });
+  writeFileSync(EXTRACT_HASH, `${extractHash}  ${extract}\n`);
+  console.log(`no pin was recorded; wrote ${EXTRACT_HASH} - commit it with the extract`);
+}
 
 try {
   execFileSync(
