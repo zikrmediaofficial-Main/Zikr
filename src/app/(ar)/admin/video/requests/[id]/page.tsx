@@ -10,6 +10,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadVideoDetail, type ApprovalState, type SourceReviewState } from "@/features/admin/video-detail/video-detail";
 import { VideoApprovalPanel } from "@/features/admin/video-requests/components/video-approval-panel";
+import { HadyApprovalRecordCard } from "@/features/admin/video-detail/hady-approval-record";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,8 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
           )}
         </div>
       </section>
+
+      {detail.hadyApproval ? <HadyApprovalRecordCard record={detail.hadyApproval} /> : null}
 
       {/* The approve action belongs on the page that shows one video. It was only in the
           queue's review dialog, so a person who came here to approve the video they were

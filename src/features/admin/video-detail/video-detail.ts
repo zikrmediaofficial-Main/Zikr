@@ -4,6 +4,8 @@ import { describeApprovalState, type ApprovalState } from "@/features/admin/vide
 export type { ApprovalState } from "@/features/admin/video-detail/approval-state";
 import { describeFailureAr, readFailure, type FailureRead } from "@/features/videos/services/failure-record";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
+import { readHadyApprovalRecord } from "@/features/videos/services/hady-episode-approval";
+import type { HadyEpisodeApprovalRecord } from "@/features/videos/shows/hady-approval-types";
 import { getSurahName } from "@/features/quran/utils/surah-names";
 
 /**
@@ -44,6 +46,11 @@ export type VideoDetail = {
     refLabel: string;
   } | null;
   series: { episode: number | null; fromAyah: number | null; toAyah: number | null } | null;
+  /**
+   * A هادي episode's verification record, when the row carries one. The gate writes it into the row
+   * at seed time; this is the row's own record, not a fresh opinion about the film.
+   */
+  hadyApproval: HadyEpisodeApprovalRecord | null;
   metadata: Record<string, unknown> | null;
 };
 
@@ -188,6 +195,7 @@ export async function loadVideoDetail(id: string): Promise<VideoDetailResult> {
       curated: entry
         ? { id: entry.id, title: entry.title, category: String(entry.category), refLabel: describeRef(entry.sourceRef) }
         : null,
+      hadyApproval: readHadyApprovalRecord(approvalRead.ok ? approvalRead.request?.content : null),
       series:
         Number.isInteger(Number(metadata?.seriesEpisode)) ||
         Number.isInteger(Number(metadata?.seriesSpanFrom))

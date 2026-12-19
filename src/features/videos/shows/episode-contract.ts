@@ -4,6 +4,7 @@ import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import { evaluateArabicNarrationText } from "../services/narration-quality";
 import { countEgyptianMarkers, hasFormalOnlyParticles } from "./egyptian-register";
 import { HADY_SHOW, type HadySegmentId } from "./hady-show";
+import type { HadyApprovalAuthority, HadyEpisodeMeasurement } from "./hady-approval-types";
 
 export type EpisodeSourceRef = {
   kind: "quran" | "hadith" | "seerah";
@@ -34,10 +35,17 @@ export type HadyEpisode = {
   segments: readonly EpisodeSegment[];
   review: {
     status: "draft" | "approved";
+    /**
+     * Who approved it: the verification gate, or a human who read the text. A record that names
+     * neither approves nothing, and a record that names a gate carries the gate's measurements.
+     */
+    approvedBy?: HadyApprovalAuthority;
     reviewer?: string;
     reviewedAt?: string;
-    /** What the reviewer was shown. An approval without this is an approval of nothing in particular. */
+    /** What the approver was shown. An approval without this is an approval of nothing in particular. */
     shown?: { scriptSha256: string; artifact: string; sourceId: string };
+    /** What the gate measured, and what no check could reach. Present on a gate approval. */
+    measured?: HadyEpisodeMeasurement;
   };
 };
 
@@ -114,7 +122,7 @@ export function validateHadyEpisode(episode: HadyEpisode, knownBackgrounds: Read
   if (!story || !(story.sourceRefs ?? []).some((ref) => ref.verified)) {
     errors.push("The story needs at least one source reference confirmed by a reviewer.");
   }
-  if (episode.review.status === "approved" && !episode.review.reviewer?.trim()) {
+  if (episode.review.status === "approved" && !episode.review.approvedBy && !episode.review.reviewer?.trim()) {
     errors.push("An approved episode must name its reviewer.");
   }
 
@@ -153,9 +161,36 @@ export function validateHadyEpisodeForProduction(
 ): EpisodeValidation {
   const result = validateHadyEpisode(episode, knownBackgrounds);
   const errors = [...result.errors];
-  if (episode.review.status !== "approved") errors.push("A human reviewer must approve the episode before rendering.");
-  if (!episode.review.reviewer?.trim() || episode.review.reviewer.trim().startsWith("system:")) {
-    errors.push("Production approval must name a human reviewer; automated QA cannot approve the religious script.");
+  if (episode.review.status !== "approved") errors.push("An episode must be approved before rendering.");
+  const authority = episode.review.approvedBy;
+  if (!authority) {
+    errors.push(
+      "Production approval must say who approved the episode: the verification gate with its measurements, or a named human reviewer.",
+    );
+  } else if (authority.kind === "human") {
+    if (!authority.reviewer?.trim() || authority.reviewer.trim().startsWith("system:")) {
+      errors.push("A human approval must name the human; a machine cannot be recorded as one.");
+    }
+  } else if (authority.kind === "gate") {
+    if (!authority.gate?.trim() || !Number.isInteger(authority.version)) {
+      errors.push("A gate approval must name the gate and the version that produced it.");
+    }
+    const measured = episode.review.measured;
+    if (!measured || typeof measured !== "object" || !measured.counts) {
+      errors.push("A gate approval must carry what the gate measured; a bare approval approves nothing.");
+    } else {
+      if (measured.week !== episode.week) {
+        errors.push(`The gate's measurements belong to week ${String(measured.week)}, not week ${episode.week}.`);
+      }
+      if (measured.counts.refused !== 0) {
+        errors.push(`The gate refused ${measured.counts.refused} segment(s) of this episode; it cannot be approved.`);
+      }
+      if ((measured.screen?.flagged ?? []).length > 0) {
+        errors.push("The contradiction screen flagged a clause in this episode; it cannot be approved unread.");
+      }
+    }
+  } else {
+    errors.push("Production approval names an approver this build does not understand.");
   }
   if (!episode.review.reviewedAt || !Number.isFinite(Date.parse(episode.review.reviewedAt))) {
     errors.push("A valid human review timestamp is required before rendering.");

@@ -86,7 +86,7 @@ function fixture(): HadyEpisode {
     review: { status: "draft" },
   };
 }
-const clone = (episode: HadyEpisode, edit: (draft: { segments: { id: string; text: string; quotes?: unknown; sourceRefs?: unknown }[]; background: string; review: { status: string; reviewer?: string; reviewedAt?: string; shown?: { scriptSha256: string; artifact: string; sourceId: string } } }) => void) => {
+const clone = (episode: HadyEpisode, edit: (draft: { segments: { id: string; text: string; quotes?: unknown; sourceRefs?: unknown }[]; background: string; review: { status: string; approvedBy?: { kind: "gate"; gate: string; version: number } | { kind: "human"; reviewer: string }; reviewer?: string; reviewedAt?: string; shown?: { scriptSha256: string; artifact: string; sourceId: string }; measured?: unknown } }) => void) => {
   const draft = JSON.parse(JSON.stringify(episode));
   edit(draft);
   return draft as HadyEpisode;
@@ -110,6 +110,7 @@ const approvedShown = (segments: readonly { text: string }[], sourceId: string) 
 const humanReviewedHady = clone(fixture(), (draft) => {
   draft.review = {
     status: "approved",
+    approvedBy: { kind: "human", reviewer: "editor-1" },
     reviewer: "editor-1",
     reviewedAt: "2026-11-24T12:00:00.000Z",
     shown: approvedShown(draft.segments, "21:83-84"),
@@ -119,7 +120,8 @@ assert.equal(validateHadyEpisodeForProduction(humanReviewedHady, templates).ok, 
   validateHadyEpisodeForProduction(humanReviewedHady, templates).errors.join(" | "));
 assert.equal(validateHadyEpisodeForProduction(clone(humanReviewedHady, (draft) => {
   draft.review = {
-    status: "approved", reviewer: "system:zikr-video-factory", reviewedAt: "2026-11-24T12:00:00.000Z",
+    status: "approved", approvedBy: { kind: "human", reviewer: "system:zikr-video-factory" },
+    reviewer: "system:zikr-video-factory", reviewedAt: "2026-11-24T12:00:00.000Z",
     shown: approvedShown(draft.segments, "21:83-84"),
   };
 }), templates).ok, false, "automated QA cannot impersonate the Hady human reviewer");
@@ -173,6 +175,7 @@ for (const item of HADY_EPISODES) {
     })),
     review: {
       status: "approved",
+      approvedBy: { kind: "human", reviewer: "contract-test-reviewer" },
       reviewer: "contract-test-reviewer",
       reviewedAt: "2026-11-26T12:00:00.000Z",
       shown: {
@@ -185,9 +188,11 @@ for (const item of HADY_EPISODES) {
   const result = validateHadyEpisodeForProduction(scripted, templates);
   assert.equal(result.ok, true, `week ${item.week}: ${result.errors.join(" | ")}`);
 }
-// Seeding is gated on a recorded human review, and advances only on Thursdays after a completed episode.
-// One approval covers one week, and nothing is approved by default.
-assert.equal(HADY_EPISODE_REVIEWS.length, 0, "no episode is approved until a human records one");
+// Seeding advances only on Thursdays after a completed episode, and one approval covers one week.
+// The season ships with no human review recorded: the per-episode approval is produced by the
+// verification gate (hady-episode-approval.ts), and a human review is an addition to it, not a
+// prerequisite for it.
+assert.equal(HADY_EPISODE_REVIEWS.length, 0, "no human review is recorded for the season");
 assert.ok(HADY_EPISODE_REVIEWS.every((entry) => entry.reviewer.trim() && !entry.reviewer.startsWith("system:")));
 const thursday = new Date("2026-12-03T09:00:00.000Z");
 assert.equal(resolveNextScheduledHadyEpisode(new Date("2026-12-02T09:00:00.000Z"), null), null);
