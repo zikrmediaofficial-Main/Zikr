@@ -111,6 +111,27 @@ def is_marked_portion(text, label):
     return stripped.startswith("…") or stripped.startswith("...")
 
 
+def parse_range(label):
+    """'هود ٣٦-٣٧' -> ('هود', 36, 37); a single reference -> (name, a, a).
+
+    A card may quote a run of consecutive ayahs and label it with the run. parse_reference
+    deliberately reads the first number, so a range needs its own reader or every multi-ayah
+    card looks like a wrong single ayah.
+    """
+    name, first = parse_reference(label)
+    runs = re.findall(r"[\u0660-\u0669]+|[0-9]+", label or "")
+    numbers = []
+    for run in runs:
+        digits = "".join(str(ARABIC_DIGITS.index(c)) if c in ARABIC_DIGITS else c for c in run)
+        numbers.append(int(digits))
+    if len(numbers) < 2:
+        return name, first, first
+    a, b = numbers[0], numbers[-1]
+    if b < a:
+        raise ValueError("range_reversed")
+    return name, a, b
+
+
 def check(manifest, lookup):
     """lookup(surah_name, ayah) -> dict of canonical texts, or None."""
     problems = []
@@ -130,11 +151,33 @@ def check(manifest, lookup):
         if not normalise(text):
             problems.append({"reason": "empty_text", "key": key, "label": label})
             continue
+        try:
+            name, first, last = parse_range(label)
+        except ValueError as exc:
+            problems.append({"reason": str(exc), "key": key, "label": label})
+            continue
+        film = normalise(text)
+        if last > first:
+            rows = [lookup(name, i) for i in range(first, last + 1)]
+            if any(r is None for r in rows):
+                problems.append({"reason": "range_incomplete", "key": key, "label": label})
+                continue
+            canonical = [" ".join(normalise(r.get(f) or "") for r in rows).strip()
+                         for f in ("text_uthmani", "text_ar", "text_simple")]
+            if film in canonical:
+                continue
+            if any(film and film in c for c in canonical if c):
+                if is_marked_portion(text, label):
+                    portions.append({"key": key, "label": label})
+                    continue
+                problems.append({"reason": "fragment_without_marker", "key": key, "label": label})
+            else:
+                problems.append({"reason": "text_differs", "key": key, "label": label})
+            continue
         row = lookup(name, ayah)
         if row is None:
             problems.append({"reason": "unknown_surah_or_ayah", "key": key, "label": label})
             continue
-        film = normalise(text)
         canonical = [normalise(row.get(f) or "") for f in ("text_uthmani", "text_ar", "text_simple")]
         if film in canonical:
             continue
