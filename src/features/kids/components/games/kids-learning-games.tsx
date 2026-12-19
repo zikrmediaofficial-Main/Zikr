@@ -1029,61 +1029,88 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     <KidsGameStage theme="library" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}>
       <KidsGameWorld gameId="zikr-quiz" />
       <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
-      <div className="px-4 sm:px-6">
-      {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Question text and answer choices remain in their verified original Arabic wording.</p>}
-      <KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct"), value: correct, tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: streak, tone: "text-violet-200" },
-        { label: isEnglish ? "Time left" : "الوقت المتبقي", value: formatSeconds(Math.max(0, remaining)), tone: remaining <= 5 ? "text-rose-200" : "text-sky-200" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
-      ]} />
-      <div className="mt-3 grid gap-2 px-4 sm:grid-cols-2 sm:px-6">
-        <ScarcityMeter kind="clock" total={questionSeconds} remaining={Math.max(0, remaining)} label={isEnglish ? "Time for this question" : "وقت هذا السؤال"} isEnglish={isEnglish} />
-        <ScarcityMeter kind="chance" total={missBudget} remaining={Math.max(0, missBudget - misses)} label={isEnglish ? "Misses left" : "الأخطاء المتبقية"} isEnglish={isEnglish} />
+      <div className="px-3 sm:px-6">
+      <div className="p-3 sm:p-4" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #10242e, #081820)" }}>
+        {isEnglish && <p role="note" className="mb-2 text-[11px] leading-5" style={{ color: "rgba(246,239,221,0.55)" }}>Questions and answers stay in their verified Arabic. Only the game's own text follows the language setting.</p>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "rgba(246,239,221,0.72)" }}>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score")} <strong style={{ color: kidsGold }}>{formatGameNumber(score, isEnglish ? "en" : "ar")}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct")} <strong style={{ color: kidsEmerald }}>{formatGameNumber(correct, isEnglish ? "en" : "ar")}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak")} <strong style={{ color: kidsCream }}>{formatGameNumber(streak, isEnglish ? "en" : "ar")}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level")} <strong style={{ color: kidsCream }}>{formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar")}</strong></span>
+          <span className="ms-auto" style={{ color: remaining <= 5 ? kidsRose : "rgba(246,239,221,0.72)" }}>
+            {isEnglish ? "Time" : "الوقت"} <strong>{formatSeconds(Math.max(0, remaining))}</strong>
+          </span>
+        </div>
+        {/* Two thin bars instead of two more cards: what the level can run out of belongs
+            in the same surface as the numbers, not stacked on top of the question. */}
+        <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+          <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} role="presentation">
+            <div style={{ width: Math.max(0, Math.min(100, (remaining / Math.max(1, questionSeconds)) * 100)) + "%", height: "100%", background: remaining <= 5 ? kidsRose : kidsGold, transition: "width 300ms linear" }} />
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.10)" }} role="presentation">
+            <div style={{ width: Math.max(0, Math.min(100, ((missBudget - misses) / Math.max(1, missBudget)) * 100)) + "%", height: "100%", background: kidsEmerald, transition: "width 300ms ease" }} />
+          </div>
+        </div>
       </div>
-      {levelFailed && (
-        <LevelRetryCard
-          title={isEnglish ? "The level waits for you" : "المستوى في انتظارك"}
-          message={isEnglish
-            ? "You ran out of misses on this level. The same questions come back, in the same order."
-            : "نفدت أخطاؤك في هذا المستوى. تعود نفس الأسئلة، بالترتيب نفسه."}
-          spent={isEnglish ? "Misses used: " + Math.min(misses, missBudget) + " of " + missBudget : "الأخطاء المستخدمة: " + formatGameNumber(Math.min(misses, missBudget), "ar") + " من " + formatGameNumber(missBudget, "ar")}
-          retryLabel={isEnglish ? "Try the same questions again" : "أعد الأسئلة نفسها"}
-          onRetry={() => {
-            setMisses(0);
-            missesRef.current = 0;
-            setLevelFailed(false);
-            setIndex(0);
-            setCorrect(0);
-            setStreak(0);
-            setSelected(null);
-            setTimedOut(false);
-            setHiddenOptions([]);
-            setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
-            onSound("move");
-          }}
-          paused={paused}
-        />
-      )}
+      </div>
       <QuizPath theme={getQuizTheme(levelIndex)} total={questions.length} index={index} streak={streak} />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n")}</p>
-        <button type="button" onClick={useFiftyFifty} disabled={paused || resolved || hiddenOptions.length > 0} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">✂️ 50/50</button>
-      </div></div>
-      <div className="mx-3 mt-3 min-w-0 rounded-[1.5rem] border border-white/10 bg-[#06130e]/90 backdrop-blur-sm p-3 sm:mx-6 sm:mt-4 sm:rounded-[2rem] sm:p-7">
-        <div className="min-w-0 rounded-[1.3rem] border border-brand-gold/15 bg-brand-gold/[0.04] p-3 sm:rounded-[1.7rem] sm:p-5"><p className="text-sm font-black tracking-[0.18em] text-brand-emerald/80">{isEnglish ? "QUESTION " + (index + 1) : "السؤال " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</p><h4 className="mt-3 break-words text-lg font-black leading-8 text-brand-cream [overflow-wrap:anywhere] sm:text-2xl sm:leading-10">{question.text}</h4></div>
-        <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:mt-5 sm:gap-3">
+      
+      <div className="mx-3 mt-3 min-w-0 p-3 sm:mx-6 sm:mt-4 sm:p-5" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #12262f, #091a22)" }}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-black tracking-[0.14em]" style={{ color: kidsEmerald }}>
+            {isEnglish ? "QUESTION " + (index + 1) + " OF " + questions.length : "السؤال " + formatGameNumber(index + 1, "ar") + " من " + formatGameNumber(questions.length, "ar")}
+          </p>
+          {/* The 50/50 sits with the question it narrows, not floating over the artwork. */}
+          <button
+            type="button"
+            onClick={useFiftyFifty}
+            disabled={paused || resolved || hiddenOptions.length > 0}
+            className="min-h-11 shrink-0 px-3 text-[11px] font-black disabled:opacity-40"
+            style={{ borderRadius: kidsRadius.tile, border: "1px solid rgba(243,201,105,0.35)", background: "rgba(243,201,105,0.08)", color: kidsGold }}
+          >
+            ✂️ {isEnglish ? "50/50" : "٥٠/٥٠"}
+          </button>
+        </div>
+        <h4 className="mt-2 break-words text-lg font-black leading-8 [overflow-wrap:anywhere] sm:text-xl sm:leading-9" style={{ color: kidsCream }}>{question.text}</h4>
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:gap-2.5">
           {question.options.map((option, optionIndex) => {
             const isCorrect = optionIndex === question.correctAnswer;
             const isSelected = optionIndex === selected;
             const hidden = hiddenOptions.includes(optionIndex);
-            return <button key={option + ":" + optionIndex} type="button" onClick={() => choose(optionIndex)} disabled={paused || resolved || hidden} aria-pressed={isSelected} className={[
-              "min-h-20 min-w-0 break-words rounded-2xl border p-3 text-start transition sm:min-h-24 sm:p-4 [overflow-wrap:anywhere] " + (hidden ? "opacity-20 blur-[1px]" : ""),
-              isSelected ? (isCorrect ? "border-brand-emerald bg-brand-emerald/15 text-brand-emerald" : "border-rose-300/35 bg-rose-300/10 text-rose-100")
-                : resolved && isCorrect ? "border-brand-emerald/60 bg-brand-emerald/10 text-brand-emerald"
-                : "border-white/10 bg-[#0d2a21]/80 text-brand-cream hover:-translate-y-0.5 hover:border-brand-gold/45",
-            ].join(" ")}><span className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-xs text-brand-cream/60">{String.fromCharCode(65 + optionIndex)}</span><p className="leading-7">{option}</p></button>;
+            const showCorrect = resolved && isCorrect;
+            const wrong = isSelected && !isCorrect;
+            return (
+              <button
+                key={option + ":" + optionIndex}
+                type="button"
+                onClick={() => choose(optionIndex)}
+                disabled={paused || resolved || hidden}
+                aria-pressed={isSelected}
+                className={[
+                  "flex min-h-16 min-w-0 items-start gap-2.5 p-3 text-start transition [overflow-wrap:anywhere] sm:min-h-20 sm:p-4",
+                  hidden ? "opacity-20" : "hover:-translate-y-0.5",
+                ].join(" ")}
+                style={{
+                  borderRadius: kidsRadius.tile,
+                  border: "1px solid " + (wrong ? "rgba(242,141,155,0.55)" : showCorrect ? "rgba(95,209,166,0.55)" : kidsLine),
+                  background: wrong ? "#2a1a22" : showCorrect ? "#0f2b25" : "#0d2129",
+                  color: wrong ? kidsRose : showCorrect ? kidsEmerald : kidsCream,
+                  transition: `transform ${kidsMotion.reveal} ${kidsMotion.easing}, border-color ${kidsMotion.reveal} ${kidsMotion.easing}`,
+                }}
+              >
+                {/* The letter sits with the answer, on the side the text starts, in both
+                    directions: the chip and the words it labels never end up on opposite
+                    edges of a wide card. */}
+                <span
+                  aria-hidden="true"
+                  className="grid h-7 w-7 shrink-0 place-items-center text-[11px] font-black"
+                  style={{ borderRadius: "0.6rem", border: "1px solid " + kidsLine, background: "rgba(255,255,255,0.05)", color: "rgba(246,239,221,0.6)" }}
+                >
+                  {String.fromCharCode(65 + optionIndex)}
+                </span>
+                <span className="text-[13px] leading-6 sm:text-sm sm:leading-7">{option}</span>
+              </button>
+            );
           })}
         </div>
       </div>
