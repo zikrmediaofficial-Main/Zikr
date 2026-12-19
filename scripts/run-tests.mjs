@@ -46,6 +46,9 @@ const RUNNERS = {
   "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
   "offline-export-route-pruning.test.mjs": ["node", "--test"],
+  // Reads the bundled editorial modules through getBundledLongformArticles to compare them with
+  // the committed search index; the articles service carries a server-only guard.
+  "article-search-index-parity.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
 };
 
 /**

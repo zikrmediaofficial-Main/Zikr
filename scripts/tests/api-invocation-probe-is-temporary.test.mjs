@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+/**
+ * The API invocation probe is temporary, sampled, and written before the work.
+ *
+ * It exists because 1,566 invocations a day were killed at the CPU ceiling and the platform
+ * could not name the paths they were on. Three properties make it safe and useful, and all
+ * three are the kind that disappear silently in a later edit:
+ *
+ *   1. It stops by itself. A probe that needs a deploy to turn off stays on.
+ *   2. It samples. One line per API request on a plan already over its log ingestion limit is
+ *      not a probe, it is an outage with a timestamp.
+ *   3. It writes BEFORE the handler runs. The invocations it exists to find are the ones that
+ *      die mid-flight, and a line written afterwards never appears for them.
+ */
+
+const worker = readFileSync("worker.ts", "utf8");
+const probe = worker.slice(worker.indexOf("function probeApiInvocation"), worker.indexOf("export default"));
+
+assert.match(probe, /API_PROBE_UNTIL/, "the probe must carry the timestamp it stops at");
+assert.match(worker, /const API_PROBE_UNTIL = Date\.parse\("[\d-]+T[\d:]+Z"\)/, "the stop time must be a fixed instant, not a duration from boot");
+assert.match(probe, /Date\.now\(\) > API_PROBE_UNTIL/, "and it must actually check it");
+assert.match(worker, /const API_PROBE_SAMPLE = 0\.1;/, "the probe samples ten percent, not every request");
+assert.match(probe, /Math\.random\(\) >= API_PROBE_SAMPLE/, "and it must apply the sample");
+assert.match(probe, /pathname\.startsWith\("\/api\/"\)/, "the probe covers the API surface, not pages: pages are served from cache and are not where the CPU goes");
+
+const callSite = worker.indexOf("probeApiInvocation(url, request);");
+const handler = worker.indexOf("return (openNextWorker as { fetch");
+assert.ok(callSite !== -1, "the probe must be called");
+assert.ok(handler !== -1, "the OpenNext handler dispatch must still exist");
+assert.ok(callSite < handler, "the probe must be called BEFORE the handler, so a killed invocation still leaves its line");

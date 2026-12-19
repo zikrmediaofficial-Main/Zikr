@@ -7,6 +7,11 @@
 // «جاري تجهيز التحقق…». The policy is now the only switch, and the copy on that page is
 // read from the policy instead of remembered.
 //
+// 2026-12-19: the second factor is gone altogether, on the owner's instruction («الغاء ال mfa»).
+// The step-up no longer asks for a code, so the assertion below no longer demands the policy gate;
+// it demands the stronger thing instead - that nothing in these guards can ask for a factor, while
+// the authorization check stays exactly where it was.
+//
 // What must stay: the authorization check. A step-up was never what decided whether a
 // caller may act; the permission check is, and it runs first.
 
@@ -43,10 +48,30 @@ assert.match(
   /const profile = await requireAdminPermission\(permission\);\n  if \(!abacAllowed/,
   "the page guard must check the role and ABAC before anything else",
 );
-assert.match(
-  security,
-  /if \(!\(await destructiveMfaRequired\(\)\)\) return profile;/,
-  "the page guard must return the checked profile when the policy is off",
+// The second factor was removed on 19 December 2026. The guard must not be able to demand one,
+// and it must still be the permission check that decides.
+assert.ok(
+  !security.includes("getAuthenticatorAssuranceLevel"),
+  "the admin guard must not ask the auth provider for an assurance level any more",
+);
+assert.ok(
+  !/\/admin\/security\/step-up/.test(security),
+  "the admin guard must not send anyone to the step-up page any more",
+);
+assert.equal(
+  (security.match(/await destructiveMfaRequired\(\)/g) ?? []).length,
+  0,
+  "the admin guard must not read the step-up policy at all any more",
+);
+assert.equal(
+  (security.match(/await requireAdminPermission\(permission\)/g) ?? []).length,
+  1,
+  "the page guard must still check the role, exactly once",
+);
+assert.equal(
+  (security.match(/await requireAdminPermissionApi\(permission\)/g) ?? []).length,
+  1,
+  "the API guard must still check the role, exactly once",
 );
 assert.match(
   security,
@@ -91,4 +116,4 @@ assert.match(stepUpPage, /const mfaRequired = await destructiveMfaRequired\(\);/
 assert.ok(!stepUpPage.includes("تم تفعيل MFA"), "the page must not announce a policy it has not read");
 assert.match(stepUpPage, /mfaRequired \? "تحقق إضافي مطلوب" : "التحقق الإضافي غير مفعّل"/, "the heading must follow the policy");
 
-console.log("Admin step-up gate: policy-only, authorization intact, copy reads the policy.");
+console.log("Admin gate: no second factor, authorization intact, permission check first.");

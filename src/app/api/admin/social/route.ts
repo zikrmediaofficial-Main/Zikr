@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
-import { recordAdminAuditEvent } from "@/features/admin/services/audit";
+import { recordAdminAuditEvent, recordRefusedAdminAction } from "@/features/admin/services/audit";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { markTiming, startRouteTiming, withServerTiming } from "@/lib/observability/route-timing";
 import { getServerEnv } from "@/lib/env";
@@ -590,6 +590,13 @@ export async function POST(request: NextRequest) {
 
     if (action === "release_auth_blocked_queue") {
       if (body.confirmed !== true) {
+        await recordRefusedAdminAction({
+          action: "social.release_auth_blocked_queue_refused",
+          permission: "social.publish",
+          resourceType: "social_publish_queue",
+          resourceId: null,
+          reason: "explicit_confirmation_required",
+        });
         return NextResponse.json(
           { error: "explicit_confirmation_required" },
           { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -1033,6 +1040,13 @@ export async function POST(request: NextRequest) {
 
     if (action === "delete_published") {
       if (body.confirmed !== true) {
+        await recordRefusedAdminAction({
+          action: "social.delete_published_refused",
+          permission: "social.publish",
+          resourceType: "social_publish_queue",
+          resourceId: null,
+          reason: "explicit_confirmation_required",
+        });
         return NextResponse.json(
           { error: "explicit_confirmation_required" },
           { status: 400, headers: { "Cache-Control": "no-store" } },

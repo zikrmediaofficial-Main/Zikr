@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canViewVideoRequestRow, isKidsVideoContentMarker, normalizeVideoAudience } from "@/features/videos/services/video-audience-visibility";
+import { recordRefusedAdminAction } from "@/features/admin/services/audit";
 import { requireAdminApi } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
@@ -124,7 +125,15 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'اعتماد المالك متاح للمالك فقط.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
       }
       if (body.confirm !== true) {
-        return NextResponse.json({ error: 'اعتماد المالك يحتاج تأكيدًا صريحًا منك.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+        const reason = 'اعتماد المالك يحتاج تأكيدًا صريحًا منك.';
+        await recordRefusedAdminAction({
+          action: 'video_generation.owner_approve_refused',
+          permission: 'security.manage',
+          resourceType: 'video_generation_requests',
+          resourceId: typeof body.id === 'string' ? body.id : null,
+          reason,
+        });
+        return NextResponse.json({ error: reason }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
       }
       const ownerReason = typeof body.reason === 'string' ? body.reason.trim() : '';
       if (ownerReason.length < 3) {

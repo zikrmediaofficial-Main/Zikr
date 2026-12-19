@@ -258,11 +258,39 @@ async function handlePurge(
   return jsonResponse({ purged, requested: paths.length, version }, 200);
 }
 
+/**
+ * Temporary probe, one window only: which API paths the Worker is actually invoked for.
+ *
+ * On 2026-12-19 the zone logged 1,566 exceededCpu invocations in 24 hours and 56,659 in total,
+ * and the platform could not say which paths they were on: numeric aggregates on a filtered
+ * query come back as zero, and a killed invocation usually records no path at all - which is why
+ * /en/videos + exceededCpu reads 0 while the aggregate reads 1,566. The pages turned out to be
+ * served from cache (nine Worker invocations for /en/videos in a day), so the CPU is spent
+ * somewhere in the API surface and nothing names where.
+ *
+ * This writes one line per sampled API invocation, BEFORE the work rather than after it: the
+ * invocations this exists to find are the ones that die, and a line written after the work never
+ * appears for them. It stops by itself at the timestamp below - a probe that needs a deploy to
+ * turn off is a probe that stays on.
+ */
+const API_PROBE_UNTIL = Date.parse("2026-12-19T08:00:00Z");
+const API_PROBE_SAMPLE = 0.1;
+
+function probeApiInvocation(url: URL, request: Request): void {
+  if (!url.pathname.startsWith("/api/")) return;
+  if (Date.now() > API_PROBE_UNTIL) return;
+  if (Math.random() >= API_PROBE_SAMPLE) return;
+  console.log(
+    JSON.stringify({ zikrApiProbe: 1, path: url.pathname, method: request.method, host: url.hostname }),
+  );
+}
+
 export default {
   async fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext) {
     const url = new URL(request.url);
     const allowed = parseAllowedHosts(env.ALLOWED_HOSTS as string | undefined);
     if (!isAllowedHost(url.hostname, allowed)) return NOT_FOUND();
+    probeApiInvocation(url, request);
 
     if (url.pathname === PURGE_PATH) return handlePurge(request, url, env);
 
