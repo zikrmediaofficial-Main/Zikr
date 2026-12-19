@@ -39,9 +39,27 @@ jobs:
           package-manager-cache: false
       - name: The guards hold, each on its own
         run: node scripts/tests/dispatch-if-unshipped.test.mjs
+      - name: Refuse to run without a token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # An empty token does not fail on its own: the script below exits non-zero with a line
+          # nobody reads, and the repository stops deploying while every other check stays green.
+          # This job's whole purpose is that a merge reaches production without a person
+          # remembering to deploy it, so it fails here, loudly, if it cannot authenticate.
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::error::GH_TOKEN is empty. This job cannot read or dispatch a deploy, so nothing merged to main would deploy. Refusing to report anything but failure."
+            exit 1
+          fi
+          echo "token present; the dispatch guards may run"
       - name: Decide and dispatch
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # github.token, not a repository secret: a secret that is rotated or removed turns this
+          # job into a green-looking no-deployer. workflow_dispatch is the documented exception to
+          # the rule that GITHUB_TOKEN-triggered events start no new run, so this token can
+          # dispatch the deploy. permissions already grant actions: write.
+          GH_TOKEN: ${{ github.token }}
           SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
