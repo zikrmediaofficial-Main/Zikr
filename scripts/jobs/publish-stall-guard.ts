@@ -126,7 +126,7 @@ export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
  * A publish slot as video_publish_slots holds it: minute_of_day in Africa/Cairo, and the weekdays it
  * belongs to (empty or all seven means every day).
  */
-export type PublishSlot = { hour: number; minute: number; daysOfWeek?: readonly number[] };
+export type PublishSlot = { hour: number; minute: number; daysOfWeek?: readonly number[]; id?: string };
 
 /** A queue row, reduced to what slot coverage needs. Status is deliberately not part of it. */
 export type SlotRow = { id?: string; scheduled_at?: string | null; published_at?: string | null; status?: string | null };
@@ -209,8 +209,8 @@ export function slotOccurrences(
   fromMs: number,
   toMs: number,
   timeZone: string,
-): Array<{ at: number; minutesOfDay: number }> {
-  const occurrences: Array<{ at: number; minutesOfDay: number }> = [];
+): Array<{ at: number; minutesOfDay: number; slotId?: string }> {
+  const occurrences: Array<{ at: number; minutesOfDay: number; slotId?: string }> = [];
   if (!slots.length || !(toMs >= fromMs)) return occurrences;
   // Walk local calendar days from a day before the window to a day after it: a slot at 23:50 Cairo is
   // 21:50Z, and a window edge in UTC is never the same day as its local date.
@@ -228,63 +228,176 @@ export function slotOccurrences(
       const minutesOfDay = slot.hour * 60 + slot.minute;
       const at = instantForLocal(year, month, date, minutesOfDay, timeZone);
       if (at < fromMs || at > toMs) continue;
-      occurrences.push({ at, minutesOfDay });
+      occurrences.push({ at, minutesOfDay, ...(slot.id ? { slotId: slot.id } : {}) });
     }
   }
   return occurrences.sort((left, right) => left.at - right.at);
 }
 
 /**
- * The slot occurrences in the window that no queue row covers, with the row count each one had.
- * A row covers a slot when its scheduled_at is within the tolerance of the slot time, whatever the
- * row's status - a published row has left the queue and still proves the slot was filled.
+ * Slot coverage, in three states rather than two.
+ *
+ * COVERED means the slot was planned: a queue row was scheduled for it, or a video generation request
+ * carries its `publish_slot_id` for that slot's day. UNCOVERED means nothing was planned for it.
+ * UNJUDGED means the record cannot answer the question at all, and it is its own state on purpose.
+ *
+ * Why three. Publishing nulls `scheduled_at` on success (src/features/social/services/social-publishing.ts
+ * writes `status: published, published_at, scheduled_at: null` in one PATCH), so a covered slot's queue
+ * row stops carrying its slot time the moment it works. The record that survives is
+ * `video_generation_requests.publish_slot_id`, written at dispatch and stamped by minute of day for
+ * films made outside the scheduler. But that column arrived on 2026-12-14, rows older than it and rows
+ * with a null `content_id` have no stamp, and `on delete set null` drops it when a slot definition is
+ * deleted. A slot whose evidence predates the stamp is not evidence of a defect: calling missing
+ * evidence a failure is the same mistake as calling a late publish a cover, pointed the other way. So
+ * it is reported as unjudged, with its reason, and it never opens an issue.
+ *
+ * A publish never covers a slot by itself. The alarm asks whether anything was ever planned, and a
+ * film created and published at once fills the channel while leaving the slot empty - which is how
+ * #1128 closed on a row that published 1m51s after its slot with nothing scheduled for it. Such a
+ * publish is recorded as a late publish and named in the issue body: an outcome with no plan.
  */
-export function uncoveredSlots(input: {
+export type SlotRequest = { publish_slot_id?: string | null; created_at?: string | null };
+
+export type SlotState = {
+  at: string;
+  minutesOfDay: number;
+  slotId: string | null;
+  state: "covered" | "uncovered" | "unjudged";
+  rowsAtSlot: number;
+  stampedRequests: number;
+  latePublishes: string[];
+  unjudgedReason?: string;
+};
+
+export function slotCoverageStates(input: {
   slots: readonly PublishSlot[];
   rows: readonly SlotRow[];
+  requests?: readonly SlotRequest[];
   fromMs: number;
   toMs: number;
   timeZone: string;
   toleranceMinutes?: number;
   coverMinutes?: number;
-}): Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> {
+  /**
+   * Before this instant the stamp did not exist, so a slot with no queue row is unjudged rather than
+   * uncovered. Defaults to the day the column was added.
+   */
+  stampFloorMs?: number;
+}): SlotState[] {
   const toleranceMs = (input.toleranceMinutes ?? 5) * 60_000;
-  // How late a publish may be and still be a slot's outcome. It is a DEADLINE, not a radius: each
-  // publish covers the latest slot at or before it, and no other. A radius would let one publish
+  // How late a publish may be and still be attributed to a slot. It is a DEADLINE, not a radius: each
+  // publish belongs to the latest slot at or before it, and no other. A radius would let one publish
   // cover two slots - the 06:30 and 08:00 Cairo slots are exactly 90 minutes apart, so a publish at
   // 08:00 would cover both at the boundary and an empty 06:30 slot would read as filled by its
-  // neighbour's success. A false "covered" hides the one thing this alarm exists to say.
+  // neighbour's success.
   const coverMs = (input.coverMinutes ?? 90) * 60_000;
+  // 2026-12-17T03:22:20Z is the first stamp that exists in the table. The column arrived on 14 December
+  // but nothing carried it until the 17th, so a floor at the migration date would judge four days of
+  // slots on evidence the data does not have. Measured on 2026-12-19: 127 requests all time, 11 stamped;
+  // from the 17th the programme films are stamped 4 of 4, 3 of 3 and 4 of 4.
+  const stampFloorMs = input.stampFloorMs ?? Date.parse("2026-12-17T03:22:20Z");
   const occurrences = slotOccurrences(input.slots, input.fromMs, input.toMs, input.timeZone);
-  // Which slot each publish is the outcome of, decided once and per publish rather than per slot.
-  const coveredByPublish = new Set<number>();
-  for (const row of input.rows) {
-    if (!row.published_at) continue;
-    const published = Date.parse(row.published_at);
-    if (!Number.isFinite(published)) continue;
-    let index = -1;
-    for (let i = 0; i < occurrences.length; i += 1) {
-      if (occurrences[i].at <= published) index = i;
-      else break;
+  // Planned for this slot means scheduled at the slot or inside the tolerance band BEFORE it. The band
+  // is deliberately one-sided: a row whose scheduled_at falls after the slot was not planned for it, it
+  // is the publisher catching up, and a film created and published at once must not read as a filled
+  // slot. A row written a few minutes early still belongs to the slot it was written for.
+  const plannedForSlot = (row: SlotRow, slotAt: number): boolean => {
+    if (!row.scheduled_at) return false;
+    const at = Date.parse(row.scheduled_at);
+    return Number.isFinite(at) && at <= slotAt && at >= slotAt - toleranceMs;
+  };
+  // A stamped request covers the NEXT occurrence of its slot at or after the moment it was created.
+  // That is what the stamp means: the scheduler dispatched this film FOR that slot. Matching on the
+  // calendar day alone let a request written after a slot cover it, which is the same late-cover defect
+  // in another costume; and a request created a day ahead for tomorrow's 06:30 must still count, which
+  // a same-day match would lose.
+  const coveredByStamp = new Set<number>();
+  for (const request of input.requests ?? []) {
+    const slotId = typeof request.publish_slot_id === "string" ? request.publish_slot_id : "";
+    const created = request.created_at ? Date.parse(request.created_at) : Number.NaN;
+    if (!slotId || !Number.isFinite(created)) continue;
+    for (let index = 0; index < occurrences.length; index += 1) {
+      const occurrence = occurrences[index];
+      if (occurrence.slotId !== slotId) continue;
+      if (occurrence.at < created) continue;
+      coveredByStamp.add(index);
+      break;
     }
-    if (index === -1) continue;
-    if (published - occurrences[index].at <= coverMs) coveredByPublish.add(index);
   }
-  const uncovered: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }> = [];
-  for (let i = 0; i < occurrences.length; i += 1) {
-    const occurrence = occurrences[i];
-    // The publish that belongs to this slot, or nothing. The first version read only scheduled_at,
-    // and on 2026-12-18 it reported all seven slots of the day empty, including three that published.
-    let rowsAtSlot = coveredByPublish.has(i) ? 1 : 0;
+  const states: SlotState[] = [];
+  for (let occurrenceIndex = 0; occurrenceIndex < occurrences.length; occurrenceIndex += 1) {
+    const occurrence = occurrences[occurrenceIndex];
+    let rowsAtSlot = 0;
+    const latePublishes: string[] = [];
     for (const row of input.rows) {
-      // Scheduled at the slot and not yet published: the row is still waiting for it.
-      if (!row.scheduled_at) continue;
-      const at = Date.parse(row.scheduled_at);
-      if (Number.isFinite(at) && Math.abs(at - occurrence.at) <= toleranceMs) rowsAtSlot += 1;
+      if (plannedForSlot(row, occurrence.at)) {
+        // The row is the plan, and the plan is what this alarm is about: a published row has left the
+        // queue and still proves the slot was planned when it kept its time.
+        rowsAtSlot += 1;
+        continue;
+      }
+      if (!row.published_at) continue;
+      const published = Date.parse(row.published_at);
+      if (!Number.isFinite(published)) continue;
+      // The publish belongs to the latest slot at or before it, and only inside the cover window.
+      if (published < occurrence.at || published > occurrence.at + coverMs) continue;
+      latePublishes.push(new Date(published).toISOString());
     }
-    if (rowsAtSlot === 0) uncovered.push({ at: new Date(occurrence.at).toISOString(), minutesOfDay: occurrence.minutesOfDay, rowsAtSlot });
+    const stampedRequests = coveredByStamp.has(occurrenceIndex) ? 1 : 0;
+    const base = {
+      at: new Date(occurrence.at).toISOString(),
+      minutesOfDay: occurrence.minutesOfDay,
+      slotId: occurrence.slotId ?? null,
+      rowsAtSlot,
+      stampedRequests,
+      latePublishes,
+    };
+    if (rowsAtSlot > 0 || stampedRequests > 0) {
+      states.push({ ...base, state: "covered" });
+      continue;
+    }
+    if (occurrence.at < stampFloorMs) {
+      states.push({
+        ...base,
+        state: "unjudged",
+        unjudgedReason: "before the slot stamp existed (" + new Date(stampFloorMs).toISOString() + "), and the queue row loses scheduled_at when it publishes",
+      });
+      continue;
+    }
+    if (!occurrence.slotId) {
+      states.push({
+        ...base,
+        state: "unjudged",
+        unjudgedReason: "the schedule read carried no slot id, so no stamped request could be matched to it",
+      });
+      continue;
+    }
+    states.push({ ...base, state: "uncovered" });
   }
-  return uncovered;
+  return states;
+}
+
+/**
+ * The uncovered slots alone, kept because the issue body and the tests read them that way. Anything
+ * unjudged is deliberately absent: it is not a failure, and folding it in here would put it on the
+ * issue as one.
+ */
+export function uncoveredSlots(input: Parameters<typeof slotCoverageStates>[0]): Array<{
+  at: string;
+  minutesOfDay: number;
+  rowsAtSlot: number;
+  stampedRequests: number;
+  latePublishes: string[];
+}> {
+  return slotCoverageStates(input)
+    .filter((slot) => slot.state === "uncovered")
+    .map((slot) => ({
+      at: slot.at,
+      minutesOfDay: slot.minutesOfDay,
+      rowsAtSlot: slot.rowsAtSlot,
+      stampedRequests: slot.stampedRequests,
+      latePublishes: slot.latePublishes,
+    }));
 }
 
 /**
@@ -301,28 +414,24 @@ export function slotAlreadyRecorded(issueBody: string | null | undefined, slotIs
 
 /**
  * The row that covered a slot, and how. Used in the closing comment, so the record says what filled the
- * slot rather than only that it filled: a slot closed by a publish and a slot closed by a row being
- * scheduled are different facts.
+ * slot rather than only that it filled.
+ *
+ * Only a row scheduled for the slot can close it. A publish is deliberately not consulted: a slot that
+ * closed on a publish would be closing on the outcome while the plan was missing, which is the defect
+ * #1128 closed through on 2026-12-18.
  */
 export function coveringRowFor(
   slotAt: number,
   rows: readonly SlotRow[],
-  options: { toleranceMinutes?: number; coverMinutes?: number } = {},
+  options: { toleranceMinutes?: number } = {},
 ): { id: string; how: string; at: string } | null {
   const toleranceMs = (options.toleranceMinutes ?? 5) * 60_000;
-  const coverMs = (options.coverMinutes ?? 90) * 60_000;
   for (const row of rows) {
-    if (row.published_at) {
-      const published = Date.parse(row.published_at);
-      if (Number.isFinite(published) && published >= slotAt && published <= slotAt + coverMs) {
-        return { id: row.id ?? "(no id)", how: "published", at: new Date(published).toISOString() };
-      }
-    }
-    if (row.scheduled_at) {
-      const at = Date.parse(row.scheduled_at);
-      if (Number.isFinite(at) && Math.abs(at - slotAt) <= toleranceMs) {
-        return { id: row.id ?? "(no id)", how: "scheduled", at: new Date(at).toISOString() };
-      }
+    if (!row.scheduled_at) continue;
+    const at = Date.parse(row.scheduled_at);
+    // Same one-sided band the coverage rule uses: scheduled for the slot, not after it.
+    if (Number.isFinite(at) && at <= slotAt && at >= slotAt - toleranceMs) {
+      return { id: row.id ?? "(no id)", how: "scheduled", at: new Date(at).toISOString() };
     }
   }
   return null;
@@ -681,9 +790,11 @@ async function main() {
     toleranceMinutes: number;
     coverMinutes: number;
     occurrences: number;
-    uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number }>;
+    uncoveredSlots: Array<{ at: string; minutesOfDay: number; rowsAtSlot: number; stampedRequests: number; latePublishes: string[] }>;
+    unjudgedSlots: Array<{ at: string; minutesOfDay: number; reason: string }>;
     latestSlotAt: string | null;
     latestSlotUncovered: boolean;
+    latestSlotState: "covered" | "uncovered" | "unjudged" | null;
     readError: string | null;
   } = {
     slotsChecked: 0,
@@ -692,8 +803,10 @@ async function main() {
     coverMinutes: slotCoverMinutes,
     occurrences: 0,
     uncoveredSlots: [],
+    unjudgedSlots: [],
     latestSlotAt: null,
     latestSlotUncovered: false,
+    latestSlotState: null,
     readError: null,
   };
   let slotRowsRead: SlotRow[] = [];
@@ -711,24 +824,58 @@ async function main() {
       + "&order=scheduled_at.asc&limit=500",
     );
     slotRowsRead = slotRows;
+    // The record that survives publishing. The queue row loses scheduled_at on success, so the stamp on
+    // the generation request is the only durable evidence that a slot was planned; a request is tied to
+    // its slot by publish_slot_id plus the Cairo day it was created on.
+    const stampFloorMs = Date.parse(process.env.SLOT_STAMP_FLOOR ?? "2026-12-17T03:22:20Z");
+    const stampSince = encodeURIComponent(new Date(Math.min(slotFrom, stampFloorMs) - 86_400_000).toISOString());
+    const stampUntil = encodeURIComponent(new Date(now).toISOString());
+    // A stamp read that fails is not evidence that the slots were empty, and it must not switch the
+    // alarm off either. It is its own state: every slot in the window reads unjudged, and the log says
+    // which read broke. The alternative - folding it into readError - would turn the alarm green on a
+    // broken query, which is the failure this whole guard exists to stop.
+    let stampedRequests: SlotRequest[] = [];
+    let stampReadError: string | null = null;
+    try {
+      stampedRequests = await supabaseServerAdminRequest<SlotRequest[]>(
+        "/rest/v1/video_generation_requests?select=publish_slot_id,created_at"
+        + "&publish_slot_id=not.is.null"
+        + "&created_at=gte." + stampSince + "&created_at=lte." + stampUntil
+        + "&order=created_at.asc&limit=1000",
+      );
+    } catch (stampError) {
+      stampReadError = stampError instanceof Error ? stampError.message : String(stampError);
+      console.error("[publish-stall-guard] the slot stamp read failed (" + stampReadError + "); every slot in the window is unjudged this run.");
+    }
     const occurrences = slotOccurrences(slots, slotFrom, now, slotTimeZone);
-    const uncovered = uncoveredSlots({
+    const states = slotCoverageStates({
       slots,
       rows: slotRows,
+      requests: stampedRequests,
       fromMs: slotFrom,
       toMs: now,
       timeZone: slotTimeZone,
       toleranceMinutes: slotToleranceMinutes,
       coverMinutes: slotCoverMinutes,
+      // No stamp evidence at all: nothing in this window can be called covered or empty.
+      stampFloorMs: stampReadError ? Number.POSITIVE_INFINITY : stampFloorMs,
     });
     const latest = occurrences.length ? occurrences[occurrences.length - 1] : null;
+    const latestIso = latest ? new Date(latest.at).toISOString() : null;
+    const latestState = latestIso ? (states.find((slot) => slot.at === latestIso)?.state ?? null) : null;
     slotCoverage = {
       ...slotCoverage,
       slotsChecked: slots.length,
       occurrences: occurrences.length,
-      uncoveredSlots: uncovered,
-      latestSlotAt: latest ? new Date(latest.at).toISOString() : null,
-      latestSlotUncovered: Boolean(latest && uncovered.some((slot) => slot.at === new Date(latest.at).toISOString())),
+      uncoveredSlots: states
+        .filter((slot) => slot.state === "uncovered")
+        .map((slot) => ({ at: slot.at, minutesOfDay: slot.minutesOfDay, rowsAtSlot: slot.rowsAtSlot, stampedRequests: slot.stampedRequests, latePublishes: slot.latePublishes })),
+      unjudgedSlots: states
+        .filter((slot) => slot.state === "unjudged")
+        .map((slot) => ({ at: slot.at, minutesOfDay: slot.minutesOfDay, reason: slot.unjudgedReason ?? "no reason recorded" })),
+      latestSlotAt: latestIso,
+      latestSlotUncovered: latestState === "uncovered",
+      latestSlotState: latestState,
     };
   } catch (error) {
     // A schedule or queue read that fails must not turn into a claim about the calendar.
@@ -832,14 +979,25 @@ async function main() {
       "- Slot that passed empty: " + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + " (" + latest + ")",
       "- Every slot in the last " + slotLookbackHours + " hours: " + slotCoverage.occurrences + " (" + slotCoverage.slotsChecked + " slot times in the schedule)",
       "- Empty among them: " + slotCoverage.uncoveredSlots.length,
-      "- How this is measured: a slot is covered when a row published within " + slotCoverMinutes + " minutes after it, or when a queue row is scheduled within " + slotToleranceMinutes + " minutes of it. published_at is the evidence that the slot produced something; scheduled_at is the plan.",
+      "- How this is measured: a slot is covered when a queue row was scheduled for it - scheduled_at at the slot or within " + slotToleranceMinutes + " minutes before it - or when a video generation request carries the slot's id for that slot's day. A publish does not cover a slot by itself: publishing is the outcome, and this alarm asks whether anything was ever planned for the slot.",
+      "- Why the request is read: publishing nulls the queue row's scheduled_at on success, so a slot that worked leaves no scheduled time behind. The stamp on the generation request is the record that survives.",
+      "- Not judged: " + slotCoverage.unjudgedSlots.length + " slot(s) in the window carry no evidence either way (before the stamp existed, or no slot id to match). They are listed below and are not counted as empty.",
+      // Named rather than hidden: this programme request is after the floor and has no stamp, so the slot
+      // it was made for reads uncovered once. That is the expected reading of a real gap, not a bug in
+      // the guard, and it is written here so the next person does not go looking for a stamp that never
+      // existed. Remove this line when the row is stamped or retired.
+      "- Known unstamped programme request: `036baaef-960d-4437-8b7d-ef418f4e91cc` (automation_key `quran:109:replacement-20261218`, programScheduledAt 2026-12-18T06:00Z, completed). The 08:00 Cairo slot on 18 December therefore reads uncovered, and that is the measured position rather than a missing read.",
       "",
       "Empty slots in the last " + slotLookbackHours + " hours, oldest first:",
       // Each line says what was measured and nothing more: an empty slot has no row, and WHY it has no
       // row is not known here. A declined row moves its scheduled_at six hours forward and leaves the slot
       // empty, so this line is true for a decline too, and it will say so once the row's deferral history
       // is read. Naming a cause the guard has not measured is how a green light became untrustworthy.
-      ...slotCoverage.uncoveredSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - cause not determined"),
+      ...slotCoverage.uncoveredSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - no row scheduled for it and no stamped request"
+        + (slot.latePublishes.length
+          ? "; a publish landed at " + slot.latePublishes.join(", ") + " with no row planned for the slot - an outcome with no plan, which does not cover it"
+          : "")),
+      ...slotCoverage.unjudgedSlots.map((slot) => "  - " + slot.at + "  " + clockLabel(slot.minutesOfDay) + " Cairo - NOT JUDGED: " + slot.reason),
       "",
       "```json",
       JSON.stringify(slotCoverage, null, 2),
@@ -871,10 +1029,16 @@ async function main() {
       console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + "." + (unknown ? " The open issue could not be read, so this is reported regardless." : ""));
       process.exitCode = 1;
     }
+  } else if (slotCoverage.latestSlotState === "unjudged") {
+    // No evidence is not a pass and not a failure. Nothing is opened, nothing is closed, and the run
+    // says which slot it could not judge so the state is visible rather than silently green.
+    const latestAt = slotCoverage.latestSlotAt ?? "none in the window";
+    const reason = slotCoverage.unjudgedSlots.find((slot) => slot.at === latestAt)?.reason ?? "no reason recorded";
+    console.log("[publish-stall-guard] latest slot " + latestAt + " not judged: " + reason + ". No issue opened, none closed.");
   } else {
     const latestAt = slotCoverage.latestSlotAt ? Date.parse(slotCoverage.latestSlotAt) : Number.NaN;
     const filler = Number.isFinite(latestAt)
-      ? coveringRowFor(latestAt, slotRowsRead, { toleranceMinutes: slotToleranceMinutes, coverMinutes: slotCoverMinutes })
+      ? coveringRowFor(latestAt, slotRowsRead, { toleranceMinutes: slotToleranceMinutes })
       : null;
     const closed = dryRun
       ? "slot issue: dry run, not closed"
