@@ -128,6 +128,16 @@ jobs:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          # The uploader refuses before it uploads anything unless it can write the request row
+          # that every film must have - "Refusing here is the only order that leaves no such
+          # state", in its own words. On 2026-12-19 the first real render died exactly here: the
+          # film rendered and verified, and the step stopped on
+          # "SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY مطلوبة" because this env carried only the
+          # three Cloudinary values. Both already exist in this repository - the URL as the
+          # variable NEXT_PUBLIC_SUPABASE_URL (the uploader reads SUPABASE_URL or that name) and
+          # the key as the SUPABASE_SERVICE_ROLE_KEY secret - so nothing new is introduced.
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           node scripts/upload-promo-library.mjs --source-dir "$RUNNER_TEMP/promos" --only "${{ inputs.slug }}"
