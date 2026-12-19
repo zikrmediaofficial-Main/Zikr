@@ -46,8 +46,11 @@ for (const [path, token] of dbFirstServices) {
   }
 }
 
-const alias = read("src/app/(ar)/duas/page.tsx");
-if (!alias.includes("permanentRedirect('/dua')") && !alias.includes('permanentRedirect("/dua")')) {
+// /duas is a rule in next.config.ts now, not a page whose body is a permanentRedirect: a page
+// that only redirects still costs a Worker invocation and Next bakes it into static HTML as a
+// NEXT_REDIRECT payload. The requirement is unchanged - the legacy path must still reach /dua.
+const nextConfigSource = read("next.config.ts");
+if (!/source: '\/duas', destination: '\/dua'/.test(nextConfigSource)) {
   failures.push("legacy /duas route must remain a redirect to canonical /dua");
 }
 

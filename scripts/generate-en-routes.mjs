@@ -44,11 +44,10 @@ const HANDWRITTEN = new Set([
   // delete them as stale.
   join(enDir, "stories", "page.tsx"),
   join(enDir, "stories", "[slug]", "page.tsx"),
-  // The lessons section still has no English page: its /en URL redirects to the Arabic page.
-  // Delete these three entries, and write the pages, when the lessons are translated.
-  join(enDir, "lessons", "page.tsx"),
-  join(enDir, "lessons", "[track]", "page.tsx"),
-  join(enDir, "lessons", "[track]", "[slug]", "page.tsx"),
+  // The lessons section has no English page and no page file at all: its three English URLs are
+  // static redirect rules in next.config.ts. A page whose whole body is a redirect should not
+  // exist - it costs a Worker invocation to emit a 308 the edge can emit for nothing, and if it is
+  // prerendered the 308 is baked into HTML and never reaches the wire.
 ]);
 
 /** Arabic routes the generator must never mirror: their English pages are hand-written, or their /en URL redirects to the Arabic page. */
