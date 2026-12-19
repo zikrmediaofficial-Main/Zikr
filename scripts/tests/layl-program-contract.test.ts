@@ -118,11 +118,21 @@ assert.ok(worker.includes("async function seedWeeklyLaylEpisodeRequest(now: Date
 assert.ok(worker.includes('const automationKey = "layl-weekly:season-1:" + week'), "weekly generation must use one canonical ISO-week idempotency key");
 assert.ok(worker.includes("resolveNextScheduledLaylEpisode(now, latest)"), "the weekly worker must only advance after the last episode completed");
 assert.ok(worker.includes('content->>seriesId=eq.'), "weekly scheduling must inspect the canonical program queue records");
+// The slice ends at the next top-level function, not at a neighbouring function's name. It used to
+// end at seedWeeklyPromotionalVideoRequests, which was removed on 2026-12-19 when promos stopped
+// being seeded: indexOf then returned -1, slice(start, -1) became "the rest of the file", and this
+// assertion failed on code that was nowhere near the Layl seeder. A name the code is free to delete
+// cannot be the boundary of what is being read.
+const laylSeederStart = worker.indexOf("async function seedWeeklyLaylEpisodeRequest");
+assert.ok(laylSeederStart >= 0, "the production worker must own weekly Layl scheduling");
+const laylSeederBoundaries = ["\nasync function ", "\nfunction "]
+  .map((marker) => worker.indexOf(marker, laylSeederStart + 1))
+  .filter((index) => index > laylSeederStart);
 const laylSeeder = worker.slice(
-  worker.indexOf("async function seedWeeklyLaylEpisodeRequest"),
-  worker.indexOf("async function seedWeeklyPromotionalVideoRequests"),
+  laylSeederStart,
+  laylSeederBoundaries.length ? Math.min(...laylSeederBoundaries) : worker.length,
 );
-assert.ok(laylSeeder && !laylSeeder.includes("skipSocialPublish"), "scheduled Layl episodes must enter automated QA and public publishing after passing checks");
+assert.ok(laylSeeder.length > 0 && !laylSeeder.includes("skipSocialPublish"), "scheduled Layl episodes must enter automated QA and public publishing after passing checks");
 assert.ok(worker.includes('automation_key: automationKey'), "each scheduled Layl episode must use the canonical weekly key in the queue");
 assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\""), "the QA gate must recognize only the eight canonical Layl episode references");
 assert.ok(worker.includes("episode.referenceLabel === sourceLabel"), "Layl source labels must match the canonical season references");

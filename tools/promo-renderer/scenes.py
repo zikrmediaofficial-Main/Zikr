@@ -95,7 +95,10 @@ def end(t, dur, line, charname, credit=None, domain='zikrmediaofficial.dpdns.org
     c.alpha_composite(d)
     paste_alpha(c, text_layer(domain, f, (251, 247, 239), k3, cy=551, dirn='ltr', lang='en'))
     # Recitation credit travels with the file, in the video itself: the reciter by
-    # name and Quran Foundation, the licence source the bed comes from.
+    # name, the surah, and the licence. The card does not name Quran Foundation and
+    # does not print an ayah range, because the bed is a continuous chapter recording
+    # and the ayah the fade lands on is unknowable. See
+    # docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md.
     if credit:
         k4 = ramp(t, 0.5, 0.6)
         paste_alpha(c, text_layer(credit, font('sans_r', 20), (18, 33, 28), 0.75 * k4, cy=612))
