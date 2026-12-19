@@ -87,5 +87,11 @@ test("a file the repository does not carry is still kept by the prune", () => {
     previousPaths: [],
   });
   assert.deepEqual(keep, ["sitemap-entries.json"], "the sitemap artefact lives in the pack directory and must not be pruned");
-  assert.equal(PACK_FILES["sitemap-entries.json"].carriedInRepository, false);
+  // The prune keeps a declared file whatever the repository carries, and that is the property here.
+  // This used to assert the sitemap artefact's carriedInRepository was false, which froze a fact about
+  // one file on one day: the artefact was baked and never committed then, and #1291 committed it as the
+  // short-bake baseline. The flag follows the file, so pinning its value here made a correct change look
+  // like a regression. What the restore step needs is that the field exists and is a boolean, which the
+  // test above already asserts for every declaration.
+  assert.equal(typeof PACK_FILES["sitemap-entries.json"].carriedInRepository, "boolean");
 });
