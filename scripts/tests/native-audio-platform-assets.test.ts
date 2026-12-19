@@ -169,9 +169,14 @@ assert.equal(iosChannelCount, 0);
 const audioConfigSource = readFileSync(resolve(process.cwd(), "src/lib/audio/config.ts"), "utf8");
 const audioLibrarySource = readFileSync(resolve(process.cwd(), "src/components/audio/audio-library.tsx"), "utf8");
 const siteAudioServiceSource = readFileSync(resolve(process.cwd(), "src/features/audio/services/site-audio.ts"), "utf8");
+// Ten of each kind was the shape while every entry had audio. On 2026-12-20 the four entries
+// whose Cloudinary audio already 404'd were removed rather than left playing nothing:
+// salawat:ba-salawat-variant, dhikr:tasbih-spotless-variant, dhikr:tasbih-zinou-variant and
+// dhikr:astaghfirullah-variant. The counts are pinned at what the library holds, so a further
+// silent deletion still fails this test; they go back to ten when those recordings exist.
 assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "adhan").length, 10);
-assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "salawat").length, 10);
-assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "dhikr").length, 10);
+assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "salawat").length, 9);
+assert.equal(CURATED_AUDIO_LIBRARY.filter(asset => asset.kind === "dhikr").length, 7);
 assert.match(siteAudioServiceSource, /const missingKindFallbacks = getCuratedFallbackLibrary\(\)\.filter/);
 // The invariant is that the library combines the database rows with the curated fallbacks for the
 // kinds those rows do not cover - not the exact shape of the return statement. On 19 December the
