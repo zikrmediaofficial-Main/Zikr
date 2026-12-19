@@ -2305,7 +2305,9 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
   }
 }
 
-async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
+// Exported so the weekly path can be exercised directly: a schedule that fires once a week cannot be
+// proved by reading it, and running the whole seeder to reach this function drags in every other branch.
+export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   if (now.getUTCDay() !== 4) return 0;
   const week = isoWeekKey(now);
   if (!week) return 0;
@@ -2525,7 +2527,15 @@ export async function seedAutomatedVideoRequests(
   // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
   // "Seeded 0" carries its reason.
   let duplicateSlots = 0;
-  if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
+  // The هادي season seeds on Thursdays whatever the daily programme is set to. This call used to sit
+  // behind `!seriesProgramEnabled`, the same guard the weekly Layl episode has, which reads as "the
+  // daily programme replaces the weekly series". For هادي that reading is wrong twice over: the season
+  // has a published start (24 December 2026, week 1) that the owner expects to run, and the guard was
+  // inverted in effect - the seed was skipped exactly while the programme was running normally, which
+  // is the normal state, so it would never have fired at all. seedWeeklyHadyEpisodeRequest limits
+  // itself: Thursday only, one row per ISO week by automation key, and the gate refuses a week whose
+  // record does not measure. One extra weekly film is the whole cost.
+  created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
   // midnight cannot reset the generation cap early or late.

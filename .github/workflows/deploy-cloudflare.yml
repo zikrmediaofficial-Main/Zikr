@@ -918,16 +918,39 @@ jobs:
                 console.log("expected cache name: unreadable (" + (error?.message ?? error) + ")");
               }
             ' 2>&1
-            build_files=$(find .open-next/cache -type f 2>/dev/null | wc -l)
-            asset_files=$(find .open-next/assets/cdn-cgi/_next_cache -type f 2>/dev/null | wc -l)
+            # `find` exits 1 when the directory is absent, and the runner's shell is `bash -e`,
+            # so the assignment failed and the step stopped before printing a single count. On
+            # 19 Dec run 50506172330 this step reported failure having measured nothing: the log
+            # said the expected cache name and then "Process completed with exit code 1", and no
+            # reader could tell an empty cache from an unread one. Ask the directory directly and
+            # print the answer either way, so "absent" and "empty" and "present" are three
+            # different sentences rather than one stack trace.
+            count_files() {
+              if [ -d "$1" ]; then
+                find "$1" -type f 2>/dev/null | wc -l | tr -d ' '
+              else
+                echo absent
+              fi
+            }
+            build_files=$(count_files .open-next/cache)
+            asset_files=$(count_files .open-next/assets/cdn-cgi/_next_cache)
             echo "cache files in the build:            $build_files"
             echo "cache files in the uploaded assets:  $asset_files"
             echo "assets total: $(du -sh .open-next/assets 2>/dev/null | cut -f1)"
             echo "cache build ids under the assets:"
-            find .open-next/assets/cdn-cgi/_next_cache -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -5
-            if [ "$asset_files" -eq 0 ]; then
-              echo "::warning::No prerender cache files are inside .open-next/assets after the deploy. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
-            elif [ "$build_files" -gt 0 ] && [ "$asset_files" -lt "$build_files" ]; then
+            if [ -d .open-next/assets/cdn-cgi/_next_cache ]; then
+              find .open-next/assets/cdn-cgi/_next_cache -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -5
+            else
+              echo "  (the directory does not exist)"
+            fi
+            if [ "$build_files" = "absent" ]; then
+              echo "::warning::The build has no .open-next/cache directory at all, so there is no prerender cache to reach the assets. That is a fact about the build, not about the copy."
+            fi
+            if [ "$asset_files" = "absent" ]; then
+              echo "::warning::The uploaded assets hold no .open-next/assets/cdn-cgi/_next_cache directory: the copy is absent, not empty. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
+            elif [ "$asset_files" -eq 0 ]; then
+              echo "::warning::No prerender cache files are inside .open-next/assets after the deploy. The directory exists and holds no files. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
+            elif [ "$build_files" != "absent" ] && [ "$build_files" -gt 0 ] && [ "$asset_files" -lt "$build_files" ]; then
               echo "::warning::The build holds $build_files cache files and the assets hold $asset_files. The copy is partial, not absent."
             fi
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -1741,6 +1764,21 @@ jobs:
             pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
           fi
           echo "In scope: $pages"
+          # Say which build this measured before it judges anything. This step runs even when
+          # Deploy was skipped (!cancelled()), and then it sweeps whatever production is
+          # serving, not this commit. On 19 Dec it failed on /en/hadith - a real defect, but one
+          # on the old build - and nothing in the log said which build it had read, so the next
+          # reader would take the finding as a fact about the new one. It was right to fail; it
+          # was not right about what it had measured.
+          served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" \
+            "https://zikrmediaofficial.dpdns.org/api/health?cb=$(date +%s%N)" 2>/dev/null | jq -r '.commit // ""' 2>/dev/null) || served=""
+          if [ -z "$served" ]; then
+            echo "::warning::Could not read the served commit before this sweep, so this run cannot say which build it measured. Every finding below is a fact about whatever production was serving."
+          elif [ "$served" = "$GITHUB_SHA" ]; then
+            echo "This sweep measures production at ${served}, which is the commit this run built."
+          else
+            echo "::warning::This sweep measures production at ${served}, NOT this run's commit ${GITHUB_SHA}. Every finding below is a fact about ${served}: it says nothing about the build in this run, and a red gate here does not mean this commit made anything worse."
+          fi
           printf '%s\n' "$pages" > /tmp/contrast-scope.txt
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
