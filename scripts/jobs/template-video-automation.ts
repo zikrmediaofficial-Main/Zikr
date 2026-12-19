@@ -38,6 +38,14 @@ import { listVideoSources, resolveQuranChapterSource, resolveQuranSourceDetail, 
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
+import {
+  buildMushafCorpus,
+  checkQuranCard,
+  measureVerseCheck,
+  MUSHAF_PUBLIC_PATH,
+  type MushafCorpus,
+  type VerseGateCheck,
+} from "../../src/features/videos/services/verse-gate";
 import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
@@ -297,6 +305,33 @@ const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
 const FACEBOOK_REEL_MAX_SECONDS = 90;
 
 const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * The mushaf the verse gate compares against, read once per process.
+ *
+ * It is `public/quran/mushaf-hafs.json` - the file the reader is served - and not the database's
+ * `quran_ayahs`, because a gate that compares a row to the row it was copied from measures the copy
+ * rather than the verse. Read here rather than in the service module: the module is imported by the
+ * Worker build, and 8 MB of mushaf has no business in that bundle.
+ */
+let mushafCorpusCache: MushafCorpus | null = null;
+function mushafCorpus(): MushafCorpus {
+  if (!mushafCorpusCache) {
+    mushafCorpusCache = buildMushafCorpus(
+      JSON.parse(readFileSync(path.join(process.cwd(), MUSHAF_PUBLIC_PATH), "utf8")),
+    );
+  }
+  return mushafCorpusCache;
+}
+
+/** The hadith row a film names, for the verse gate's hadith half. */
+async function hadithRowForVerseGate(id: string) {
+  const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; ref: string | null; grade_ar: string | null }>>(
+    `/rest/v1/hadiths?id=eq.${encodeURIComponent(id)}&select=text_ar,ref,grade_ar&limit=1`,
+    { method: "GET" },
+  );
+  return rows?.[0] ?? null;
+}
 
 /**
  * Which reminder texts have already become a video.
@@ -2796,6 +2831,31 @@ export async function seedAutomatedVideoRequests(
         console.log(`[video-worker] ${key}: refusing to seed a quran film whose body is not its verse: ${filmBody.reasonAr}`);
         continue;
       }
+      // The same measurement the render takes, at the door. A body that is not the mushaf's is not a
+      // verse, however it got there - a label, a paraphrase, a copy of another ayah - and a seed that
+      // writes one makes a row the render can only refuse. The refusal names the surah and the ayah, so
+      // the slot's own card says which passage failed rather than which branch.
+      const seedVerseCheck = checkQuranCard({
+        surahId,
+        fromAyah: filmWindow?.fromAyah ?? null,
+        toAyah: filmWindow?.toAyah ?? null,
+        cardText: filmBody.textAr,
+        quranAyahs: filmBody.quranAyahs,
+        corpus: mushafCorpus(),
+      });
+      if (seedVerseCheck.state !== "match") {
+        await recordSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr:
+            `لم يُكتب الطلب: نص فيلم سورة ${surahId} لا يطابق المصحف — ${seedVerseCheck.detail}. ` +
+            `الفتحة تُتخطى ولا يُكتب طلب ببطاقة لا تحمل آية.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: refusing to seed a quran film whose body is not the mushaf's: ${seedVerseCheck.detail}`);
+        continue;
+      }
       payload = {
         title: cardText,
         description: filmWindow
@@ -5271,6 +5331,10 @@ const assPath = temp + "/captions.ass";
         composition: composition.key,
         cameraPath: composition.cameraPath,
         captionTiming: "approved-text-audio-duration-verified",
+        // The exact string this render handed the card. The verse gate reads this before it reads
+        // `textAr`, so a row edited between the seed and the render cannot be approved on the strength
+        // of a field the card never drew.
+        cardText: text,
         captionPolicyVersion: VIDEO_AUDIO_POLICY_VERSION,
         captionTextWordCount: narrationText.trim().split(/\\s+/u).filter(Boolean).length,
         ...(renderAssetBinding.templateAssetKey ? { templateAssetKey: renderAssetBinding.templateAssetKey } : {}),
@@ -7395,6 +7459,25 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           ? "passed"
           : "blocked"
         : null;
+      // The verse gate's producer: what the card drew, against the repository's mushaf (or the hadith
+      // library row). Written on every render, not only when the switch is on - the measurement is the
+      // evidence either way, and a film with no recorded measurement is refused the day
+      // VIDEO_AUTO_APPROVAL is turned on rather than approved by default. A gate that cannot run writes
+      // `not_measured`, never a hopeful `match`.
+      let verseCheck: VerseGateCheck;
+      try {
+        verseCheck = await measureVerseCheck({
+          content: request.content,
+          corpus: mushafCorpus(),
+          loadHadith: hadithRowForVerseGate,
+        });
+      } catch (error) {
+        verseCheck = {
+          state: "not_measured",
+          detail: `the verse gate could not run: ${error instanceof Error ? error.message : String(error)}`,
+        };
+      }
+      request.content = { ...request.content, autoApprovalVerseCheck: verseCheck };
       // Who decides that this film may publish. Off (the default), nothing here changes and the QA checklist
       // decides as before. On, the predicate decides from measurements, and a refusal fails the film here with
       // the gate and the number that failed it - it does not go to a queue that only a person could empty.
