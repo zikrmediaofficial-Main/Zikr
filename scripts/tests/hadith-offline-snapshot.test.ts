@@ -101,7 +101,15 @@ assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
 assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
   "a successful empty published-only database search must remain authoritative");
-assert.match(service, /readPublicJson<unknown>\("offline-content\/v1\/hadith\.json"\)/,
-  "the fallback must read the committed offline content dataset, through the asset helper that works on the Worker");
+// Not the filename. The pack's file layout is the manifest's business, and asserting a path here is
+// how this test kept passing while the reader asked for a file the split pack had stopped writing.
+// What must hold is that the service asks the manifest, through the asset helper that works on the
+// Worker, and lets planHadithHydration decide the shape.
+assert.match(service, /readPublicJson<unknown>\("offline-content\/v1\/manifest\.json"\)/,
+  "the fallback must ask the pack manifest which hadith datasets exist, not name a file");
+assert.match(service, /planHadithHydration\(/,
+  "the fallback must decide legacy-versus-per-book with the same module the client pack uses");
+assert.doesNotMatch(service, /offline-content\/v1\/hadith\.json/,
+  "the fallback must not name the retired monolith; the manifest says what the pack carries");
 
 console.log("Published offline hadith snapshot contract passed.");
