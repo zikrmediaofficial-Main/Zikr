@@ -150,7 +150,8 @@
     "workflows:check": "node scripts/verify-workflow-yaml.mjs",
     "deploy:steps:check": "node scripts/verify-deploy-step-presence.mjs",
     "articles:catalogue": "node scripts/bake-article-catalogue.mjs",
-    "gate:steps:check": "node scripts/verify-shared-gate-steps.mjs"
+    "gate:steps:check": "node scripts/verify-shared-gate-steps.mjs",
+    "video:media:divergence": "tsx scripts/jobs/check-video-media-divergence.ts"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",

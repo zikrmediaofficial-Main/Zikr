@@ -1,4 +1,6 @@
 name: ZIKR Published Video Media Audit
+# This is a write-capable catalog reconciler, not a publication-discovery job. It only repairs
+# catalog state from confirmed social_publish_queue history; missing queue publications need review.
 
 on:
   schedule:
@@ -61,8 +63,30 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
         timeout-minutes: 15
 
-      - name: Audit Cloudinary playback masters and reconcile published YouTube IDs
+      # The read-only gate distinguishes safe catalog staleness from unconfirmed or conflicting queue history.
+      - name: Check catalog against confirmed YouTube queue state (read-only)
+        id: divergence
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm video:media:divergence
+
+      - name: Reconcile media and catalog from confirmed YouTube queue state
+        if: ${{ success() && (steps.divergence.outputs.has_findings != 'true' || steps.divergence.outputs.repairable == 'true') }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: pnpm video:media:audit
         timeout-minutes: 10
+
+      - name: Fail after attempted stale-catalog reconciliation
+        if: ${{ always() && steps.divergence.outcome == 'success' && steps.divergence.outputs.has_findings == 'true' && steps.divergence.outputs.repairable == 'true' }}
+        run: |
+          echo "::error::A repairable catalog-versus-confirmed-queue divergence existed before reconciliation; review the read-only check summary."
+          echo "The pre-repair mismatch is retained as a failed run even if the writer repaired it." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Fail on unresolved queue/catalog divergence
+        if: ${{ always() && steps.divergence.outcome == 'success' && steps.divergence.outputs.has_findings == 'true' && steps.divergence.outputs.repairable != 'true' }}
+        run: |
+          echo "::error::Unresolved queue/catalog divergence blocks automatic repair; review the read-only check summary."
+          echo "No write was attempted because queue evidence was missing or conflicting." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
