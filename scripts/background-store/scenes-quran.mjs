@@ -88,27 +88,27 @@ const MOVES = {
 
 /** The scenes of the quran shelf: four moves across the plates that suit the topic. */
 const SCENES = [
-  { id: "quran-night-sea-push", source: "set-01-night-sea", move: "push", subject: "sea", mood: "awe", timeOfDay: "night", breath: 0.010 },
-  { id: "quran-night-sea-sway", source: "set-01-night-sea", move: "sway", subject: "sea", mood: "calm", timeOfDay: "night", breath: 0.014 },
-  { id: "quran-shore-pull", source: "set-04-shore", move: "pull", subject: "coast", mood: "hope", timeOfDay: "dawn", breath: 0.012 },
-  { id: "quran-shore-pan", source: "set-04-shore", move: "pan-lr", subject: "coast", mood: "hope", timeOfDay: "dawn", breath: 0.010 },
+  { id: "quran-night-sea-push", source: "set-01-night-sea", move: "push", subject: "water", mood: "awe", timeOfDay: "night", breath: 0.010 },
+  { id: "quran-night-sea-sway", source: "set-01-night-sea", move: "sway", subject: "water", mood: "calm", timeOfDay: "night", breath: 0.014 },
+  { id: "quran-shore-pull", source: "set-04-shore", move: "pull", subject: "water", mood: "hope", timeOfDay: "dawn", breath: 0.012 },
+  { id: "quran-shore-pan", source: "set-04-shore", move: "pan-lr", subject: "water", mood: "hope", timeOfDay: "dawn", breath: 0.010 },
   { id: "quran-desert-push", source: "set-05-desert-valley", move: "push", subject: "desert", mood: "awe", timeOfDay: "day", breath: 0.008 },
   { id: "quran-desert-sway", source: "set-05-desert-valley", move: "sway", subject: "desert", mood: "calm", timeOfDay: "day", breath: 0.012 },
-  { id: "quran-well-palms-pan", source: "set-10-well-palms", move: "pan-lr", subject: "well", mood: "gratitude", timeOfDay: "day", breath: 0.010 },
-  { id: "quran-well-palms-pull", source: "set-10-well-palms", move: "pull", subject: "well", mood: "calm", timeOfDay: "dusk", breath: 0.014 },
-  { id: "quran-night-camp-push", source: "set-09-night-camp", move: "push", subject: "camp", mood: "warmth", timeOfDay: "night", breath: 0.020 },
-  { id: "quran-night-camp-sway", source: "set-09-night-camp", move: "sway", subject: "camp", mood: "awe", timeOfDay: "night", breath: 0.022 },
-  { id: "quran-town-gate-pull", source: "set-03-town-gate", move: "pull", subject: "city", mood: "memory", timeOfDay: "dusk", breath: 0.012 },
-  { id: "quran-town-street-pan", source: "set-02-town-street", move: "pan-rl", subject: "city", mood: "memory", timeOfDay: "night", breath: 0.016 },
-  { id: "quran-rock-interior-push", source: "set-06-rock-interior", move: "push", subject: "interior", mood: "stillness", timeOfDay: "night", breath: 0.020 },
-  { id: "quran-trench-sway", source: "set-11-trench-line", move: "sway", subject: "ruins", mood: "resolve", timeOfDay: "day", breath: 0.010 },
+  { id: "quran-well-palms-pan", source: "set-10-well-palms", move: "pan-lr", subject: "water", mood: "reflective", timeOfDay: "day", breath: 0.010 },
+  { id: "quran-well-palms-pull", source: "set-10-well-palms", move: "pull", subject: "water", mood: "calm", timeOfDay: "dusk", breath: 0.014 },
+  { id: "quran-night-camp-push", source: "set-09-night-camp", move: "push", subject: "desert", mood: "warmth", timeOfDay: "night", breath: 0.020 },
+  { id: "quran-night-camp-sway", source: "set-09-night-camp", move: "sway", subject: "desert", mood: "awe", timeOfDay: "night", breath: 0.022 },
+  { id: "quran-town-gate-pull", source: "set-03-town-gate", move: "pull", subject: "city", mood: "reflective", timeOfDay: "dusk", breath: 0.012 },
+  { id: "quran-town-street-pan", source: "set-02-town-street", move: "pan-rl", subject: "city", mood: "reflective", timeOfDay: "night", breath: 0.016 },
+  { id: "quran-rock-interior-push", source: "set-06-rock-interior", move: "push", subject: "interior", mood: "calm", timeOfDay: "night", breath: 0.020 },
+  { id: "quran-trench-sway", source: "set-11-trench-line", move: "sway", subject: "ruins", mood: "solemn", timeOfDay: "day", breath: 0.010 },
   { id: "quran-open-sky-push", source: "set-07-open-sky", move: "push", subject: "sky", mood: "awe", timeOfDay: "night", breath: 0.010 },
   { id: "quran-interior-push", source: "set-08-interior-room", move: "push", subject: "interior", mood: "warmth", timeOfDay: "day", breath: 0.018 },
   // The two plates that read as stills under a plain push - the flat night sky and the smooth rock
   // interior - get a move with real travel before they are refused: a slow orbit for the sky and a
   // wide pan for the rock. A refusal should follow a fair attempt, not a single camera move.
   { id: "quran-open-sky-orbit", source: "set-07-open-sky", move: "orbit", subject: "sky", mood: "awe", timeOfDay: "night", breath: 0.008 },
-  { id: "quran-rock-interior-pan", source: "set-06-rock-interior", move: "pan-wide", subject: "interior", mood: "stillness", timeOfDay: "night", breath: 0.020 },
+  { id: "quran-rock-interior-pan", source: "set-06-rock-interior", move: "pan-wide", subject: "interior", mood: "calm", timeOfDay: "night", breath: 0.020 },
 ];
 
 function probe(file) {
@@ -278,12 +278,17 @@ function main() {
   if (ingest) {
     const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
     const admitted = scenes.filter((s) => !s.refusal);
+    const prior = new Map(catalogue.clips.filter((c) => c.id).map((c) => [c.id, c]));
     catalogue.clips = catalogue.clips.filter((c) => !scenes.some((s) => s.id === c.id));
     for (const s of admitted) {
+      // A re-ingest must not throw away the upload: the Cloudinary record is the expensive part.
+      const existingCloudinary = prior.get(s.id)?.storage?.cloudinary?.publicId
+        ? prior.get(s.id).storage.cloudinary
+        : { publicId: null, delivery: "upload", url: null };
       catalogue.clips.push({
         id: s.id,
         kind: "video",
-        category: "own-render",
+        category: "procedural",
         subject: s.subject,
         mood: s.mood,
         timeOfDay: s.timeOfDay,
@@ -316,7 +321,7 @@ function main() {
         licenceLine: "Rendered by ZIKR on 20 Dec 2026 from the clay plate " + path.basename(s.sourcePlate) + " with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
         destinations: ["film", "public"],
         storage: {
-          cloudinary: { publicId: null, delivery: "upload", url: null },
+          cloudinary: existingCloudinary,
           repo: { path: s.repoPath, sha256: s.sha256, bytes: s.bytes },
         },
         usage: { filmsUsed: 0, lastUsedFilmId: null, lastUsedAt: null },
