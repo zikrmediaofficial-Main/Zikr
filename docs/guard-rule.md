@@ -72,3 +72,30 @@ asserting a property of the design, and it caught a real mistake within a minute
 
 Those are the guards worth having. The rule above exists so they are not drowned out by the ones that
 cry wolf.
+
+## Three more, all owed from 19 December 2026
+
+These are the same class as the rule above: each one is a way a guard looks like it is working while
+it is not.
+
+**A guard never seen to PASS is not a guard.** The negative case is the one everyone writes, because
+that is the failure the guard was born from. But a guard that has only ever gone red has not been
+shown to distinguish anything - it may be refusing everything, and a guard that refuses everything
+blocks the very change it was written to protect. Watch it pass once on a good input, and keep that
+input as a case. The error-shell guard is the example: it was proved against a fixture tree that
+carried a shell, and its first real run then failed on `/_global-error`, a document that is a shell
+by definition. Both halves of that sentence matter - the red case was proved, the pass case had not
+been, and the missing half was the one that shipped.
+
+**A cast on a callee silences arity checking.** `(fn as (x: string) => void)(a, b)` typechecks, calls
+with two arguments, and the compiler says nothing about the second one because the cast replaced the
+signature it would have checked against. A cast at a call site does not document an assumption, it
+removes the check - and the removal is invisible at the definition, which still looks correct. If a
+call needs a cast to compile, the definition is what is wrong.
+
+**A guard that blocks its own fix is worse than no guard.** If a guard can never pass, every change
+that would satisfy it is refused before it lands, so the defect it exists to catch stays and the fix
+for it never ships. When a guard goes red on a case that is correct by construction, the guard is
+what is wrong, and the fix is a named exemption with its reason and a case beside it proving the
+exemption did not widen into a hole - not a comment, not a retry, and not a purge that fixes tonight
+and leaves the next instance to arrive.
