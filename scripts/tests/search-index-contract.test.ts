@@ -58,7 +58,10 @@ assert.deepEqual(
 );
 const searchRoute = readFileSync("src/app/api/search/route.ts", "utf8");
 const cachedResponse = searchRoute.slice(searchRoute.indexOf("if (cached &&"), searchRoute.indexOf("if (cached)"));
-const uncachedResponse = searchRoute.slice(searchRoute.indexOf("const results = await globalSearch"), searchRoute.indexOf("} catch (error)"));
+// The route reads searchPage's outcome rather than globalSearch's results, so that a search that
+// never ran cannot reach a client as an empty 200. The anchor follows the call, not the variable
+// that used to hold it.
+const uncachedResponse = searchRoute.slice(searchRoute.indexOf("const outcome = await searchPage"), searchRoute.indexOf("} catch (error)"));
 assert.match(searchRoute, /const SEARCH_CACHE_HEADERS = \{[\s\S]*?["']Cache-Control["']\s*:\s*["']public, max-age=60, stale-while-revalidate=300["']/);
 assert.match(cachedResponse, /headers: SEARCH_CACHE_HEADERS/, "cache-hit responses must retain the public cache policy");
 assert.match(uncachedResponse, /headers: SEARCH_CACHE_HEADERS/, "cache-miss responses must use the same public cache policy");
