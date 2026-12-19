@@ -113,19 +113,6 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
     reviewNote:
       "Scenario wording and child-safety review recorded in docs/kids-content-editorial-audit-2026-10-21.md; factual correctness remains bounded by the named source records.",
   },
-  "zikr-road": {
-    kind: "kids-content-record",
-    references: [
-      "game-scenario-smart-choice",
-      "quiz-akhlaq-adventure",
-      "quiz-akhlaq-daily-life",
-    ],
-    fields: ["quiz_data.questions.text", "quiz_data.questions.options", "quiz_data.questions.correctAnswer"],
-    reviewStatus: "approved-source-linked",
-    revision: 1,
-    reviewNote:
-      "Scenario wording and child-safety review recorded in docs/kids-content-editorial-audit-2026-10-21.md; factual correctness remains bounded by the named source records.",
-  },
   "alexandria-taxi": {
     kind: "local-runtime",
     references: [
@@ -137,13 +124,6 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
     revision: 2,
     reviewNote:
       "No questions and no quiz data: the game asks nothing of the child. Every string it shows is a place name, a passenger name or a score label, reviewed at repository level in docs/kids-content-editorial-audit-2026-10-21.md.",
-  },
-  "zikr-jump": {
-    kind: "local-runtime",
-    references: ["src/lib/games/zikr-jump.ts#getZikrJumpLevels"],
-    fields: ["platform layouts", "collectibles", "hazards", "completion rules"],
-    reviewStatus: "gameplay-only",
-    revision: 1,
   },
   "good-deeds": {
     kind: "local-runtime",
@@ -169,13 +149,6 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
     revision: 1,
     reviewNote:
       "Repository-level wording and category review recorded in docs/kids-content-editorial-audit-2026-10-21.md; this is not external educational certification.",
-  },
-  "zikr-coloring": {
-    kind: "local-runtime",
-    references: ["src/features/kids/components/games/kids-values-coloring.tsx#COLORING_SHEETS"],
-    fields: ["scene titles", "scene descriptions", "paintable regions"],
-    reviewStatus: "gameplay-only",
-    revision: 1,
   },
   "letter-lab": {
     kind: "local-runtime",

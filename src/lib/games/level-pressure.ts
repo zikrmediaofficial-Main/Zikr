@@ -82,8 +82,6 @@ type PressureSpec = {
  */
 export const ACTION_GAME_RUNTIMES: readonly GameId[] = [
   "zikr-runner",
-  "zikr-road",
-  "zikr-jump",
   "hilal-fly",
   "alexandria-taxi",
 ];
@@ -194,13 +192,6 @@ export const PRESSURE_SPECS: Partial<Record<GameId, PressureSpec>> = {
       subtract: 0,
       floor: { easy: 5, normal: 6, hard: 7 },
     },
-  },
-  "zikr-coloring": {
-    shape: "calm",
-    unit: "none",
-    endsLevel: false,
-    goal: null,
-    allowance: null,
   },
 };
 

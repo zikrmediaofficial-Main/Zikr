@@ -6,10 +6,8 @@ import type { GameDifficulty, GameId } from "@/lib/games/registry";
 import { ToneFeedback, type GameSoundEvent } from "@/lib/games/tone-feedback";
 import {
   ZikrRunnerGame,
-  ZikrRoadGame,
 } from "@/features/kids/components/games/kids-action-runner-road";
 import {
-  ZikrJumpGame,
   HilalFlyGame,
   MosqueAdventureGame,
 } from "@/features/kids/components/games/kids-action-adventure";
@@ -24,7 +22,6 @@ import { KidsLetterLabGame } from "@/features/kids/components/games/kids-letter-
 import {
   GoodDeedsGame,
   MosqueCleanupGame,
-  ZikrColoringGame,
 } from "@/features/kids/components/games/kids-values-coloring";
 
 export type WorldHud = {
@@ -187,18 +184,12 @@ export function WorldGameStage(props: WorldGameStageProps) {
       return <ZikrQuizGame {...common} />;
     case "mosque-adventure":
       return <MosqueAdventureGame {...common} />;
-    case "zikr-road":
-      return <ZikrRoadGame {...common} />;
-    case "zikr-jump":
-      return <ZikrJumpGame {...common} />;
     case "hilal-fly":
       return <HilalFlyGame {...common} />;
     case "good-deeds":
       return <GoodDeedsGame {...common} />;
     case "mosque-cleanup":
       return <MosqueCleanupGame {...common} />;
-    case "zikr-coloring":
-      return <ZikrColoringGame {...common} />;
     case "letter-lab":
       return <KidsLetterLabGame {...common} />;
     case "alexandria-taxi":

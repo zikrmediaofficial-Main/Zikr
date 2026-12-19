@@ -855,15 +855,6 @@ export function KidsGameWorld({ gameId }: { gameId: GameId }) {
           <MosqueWorld />
         </div>
       );
-    case "zikr-road":
-      return (
-        <div
-          className="kids-game-world-layer pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <RoadWorld />
-        </div>
-      );
     case "alexandria-taxi":
       return (
         <div
@@ -871,15 +862,6 @@ export function KidsGameWorld({ gameId }: { gameId: GameId }) {
           aria-hidden="true"
         >
           <RoadWorld />
-        </div>
-      );
-    case "zikr-jump":
-      return (
-        <div
-          className="kids-game-world-layer pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <JumpWorld />
         </div>
       );
     case "good-deeds":
@@ -907,15 +889,6 @@ export function KidsGameWorld({ gameId }: { gameId: GameId }) {
           aria-hidden="true"
         >
           <CleanupWorld />
-        </div>
-      );
-    case "zikr-coloring":
-      return (
-        <div
-          className="kids-game-world-layer pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          aria-hidden="true"
-        >
-          <ColoringWorld />
         </div>
       );
     case "letter-lab":

@@ -197,36 +197,6 @@ const GUIDES: Record<GameId, GuideRecord> = {
       "Complete the journey objectives to unlock later stations.",
     ],
   },
-  "zikr-road": {
-    title: ["اختر المسار الآمن", "Choose a safe path"],
-    intro: [
-      "رحلة طريق تجمع بين الانتباه للحركة ونقاط التعلّم.",
-      "A road journey combining careful movement with learning checkpoints.",
-    ],
-    steps: [
-      [
-        "غيّر المسار عندما يقترب عائق.",
-        "Change lanes when an obstacle approaches.",
-      ],
-      ["اجمع العناصر الآمنة في الطريق.", "Collect safe items along the road."],
-      [
-        "أجب عن أسئلة المحطات ثم واصل.",
-        "Answer learning checkpoints and keep moving.",
-      ],
-    ],
-    touch: [
-      "اسحب أو استخدم زري اليمين واليسار.",
-      "Swipe or use the left and right buttons.",
-    ],
-    keyboard: [
-      "استخدم السهمين أو A وD لتغيير المسار.",
-      "Use Left/Right arrows or A/D to change lanes.",
-    ],
-    success: [
-      "انتبه للأسئلة والعوائق معًا.",
-      "Stay alert to both road obstacles and learning checkpoints.",
-    ],
-  },
   "alexandria-taxi": {
     title: ["سُق ووصّل بسرعة", "Drive and deliver fast"],
     intro: [
@@ -258,33 +228,6 @@ const GUIDES: Record<GameId, GuideRecord> = {
     success: [
       "كل توصيلة من غير خبطة تزود التركيبة، والتركيبة تضاعف الأجرة.",
       "Every clean delivery builds the combo, and the combo multiplies the fare.",
-    ],
-  },
-  "zikr-jump": {
-    title: ["اقفز بين المنصات", "Jump between platforms"],
-    intro: [
-      "تحتاج الجولة إلى توقيت القفزة وملاحظة مكان الهبوط.",
-      "This round is about timing jumps and watching where you will land.",
-    ],
-    steps: [
-      ["تحرّك نحو حافة المنصة.", "Move toward the edge of a platform."],
-      ["اضغط القفز لتجاوز الفجوة.", "Jump to cross the gap."],
-      [
-        "اهبط على المنصة التالية واجمع النجوم.",
-        "Land on the next platform and collect stars.",
-      ],
-    ],
-    touch: [
-      "استخدم أزرار اليمين واليسار والقفز.",
-      "Use the on-screen left, right, and jump buttons.",
-    ],
-    keyboard: [
-      "الأسهم للحركة والمسافة للقفز.",
-      "Use arrow keys to move and Space to jump.",
-    ],
-    success: [
-      "اعبر المنصات بهدوء وتعلّم من المحاولة.",
-      "Cross the platforms carefully and learn from each attempt.",
     ],
   },
   "good-deeds": {
@@ -366,33 +309,6 @@ const GUIDES: Record<GameId, GuideRecord> = {
     success: [
       "ضع كل عنصر في المنطقة المطابقة له.",
       "Place every item in its matching zone.",
-    ],
-  },
-  "zikr-coloring": {
-    title: ["اصنع لوحتك بالألوان", "Create your own color scene"],
-    intro: [
-      "اختر مساحة من الرسم ثم جرّب لونًا من اللوحة.",
-      "Choose an area of the illustration, then try a color from the palette.",
-    ],
-    steps: [
-      ["اختر اللون من لوحة الألوان.", "Choose a color from the palette."],
-      ["المس المنطقة التي تريد تلوينها.", "Tap the area you want to paint."],
-      [
-        "جرّب ألوانًا مختلفة واحفظ لوحتك.",
-        "Try different combinations and save your artwork.",
-      ],
-    ],
-    touch: [
-      "المس اللون ثم المنطقة المراد تلوينها.",
-      "Tap a color, then the area you want to paint.",
-    ],
-    keyboard: [
-      "استخدم Tab للتنقل بين الألوان ومناطق الرسم وأزرار الحفظ.",
-      "Use Tab to navigate colors, drawing areas, and save controls.",
-    ],
-    success: [
-      "لوّن المناطق التي تريدها واحفظ عملك محليًا.",
-      "Color the areas you like and save your artwork locally.",
     ],
   },
 };
