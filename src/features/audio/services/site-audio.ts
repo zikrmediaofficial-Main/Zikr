@@ -78,6 +78,57 @@ function resolveAudio(storagePath: string, db: ReturnType<typeof createAdminClie
   };
 }
 
+
+/** Where the prebuild writes the audio catalogue, and where this module reads it back. */
+export const BAKED_SITE_AUDIO_PATH = "offline-content/v1/site-audio-catalogue.json";
+
+export type SiteAudioRow = {
+  id: string;
+  kind: string;
+  title: string | null;
+  storage_path: string;
+  is_primary: boolean;
+  updated_at: string | null;
+  created_at: string | null;
+};
+
+export type BakedSiteAudio = { generatedAt: string; rows: SiteAudioRow[] };
+
+async function readBakedSiteAudio(): Promise<BakedSiteAudio | null> {
+  try {
+    const { readPublicJson } = await import("@/lib/server/public-asset");
+    const baked = await readPublicJson<BakedSiteAudio>(BAKED_SITE_AUDIO_PATH);
+    if (!baked || !Array.isArray(baked.rows) || baked.rows.length === 0) return null;
+    return baked;
+  } catch (error) {
+    console.error("[site-audio] baked catalogue unreadable:", error);
+    return null;
+  }
+}
+
+/**
+ * The catalogue from the baked rows, in the same shape the database path produces.
+ *
+ * The URLs are resolved here rather than stored, because they are derived from the storage path and
+ * the curated library, and storing a resolved URL would freeze one that a later change to the curated
+ * catalogue should have moved.
+ */
+function bakedLibrary(baked: BakedSiteAudio, db: ReturnType<typeof createAdminClient> | null): SiteAudioAsset[] {
+  return baked.rows.map((row) => {
+    const resolved = db
+      ? resolveAudio(row.storage_path, db)
+      : { url: row.storage_path, isHuman: false, sourceUrl: null, sourceName: null, license: null, attribution: null, isCurated: false };
+    return {
+      id: row.id,
+      kind: row.kind as SiteAudioAsset["kind"],
+      title: row.title ?? null,
+      updatedAt: row.updated_at ?? null,
+      isPrimary: Boolean(row.is_primary),
+      ...resolved,
+    };
+  });
+}
+
 export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
   try {
     const db = createAdminClient();
@@ -116,9 +167,31 @@ export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
     return [...databaseAssets, ...missingKindFallbacks];
   } catch (error) {
     console.error(
-      "[site-audio] Database catalogue unavailable; serving the bundled rights-reviewed catalogue:",
+      "[site-audio] Database catalogue unavailable; serving the baked catalogue:",
       error instanceof Error ? error.message : "unknown error",
     );
+    // The bundled curated catalogue is the last resort, not the first: it holds only the reviewed
+    // static recordings, so serving it alone would drop every asset an admin uploaded. The baked
+    // artefact carries the database rows as they stood at build time, and the curated catalogue fills
+    // only the kinds it has no rows for - the same rule the healthy path uses.
+    //
+    // A healthy database still wins, and the fallback is only reached when the read throws. Nothing
+    // here depends on today: an audio asset's URL does not change with the date, so the rows are what
+    // is baked and the URLs are resolved at request time.
+    const baked = await readBakedSiteAudio();
+    if (baked) {
+      let db: ReturnType<typeof createAdminClient> | null = null;
+      try {
+        db = createAdminClient();
+      } catch {
+        db = null;
+      }
+      const bakedAssets = bakedLibrary(baked, db);
+      const populatedKinds = new Set(bakedAssets.map(asset => asset.kind));
+      const missingKindFallbacks = getCuratedFallbackLibrary().filter(asset => !populatedKinds.has(asset.kind));
+      console.error(`[site-audio] serving the baked catalogue instead: ${bakedAssets.length} asset(s), written ${baked.generatedAt}`);
+      return [...bakedAssets, ...missingKindFallbacks];
+    }
     return getCuratedFallbackLibrary();
   }
 }
