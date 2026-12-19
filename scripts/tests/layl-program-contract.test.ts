@@ -118,10 +118,16 @@ assert.ok(worker.includes("async function seedWeeklyLaylEpisodeRequest(now: Date
 assert.ok(worker.includes('const automationKey = "layl-weekly:season-1:" + week'), "weekly generation must use one canonical ISO-week idempotency key");
 assert.ok(worker.includes("resolveNextScheduledLaylEpisode(now, latest)"), "the weekly worker must only advance after the last episode completed");
 assert.ok(worker.includes('content->>seriesId=eq.'), "weekly scheduling must inspect the canonical program queue records");
-const laylSeeder = worker.slice(
-  worker.indexOf("async function seedWeeklyLaylEpisodeRequest"),
-  worker.indexOf("async function seedWeeklyPromotionalVideoRequests"),
-);
+// The slice has to end at the NEXT function, not at a named one. It ended at
+// `seedWeeklyPromotionalVideoRequests` until the promo renderer became the only way to make a promo
+// (#1084) and that function left this file - at which point `indexOf` returned -1, the slice ran to
+// the end of the worker, and the assertion below found `skipSocialPublish` in an unrelated reader
+// 3,800 lines later. A guard that reads the whole file is not a guard on the seeder.
+const laylSeederStart = worker.indexOf("async function seedWeeklyLaylEpisodeRequest");
+const laylSeederEnd = worker.indexOf("async function seedWeeklyHadyEpisodeRequest", laylSeederStart + 1);
+assert.ok(laylSeederStart > 0, "the weekly Layl seeder must still exist");
+assert.ok(laylSeederEnd > laylSeederStart, "the weekly Layl seeder must still be followed by the Hady seeder");
+const laylSeeder = worker.slice(laylSeederStart, laylSeederEnd);
 assert.ok(laylSeeder && !laylSeeder.includes("skipSocialPublish"), "scheduled Layl episodes must enter automated QA and public publishing after passing checks");
 assert.ok(worker.includes('automation_key: automationKey'), "each scheduled Layl episode must use the canonical weekly key in the queue");
 assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\""), "the QA gate must recognize only the eight canonical Layl episode references");
