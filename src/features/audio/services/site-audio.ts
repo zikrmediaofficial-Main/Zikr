@@ -129,7 +129,20 @@ function bakedLibrary(baked: BakedSiteAudio, db: ReturnType<typeof createAdminCl
   });
 }
 
-export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
+/**
+ * Where the catalogue came from.
+ *
+ * A fallback that is indistinguishable from success cannot be monitored, and this one was
+ * indistinguishable from the day it was written: with the database unreachable the route answered 200
+ * and served the curated catalogue, so every uploaded asset was gone while the surface looked healthy.
+ * The route turns this into a header, so a monitor can see which source answered and how many assets
+ * it held.
+ */
+export type SiteAudioSource = "database" | "baked" | "curated";
+
+export type SiteAudioLibraryState = { source: SiteAudioSource; assets: SiteAudioAsset[] };
+
+export async function getSiteAudioLibraryState(): Promise<SiteAudioLibraryState> {
   try {
     const db = createAdminClient();
     const { data, error } = await db
@@ -164,7 +177,7 @@ export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
     const missingKindFallbacks = getCuratedFallbackLibrary().filter(
       asset => !populatedKinds.has(asset.kind),
     );
-    return [...databaseAssets, ...missingKindFallbacks];
+    return { source: "database", assets: [...databaseAssets, ...missingKindFallbacks] };
   } catch (error) {
     console.error(
       "[site-audio] Database catalogue unavailable; serving the baked catalogue:",
@@ -190,13 +203,18 @@ export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
       const populatedKinds = new Set(bakedAssets.map(asset => asset.kind));
       const missingKindFallbacks = getCuratedFallbackLibrary().filter(asset => !populatedKinds.has(asset.kind));
       console.error(`[site-audio] serving the baked catalogue instead: ${bakedAssets.length} asset(s), written ${baked.generatedAt}`);
-      return [...bakedAssets, ...missingKindFallbacks];
+      return { source: "baked", assets: [...bakedAssets, ...missingKindFallbacks] };
     }
-    return getCuratedFallbackLibrary();
+    return { source: "curated", assets: getCuratedFallbackLibrary() };
   }
 }
 
 export async function getPrimarySiteAudioAssets(): Promise<Record<string, SiteAudioAsset>> {
   const library = await getSiteAudioLibrary();
   return Object.fromEntries(library.filter(asset => asset.isPrimary).map(asset => [asset.kind, asset]));
+}
+
+/** The catalogue alone, for callers that do not need to know where it came from. */
+export async function getSiteAudioLibrary(): Promise<SiteAudioAsset[]> {
+  return (await getSiteAudioLibraryState()).assets;
 }
