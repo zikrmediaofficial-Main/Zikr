@@ -39,7 +39,7 @@ import { quizLevelCountFor } from "@/lib/games/quiz-progression";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
 import { levelCountFor } from "@/lib/games/level-counts";
 import { getLevelPressure } from "@/lib/games/level-pressure";
-import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
+import { LevelDoneCard, LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
 import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
 import { accumulateGameLevel, createGameRunTotals } from "@/lib/games/run-stats";
 import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visuals";
@@ -705,6 +705,11 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
   // Slack, not lives: the verse is allowed a few wrong words, and when they are
   // gone it returns to the first word instead of ending the level.
   const slack = Math.max(1, Math.round(pressure.allowance ?? 3));
+  // The two moments the game used to pass through in silence: the verse was finished, and the
+  // tries ran out. Both were correct in state and invisible on screen - the board simply
+  // changed underneath the child. Each now stops the board and says what happened.
+  const [verseDone, setVerseDone] = useState(false);
+  const [verseFailed, setVerseFailed] = useState(false);
 
   useEffect(() => {
     if (!baseWords.length) return;
@@ -713,6 +718,8 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     setMistakes(0);
     setSlackUsed(0);
     setHintVisible(false);
+    setVerseDone(false);
+    setVerseFailed(false);
     setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
     completionRef.current = false;
   }, [baseWords, difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
@@ -731,21 +738,11 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     }
     if (!complete || completionRef.current) return;
     completionRef.current = true;
-    const levelTotals = { score: levelHud.score, collectibles: levelHud.collectibles, combo: levelHud.combo };
-    if (levelIndex + 1 < VERSE_LEVELS) {
-      runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
-      onSound("success");
-      setFeedback(isEnglishRef.current ? "Level " + (levelIndex + 1) + "/" + VERSE_LEVELS + " complete. A new word order is ready..." : "أكملت المستوى " + (levelIndex + 1) + ". ترتيب جديد للكلمات جاهز...");
-      scheduleTimeout(() => setLevelIndex(value => value + 1), 650);
-    } else {
-      const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
-      runTotalsRef.current = totals;
-      const finalHud = learningHud(totals.score, totals.collectibles, totals.bestCombo, levelIndex, true);
-      onHud(finalHud);
-      onSound("success");
-      setFeedback(isEnglishRef.current ? "You completed every Verse Puzzle level." : "أكملت جميع مستويات لغز الآية.");
-      onResult(finalHud);
-    }
+    onSound("success");
+    // The board stops here and the card takes over. It used to advance 650ms later, so the
+    // only evidence of finishing a verse was the next verse appearing.
+    setVerseDone(true);
+    setFeedback(isEnglishRef.current ? "The verse is complete." : "اكتملت الآية.");
   }, [answer.length, complete, levelIndex, mistakes, onHud, onResult, onSound, rules.mistakePenalty, scheduleTimeout, score]);
 
   const useVerseHint = () => {
@@ -758,18 +755,20 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
   };
 
   const choose = (tokenIndex: number) => {
-    if (paused || complete || answer.includes(tokenIndex)) return;
+    if (paused || complete || verseFailed || answer.includes(tokenIndex)) return;
     const expected = answer.length;
     if (tokenIndex !== expected) {
       const used = slackUsed + 1;
       setMistakes(value => value + 1);
       onSound("miss");
       if (used >= slack) {
-        setSlackUsed(0);
-        setAnswer([]);
+        // Same consequence as before - the verse restarts, the level is not lost - but it now
+        // says so on a card and stops the board, instead of resetting under the child's finger.
+        setSlackUsed(slack);
+        setVerseFailed(true);
         setFeedback(isEnglish
-          ? "The verse starts again from its first word. You had " + slack + " tries at this level."
-          : "تعود الآية إلى أول كلمة. كان لديك " + formatGameNumber(slack, isEnglish ? "en" : "ar") + " محاولات في هذا المستوى.");
+          ? "The verse starts again from its first word."
+          : "تعود الآية إلى أول كلمة.");
         return;
       }
       setSlackUsed(used);
@@ -810,11 +809,48 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
         <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:mt-5 sm:gap-3 lg:grid-cols-4">
           {tokens.map(token => {
             const hinted = hintVisible && token.index === answer.length;
-            return <button key={token.id} type="button" onClick={() => choose(token.index)} disabled={paused || answer.includes(token.index) || complete} className={"min-h-14 min-w-0 break-words rounded-xl border p-3 text-center text-sm font-semibold transition sm:min-h-16 sm:rounded-2xl sm:p-4 sm:text-base [overflow-wrap:anywhere] " + (answer.includes(token.index) ? "border-brand-emerald/20 bg-brand-emerald/5 text-brand-cream/20" : hinted ? "border-brand-gold/80 bg-brand-gold/10 text-brand-gold ring-2 ring-brand-gold/20 animate-pulse" : "border-white/10 bg-white/[0.03] text-brand-cream hover:-translate-y-0.5 hover:border-violet-200/50")}>{hinted ? "✨ " + token.text : token.text}</button>;
+            return <button key={token.id} type="button" onClick={() => choose(token.index)} disabled={paused || answer.includes(token.index) || complete || verseFailed || verseDone} className={"min-h-14 min-w-0 break-words rounded-xl border p-3 text-center text-sm font-semibold transition sm:min-h-16 sm:rounded-2xl sm:p-4 sm:text-base [overflow-wrap:anywhere] " + (answer.includes(token.index) ? "border-brand-emerald/20 bg-brand-emerald/5 text-brand-cream/20" : hinted ? "border-brand-gold/80 bg-brand-gold/10 text-brand-gold ring-2 ring-brand-gold/20 animate-pulse" : "border-white/10 bg-white/[0.03] text-brand-cream hover:-translate-y-0.5 hover:border-violet-200/50")}>{hinted ? "✨ " + token.text : token.text}</button>;
           })}
         </div>
       </div>
-      <GameToast tone={complete && levelIndex === QUIZ_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
+      {verseFailed && (
+        <LevelRetryCard
+          title={isEnglish ? "The verse starts again" : "تعود الآية إلى البداية"}
+          message={isEnglish
+            ? "You used all " + slack + " tries at this level. The same verse comes back in the same word order - read it once more, then start from the first word."
+            : "استخدمت كل المحاولات في هذا المستوى (" + formatGameNumber(slack, "ar") + "). تعود الآية نفسها بالترتيب نفسه، اقرأها مرة أخرى ثم ابدأ من الكلمة الأولى."}
+          spent={(isEnglish ? "Tries used: " : "المحاولات المستخدمة: ") + formatGameNumber(slack, isEnglish ? "en" : "ar") + " / " + formatGameNumber(slack, isEnglish ? "en" : "ar")}
+          retryLabel={isEnglish ? "Start the verse again" : "أعد الآية نفسها"}
+          onRetry={() => { setVerseFailed(false); setSlackUsed(0); setAnswer([]); setMistakes(0); }}
+          paused={paused}
+        />
+      )}
+      {verseDone && (
+        <LevelDoneCard
+          title={levelIndex + 1 < VERSE_LEVELS ? (isEnglish ? "Verse complete" : "اكتملت الآية") : (isEnglish ? "Every verse complete" : "أكملت جميع الآيات")}
+          message={levelIndex + 1 < VERSE_LEVELS
+            ? (isEnglish ? "You rebuilt the verse in its own order. The next verse is ready." : "أعدت بناء الآية بترتيبها الصحيح. الآية التالية جاهزة.")
+            : (isEnglish ? "You rebuilt every verse in this run." : "أعدت بناء كل آية في هذه الجولة.")}
+          earned={(isEnglish ? "Level score: " : "نقاط المستوى: ") + formatGameNumber(score, isEnglish ? "en" : "ar") + " · " + (isEnglish ? "Mistakes: " : "الأخطاء: ") + formatGameNumber(mistakes, isEnglish ? "en" : "ar")}
+          actionLabel={levelIndex + 1 < VERSE_LEVELS ? (isEnglish ? "Next verse" : "الآية التالية") : (isEnglish ? "See the result" : "شاهد النتيجة")}
+          onAction={() => {
+            const levelTotals = { score, collectibles: answer.length, combo: Math.max(0, answer.length - mistakes) };
+            setVerseDone(false);
+            if (levelIndex + 1 < VERSE_LEVELS) {
+              runTotalsRef.current = accumulateGameLevel(runTotalsRef.current, levelTotals);
+              setLevelIndex(value => value + 1);
+            } else {
+              const totals = accumulateGameLevel(runTotalsRef.current, levelTotals);
+              runTotalsRef.current = totals;
+              const finalHud = learningHud(totals.score, totals.collectibles, totals.bestCombo, levelIndex, true);
+              onHud(finalHud);
+              onResult(finalHud);
+            }
+          }}
+          paused={paused}
+        />
+      )}
+      <GameToast tone={complete && levelIndex === VERSE_LEVELS - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
 }
