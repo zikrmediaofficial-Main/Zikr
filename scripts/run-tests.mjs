@@ -42,6 +42,8 @@ const RUNNERS = {
   "section-visibility-legacy.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Imports verse-references, which carries a server-only guard; needs the server condition.
   "arabic-marks.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Reads the sitemap artefact through public-asset, which carries the server-only guard.
+  "sitemap-lastmod.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
   "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
