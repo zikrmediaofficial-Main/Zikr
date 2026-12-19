@@ -65,6 +65,13 @@ function routeList() {
   return fromAppDir();
 }
 
+// Warm means either cache answered: the zone cache (cf-cache-status: HIT) or the Worker's own
+// Cache API (x-zikr-cache: hit). A page can be held by the Worker cache alone, and that page is
+// exactly the one the purge emptied and this step exists to refill.
+function isWarm(result) {
+  return result.cache === "HIT" || result.workerCache === "hit";
+}
+
 async function probe(path) {
   const url = new URL(path, base);
   // A distinct query string per attempt would defeat the very cache we are trying to fill.
@@ -81,6 +88,11 @@ async function probe(path) {
     return {
       status: res.status,
       cache: res.headers.get("cf-cache-status") ?? null,
+      // The Worker's own cache answers with this header, and on a page the Worker cache holds
+      // there is no cf-cache-status at all: the zone cache only sees the stored response. Warming
+      // used to count cf-cache-status HIT alone, so a page the Worker had just cached was reported
+      // as "uncacheable" - a false negative that would send someone looking for a CPU problem.
+      workerCache: res.headers.get("x-zikr-cache") ?? null,
       ms: Date.now() - started,
       // Cloudflare's 1102 page is 17 bytes of "error code: 1102"; match the code, not the size.
       killed: res.status >= 500 && /1102/.test(body.slice(0, 200)),
@@ -112,7 +124,7 @@ async function worker() {
       requests += 1;
       if (first === null) first = result;
       last = result;
-      if (result.status === 200 && result.cache === "HIT") {
+      if (result.status === 200 && isWarm(result)) {
         warmed = true;
         break;
       }
@@ -125,7 +137,7 @@ async function worker() {
     const outcome =
       last.status >= 500 || last.killed
         ? "dead"
-        : last.status === 200 && last.cache === "HIT"
+        : last.status === 200 && isWarm(last)
           ? "warm"
           : last.status === 200
             ? "uncacheable"
@@ -149,11 +161,11 @@ const lines = [];
 lines.push(`warm-public-routes: ${results.length} public routes, concurrency ${concurrency}, up to ${attempts} attempts each`);
 lines.push(`requests issued: ${requests} (${(requests / Math.max(1, results.length)).toFixed(2)} per route)`);
 lines.push(`before: ${results.length - deadBefore}/${results.length} answered 200 on the first request`);
-lines.push(`after:  ${results.length - deadAfter - uncacheable.length}/${results.length} answered 200 with cf-cache-status HIT`);
+lines.push(`after:  ${results.length - deadAfter - uncacheable.length}/${results.length} answered 200 with a cache hit`);
 lines.push(`        ${deadAfter} still dead (1102 or 5xx), ${uncacheable.length} answered 200 but never cache (renders every request by design), ${redirected.length} redirect`);
 for (const row of results) {
   lines.push(
-    `  ${row.outcome.toUpperCase().padEnd(11)} ${row.path}  first=${row.first.status}${row.first.cache ? `/${row.first.cache}` : ""} last=${row.last.status}${row.last.cache ? `/${row.last.cache}` : ""} tries=${row.tries}`,
+    `  ${row.outcome.toUpperCase().padEnd(11)} ${row.path}  first=${row.first.status}${row.first.cache ? `/${row.first.cache}` : ""}${row.first.workerCache ? ` w=${row.first.workerCache}` : ""} last=${row.last.status}${row.last.cache ? `/${row.last.cache}` : ""}${row.last.workerCache ? ` w=${row.last.workerCache}` : ""} tries=${row.tries}`,
   );
 }
 if (neverWarmed.length) {

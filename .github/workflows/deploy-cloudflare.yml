@@ -2225,8 +2225,22 @@ jobs:
           else
             echo "[warm] served commit unknown (${SERVED:-none}); the selector will warm every route"
           fi
+          # The list to warm is the Worker's own cache allowlist, resolved against this build's
+          # prerender manifest: every hub, then detail pages round-robin across the families. The
+          # purge above empties that cache, and on 2026-12-19 the thirty-three minutes after a purge
+          # carried 174 edge cache 504s, every one an edgeWorkerCacheAPI miss - our own
+          # caches.default.match() - while no reader request returned a 504 at any hour. Warming the
+          # allowlist is what fills the cache before a reader arrives. The resolver prints the list
+          # already ordered, so the route cap spends its budget on the hubs first.
+          if node --import tsx scripts/ci/warm-cache-paths.ts --manifest .next/prerender-manifest.json > /tmp/cacheable-routes.txt; then
+            echo "[warm] cacheable paths: $(wc -l < /tmp/cacheable-routes.txt)"
+          else
+            echo "[warm] the allowlist resolver failed; warming landing and changed routes only"
+            : > /tmp/cacheable-routes.txt
+          fi
           SELECT_ARGS=(--manifest .next/prerender-manifest.json --max-routes 400)
           if [ -s /tmp/changed-files.txt ]; then SELECT_ARGS+=(--changed-files /tmp/changed-files.txt); fi
+          if [ -s /tmp/cacheable-routes.txt ]; then SELECT_ARGS+=(--cacheable-file /tmp/cacheable-routes.txt); fi
           node scripts/ci/select-warm-routes.mjs "${SELECT_ARGS[@]}" > /tmp/public-routes.txt
           ATTEMPTED=$(wc -l < /tmp/public-routes.txt)
           echo "[warm] ${ATTEMPTED} routes selected of $(node -e 'try{console.log(Object.keys(require("./.next/prerender-manifest.json").routes??{}).length)}catch{console.log("unknown")}') in the manifest"

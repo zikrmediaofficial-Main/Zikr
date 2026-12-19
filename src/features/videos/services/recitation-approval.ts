@@ -253,7 +253,11 @@ const BUNDLED_AUDIO_SCHEME = "bundled-quran:";
 
 /** Every audio URL the row records, from the generation request and from the row's own metadata. */
 function audioUrlsOf(input: RecitationInspectionInput): string[] {
-  const values = [input.content?.audioUrl, input.metadata?.audioUrl];
+  const values: unknown[] = [input.content?.audioUrl, input.metadata?.audioUrl];
+  for (const holder of [input.content, input.metadata]) {
+    const declared = (holder as Record<string, unknown> | null | undefined)?.recitationAudioUrls;
+    if (Array.isArray(declared)) values.push(...declared);
+  }
   const urls: string[] = [];
   for (const value of values) {
     if (typeof value !== "string") continue;

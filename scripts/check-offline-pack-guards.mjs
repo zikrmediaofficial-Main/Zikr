@@ -57,6 +57,24 @@ for (const [dataset, definition] of Object.entries(manifest.datasets ?? {})) {
   }
 }
 
+// 2b. No orphan DATASET file: a file the previous manifest declared and the current one does not
+// must not still be in the pack. That is hadith.json sitting beside the nine book files - the corpus
+// twice in one pack, paid for by every reader who downloads it. Files the exporter does not own
+// (kids_level_catalog.json lives in this directory and the app reads it) are not datasets and are
+// not judged here; the exporter's prune is scoped to what the previous manifest declared for the
+// same reason.
+const DATASET_FILE = /^[a-z0-9_]+\.json$/;
+for (const entry of readdirSync(PACK_DIR, { withFileTypes: true })) {
+  if (!entry.isFile() || entry.name === 'manifest.json' || !DATASET_FILE.test(entry.name)) continue;
+  const declared = Object.values(manifest.datasets ?? {}).some(
+    definition => definition?.path === `/offline-content/v1/${entry.name}`,
+  );
+  const isKnownNonDataset = entry.name === 'kids_level_catalog.json';
+  if (!declared && !isKnownNonDataset) {
+    fail(`${entry.name} looks like a dataset file but no dataset in the manifest carries it`);
+  }
+}
+
 // 3. Published row counts, read from the database the pack claims to be a snapshot of.
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zqtssvlvmkzeeyqghqfk.supabase.co";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";

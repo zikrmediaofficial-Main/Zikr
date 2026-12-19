@@ -80,7 +80,7 @@ jobs:
           # was the script itself, which said "REFUSED: this file creates no constraint". The reason
           # was not the reason. A check that cannot say why it failed sends the next reader to the
           # wrong line.
-          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
+          constraints=$(grep -hoiE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //I' | sort -u || true)
           indexes=$(grep -hoE 'create (unique )?index (concurrently )?(if not exists )?[a-z0-9_]+' "$MIGRATION" | sed -E 's/create (unique )?index (concurrently )?(if not exists )?//' | sort -u || true)
           # Triggers are objects too, and a migration that only creates a trigger is as provable as
           # one that only adds a constraint - but only if the read-back knows to look in pg_trigger.
@@ -273,7 +273,7 @@ jobs:
           echo "the ledger holds a row for $version"
           echo
 
-          constraints=$(grep -hoE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //' | sort -u || true)
+          constraints=$(grep -hoiE 'add constraint [a-z0-9_]+' "$MIGRATION" | sed -E 's/add constraint //I' | sort -u || true)
           if [ -n "$constraints" ]; then
             in_list=$(printf "'%s'," $constraints | sed 's/,$//')
             # The definition, not the name: a constraint can carry the right name and the wrong

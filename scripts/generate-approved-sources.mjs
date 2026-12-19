@@ -27,6 +27,10 @@ const sources = (register.sources ?? []).map((source) => ({
   licenceUrl: source.licence_url ?? null,
   sourceUrl: source.source_url ?? null,
   coverage: source.coverage ?? null,
+  // A row may name a source by one of its older spellings - wikimedia-commons-bundled is the same
+  // CC0 source as aqib-azeez-cc0 - and a literal string comparison called a clean film a defect on
+  // 2026-12-18. The aliases travel with the source so the check can resolve them.
+  aliases: source.aliases ?? [],
   workTitle: source.work_title ?? null,
   usableChapters: Array.isArray(source.usable_chapters) ? source.usable_chapters : null,
 }));

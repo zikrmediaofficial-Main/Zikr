@@ -16,6 +16,10 @@ export const APPROVED_RECITATION_SOURCES = [
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "sourceUrl": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
     "coverage": "chapters",
+    "aliases": [
+      "wikimedia-commons-bundled",
+      "bundled-quran://"
+    ],
     "workTitle": "Qur'an recitation, murattal Hafs an Asim, by Aaqib Azeez",
     "usableChapters": [
       [
@@ -35,19 +39,36 @@ export const APPROVED_RECITATION_SOURCES = [
         114
       ]
     ]
+  },
+  {
+    "id": "quran-foundation-abdulbaset-murattal",
+    "name": "AbdulBaset AbdulSamad (murattal), Quran Foundation per-ayah",
+    "licence": "Quran Foundation Developer Terms of Service, last updated 2026-11-20",
+    "licenceUrl": "https://api-docs.quran.foundation/legal/developer-terms/",
+    "sourceUrl": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
+    "coverage": "verses",
+    "aliases": [],
+    "workTitle": null,
+    "usableChapters": [
+      [
+        1,
+        114
+      ]
+    ]
   }
 ] as const;
 
 /** The host each approved source's audio may come from, derived from the source's own URL. */
 export const APPROVED_AUDIO_HOSTS = [
-  "commons.wikimedia.org"
+  "commons.wikimedia.org",
+  "verses.quran.com"
 ] as const;
 
 /** One digest per register field, so a drift can be named rather than described. */
 export const APPROVED_SOURCES_FIELD_DIGESTS = {
-  "version": "6b86b273ff34fce1",
-  "sources": "ddc55b4ab27e958d",
-  "sourceHosts": "5ca0f8573e2a5a3f"
+  "version": "d4735e3a265e16ee",
+  "sources": "3c9b0b3d6954aa05",
+  "sourceHosts": "649f51cd7637c775"
 } as const;
 
 export type ApprovedRecitationSourceId = (typeof APPROVED_RECITATION_SOURCES)[number]["id"];

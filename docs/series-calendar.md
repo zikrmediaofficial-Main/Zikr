@@ -25,11 +25,15 @@ Episode 3 was never published and episode 7 goes out on 28 December, so the numb
 it. The choice was between displacing يعقوب on 4 January - which shifts every row after it and moves
 the finish four days later, a promise change to avoid adding one evening - and giving آدم an
 off-cadence slot. It takes the slot: **Sunday 3 January 2027, 20:00 Cairo**, exactly as نوح took
-Sunday 20 December for the same reason. إسماعيل keeps 31 December, يعقوب keeps 4 and 7 January, and
+Sunday 19 December for the same reason. إسماعيل keeps 31 December, يعقوب keeps 4 and 7 January, and
 the finish does not move.
 
 A date he has already seen is not moved to give a late episode a better evening. That was the other
 argument, and there is no measurement behind it.
+
+## نوح went out on 19 December, not 20
+
+The slot was Sunday 20 December. The film was finished and verified on the 19th - its cards were audited shot by shot against its narration and its own audio was transcribed against its script - so it was released a day early rather than held for the calendar. The channel and this file agree on the 19th; that is the only reason the date above was changed.
 
 ## The note for a late episode - write it once, reuse it
 
@@ -71,7 +75,7 @@ row; the other 25 dates are ours and nothing is behind them yet.
 
 | # | date | day | episode | gen | state | note |
 |---|------|-----|---------|-----|-------|------|
-| 1 | 20 Dec 2026 | Sun | نوح | 5 | **scheduled** | planned 14 Dec; aired 20 Dec |
+| 1 | 19 Dec 2026 | Sat | نوح | 5 | **scheduled** | planned 14 Dec, moved to 20 Dec, went out 19 Dec - finished and verified a day early, see below |
 | 2 | 21 Dec 2026 | Mon | صالح | 5 | **scheduled** | queue row exists |
 | 3 | 24 Dec 2026 | Thu | إبراهيم | 6 | **scheduled** | queue row exists |
 | 4 | 28 Dec 2026 | Mon | لوط | 5 | **scheduled** | queue row exists |
@@ -101,6 +105,21 @@ row; the other 25 dates are ours and nothing is behind them yet.
 | 28 | 18 Mar 2027 | Thu | مصر | 5 | **planned** | date is ours; no queue row yet |
 | 29 | 22 Mar 2027 | Mon | المدائن أو نهاوند | 5 | **planned** | date is ours; no queue row yet |
 | 30 | 25 Mar 2027 | Thu | إفريقية أو الأندلس | 5 | **planned** | date is ours; no queue row yet |
+
+### Battles series - episode 1 goes out early
+
+| # | date | day | episode | gen | state | note |
+|---|------|-----|---------|-----|-------|------|
+| 1 | 20 Dec 2026 | Sun | بدر الكبرى | - | **scheduled** | queue row 637ad9a2; moved ahead of the 21 Dec - 6 Jan window, because the publisher cannot write to the database while that window is in force |
+
+The battles series has its own start. بدر is finished and verified, and it goes out on Sunday
+20 December at 20:00 Cairo - the day after نوح - rather than waiting for the prophets run to finish
+in March. The slot was 23 December until the publishing window was accounted for: no publish from
+21 December to 6 January, and the publisher cannot publish through it because its whole data path
+is the database that window restricts. So the episode moved ahead of the window instead of sitting
+inside it. Two episodes this week, which is what this calendar promises, and then the channel is
+quiet until the window lifts. A series with no slot is a series that waits on a decision every time, which
+is what this one did until now.
 
 Last episode lands Thu 25 Mar 2027. Whole run: 20 Dec 2026 to 25 Mar 2027. The earlier date comes
 from the rows rather than from a decision: with five scheduled episodes and 25 planned ones filling

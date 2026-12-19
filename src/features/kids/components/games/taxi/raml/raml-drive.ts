@@ -499,6 +499,43 @@ export function escapeFrom(state: DriveState, wall: Wall, distance = ESCAPE_STEP
 // stopping the car.
 const SLIDE_ANGLES = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90];
 
+/**
+ * A few centimetres toward the direction with the most room.
+ *
+ * A car can end up held by contact rather than by geometry: on production, full
+ * lock and reverse moved the heading twelve degrees in ten seconds with the
+ * throttle down, which is not a car that is out of grip, it is a car something is
+ * holding. Steering cannot fix that, so when the player is asking the car to move
+ * and it has not moved for half a second, the scene pushes it out of the contact a
+ * little each frame, along the direction that gets it furthest from the walls.
+ * Small on purpose: a nudge, not a teleport.
+ */
+export function pushOut(state: DriveState, wall: Wall, step = 0.06): DriveState | null {
+  const here = clearanceToBuildings(state.x, state.z, wall.shapes);
+  let best: DriveState | null = null;
+  let bestClearance = here;
+  for (let ring = 0; ring < 16; ring += 1) {
+    const heading = (ring * Math.PI) / 8;
+    const x = state.x + Math.cos(heading) * 0.5;
+    const z = state.z + Math.sin(heading) * 0.5;
+    if (stoppedAt(x, z, wall)) continue;
+    const clearance = clearanceToBuildings(x, z, wall.shapes);
+    if (clearance > bestClearance + 0.05) {
+      bestClearance = clearance;
+      best = { x, z, heading: state.heading, speed: 0 };
+    }
+  }
+  if (!best) return null;
+  const dx = best.x - state.x;
+  const dz = best.z - state.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-6) return null;
+  const x = state.x + (dx / length) * step;
+  const z = state.z + (dz / length) * step;
+  if (stoppedAt(x, z, wall)) return null;
+  return { x, z, heading: state.heading, speed: 0 };
+}
+
 export function driveInto(state: DriveState, input: DriveInput, dt: number, offRoad: boolean, wall: Wall): DriveStep {
   const next = stepDrive(state, input, dt, offRoad);
   if (!stoppedAt(next.x, next.z, wall)) {
