@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink } from "@/components/layout/locale-link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getStoryBySlug } from "@/features/stories/services/stories";
@@ -88,12 +88,12 @@ export default async function EnglishStoryNotice({
       )}
 
       <p className="mt-8">
-        <Link
+        <LocaleLink
           href={`/stories/${slug}`}
           className="inline-flex items-center rounded-full bg-brand-emeraldDeep px-6 py-3 text-base font-semibold text-brand-cream transition hover:bg-brand-emeraldDeep/90"
         >
           Read this story in Arabic
-        </Link>
+        </LocaleLink>
       </p>
 
       <p className="mt-8 text-sm leading-6 text-brand-emeraldDeep/60">
