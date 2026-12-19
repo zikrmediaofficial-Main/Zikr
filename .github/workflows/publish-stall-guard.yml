@@ -65,7 +65,11 @@ permissions:
   # Naming any scope here sets every unnamed one to none, and the recent-run gate
   # reads this workflow's own run list. Without this line that read is refused and
   # the gate fails open, which is the right failure but a silent one.
-  actions: read
+  # Write, not read: the self-heal path dispatches the publish workflow, and that
+  # dispatch is the half of this guard that acts rather than reports. It used to run
+  # on a personal token; the workflow's own token can do it now that the scope is
+  # named here, which is what makes the personal token revocable.
+  actions: write
 
 concurrency:
   group: zikr-publish-stall-guard
@@ -157,7 +161,10 @@ jobs:
       - name: Check the publish queue for a stall
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The PAT while one exists, the workflow's own token when none does. The dispatch
+          # path reads GH_TOKEN and GITHUB_DISPATCH_TOKEN only, never GITHUB_TOKEN, so the
+          # fallback has to arrive under this name for self-heal to keep working.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           # The script falls back to GITHUB_TOKEN, and a run step only has it if it is named
           # here. Without this line the fallback is dead code. It was dead until #483, and
           # that is a latent defect, not the reason no STALL issue had been seen: the guard

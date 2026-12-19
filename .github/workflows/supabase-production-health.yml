@@ -74,22 +74,42 @@ jobs:
       - name: Is the heartbeat watchdog still running?
         if: success()
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The PAT while one exists, the workflow's own token when none does: a read, and the
+          # fallback keeps a rotated secret from silencing the pair.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
           set -eu
           node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes 60
 
-      # The heartbeat runs whatever the gate found, because the question it answers is "did this
-      # run at all", not "did it pass". Written through GH_TOKEN: the workflow's own token is
-      # read-only here, and widening it so a health check can write to a branch is the wrong trade.
+  # The heartbeat runs whatever the gate found, because the question it answers is "did this run at
+  # all", not "did it pass". It is its own job so that the token that can write to a branch is the
+  # only one that has that power: widening the whole workflow's token so a health check could write
+  # is the trade this file already refused. The PAT is used while it exists and the workflow's own
+  # token when it does not, because a heartbeat that cannot be written is a monitor that has gone
+  # quiet, which is the exact failure this pair exists to catch.
+  beat:
+    needs: health
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Write the heartbeat
-        if: always()
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -eu
-          node scripts/heartbeat.mjs write --name supabase-production-health --conclusion "${{ job.status }}"
+          node scripts/heartbeat.mjs write --name supabase-production-health --conclusion "${{ needs.health.result }}"

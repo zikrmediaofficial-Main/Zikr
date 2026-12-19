@@ -29,6 +29,9 @@ jobs:
           package-manager-cache: false
       - name: Compare the served commit with main
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The PAT while one exists, the workflow's own token when none does. An empty
+          # GH_TOKEN is not null, so the script's `?? GITHUB_TOKEN` fallback never fired and
+          # the API calls went out unauthenticated; this always hands it a real token.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/check-served-commit.mjs
