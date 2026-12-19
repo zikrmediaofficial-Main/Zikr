@@ -100,7 +100,7 @@ jobs:
         run: |
           set -uo pipefail
           slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
-          for path in "organizations/$slug/integrations" "organizations/$slug/oauth/apps" "organizations/$slug/addons" "projects/zqtssvlvmkzeeyqghqfk/log-drains" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-requests-count" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts?interval=1day" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.function-invocations"; do
+          for path in "organizations/$slug/integrations" "organizations/$slug/oauth/apps" "organizations/$slug/addons" "projects/zqtssvlvmkzeeyqghqfk/log-drains" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-requests-count" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts?interval=1day" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.function-invocations" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.functions" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.edge-functions" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.function-counts" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-requests-count?interval=1day"; do
             code=$(curl -sS -o /tmp/probe.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/$path")
             echo "GET /v1/$path -> $code"
             if [ "$code" = "200" ]; then head -c 2000 /tmp/probe.json; echo; fi
