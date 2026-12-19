@@ -34,11 +34,11 @@ export function stampVapidBundle<T extends BundleLike>(
     return {
       ...candidate,
       createdAt: typeof candidate.createdAt === "string" ? candidate.createdAt : now,
-    };
+    } as StampedVapidBundle<T>;
   }
 
   if (existing.publicKey === candidate.publicKey) {
-    return { ...existing };
+    return { ...existing } as StampedVapidBundle<T>;
   }
 
   return {
@@ -50,5 +50,5 @@ export function stampVapidBundle<T extends BundleLike>(
           ? candidate.createdAt
           : now,
     rotatedAt: now,
-  };
+  } as StampedVapidBundle<T>;
 }
