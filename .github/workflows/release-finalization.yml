@@ -23,6 +23,11 @@ permissions:
   checks: read
   statuses: read
   pull-requests: read
+  # The deploy job calls deploy-cloudflare.yml, which declares `actions: write` to read the
+  # newest contrast baseline artifact and to dispatch a run on the tip. A called workflow's
+  # permissions cannot exceed the caller's, so the caller has to grant the scope here, and
+  # the calling job must not narrow it away again.
+  actions: write
 
 concurrency:
   group: zikr-finalization-production-release
@@ -553,8 +558,6 @@ jobs:
     # public Worker from the pruned build). Calling it keeps that split in one place.
     uses: ./.github/workflows/deploy-cloudflare.yml
     secrets: inherit
-    permissions:
-      contents: read
 
   verify:
     name: Verify the deployed release
