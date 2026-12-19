@@ -121,6 +121,7 @@ jobs:
           import { readFileSync, appendFileSync } from "node:fs";
           const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
           const bytes = readFileSync(path);
+          const localMd5 = createHash("md5").update(bytes).digest("hex");
           const localSha = createHash("sha256").update(bytes).digest("hex");
           const timestamp = Math.floor(Date.now() / 1000);
           const folder = "zikr/episodes";
@@ -145,13 +146,18 @@ jobs:
             console.error("Cloudinary refused the upload (HTTP " + response.status + "): " + JSON.stringify(body).slice(0, 400));
             process.exit(1);
           }
-          const remoteSha = String(body.etag ?? "").toLowerCase();
-          if (remoteSha !== localSha) {
-            console.error("::error::The uploaded asset's sha256 does not match the release asset. local=" + localSha + " remote=" + remoteSha);
+          // Cloudinary's etag is the MD5 of the stored bytes, not a SHA-256. Measured on this film
+          // (51,294,592 bytes): etag d3869f85e9cc77536ec5421aee6b4976 equals md5 of the release
+          // asset, while its sha256 is 9898a0209539f76b7b3aa3cd83976ebe252fa2f19928675d035d7c7908b210bf.
+          // Comparing the etag to a SHA-256 could never pass, whatever the upload did.
+          const remoteEtag = String(body.etag ?? "").toLowerCase();
+          if (remoteEtag !== localMd5) {
+            console.error("::error::Cloudinary's etag does not match the MD5 of the release asset. local md5=" + localMd5 + " remote etag=" + remoteEtag);
             process.exit(1);
           }
           console.log("uploaded: " + body.secure_url);
-          console.log("sha256:   " + localSha);
+          console.log("etag(md5): " + remoteEtag);
+          console.log("sha256:    " + localSha);
           console.log("bytes:    " + body.bytes);
           console.log("duration: " + body.duration);
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, "| film | " + process.env.FILE_NAME + " |\n|---|---|\n| url | " + body.secure_url + " |\n| sha256 | " + localSha + " |\n| bytes | " + body.bytes + " |\n");
