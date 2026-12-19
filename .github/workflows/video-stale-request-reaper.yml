@@ -29,17 +29,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
       - name: Reap stale video requests
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The repo keeps both spellings of the service key (SUPABASE_SERVICE_ROLE_KEY in most
+          # workflows, SUPABASE_SERVICE_KEY in the older ones); the fallback is the same one
+          # audit-video-media.yml uses rather than a second convention.
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           VIDEO_STALE_AFTER_MINUTES: ${{ vars.VIDEO_STALE_AFTER_MINUTES || '30' }}
           VIDEO_MAX_RETRIES: ${{ vars.VIDEO_MAX_RETRIES || '3' }}
           DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
