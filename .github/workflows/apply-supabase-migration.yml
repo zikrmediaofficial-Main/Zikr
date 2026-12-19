@@ -89,15 +89,21 @@ jobs:
           # reads as a verdict.
           triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
           functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          # A file that only alters a function creates no object at all: `alter function ... set
+          # statement_timeout` changes a setting the catalog holds in pg_proc.proconfig, and there is
+          # no name, definition or body to read back. It is provable, but only by reading that column,
+          # so it gets its own list rather than being refused as "creates nothing".
+          alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
           echo "triggers named in the file: ${triggers:-<none>}"
           echo "functions named in the file: ${functions:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ]; then
-            echo "REFUSED: this file creates no constraint, index, trigger or function, so this"
-            echo "workflow cannot prove it applied by reading the object back. Extend the read-back"
-            echo "step to cover whatever it does create, rather than accepting a run whose only"
-            echo "evidence is a 200."
+          echo "functions altered in the file: ${alters:-<none>}"
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ]; then
+            echo "REFUSED: this file creates no constraint, index, trigger or function, and alters no"
+            echo "function, so this workflow cannot prove it applied by reading the object back. Extend"
+            echo "the read-back step to cover whatever it does create, rather than accepting a run whose"
+            echo "only evidence is a 200."
             exit 1
           fi
 
@@ -112,6 +118,49 @@ jobs:
             exit 1
           fi
           echo "management token: present"
+
+      - name: Read the function definitions before applying
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' \
+              | curl -s --max-time 120 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                  -H 'Content-Type: application/json' \
+                  "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-
+          }
+          # One normal form for every definition, used here and in the read-back, so the two
+          # digests are comparable: pg_get_functiondef renders its header its own way, and the
+          # difference between two bodies is the only thing this comparison is allowed to see.
+          normalise() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//'; }
+          digest() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -z "$functions" ]; then
+            echo "this file creates no function; nothing to read before applying"
+            exit 0
+          fi
+          mkdir -p /tmp/before-functions
+          for fn in $functions; do
+            # Resolved by name in the public schema rather than through `'$fn'::regproc`: a
+            # regproc cast refuses a name that resolves to more than one function, and this step
+            # must read what is there, not fail on the shape of the name.
+            out=$(ask "select pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = '$fn'")
+            if printf '%s' "$out" | grep -q '"message"'; then
+              echo "ASSERT FAILED: the catalog answered with an error, not rows: $out"
+              exit 1
+            fi
+            if [ "$(printf '%s' "$out" | jq 'length')" = "0" ]; then
+              echo "before: $fn does not exist yet"
+              : > "/tmp/before-functions/$fn"
+            else
+              before_norm=$(normalise "$(printf '%s' "$out" | jq -r '.[0].definition')")
+              printf '%s' "$before_norm" > "/tmp/before-functions/$fn"
+              echo "before: $fn sha256 $(digest "$before_norm") chars ${#before_norm}"
+            fi
+          done
 
       - name: Apply the migration and record it in schema_migrations
         if: ${{ inputs.dry_run == false }}
@@ -268,4 +317,72 @@ jobs:
               exit 1
             fi
             echo "every function the file creates exists and its body is the body the catalog holds"
+
+            # Before and after, not only after. The definition read now proves the catalog holds the
+            # body this file declares; on its own it cannot tell an apply that put it there from an
+            # apply that changed nothing because it was already there. The before-definition was
+            # read in its own step, before this file ran, so printing the pair is the record of what
+            # this run changed. And the comparison is then given the definition it replaced and must
+            # reject it: a body check that has only ever passed is not evidence that it can fail.
+            normalise() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//'; }
+            digest() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+            for fn in $functions; do
+              before_file="/tmp/before-functions/$fn"
+              [ -f "$before_file" ] || { echo "ASSERT FAILED: no before-definition was read for $fn, so this run cannot say what it changed"; exit 1; }
+              before_norm=$(cat "$before_file")
+              # No `head -1` here: the definition is a multi-line string, so taking its first line
+              # would digest the reconstructed CREATE header and report a 233-character "after" for a
+              # 5,000-character body. The first dispatch of this step did exactly that, which is why
+              # the line is gone and why the digest is printed next to the character count.
+              after_norm=$(normalise "$(printf '%s' "$out" | jq -r --arg fn "$fn" '.[] | select(.proname == $fn) | .definition')")
+              echo "$fn before: sha256 $(digest "$before_norm") chars ${#before_norm}"
+              echo "$fn after:  sha256 $(digest "$after_norm") chars ${#after_norm}"
+              if [ -z "$before_norm" ]; then
+                echo "$fn: created by this run; there was no definition before it"
+              elif [ "$before_norm" = "$after_norm" ]; then
+                echo "$fn: unchanged by this run; the catalog already held this body"
+              else
+                echo "$fn: changed by this run"
+              fi
+              if [ -n "$before_norm" ] && [ "$before_norm" != "$after_norm" ]; then
+                if printf '%s' "$after_norm" | grep -qF "$before_norm"; then
+                  echo "ASSERT FAILED: the body comparison accepts the definition this run replaced, so it cannot tell one body from another"
+                  exit 1
+                fi
+                echo "$fn: control A - the definition this run replaced is rejected by this comparison"
+              else
+                # A re-apply of a file that is already in place replaces nothing, so there is no
+                # replaced body to hand the comparison. It gets the body the file declares with two
+                # characters appended instead. Either way the run shows the comparison failing on
+                # something, which is the only way to know it can.
+                if printf '%s' "$after_norm" | grep -qF "${body_norm}ZZ"; then
+                  echo "ASSERT FAILED: the body comparison accepts a body that is not the one the file declares, so it cannot tell one body from another"
+                  exit 1
+                fi
+                echo "$fn: control B - a body that is not the one the file declares is rejected by this comparison"
+              fi
+            done
+          fi
+
+          alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$alters" ]; then
+            in_list=$(printf "'%s'," $alters | sed 's/,$//')
+            # pg_proc.proconfig is where `alter function ... set` lands. It is a text[] of name=value
+            # pairs, so the setting the file assigns is the thing to look for - the function existing
+            # is not evidence that the alter ran, which is the same blindness a name check has
+            # everywhere else in this step.
+            out=$(ask_rows "select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($in_list) order by 1") || exit 1
+            echo "pg_proc settings say: $out"
+            for fn in $alters; do
+              echo "$out" | grep -q "\"$fn\"" || { echo "ASSERT FAILED: function $fn, which this file alters, does not exist"; exit 1; }
+            done
+            settings=$(grep -hoiE "set +[a-z_]+ *= *'[^']*'" "$MIGRATION" | sed -E "s/^[Ss][Ee][Tt] +//; s/ *= */=/; s/'//g" | sort -u || true)
+            if [ -z "$settings" ]; then
+              echo "ASSERT FAILED: this file alters a function but sets no setting this step can read back"
+              exit 1
+            fi
+            for setting in $settings; do
+              printf '%s' "$out" | grep -qF "\"$setting\"" || { echo "ASSERT FAILED: the catalog does not carry the setting $setting"; exit 1; }
+              echo "$setting is in pg_proc.proconfig"
+            done
           fi
