@@ -31,7 +31,20 @@ assert.doesNotMatch(
 );
 
 // 2. The locale reaches the service, from the route and from the page that renders results.
-assert.match(ROUTE, /globalSearch\(query, locale\)/, "the route must pass the locale to globalSearch");
+// The route may reach the service through either entry point, and it does: this branch switched the
+// route to searchPage because a failed index must answer 503 rather than an empty 200. Asserting the
+// name of the call is asserting how the code is spelled; what matters is that the locale travels with
+// it. Both entry points take the locale, so the assertion names both rather than freezing one.
+assert.match(
+  ROUTE,
+  /(?:globalSearch|searchPage)\(query, locale\)/,
+  "the route must pass the locale to the search it calls",
+);
+assert.match(
+  SERVICE,
+  /export async function searchPage\(\s*query: string,\s*locale: SearchLocale = "ar",?\s*\)/,
+  "searchPage must take the locale",
+);
 assert.match(
   SERVICE,
   /export async function globalSearch\(\s*query: string,\s*locale: SearchLocale = "ar",?\s*\)/,
