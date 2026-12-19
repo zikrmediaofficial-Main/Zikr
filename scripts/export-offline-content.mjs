@@ -7,7 +7,7 @@ import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMini
 import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/offline-export-parent-scope.mjs';
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
-import { pageRequest, pageSizeFor, parseFilters, parseOrder } from "./lib/offline-export-keyset.mjs";
+import { pageRequest, pageSizeFor, parseFilters, parseOrder, retryPageSize } from "./lib/offline-export-keyset.mjs";
 import { planPackPrune } from "./lib/offline-pack-prune.mjs";
 import {
   assertDatasetWithinSizeCeiling,
@@ -237,7 +237,6 @@ async function fetchOrderedPage(table, filters, orderFilter) {
  * The size stays shrunk for the rest of that table's walk: a table that needed 125 rows once will
  * need it again a few pages later, and growing back would only spend another ceiling to learn that.
  */
-const MIN_PAGE_SIZE = 25;
 const pageSizes = new Map();
 function currentPageSize(table) {
   if (!pageSizes.has(table)) pageSizes.set(table, pageSizeFor(table));
@@ -261,30 +260,50 @@ async function fetchAll(table, filters) {
   let lastRow = null;
   for (;;) {
     const body = pageRequest({ table, order, predicates, after: lastRow, limit: pageSize });
-    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/offline_export_page`, {
-      method: 'POST',
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
-    });
+    let response;
+    try {
+      response = await fetch(`${supabaseUrl}/rest/v1/rpc/offline_export_page`, {
+        method: 'POST',
+        headers: {
+          apikey: apiKey,
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (error) {
+      // A page the client gave up on is not the same event as a page the database refused, but it
+      // costs the same: the run dies mid-walk and the pack is not written. On 2026-12-19 the hadith
+      // walk sat on one page for 120 s and took the whole refresh down, four and a half minutes in,
+      // because only a 57014 response was retried. Halve and ask for the same keyset position again.
+      // The request is a read, so retrying it cannot duplicate anything.
+      const gaveUp = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      const retryAt = gaveUp ? retryPageSize(pageSize) : null;
+      if (retryAt !== null) {
+        console.warn(
+          `[offline-export] ${table}: a page of ${pageSize} did not answer within 120 s (${error?.name}); retrying the same page at ${retryAt}`,
+        );
+        pageSize = retryAt;
+        pageSizes.set(table, retryAt);
+        continue;
+      }
+      throw error;
+    }
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
       // 57014 is the database's statement ceiling, not a defect in the request: this page was too
       // big for the budget at that moment. Halve and ask for the same page again - lastRow is
       // untouched, so it is the same keyset position - down to a floor, where a page that still
       // crosses the ceiling is saying something else is wrong and the run should fail loudly.
-      if (response.status === 500 && detail.includes('57014') && pageSize > MIN_PAGE_SIZE) {
-        const halved = Math.max(MIN_PAGE_SIZE, Math.floor(pageSize / 2));
+      const retryAt = response.status === 500 && detail.includes('57014') ? retryPageSize(pageSize) : null;
+      if (retryAt !== null) {
         console.warn(
-          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${halved}`,
+          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${retryAt}`,
         );
-        pageSize = halved;
-        pageSizes.set(table, halved);
+        pageSize = retryAt;
+        pageSizes.set(table, retryAt);
         continue;
       }
       throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
