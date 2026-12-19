@@ -377,13 +377,51 @@ export function pick(record, arKey, enKey) {
 
 const cache = new Map();
 
+/**
+ * One hadith book resident at a time, and the eviction point is here rather than in a screen.
+ *
+ * Every `load()` used to be cached forever, which was invisible while the pack held 2,964 hadiths
+ * and stops being invisible now that it holds 36,296. Measured on V8: the complete corpus parses
+ * into about 126 MiB of heap, one book (bukhari, 7,539 rows) into 11.7 MiB. A reader who opens a few
+ * books would have kept every one of them parsed, so "we only load one book" would have been true
+ * of the network and false of memory.
+ *
+ * The file is still fetched per book and the HTTP cache still holds it (cache: "force-cache"), so
+ * evicting here costs a re-parse, never a re-download. Re-inserting on every hit keeps the map in
+ * least-recently-used order, so navigating back into the book you just left re-parses once rather
+ * than every screen.
+ */
+const HADITH_PREFIX = "hadith/";
+const MAX_RESIDENT_HADITH_BOOKS = 1;
+
+function remember(path, json) {
+  cache.delete(path);
+  cache.set(path, json);
+  if (!path.startsWith(HADITH_PREFIX)) return;
+  const books = [...cache.keys()].filter((key) => key.startsWith(HADITH_PREFIX));
+  for (const stale of books.slice(0, Math.max(0, books.length - MAX_RESIDENT_HADITH_BOOKS))) {
+    cache.delete(stale);
+  }
+}
+
 export async function load(path) {
-  if (cache.has(path)) return cache.get(path);
+  if (cache.has(path)) {
+    const cached = cache.get(path);
+    // Re-insert so the least-recently-used book is the one evicted, not the one that happens to be
+    // first in insertion order.
+    remember(path, cached);
+    return cached;
+  }
   const response = await fetch(`data/${path}`, { cache: "force-cache" });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   const json = await response.json();
-  cache.set(path, json);
+  remember(path, json);
   return json;
+}
+
+/** What is resident right now, for the tests and for a reader-facing diagnostic. */
+export function residentHadithBooks() {
+  return [...cache.keys()].filter((key) => key.startsWith(HADITH_PREFIX));
 }
 
 export async function bootstrapData() {
