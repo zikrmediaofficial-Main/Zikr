@@ -178,6 +178,18 @@ Known weak spots, so a new plate does not repeat them: set-01 night sea and set-
 slightly more CG than the interiors, because water is the hardest surface for this model; set-05
 desert valley carries the most drift risk, because dust and distance invite realism.
 
+## A second visual language is the failure, whatever it arrives as
+
+The photograph rule says a photographic mosque behind clay figures reads as two visual languages in one
+frame. The same is true of an abstract gradient: on 20 Dec 2026, 123 recovered clips from the store's
+own archive were opened at six points across the set, and every one was a soft glowing orb on a smooth
+colour field - violet, navy, cyan, magenta, rose, teal. No material, no place, no horizon. Two of the
+six were magenta and rose, which are not outside the palette so much as the opposite of it.
+
+They were not ingested, and the archive stays an archive. The test is **material, not subject**: a
+scene belongs to this world if you can see how it was made - clay, thumbprints, tool marks, pressed
+seams - and no amount of fitting the subject ("night", "desert", "sky") makes a gradient a place.
+
 ## The diorama drift, which is the failure mode of this route
 
 A model asked for a clay place tends to show you an *object* rather than put you *inside a place*: a
