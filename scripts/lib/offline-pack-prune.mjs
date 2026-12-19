@@ -44,6 +44,16 @@ export const PACK_FILES = Object.freeze({
     // that only knows how to restore the ones that answer yes to both.
     carriedInRepository: false,
   },
+  // The occasions catalogue: baked from the database by a script, committed, and read at request time
+  // by the occasions page. It is not a dataset in the manifest because the exporter does not walk it,
+  // so without this the prune refuses the directory and the refresh writes nothing - which is what
+  // happened on the first refresh after the prune learned to refuse (2026-12-19, run 50488342571).
+  "occasion-catalogue.json": {
+    generatedBy: "scripts/bake-occasion-catalogue.ts",
+    readBy: "src/features/occasions/services/occasions.ts",
+    // Committed, unlike the sitemap floor: the refresh can restore it from main if the branch loses it.
+    carriedInRepository: true,
+  },
 });
 
 /** Datasets this pack no longer ships. Deleting these is what the prune is for. */
