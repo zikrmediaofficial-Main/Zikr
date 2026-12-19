@@ -1,10 +1,11 @@
 -- migration: concurrent
 --
 -- The opclass is written extensions.gin_trgm_ops, as the 20261218070000 trigram migration writes it:
--- pg_trgm is installed in the extensions schema, and an unqualified gin_trgm_ops resolves only
--- where the search_path happens to reach it - it does in the migration replay harness, and it does
--- not. The indexes were built on production 2026-12-19 with the same opclass; the qualification is
--- the difference between a definition that reproduces and one that only works where it was typed.
+-- pg_trgm is installed in the extensions schema, so an unqualified gin_trgm_ops resolves only
+-- where the search_path happens to reach that schema - and it does not in the migration replay
+-- harness, which reported 'operator class gin_trgm_ops does not exist'. The indexes were built on
+-- production 2026-12-19 with the same opclass; the qualification is the difference between a
+-- definition that reproduces and one that only works where it was typed.
 --
 -- The admin search over hadiths was the slowest thing on the database that a person waits for,
 -- and the trigram index that should have served it had never been read once.
