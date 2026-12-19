@@ -28,7 +28,10 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
-export const EXPECTED_PLATFORM_PAGES = 253;
+// The newest one is /admin/notes: the panel's open notes on a film, a post or a content entry.
+// A note is work that has not happened yet, so it is a page of its own rather than a tab on
+// the audit log, which records work that has.
+export const EXPECTED_PLATFORM_PAGES = 254;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

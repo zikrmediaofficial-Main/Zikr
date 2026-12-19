@@ -46,6 +46,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/queues", label: "مركز الطوابير", permission: "dashboard.view", icon: "list-checks", door: true, },
       { href: "/admin/notifications", label: "التنبيهات", permission: "notifications.manage", icon: "bell", door: true, },
       { href: "/admin/reminders", label: "التذكيرات", permission: "notifications.manage", icon: "bell", },
+      { href: "/admin/notes", label: "الملاحظات", permission: "dashboard.view", icon: "list-todo", door: true, },
     ],
   },
   {

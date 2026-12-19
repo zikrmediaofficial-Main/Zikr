@@ -7,7 +7,7 @@ import { ADMIN_SIDEBAR_LAYOUT, buildSidebarGroups, doorForPath, sidebarDoors } f
 // screen can exist, be gated, and still be invisible. This test makes that impossible:
 // every registered page must have exactly one home in the layout.
 //
-// Since the panel went from 62 entries to 22 doors, the test also holds the other half
+// Since the panel went from 62 entries to 23 doors, the test also holds the other half
 // of that bargain: a page that is not a door must sit under one, in its own section, and
 // the door that owns it must be drawn. A page can be quiet; it cannot be orphaned.
 
@@ -71,7 +71,7 @@ for (const group of groups) {
 const allItems = groups.flatMap((group) => group.items.map((item) => ({ ...item, section: group.key })));
 const doors = allItems.filter((item) => item.door);
 const children = allItems.filter((item) => !item.door);
-assert.equal(doors.length, 22, `expected 22 doors, found ${doors.length}: ${doors.map((door) => door.href).join(", ")}`);
+assert.equal(doors.length, 23, `expected 23 doors, found ${doors.length}: ${doors.map((door) => door.href).join(", ")}`);
 assert.equal(children.length, 40, `expected 40 children, found ${children.length}`);
 for (const child of children) {
   assert.ok(child.parent, `${child.href} is neither a door nor a child of one, so the sidebar would never draw it`);

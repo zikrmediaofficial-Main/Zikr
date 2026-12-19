@@ -22,7 +22,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     key: "now",
     label: "الآن",
     icon: "activity",
-    hrefs: ["/admin", "/admin/queues", "/admin/notifications", "/admin/reminders"],
+    hrefs: ["/admin", "/admin/queues", "/admin/notifications", "/admin/reminders", "/admin/notes"],
   },
   {
     key: "publishing",
