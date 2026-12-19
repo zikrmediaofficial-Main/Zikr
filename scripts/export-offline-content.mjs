@@ -462,6 +462,12 @@ for (const { dataset, rows, stale, source, fileName, manifestPath } of writeEntr
 // scripts/lib/offline-pack-prune.mjs, because a name filter deleted a file the app reads twice on the
 // same night. The declaration is the input; this loop only carries it out.
 const writtenPaths = new Set(Object.values(manifest.datasets).map((definition) => definition.path));
+// The previous manifest's paths are the retired datasets: a path it declared and this one does not is
+// a dataset that stopped existing, and it is the one case where "not in the manifest" does mean "not
+// part of the pack". Reading it here rather than inside the planner keeps the planner pure.
+const previousPaths = Object.values(previous.datasets ?? {})
+  .map((definition) => (typeof definition?.path === "string" ? definition.path : null))
+  .filter((value) => value !== null);
 const { remove: stalePaths } = planPackPrune({
   files: (await readdir(outputDir, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
