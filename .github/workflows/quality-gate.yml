@@ -507,6 +507,23 @@ jobs:
         # where one listed route has HTML and one does not, and asserts the second one fails.
         run: node scripts/tests/verify-static-pages.test.mjs
 
+      # Which mode this build runs in, said out loud before it runs.
+      #
+      # The gate spent 2026-12-19 building as a preview and nothing in the log said so: with no
+      # service-role key every public content read falls back to anon and notes it once, and only
+      # the admin path refuses - which is how a green build and a degraded build looked identical
+      # from the outside until a downstream throw discovered the difference. A build that says its
+      # mode is the difference between a green that means something and a green that means nothing.
+      - name: Say which mode this build runs in
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "Server-admin Supabase: enabled - the service-role key is present in this job, so build-time reads run with it, as the module intends."
+          else
+            echo "::warning::Server-admin Supabase: DEGRADED to the anon key - no service-role key in this job. Public content reads fall back and say so once; any build-time server-admin read will throw. This is the preview mode, not the gate's mode."
+          fi
+
       - name: Build the application
         shell: bash
         run: pnpm build
