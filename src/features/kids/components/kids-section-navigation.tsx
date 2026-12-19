@@ -1,6 +1,7 @@
 "use client";
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/layout/language-provider";
 import { KIDS_SECTION_LINKS } from "@/features/kids/data/navigation";
@@ -9,6 +10,9 @@ import { isRegisteredGameId } from "@/lib/games/registry";
 export function KidsSectionNavigation() {
   const { isEnglish } = useLanguage();
   const pathname = usePathname() ?? "/";
+  // A child on a game route is not navigating the kids hub, and these pills sit exactly
+  // where a thumb rests. The header stays: it is the way back.
+  if (isKidsPlayRoute(pathname)) return null;
   const routeSlug = pathname.startsWith("/kids/")
     ? pathname.slice("/kids/".length).split("/")[0]
     : "";

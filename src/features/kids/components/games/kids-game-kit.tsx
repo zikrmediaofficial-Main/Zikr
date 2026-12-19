@@ -131,8 +131,11 @@ export function KidsGameHeader({
   right?: ReactNode;
 }) {
   const { isEnglish } = useLanguage();
+  // The title, the strapline and the subtitle are the game's own header row, so they get a
+  // row's surface rather than sitting directly on the artwork: a scrim over one background
+  // would need re-checking against the next one, and a surface does not.
   return (
-    <header className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+    <header className="relative z-20 mx-4 mb-4 mt-3 flex flex-wrap items-start justify-between gap-4 rounded-[1.4rem] px-4 py-3 sm:mx-6 sm:px-5 sm:py-4" style={{ border: "1px solid rgba(255,255,255,0.10)", background: "linear-gradient(170deg, #10242e, #08181f)" }}>
       <div className="min-w-0 max-w-3xl break-words">
         {/* The eyebrow is a Latin brand strapline with no Arabic equivalent in the data, so the
             Arabic page does not show it: an English line above an Arabic title is the same

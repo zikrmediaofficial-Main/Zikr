@@ -5,7 +5,8 @@ import { Container } from "@/components/ui/container";
 import { MobileNav } from "./mobile-nav";
 import { AuthNavActions } from "./auth-nav-actions";
 import { LanguageToggle } from "./language-toggle";
-import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
+import { type NavLink } from "./language-aware-nav";
+import { GameAwareNav } from "./game-aware-nav";
 import { SITE_CATALOG, catalogGroupHref, getCatalogItemKey } from "@/lib/navigation/catalog";
 
 // The top bar shows the seven sections, in catalogue order, plus the directory.
@@ -60,7 +61,10 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           />
         </Link>
 
-        <LanguageAwareNav links={visibleLinks} />
+        {/* A child on a game route is not navigating the site, and seven thumb-sized
+            targets sitting where the thumb rests is a trap rather than a menu. The header
+            stays: it is the way back. */}
+        <GameAwareNav links={visibleLinks} />
 
         {inApp ? null : (
         <Link
