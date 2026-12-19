@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "../../src/lib/content-quality";
+import { buildContentBundles } from "../build-content-bundles.mjs";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/g;
 const LATIN_LETTER = /[A-Za-z]/g;
@@ -90,9 +91,15 @@ if (shortEnglish.length === 0) {
   console.log(`short English bodies still below ${PUBLIC_CONTENT_THRESHOLDS.article} characters: ${shortEnglish.length} (writing queue; this becomes a hard zero assertion when it empties)`);
 }
 
-const bundle = JSON.parse(
-  readFileSync("public/content-bundles/article-files.json", "utf8")
-) as Row[];
+// The bundle is BUILT here rather than read from public/content-bundles/article-files.json.
+//
+// That file is a prebuild artefact and is not in git, so a fresh clone has no copy, and this test
+// used to die on ENOENT with a stack trace that reads like a code defect - which is why two lanes
+// hit it in one afternoon, called it not-theirs and moved on, and it stayed red for everyone.
+// Building it in memory writes nothing and keeps the assertion's teeth: what it proves is that the
+// builder carries every article's body through unchanged, so a body the builder dropped or
+// rewrote shows up as a disagreement between the two counts.
+const bundle = (await buildContentBundles())["article-files.json"] as Row[];
 // The bundle must agree with the files on which bodies exist, and now it agrees by construction
 // because neither side stores the answer: both are read through hasRealEditorialBody.
 const bundlePending = bundle.filter((row) => !hasRealEditorialBody(row.content_en)).length;
@@ -100,7 +107,7 @@ const sourcePending = rows.filter((row) => !hasRealEditorialBody(row.content_en)
 assert.equal(
   bundlePending,
   sourcePending,
-  "the shipped bundle disagrees with the source on which articles are pending: rebuild with node scripts/build-content-bundles.mjs"
+  "the bundle the builder produces disagrees with the source on which articles are pending: buildContentBundles is dropping or rewriting a body, not the artefact on disk"
 );
 
 /**

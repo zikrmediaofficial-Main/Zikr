@@ -16,6 +16,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { buildContentBundles } from "../build-content-bundles.mjs";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/;
 const ENGLISH_FIELDS = ["title_en", "summary_en"] as const;
@@ -39,9 +40,12 @@ for (const file of readdirSync("content/articles")) {
   source.push(JSON.parse(readFileSync(`content/articles/${file}`, "utf8")) as Record<string, unknown>);
 }
 
-const bundle = JSON.parse(
-  readFileSync("public/content-bundles/article-files.json", "utf8")
-) as Array<Record<string, unknown>>;
+// Built here rather than read from public/content-bundles/article-files.json: that file is a
+// prebuild artefact and is not in git, so a fresh clone has no copy and this test died on ENOENT
+// with a stack trace that reads like a code defect. Building it in memory writes nothing, and the
+// assertion still asks the question it was written for - does anything Arabic reach the bundle
+// that renders on the English tree.
+const bundle = (await buildContentBundles())["article-files.json"] as Array<Record<string, unknown>>;
 
 assert.ok(source.length > 100, "the content library lost files");
 assert.ok(bundle.length > 100, "the article bundle lost rows");
