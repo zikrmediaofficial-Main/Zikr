@@ -114,6 +114,10 @@ export function KidsLetterLabGame({
   );
   const [locked, setLocked] = useState(false);
   const [completed, setCompleted] = useState(false);
+  // A lesson closes after three misses. Without an ending, a child who guesses forever is
+  // never told anything, and the level is a drill rather than a game. The ending itself is
+  // the shell's result card, which every game shares; this game only has to reach it.
+  const MISS_LIMIT = 3;
   const [revealed, setRevealed] = useState(false);
   // The letter used to sit on screen until it was answered, so the round was a
   // matching task: find the identical shape. It is shown for a moment now and
@@ -177,10 +181,26 @@ export function KidsLetterLabGame({
   const choose = (letter: string) => {
     if (paused || locked || completed) return;
     if (letter !== target) {
-      setMistakes(value => value + 1);
+      const nextMistakes = mistakes + 1;
+      setMistakes(nextMistakes);
       onSound("miss");
       setRevealed(true);
       scheduleTimeout(() => setRevealed(false), 900);
+      if (nextMistakes >= MISS_LIMIT) {
+        setCompleted(true);
+        onSound("miss");
+        onResult({
+          score,
+          collectibles: round,
+          distance: 0,
+          combo: Math.max(0, round - nextMistakes),
+          level: levelIndex + 1,
+          completed: false,
+          mistakes: nextMistakes,
+          accuracy: Math.round((round / Math.max(1, round + nextMistakes)) * 100),
+        });
+        return;
+      }
       setFeedback(
         isEnglish
           ? "Look closely at the target letter and try again."
