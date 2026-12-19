@@ -100,7 +100,12 @@ const datasets = [
   ['ayahs', 'quran_ayahs', 'select=*', 'order=surah_id.asc,ayah_number.asc,id.asc'],
   ['tafsir', 'quran_tafsir', 'select=*', 'order=surah_id.asc,ayah_number.asc,author.asc,id.asc'],
   ['hadith_books', 'hadith_books', 'select=*', 'order=slug.asc,id.asc'],
-  ['hadith', 'hadiths', 'select=*', 'published=eq.true', 'order=book_id.asc,hadith_number.asc,id.asc'],
+  // Explicit columns rather than select=*: `searchable_normalized` is a derived search haystack
+  // that nothing in the client reads - the offline hadith search normalises text_ar and text_en in
+  // code (src/features/hadith/services/hadith.ts:270) and the mobile shell never mentions the
+  // column - and it is 38.7 percent of the payload. It was 37.6 MiB of the 96.1 MiB file that
+  // broke the deploy, for no reader.
+  ['hadith', 'hadiths', 'select=id,book_id,hadith_number,text_ar,text_en,narrator_ar,narrator_en,grade_ar,grade_en,published,created_at,updated_at,ref,chapter,hadith_sort', 'published=eq.true', 'order=book_id.asc,hadith_number.asc,id.asc'],
   ['prophets', 'prophets', 'select=*', 'published=eq.true', 'order=order_num.asc,id.asc'],
   ['prophet_sections', 'prophet_sections', 'select=*', 'order=prophet_id.asc,order_num.asc,id.asc'],
   ['battles', 'battles', 'select=*', 'published=eq.true', 'order=order_num.asc,id.asc'],
