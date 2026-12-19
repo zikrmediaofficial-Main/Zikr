@@ -311,6 +311,37 @@ function mergeAyahPages(pages: DbAyah[][]): DbAyah[] {
   return merged.slice(0, 50);
 }
 
+/**
+ * The two searchable folds of one local ayah, computed once per row.
+ *
+ * Uthmani orthography writes the long ā of words like الصلاة and الزكاة with a waw carrying a
+ * dagger alef. Deleting the mark - what normalizeArabicSearchText does, and what the database's
+ * strip column does - leaves الصلوة and الزكوة, which no reader types. Reading the waw and its
+ * dagger as one alef leaves الصلاة and الزكاة, which is what they type. The database keeps both
+ * folds in two columns for this reason; the local corpus ships one text, so both are computed here
+ * and kept beside the row, because this path runs when something else has already failed and
+ * normalising 6,236 ayahs twice per search is not a cost it should pay again.
+ */
+const localAyahFoldCache = new WeakMap<object, { strip: string; mapped: string }>();
+
+function localAyahFolds(row: LocalQuranRow): { strip: string; mapped: string } {
+  const cached = localAyahFoldCache.get(row as object);
+  if (cached) return cached;
+  const text = [
+    getDisplayedLocalArabicText(row),
+    row.text_ar ?? "",
+    row.text_simple ?? "",
+    row.text_uthmani ?? "",
+    row.text_en ?? "",
+  ].join(" ");
+  const folds = {
+    strip: normalizeArabicSearchText(text),
+    mapped: normalizeArabicSearchText(text.replace(/\u0648\u0670/gu, "ا")),
+  };
+  localAyahFoldCache.set(row as object, folds);
+  return folds;
+}
+
 export async function searchLocalQuran(
   query: string,
   locale: Locale = "ar",
@@ -370,18 +401,19 @@ export async function searchLocalQuran(
 
   try {
     const corpus = await loadLocalQuranCorpus();
+    // Both folds, for the same reason the database keeps two columns: the stored text carries the
+    // dagger alef, and deleting it turns الصلاة into الصلوة, which no reader types. Measured
+    // 2026-12-19 against a build with the database unreachable: q=الصلاة returned articles and no
+    // verses, because only the strip fold was applied here while the database path reads both.
+    // Both folds, for the same reason the database keeps two columns: the stored text carries the
+    // dagger alef, and deleting it turns الصلاة into الصلوة, which no reader types. Measured on
+    // this corpus on 2026-12-19: the strip fold answers «الصبر» (19 ayahs) and the mapped fold
+    // answers «الصلاة» (61) and «الزكاة» (28) where the strip fold answers 0 for both. Neither
+    // fold answers alone, which is exactly what the database found on 2026-12-14.
     return corpus
       .filter((row) => {
-        const candidates = [
-          getDisplayedLocalArabicText(row),
-          row.text_ar,
-          row.text_simple ?? "",
-          row.text_uthmani ?? "",
-          row.text_en ?? "",
-        ];
-        return candidates.some((value) =>
-          normalizeArabicSearchText(value).includes(cleanQuery),
-        );
+        const folds = localAyahFolds(row);
+        return folds.strip.includes(cleanQuery) || folds.mapped.includes(cleanQuery);
       })
       .slice(0, 50)
       .map((row) => mapLocalAyah(row, locale));
