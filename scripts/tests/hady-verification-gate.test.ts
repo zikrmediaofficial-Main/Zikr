@@ -1,20 +1,29 @@
 /**
- * The gate that lets a هادي episode render, and the control that proves it can refuse.
+ * THE SIX PLANTED DEFECTS ARE THE POINT OF THIS FILE, so they come first.
  *
- * The failure this file exists against is a gate that passes everything. It is easy to write one by
- * accident: take the checks that were built yesterday, run them over the eight scripts, and let an
- * episode through when nothing threw. That gate says "approved" for a script with a segment resting
- * on nothing, which is exactly the state the todo was written about.
+ * A gate is only worth what it refuses. Six defects are planted one at a time, each in a different
+ * week - a quotation the verse does not carry, a story resting on nothing, a segment with no markup
+ * entry, a verse that is not in the mushaf, a clause that contradicts its verse, a two-word
+ * quotation - and every one of them is asserted twice: that week refuses, AND the other seven still
+ * pass. A gate that refuses everything fails the second assertion as surely as one that refuses
+ * nothing fails the first, and without both, "it refused" proves nothing.
  *
- * So every refusal here is exercised with a defect planted in one week, and the assertion is
- * two-sided: that week refuses, and the other seven still pass. A rule that refuses everything is as
- * useless as a rule that refuses nothing, and only the second assertion tells them apart.
+ * The controls live at the bottom of the file only because the season's measurements are printed
+ * above them; the reasoning belongs here.
  *
- * The record is the other half. An episode renders when its own record is complete, and the record
- * states what was checked and what was not - per week, not one word for the season. The counts below
- * are the season's honest summary: six fragments are the Quran's words checked character for
- * character, eight stories are about their verses checked by the verses' own words, fifteen
- * retellings no word-level check can reach, sixteen craft segments are the show's own voice.
+ * The rest of the file is the record. An episode renders when its own record is complete, and the
+ * record states what was checked and what was not - per week, not one word for the season. The
+ * counts are the season's honest summary: six fragments are the Quran's words checked character for
+ * character, nine retellings are anchored to their verse's own words (the eight stories plus one
+ * reflection that names Ayyub outright), fifteen retellings no word-level check reaches, sixteen
+ * craft segments are the show's own voice.
+ *
+ * The gate's job, stated once so no later edit has to guess: it refuses a FALSE CLAIM, not
+ * unmeasured language. A story that asserts something about a verse the verse does not carry is a
+ * truth problem and refuses. A hook in Egyptian Arabic that shares no words with the Uthmani text is
+ * the show's own voice leading in - refusing it would block the season forever on a technicality
+ * that is not a truth problem, so it is named on the record as unmeasured instead, and the
+ * contradiction screen covers what word-matching cannot.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,6 +43,7 @@ import {
 import { backgroundForTheme, SHOW_TOPIC_BACKGROUNDS } from "../../src/features/videos/shows/topic-backgrounds";
 import {
   approveHadyEpisodeForRender,
+  readHadyApprovalRecord,
   verifyHadyApprovalForRender,
 } from "../../src/features/videos/services/hady-episode-approval";
 import { buildMushafCorpus, type MushafAyahRow } from "../../src/features/videos/services/verse-gate";
@@ -211,6 +221,21 @@ if (week3?.approved) {
     corpus,
   });
   assert.equal(accepted.ok, true, "the record the gate produced is the record the renderer accepts");
+
+  // The seed writes the record into the row, and a person reads it there afterwards - the only
+  // moment anyone can judge a film that a Thursday run approved with nobody watching.
+  const rowContent = { workflow: "hady-program", hadyReview: week3.record };
+  const readBack = readHadyApprovalRecord(rowContent);
+  assert.ok(readBack, "the record on the row reads back");
+  assert.equal(readBack.measured.summary, week3.record.measured.summary, "with the sentence that says what was checked");
+  assert.equal(readBack.measured.notMeasured.length, week3.record.measured.notMeasured.length, "and the segments it could not measure");
+  assert.equal(readBack.measured.tafsir.wired, false, "and the comparison it refused");
+  assert.equal(readHadyApprovalRecord({ workflow: "hady-program" }), null, "a row with no record reads as none");
+  assert.equal(
+    readHadyApprovalRecord({ hadyReview: { status: "approved" } }),
+    null,
+    "an approval that carries no measurements reads as no record at all",
+  );
 
   const edited = replaceText(segmentsOf(3), "advice", segmentsOf(3)[1].text + " وزيادة");
   const changed = verifyHadyApprovalForRender({

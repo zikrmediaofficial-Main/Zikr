@@ -423,3 +423,24 @@ export function verifyHadyApprovalForRender(input: {
 
   return { ok: true, record: review as unknown as HadyEpisodeApprovalRecord };
 }
+
+/**
+ * The approval record a row carries, if it carries one.
+ *
+ * The seed writes it into `content.hadyReview`; the admin page and any other reader of the row go
+ * through here so that "is this a record?" is answered once. Structural on purpose: a row from
+ * before this existed has none, and a row whose record is missing its measurements is read as no
+ * record at all - an approval nobody can inspect is not one to present.
+ */
+export function readHadyApprovalRecord(content: unknown): HadyEpisodeApprovalRecord | null {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const candidate = (content as Record<string, unknown>).hadyReview;
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return null;
+  const record = candidate as Record<string, unknown>;
+  if (record.status !== "approved") return null;
+  if (!record.approvedBy || typeof record.approvedBy !== "object") return null;
+  const measured = record.measured;
+  if (!measured || typeof measured !== "object") return null;
+  if (!(measured as Record<string, unknown>).counts) return null;
+  return record as unknown as HadyEpisodeApprovalRecord;
+}
