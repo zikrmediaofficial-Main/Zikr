@@ -22,6 +22,24 @@ PORTION = "هَٰذِهِۦ نَاقَةُ ٱللَّهِ لَكُمْ ءَاي�
 
 CORPUS = {"names": {"الأعراف": 7}, "ayahs": {"7:73": {"text_uthmani": AYAH, "text_ar": AYAH}}}
 
+# A surah of short consecutive ayahs, so a run of them can be spliced into the shapes that matter:
+# the whole run, the run with a word dropped from the middle ayah, two ayahs swapped, and a card
+# longer than the run its label names.
+IKHLAS = {
+    1: "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+    2: "ٱللَّهُ ٱلصَّمَدُ",
+    3: "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+    4: "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+}
+RUN_1_3 = " ".join(IKHLAS[i] for i in (1, 2, 3))
+CORPUS = {
+    "names": {"الأعراف": 7, "الإخلاص": 112},
+    "ayahs": {
+        "7:73": {"text_uthmani": AYAH, "text_ar": AYAH},
+        **{"112:%d" % i: {"text_uthmani": text, "text_ar": text} for i, text in IKHLAS.items()},
+    },
+}
+
 
 def run(verses, tmp):
     manifest = tmp / "m.json"
@@ -49,6 +67,26 @@ CASES = [
      1, "unknown_surah_or_ayah"),
     ("an unknown surah is refused", {"a": {"text": AYAH, "label": "الكوثر ٣"}}, 1, "unknown_surah_or_ayah"),
     ("an empty verse is refused", {"a": {"text": "", "label": "الأعراف ٧٣"}}, 1, "empty_text"),
+
+    # A card may quote a run of consecutive ayahs. Before 2026-12-19 parse_reference read only the
+    # first number of «نوح ١-٣», so every range card was compared against a single ayah and no
+    # correct range card could pass: the gate refused three of نوح's ten verses.
+    ("a range card that is the whole run passes",
+     {"a": {"text": RUN_1_3, "label": "الإخلاص ١-٣"}}, 0, None),
+    ("a word dropped from the middle ayah of a range is refused",
+     {"a": {"text": " ".join([IKHLAS[1], "ٱللَّهُ ٱلْأَحَدُ", IKHLAS[3]]), "label": "الإخلاص ١-٣"}},
+     1, "text_differs"),
+    ("two ayahs of a range swapped is refused",
+     {"a": {"text": " ".join([IKHLAS[1], IKHLAS[3], IKHLAS[2]]), "label": "الإخلاص ١-٣"}},
+     1, "text_differs"),
+    ("a ١-٢ label over a ١-٣ card is refused",
+     {"a": {"text": RUN_1_3, "label": "الإخلاص ١-٢"}}, 1, "text_differs"),
+    ("a range with an ayah missing from the corpus is refused",
+     {"a": {"text": RUN_1_3, "label": "الإخلاص ٢-٥"}}, 1, "range_incomplete"),
+    ("a reversed range is refused",
+     {"a": {"text": RUN_1_3, "label": "الإخلاص ٣-١"}}, 1, "range_reversed"),
+    ("a single ayah with one word altered is still refused",
+     {"a": {"text": "ٱللَّهُ ٱلْأَحَدُ", "label": "الإخلاص ٢"}}, 1, "text_differs"),
 ]
 
 
