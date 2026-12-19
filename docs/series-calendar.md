@@ -25,11 +25,15 @@ Episode 3 was never published and episode 7 goes out on 28 December, so the numb
 it. The choice was between displacing يعقوب on 4 January - which shifts every row after it and moves
 the finish four days later, a promise change to avoid adding one evening - and giving آدم an
 off-cadence slot. It takes the slot: **Sunday 3 January 2027, 20:00 Cairo**, exactly as نوح took
-Sunday 20 December for the same reason. إسماعيل keeps 31 December, يعقوب keeps 4 and 7 January, and
+Sunday 19 December for the same reason. إسماعيل keeps 31 December, يعقوب keeps 4 and 7 January, and
 the finish does not move.
 
 A date he has already seen is not moved to give a late episode a better evening. That was the other
 argument, and there is no measurement behind it.
+
+## نوح went out on 19 December, not 20
+
+The slot was Sunday 20 December. The film was finished and verified on the 19th - its cards were audited shot by shot against its narration and its own audio was transcribed against its script - so it was released a day early rather than held for the calendar. The channel and this file agree on the 19th; that is the only reason the date above was changed.
 
 ## The note for a late episode - write it once, reuse it
 
