@@ -55,6 +55,16 @@ const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
   // Thirty verified verse references, and the game draws one per level by index. Counted by
   // the array's own length rather than by a number someone typed next to it.
   "verse-puzzle": 30,
+  // Ten coloring sheets, four of them the clay boards: one level per sheet, and the sheet index
+  // walks them. Counted from the sheet list in the coloring component, and the contract test
+  // reads that list to keep the two equal.
+  "zikr-coloring": 10,
+  // Eight authored climbs in zikr-jump's level table. The test reads the table and asserts this
+  // number is its length.
+  "zikr-jump": 8,
+  // Five stages on the road: the four authored checkpoints plus the stretch to the goal. The
+  // test asserts this equals ROAD_STAGE_COUNT.
+  "zikr-road": 5,
 };
 
 /**

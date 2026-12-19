@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { GAME_REGISTRY } from "../../src/lib/games/registry";
 import { getGameLevelCount, levelCountFor } from "../../src/lib/games/level-counts";
 import { getKidsLevelMeta } from "../../src/lib/games/kids-level-system";
+import { getZikrJumpLevels } from "../../src/lib/games/zikr-jump";
+import { getZikrRoadRules, ROAD_STAGE_COUNT } from "../../src/lib/games/zikr-road";
 
 /**
  * A level is a thing the content can produce, and the number a child sees has to be that
@@ -36,6 +38,21 @@ for (const id of Object.keys(GAME_REGISTRY)) {
     authored ?? 1,
     `${id} must run its authored level count, or one course when it has none`
   );
+}
+
+// 1b. The catalogue's numbers are the content's numbers, not a second copy of them.
+assert.equal(
+  getGameLevelCount("zikr-jump"),
+  getZikrJumpLevels("normal").length,
+  "zikr-jump's catalogue count must be its authored table's length"
+);
+assert.equal(getGameLevelCount("zikr-road"), ROAD_STAGE_COUNT, "zikr-road's catalogue count must be its stage ladder");
+assert.equal(getZikrRoadRules("normal").levelCount, ROAD_STAGE_COUNT, "zikr-road's rules must run its ladder");
+{
+  const coloring = readFileSync("src/features/kids/components/games/kids-values-coloring.tsx", "utf8");
+  const sheets = coloring.slice(coloring.indexOf("const COLORING_SHEETS"), coloring.indexOf("const COLOR_PALETTE"));
+  const ids = sheets.match(/\{ id: "/g) ?? [];
+  assert.equal(getGameLevelCount("zikr-coloring"), ids.length, "zikr-coloring's catalogue count must be its sheet count");
 }
 
 // 2. No game sets its level count from the shared constant.
