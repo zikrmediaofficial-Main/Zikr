@@ -2010,21 +2010,39 @@ jobs:
       # CPU figure. It is a report, never a gate: the blocking guard lives in
       # release-finalization.yml, so a critical number here is a warning on the run
       # summary, not a reason to pull a site a push already shipped.
+      # Reporting is not deploying. On 2026-12-19 this step sat for twenty-two minutes in the
+      # Cloudflare analytics call - the API that has been rate-limiting us - and held the deploy
+      # lock the whole time, so nothing else could deploy while the run looked like it was working.
+      # It now has a hard ceiling and cannot fail or block the deploy: a report that cannot be
+      # fetched says so in the summary and the release carries on.
       - name: Report free-tier usage
         if: always()
+        continue-on-error: true
+        timeout-minutes: 4
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          set -euo pipefail
-          node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
+          # Not `set -e`: a failed report must not end the step before it writes why.
+          set -uo pipefail
+          collected=0
+          if timeout 150 node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json; then
+            collected=1
+          else
+            echo "::warning::Free-tier usage could not be collected within 150s. The report is missing; the deploy is unaffected."
+          fi
           {
             echo "### Free-tier budget (previous UTC day)"
             echo ""
-            node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md
+            if [ "$collected" = "1" ] && [ -s /tmp/free-tier-usage.json ]; then
+              node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md \
+                || echo "_The budget report could not be rendered from the usage that was collected._"
+            else
+              echo "_Not reported: the usage collector did not return in time. Reporting is not part of the deploy, so this does not block it._"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
+          if [ "$collected" = "1" ] && ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
             echo "::warning::A free-tier metric is critical on this release; the blocking guard is in release-finalization.yml."
           fi
 
