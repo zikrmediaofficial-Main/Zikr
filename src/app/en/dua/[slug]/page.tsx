@@ -4,7 +4,10 @@ import * as arabicPage from "@/app/(ar)/dua/[slug]/page";
 import ArabicPage from "@/app/(ar)/dua/[slug]/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
+// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
+// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
+// rather than made dynamic by what it does.
+
 export default withEnglishLocale(ArabicPage);
-export const dynamic = 'force-dynamic';
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/dua/[slug]");
