@@ -110,12 +110,15 @@ row; the other 25 dates are ours and nothing is behind them yet.
 
 | # | date | day | episode | gen | state | note |
 |---|------|-----|---------|-----|-------|------|
-| 1 | 23 Dec 2026 | Wed | بدر الكبرى | - | **scheduled** | queue row 637ad9a2; four days after نوح, so the two films do not compete for the same feed window and the week still carries two episodes |
+| 1 | 20 Dec 2026 | Sun | بدر الكبرى | - | **scheduled** | queue row 637ad9a2; moved ahead of the 21 Dec - 6 Jan window, because the publisher cannot write to the database while that window is in force |
 
-The battles series has its own start. بدر is finished and verified, and it goes out on Wednesday
-23 December at 20:00 Cairo rather than waiting for the prophets run to finish in March: the week
-then carries two episodes, which is what this calendar promises, and the rest of the battles run
-keeps the dates below. A series with no slot is a series that waits on a decision every time, which
+The battles series has its own start. بدر is finished and verified, and it goes out on Sunday
+20 December at 20:00 Cairo - the day after نوح - rather than waiting for the prophets run to finish
+in March. The slot was 23 December until the publishing window was accounted for: no publish from
+21 December to 6 January, and the publisher cannot publish through it because its whole data path
+is the database that window restricts. So the episode moved ahead of the window instead of sitting
+inside it. Two episodes this week, which is what this calendar promises, and then the channel is
+quiet until the window lifts. A series with no slot is a series that waits on a decision every time, which
 is what this one did until now.
 
 Last episode lands Thu 25 Mar 2027. Whole run: 20 Dec 2026 to 25 Mar 2027. The earlier date comes
