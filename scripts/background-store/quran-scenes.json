@@ -1,0 +1,679 @@
+{
+  "version": 1,
+  "topic": "quran",
+  "renderedAt": "2026-12-19T22:23:58.945Z",
+  "scenes": [
+    {
+      "id": "quran-night-sea-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-night-sea-push",
+      "sourcePlate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
+      "move": "push",
+      "subject": "sea",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-night-sea-push.mp4",
+      "bytes": 371491,
+      "sha256": "a8b4d99877727842dd1a9f0ac31e0d752a9c55b97423fdb0a908675d3a8d44b4",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "meanDiff": 3.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.591,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-01-night-sea-9deb30ef.png + move push + breath 0.01 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-night-sea-push",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719047/background-store/quran/quran-night-sea-push.mp4"
+      }
+    },
+    {
+      "id": "quran-night-sea-sway",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-night-sea-sway",
+      "sourcePlate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
+      "move": "sway",
+      "subject": "sea",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-night-sea-sway.mp4",
+      "bytes": 225913,
+      "sha256": "d33fe6d0fbebb5b1eae0c972862b69ea71da3f9306b55158abdf96dcbf2965b2",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.08,
+        "meanDiff": 10.95,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.594,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-01-night-sea-9deb30ef.png + move sway + breath 0.014 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-night-sea-sway",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719049/background-store/quran/quran-night-sea-sway.mp4"
+      }
+    },
+    {
+      "id": "quran-shore-pull",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-shore-pull",
+      "sourcePlate": "media/clay-sets/set-04-shore-11637a37.png",
+      "move": "pull",
+      "subject": "coast",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-shore-pull.mp4",
+      "bytes": 487740,
+      "sha256": "8406363127f3a483b3ae30c7998dc4309f1bde25eb92f1320b51f313142fe7f4",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.32,
+        "meanDiff": 3.78,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.452,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-04-shore-11637a37.png + move pull + breath 0.012 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-shore-pull",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719051/background-store/quran/quran-shore-pull.mp4"
+      }
+    },
+    {
+      "id": "quran-shore-pan",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-shore-pan",
+      "sourcePlate": "media/clay-sets/set-04-shore-11637a37.png",
+      "move": "pan-lr",
+      "subject": "coast",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-shore-pan.mp4",
+      "bytes": 266103,
+      "sha256": "c9fc925f804eb1aa9013022a45e0fb2ca54808467a52567d64d2853bf14ee693",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.3,
+        "meanDiff": 7.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.464,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-04-shore-11637a37.png + move pan-lr + breath 0.01 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-shore-pan",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719053/background-store/quran/quran-shore-pan.mp4"
+      }
+    },
+    {
+      "id": "quran-desert-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-desert-push",
+      "sourcePlate": "media/clay-sets/set-05-desert-valley-e7cbe495.png",
+      "move": "push",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "day",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-desert-push.mp4",
+      "bytes": 414676,
+      "sha256": "6774ed71103c58bdba0719b949c36eb4fc6b66e6caa84b60ce50575713460581",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.93,
+        "meanDiff": 3.23,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.537,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-05-desert-valley-e7cbe495.png + move push + breath 0.008 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-desert-push",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719055/background-store/quran/quran-desert-push.mp4"
+      }
+    },
+    {
+      "id": "quran-desert-sway",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-desert-sway",
+      "sourcePlate": "media/clay-sets/set-05-desert-valley-e7cbe495.png",
+      "move": "sway",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-desert-sway.mp4",
+      "bytes": 274088,
+      "sha256": "ef8c6ecc47c778e6034689b12772f5b479ddede18b09c92927a759a13d1679c6",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.18,
+        "meanDiff": 10.92,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.529,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-05-desert-valley-e7cbe495.png + move sway + breath 0.012 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-desert-sway",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719056/background-store/quran/quran-desert-sway.mp4"
+      }
+    },
+    {
+      "id": "quran-well-palms-pan",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-well-palms-pan",
+      "sourcePlate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+      "move": "pan-lr",
+      "subject": "well",
+      "mood": "gratitude",
+      "timeOfDay": "day",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-well-palms-pan.mp4",
+      "bytes": 197606,
+      "sha256": "52e14871fe47b24b884ecd46ae2d121084c27010ab327ecfde36e02dceae20df",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.88,
+        "meanDiff": 10.42,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.501,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-10-well-palms-e27cca58.png + move pan-lr + breath 0.01 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-well-palms-pan",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719058/background-store/quran/quran-well-palms-pan.mp4"
+      }
+    },
+    {
+      "id": "quran-well-palms-pull",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-well-palms-pull",
+      "sourcePlate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+      "move": "pull",
+      "subject": "well",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-well-palms-pull.mp4",
+      "bytes": 465750,
+      "sha256": "b4c702c9772a9b401ff9c231f895f7a3e306d065b73d75f40f3a1ca8ac16757d",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.48,
+        "meanDiff": 4.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.485,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-10-well-palms-e27cca58.png + move pull + breath 0.014 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-well-palms-pull",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719059/background-store/quran/quran-well-palms-pull.mp4"
+      }
+    },
+    {
+      "id": "quran-night-camp-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-night-camp-push",
+      "sourcePlate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+      "move": "push",
+      "subject": "camp",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-night-camp-push.mp4",
+      "bytes": 425314,
+      "sha256": "4f54faf038db7a64d40b187c82af14d781f2a8e048a7f741a23de01b0566d28c",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.01,
+        "meanDiff": 3.34,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.652,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-09-night-camp-844a81d7.png + move push + breath 0.02 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-night-camp-push",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719060/background-store/quran/quran-night-camp-push.mp4"
+      }
+    },
+    {
+      "id": "quran-night-camp-sway",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-night-camp-sway",
+      "sourcePlate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+      "move": "sway",
+      "subject": "camp",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-night-camp-sway.mp4",
+      "bytes": 272533,
+      "sha256": "4978bc277190a423576a0c42cbb7a966be8db5f75c9cdf9aa7b15df70f40e2a2",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.82,
+        "meanDiff": 10.84,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.66,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-09-night-camp-844a81d7.png + move sway + breath 0.022 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-night-camp-sway",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719061/background-store/quran/quran-night-camp-sway.mp4"
+      }
+    },
+    {
+      "id": "quran-town-gate-pull",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-town-gate-pull",
+      "sourcePlate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+      "move": "pull",
+      "subject": "city",
+      "mood": "memory",
+      "timeOfDay": "dusk",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-town-gate-pull.mp4",
+      "bytes": 423682,
+      "sha256": "0df153dbb3a8813f93c3da9ffa43333dd20ac0e584edb282f300c7b4eec84fdc",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.95,
+        "meanDiff": 3.32,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.557,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-03-town-gate-fe61aece.png + move pull + breath 0.012 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-town-gate-pull",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719063/background-store/quran/quran-town-gate-pull.mp4"
+      }
+    },
+    {
+      "id": "quran-town-street-pan",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-town-street-pan",
+      "sourcePlate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+      "move": "pan-rl",
+      "subject": "city",
+      "mood": "memory",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-town-street-pan.mp4",
+      "bytes": 230298,
+      "sha256": "28bd213b4a996506319ec3bf3df44d5ec2df6df1b2238a7971d0b92576269af4",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.45,
+        "meanDiff": 7.99,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.561,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-02-town-street-f8fa3beb.png + move pan-rl + breath 0.016 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-town-street-pan",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719065/background-store/quran/quran-town-street-pan.mp4"
+      }
+    },
+    {
+      "id": "quran-rock-interior-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-rock-interior-push",
+      "sourcePlate": "media/clay-sets/set-06-rock-interior-73bcd2c0.png",
+      "move": "push",
+      "subject": "interior",
+      "mood": "stillness",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-rock-interior-push.mp4",
+      "bytes": 292950,
+      "sha256": "6603e1c7f76a0f7ba56dd884070748f2026bfda0799c0f8acfbdf03e82d2b6b7",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.77,
+        "meanDiff": 2.14,
+        "changingPairs": 29.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.531,
+        "floor": 0.08
+      },
+      "refusal": "motion 29.2% under the 50% floor",
+      "recipe": "plate set-06-rock-interior-73bcd2c0.png + move push + breath 0.02 + grain, 5s at 30fps"
+    },
+    {
+      "id": "quran-trench-sway",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-trench-sway",
+      "sourcePlate": "media/clay-sets/set-11-trench-line-88fed223.png",
+      "move": "sway",
+      "subject": "ruins",
+      "mood": "resolve",
+      "timeOfDay": "day",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-trench-sway.mp4",
+      "bytes": 258451,
+      "sha256": "91af7ceef334d5099c37479aaea5ea44eeda9109eb50f48d1cac75ec2c0c3b7e",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.89,
+        "meanDiff": 11.56,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.456,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-11-trench-line-88fed223.png + move sway + breath 0.01 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-trench-sway",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719066/background-store/quran/quran-trench-sway.mp4"
+      }
+    },
+    {
+      "id": "quran-open-sky-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-open-sky-push",
+      "sourcePlate": "media/clay-sets/set-07-open-sky-0f6c425b.png",
+      "move": "push",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-open-sky-push.mp4",
+      "bytes": 319529,
+      "sha256": "8a2a3d79ed03c876f4a4c02a772da6a97576eb632c5ca4d38f5f7f476038100d",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.32,
+        "meanDiff": 1.55,
+        "changingPairs": 8.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.702,
+        "floor": 0.08
+      },
+      "refusal": "motion 8.3% under the 50% floor",
+      "recipe": "plate set-07-open-sky-0f6c425b.png + move push + breath 0.01 + grain, 5s at 30fps"
+    },
+    {
+      "id": "quran-interior-push",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-interior-push",
+      "sourcePlate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+      "move": "push",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-interior-push.mp4",
+      "bytes": 347188,
+      "sha256": "886b94ec54680405b4b46f5de45fda46e60675bc563763d61683148084adb94b",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "meanDiff": 3.02,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.665,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-08-interior-room-d4ae0b01.png + move push + breath 0.018 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-interior-push",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719068/background-store/quran/quran-interior-push.mp4"
+      }
+    },
+    {
+      "id": "quran-open-sky-orbit",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-open-sky-orbit",
+      "sourcePlate": "media/clay-sets/set-07-open-sky-0f6c425b.png",
+      "move": "orbit",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-open-sky-orbit.mp4",
+      "bytes": 216890,
+      "sha256": "7fdeef1efdce7d088d8804667c174359a4518f175244f5c83f2a6e25fa425d65",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 0.67,
+        "meanDiff": 0.95,
+        "changingPairs": 8.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.762,
+        "floor": 0.08
+      },
+      "refusal": "motion 8.3% under the 50% floor",
+      "recipe": "plate set-07-open-sky-0f6c425b.png + move orbit + breath 0.008 + grain, 5s at 30fps"
+    },
+    {
+      "id": "quran-rock-interior-pan",
+      "kind": "clip",
+      "topic": "quran",
+      "pickerId": "quran-rock-interior-pan",
+      "sourcePlate": "media/clay-sets/set-06-rock-interior-73bcd2c0.png",
+      "move": "pan-wide",
+      "subject": "interior",
+      "mood": "stillness",
+      "timeOfDay": "night",
+      "seconds": 5,
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "durationSeconds": 5
+      },
+      "repoPath": "media/background-store/quran/quran-rock-interior-pan.mp4",
+      "bytes": 167703,
+      "sha256": "747769369a1bbd8abd5f2267d250224db23cfdf818976448e34043eb617c4269",
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.74,
+        "meanDiff": 6.78,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.552,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recipe": "plate set-06-rock-interior-73bcd2c0.png + move pan-wide + breath 0.02 + grain, 5s at 30fps",
+      "cloudinary": {
+        "publicId": "background-store/quran/quran-rock-interior-pan",
+        "url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797719071/background-store/quran/quran-rock-interior-pan.mp4"
+      }
+    }
+  ]
+}

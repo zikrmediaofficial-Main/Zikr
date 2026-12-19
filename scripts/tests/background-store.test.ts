@@ -1,19 +1,27 @@
 /**
- * The background store: a plate is admitted by its score, and a topic is covered by sequences.
+ * The background store: a scene is admitted by its score, a topic is covered by sequences, and no
+ * single scene is allowed to carry a film.
  *
- * The store exists because a flat plate is worse than a missing one - the render picks at random, so one
- * 20% plate in ten turns a tenth of the films back into frozen cards. These tests hold the two rules that
- * keep that from happening: nothing under the floor is usable, and coverage is counted in sequences
- * because that is what a 30-second film actually asks for.
+ * The store exists because a flat picture is worse than a missing one - the render picks at random, so
+ * one 20% scene in ten turns a tenth of the films back into frozen cards. These tests hold the rules
+ * that keep that from happening: nothing under the floor is usable, coverage is counted in sequences
+ * because that is what a film actually asks for, and the scene-time ceiling is enforced here rather
+ * than left to whoever writes the next sequence.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
   BACKGROUND_MOTION_FLOOR,
+  BACKGROUND_SCENE_SECONDS_MAX,
   pickSequence,
   plateIsUsable,
+  sceneById,
+  sceneSecondsFor,
+  sequenceDurationSeconds,
   sequenceIsUsable,
+  sequenceSceneIds,
+  storeScenes,
   topicCoverage,
   usableSequencesForTopic,
   type BackgroundStore,
@@ -22,60 +30,91 @@ import {
 const store = JSON.parse(readFileSync("src/features/videos/data/background-store.json", "utf8")) as BackgroundStore;
 
 function main() {
-  assert.ok(store.plates.length >= 9, "the store holds the plates we measured");
-  for (const plate of store.plates) {
-    if (plate.motionScore < BACKGROUND_MOTION_FLOOR) {
-      assert.equal(plateIsUsable(plate), false, `${plate.id} is under the floor and must not be usable`);
+  const scenes = storeScenes(store);
+  assert.ok(scenes.length >= 9, "the store holds the scenes we measured");
+
+  for (const scene of scenes) {
+    if (scene.motionScore < BACKGROUND_MOTION_FLOOR) {
+      assert.equal(plateIsUsable(scene), false, `${scene.id} is under the floor and must not be usable`);
     } else {
-      assert.equal(plateIsUsable(plate), true, `${plate.id} scores ${plate.motionScore} and carries a licence`);
+      assert.equal(plateIsUsable(scene), true, `${scene.id} scores ${scene.motionScore} and carries a licence`);
     }
+    assert.ok(scene.kind === "plate" || scene.kind === "clip", `${scene.id} says which kind of scene it is`);
+    assert.ok(scene.path.trim().length > 0, `${scene.id} has a path the renderer can open`);
   }
-  // The two clay plates that measured under the floor - set-06-rock-interior and set-07-open-sky - were
-  // carried in the store anyway, so a pick could land on a plate that scores zero, which is exactly the
-  // flat-plate case the floor exists to prevent. The store is now emitted from the catalogue and refuses
-  // anything under the floor at emit time, so the assertion is that none is left rather than that two are.
-  const flat = store.plates.filter((plate) => plate.motionScore < BACKGROUND_MOTION_FLOOR).map((plate) => plate.id);
-  assert.equal(flat.length, 0, "no plate under the floor may be in the store at all");
-  for (const sequence of store.sequences) {
-    for (const id of sequence.plateIds) {
-      assert.ok(!flat.includes(id), `${sequence.id} uses a plate that does not move: ${id}`);
-    }
-  }
+
+  // The two clay plates that measured under the floor - set-06-rock-interior and set-07-open-sky - are
+  // still in the catalogue as stills, and the store refuses anything under the floor at emit time.
+  const flat = scenes.filter((scene) => scene.motionScore < BACKGROUND_MOTION_FLOOR).map((scene) => scene.id);
+  assert.equal(flat.length, 0, "no scene under the floor may be in the store at all");
+
+  // Both kinds are first-class: the quran shelf is clips that move by themselves, and the clay shelf is
+  // plates the renderer drifts. A store that held only one kind would mean one of the two paths is dead.
+  assert.ok(scenes.some((scene) => scene.kind === "clip"), "the store holds clips, which move by themselves");
+  assert.ok(scenes.some((scene) => scene.kind === "plate"), "the store still holds plates, which the renderer drifts");
 
   for (const sequence of store.sequences) {
     assert.equal(sequenceIsUsable(store, sequence), true, `${sequence.id} must be usable`);
-    assert.ok(sequence.plateIds.length >= 2, `${sequence.id} needs more than one plate to carry a film`);
+    const ids = sequenceSceneIds(sequence);
+    assert.ok(ids.length >= 2, `${sequence.id} needs more than one scene to carry a film`);
+    // The rule the owner asked for: no single scene carries more than five seconds of a film's scene time.
+    ids.forEach((id, index) => {
+      const seconds = sceneSecondsFor(sequence, index);
+      assert.ok(seconds <= BACKGROUND_SCENE_SECONDS_MAX, `${sequence.id} holds ${id} for ${seconds}s, over the ${BACKGROUND_SCENE_SECONDS_MAX}s ceiling`);
+    });
+    assert.ok(sequenceDurationSeconds(sequence) > 0, `${sequence.id} has a length`);
   }
+
   const coverage = topicCoverage(store);
   assert.ok(coverage.length >= 3, "at least three topics are populated");
   for (const entry of coverage) assert.ok(entry.sequences > 0, `${entry.topic} has no usable sequence`);
 
-  const withFlat = { ...store, sequences: [{ id: "bad", topic: "quran", plateIds: ["set-07-open-sky", "set-01-night-sea"] }] };
-  assert.equal(sequenceIsUsable(withFlat as BackgroundStore, withFlat.sequences[0]), false);
-  assert.equal(usableSequencesForTopic(withFlat as BackgroundStore, "quran").length, 0);
+  // A sequence that holds one scene for six seconds is refused even when every scene in it moves, because
+  // that is the shape the ceiling exists to stop: a film whose picture stops changing.
+  const firstId = sequenceSceneIds(store.sequences[0])[0];
+  const secondId = sequenceSceneIds(store.sequences[0])[1];
+  const tooLong = { id: "too-long", topic: "quran", sceneIds: [firstId, secondId], sceneSeconds: [6, 4] };
+  assert.equal(sequenceIsUsable(store, tooLong as never), false);
 
-  assert.equal(plateIsUsable({ id: "x", topic: "quran", path: "public/x.png", cloudinary: null, licence: "  ", motionScore: 1 }), false);
+  const withFlat = {
+    ...store,
+    sequences: [{ id: "bad", topic: "quran", sceneIds: ["set-07-open-sky", firstId] }],
+  } as BackgroundStore;
+  assert.equal(sequenceIsUsable(withFlat, withFlat.sequences[0]), false);
+  assert.equal(usableSequencesForTopic(withFlat, "quran").length, 0);
+
+  assert.equal(plateIsUsable({ id: "x", kind: "plate", topic: "quran", path: "public/x.png", cloudinary: null, licence: "  ", motionScore: 1 }), false);
 
   const a = pickSequence(store, "adhkar", "video-1");
   const b = pickSequence(store, "adhkar", "video-1");
   assert.deepEqual(a, b);
   assert.ok(a !== null);
-  // kids and general used to have no sequence at all, so every film of those topics fell back to the old
-  // background path. Both are covered now, and a topic nobody wrote a sequence for still returns null -
-  // which is the signal the render reads as "keep the old background", not as "pick anything".
   assert.ok(pickSequence(store, "kids", "video-1") !== null, "kids is covered");
   assert.ok(pickSequence(store, "general", "video-1") !== null, "general is covered");
   assert.equal(pickSequence(store, "a-topic-nobody-covered", "video-1"), null);
+
+  // The quran shelf is the one this slice took end to end: several sequences, so two films of the topic do
+  // not open on the same picture, and every one of them drawn from scenes the store actually holds.
+  const quran = usableSequencesForTopic(store, "quran");
+  assert.ok(quran.length >= 3, "quran has at least three usable sequences");
+  for (const sequence of quran) {
+    for (const id of sequenceSceneIds(sequence)) assert.ok(sceneById(store, id), `${sequence.id} names ${id}, which the store holds`);
+  }
 
   // The render picks from this store by topic, and a topic with no sequence keeps the old background path
   // rather than falling back to a flat plate. Both are asserted against the worker's own source, because
   // the wiring is the part that turns "the films use it" from a claim into a fact.
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
   assert.match(worker, /pickSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id\)/, "the render picks a sequence for the request's topic");
-  assert.match(worker, /background sequence \$\{backgroundSequence\.id\} for \$\{request\.id\}: \$\{backgroundSequence\.plateIds\.join\(", "\)\}/, "and logs which sequence and which plates it used");
+  assert.match(worker, /background sequence \$\{backgroundSequence\.id\} for \$\{request\.id\}: \$\{sequenceSceneIds\(backgroundSequence\)\.join\(", "\)\}/, "and logs which sequence and which scenes it used");
+  assert.match(worker, /background recipe \$\{JSON\.stringify\(backgroundRender\.recipe\)\}/, "and logs the recipe the sequence renderer wrote");
+  assert.match(worker, /writeSequenceRecipe\(outputPath, backgroundRender\.recipe\)/, "and writes the recipe beside the master");
   assert.match(worker, /: aiVideoPath \|\| \(\s*storyboard\s*\?/, "a topic with no sequence keeps the existing background path");
 
-  console.log(`background-store: ${store.plates.length} plates, ${store.sequences.length} sequences, coverage ${coverage.map((entry) => `${entry.topic}:${entry.sequences}`).join(" ")}`);
+  console.log(
+    `background-store: ${scenes.length} scenes (${scenes.filter((s) => s.kind === "clip").length} clips, ${scenes.filter((s) => s.kind === "plate").length} plates), ` +
+      `${store.sequences.length} sequences, coverage ${coverage.map((entry) => `${entry.topic}:${entry.sequences}`).join(" ")}`,
+  );
 }
 
 main();

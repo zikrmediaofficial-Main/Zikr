@@ -1,23 +1,46 @@
 /**
- * The background store: which plates a film may use, and which sequences of them.
+ * The background store: which scenes a film may use, and which sequences of them.
  *
- * Two facts shape it, both measured rather than chosen. A plate is only usable if the drift moves pixels
- * on it - the same drift scored 20% on a flat night sky and 85% on a textured street - so a plate carries
- * its score and the store refuses anything under the floor. And one plate sustains about eight to ten
- * seconds of drift before the zoom and the pan have travelled as far as they can, so the unit a film
- * actually asks for is a *sequence* of three or four plates crossfading, not a single plate. A topic's
- * coverage is therefore counted in sequences: "does adhkar have three sequences" is the question the
- * render asks, and it is the question this file answers.
+ * Two facts shape it, both measured rather than chosen. A scene is only usable if it moves - the same
+ * drift scored 20% on a flat night sky and 85% on a textured street - so a scene carries its score and
+ * the store refuses anything under the floor. And a scene sustains about five seconds before the zoom or
+ * the pan has travelled as far as it can, so the unit a film actually asks for is a *sequence* of them
+ * crossfading, not a single picture. A topic's coverage is therefore counted in sequences: "does quran
+ * have three sequences" is the question the render asks, and it is the question this file answers.
  *
- * Every plate records both places it lives - the repository path the site serves and the Cloudinary
- * public id - and the licence line its provenance supports, because a store is only reusable if the next
- * person can tell what they are allowed to do with each plate in it.
+ * A scene is one of two kinds, and the kind is a fact about the file rather than a preference:
+ *
+ *   - `plate` is a still. The renderer supplies its motion (the drift), so its measured score is the
+ *     share of frame pairs the drift moves on that picture.
+ *   - `clip` is a video that moves by itself. The renderer uses it as it is, so its measured score is
+ *     the share of frame pairs that move in the file.
+ *
+ * Both are first-class: the picker does not care which kind it got, and the recipe it writes records
+ * which kind each scene was, because a film that used a clip and a film that used a still are not the
+ * same film and the difference has to survive the render.
+ *
+ * Every scene records both places it lives - the repository path the site serves and the Cloudinary
+ * public id - and the licence line its provenance supports, because a store is only reusable if the
+ * next person can tell what they are allowed to do with each scene in it.
  */
 export const BACKGROUND_MOTION_FLOOR = 0.5;
 
-export type BackgroundPlate = {
+/**
+ * How long one scene may hold the frame. A camera move over a still and a clip's own motion both run
+ * out of travel, and a film whose picture stops changing reads as a frozen card - the defect the
+ * motion QA refuses. Five seconds is the ceiling the store admits; the sequences sit under it.
+ */
+export const BACKGROUND_SCENE_SECONDS_MAX = 5;
+export const BACKGROUND_SCENE_SECONDS_DEFAULT = 4.5;
+export const BACKGROUND_CROSSFADE_SECONDS = 1;
+
+export type BackgroundSceneKind = "plate" | "clip";
+
+export type BackgroundScene = {
   id: string;
-  /** The content topic this plate suits: quran, adhkar, dua, hadith, general, kids. */
+  /** `plate` is a still the renderer drifts; `clip` is video that already moves. */
+  kind: BackgroundSceneKind;
+  /** The content topic this scene suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
   /** Where the site serves it from. */
   path: string;
@@ -25,35 +48,100 @@ export type BackgroundPlate = {
   cloudinary: string | null;
   /** The licence line the provenance supports, in words the owner can defend. */
   licence: string;
-  /** Share of consecutive frame pairs that move under the shipped drift, 0 to 1. */
+  /** Share of consecutive frame pairs that move, 0 to 1. */
   motionScore: number;
+  /** A clip's own length in seconds. A plate has none: the renderer decides how long to hold it. */
+  seconds?: number;
 };
+
+/** The name this type had when every scene was a still. Kept so older callers keep compiling. */
+export type BackgroundPlate = BackgroundScene;
 
 export type BackgroundSequence = {
   id: string;
   topic: string;
-  /** Three or four plates, crossfaded, which is what carries a 30-second film. */
-  plateIds: readonly string[];
+  /** The scenes in order, crossfaded. Six or seven of them carry a film at five seconds each. */
+  sceneIds: readonly string[];
+  /** Optional per-scene on-screen seconds. Missing means BACKGROUND_SCENE_SECONDS_DEFAULT. */
+  sceneSeconds?: readonly number[];
 };
 
 export type BackgroundStore = {
   version: number;
-  plates: readonly BackgroundPlate[];
+  scenes: readonly BackgroundScene[];
   sequences: readonly BackgroundSequence[];
+  /** The name the picker's store used while every scene was a plate. Read by older stores. */
+  plates?: readonly BackgroundScene[];
 };
 
-/** A plate is admitted when it moves under the drift and its licence is written down. */
-export function plateIsUsable(plate: BackgroundPlate): boolean {
-  return plate.motionScore >= BACKGROUND_MOTION_FLOOR && plate.licence.trim().length > 0 && plate.path.trim().length > 0;
+/** A scene is admitted when it moves and its licence is written down. */
+export function plateIsUsable(scene: BackgroundScene): boolean {
+  return (
+    typeof scene.motionScore === "number" &&
+    scene.motionScore >= BACKGROUND_MOTION_FLOOR &&
+    typeof scene.licence === "string" &&
+    scene.licence.trim().length > 0 &&
+    typeof scene.path === "string" &&
+    scene.path.trim().length > 0
+  );
 }
 
-/** A sequence is usable when every plate in it is, and it has enough of them to cover a film. */
+/** The same rule under the name that says what it does now that a scene may be a clip. */
+export const sceneIsUsable = plateIsUsable;
+
+/** The store's scenes, whichever field name the file was written with. */
+export function storeScenes(store: BackgroundStore): readonly BackgroundScene[] {
+  return store.scenes ?? store.plates ?? [];
+}
+
+/** A sequence's scene ids, whichever field name the file was written with. */
+export function sequenceSceneIds(sequence: BackgroundSequence): readonly string[] {
+  return sequence.sceneIds ?? (sequence as unknown as { plateIds?: readonly string[] }).plateIds ?? [];
+}
+
+export function sceneById(store: BackgroundStore, id: string): BackgroundScene | undefined {
+  return storeScenes(store).find((candidate) => candidate.id === id);
+}
+
+/**
+ * How long scene `index` of a sequence is declared to hold the frame. The declared value is returned as
+ * it is - a clamp here would hide an over-long scene from `sequenceIsUsable` and let the ceiling be
+ * broken by a typo. The renderer caps it at the ceiling itself, so a malformed store still cannot draw a
+ * six-second scene.
+ */
+export function sceneSecondsFor(sequence: BackgroundSequence, index: number): number {
+  const explicit = sequence.sceneSeconds?.[index];
+  const seconds = typeof explicit === "number" && Number.isFinite(explicit) ? explicit : BACKGROUND_SCENE_SECONDS_DEFAULT;
+  return Math.max(1, seconds);
+}
+
+/** What the renderer actually draws for scene `index`: the declared seconds, never over the ceiling. */
+export function sceneRenderSecondsFor(sequence: BackgroundSequence, index: number): number {
+  return Math.min(BACKGROUND_SCENE_SECONDS_MAX, sceneSecondsFor(sequence, index));
+}
+
+/** The length of the rendered sequence: the scenes minus the overlap of each crossfade. */
+export function sequenceDurationSeconds(sequence: BackgroundSequence): number {
+  const ids = sequenceSceneIds(sequence);
+  if (ids.length === 0) return 0;
+  const total = ids.reduce((sum, _id, index) => sum + sceneSecondsFor(sequence, index), 0);
+  return Math.round((total - (ids.length - 1) * BACKGROUND_CROSSFADE_SECONDS) * 100) / 100;
+}
+
+/**
+ * A sequence is usable when every scene in it is, it has enough of them to cover a film, and no scene
+ * holds the frame longer than the ceiling - which is the rule that keeps one plate from carrying a
+ * film's picture while the rest of the store sits unused.
+ */
 export function sequenceIsUsable(store: BackgroundStore, sequence: BackgroundSequence): boolean {
-  if (sequence.plateIds.length < 2) return false;
-  return sequence.plateIds.every((id) => {
-    const plate = store.plates.find((candidate) => candidate.id === id);
-    return plate ? plateIsUsable(plate) : false;
-  });
+  const ids = sequenceSceneIds(sequence);
+  if (ids.length < 2) return false;
+  for (const [index, id] of ids.entries()) {
+    const scene = sceneById(store, id);
+    if (!scene || !sceneIsUsable(scene)) return false;
+    if (sceneSecondsFor(sequence, index) > BACKGROUND_SCENE_SECONDS_MAX) return false;
+  }
+  return true;
 }
 
 export function usableSequencesForTopic(store: BackgroundStore, topic: string): BackgroundSequence[] {
