@@ -8,6 +8,27 @@ of the tool, the account or the generations that were thrown away.
 
 Read this before adding a plate. Read the other file before using one.
 
+## Eleven plates, nine picker scenes
+
+The library is eleven plates, and **nine of them are scenes the picker can draw from.** Two fail the
+store's own motion measure - a plate is only a picker scene if the shipped push moves pixels on it -
+and the number matters because "we have eleven" is one too generous every time it is said:
+
+| plate | measure under the shipped push | state |
+| --- | --- | --- |
+| set-06 rock interior | 15% (store) / 29.2% (tonight, a 10% push on a 5s clip) | not a picker scene as a plate; **admitted as a clip** by a wide pan at 100% (`quran-rock-interior-pan`) |
+| set-07 open sky | 0% (store) / 8.3% (tonight, push) / 8.3% (tonight, slow orbit) | not a picker scene, and not repaired by a camera move: a dark field of point sources produces almost no mean pixel change |
+
+So the library serves films with eleven sets and the picker with nine scenes plus one clip standing in
+for set-06. Repairing these two is cheaper than making two new plates and it buys back scenes that are
+already in the right material, so it comes before any new seerah plate:
+
+- **set-06** is repaired by motion, not by generation: the plate is fine, the shipped drift is too weak
+  for a smooth surface. A wide pan carries it to 100%, which is what the quran shelf already does.
+- **set-07** is not a generation problem either, but it is unsolved: two camera moves both measured
+  8.3%. What it needs is either star drift (motion the measure can see) or a measure that does not
+  average a dark frame to nothing. Do not spend a generation on it before that is decided.
+
 ## What is not known, stated first
 
 - **The tool and the account that produced the eleven are not recorded anywhere in this repository.**
