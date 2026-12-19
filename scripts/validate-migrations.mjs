@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findDuplicateMigrationVersions } from './lib/migration-version-contract.mjs';
+import * as migrationClass from './lib/migration-class.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIG_DIR = join(ROOT, 'supabase', 'migrations');
@@ -382,6 +383,32 @@ console.log('Applying', migrationsToApply.length, 'migrations in order');
  */
 const CONCURRENT_MARKER = /^\s*--\s*migration:\s*concurrent\b/im;
 
+/**
+ * A file that declares `-- migration: requires-row` asserts on rows that exist.
+ *
+ * Its guard - a DO block that raises unless the row it names is present, with the slug and the
+ * surviving row's key it expects - cannot pass a replay against an empty database, and should not:
+ * the refusal is the whole point of the guard. On 2026-12-20 the first such migration failed this
+ * checker for exactly that reason, and the temptation was to soften the guard. That is backwards:
+ * a guard that refuses is worth more than a replay that passes.
+ *
+ * So the checker recognises the class instead. A marked file is not replayed; its version, its
+ * filename and its rollback are still checked, and the skip is printed with the reason so a reader
+ * never mistakes it for a pass. A marked file with no rollback in supabase/rollbacks/ fails.
+ */
+const ROLLBACK_DIR = join(ROOT, 'supabase', 'rollbacks');
+const rollbackFiles = (() => {
+  try {
+    return readdirSync(ROLLBACK_DIR);
+  } catch {
+    return [];
+  }
+})();
+
+function declaresRequiresRow(file) {
+  return migrationClass.declaresRequiresRow(readFileSync(join(MIG_DIR, file), 'utf8'));
+}
+
 function migrationSql(file) {
   // pgcrypto is not shipped with PGlite, but gen_random_uuid() is built in.
   const source = readFileSync(join(MIG_DIR, file), 'utf8');
@@ -404,8 +431,23 @@ if (process.env.SIMULATE_LEGACY === '1') {
   console.log(`Legacy drift simulated; replay starts at ${LEGACY_REPLAY_START}`);
 }
 
+const requiresRowFiles = migrationsToApply.filter(declaresRequiresRow);
+const requiresRowIssues = requiresRowFiles.flatMap((file) =>
+  migrationClass.requiresRowProblems(file, rollbackFiles),
+);
+if (requiresRowIssues.length > 0) {
+  console.error('REQUIRES_ROW_MIGRATION_INVALID:');
+  for (const issue of requiresRowIssues) console.error(`  ${issue}`);
+  process.exit(1);
+}
+
 let failed = 0;
 for (const f of migrationsToApply.slice(startIndex)) {
+  if (declaresRequiresRow(f)) {
+    console.log('SKIP', f);
+    console.log('     ', `${f} declares requires-row; its guard asserts on data that an empty replay does not have, so it is not replayed. Version, name and rollback are checked.`);
+    continue;
+  }
   try {
     await db.exec(migrationSql(f));
     console.log('OK  ', f);
