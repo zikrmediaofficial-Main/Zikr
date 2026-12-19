@@ -44,7 +44,11 @@ const HANDWRITTEN = new Set([
   // delete them as stale.
   join(enDir, "stories", "page.tsx"),
   join(enDir, "stories", "[slug]", "page.tsx"),
-  // The lessons section still has no English page: its /en URL redirects to the Arabic page.
+  // The lessons section has no English content, so its English pages are written by hand or
+  // not written at all: /en/lessons is an English notice that says the curriculum is Arabic
+  // and links to it, and /en/lessons/<track> redirects to the Arabic track. The notice used
+  // to be a permanent redirect, and as a prerendered page it was served as a 200 error shell
+  // instead of a redirect, measured on production 19 December 2026.
   // Delete these three entries, and write the pages, when the lessons are translated.
   join(enDir, "lessons", "page.tsx"),
   join(enDir, "lessons", "[track]", "page.tsx"),

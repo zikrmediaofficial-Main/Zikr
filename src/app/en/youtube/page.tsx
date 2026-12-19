@@ -5,5 +5,6 @@ import ArabicPage from "@/app/(ar)/youtube/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
+export const dynamic = 'force-dynamic';
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/youtube");
