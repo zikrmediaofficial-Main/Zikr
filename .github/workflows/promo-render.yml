@@ -55,7 +55,13 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-dejavu-core
+          # fonts-noto-extra is not optional: on noble, fonts-noto-core carries only the Regular and
+          # Bold faces of Noto Sans Arabic and Noto Kufi Arabic, and the renderer names Medium and
+          # SemiBold, which live in fonts-noto-extra. Without it the font preflight below fails at step
+          # 5 and the job dies in 26 seconds without drawing a frame - which is exactly what run
+          # 50012283721 did on 17 December. The preflight stays as it is: it is what stops the image
+          # changing under us silently, and it is what caught this.
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-extra fonts-dejavu-core
           # The ten films were rendered with Pillow 12.3.0. Pinning it keeps a
           # re-render comparable to the reference instead of merely similar.
           python3 -m pip install --upgrade "pillow==12.3.0"
