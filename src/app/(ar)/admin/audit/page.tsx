@@ -10,6 +10,22 @@ export const metadata: Metadata = { title: "سجل الإدارة | الأدمن
 
 const PAGE_SIZE = 300;
 
+const SEARCH_COLUMNS = ["action", "permission", "resource_type", "resource_id", "request_id"] as const;
+
+function sanitizeSearch(value: string): string {
+  // PostgREST يقرأ الفاصلة والقوسين والنجمة كصياغة، فتُزال من نص البحث.
+  return value.replace(/[,()*"\\]/g, " ").trim();
+}
+
+function buildOrFilter(term: string): string | null {
+  const clean = sanitizeSearch(term);
+  if (!clean) return null;
+  const clause = SEARCH_COLUMNS.map((column) => `${column}.ilike.*${clean}*`).join(",");
+  // بلا ترميز هنا: URLSearchParams يرمّز مرة واحدة، والترميز المزدوج يجعل
+  // PostgREST يقرأ %28 نصًا لا قوسًا.
+  return `or=(${clause})`;
+}
+
 function buildHref(params: { q?: string; outcome?: string; before?: string | null }): string {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
@@ -26,18 +42,26 @@ export default async function AdminAuditPage({
 }) {
   await requireAdminPermission("audit.read");
   const params = await searchParams;
-  const query = String(params.q ?? "").trim().toLocaleLowerCase();
+  const query = String(params.q ?? "").trim();
   const outcomeFilter =
     params.outcome === "success" || params.outcome === "denied" || params.outcome === "failed"
       ? params.outcome
       : "";
   const before = typeof params.before === "string" && params.before.trim() ? params.before.trim() : "";
+  const filtered = Boolean(query || outcomeFilter);
+
+  const orFilter = buildOrFilter(query);
+  const filters: string[] = [];
+  if (orFilter) filters.push(orFilter);
+  if (outcomeFilter) filters.push(`outcome=eq.${outcomeFilter}`);
+  const filterQuery = filters.length ? `&${filters.join("&")}` : "";
 
   let rows: AdminAuditRow[] = [];
   let loadFailed = false;
   try {
     const select =
       "/rest/v1/admin_audit_events?select=id,action,permission,resource_type,resource_id,outcome,request_id,metadata,created_at,actor_user_id" +
+      filterQuery +
       (before ? `&created_at=lt.${encodeURIComponent(before)}` : "") +
       `&order=created_at.desc&limit=${PAGE_SIZE}`;
     rows = await supabaseServerAdminRequest<AdminAuditRow[]>(select, { method: "GET" });
@@ -45,9 +69,7 @@ export default async function AdminAuditPage({
     loadFailed = true;
   }
 
-  // العدّ من الجدول لا من الصفحة. الصفحة كانت تقول «300 من 300» على جدول فيه 484،
-  // وهو أسوأ موضع ممكن لرقم كاذب: صفحة السجل نفسه. الاستعلام رأس واحد على فهرس
-  // created_at، وقراءته اليوم أسرع من رسم الجدول.
+  // العدّ: السجل كله حين لا تصفية، والمطابق حين تكون هناك تصفية. كل رقم يقول ما يعدّه.
   let total: number | null = null;
   try {
     total = await supabaseServerAdminCount("admin_audit_events");
@@ -55,31 +77,33 @@ export default async function AdminAuditPage({
     total = null;
   }
 
-  const shownRows = rows.filter((row) => {
-    if (outcomeFilter && row.outcome !== outcomeFilter) return false;
-    if (!query) return true;
-    return [
-      row.action,
-      row.permission,
-      row.resource_type,
-      row.resource_id,
-      row.request_id,
-      row.actor_user_id,
-    ].some((value) => String(value ?? "").toLocaleLowerCase().includes(query));
-  });
+  let matched: number | null = null;
+  if (filtered && !loadFailed) {
+    try {
+      matched = await supabaseServerAdminCount(
+        "admin_audit_events",
+        outcomeFilter ? { column: "outcome", value: outcomeFilter } : undefined,
+        orFilter ?? undefined,
+      );
+    } catch {
+      matched = null;
+    }
+  }
 
   const oldest = rows[rows.length - 1]?.created_at ?? null;
-  const olderHref = !loadFailed && rows.length === PAGE_SIZE && oldest
-    ? buildHref({ q: params.q, outcome: outcomeFilter || undefined, before: oldest })
-    : null;
-  const newerHref = before ? buildHref({ q: params.q, outcome: outcomeFilter || undefined }) : null;
+  const olderHref =
+    !loadFailed && rows.length === PAGE_SIZE && oldest
+      ? buildHref({ q: query || undefined, outcome: outcomeFilter || undefined, before: oldest })
+      : null;
+  const newerHref = before ? buildHref({ q: query || undefined, outcome: outcomeFilter || undefined }) : null;
 
   return (
     <AdminAuditView
-      rows={shownRows}
+      rows={rows}
       total={total}
+      matched={matched}
       loadFailed={loadFailed}
-      query={params.q ?? ""}
+      query={query}
       outcomeFilter={outcomeFilter}
       olderHref={olderHref}
       newerHref={newerHref}

@@ -431,6 +431,12 @@ export const supabaseServerAdminRequest = <T>(
 export async function supabaseServerAdminCount(
   table: string,
   filter?: { column: string; value?: string; op?: "eq" | "gte" | "notNull" },
+  /**
+   * شرط إضافي خام كما يُكتب في PostgREST، مثل `or=(action.ilike.*x*)`.
+   * يُضاف كما هو بعد التحقق من شكله، لأن العدّ المصفّى لا يُعبَّر عنه بـ eq وحده،
+   * وجلب المعرّفات لعدّها يجعل العدّ محدودًا بسقف. العدّ من الرأس يبقى دقيقًا.
+   */
+  extraFilter?: string,
 ): Promise<number> {
   const { url, serviceKey } = getSupabaseConfig();
   if (!serviceKey) {
@@ -454,6 +460,13 @@ export async function supabaseServerAdminCount(
     } else {
       query.set(filter.column, `eq.${filter.value ?? ""}`);
     }
+  }
+  if (extraFilter) {
+    if (!/^[a-z_]+=\([A-Za-z0-9_.*,%()* -]*\)$/i.test(extraFilter)) {
+      throw new Error("Invalid extra filter for server-admin Supabase count.");
+    }
+    const [name, value] = extraFilter.split("=");
+    query.append(name, value);
   }
   const key = serviceKey;
 
