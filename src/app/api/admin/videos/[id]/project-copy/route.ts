@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
-import { recordAdminAuditEvent } from "@/features/admin/services/audit";
+import { recordAdminAuditEvent, recordRefusedAdminAction } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createAdminClient, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { verifyGeneratedCloudinaryVideo, deleteVerifiedGeneratedCloudinaryVideo } from "@/features/videos/services/generated-cloudinary-asset";
@@ -374,7 +374,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       ? parsed.value as Record<string, unknown>
       : {};
     if (body.confirmed !== true || typeof body.expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(body.expectedUpdatedAt))) {
-      return NextResponse.json({ error: "يلزم تأكيد حذف نسخة المشروع وتحديث القائمة قبل التنفيذ." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+      const reason = "يلزم تأكيد حذف نسخة المشروع وتحديث القائمة قبل التنفيذ.";
+      await recordRefusedAdminAction({
+        action: "video_generation.project_copy_delete_refused",
+        permission: "video.manage",
+        resourceType: "video_generation_requests",
+        resourceId: id,
+        reason,
+      });
+      return NextResponse.json({ error: reason }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
 
     const currentRows = await supabaseServerAdminRequest<RequestRow[]>(

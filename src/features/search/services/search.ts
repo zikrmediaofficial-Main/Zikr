@@ -13,6 +13,12 @@ import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
+import {
+  articleSearchHaystack,
+  articleSearchSubtitle,
+  getArticleSearchIndex,
+  matchArticleSearchIndex,
+} from "@/features/search/services/article-search-index";
 import { getPublicContentLibrary } from "@/features/content-library/services/content-library";
 import { mapPublicSearchRows, type PublicSearchResult } from "@/features/search/public-search-results";
 
@@ -300,21 +306,33 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
 }
 
 /**
- * The normalised search haystack for one bundled article, computed once.
+ * The article results for a normalised query.
  *
- * A WeakMap rather than a Map: the key is the article object from the bundle, so the entry lives
- * exactly as long as that object does and a rebuilt bundle cannot be served a stale haystack.
+ * The index first: it is the same text, normalised once at build time, so the request does not
+ * import three editorial modules and normalise every body on a cold isolate - the work that put
+ * the median invocation over the Free plan's 10 ms ceiling (see the module header).
+ *
+ * The bundled modules second, when the index cannot be read. That path answers the same query the
+ * same way at the old cost, because a missing asset must degrade the price of a search and never
+ * its result: on 2026-12-19 one source failing turned into an empty screen that looked like "no
+ * results".
  */
-const haystackCache = new WeakMap<object, string>();
+async function bundledArticleResults(needle: string, answeredSlugs: Set<string>): Promise<PublicSearchResult[]> {
+  const index = await getArticleSearchIndex();
+  if (index) return matchArticleSearchIndex(index, needle, answeredSlugs, MAX_RESULTS_PER_TYPE);
 
-function articleHaystack(article: { title?: string | null; summary?: string | null; content?: string | null; tags?: string[] | null }): string {
-  const cached = haystackCache.get(article);
-  if (cached !== undefined) return cached;
-  const haystack = normalizeArabicSearchText(
-    [article.title ?? "", article.summary ?? "", article.content ?? "", ...(article.tags ?? [])].join(" "),
-  );
-  haystackCache.set(article, haystack);
-  return haystack;
+  const bundled = await getBundledLongformArticles("ar");
+  return bundled
+    .filter((article) => articleSearchHaystack(article).includes(needle) && !answeredSlugs.has(article.slug))
+    .slice(0, MAX_RESULTS_PER_TYPE)
+    .map((article): PublicSearchResult => ({
+      id: article.id,
+      type: "article",
+      labelAr: "مقال",
+      title: article.title,
+      subtitle: articleSearchSubtitle(article),
+      href: `/library/${article.slug}`,
+    }));
 }
 
 export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean; unavailable?: boolean };
@@ -352,28 +370,19 @@ export async function searchPage(
   if (indexed !== null) {
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
-    const knownHrefs = new Set(indexedResults.flatMap((item) => (item.href ? [item.href] : [])));
+    // The slugs the index already answered, read out of every href shape the corpus uses:
+    // /content/{slug} and /articles/{slug} from the search RPC, /library/{slug} from this branch.
+    // The comparison has to be on the slug. It used to be on the href, and because the RPC never
+    // returns /library/... it never matched: production answered «الزكاة» with the same article
+    // twice, under /content/ and /library/, four times over (measured 2026-12-19).
+    const answeredSlugs = new Set(
+      indexedResults.flatMap((item) => {
+        const match = item.href ? /^\/(?:content|library|articles)\/([^/?#]+)/.exec(item.href) : null;
+        return match ? [match[1]] : [];
+      }),
+    );
     const needle = normalizeArabicSearchText(cleanQuery);
-    const bundledArticles = (await getBundledLongformArticles("ar"))
-      .filter((article) => {
-        // The haystack is the article's title, summary, body and tags, normalised. It used to be
-        // built inside this filter - and so was the needle - which meant normalising every bundled
-        // article's FULL BODY, plus the query again for every field of every article, on every
-        // search request. The corpus does not change between requests, so the normalisation does
-        // not either: it is computed once per article per Worker lifetime and kept beside the
-        // article object itself.
-        const haystack = articleHaystack(article);
-        return haystack.includes(needle) && !knownHrefs.has(`/library/${article.slug}`);
-      })
-      .slice(0, MAX_RESULTS_PER_TYPE)
-      .map((article): PublicSearchResult => ({
-        id: article.id,
-        type: "article",
-        labelAr: "مقال",
-        title: article.title,
-        subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/library/${article.slug}`,
-      }));
+    const bundledArticles = await bundledArticleResults(needle, answeredSlugs);
     const room = Math.max(0, 40 - verses.length - bundledArticles.length);
     return {
       results: normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40),

@@ -94,7 +94,7 @@
   "src/app/(ar)/kids/adventures/page.tsx|strong|text-brand-gold",
   "src/app/(ar)/kids/page.tsx|Link|inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-3 text-",
   "src/app/(ar)/kids/page.tsx|span|inline-flex items-center gap-2 rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-bold tex",
-  "src/app/(ar)/kids/page.tsx|span|on-dark media-badge-scrim absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold text-brand-gold",
+  "src/app/(ar)/kids/page.tsx|span|on-dark media-badge-scrim kids-media-badge absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold text-brand",
   "src/app/(ar)/kids/page.tsx|span|text-brand-gold",
   "src/app/(ar)/kids/videos/page.tsx|span|on-dark media-badge-scrim absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold text-brand-gold",
   "src/app/(ar)/knowledge/page.tsx|BookOpen|mt-1 h-8 w-8 shrink-0 text-brand-gold",

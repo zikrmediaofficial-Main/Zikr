@@ -1274,6 +1274,27 @@ footer {
   background-color: rgba(0, 0, 0, 0.85);
 }
 
+/* The kids page's "Kids story" pill, which is the one badge that sits inside .kids-room.
+   The room repaints its dark fills as paper, so `#main-content .kids-room .on-dark` resets
+   --surface-gold to the room's deep gold rgb(110,80,25). That is right for gold type on a
+   paper card and wrong on a scrim: on 2026-12-19 the deployed sweep measured this pill at
+   2.82:1 by both its computed-ink and its pixel method - 12px text against a 4.5 floor - and
+   the deploy that carried it was rolled back.
+
+   The fill is solid here, not translucent, so the ratio cannot depend on the artwork behind
+   it: light gold rgb(199,168,107) on #000 is 9.24:1 whatever the thumbnail is, where the 85%
+   scrim would range from 6.66:1 over a white thumbnail to 9.24:1 over black. A badge that
+   clears by a coin toss is not a badge that clears.
+
+   Scoped to this pill on purpose. The same class string on /videos and /kids/videos is
+   untouched: one class string on three pages is a design decision, and a contrast fix is not
+   where that decision gets made. Those two pages carry the same measurement and want the same
+   rule as their own change. */
+#main-content .kids-room .kids-media-badge {
+  --surface-gold: 199, 168, 107;
+  background-color: #000;
+}
+
 /* The game tile's category chip. It sits on the game art under a white/90
    pill, and it inherited the kids room's teal (#1f7a63) from text-brand-emerald.
    Measured on the preview at 390 against the pills the sweep actually sampled:
