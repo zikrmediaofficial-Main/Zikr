@@ -9,6 +9,7 @@ import {
   kidsEmerald,
   kidsGold,
   kidsLine,
+  kidsRose,
   kidsMotion,
   kidsRadius,
   kidsSurfaceStrong,
