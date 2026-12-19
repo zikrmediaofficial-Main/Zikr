@@ -5261,6 +5261,22 @@ const assPath = temp + "/captions.ass";
         renderDurationMs,
         composition: composition.key,
         cameraPath: composition.cameraPath,
+        // What the film's picture was made from, on the film's own row: the sequence, its family and every
+        // scene with its kind and its on-screen seconds. A film whose scenes are not recorded cannot be
+        // attributed to them later, and the store is going to be steered by how films perform.
+        ...(backgroundRender ? {
+          background: {
+            sequenceId: backgroundRender.recipe.sequenceId,
+            family: backgroundSequence?.family ?? null,
+            totalSeconds: backgroundRender.recipe.totalSeconds,
+            scenes: backgroundRender.recipe.scenes.map((entry) => ({
+              id: entry.id,
+              kind: entry.kind,
+              seconds: entry.seconds,
+              startSeconds: entry.startSeconds,
+            })),
+          },
+        } : {}),
         captionTiming: "approved-text-audio-duration-verified",
         // The exact string this render handed the card. The verse gate reads this before it reads
         // `textAr`, so a row edited between the seed and the render cannot be approved on the strength

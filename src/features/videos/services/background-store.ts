@@ -36,6 +36,9 @@ export const BACKGROUND_CROSSFADE_SECONDS = 1;
 
 export type BackgroundSceneKind = "plate" | "clip";
 
+/** The two visual worlds the store holds. A film draws from one of them, never from both. */
+export type BackgroundFamily = "clay" | "light";
+
 /**
  * How to build a clip that is not committed as a file: the plate it starts from and the move that
  * animates it. A clip is reproducible from this, which is why a shelf of them can grow without growing
@@ -58,6 +61,12 @@ export type BackgroundScene = {
   kind: BackgroundSceneKind;
   /** The content topic this scene suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
+  /**
+   * The visual family the scene belongs to: `clay` (the narrative world) or `light` (abstract light
+   * plates for the short contemplative pieces). Two families in one film is the failure; two in the
+   * store is a range, so the family travels with the scene and the sequence rather than being implied.
+   */
+  family?: BackgroundFamily;
   /** Where the site serves it from. Empty for a clip that is built from its recipe instead. */
   path?: string;
   /** The Cloudinary public id, once it is uploaded. Null means repo-only for now. */
@@ -82,6 +91,8 @@ export type BackgroundPlate = BackgroundScene;
 export type BackgroundSequence = {
   id: string;
   topic: string;
+  /** The family every scene in this sequence belongs to. Missing means the first scene's family. */
+  family?: BackgroundFamily;
   /** The scenes in order, crossfaded. Six or seven of them carry a film at five seconds each. */
   sceneIds: readonly string[];
   /** Optional per-scene on-screen seconds. Missing means BACKGROUND_SCENE_SECONDS_DEFAULT. */
