@@ -130,6 +130,30 @@ jobs:
           node scripts/build-content-bundles.mjs
         timeout-minutes: 5
 
+      # The same class as the two generation steps above: the suite needs tools the runner image
+      # does not carry, and the Quality Gate installs them before running the same suite. Without
+      # them this job goes red on a commit whose real gate is green, and release-finalization
+      # requires this exact status to be success before it will release anything.
+      #
+      # ripgrep: build-scoped-cache.test.ts scans the source with rg deliberately. On 2026-12-17
+      # the gate's suite died on `spawnSync rg ENOENT` and the gate grew this step.
+      # ffmpeg: the caption and upscale tests shell out to it.
+      - name: Install the tools the suite shells out to
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=""
+          command -v rg >/dev/null 2>&1 || missing="${missing} ripgrep"
+          command -v ffmpeg >/dev/null 2>&1 || missing="${missing} ffmpeg"
+          if [[ -n "${missing}" ]]; then
+            sudo apt-get update -qq
+            # shellcheck disable=SC2086
+            sudo apt-get install -y -qq ${missing}
+          fi
+          rg --version | head -n 1
+          ffmpeg -version | head -n 1
+        timeout-minutes: 5
+
       - name: Run the canonical verification suite
         shell: bash
         run: |
