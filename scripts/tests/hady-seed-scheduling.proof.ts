@@ -10,6 +10,7 @@
  * POST. Nothing is written and no episode is seeded early.
  */
 import { seedWeeklyHadyEpisodeRequest } from "../jobs/template-video-automation";
+import { resolveVideoSource } from "../../src/features/videos/services/video-sources";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -19,7 +20,22 @@ const cases = [
   { label: "the day after the first episode", when: new Date("2026-12-25T09:17:00Z"), expectSeeded: false },
 ];
 
+// The source resolver, both ways: a chapter verse must still resolve to the chapter recording with
+// its measured window (the path that made films before today), and week 1's verse must resolve to
+// its own file with a window that is the whole file.
+const chapterVerse = await resolveVideoSource("quran", "quran:109:1");
+console.log(
+  `${chapterVerse && chapterVerse.audioUrl === "bundled-quran://surah/109" && chapterVerse.audioStartMs === 0 && (chapterVerse.audioEndMs ?? 0) > 0 ? "ok  " : "FAIL"} ` +
+    `quran:109:1 -> audioUrl=${chapterVerse?.audioUrl ?? "null"} window=${chapterVerse?.audioStartMs ?? "?"}..${chapterVerse?.audioEndMs ?? "?"}`,
+);
+const ayahVerse = await resolveVideoSource("quran", "quran:21:83");
+console.log(
+  `${ayahVerse && ayahVerse.audioUrl === "bundled-quran-ayah://ayah/021083" && ayahVerse.audioStartMs === 0 && (ayahVerse.audioEndMs ?? 0) > 16000 ? "ok  " : "FAIL"} ` +
+    `quran:21:83 -> audioUrl=${ayahVerse?.audioUrl ?? "null"} window=${ayahVerse?.audioStartMs ?? "?"}..${ayahVerse?.audioEndMs ?? "?"}`,
+);
 let failed = 0;
+if (!(chapterVerse && chapterVerse.audioUrl === "bundled-quran://surah/109" && chapterVerse.audioStartMs === 0 && (chapterVerse.audioEndMs ?? 0) > 0)) failed += 1;
+if (!(ayahVerse && ayahVerse.audioUrl === "bundled-quran-ayah://ayah/021083" && ayahVerse.audioStartMs === 0 && (ayahVerse.audioEndMs ?? 0) > 16000)) failed += 1;
 for (const item of cases) {
   const iso = item.when.toISOString();
   const weekday = WEEKDAYS[item.when.getUTCDay()];
