@@ -117,7 +117,7 @@ export async function renderSequenceBackground(options: SequenceBackgroundOption
     if (!entry.scene.source) throw new Error("A scene has neither a file nor a recipe: " + entry.scene.id);
     const out = path.join(temp, `built-${entry.scene.id}.mp4`);
     const recipePath = path.join(temp, `built-${entry.scene.id}.recipe.json`);
-    await writeFile(recipePath, JSON.stringify({ ...entry.scene.source, seconds: entry.scene.source.seconds ?? entry.scene.fileSeconds ?? 5 }), "utf8");
+    await writeFile(recipePath, JSON.stringify({ ...entry.scene.source, seconds: entry.scene.fileSeconds ?? 5 }), "utf8");
     await execFileAsync(process.execPath, [path.join(process.cwd(), "scripts/background-store/render-scene.mjs"), "--json-file", recipePath, "--out", out], { maxBuffer: 8 * 1024 * 1024, signal });
     built.set(entry.scene.id, out);
   }

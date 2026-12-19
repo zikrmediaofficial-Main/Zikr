@@ -29,6 +29,27 @@ already in the right material, so it comes before any new seerah plate:
   8.3%. What it needs is either star drift (motion the measure can see) or a measure that does not
   average a dark frame to nothing. Do not spend a generation on it before that is decided.
 
+## Scene count is not variety, and the film proves it
+
+The first adhkar film is 22.3 seconds long, has six scenes, and shows three pictures twice: gate,
+street, niche, gate, street, niche. Every number about it is good - motion 98.2% of sampled frame
+pairs, longest scene 4.8s, no scene over the ceiling - and it still repeats itself inside half a
+minute. The measurement was true and it measured the wrong thing, which is the third time that has
+happened in this store and the reason this paragraph exists.
+
+So: **a topic needs distinct pictures before it needs more scenes.** Twelve scenes drawn from three
+plates are three pictures, however many rows the catalogue has, and a sequence built from them will
+repeat whether it holds six scenes or twenty. The ceiling is not the scene count, it is the number of
+different places the shelf can show:
+
+- eleven clay plates = at most eleven distinct pictures per topic;
+- a sequence of six scenes needs six different places to avoid a repeat inside one film;
+- a topic with three places will repeat in its first film, as adhkar did.
+
+The lever is plates, not scenes. More scenes on the same plates makes the repetition harder to see in
+the catalogue and easier to see in the film. When a topic's films start repeating, count the plates it
+draws from before adding a row to a sequence.
+
 ## What is not known, stated first
 
 - **The tool and the account that produced the eleven are not recorded anywhere in this repository.**
