@@ -1230,9 +1230,13 @@ export class RamlScene {
     this.destinations = destinations(options.chunk.roads);
     this.lastX = 0;
     this.lastZ = 0;
-    this.shapes = footprints(options.chunk.buildings);
+    this.shapes = footprints(options.chunk.buildings, options.chunk.roads);
     this.barriers = railBarriers(options.chunk.rails);
-    this.state = startOf(options.chunk.roads);
+    this.state = startOf(options.chunk.roads, {
+      shapes: this.shapes,
+      barriers: this.barriers,
+      radius: 1.5,
+    });
     this.lastX = this.state.x;
     this.lastZ = this.state.z;
 
@@ -2539,8 +2543,9 @@ export class RamlScene {
     const step = driveInto(this.state, input, dt, offRoad, { shapes: this.shapes, barriers: this.barriers, radius: 1.5 });
     if (step.blocked) {
       // One impact, not one per frame: a car held against a wall must not bill
-      // the player sixty times a second for standing still.
-      if (!this.blocked) {
+      // the player sixty times a second for standing still. And an impact below
+      // the floor is a touch, not a hit: damage is for hitting something.
+      if (!this.blocked && step.impact >= DRIVE.damageImpactFloor) {
         this.hits += 1;
         const hit = Math.min(12, step.impact * 0.5);
         this.damage += hit;

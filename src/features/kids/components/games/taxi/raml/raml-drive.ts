@@ -81,6 +81,16 @@ export const DRIVE = {
   drag: 0.3,
   /** Radians per second at full lock and full grip. */
   turnRate: 0.9,
+  /**
+   * Metres per second of impact below which a contact costs nothing.
+   *
+   * A car resting against a wall must not bleed damage. Without a floor, a car
+   * held on the throttle at a wall billed a hit every time the bounce cleared the
+   * contact and the throttle drove it back in: measured on production, 35 s of
+   * held throttle with the position moving one metre, damage 12.9 -> 19.9 and
+   * hits 6 -> 27. Damage is for hitting something, not for touching it.
+   */
+  damageImpactFloor: 1.5,
   /** Below this speed the wheel does nothing, as on a real car. */
   gripFloor: 2.5,
   /** Sand takes half the drive and caps the speed; it does not stop the car. */
@@ -171,20 +181,48 @@ export function nearestRoad(x: number, z: number, roads: ChunkRoad[]): RoadConta
 }
 
 /** A place to stand the car on at the start: the middle of the longest driveable street. */
-export function startOf(roads: ChunkRoad[]): DriveState {
+export function startOf(roads: ChunkRoad[], wall?: Wall): DriveState {
   const driveable = roads
     .filter((road) => road.w >= 6 && road.p.length >= 2)
     .sort((a, b) => lengthOf(b) - lengthOf(a));
   const road = driveable[0] ?? roads[0];
   if (!road) return { x: 0, z: 0, heading: 0, speed: 0 };
-  const middle = road.p[Math.floor(road.p.length / 2)] ?? road.p[0];
-  const next = road.p[Math.floor(road.p.length / 2) + 1] ?? road.p[road.p.length - 1];
-  return {
-    x: middle[0],
-    z: middle[1],
-    heading: Math.atan2(next[1] - middle[1], next[0] - middle[0]),
-    speed: 0,
-  };
+  const middle = Math.floor(road.p.length / 2);
+  // The middle of the longest street first, then the points either side of it.
+  // A car dropped inside a footprint or in a gap cannot be steered out of it:
+  // grip is zero below 2.5 m/s, so a wedged spawn is a car that will not turn
+  // and a player who concludes the game is broken. The spawn is validated for
+  // clearance instead of assumed to be clear.
+  const candidates: DriveState[] = [];
+  for (let offset = 0; offset < road.p.length; offset += 1) {
+    for (const index of [middle + offset, middle - offset]) {
+      if (index < 0 || index >= road.p.length - 1) continue;
+      const here = road.p[index];
+      const next = road.p[index + 1];
+      candidates.push({
+        x: here[0],
+        z: here[1],
+        heading: Math.atan2(next[1] - here[1], next[0] - here[0]),
+        speed: 0,
+      });
+    }
+  }
+  const fallback =
+    candidates[0] ?? { x: road.p[0][0], z: road.p[0][1], heading: 0, speed: 0 };
+  if (!wall) return fallback;
+  return candidates.find((candidate) => spawnClear(candidate, wall)) ?? fallback;
+}
+
+/**
+ * Whether the car can be dropped here: clear of the walls, with room to move
+ * both ways. A spawn that fails this is a spawn the player cannot drive out of.
+ */
+export function spawnClear(state: DriveState, wall: Wall): boolean {
+  if (stoppedAt(state.x, state.z, wall)) return false;
+  const ahead = 4;
+  if (stoppedAt(state.x + Math.cos(state.heading) * ahead, state.z + Math.sin(state.heading) * ahead, wall)) return false;
+  if (stoppedAt(state.x - Math.cos(state.heading) * ahead, state.z - Math.sin(state.heading) * ahead, wall)) return false;
+  return clearanceToBuildings(state.x, state.z, wall.shapes) >= wall.radius + 0.5;
 }
 
 export function lengthOf(road: ChunkRoad): number {
@@ -241,12 +279,40 @@ export type Footprint = {
   p: Array<[number, number]>;
 };
 
-export function footprints(buildings: ChunkBuilding[]): Footprint[] {
-  return buildings.map((building) => {
+export function footprints(buildings: ChunkBuilding[], roads?: ChunkRoad[]): Footprint[] {
+  const all = buildings.map((building) => {
     const xs = building.p.map((point) => point[0]);
     const zs = building.p.map((point) => point[1]);
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), p: building.p };
   });
+  if (!roads) return all;
+  // A footprint with a street through it is a map defect, and it makes the street
+  // impassable: measured against raml.json, 592 of 11,875 driveable centreline
+  // samples (5.0%) sit inside one, including two on the route to the passenger.
+  // No collision response can fix that, so the collision set refuses the
+  // footprint rather than the street. The geometry itself is the build's job:
+  // scripts/build-osm-chunk.mjs fails when it produces one.
+  const driveable = roads.filter((road) => road.p.length > 1 && road.w >= 5 && road.c !== "steps" && road.c !== "footway");
+  return all.filter((shape) => !containsStreet(shape, driveable));
+}
+
+/** True when a driveable centreline runs through this footprint. */
+function containsStreet(shape: Footprint, roads: ChunkRoad[]): boolean {
+  for (const road of roads) {
+    for (let index = 1; index < road.p.length; index += 1) {
+      const [ax, az] = road.p[index - 1];
+      const [bx, bz] = road.p[index];
+      if (Math.max(ax, bx) < shape.x0 - 1 || Math.min(ax, bx) > shape.x1 + 1) continue;
+      if (Math.max(az, bz) < shape.z0 - 1 || Math.min(az, bz) > shape.z1 + 1) continue;
+      const length = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.ceil(length));
+      for (let step = 0; step <= steps; step += 1) {
+        const t = step / steps;
+        if (pointInPolygon(ax + (bx - ax) * t, az + (bz - az) * t, shape.p)) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -427,12 +493,36 @@ export function escapeFrom(state: DriveState, wall: Wall, distance = ESCAPE_STEP
   return best ? best.state : straightBack;
 }
 
+//
+// The slide tries the intended direction first and then widens the angle up to a
+// right angle either way, so a wall at an angle is scraped along instead of
+// stopping the car.
+const SLIDE_ANGLES = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90];
+
 export function driveInto(state: DriveState, input: DriveInput, dt: number, offRoad: boolean, wall: Wall): DriveStep {
   const next = stepDrive(state, input, dt, offRoad);
   if (!stoppedAt(next.x, next.z, wall)) {
     return { state: next, blocked: false, impact: 0 };
   }
   const impact = Math.abs(state.speed);
+  // A wall does not stop the car dead: it takes the component of the move that
+  // goes into the wall and keeps the component along it. Without this a car in a
+  // narrow street can rotate but not translate, which is the wedge that cost the
+  // last four sessions: measured, 35 s of held throttle moved the car one metre.
+  const dx = next.x - state.x;
+  const dz = next.z - state.z;
+  const travel = Math.hypot(dx, dz);
+  if (travel > 1e-6) {
+    const aimed = Math.atan2(dz, dx);
+    for (const degrees of SLIDE_ANGLES) {
+      const turn = (degrees * Math.PI) / 180;
+      const share = Math.cos(turn);
+      const x = state.x + Math.cos(aimed + turn) * travel * share;
+      const z = state.z + Math.sin(aimed + turn) * travel * share;
+      if (stoppedAt(x, z, wall)) continue;
+      return { state: { x, z, heading: next.heading, speed: next.speed * share }, blocked: true, impact };
+    }
+  }
   // Forward is refused. If reverse is refused too this is a gap, not a wall, and
   // the car rocks out; otherwise it is an honest wall and it just stops.
   const backX = state.x - Math.cos(state.heading) * 0.5;

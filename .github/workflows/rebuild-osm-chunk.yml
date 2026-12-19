@@ -1,0 +1,75 @@
+name: rebuild-osm-chunk
+
+# Manual, no trigger, no deploy path: the first real run of the map rebuild.
+#
+# The taxi's map is generated from an OpenStreetMap extract that was never in the
+# tree, so the chunk that ships could not be rebuilt by anyone. scripts/rebuild-osm-chunk.mjs
+# now pins the window, the date, the query and the build arguments, and refuses to
+# call a rebuild successful unless the result hashes to the committed raml.json.
+#
+# It has never run against Overpass: every endpoint timed out or errored from the
+# build sandbox, which says more about that sandbox's network than about the three
+# servers. A GitHub runner has open internet, so this dispatch is the first real
+# run. If it fails here too, the failure is the script and this job's log says how.
+on:
+  workflow_dispatch:
+    inputs:
+      extract_url:
+        description: 'Optional: URL of an Overpass extract to rebuild from, instead of fetching one now.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-osm-chunk
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Fetch the pinned extract
+        if: ${{ inputs.extract_url != '' }}
+        env:
+          EXTRACT_URL: ${{ inputs.extract_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/zikr-osm
+          curl -fsSL --max-time 600 -A "ZikrChunkBuilder/1.0" -o /tmp/zikr-osm/extract.json "$EXTRACT_URL"
+          echo "extract $(sha256sum /tmp/zikr-osm/extract.json)"
+
+      - name: Rebuild and compare
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/zikr-osm/extract.json ]; then
+            node scripts/rebuild-osm-chunk.mjs --extract /tmp/zikr-osm/extract.json 2>&1 | tee /tmp/rebuild.log
+          else
+            node scripts/rebuild-osm-chunk.mjs 2>&1 | tee /tmp/rebuild.log
+          fi
+          {
+            echo '### rebuild-osm-chunk'
+            echo '```'
+            tail -n 30 /tmp/rebuild.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # On a mismatch the two chunks are the evidence, so they travel with the run.
+      - name: Keep the rebuilt chunk and the extract
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuilt-chunk
+          path: |
+            /tmp/zikr-osm/*.json
+            /tmp/rebuild.log
+          if-no-files-found: warn
+          retention-days: 7
