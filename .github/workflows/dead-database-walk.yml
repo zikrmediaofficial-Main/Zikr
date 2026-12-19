@@ -51,10 +51,17 @@ jobs:
       - name: Which routes the build prerendered
         if: always()
         run: |
+          # A reading, not a check: it must never fail the job or skip the walk after it.
+          set +e
           echo "route table for the pages this branch touched:"
-          grep -E '(dua|stories|wird|/p/)' /tmp/build.log | grep -E '^[[:space:]]*[├└│]' || echo "no matching route lines"
+          if [ -f /tmp/build.log ]; then
+            grep -E '(dua|stories|wird|/p/)' /tmp/build.log | grep -E '^[[:space:]]*[├└│]'
+          else
+            echo "no build log"
+          fi
           echo
-          echo "legend: ○ static, ● SSG, ƒ dynamic
+          echo "legend: static / SSG / dynamic"
+          exit 0
       - name: Walk every public route
         run: |
           set -uo pipefail
