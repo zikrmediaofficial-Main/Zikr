@@ -1,0 +1,89 @@
+name: diag-opennext-import
+
+# Throwaway diagnostic, 19 December 2026. It exists to answer one question that production
+# cannot: what throws when the OpenNext worker module is evaluated?
+#
+# Version 4d1a3b83 (built from main 0bc58a20) answered 1101 to every uncached request, including
+# paths no handler owns, which means the module threw at initialisation rather than in a route.
+# Cloudflare's observability telemetry returned zero events for that window on this account, so
+# the exception text is not retrievable after the fact and a preview URL would throw into the same
+# void. A module-init throw does not need Workers to reproduce: build the same tree, import the
+# output in bare node, and read the stack.
+#
+# It deploys nothing and has no Cloudflare credentials. Delete it once the answer is recorded.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: OpenNext build, same env as the deploy
+        env:
+          NODE_OPTIONS: --max-old-space-size:7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
+        run: pnpm cf:build
+
+      - name: What the module does when it is evaluated
+        if: always()
+        run: |
+          set +e
+          echo "=== entry files ==="
+          ls -la .open-next/worker.js .open-next/server-functions/default/handler.mjs 2>&1 | head
+          echo
+          echo "=== import .open-next/worker.js in bare node ==="
+          node --input-type=module -e '
+            try {
+              await import("./.open-next/worker.js");
+              console.log("IMPORT OK: the module evaluated with no throw");
+            } catch (error) {
+              console.log("IMPORT THREW:", error && error.constructor && error.constructor.name);
+              console.log("MESSAGE:", error && error.message);
+              console.log("STACK:");
+              console.log((error && error.stack) || "(no stack)");
+            }
+          ' 2>&1 | tee import-probe.log
+          echo
+          echo "=== same for the server handler ==="
+          node --input-type=module -e '
+            try {
+              await import("./.open-next/server-functions/default/handler.mjs");
+              console.log("HANDLER IMPORT OK");
+            } catch (error) {
+              console.log("HANDLER THREW:", error && error.constructor && error.constructor.name);
+              console.log("MESSAGE:", error && error.message);
+              console.log("STACK:");
+              console.log((error && error.stack) || "(no stack)");
+            }
+          ' 2>&1 | tee -a import-probe.log
+          echo
+          echo "=== every .bind( in the built server bundle, with context ==="
+          grep -rn "\.bind(" .open-next/server-functions/default/handler.mjs 2>/dev/null | head -20 | tee -a import-probe.log
+
+      - name: Keep the probe output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: import-probe-${{ github.sha }}
+          path: import-probe.log
+          retention-days: 7
