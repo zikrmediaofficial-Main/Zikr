@@ -7,7 +7,7 @@ import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMini
 import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/offline-export-parent-scope.mjs';
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
-import { pageRequest, pageSizeFor, parseFilters, parseOrder } from "./lib/offline-export-keyset.mjs";
+import { pageRequest, pageSizeFor, parseFilters, parseOrder, retryPageSize } from "./lib/offline-export-keyset.mjs";
 import { planPackPrune } from "./lib/offline-pack-prune.mjs";
 import {
   assertDatasetWithinSizeCeiling,
@@ -237,7 +237,6 @@ async function fetchOrderedPage(table, filters, orderFilter) {
  * The size stays shrunk for the rest of that table's walk: a table that needed 125 rows once will
  * need it again a few pages later, and growing back would only spend another ceiling to learn that.
  */
-const MIN_PAGE_SIZE = 25;
 const pageSizes = new Map();
 function currentPageSize(table) {
   if (!pageSizes.has(table)) pageSizes.set(table, pageSizeFor(table));
@@ -261,30 +260,50 @@ async function fetchAll(table, filters) {
   let lastRow = null;
   for (;;) {
     const body = pageRequest({ table, order, predicates, after: lastRow, limit: pageSize });
-    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/offline_export_page`, {
-      method: 'POST',
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
-    });
+    let response;
+    try {
+      response = await fetch(`${supabaseUrl}/rest/v1/rpc/offline_export_page`, {
+        method: 'POST',
+        headers: {
+          apikey: apiKey,
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (error) {
+      // A page the client gave up on is not the same event as a page the database refused, but it
+      // costs the same: the run dies mid-walk and the pack is not written. On 2026-12-19 the hadith
+      // walk sat on one page for 120 s and took the whole refresh down, four and a half minutes in,
+      // because only a 57014 response was retried. Halve and ask for the same keyset position again.
+      // The request is a read, so retrying it cannot duplicate anything.
+      const gaveUp = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      const retryAt = gaveUp ? retryPageSize(pageSize) : null;
+      if (retryAt !== null) {
+        console.warn(
+          `[offline-export] ${table}: a page of ${pageSize} did not answer within 120 s (${error?.name}); retrying the same page at ${retryAt}`,
+        );
+        pageSize = retryAt;
+        pageSizes.set(table, retryAt);
+        continue;
+      }
+      throw error;
+    }
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 800);
       // 57014 is the database's statement ceiling, not a defect in the request: this page was too
       // big for the budget at that moment. Halve and ask for the same page again - lastRow is
       // untouched, so it is the same keyset position - down to a floor, where a page that still
       // crosses the ceiling is saying something else is wrong and the run should fail loudly.
-      if (response.status === 500 && detail.includes('57014') && pageSize > MIN_PAGE_SIZE) {
-        const halved = Math.max(MIN_PAGE_SIZE, Math.floor(pageSize / 2));
+      const retryAt = response.status === 500 && detail.includes('57014') ? retryPageSize(pageSize) : null;
+      if (retryAt !== null) {
         console.warn(
-          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${halved}`,
+          `[offline-export] ${table}: a page of ${pageSize} crossed the statement ceiling (57014); retrying the same page at ${retryAt}`,
         );
-        pageSize = halved;
-        pageSizes.set(table, halved);
+        pageSize = retryAt;
+        pageSizes.set(table, retryAt);
         continue;
       }
       throw new Error(`Offline export failed for ${table} (${response.status}): ${detail}`);
@@ -309,6 +328,33 @@ async function fetchAll(table, filters) {
 }
 
 const manifestPath = path.join(outputDir, 'manifest.json');
+
+// A way to see the prune's decision without taking it. The prune names every file it removes, but only
+// after removing it: a file baked into this directory by hand and never declared is gone by the time
+// anyone reads the log, and it is noticed when whatever read it stops working. This reads the manifest
+// that is on disk now, prints what the next export would delete, and stops before any database work.
+if (process.argv.includes('--prune-dry-run')) {
+  const onDisk = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const onDiskPaths = Object.values(onDisk.datasets ?? {})
+    .map((definition) => (typeof definition?.path === 'string' ? definition.path : null))
+    .filter((value) => value !== null);
+  const onDiskFiles = (await readdir(outputDir, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => entry.name);
+  console.log(`[offline-export] prune dry run: ${onDiskFiles.length} file(s) on disk, ${onDiskPaths.length} datasets declared by the manifest on disk`);
+  // The manifest on disk is both sides of the comparison, so nothing reads as a retired dataset here.
+  // What this reports is the undeclared file, which is the case with no other warning: the planner
+  // refuses it by name instead of removing it.
+  const dryPlan = planPackPrune({ files: onDiskFiles, declaredPaths: onDiskPaths, previousPaths: onDiskPaths });
+  for (const stalePath of dryPlan.remove) {
+    console.log(`[offline-export] prune dry run would remove ${stalePath}`);
+  }
+  if (dryPlan.remove.length === 0) {
+    console.log('[offline-export] prune dry run would remove nothing');
+  }
+  console.log(`[offline-export] prune dry run kept ${dryPlan.keep.length} file(s)`);
+  process.exit(0);
+}
 const { previous, previousKidsRows } = await loadPreviousOfflineSnapshot(
   manifestPath,
   path.join(outputDir, 'kids.json'),
@@ -477,7 +523,12 @@ const { remove: stalePaths } = planPackPrune({
 });
 for (const stalePath of stalePaths) {
   const relative = stalePath.replace(/^\/offline-content\/v1\//, "");
-  if (!relative || relative.includes("..")) continue;
+  if (!relative || relative.includes("..")) {
+    // Named rather than skipped: a path the loop declines to resolve is a file left in the directory
+    // that the next run will report as undeclared, and a silent continue is how that becomes a mystery.
+    console.log(`[offline-export] not removed, path does not resolve inside the pack directory: ${stalePath}`);
+    continue;
+  }
   await rm(path.join(outputDir, relative), { force: true });
   console.log(`[offline-export] removed ${stalePath}: no dataset in this manifest carries it`);
 }

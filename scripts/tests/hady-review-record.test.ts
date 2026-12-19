@@ -5,6 +5,10 @@
  * once, so a reviewer who read three was attesting to eight, and nothing said which text they had seen.
  * These are the properties that make the replacement a per-episode record rather than a smaller
  * all-or-nothing switch.
+ *
+ * This file is about the HUMAN half of that record: a person who reads a week records it here, and a
+ * machine may not be written down as that person. The gate's half - the approval it produces for a
+ * week it measured, with what was and was not checked - is scripts/tests/hady-verification-gate.test.ts.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -101,6 +105,11 @@ const data = readFileSync("src/features/videos/data/hady-episodes.ts", "utf8");
 assert.ok(!/export const HADY_REVIEW\b/.test(data), "the single approval constant is gone, not merely nulled");
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.ok(!worker.includes("HADY_REVIEW"), "and the worker no longer reads it");
-assert.match(worker, /resolveHadyEpisodeReview\(HADY_EPISODE_REVIEWS, episode\.week/, "the worker asks for the episode's own record");
+assert.match(
+  worker,
+  /approveHadyEpisodeForRender\(\{/,
+  "the worker asks the gate for the episode's own record, one week at a time",
+);
+assert.match(worker, /humanReviews: HADY_EPISODE_REVIEWS/, "and a human review for that week, when one exists, is folded in");
 
 console.log("hady review record: one approval, one episode, and it names the text it approved.");

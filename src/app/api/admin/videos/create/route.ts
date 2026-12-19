@@ -29,6 +29,9 @@ import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@/features/videos/shows/topic-backgrounds";
 import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
+import { approveHadyEpisodeForRender, measureHadySeason } from "@/features/videos/services/hady-episode-approval";
+import { buildMushafCorpus, type MushafAyahRow } from "@/features/videos/services/verse-gate";
+import { readPublicJson } from "@/lib/server/public-asset";
 import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
@@ -526,25 +529,47 @@ export async function POST(request: NextRequest) {
           sourceRefs: [{ kind: sourceKind, reference: verifiedSource.id, verified: true }],
         } : {}),
       }));
+      const week = Number.isInteger(Number(submittedContent.week)) ? Number(submittedContent.week) : 1;
+      // The gate measures the submitted segments before the admin's approval is recorded, so a
+      // submission with a segment resting on nothing - a quotation the verse does not carry, a
+      // retelling no verse can be found for - is refused here instead of at the render. The admin's
+      // approval is the approving authority; the measurements travel with it, week by week.
+      const humanReview = {
+        week,
+        reviewer: auth.profile.id,
+        reviewedAt: new Date().toISOString(),
+        shown: {
+          scriptSha256: hadyScriptSha256(segments),
+          artifact: "admin create route: the submitted segments, reviewed before submission",
+          sourceId: verifiedSource.id,
+        },
+      };
+      const corpus = buildMushafCorpus(await readPublicJson<MushafAyahRow[]>("quran/mushaf-hafs.json"));
+      const approval = approveHadyEpisodeForRender({
+        week,
+        sourceId: verifiedSource.id,
+        segments,
+        corpus,
+        humanReviews: [humanReview],
+        season: measureHadySeason(corpus),
+        now: new Date(),
+      });
+      if (!approval.approved) {
+        return NextResponse.json(
+          { error: "حلقة هادي لم تجتز فحص النص: " + approval.reason },
+          { status: 422 },
+        );
+      }
       const episode = {
-        week: Number.isInteger(Number(submittedContent.week)) ? Number(submittedContent.week) : 1,
+        week,
         titleAr: title,
         theme,
         background: backgroundForTheme(theme as keyof typeof SHOW_TOPIC_BACKGROUNDS),
         segments,
-        // The approval names what the reviewer approved: the digest of these segments as they will be
-        // read, the source they recite, and where the text was shown. Editing the script afterwards
-        // changes the digest and the approval stops covering it.
-        review: {
-          status: "approved" as const,
-          reviewer: auth.profile.id,
-          reviewedAt: new Date().toISOString(),
-          shown: {
-            scriptSha256: hadyScriptSha256(segments),
-            artifact: "admin create route: the submitted segments, reviewed before submission",
-            sourceId: verifiedSource.id,
-          },
-        },
+        // The approval names what it covers: the digest of these segments as they will be read, the
+        // source they recite, and what the gate measured. Editing the script afterwards changes the
+        // digest and the approval stops covering it.
+        review: approval.record,
       } as HadyEpisode;
       const knownBackgrounds = new Set(Object.values(SHOW_TOPIC_BACKGROUNDS).flatMap((entry) => [entry.primary, ...entry.alternates]));
       const episodeCheck = validateHadyEpisodeForProduction(episode, knownBackgrounds);

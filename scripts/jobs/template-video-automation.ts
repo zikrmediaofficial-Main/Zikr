@@ -98,7 +98,11 @@ import {
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
 import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
-import { measureFilmMotion } from "../../src/features/videos/services/film-motion";
+import {
+  measureFilmMotion,
+  MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
+  MOTION_STILL_RUN_LIMIT_SECONDS,
+} from "../../src/features/videos/services/film-motion";
 import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
@@ -193,7 +197,7 @@ import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATE
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
-import { resolveHadyEpisodeReview } from "../../src/features/videos/services/hady-episode-review";
+import { approveHadyEpisodeForRender, measureHadySeason, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -2356,12 +2360,25 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     text: episode[id],
     ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: source.id, verified: true }] } : {}),
   }));
-  const approval = resolveHadyEpisodeReview(HADY_EPISODE_REVIEWS, episode.week, segments, hadyEpisodeSourceId(segments));
+  // The approval is produced here, per episode, and it carries what the gate measured and what it
+  // could not. A week with a segment resting on nothing refuses on its own record and no other
+  // week is affected.
+  const approval = approveHadyEpisodeForRender({
+    week: episode.week,
+    sourceId: hadyEpisodeSourceId(segments),
+    segments,
+    corpus: mushafCorpus(),
+    humanReviews: HADY_EPISODE_REVIEWS,
+    season: measureHadySeason(mushafCorpus()),
+    now,
+  });
   if (!approval.approved) {
     console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
     return 0;
   }
-  const review = approval.review;
+  const review = approval.record;
+  console.log("[template-video] Hady week " + episode.week + " approved by " + review.approvedBy.kind + ": " + review.measured.summary);
+  console.log("[template-video] Hady week " + episode.week + " limits: " + review.measured.limits);
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,
@@ -3899,6 +3916,17 @@ export async function validateSourceContent(request: GeneratedRequest) {
     const episodeCheck = episode
       ? validateHadyEpisodeForProduction(episode, backgroundSet)
       : { ok: false, errors: ["Hady episode snapshot is missing."] };
+    // The row is not trusted to say it passed. The script is re-measured against the mushaf here and
+    // the record on the row has to agree with what the gate measures now.
+    const approvalCheck = episode
+      ? verifyHadyApprovalForRender({
+          review,
+          week: episode.week,
+          sourceId: hadyEpisodeSourceId(episode.segments),
+          segments: episode.segments,
+          corpus: mushafCorpus(),
+        })
+      : { ok: false as const, reason: "Hady episode snapshot is missing." };
     if (
       request.category !== "other" ||
       content.hadyShowId !== HADY_SHOW.id ||
@@ -3906,15 +3934,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
       episode.titleAr !== request.title ||
       episode.theme !== content.theme ||
       episode.background !== content.visualBackground ||
-      review?.status !== "approved" ||
-      typeof review.reviewer !== "string" ||
-      !review.reviewer.trim() ||
-      review.reviewer.startsWith("system:") ||
-      !review.reviewedAt ||
-      !Number.isFinite(Date.parse(String(review.reviewedAt))) ||
+      !approvalCheck.ok ||
       !episode.review ||
-      episode.review.reviewer !== review.reviewer ||
-      episode.review.reviewedAt !== review.reviewedAt ||
+      episode.review.status !== "approved" ||
+      episode.review.reviewedAt !== review?.reviewedAt ||
+      JSON.stringify(episode.review.approvedBy ?? null) !== JSON.stringify(review?.approvedBy ?? null) ||
       !reference ||
       reference.id !== content.sourceId ||
       reference.url !== content.sourceUrl ||
@@ -3924,7 +3948,10 @@ export async function validateSourceContent(request: GeneratedRequest) {
       !episodeCheck.ok ||
       text !== episode.segments.map((segment) => segment.text).join("\n\n")
     ) {
-      throw new Error("Hady episode failed server-side source, five-part script, Egyptian dialect, duration or human-review validation: " + episodeCheck.errors.join(" | "));
+      throw new Error(
+        "Hady episode failed server-side source, five-part script, Egyptian dialect, duration or approval validation: " +
+          [...episodeCheck.errors, ...(approvalCheck.ok ? [] : [approvalCheck.reason])].join(" | "),
+      );
     }
     const sourceCategory = reference.category as "quran" | "hadith" | "story";
     const source = await resolveVideoSource(sourceCategory, String(reference.id));
@@ -5239,11 +5266,19 @@ const assPath = temp + "/captions.ass";
     // on its lowest sampled second rather than its average. The first long film made under the look moved
     // for two seconds and sat still for 283; a mean would have called that acceptable.
     if (look.enabled) {
-      const motion = measureFilmMotion(outputPath, renderedDurationSeconds);
+      // The shape decides how long a page may hold still. A long-form film holds one page across a whole
+      // long ayah; a card film turns its page every few seconds, and the seconds between two turns
+      // measure as still even though the film is exactly what it should be. The rule used to demand a
+      // change in every second, which refused the form - see film-motion.ts for the measurements.
+      const stillRunLimitSeconds = request.content.longForm === true
+        ? MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS
+        : MOTION_STILL_RUN_LIMIT_SECONDS;
+      const motion = measureFilmMotion(outputPath, renderedDurationSeconds, { limitSeconds: stillRunLimitSeconds });
       if (!motion.ok) throw new Error(`Film rejected at render: ${motion.reason}`);
       console.log(
-        `[template-video] motion ${request.id}: lowest ${(motion.minimum * 100).toFixed(1)}% of pixels changed across ` +
-          `${motion.samples.length} sampled seconds of ${renderedDurationSeconds.toFixed(1)}s`,
+        `[template-video] motion ${request.id}: longest still stretch ${motion.runs.longestStillSeconds}s of a ` +
+          `${stillRunLimitSeconds}s limit, ${motion.runs.movingSeconds} of ${motion.runs.totalSeconds} seconds moving, ` +
+          `over ${renderedDurationSeconds.toFixed(1)}s`,
       );
     }
     await assertAudibleAudio(outputPath, signal);
