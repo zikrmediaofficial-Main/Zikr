@@ -240,7 +240,12 @@ export async function createVideoGenerationRequest(data: {
 export async function getPendingVideoRequests(limit = 100): Promise<VideoGenerationRequest[]> {
   try {
     const rows = await supabaseServerAdminRequest<unknown>(
-      `/rest/v1/video_generation_requests?status=eq.pending&order=created_at.asc&limit=${Math.max(1, Math.min(500, limit))}`,
+      // video_url=is.null is not an optimisation, it is the difference between generating a film and
+      // generating over one. A handmade episode that was written with the default status (pending)
+      // and a video_url already set is work that is done, and on 2026-12-19 one of them
+      // (99f2f603, «أنبياء الله — الحلقة ٢: نوح») was claimed by this query at 05:23 and would have
+      // been re-rendered on top of a finished film. A row with a film has nothing to generate.
+      `/rest/v1/video_generation_requests?status=eq.pending&video_url=is.null&order=created_at.asc&limit=${Math.max(1, Math.min(500, limit))}`,
     );
     if (!Array.isArray(rows)) {
       throw new Error("Pending video request query returned an invalid row set.");

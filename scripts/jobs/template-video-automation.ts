@@ -115,6 +115,7 @@ import {
 } from "../../src/features/videos/services/video-queue-claim";
 import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
+import { decideStaleRecovery } from "@/features/videos/services/stale-request-recovery";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
 import { isVideoAutomationEnabled } from "../../src/features/videos/services/background-job-settings";
@@ -7049,14 +7050,24 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
   if (socialQueueRecovery.recovered > 0 || socialQueueRecovery.deferred > 0) {
     console.info("[template-video] Social queue handoff recovery:", JSON.stringify(socialQueueRecovery));
   }
-  const stale = await supabaseServerAdminRequest<Array<{ id: string; generation_attempts?: number | null; updated_at?: string | null }>>(
+  const stale = await supabaseServerAdminRequest<Array<{ id: string; generation_attempts?: number | null; updated_at?: string | null; video_url?: string | null }>>(
     `/rest/v1/video_generation_requests?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&select=id,generation_attempts,updated_at,video_url&limit=50`,
   );
   for (const request of stale ?? []) {
     const recoveryFilter = buildStaleVideoRequestRecoveryFilter(request.id, request.updated_at, staleBefore);
     if (!recoveryFilter) continue;
-    const attempts = (request.generation_attempts ?? 0) + 1;
-    const terminalStatus = attempts >= engineConfig().maxRetries ? "failed" : "retry_wait";
+    // A stale row with a film and no attempts was never attempted: it is a finished handmade
+    // episode that was written as pending and then claimed. Counting the recovery as an attempt
+    // (what this used to do) sent it to retry_wait, and the next run would have re-rendered over
+    // the finished film. It goes back to completed, and the row says why.
+    const recovery = decideStaleRecovery({
+      attempts: request.generation_attempts,
+      videoUrl: request.video_url,
+      maxRetries: engineConfig().maxRetries,
+    });
+    const neverAttempted = !recovery.countedAsAttempt;
+    const attempts = recovery.attempts;
+    const terminalStatus = recovery.status;
     const recoveredAt = new Date().toISOString();
     const recovered = await supabaseServerAdminRequest<Array<{ id: string }>>(
       `/rest/v1/video_generation_requests?${recoveryFilter}`,
@@ -7067,9 +7078,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           status: terminalStatus,
           generation_attempts: attempts,
           next_retry_at: terminalStatus === "retry_wait" ? new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString() : null,
-          last_attempt_at: recoveredAt,
-          error_message: terminalStatus === "failed" ? "تجاوزت عملية الفيديو حد المحاولات بعد الاستعادة." : "تمت استعادة عملية فيديو عالقة تلقائيًا.",
-          error_details: "The worker reclaimed a stale processing item and counted the recovery as an attempt.",
+          last_attempt_at: neverAttempted ? null : recoveredAt,
+          error_message: recovery.errorMessage,
+          error_details: recovery.errorDetails,
           updated_at: recoveredAt,
         }),
       },

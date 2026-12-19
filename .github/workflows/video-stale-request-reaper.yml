@@ -1,0 +1,46 @@
+name: video-stale-request-reaper
+
+# The reclaim already existed inside the worker run, which meant a row stuck in processing waited
+# for the next run — up to five and a half hours on the cron cadence — and said nothing. This is the
+# same decision on its own clock, and it writes a row into the panel's notifications when it acts.
+#
+# It does not start or stop anything and it never deletes: it moves a stale processing row to
+# completed (a film that exists), retry_wait, or failed, and records why on the row.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would be recovered without writing anything"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-stale-request-reaper
+  cancel-in-progress: false
+
+jobs:
+  reap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Reap stale video requests
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VIDEO_STALE_AFTER_MINUTES: ${{ vars.VIDEO_STALE_AFTER_MINUTES || '30' }}
+          VIDEO_MAX_RETRIES: ${{ vars.VIDEO_MAX_RETRIES || '3' }}
+          DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
+        run: pnpm exec tsx scripts/jobs/video-stale-request-reaper.ts
