@@ -21,6 +21,8 @@
  * clears on the next attempt, and an alarm that fires on it is an alarm people
  * turn off. Everything that is not auth-class stays under the stall rule below.
  */
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";

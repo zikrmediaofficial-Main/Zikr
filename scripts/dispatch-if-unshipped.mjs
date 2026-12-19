@@ -11,6 +11,8 @@
  * This closes that loop without adding a push trigger. The reasoning, the five guards and their
  * thresholds live in scripts/lib/dispatch-decision.mjs where a test can exercise them.
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { decideDispatch } from "./lib/dispatch-decision.mjs";
 
 const REPO = process.env.GITHUB_REPOSITORY ?? "zikrmediaofficial-Main/Zikr";
