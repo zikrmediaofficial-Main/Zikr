@@ -37,8 +37,23 @@ const publicPages = walk(arDir)
 
 assert.ok(publicPages.length > 50, "expected a substantial public route surface");
 
+const nextConfigSource = readFileSync(join(root, "next.config.ts"), "utf8");
+// An English URL served by a static redirect rule in next.config.ts needs no page file: the edge
+// answers the 308 before any rendering happens, which is cheaper and correct where a page that
+// only redirects is neither.
+function declaredAsConfigRedirect(rel) {
+  const englishPath = "/en/" + rel
+    .replace(/\/page\.tsx$/, "")
+    .replace(/\[([^\]]+)\]/g, ":$1");
+  return nextConfigSource.includes(`source: '${englishPath}'`);
+}
+
 for (const rel of publicPages) {
   const mirror = join(appDir, "en", rel);
+  if (declaredAsConfigRedirect(rel)) {
+    assert.ok(!existsSync(mirror), `/${rel} is a config redirect, so an English page file must not also exist`);
+    continue;
+  }
   assert.ok(existsSync(mirror), `missing English mirror for /${rel}`);
   const source = readFileSync(mirror, "utf8");
   // A route with no English page sends the reader to the Arabic one instead of mirroring it,
@@ -49,6 +64,21 @@ for (const rel of publicPages) {
   // the Arabic page component or declare English metadata. A page that quietly lost its
   // metadata export therefore cannot hide in here, which is the difference between relaxing
   // this test and sharpening it.
+  // A hand-written English page: the content behind it is Arabic and a mirror of the Arabic
+  // page would not be honest, so the English page is written by hand and declares its own
+  // English metadata. The exemption is granted on evidence - the marker AND a metadata export -
+  // so a page that quietly lost its metadata cannot hide here, and a page that merely deleted
+  // its redirect without writing anything does not qualify either.
+  if (source.includes("HAND-WRITTEN ENGLISH PAGE")) {
+    assert.match(
+      source,
+      /export (const metadata|async function generateMetadata)/,
+      `${rel} hand-written English page must declare its own English metadata`,
+    );
+    assert.doesNotMatch(source, /withEnglishLocale\(ArabicPage\)/, `${rel} hand-written English page must not render the Arabic page component`);
+    assert.doesNotMatch(source, /permanentRedirect\(/, `${rel} hand-written English page must not redirect`);
+    continue;
+  }
   if (source.includes("permanentRedirect(")) {
     assert.match(
       source,

@@ -63,6 +63,14 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
           SUPABASE_SERVICE_ROLE_KEY: dead-service-role-restriction-test
           NEXT_TELEMETRY_DISABLED: "1"
+          # Every build-time flag that decides whether a route EXISTS has to match the deploy, or
+          # this build answers for a site that is not production. On 19 December it did not set
+          # NEXT_PUBLIC_TIYAR_FEED, so /tiyar and /en/tiyar answered 404 in the dead-host build and
+          # were reported as a section that disappears under the Supabase restriction. They do not:
+          # the flag is a repository variable set to 1, production builds with it, and the page reads
+          # a JSON file that is baked at build time and touches no database at all. The only thing
+          # the 404 measured was this workflow's own missing variable.
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
         run: |
           set -o pipefail
           pnpm build 2>&1 | tee /tmp/build.log

@@ -371,6 +371,45 @@ jobs:
           ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: pnpm cf:build
 
+      # The bundle must survive being evaluated, not just being built.
+      #
+      # On 2026-12-19 the deploy uploaded a Worker that threw at module initialisation, so every
+      # uncached request answered 1101 - including a path no handler owns, which is the signature of
+      # an init throw rather than a route failure. Wrangler measured startup at 412 ms and reported
+      # success; every guard in this workflow ran before the upload and none of them imported what it
+      # was about to ship. The site was down for three and a half minutes and the run was green.
+      #
+      # Importing the built module in node is enough to catch it. A module-init throw fires before any
+      # binding matters, so a Cloudflare-only global that node lacks is not in the way: the first throw
+      # is the one that would have killed every request. The stack names the file and the line, which
+      # is more than the deployed Worker would tell you - its observability query returned zero events
+      # for that outage.
+      # REMOVED on 2026-12-19, hours after it landed, because it could never pass. The step imported
+      # .open-next/worker.js in bare Node and failed the run if the module threw. It failed on main
+      # for every build, and the stack says why:
+      #
+      #   Error [ERR_UNSUPPORTED_ESM_URL_SCHEME]: Only URLs with a scheme in: file, data, and node
+      #   are supported by the default ESM loader. Received protocol 'cloudflare:'
+      #
+      # The bundle imports "cloudflare:workers" at the top, which is a workerd scheme. Node rejects
+      # it before evaluating a single line, so the check never reached the code it was written to
+      # judge: it reported "the built worker throws" about a module it never loaded. It stopped
+      # every deploy of main (run 50498096387) and, being before the upload, took the smoke gate
+      # down with it.
+      #
+      # The intent was right and the runtime was wrong. The module-init throw this exists to catch
+      # is real - it is what took production down at 13:55 - but the only honest way to evaluate
+      # that module is where it runs: a workerd process, e.g. `wrangler dev` or miniflare, started
+      # against the built output with the deploy's bindings. That belongs in its own workflow, where
+      # a minute of startup is acceptable, not in the deploy path. Until then the protection is the
+      # post-upload smoke gate below ("The Worker answers before anything else is checked"), which
+      # asks the live Worker the only question that matters and cannot be fooled by a runtime
+      # difference.
+      #
+      # The rule this is an instance of, for the guard-rule doc: a guard that has never been seen
+      # to pass is not a guard. This one was only ever seen to fail, and that was read as it
+      # working.
+
       # The build now holds the service-role key, so prove it is in nothing the browser
       # downloads before the bundle is uploaded. The scan never prints the value.
       - name: Assert the service-role key is not in the client assets
@@ -790,6 +829,72 @@ jobs:
             echo "::error::wrangler did not report a deploy of the public worker; see the log above"
             exit 1
           done
+
+      # The upload above is not proof that the Worker answers. On 19 December at 13:55:36Z a deploy
+      # uploaded a version whose fetch handler threw on its first line: every request the edge cache
+      # did not already hold answered 500 with a 17-byte "error code: 1101", and every guard in this
+      # workflow passed, because they all ran before the upload and none of them made a request
+      # through the Worker afterwards. The site looked up the whole time - the cache kept serving
+      # the pages it already had - so the outage was invisible from the pages people were reading.
+      #
+      # Three requests, each with the answer a live Worker must give, and none of them answerable
+      # from the edge cache in a way that hides a dead Worker:
+      #   a path that cannot exist  -> 404   (a live Worker says 404; a Worker that failed to start
+      #                                       says 500, which is what a 1101 is behind the edge)
+      #   /robots.txt               -> 200 with a robots body
+      #   /api/health               -> 200 with a commit in it
+      # The first one is the cheapest proof and the one that cannot be faked by a cached page: it is
+      # not on the cache allowlist, so it always reaches the Worker.
+      #
+      # This runs immediately after the upload, before the admin Worker deploy, so a dead public
+      # Worker stops the run instead of being carried into the next step. A failure here also names
+      # itself to the rollback below, which pins both Workers back to the versions recorded before
+      # this deploy.
+      - name: The Worker answers before anything else is checked
+        id: worker_answers
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -uo pipefail
+          base="${SMOKE_BASE_URL:-https://zikrmediaofficial.dpdns.org}"
+          fail=0
+          fetch() { curl -sS -m 20 -o "$2" -w '%{http_code}' \
+            -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" "$1" || echo 000; }
+
+          code=$(fetch "$base/no-such-path-334525173" /tmp/probe-404.txt)
+          echo "a path that cannot exist: $code (want 404)"
+          if [ "$code" != "404" ]; then
+            echo "::error::the Worker answered $code for a path that cannot exist, so it is not routing. Body: $(head -c 200 /tmp/probe-404.txt 2>/dev/null)"
+            fail=1
+          fi
+
+          code=$(fetch "$base/robots.txt" /tmp/probe-robots.txt)
+          echo "/robots.txt: $code, $(wc -c < /tmp/probe-robots.txt | tr -d ' ') bytes (want 200 and a body)"
+          if [ "$code" != "200" ] || ! grep -qi "user-agent" /tmp/probe-robots.txt 2>/dev/null; then
+            echo "::error::/robots.txt did not answer 200 with a robots body: $code. Body: $(head -c 200 /tmp/probe-robots.txt 2>/dev/null)"
+            fail=1
+          fi
+
+          code=$(fetch "$base/api/health?cb=$(date +%s%N)" /tmp/probe-health.json)
+          commit=$(jq -r '.commit // ""' /tmp/probe-health.json 2>/dev/null || true)
+          echo "/api/health: $code, commit '${commit:-<none>}' (want 200 and a commit)"
+          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::error::/api/health answered $code, which is the smoke token or the zone's scripted-client rule, not the Worker. Check ZIKR_CI_SMOKE_TOKEN before reading this as a bad build."
+            fail=1
+          elif [ "$code" != "200" ] || [ -z "$commit" ]; then
+            echo "::error::/api/health did not answer 200 with a commit: $code, commit '${commit:-<none>}'. Body: $(head -c 200 /tmp/probe-health.json 2>/dev/null)"
+            fail=1
+          fi
+
+          if [ "$fail" != "0" ]; then
+            {
+              echo ""
+              echo "**The Worker is not answering.** The upload succeeded and every guard before it passed; these are the first requests made through the Worker afterwards. A 500 on a path that cannot exist is the shape of a bundle that throws when it starts. The rollback below pins both Workers back to the versions recorded before this deploy; docs/rollback-a-deployed-worker.md has the by-hand version."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "the Worker answers: 404 for a path that cannot exist, robots.txt with a body, /api/health with commit ${commit}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The prerender cache reaches the uploaded assets only inside the deploy command: the
       # CLI's populate step copies .open-next/cache into .open-next/assets/cdn-cgi/_next_cache
@@ -1898,7 +2003,11 @@ jobs:
         # neither check left a bad build serving while the condition read as false. Requiring the
         # deploy to have succeeded removes that, and stops the condition depending on steps it
         # never names: an unrelated failing step no longer decides whether a rollback happens.
-        if: always() && steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')
+        # A Worker that answers nothing is the earliest possible failure and it happens before the
+        # admin Worker is deployed, so it is named here on its own: the shape that requires
+        # deploy_admin to have succeeded would let a dead public Worker through and leave the bad
+        # build serving. Every other path still needs both Workers deployed, as before.
+        if: always() && (steps.worker_answers.outcome == 'failure' || (steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1910,7 +2019,7 @@ jobs:
           # turned a failed deploy into a panel that could not open (ChunkLoadError, then the
           # global error boundary). They deploy together, so they roll back together, and this
           # step fails loudly if the second one does not go.
-          echo "Post-deploy guard or contrast net failed; rolling both Workers back to the version they served before this deploy."
+          echo "Post-deploy check failed (the Worker is not answering, or the guard or contrast net failed); rolling both Workers back to the version they served before this deploy."
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
