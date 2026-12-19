@@ -52,7 +52,10 @@ export const EXPECTED_PLATFORM_PAGES = 253;
 // 109: the promo-render route (which starts a render) and the manual-episode placement route both
 // arrived today. The number is the count of handlers the audit must find, so it moves with a route
 // rather than being a coincidence.
-export const EXPECTED_PLATFORM_APIS = 109;
+// The newest is /api/admin/social/queue/[id]/text, the PATCH that corrects a queued film's caption
+// in place instead of re-placing the film (which risked a second row for the same video). It is one
+// route, not a surface: text is editable on a queued row, facts are not.
+export const EXPECTED_PLATFORM_APIS = 110;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

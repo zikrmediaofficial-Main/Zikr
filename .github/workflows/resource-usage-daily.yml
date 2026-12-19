@@ -37,6 +37,11 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # Without the account id the collector cannot ask the Worker counter at all, and it
+          # printed "worker invocations not measured" on every daily run - a monitor with a
+          # permanently empty field reads as a clean one. The deploy job has passed this for
+          # months; this workflow never did.
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}

@@ -1,28 +1,25 @@
 #!/usr/bin/env node
 /**
- * Notice when production is behind main, and put it right.
+ * Notice when production is behind main, and say so.
  *
  * On 2026-12-18 the licences page sat merged and invisible for an hour, three deploys failed in a
  * row on their own gate, and a publish nearly left a film unverified - every one of those was a
- * moment where production trailed main and nothing was watching. site-health already reads
- * /api/health and reports the served commit, but reporting is half a mechanism: it tells you the
- * thing is wrong and leaves it wrong.
+ * moment where production trailed main and nothing was watching.
  *
- * So this compares the served commit against main's head and dispatches the deploy when they differ.
- * It uses the dispatch rather than a push because the push trigger is deliberately off and that
- * switch belongs to the owner.
+ * The first version of this file fixed that by DISPATCHING the deploy when the two commits differed.
+ * That was wrong twice over. The push trigger is off because the owner asked that merging stop
+ * deploying until he says the word, and a health check that can deploy is a second, quieter answer to
+ * a question he has answered himself. It also cannot work: site-health runs with the workflow token,
+ * which answers `403 Resource not accessible by integration` on a dispatch, so the check went red
+ * every fifteen minutes about a state that was true, expected, and not its to change.
  *
- * It runs as a step of site-health.yml rather than in a scheduled job of its own: that job already
- * holds the served commit and already runs every fifteen minutes, and a second watcher reading the
- * same endpoint for the same fact would leave the next person guessing which one owns production.
+ * So this reports and stops. The verdict is deliberately green: merges not deploying is the designed
+ * behaviour today, so "production is N commits behind main" is a fact to print, not a failure. What
+ * would be red is an unknown - if either commit cannot be read, that is said out loud rather than
+ * passing as agreement.
  *
- * Three guards, for the same reasons the publisher's rebuild has them:
- *   1. Never stack: if a deploy run is queued or running, do nothing - it may already be carrying
- *      this.
- *   2. Never retry a failed deploy from here. A failure is a person's to read; a loop that redeploys
- *      over a red gate is how a bad tree reaches production at 04:00.
- *   3. Say what it did, once, in the log and the job summary - a dispatch nobody can see is the
- *      silence this was written to remove.
+ * A red every fifteen minutes about an expected state is the metronome the slot guard was fixed to
+ * stop being, and the same rule applies here: alarm on the transition, not on the condition.
  */
 
 const SITE_URL = process.env.SITE_URL || "https://zikrmediaofficial.dpdns.org";
@@ -88,26 +85,35 @@ async function main() {
     return;
   }
 
-  const active = await activeDeploy();
-  if (active) {
-    console.log(
-      `[deploy-drift] deploy run ${active.id} is ${active.status} on ${String(active.head_sha ?? "").slice(0, 8)}: it may already be carrying this, so nothing is dispatched`,
-    );
-    return;
+  // How far behind, by compare rather than by counting commits by hand: `behind_by` is the number of
+  // commits main carries that production does not, which is the sentence a person wants to read.
+  let behind = null;
+  try {
+    const compare = await github(`/repos/${REPO}/compare/${served}...${head}`);
+    behind = typeof compare.behind_by === "number" ? compare.behind_by : null;
+  } catch (error) {
+    console.log(`[deploy-drift] could not compare the two commits (${error.message}); reporting the pair only`);
   }
 
-  await github(`/repos/${REPO}/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`, {
-    method: "POST",
-    body: JSON.stringify({ ref: BRANCH }),
-  });
-  console.log(
-    `[deploy-drift] DISPATCHED ${DEPLOY_WORKFLOW} on ${BRANCH}: production was ${served.slice(0, 8)}, main is ${head.slice(0, 8)}`,
-  );
+  const active = await activeDeploy();
+  const activeNote = active
+    ? ` A deploy run ${active.id} is ${active.status} on ${String(active.head_sha ?? "").slice(0, 8)}.`
+    : "";
+  const line =
+    `[deploy-drift] production is ${behind === null ? "behind" : behind + " commit(s) behind"} main: ` +
+    `served ${served.slice(0, 8)}, main ${head.slice(0, 8)}. Deploys are held by the owner, so this is a ` +
+    `report, not a failure.${activeNote}`;
+  console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
+  }
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
   main().catch(error => {
-    console.error(`[deploy-drift] failed: ${error.message}`);
-    process.exit(1);
+    // An unknown is said out loud and is not a pass - but it is also not this step's job to fail the
+    // health check: the probe above owns "the site is down", and this step owns "which commit".
+    console.log(`::warning::[deploy-drift] could not judge the drift: ${error.message}`);
   });
 }

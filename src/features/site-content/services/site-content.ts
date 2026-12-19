@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from 'react';
 import { createClient, supabaseServerContentRequest } from '@/lib/supabase/server';
 import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
@@ -101,9 +102,57 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
   }
 }
 
+/**
+ * The four settings every page's chrome reads: the document head (seo, social), the shell's
+ * nav and footer (social, section_visibility) and the theme (site_experience). They are the
+ * same rows on every route, so the four separate reads they used to cost are one request here.
+ *
+ * The memo matters as much as the batching. Next dedupes identical fetches inside one render
+ * only when no signal is attached (dedupe-fetch.js returns early on options.signal), and every
+ * read in lib/supabase/server.ts attaches an AbortSignal, so a second call for the same key
+ * inside one render reached the database again. `cache` keys on the filter string, so every
+ * caller that asks for the chrome set shares one statement.
+ */
+export const CHROME_SETTING_KEYS = ["seo", "social", "site_experience", "section_visibility"] as const;
+
+const CHROME_SETTING_FILTER = CHROME_SETTING_KEYS.map((key) => `"${key}"`).join(",");
+
+const readSettingBatch = cache(
+  async (filter: string): Promise<Record<string, SiteSettingValue | null>> => {
+    try {
+      const rows = await supabaseServerContentRequest<Array<{ key?: unknown; value?: unknown }>>(
+        `/rest/v1/site_settings?select=key,value&key=in.(${filter})`,
+        {
+          cache: "force-cache",
+          // One tag per key, so an admin save still invalidates exactly the key it saved.
+          next: { tags: filter.split(",").map((quoted) => `site-setting:${quoted.replace(/"/g, "")}`) },
+        },
+      );
+      const out: Record<string, SiteSettingValue | null> = {};
+      for (const row of rows ?? []) {
+        if (typeof row.key !== "string") continue;
+        out[row.key] = (row.value as SiteSettingValue) ?? null;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  },
+);
+
+export function getChromeSettings(): Promise<Record<string, SiteSettingValue | null>> {
+  return readSettingBatch(CHROME_SETTING_FILTER);
+}
 
 export async function getSectionVisibility(): Promise<Record<string, boolean>> {
-  const setting = await getSiteSetting("section_visibility");
+  return sectionVisibilityFrom(await getSiteSetting("section_visibility"));
+}
+
+/**
+ * The visibility map, from a setting that has already been read. The shell reads the chrome
+ * settings in one request, so it must not ask for this one again (see getChromeSettings).
+ */
+export function sectionVisibilityFrom(setting: SiteSettingValue | null): Record<string, boolean> {
   const legacySetting = setting as (SiteSettingValue & Record<string, unknown>) | null;
   const stored = setting?.visibility && typeof setting.visibility === "object"
     ? setting.visibility
@@ -122,7 +171,10 @@ export async function getSectionVisibility(): Promise<Record<string, boolean>> {
 
 
 export async function getSectionDisplayOrder(): Promise<string[]> {
-  const setting = await getSiteSetting("section_visibility");
+  return sectionOrderFrom(await getSiteSetting("section_visibility"));
+}
+
+export function sectionOrderFrom(setting: SiteSettingValue | null): string[] {
   const defaultOrder = CATALOG_ITEMS.map((item) => getCatalogItemKey(item.href));
   const storedOrder = Array.isArray(setting?.order)
     ? setting.order.filter((key): key is string => typeof key === "string")

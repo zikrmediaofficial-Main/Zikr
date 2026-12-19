@@ -287,6 +287,47 @@ export function uncoveredSlots(input: {
   return uncovered;
 }
 
+/**
+ * Whether the open slot issue already records this slot.
+ *
+ * The alarm is about the transition, not the condition: a slot that passed empty stays empty forever,
+ * so re-alarming on it every hour is a metronome. The open issue is the durable record, and this is how
+ * a run tells "this is news" from "this is the fact already on the board".
+ */
+export function slotAlreadyRecorded(issueBody: string | null | undefined, slotIso: string): boolean {
+  if (!issueBody || !slotIso) return false;
+  return issueBody.includes(slotIso);
+}
+
+/**
+ * The row that covered a slot, and how. Used in the closing comment, so the record says what filled the
+ * slot rather than only that it filled: a slot closed by a publish and a slot closed by a row being
+ * scheduled are different facts.
+ */
+export function coveringRowFor(
+  slotAt: number,
+  rows: readonly SlotRow[],
+  options: { toleranceMinutes?: number; coverMinutes?: number } = {},
+): { id: string; how: string; at: string } | null {
+  const toleranceMs = (options.toleranceMinutes ?? 5) * 60_000;
+  const coverMs = (options.coverMinutes ?? 90) * 60_000;
+  for (const row of rows) {
+    if (row.published_at) {
+      const published = Date.parse(row.published_at);
+      if (Number.isFinite(published) && published >= slotAt && published <= slotAt + coverMs) {
+        return { id: row.id ?? "(no id)", how: "published", at: new Date(published).toISOString() };
+      }
+    }
+    if (row.scheduled_at) {
+      const at = Date.parse(row.scheduled_at);
+      if (Number.isFinite(at) && Math.abs(at - slotAt) <= toleranceMs) {
+        return { id: row.id ?? "(no id)", how: "scheduled", at: new Date(at).toISOString() };
+      }
+    }
+  }
+  return null;
+}
+
 /** "16:00" for minute 960, so an issue title reads like a clock. */
 export function clockLabel(minutesOfDay: number): string {
   const hour = Math.floor(minutesOfDay / 60);
@@ -486,6 +527,18 @@ async function githubFetch(path: string, init: RequestInit = {}) {
  * One issue, not one per hour: reuse the open STALL issue and comment on it.
  * The workflow's own GITHUB_TOKEN opens it, so no extra secret is needed.
  */
+/** The open issue for a prefix, with its body, so a run can tell what it already reported. */
+export async function findOpenIssue(titlePrefix: string): Promise<{ number: number; body: string } | null> {
+  const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
+  // No token or no repository is an unreadable issue, not an empty one. The caller must see the
+  // difference: an issue it cannot read is an unknown, and an unknown is not a pass.
+  if (!listing) throw new Error("no GitHub token or repository in the environment");
+  if (!listing.ok) throw new Error(`the issue list answered HTTP ${listing.status}`);
+  const open = (await listing.json()) as Array<{ number: number; title: string; body?: string | null }>;
+  const existing = open.find((issue) => issue.title.startsWith(titlePrefix));
+  return existing ? { number: existing.number, body: existing.body ?? "" } : null;
+}
+
 export async function openOrUpdateStallIssue(title: string, body: string, titlePrefix: string = STALL_TITLE_PREFIX) {
   const env = githubEnv();
   if (!env) return "issue: no GitHub token or repository in the environment";
@@ -643,6 +696,7 @@ async function main() {
     latestSlotUncovered: false,
     readError: null,
   };
+  let slotRowsRead: SlotRow[] = [];
   try {
     const slots = await loadVideoPublishSlots();
     // Rows scheduled in the window OR published in it. The first version filtered on scheduled_at
@@ -656,6 +710,7 @@ async function main() {
       + ",and(published_at.gte." + slotSince + ",published_at.lte." + slotUntil + "))"
       + "&order=scheduled_at.asc&limit=500",
     );
+    slotRowsRead = slotRows;
     const occurrences = slotOccurrences(slots, slotFrom, now, slotTimeZone);
     const uncovered = uncoveredSlots({
       slots,
@@ -792,18 +847,44 @@ async function main() {
       "",
       "This issue closes itself when the most recent slot is covered again. One issue, updated in place, not one per slot.",
     ].join("\n");
-    const slotResult = dryRun
-      ? "slot issue: dry run, not opened"
-      : await openOrUpdateStallIssue(slotTitle, slotBody, SLOT_TITLE_PREFIX);
-    console.log("[publish-stall-guard] " + slotResult);
-    console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + ".");
-    process.exitCode = 1;
+    // The alarm is about the transition. A slot that passed empty stays empty forever, so the run is
+    // red only when this slot is NOT already on the open issue; otherwise it exits 0 and says where the
+    // fact is recorded. If the issue cannot be read, that is an unknown and an unknown is not a pass.
+    let alreadyRecorded: { number: number } | null = null;
+    let unknown = false;
+    if (!dryRun) {
+      try {
+        const open = await findOpenIssue(SLOT_TITLE_PREFIX);
+        if (open && slotAlreadyRecorded(open.body, latest)) alreadyRecorded = { number: open.number };
+      } catch (error) {
+        unknown = true;
+        console.error("[publish-stall-guard] could not read the open slot issue (" + (error instanceof Error ? error.message : String(error)) + "); treating the slot as unrecorded and staying red.");
+      }
+    }
+    if (alreadyRecorded) {
+      console.log("[publish-stall-guard] one slot empty (" + clockLabel(latestMinutes) + " Cairo on " + latest.slice(0, 10) + "), already recorded in #" + alreadyRecorded.number + "; no new information, run stays green.");
+    } else {
+      const slotResult = dryRun
+        ? "slot issue: dry run, not opened"
+        : await openOrUpdateStallIssue(slotTitle, slotBody, SLOT_TITLE_PREFIX);
+      console.log("[publish-stall-guard] " + slotResult);
+      console.error("[publish-stall-guard] SLOT: no row was scheduled for the " + clockLabel(latestMinutes) + " Cairo slot on " + latest.slice(0, 10) + "." + (unknown ? " The open issue could not be read, so this is reported regardless." : ""));
+      process.exitCode = 1;
+    }
   } else {
+    const latestAt = slotCoverage.latestSlotAt ? Date.parse(slotCoverage.latestSlotAt) : Number.NaN;
+    const filler = Number.isFinite(latestAt)
+      ? coveringRowFor(latestAt, slotRowsRead, { toleranceMinutes: slotToleranceMinutes, coverMinutes: slotCoverMinutes })
+      : null;
     const closed = dryRun
       ? "slot issue: dry run, not closed"
       : await closeStallIssues(
         "Slot coverage at " + new Date(now).toISOString() + ": the most recent slot ("
-        + (slotCoverage.latestSlotAt ?? "none in the window") + ") has a row scheduled for it. Closing.",
+        + (slotCoverage.latestSlotAt ?? "none in the window") + ") is covered"
+        + (filler
+          ? " by row " + filler.id + ", " + filler.how + " at " + filler.at + "."
+          : " and no covering row could be named.")
+        + " Closing.",
         SLOT_TITLE_PREFIX,
       );
     console.log("[publish-stall-guard] " + closed);

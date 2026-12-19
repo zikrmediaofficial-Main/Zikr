@@ -16,9 +16,10 @@ name: ZIKR Site Health
 
 on:
   schedule:
-    # Every fifteen minutes, off the quarter hour so it does not pile onto the publisher's
-    # ticks at :07 :22 :37 :52 or the stall guard at :23.
-    - cron: "3,18,33,48 * * * *"
+    # A FALLBACK. The quarter-hour check is dispatched by the Worker's cron trigger, because GitHub
+    # dropped 67 of 96 scheduled fires in a measured day. This hourly run covers a Worker cron that
+    # is wrong or a missing dispatch token, so a dead site is still noticed within the hour.
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -264,6 +265,9 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/ci/deploy-drift-watch.mjs
 
+      # No dispatch: this step reports the drift and stops. The token it runs with cannot dispatch
+      # (403 Resource not accessible by integration), and the push trigger is off by the owner's
+      # decision, so production trailing main is a fact to print rather than a failure to raise.
       - name: Note a filtered probe without failing
         if: steps.probe.outputs.verdict == 'edge_challenge'
         run: echo "::warning::The site answered with an edge challenge to this runner. That is a filter on the runner, not evidence about the site, so it does not fail the check."

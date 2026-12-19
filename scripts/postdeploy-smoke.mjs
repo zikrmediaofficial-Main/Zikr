@@ -604,7 +604,8 @@ try {
       const drawer = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(function(){
-          // Scoped to the drawer by id. `[role="dialog"]` answers with whichever dialog is first
+          // Scoped to the drawer by id. The [role="dialog"] selector answers with whichever dialog
+          // is first
           // in the document, so a failure in this block could be reported against an element that
           // is not the drawer at all - and on 2026-12-18 the failure message could not be told
           // apart from that case.

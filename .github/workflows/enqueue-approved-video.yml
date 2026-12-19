@@ -59,6 +59,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
+      # The enqueue runs the caption glyph gate, which reads a frame from the rendered file. Without
+      # ffmpeg on PATH that gate cannot run, and it refuses rather than queueing unverified - which is
+      # the right behaviour and is why this step is here.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -1
+
       - name: Refuse without a service-role key
         shell: bash
         env:

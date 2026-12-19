@@ -451,6 +451,12 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # The thousand hadith detail pages are baked here and nowhere else. The project logs
+          # showed 748,703 reads of `hadiths` in 24 hours - one per prerendered page per build -
+          # because every gate and mirror build baked them too, roughly a thousand rows for every
+          # pull request. This build still bakes them, so production is unchanged; a build without
+          # this flag renders the route on demand and the pages still answer.
+          HADITH_PRERENDER: "1"
           # Prerendered routes read the database the same way the Worker does. Without
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.

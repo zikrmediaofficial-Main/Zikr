@@ -81,6 +81,25 @@ const PROPHET_LIST_COLUMNS = [
   "published",
 ].join(",");
 
+/**
+ * The same list for the index page, which renders the name, the thumbnail, three clamped
+ * lines of the bio and the story counts — and nothing else. The four place columns are
+ * detail-page fields: the index never reads them, so it does not ask for them. The bio stays
+ * because the card shows its opening lines.
+ */
+const PROPHET_INDEX_COLUMNS = [
+  "id",
+  "slug",
+  "name_ar",
+  "name_en",
+  "bio_ar",
+  "bio_en",
+  "featured_image_url",
+  "thumbnail_url",
+  "order_num",
+  "published",
+].join(",");
+
 // Resolved rows only: a cached promise does not survive a reused isolate.
 let offlineProphets: Prophet[] | null = null;
 let offlineSections: ProphetSection[] | null = null;
@@ -189,9 +208,11 @@ function mapFallbackProphet(
   };
 }
 
-async function getDatabaseProphets(): Promise<Prophet[] | null> {
+async function getDatabaseProphets(
+  columns: string = PROPHET_LIST_COLUMNS,
+): Promise<Prophet[] | null> {
   const rows = await supabaseServerContentRequest<ProphetRow[]>(
-    `/rest/v1/prophets?select=${PROPHET_LIST_COLUMNS}&published=eq.true&order=order_num.asc`,
+    `/rest/v1/prophets?select=${columns}&published=eq.true&order=order_num.asc`,
   ).catch((error) => {
     console.error("[prophets] Failed to fetch published prophets:", error);
     return null;
@@ -200,7 +221,9 @@ async function getDatabaseProphets(): Promise<Prophet[] | null> {
   return rows === null ? null : rows.map(mapProphetRow);
 }
 
-export async function getProphets(): Promise<Prophet[]> {
+export async function getProphets(
+  options: { forIndex?: boolean } = {},
+): Promise<Prophet[]> {
   let offline: Prophet[] = [];
   try {
     offline = await loadOfflineProphets();
@@ -208,7 +231,9 @@ export async function getProphets(): Promise<Prophet[]> {
     console.error("[prophets] Offline prophet catalogue unavailable:", error);
   }
 
-  const database = isSupabaseConfigured() ? await getDatabaseProphets() : null;
+  const database = isSupabaseConfigured()
+    ? await getDatabaseProphets(options.forIndex ? PROPHET_INDEX_COLUMNS : PROPHET_LIST_COLUMNS)
+    : null;
   if (database !== null) {
     if (database.length) return resolveCanonicalPublished(database, offline);
     // A successful empty published query may use only fallback slugs that are
@@ -314,7 +339,8 @@ export async function getProphetBySlug(slug: string): Promise<ProphetDetail | nu
   return fallback ? { ...fallback, sections: [] } : null;
 }
 export async function getProphetsWithStats(): Promise<ProphetWithStats[]> {
-  const prophets = await getProphets();
+  // Only the index page calls this, and the index does not render the place columns.
+  const prophets = await getProphets({ forIndex: true });
   if (!prophets.length) return [];
 
   const stats = new Map<string, { chars: number; sections: number }>();
