@@ -218,6 +218,22 @@ jobs:
         run: echo "${GITHUB_WORKSPACE}/vendor" >> "$GITHUB_PATH"
         timeout-minutes: 5
 
+      - name: Ensure ffprobe for the recitation gate's duration reads
+        # The pinned vendor binary is ffmpeg only: it has no ffprobe, and the recitation gate measures
+        # a file's duration with ffprobe. Run 50468520853 failed on exactly that - FileNotFoundError
+        # 'ffprobe' - one step after the ffmpeg fix made the suite run at all. The Quality Gate job
+        # installs the distro package for the frame measurement and gets both binaries; this job now
+        # does the same, so the deploy gate checks what the gate that approved the merge checked.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffprobe -version | head -n 1
+        timeout-minutes: 5
+
       - name: Install ripgrep
         # build-scoped-cache.test.ts scans the source with rg, deliberately: a hand-rolled walker over
         # the tree would be slower and would quietly scan less. The runner image does not carry it, so
