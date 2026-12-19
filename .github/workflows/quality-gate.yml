@@ -516,13 +516,24 @@ jobs:
       # mode is the difference between a green that means something and a green that means nothing.
       - name: Say which mode this build runs in
         shell: bash
+        # A warning is not enough for a branch in this repository: a green that quietly built as a
+        # preview is exactly the defect this step exists for, with better logging. A fork genuinely
+        # cannot be given a repository secret, so it degrades and says so and the run continues;
+        # anything pushed here builds the way production builds or does not report success.
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
           if [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
             echo "Server-admin Supabase: enabled - the service-role key is present in this job, so build-time reads run with it, as the module intends."
-          else
-            echo "::warning::Server-admin Supabase: DEGRADED to the anon key - no service-role key in this job. Public content reads fall back and say so once; any build-time server-admin read will throw. This is the preview mode, not the gate's mode."
+            exit 0
           fi
+          if [ "${HEAD_REPO}" != "${GITHUB_REPOSITORY}" ]; then
+            echo "::warning::Server-admin Supabase: DEGRADED to the anon key - this is a pull request from ${HEAD_REPO}, which cannot be given a repository secret. Public content reads fall back and say so once; a build-time server-admin read would throw. Preview mode, accepted for a fork."
+            exit 0
+          fi
+          echo "::error::Server-admin Supabase: DEGRADED to the anon key on a branch of this repository. The service-role key is a repository secret and this job passes it, so its absence means the secret is gone or renamed. Refusing to report a green build that ran as a preview: fix the secret, or say in the workflow why this job should build without it."
+          exit 1
 
       - name: Build the application
         shell: bash
