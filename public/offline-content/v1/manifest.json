@@ -1,11 +1,6 @@
 {
-  "version": "20261219-20261219043008",
-  "generatedAt": "2026-12-19T04:30:08.168Z",
-  "migrations": {
-    "latest": "20261219023000_offline_export_page_direction_and_empty_where.sql",
-    "count": 619,
-    "sha256": "b128b32b0a033d09e826f08a427930448e1d159868b616d1746c5e0f749953d2"
-  },
+  "version": "20261203-20261203112603",
+  "generatedAt": "2026-12-03T11:26:03.749Z",
   "source": "Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor",
   "licenseNote": "Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.",
   "staleDatasets": [],
@@ -36,7 +31,7 @@
     },
     "hadith": {
       "path": "/offline-content/v1/hadith.json",
-      "count": 36296,
+      "count": 2964,
       "source": "supabase",
       "stale": false
     },
@@ -48,7 +43,7 @@
     },
     "prophet_sections": {
       "path": "/offline-content/v1/prophet_sections.json",
-      "count": 237,
+      "count": 175,
       "source": "supabase",
       "stale": false
     },
@@ -60,7 +55,7 @@
     },
     "battle_events": {
       "path": "/offline-content/v1/battle_events.json",
-      "count": 165,
+      "count": 84,
       "source": "supabase",
       "stale": false
     },
@@ -78,19 +73,19 @@
     },
     "articles": {
       "path": "/offline-content/v1/articles.json",
-      "count": 175,
+      "count": 109,
       "source": "supabase",
       "stale": false
     },
     "duas": {
       "path": "/offline-content/v1/duas.json",
-      "count": 48,
+      "count": 50,
       "source": "supabase",
       "stale": false
     },
     "kids": {
       "path": "/offline-content/v1/kids.json",
-      "count": 46,
+      "count": 45,
       "source": "supabase",
       "stale": false
     },
@@ -108,13 +103,13 @@
     },
     "article_categories": {
       "path": "/offline-content/v1/article_categories.json",
-      "count": 9,
+      "count": 5,
       "source": "supabase",
       "stale": false
     },
     "companion_stories": {
       "path": "/offline-content/v1/companion_stories.json",
-      "count": 22,
+      "count": 21,
       "source": "supabase",
       "stale": false
     },
@@ -184,6 +179,7 @@
     "/battles/safwan",
     "/battles/sawiq",
     "/battles/tabuk",
+    "/battles/taif",
     "/battles/uhud",
     "/battles/ushayra",
     "/battles/waddan",
@@ -221,8 +217,10 @@
     "/dua/zikr-dua-expansion-08",
     "/dua/zikr-dua-expansion-09",
     "/dua/zikr-dua-expansion-10",
+    "/dua/zikr-dua-expansion-11",
     "/dua/zikr-dua-expansion-12",
     "/dua/zikr-dua-expansion-13",
+    "/dua/zikr-dua-expansion-14",
     "/dua/zikr-dua-expansion-15",
     "/dua/zikr-dua-expansion-16",
     "/dua/zikr-dua-expansion-17",
@@ -243,7 +241,6 @@
     "/kids/activity-family-shukr-journal",
     "/kids/activity-kindness-calendar",
     "/kids/activity-wudu-science-safe",
-    "/kids/alexandria-taxi",
     "/kids/game-kindness-spinner",
     "/kids/game-memory-dhikr-cards",
     "/kids/game-salah-times",
