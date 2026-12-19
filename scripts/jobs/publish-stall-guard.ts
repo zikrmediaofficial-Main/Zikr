@@ -23,6 +23,7 @@
  */
 import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
@@ -67,6 +68,27 @@ export type StallInput = {
  * reported nothing due every hour. Read deferredQueuedRows and earliestQueuedScheduledAt beside
  * lateRows, and read a move in earliestQueuedScheduledAt between two checks as the signature.
  */
+/**
+ * The run summary, so the verdict is on the Actions run page and not only in the log.
+ *
+ * A red run says "something is wrong" and nothing else. The reason, the counts and the kind live
+ * in one JSON line in the log, which nobody opens from the Actions list; the summary file is what
+ * GitHub renders under the run, so it is the first place a person looks. A green run gets a line
+ * too: "nothing due" and "healthy" are different answers and the difference is the whole point of
+ * the kind.
+ *
+ * Written only when GitHub provides the file, and a failure to write it is logged and ignored:
+ * the guard's verdict must never depend on the reporting of its verdict.
+ */
+export function appendRunSummary(markdown: string, path: string | undefined = process.env.GITHUB_STEP_SUMMARY): void {
+  if (!path) return;
+  try {
+    appendFileSync(path, markdown.endsWith("\n") ? markdown : markdown + "\n");
+  } catch (error) {
+    console.error("[publish-stall-guard] could not write the run summary: " + (error instanceof Error ? error.message : String(error)));
+  }
+}
+
 export type StallKind = "publisher_stuck" | "publisher_declining" | "nothing_due" | "healthy";
 
 /**
@@ -1064,6 +1086,13 @@ async function main() {
       + authLookbackHours + " hours, last publish " + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
     );
     console.log("[publish-stall-guard] " + closed);
+    appendRunSummary(
+      "## Publish stall guard: healthy\n\n"
+      + "- Verdict: " + kindLine + "\n"
+      + "- Checked: " + report.checkedAt + "\n"
+      + "- Queued: " + queued.length + " (" + lateRows.length + " overdue, " + report.deferredQueuedRows + " deferred, " + retired.length + " with no media)\n"
+      + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n",
+    );
     return;
   }
 
@@ -1140,6 +1169,16 @@ async function main() {
     : await openOrUpdateStallIssue(issueTitle, issueBody);
   console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult, issueResult].join(" | "));
   console.error("[publish-stall-guard] " + (stalledReason ? "STALL: " : "CREDENTIAL: ") + reason + ".");
+  appendRunSummary(
+    "## Publish stall guard: " + (stalledReason ? "STALL" : "credential rejected") + "\n\n"
+    + "- Reason: " + reason + "\n"
+    + "- Verdict: " + kindLine + "\n"
+    + "- Checked: " + report.checkedAt + "\n"
+    + "- Queued: " + queued.length + " (" + lateRows.length + " overdue, " + report.deferredQueuedRows + " deferred, " + retired.length + " with no media)\n"
+    + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n"
+    + "- Channels: webhook " + (channels.webhook ? "configured" : "not configured") + ", email " + (channels.email ? "configured" : "not configured") + ", self-heal token " + (channels.selfHealToken ? "present" : "absent") + "\n"
+    + "- Issue: " + issueResult + "\n",
+  );
   process.exitCode = 1;
 }
 
