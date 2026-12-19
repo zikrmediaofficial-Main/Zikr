@@ -12,7 +12,15 @@ export async function GET() {
           "public, s-maxage=300, stale-while-revalidate=900",
       },
     });
-  } catch {
+  } catch (error) {
+    // A catch that logs nothing is a failure that reports success. On 2026-12-17 this route
+    // answered 503 four times to one outside caller and left no line anywhere, so the only way
+    // to find it was the edge's status code: the cause is still unknown because the failure was
+    // silent. Every occurrence now arrives with its own explanation attached.
+    console.error(
+      "[api/content/stats] GET error:",
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
     return NextResponse.json(
       { error: "Unable to load library statistics" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
