@@ -93,6 +93,13 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
   const [restartToken, setRestartToken] = useState(0);
   const [initializing, setInitializing] = useState(true);
   const [hasStarted, setHasStarted] = useState(false);
+  // A press before this page's JavaScript has attached its handlers is dropped by the
+  // browser and nothing happens. Measured on the deployed build at b974d767: a click on
+  // Start playing 1.1 s after DOMContentLoaded left the button in place with no canvas at
+  // 5, 11 and 19 s, and the same single click at 19 s mounted the game within a second. So
+  // the button has to look and behave as not-yet-live until the press can actually land.
+  // It starts false on the server, which is what puts the disabled attribute in the HTML.
+  const [interactive, setInteractive] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const wasPausedBeforeHelpRef = useRef(false);
   const openedGameRef = useRef<GameId | null>(null);
@@ -314,6 +321,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }, []);
 
+  useEffect(() => { setInteractive(true); }, []);
+
   const startGame = useCallback(() => {
     if (hasStarted) return;
     setHasStarted(true);
@@ -399,8 +408,16 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.goal")}: </strong>
             {isEnglish ? definition.goalEn : definition.goalAr}
           </p>
-          <Button type="button" onClick={startGame} className="min-h-12 w-full shrink-0 sm:w-auto">
-            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
+          <Button
+            type="button"
+            onClick={startGame}
+            disabled={!interactive}
+            aria-busy={!interactive}
+            className="min-h-12 w-full shrink-0 sm:w-auto"
+          >
+            {t(isEnglish ? "en" : "ar", interactive
+              ? "features.kids.components.games.game-shell.start-playing"
+              : "features.kids.components.games.game-shell.preparing-your-adventure")}
           </Button>
         </div>
       )}
