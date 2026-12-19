@@ -37,14 +37,42 @@ export const PACK_FILES = Object.freeze({
   "sitemap-entries.json": {
     generatedBy: "scripts/bake-sitemap-entries.ts",
     readBy: "src/lib/seo/sitemap-entries.ts",
-    // Baked at prebuild and never committed, so the refresh cannot restore it from main the way it
-    // restores the two above. That is why the declaration carries this field rather than leaving the
-    // refresh to guess: "may live in this directory" and "is carried in the repository" are two
-    // questions, and a file that answers yes to the first and no to the second must not fail a step
-    // that only knows how to restore the ones that answer yes to both.
+    // Committed as the short-bake baseline (#1291), so the refresh restores it from main like the two
+    // above. It was false when the bake first landed, because the artefact was baked and never carried;
+    // the flag follows the file, and the file is now in the repository.
+    carriedInRepository: true,
+  },
+  // The /ramadan season schedule, baked at prebuild so the section carries the dates it knows when the
+  // database cannot be read. Same reasoning as the sitemap artefact above: a static asset in this
+  // directory has to be declared here or the next refresh deletes it, and it is baked rather than
+  // committed, so the restore step must not try to take it from main.
+  "occasion-catalogue.json": {
+    generatedBy: "scripts/bake-occasion-catalogue.ts",
+    readBy: "src/features/occasions/services/occasions.ts",
+    // Committed with the bake, so the refresh restores it from main. The offline lane's #1304 declares
+    // the same file; when it rebases onto this, it keeps this entry rather than adding a second.
+    carriedInRepository: true,
+  },
+  // The site audio catalogue, baked at prebuild for the same reason as the two above: /api/site-audio
+  // must answer with the database unreachable, and with nothing baked it could only fall back to the
+  // bundled curated recordings - which silently dropped every asset an admin had uploaded.
+  "site-audio-catalogue.json": {
+    generatedBy: "scripts/bake-site-audio.ts",
+    readBy: "src/features/audio/services/site-audio.ts",
+    // False until #1287 lands, because that PR is what commits the file: the flag answers "is it
+    // carried in the repository", and declaring true before the file exists would make the refresh try
+    // to restore something main does not have.
     carriedInRepository: false,
   },
 });
+
+/**
+ * Anything a build step bakes into the pack directory must be declared in PACK_FILES above.
+ *
+ * Two artefacts have now been caught by verify-pack-paths.mjs within an hour of being written - the
+ * sitemap entries and then the occasion catalogue - and both times the fix was a declaration rather
+ * than a loosening. This note is here so the third one is found by reading rather than by a red gate.
+ */
 
 /** Datasets this pack no longer ships. Deleting these is what the prune is for. */
 export const RETIRED_DATASET_FILES = Object.freeze(["hadith.json"]);
