@@ -82,6 +82,10 @@ const CHECKS = [
   // stale copy fails here - on a plain `npm test`, before a merge - rather than being noticed later
   // by whoever reads CI. Add a generator to this list when you add one, not "remember to run it".
   "node scripts/generate-approved-sources.mjs --check",
+  // Guards the recitation gate itself: an unapproved source, a missing sidecar, a hash that does not
+  // match, and - since 2026-12-19 - a manifest that names no source at all, which the gate used to
+  // fill in for itself. It runs here because it lived beside the gate and nothing ran it.
+  "python3 scripts/clay-series/recitation/test_gate.py",
 ];
 
 /** The plan: what this runner would execute, in order, as { label, command, args }. */
