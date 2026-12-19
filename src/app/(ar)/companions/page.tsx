@@ -15,8 +15,12 @@ export const metadata: Metadata = pageMetadata({
   path: "/companions",
 });
 
-// This route checks live publication visibility with no-store Supabase requests.
-export const dynamic = "force-dynamic";
+// This route checks publication visibility on every render - `published=eq.true` is in the
+// query, not a filter applied afterwards - but the read behind it is cached for the same minute
+// this page revalidates on. `force-dynamic` made every request a Worker render plus a Supabase
+// read; the crawler that walks this site at 400-500 requests a minute turned that into the bulk of
+// its 504s. A minute is the longest an entry pulled for being wrong can stay visible.
+export const revalidate = 60;
 
 /**
  * The stored biographies are Arabic. The English tree therefore says so on each card

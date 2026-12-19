@@ -153,7 +153,13 @@ async function getDatabaseCompanions(): Promise<CompanionSummary[] | null> {
   try {
     const rows = await supabaseServerContentRequest<CompanionSummary[]>(
       "/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year&published=eq.true&order=name_ar.asc",
-      { cache: "no-store", timeoutMs: 5000, retries: 0 },
+      // Cached for the same minute the page revalidates on. `no-store` here is what made the
+      // listing route dynamic: every request rendered the page and read the table, so a crawler
+      // walking the site at 400-500 requests a minute turned each hit into origin work - and on
+      // 18 December that produced most of the site's 504s. The visibility gate is unchanged: the
+      // read still filters `published=eq.true`, and a minute is the longest an unpublished entry
+      // can stay on the page.
+      { cache: "force-cache", next: { revalidate: 60 }, timeoutMs: 5000, retries: 0 },
     );
     return Array.isArray(rows)
       ? uniqueCompanionSummaries(rows.filter((row) => row.slug && row.name_ar))

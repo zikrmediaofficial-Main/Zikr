@@ -70,11 +70,21 @@ assert.match(companionDetailPage, /export const dynamic = ["']force-static["']/,
 assert.match(companionDetailPage, /export async function generateStaticParams/, "companion detail must enumerate its prerendered slugs");
 assert.doesNotMatch(companionDetailPage, /export const revalidate = 3600/, "companion detail must not declare ISR caching while its database reads are no-store");
 const companionListPage = readFileSync("src/app/(ar)/companions/page.tsx", "utf8");
-assert.match(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must render dynamically because publication verification uses no-store reads");
-assert.doesNotMatch(companionListPage, /export const revalidate = 3600/, "companion list must not declare ISR caching while its database read is no-store");
+// Deliberate change, 2026-12-19. The list used to be force-dynamic because its publication read
+// was no-store, and every request was a Worker render plus a table read: a crawler walking this
+// site at 400-500 requests a minute turned that into the bulk of the site's 504s. The gate is
+// unchanged - the query still filters published=eq.true - but it is now read once a minute and
+// served from cache inside that minute. A minute is the longest an entry pulled for being wrong
+// can stay visible, which is the trade the publication gate is worth.
+assert.doesNotMatch(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must not render on every request: its read is cached for the revalidate window");
+assert.match(companionListPage, /export const revalidate = 60;/, "companion list revalidates every minute, not longer: an unpublished entry must disappear within a minute");
+assert.doesNotMatch(companionListPage, /export const revalidate = (?!60)/, "no other revalidate window belongs on the companion list");
 
 assert.match(companionService, /async function getDatabaseCompanions\(\): Promise<CompanionSummary\[\] \| null>/, "companion list reads must distinguish an empty result from a failed query");
-assert.match(companionService.slice(companionService.indexOf("async function getDatabaseCompanions"), companionService.indexOf("async function filterOfflineCompanionsByPublicationState")), /cache: "no-store"/, "companion list publication reads must not serve stale cached rows");
+const companionListRead = companionService.slice(companionService.indexOf("async function getDatabaseCompanions"), companionService.indexOf("async function filterOfflineCompanionsByPublicationState"));
+assert.match(companionListRead, /published=eq\.true/, "the companion list read must still filter on publication: the gate is the query, not a later filter");
+assert.match(companionListRead, /next: \{ revalidate: 60 \}/, "the companion list read must be cached for the page's own minute, so a burst costs one read rather than one per request");
+assert.doesNotMatch(companionListRead, /cache: "no-store"/, "a no-store read here makes the whole route dynamic again, which is the defect this replaced");
 assert.match(companionDetail, /cache: "no-store"/, "companion and story detail reads must observe current publication state and deletions");
 assert.match(companionService, /async function filterOfflineCompanionsByPublicationState/);
 assert.match(companionService, /getDatabasePublicationStates/);
