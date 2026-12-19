@@ -86,6 +86,16 @@ jobs:
       - name: Verify complete snapshot and manifest
         run: pnpm offline:check
 
+      # The exporter's own guards run inside the exporter, so they cannot see a pack that was
+      # written by an older run, edited by hand, or produced when a step was reordered. This reads
+      # the files that would be committed: a per-file size ceiling the deploy would otherwise
+      # discover at upload time, and the published row count of each scripture dataset read from
+      # the database, which is the check that a 2,964-row pack for a 36,296-row corpus fails.
+      - name: Refuse a pack that is too large to deploy or shorter than the database
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm offline:pack-guard
+
       - name: Commit and open a reviewable snapshot pull request
         shell: bash
         env:

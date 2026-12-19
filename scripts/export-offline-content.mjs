@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { migrationInventory } from './lib/android-pack-freshness.mjs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertCanonicalSupabaseProjectUrl } from './lib/canonical-supabase-project.mjs';
 import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMinimum } from './lib/offline-kids-route-safety.mjs';
@@ -8,6 +8,10 @@ import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/off
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
 import { pageRequest, pageSizeFor, parseFilters, parseOrder } from "./lib/offline-export-keyset.mjs";
+import {
+  assertDatasetWithinSizeCeiling,
+  assertPackComplete,
+} from "./lib/offline-export-guards.mjs";
 
 const root = process.cwd();
 const outputDir = path.join(root, 'public/offline-content/v1');
@@ -258,11 +262,9 @@ async function fetchAll(table, filters) {
     }
   }
   const expected = await exactCount(table, filters);
-  if (expected !== null && rows.length !== expected) {
-    throw new Error(
-      `Offline export walked ${rows.length} rows of ${table} but the table holds ${expected}; refusing to write a short pack.`,
-    );
-  }
+  // A count that could not be read is not permission to write the pack: see the guard, which
+  // fails on a null rather than skipping the comparison the way this used to.
+  assertPackComplete(table, rows.length, expected);
   return rows;
 }
 
@@ -363,7 +365,13 @@ const manifest = {
 
 for (const { dataset, rows, stale, source } of exported) {
   const fileName = `${dataset}.json`;
-  if (!stale) await writeFile(path.join(outputDir, fileName), `${JSON.stringify(rows)}\n`, 'utf8');
+  if (!stale) {
+    await writeFile(path.join(outputDir, fileName), `${JSON.stringify(rows)}\n`, 'utf8');
+    // Measured after writing, because the file on disk is what a deploy uploads and a string's
+    // length in memory is not the same number once it is encoded.
+    const { size } = await stat(path.join(outputDir, fileName));
+    assertDatasetWithinSizeCeiling(dataset, size);
+  }
   manifest.datasets[dataset] = {
     path: `/offline-content/v1/${fileName}`,
     count: rows.length,
