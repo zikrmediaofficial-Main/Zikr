@@ -2,7 +2,7 @@
  * The measurement surface for the deployed build.
  *
  * Every number in a report about this scene comes from snapshot(),
- * collisionStats() and cost(), and none of them could be read from the deployed
+ * collisionStats(), cost() and streetReport(), and none of them could be read from the deployed
  * build - which is why the draw-call count, the cause of a stall and the missing
  * shadow have all been inference on production rather than measurement.
  *
@@ -16,6 +16,7 @@ export type DebugScene = {
   snapshot: () => unknown;
   collisionStats: () => unknown;
   cost: () => unknown;
+  streetReport: (range?: number) => unknown;
 };
 
 export type DebugTarget = { __taxi?: unknown };
@@ -31,6 +32,10 @@ export function attachDebugHook(
     snapshot: () => scene.snapshot(),
     collisionStats: () => scene.collisionStats(),
     cost: () => scene.cost(),
+    // What is in view: cars and walkers ahead of the car on the road it is on,
+    // within the range a player can see, rather than a count inside a radius that
+    // includes streets behind buildings. Density is decided from this number.
+    street: (range?: number) => scene.streetReport(range),
   };
   return true;
 }
