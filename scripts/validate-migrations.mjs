@@ -371,10 +371,24 @@ const migrationsToApply = files;
 if (migrationsToApply.length === 0) throw new Error(`No migrations found in ${MIG_DIR}`);
 console.log('Applying', migrationsToApply.length, 'migrations in order');
 
+/**
+ * A file that declares `-- migration: concurrent` cannot be replayed inside the transaction this
+ * harness runs each file in: CREATE INDEX CONCURRENTLY refuses a transaction block by design, and
+ * the apply route honours the marker by sending those files statement by statement with no
+ * wrapper. The replay here therefore drops the keyword and says so, because what this harness can
+ * prove about such a file is that its SQL is valid and applies to the schema - the lock-free build
+ * itself is proven by the apply route's own mode line and by pg_index on production, not here.
+ * Silently skipping the file would let a syntax error in it pass the gate.
+ */
+const CONCURRENT_MARKER = /^\s*--\s*migration:\s*concurrent\b/im;
+
 function migrationSql(file) {
   // pgcrypto is not shipped with PGlite, but gen_random_uuid() is built in.
-  return readFileSync(join(MIG_DIR, file), 'utf8')
-    .replace(/create extension if not exists "?pgcrypto"?;?/gi, '');
+  const source = readFileSync(join(MIG_DIR, file), 'utf8');
+  const sql = source.replace(/create extension if not exists "?pgcrypto"?;?/gi, '');
+  if (!CONCURRENT_MARKER.test(source)) return sql;
+  console.log('     ', `${file} declares concurrent; replaying it without CONCURRENTLY (a transaction block cannot run it)`);
+  return sql.replace(/\bconcurrently\b/gi, '');
 }
 
 let startIndex = 0;
