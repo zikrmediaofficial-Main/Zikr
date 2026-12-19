@@ -26,6 +26,7 @@ import {
 } from "./raml-real";
 import shopData from "./shops.json";
 import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
+import { createDamageMarks, type DamageMarks } from "./raml-damage";
 import buildingData from "./buildings.json";
 import {
   dayTarget,
@@ -1166,6 +1167,8 @@ export class RamlScene {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly taxi: THREE.Group;
+  /** Scuffs and cracks on the car, shown as the damage climbs. */
+  private readonly damageMarks: DamageMarks = createDamageMarks();
   private readonly sun: THREE.DirectionalLight;
   private readonly carActors: StreetActor[] = [];
   private readonly walkerActors: WalkerActor[] = [];
@@ -1397,6 +1400,7 @@ export class RamlScene {
     );
     roof.position.set(0, 1.32, 0.15);
     this.taxi.add(roof);
+    this.taxi.add(this.damageMarks.group);
     this.scene.add(this.taxi);
 
     this.populateStreet();
@@ -2509,6 +2513,7 @@ export class RamlScene {
   dispose() {
     this.running = false;
     cancelAnimationFrame(this.frame);
+    this.damageMarks.dispose();
     this.renderer.dispose();
   }
 
@@ -2685,6 +2690,9 @@ export class RamlScene {
     this.taxi.position.set(this.state.x, 0, this.state.z);
     // The model's nose points at -z, so a heading of 0 (east) is a quarter turn back.
     this.taxi.rotation.y = -(this.state.heading + Math.PI / 2);
+    // The same damage the HUD reports, drawn on the car. setDamage is a no-op
+    // when the number has not moved, so this costs nothing on a clean run.
+    this.damageMarks.setDamage(this.damage);
 
     const back = 7.2;
     const height = 2.55;
