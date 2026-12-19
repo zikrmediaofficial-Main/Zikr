@@ -386,22 +386,11 @@ jobs:
       # for that outage.
       - name: Import the built worker before it is uploaded
         shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f .open-next/worker.js ]; then
-            echo "::error::.open-next/worker.js is missing, so this step cannot prove the bundle evaluates. Not a pass."
-            exit 1
-          fi
-          node --input-type=module -e '
-            try {
-              await import("./.open-next/worker.js");
-              console.log("The built worker module evaluated with no throw.");
-            } catch (error) {
-              console.error("::error::The built worker throws when its module is evaluated. This is the defect that took production down on 2026-12-19: every uncached request answers 1101 while the run reports success. Refusing to upload it.");
-              console.error(error && error.stack ? error.stack : String(error));
-              process.exit(1);
-            }
-          '
+        # The guard itself is scripts/import-built-worker.mjs. On its first execution this step was
+        # inline node and failed every deploy with ERR_UNSUPPORTED_ESM_URL_SCHEME, because the bundle
+        # imports `cloudflare:workers` and node refuses the scheme before any code runs. The script
+        # stubs that scheme so the rest of the bundle evaluates for real.
+        run: node scripts/import-built-worker.mjs .open-next/worker.js
 
       # The build now holds the service-role key, so prove it is in nothing the browser
       # downloads before the bundle is uploaded. The scan never prints the value.
