@@ -1,6 +1,6 @@
 {
-  "version": "20261219-20261219034127",
-  "generatedAt": "2026-12-19T03:41:27.905Z",
+  "version": "20261219-20261219043008",
+  "generatedAt": "2026-12-19T04:30:08.168Z",
   "migrations": {
     "latest": "20261219023000_offline_export_page_direction_and_empty_where.sql",
     "count": 619,
@@ -36,7 +36,7 @@
     },
     "hadith": {
       "path": "/offline-content/v1/hadith.json",
-      "count": 36370,
+      "count": 36296,
       "source": "supabase",
       "stale": false
     },
@@ -54,13 +54,13 @@
     },
     "battles": {
       "path": "/offline-content/v1/battles.json",
-      "count": 22,
+      "count": 21,
       "source": "supabase",
       "stale": false
     },
     "battle_events": {
       "path": "/offline-content/v1/battle_events.json",
-      "count": 172,
+      "count": 165,
       "source": "supabase",
       "stale": false
     },
@@ -184,7 +184,6 @@
     "/battles/safwan",
     "/battles/sawiq",
     "/battles/tabuk",
-    "/battles/taif",
     "/battles/uhud",
     "/battles/ushayra",
     "/battles/waddan",
