@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
 import { saveOfflinePreference } from '@/lib/offline-settings';
 import { localizePath } from '@/lib/i18n/paths';
-import { hasSupabaseAuthCookie } from '@/lib/supabase/has-auth-cookie';
+import { hasLiveSessionCookie } from '@/lib/supabase/has-auth-cookie';
 
 type LanguageContextValue = {
   locale: Locale;
@@ -57,8 +57,9 @@ function persistLocale(locale: Locale) {
   // answer: on 2026-12-19 the route logged 382 refusals in 24 hours, a fifth of everything it
   // served, and every one of them was a request that could not have done anything. The cookie
   // is the same signal the header uses to decide whether to read the session at all, so the
-  // device keeps its choice and the account is updated only when there is one.
-  if (!hasSupabaseAuthCookie()) return;
+  // device keeps its choice and the account is updated only when there is a live one - a cookie
+  // whose token died weeks ago would otherwise make this request and take the same 401.
+  if (!hasLiveSessionCookie()) return;
   void fetch("/api/user/settings", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

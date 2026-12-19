@@ -24,8 +24,15 @@ assert.match(helper, /sb-/, "the check must look for the sb- prefixed cookie");
 assert.match(helper, /-auth-token/, "the check must look for the auth token cookie");
 assert.match(helper, /typeof document === "undefined"/, "it must be safe to call on the server");
 
-for (const [name, source] of [["settings sync", sync], ["language provider", language]]) {
-  const gate = source.indexOf("hasSupabaseAuthCookie()");
+// An expired cookie is not a session: the language save asks for a live one, because it is a
+// fire-and-forget convenience and a dead token would make the same request and take the same 401.
+assert.match(language, /hasLiveSessionCookie\(\)/, "the language save must require a live session, not just a cookie");
+assert.match(helper, /expires_at/, "the live check must read the session's own expiry");
+assert.match(helper, /Math\.floor\(Date\.now\(\) \/ 1000\)/, "and compare it against now in seconds");
+assert.match(helper, /return true; \/\/ unreadable is not proof of expiry/, "an unreadable value must not switch a reader's sync off");
+
+for (const [name, source, gateName] of [["settings sync", sync, "hasSupabaseAuthCookie()"], ["language provider", language, "hasLiveSessionCookie()"]]) {
+  const gate = source.indexOf(gateName);
   const call = source.indexOf("/api/user/settings");
   assert.ok(gate !== -1, `${name} must check for a session cookie before calling settings`);
   assert.ok(call !== -1, `${name} is expected to call settings at all`);
