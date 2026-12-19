@@ -9,10 +9,48 @@
  */
 import { LETTER_LAB_LEVEL_COUNT } from "./letter-lab-levels";
 import { RUNNER_PATTERN_COUNT } from "./runner-patterns";
+import { ROUTE_STAGES } from "./taxi-ride";
 
+/**
+ * The number of levels each game can actually produce, and the reason it is that number.
+ *
+ * KIDS_LEVEL_COUNT is 30 and every game inherits it, so every game used to claim thirty
+ * levels while the content underneath was whatever had been authored: twelve questions,
+ * nine wudu steps, six memory boards, five taxi stages. A shared constant standing in for a
+ * specific authored value produces a plausible number nobody questions - the same defect as
+ * the taxi's thirty legs and the publish slot that came from a seed.
+ *
+ * Each entry names the thing counted. A game that cannot produce a number does not appear
+ * here at all, and the shelf says its levels are being written instead of borrowing one.
+ */
 const AUTHORED_LEVEL_COUNTS: Record<string, number> = {
+  // One level per Arabic letter, each with its own cue and its own distractors.
   "letter-lab": LETTER_LAB_LEVEL_COUNT,
+  // One level per authored runner pattern.
   "zikr-runner": RUNNER_PATTERN_COUNT,
+  // One level per authored route stage in Alexandria.
+  "alexandria-taxi": ROUTE_STAGES.length,
+  // Eleven verified pairs exist and a board uses three, so three boards are genuinely
+  // different; past three the same pairs return in new arrangements.
+  "zikr-memory": 3,
+  // Fifty-two verified questions, counted by calling the reader the game calls rather than
+  // by reading a corpus file: the content module holds 53 items, one question text repeats,
+  // and the reader's visibility filter leaves 52.
+  "zikr-quiz": 52,
+  // Twelve authored deeds; a level offers three to seven of them, so levels differ in how
+  // many, not in what.
+  "good-deeds": 12,
+  // Sixteen authored items across four zones.
+  "mosque-cleanup": 16,
+  // Nine verified steps, and nine steps is the whole of wudu. One level, not thirty: the
+  // curve changes how many steps and how much water, never what the steps are.
+  "wudu-challenge": 1,
+  // One procedural course. Eight themes, six colour triples and six obstacle styles all
+  // index off the level number, so the visible configuration repeats with a period of 24,
+  // and the only other difference is a gap that narrows 0.8 percent per level - below what
+  // anyone perceives. Level 25 is a configuration the child has already seen, so 24 is the
+  // last level that is a new level.
+  "hilal-fly": 24,
 };
 
 /** The number of levels a game's catalogue holds, or null when it has none yet. */
