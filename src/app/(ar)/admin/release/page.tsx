@@ -206,8 +206,8 @@ export default async function AdminReleasePage({
                 : signingPreflight?.status === "in_progress" || signingPreflight?.status === "queued" || signingPreflight?.status === "waiting"
                   ? "فحص التوقيع يعمل حاليًا؛ افتح نتيجة GitHub ثم حدّث هذه الصفحة."
                   : signingPreflight?.conclusion === "failure"
-                    ? "فشل فحص التوقيع. افتح سجل GitHub لمعرفة المفتاح أو المتغير الناقص."
-                    : "لم ينجح فحص مفتاح توقيع Git بعد. لن يتم إنشاء commit أو tag حتى يمر الفحص."}
+                    ? "فشل فحص التوقيع. افتح سجل GitHub لمعرفة السبب. الفحص يقارن أحدث وسم إصدار v* بالمفتاح المثبّت، فيمرّ مع أول إصدار يُوقَّع بهذا المفتاح."
+                    : "لم ينجح فحص مفتاح توقيع Git بعد. لن يتم إنشاء commit أو tag حتى يمر الفحص، والفحص يمرّ مع أول إصدار يُوقَّع بهذا المفتاح."}
             </p>
             {signingPreflight?.mainSha ? (
               <p className="mt-1 break-all font-mono text-xs text-brand-cream/45">main: {signingPreflight.mainSha}</p>
@@ -330,7 +330,7 @@ export default async function AdminReleasePage({
                   ? "عملية سابقة متوقفة — جاهز لإصدار أحدث"
                   : operationNeedsReview
                     ? "تحتاج العملية السابقة إلى مراجعة"
-                    : "محجوب: توقيع الوسم غير مهيأ"}
+                    : "محجوب: لا وسم إصدار موقّع بهذا المفتاح بعد — الإصدار القادم يُوقَّع به"}
             </p>
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
