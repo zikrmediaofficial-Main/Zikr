@@ -7,6 +7,12 @@ import { getBlockedKidsRoutes, getPublishedKidsRoutes, resolveOfflineDatasetMini
 import { getPublishedParentScope, isParentScopedOfflineDataset } from './lib/offline-export-parent-scope.mjs';
 import { getBlockedPublishedContentRoutes } from './lib/offline-export-route-pruning.mjs';
 import { loadPreviousOfflineSnapshot } from './lib/offline-previous-snapshot.mjs';
+import {
+  computeContentFingerprint,
+  describeFingerprintDecision,
+  fingerprintMatches,
+  fingerprintTargets,
+} from './lib/offline-content-fingerprint.mjs';
 import { pageRequest, pageSizeFor, parseFilters, parseOrder, retryPageSize } from "./lib/offline-export-keyset.mjs";
 import { planPackPrune } from "./lib/offline-pack-prune.mjs";
 import {
@@ -361,6 +367,32 @@ const { previous, previousKidsRows } = await loadPreviousOfflineSnapshot(
   path.join(outputDir, 'kids.json'),
 );
 
+// The change predicate, before the walk rather than after it: one row count and one newest
+// updated_at per table answer the question the walk is asked, and a pass not made costs nothing.
+// `--force` walks regardless, which is what a run that needs to repair a file uses.
+const forceWalk = process.argv.includes('--force');
+const currentFingerprint = await computeContentFingerprint({
+  supabaseUrl,
+  apiKey,
+  targets: fingerprintTargets(datasets),
+});
+const fingerprintMatched = !forceWalk && fingerprintMatches(previous.contentFingerprint, currentFingerprint);
+console.log(
+  forceWalk
+    ? `[offline-export] WALKING: --force was passed, so the fingerprint comparison is skipped (now ${currentFingerprint.digest.slice(0, 12)}).`
+    : describeFingerprintDecision({
+        matched: fingerprintMatched,
+        previousFingerprint: previous.contentFingerprint,
+        currentFingerprint,
+      }),
+);
+if (fingerprintMatched) {
+  console.log(
+    `[offline-export] The snapshot on disk is current: ${Object.keys(currentFingerprint.perTable).length} tables match the stored fingerprint. Nothing was written.`,
+  );
+  process.exit(0);
+}
+
 let blockedKidsRoutes = new Set();
 const exported = [];
 for (const [dataset, table, ...filters] of datasets) {
@@ -453,6 +485,7 @@ const manifest = {
   source: 'Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor',
   licenseNote: 'Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.',
   staleDatasets: exported.filter((item) => item.stale).map((item) => item.dataset),
+  contentFingerprint: currentFingerprint,
   datasets: {},
   routes: [...new Set([
     ...(Array.isArray(previous.routes) ? previous.routes.filter((route) => !blockedRoutes.has(route)) : []),
