@@ -62,6 +62,7 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
@@ -1961,7 +1962,7 @@ async function bundledQuranSurahContent(
 
 /** True when a row's audio is the bundled CC0 recitation rather than a per-ayah CDN file. */
 function isBundledQuranAudio(content: Record<string, unknown>): boolean {
-  return content.audioSource === "bundled_quran_recitation" || bundledQuranSurahIdFromAudioUrl(content.audioUrl) !== null;
+  return content.audioSource === "bundled_quran_recitation" || bundledQuranSurahIdFromAudioUrl(content.audioUrl) !== null || parseBundledQuranAyahUrl(content.audioUrl) !== null;
 }
 
 async function getHadithRow(index: number): Promise<HadithRow> {
@@ -3957,8 +3958,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
     // TTS narration and has no register entry to check - the first version of this gate sent
     // "editorial-friday-dua-mercy" to a register that lists recitations, and refused a Friday dua for
     // having no licence on audio it does not use.
+    // A per-ayah bundled file is our own copy of the same recitation the register clears, so it counts
+    // as playing a recitation and is checked against the register like the chapter scheme is.
     const playsRecitation = Boolean(recitationSourceId) ||
-      playedAudio.some((url) => url.startsWith("bundled-quran://"));
+      playedAudio.some((url) => url.startsWith("bundled-quran://")) ||
+      playedAudio.some((url) => parseBundledQuranAyahUrl(url) !== null);
     if (playsRecitation) {
       const rights = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: playedAudio });
       if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
@@ -4681,7 +4685,10 @@ const assPath = temp + "/captions.ass";
       for (const partPath of partPaths) await rm(partPath, { force: true });
     } else {
       const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
-      const bundledAudioPath = bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
+      const bundledAyah = parseBundledQuranAyahUrl(audioUrl);
+      const bundledAudioPath = bundledAyah
+        ? bundledQuranAyahLocalPath(bundledAyah.surahId, bundledAyah.ayahNumber)
+        : bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
       if (audioUrl && bundledAudioPath) {
         // Read from the checkout, never over the network: the site's bot filter would refuse
         // the worker's own request and fail every render.

@@ -1,6 +1,11 @@
 import { hadithTextOpensWithChain, stripIsnadFromHadithText } from "./hadith-matn";
 import { buildQuranSpanSource, type QuranSpanAyahRow } from "./quran-span-source";
 import { parseQuranSpanSourceId, type QuranVerseSpan } from "./quran-verse-span";
+import {
+  BUNDLED_QURAN_AYAH_RECITER,
+  bundledQuranAyahAudioUrl,
+  bundledQuranAyahDurationSeconds,
+} from "./bundled-quran-ayah-audio";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   BUNDLED_QURAN_RECITER,
@@ -425,7 +430,12 @@ export async function resolveVideoSource(
     // only the single-ayah form refused every span the factory makes, and said the text was wrong.
     const span = parseQuranSpanSourceId(sourceId);
     if (!span) return null;
-    if (span.fromAyah === span.toAyah) return quranSource(span.surahId, span.fromAyah);
+    // The chapter path first, unchanged: a chapter with measured boundaries still makes the film it
+    // made yesterday. Only when that returns null - no bundled chapter, or no measured window for
+    // this ayah - does a shipped per-ayah file answer, and then the window is the file itself.
+    if (span.fromAyah === span.toAyah) {
+      return (await quranSource(span.surahId, span.fromAyah)) ?? quranAyahFileSource(span.surahId, span.fromAyah);
+    }
     return quranSpanSource(span);
   }
   if (category === "hadith" || category === "adhkar") {
@@ -696,4 +706,51 @@ export async function listVideoSources(
       .filter(item => item.text.length > 0 && item.text.length <= 360);
   }
   return [];
+}
+
+/**
+ * A verse film whose audio is the verse's own file.
+ *
+ * There is no window to plan and nothing to measure: the file starts at the verse and ends at it, so
+ * audioStartMs is 0 and audioEndMs is the file's own duration. That is the whole point of this path -
+ * a boundary that cannot be wrong is better than a boundary measured carefully.
+ */
+async function quranAyahFileSource(
+  surahId: number,
+  ayahNumber: number
+): Promise<VideoSource | null> {
+  const audioUrl = bundledQuranAyahAudioUrl(surahId, ayahNumber);
+  const durationSeconds = bundledQuranAyahDurationSeconds(surahId, ayahNumber);
+  if (!audioUrl || !durationSeconds) return null;
+
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&select=surah_id,ayah_number,text_ar,text_uthmani&limit=1`
+  );
+  const row = rows?.[0];
+  const text = row?.text_uthmani || row?.text_ar;
+  if (!row || !clean(text)) return null;
+
+  const nameRows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
+    `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
+  );
+  const surahName = nameRows?.[0]?.name_ar || `السورة ${surahId}`;
+  const cardText = quranAyahWindowCardText({ surahNameAr: surahName, fromAyah: ayahNumber, toAyah: ayahNumber });
+
+  return {
+    id: `quran:${surahId}:${ayahNumber}`,
+    category: "quran",
+    title: cardText,
+    text: clean(text),
+    sourceLabel:
+      `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — تلاوة ${BUNDLED_QURAN_AYAH_RECITER.nameAr} ` +
+      `(${BUNDLED_QURAN_AYAH_RECITER.licence})`,
+    sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
+    audioUrl,
+    window: { fromAyah: ayahNumber, toAyah: ayahNumber },
+    audioStartMs: 0,
+    audioEndMs: Math.round(durationSeconds * 1000),
+    surahId,
+    ayahNumber,
+    cardText,
+  } as VideoSource;
 }
