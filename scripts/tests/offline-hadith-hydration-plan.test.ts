@@ -8,9 +8,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { planHadithHydration } from "../../src/lib/offline-hadith-plan.ts";
+import { planHadithHydration } from "../../src/lib/offline-hadith-plan";
 
-const definition = (count) => ({ path: `/offline-content/v1/hadith/${count}.json`, count });
+const definition = (count: number) => ({ path: `/offline-content/v1/hadith/${count}.json`, count });
 
 test("a split manifest plans nine books and no legacy entry", () => {
   const plan = planHadithHydration({
