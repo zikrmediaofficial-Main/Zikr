@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: ""
+      minutes:
+        description: "How far back the logs job reads, in minutes. Empty: the usage job only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -100,3 +105,38 @@ jobs:
             echo "GET /v1/$path -> $code"
             if [ "$code" = "200" ]; then head -c 600 /tmp/probe.json; echo; fi
           done
+
+  # The logs endpoint is the only place the request headers live. One GET per query, read only.
+  logs:
+    if: ${{ inputs.minutes != '' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: Query the logs endpoint
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          set -uo pipefail
+          REF=zqtssvlvmkzeeyqghqfk
+          end=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          start=$(date -u -d "-${MINUTES} minutes" +%Y-%m-%dT%H:%M:%S.000Z)
+          echo "window $start .. $end"
+          run() {
+            name="$1"; sql="$2"
+            enc=$(printf '%s' "$sql" | jq -sRr @uri)
+            code=$(curl -sS -o /tmp/q.json -w '%{http_code}' \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs?sql=$enc&iso_timestamp_start=$start&iso_timestamp_end=$end")
+            echo "=== $name -> $code"
+            if [ "$code" != "200" ]; then head -c 500 /tmp/q.json; echo; return 0; fi
+            if jq -e '.result' /tmp/q.json >/dev/null 2>&1; then
+              jq -c '.result[]?' /tmp/q.json 2>/dev/null | head -25 || true
+            else
+              echo "raw:"; head -c 1200 /tmp/q.json; echo
+            fi
+          }
+          # The logs.all endpoint was removed on 23 September 2026; the ClickHouse-backed logs
+          # endpoint serves one unified table and every source is a source_name filter.
+          run "total events" "select count(*) as n from logs"
+          run "top paths" "select arrayElement(splitByString('?', event_message), 1) as path, count(*) as n from logs group by path order by n desc limit 12"
