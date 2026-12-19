@@ -1,10 +1,10 @@
 {
-  "version": "20261219-20261219093758",
-  "generatedAt": "2026-12-19T09:37:58.625Z",
+  "version": "20261219-20261219100652",
+  "generatedAt": "2026-12-19T10:06:52.745Z",
   "migrations": {
-    "latest": "20261219100000_search_public_content_dedupes_articles_by_slug.sql",
-    "count": 623,
-    "sha256": "7e83b85a0b87ab73132950324207b50a7c961b551f787194adebdc1bd23b4915"
+    "latest": "20261219110000_hadith_books_count_matches_published.sql",
+    "count": 624,
+    "sha256": "27acda1aa7d44a1ed08aedf873afa5de07cfd51bdac8e718e8825f6449560580"
   },
   "source": "Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor",
   "licenseNote": "Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.",
