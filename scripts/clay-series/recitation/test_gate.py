@@ -15,15 +15,24 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gate
 
-# The fixtures are two-second tones made with ffmpeg. A machine without it cannot run them, and a
-# check that fails for a missing tool teaches people to ignore the check - which is exactly what
-# happened when this suite was wired into the gate: it passed on a developer box with ffmpeg in
-# /opt/instinct/media/bin and failed in CI, and the deploy was skipped for a missing binary rather
-# than a defect. Skip, and say so loudly enough that a skip is not mistaken for a pass.
-FF = shutil.which("ffmpeg") or ("/opt/instinct/media/bin/ffmpeg"
-                               if pathlib.Path("/opt/instinct/media/bin/ffmpeg").exists() else None)
+# The fixtures are two-second tones made with ffmpeg. PATH first, then the binary the repository
+# pins at vendor/ffmpeg (scripts/ensure-ffmpeg.mjs writes it there, mode 0755): the deploy job
+# installs that binary and, until this looked for it, never put it on PATH - so the suite failed for
+# a missing file while the file sat in the workspace, and the deploy was skipped.
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+_VENDORED = _REPO_ROOT / "vendor" / "ffmpeg"
+FF = shutil.which("ffmpeg") or (str(_VENDORED) if _VENDORED.exists() else None)
 if FF is None:
+    # Say it in the run summary as well as the log: a skip that looks like a pass in the summary is
+    # how "the check ran" becomes a belief rather than a fact. CI installs the binary, so a skip
+    # there is a signal that the install broke, not a normal day.
+    import os
+    message = "recitation gate suite: SKIPPED - no ffmpeg, so its 14 checks did not run"
     print("skipped: ffmpeg is not available, so the gate fixtures cannot be built")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("**" + message + "**\n")
     sys.exit(0)
 
 

@@ -208,6 +208,14 @@ jobs:
         # The repo's own script rather than a second way of installing it, so there is one mechanism
         # and one version with one checksum.
         run: node scripts/ensure-ffmpeg.mjs
+
+      - name: Put the bundled ffmpeg on PATH
+        # ensure-ffmpeg writes vendor/ffmpeg and nothing puts that directory on PATH, so a test that
+        # calls bare `ffmpeg` cannot find the binary the project already pinned and checksummed. That
+        # is what failed run 50465522072: the recitation suite's fixtures could not be built, the
+        # verification suite failed, and the deploy job skipped. The pinned binary is what runs here,
+        # not whatever apt would install.
+        run: echo "${GITHUB_WORKSPACE}/vendor" >> "$GITHUB_PATH"
         timeout-minutes: 5
 
       - name: Install ripgrep
