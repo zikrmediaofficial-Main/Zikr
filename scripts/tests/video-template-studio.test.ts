@@ -266,7 +266,10 @@ assert.match(worker, /async function bindTemplateVersion/);
 assert.match(worker, /async function loadTemplateSelectionCatalog/);
 assert.match(worker, /video_template_versions\?status=eq\.active/);
 assert.match(worker, /bindAutomatedVideoContent\(templateCatalog, content, String\(payload\.category\), key\)/);
-assert.match(worker, /bindAutomatedVideoContent\(catalog, content, "other", automationKey\)/);
+// The second binding call this line used to assert belonged to the weekly promo seeding, which was
+// removed with the promo concept set on 19 Dec 2026. A promo is rendered from the library now.
+assert.ok(!worker.includes("bindAutomatedVideoContent(catalog, content, \"other\", automationKey)"),
+  "the worker must not bind a template for a promotional request it no longer seeds");
 assert.match(worker, /templateBindingMode: "specialized"/);
 assert.match(worker, /templateBindingReason: "dedicated-layl-program-renderer"/);
 assert.match(worker, /templateBindingReason: "dedicated-hady-program-renderer"/);

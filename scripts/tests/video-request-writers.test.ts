@@ -24,7 +24,10 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
   },
   {
     file: "scripts/jobs/template-video-automation.ts",
-    sites: 4,
+    sites: 3,
+    // Four until 19 Dec 2026: the fourth was the weekly promotional request seeded from the promo
+    // concept set, which is removed. A promo is rendered from the library by tools/promo-renderer
+    // and its row is written by the uploader below, not by this worker.
     reason: "the worker creating requests for adhkar, quran, layl and prophet automation",
   },
   {

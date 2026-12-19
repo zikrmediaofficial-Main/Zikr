@@ -410,11 +410,14 @@ assert.ok(
     worker.includes("created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}"),
   "daily video requests must be counted over the complete Cairo local-day window",
 );
+// Promotional short videos used to be counted here in a second query, because this worker seeded
+// them. It seeds none since 19 Dec 2026 - a promo is rendered from the library - so the inventory is
+// one query, and a second one coming back would be the concept path returning.
 assert.ok(
-  worker.includes("automation_key=like.promo-*&created_at=gte."),
-  "promotional short videos created today must also be included in the quota inventory",
+  !worker.includes("automation_key=like.promo-*"),
+  "the worker must not count a promo inventory it no longer seeds",
 );
-const dailyQuotaInventoryPosition = worker.indexOf("const [dailyRows, promotionalRows]");
+const dailyQuotaInventoryPosition = worker.indexOf("const dailyRows");
 const dailyQuotaMergePosition = worker.indexOf("const quotaInventoryRows = [...new Map(");
 const dailyQuotaCapPosition = worker.indexOf("if ((dailyRows ?? []).length >= 1000");
 const dailyQuotaFilterPosition = worker.indexOf("const todaysRows = quotaInventoryRows.filter(");
@@ -428,7 +431,7 @@ assert.ok(
   "daily quota seeding must load both inventories, deduplicate them, and fail closed before counting or allocating slots from a truncated 1,000-row history",
 );
 assert.ok(
-  worker.includes("Weekly Layl episodes are excluded."),
+  worker.includes('!row.automation_key?.startsWith("layl-weekly:")'),
   "the weekly long-form Layl programme must remain outside the short-video quota",
 );
 assert.match(worker, /const slot = dailyQuota\.nextSlot \+ i/);

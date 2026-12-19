@@ -42,23 +42,23 @@ assert(
   queue.includes("export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay: number | undefined, observeClaim: ObserveClaim"),
   "queue processor takes an optional daily priority key and a required claim observer",
 );
+// The promotional half of this inventory went with the promo concept set on 19 Dec 2026: the worker
+// no longer seeds a promotional request, so there is no promo key to count separately. What stays is
+// the shared daily quota, its deduplication, its Layl exclusion and its fail-closed inventory read.
 assert(
   queue.includes("const dailyQuota = calculateDailyVideoQuotaState(todaysRows);") &&
     queue.includes("resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone)") &&
     queue.includes("created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}") &&
     queue.includes("startsWith(\"layl-weekly:\")") &&
     queue.includes("const quotaInventoryRows = [...new Map(") &&
-    queue.includes("automation_key=like.promo-*") &&
     queue.includes("created_at=gte.") &&
     queue.includes("if ((dailyRows ?? []).length >= 1000") &&
-    queue.includes("seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)") &&
-    queue.includes("const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount))") &&
     queue.includes("async function loadTemplateSelectionCatalog(now: Date)") &&
     queue.includes("bindAutomatedVideoContent(templateCatalog, content, String(payload.category), key)") &&
-    queue.includes("bindAutomatedVideoContent(catalog, content, \"other\", automationKey)") &&
-    queue.includes("const alreadySeededToday = dailyQuota.reservedCount + promoCreated") &&
-    queue.includes("const remainingRunBatch = Math.max(0, batchSize - promoCreated)"),
-  "daily video quota counts deduplicated normal and promotional requests, excludes terminal failed/cancelled requests while retaining their slot keys, and fails closed on truncated inventory",
+    queue.includes("const alreadySeededToday = dailyQuota.reservedCount;") &&
+    queue.includes("const remainingRunBatch = batchSize;") &&
+    !queue.includes("seedWeeklyPromotionalVideoRequests"),
+  "daily video quota counts deduplicated requests, excludes terminal failed/cancelled requests while retaining their slot keys, fails closed on truncated inventory, and seeds no promotional request",
 );
 assert(
   queue.includes("const slot = dailyQuota.nextSlot + i;"),

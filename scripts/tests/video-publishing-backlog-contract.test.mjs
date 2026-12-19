@@ -18,11 +18,14 @@ assert.ok(worker.includes("backlogScheduleBlocked: true"), "Worker must fail clo
 const generationWorker = readFileSync(new URL("../jobs/template-video-automation.ts", import.meta.url), "utf8");
 assert.ok(generationWorker.includes("resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET)"));
 assert.ok(generationWorker.includes("async function loadTemplateSelectionCatalog(now: Date)"), "Automation must load active immutable Template Studio versions before creating requests.");
-assert.ok(generationWorker.includes("const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount))"));
-assert.ok(generationWorker.includes("seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)"));
-assert.ok(generationWorker.includes("const alreadySeededToday = dailyQuota.reservedCount + promoCreated"));
-assert.ok(generationWorker.includes("const remainingRunBatch = Math.max(0, batchSize - promoCreated)"));
+// The promo campaign seeding these three assertions described was removed on 19 Dec 2026: a promo is
+// rendered from the library, so the worker seeds no promotional request and has no promo capacity to
+// reserve. The quota it shares with the other short-form types is still the ceiling, and it is still
+// read before anything is inserted.
+assert.ok(generationWorker.includes("const alreadySeededToday = dailyQuota.reservedCount;"));
+assert.ok(generationWorker.includes("const remainingRunBatch = batchSize;"));
 assert.ok(generationWorker.includes("Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance)"));
-assert.ok(generationWorker.indexOf("const dailyQuota = calculateDailyVideoQuotaState(todaysRows)") < generationWorker.indexOf("seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)"), "Campaign seeding must reserve quota before inserting promotional requests.");
+assert.ok(generationWorker.indexOf("const dailyQuota = calculateDailyVideoQuotaState(todaysRows)") < generationWorker.indexOf("const remainingRunBatch = batchSize;"), "The daily quota must be read before a batch decides how much of it to use.");
+assert.ok(!generationWorker.includes("seedWeeklyPromotionalVideoRequests"), "the worker must not seed a promotional request from a concept set");
 assert.ok(generationWorker.includes("Run Now bypasses time-of-day pacing only. It never bypasses the daily quota."));
 console.log("Video publishing backlog contract tests passed.");

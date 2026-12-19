@@ -175,9 +175,23 @@ for (const token of [
 ]) {
   if (!socialPublisher.includes(token)) failures.push(`social publisher missing automated delivery contract: ${token}`);
 }
-const promoCampaign = read("src/features/videos/data/promotional-video-campaign.ts");
-for (const token of ["DEFAULT_WEEKLY_PROMO_VIDEO_TARGET = 2", "Wednesday", "Friday", "selectUpcomingWeeklyPromoSlots", "resolvePromotionalVideoScheduledAt"]) {
-  if (!promoCampaign.includes(token)) failures.push("weekly promo calendar missing contract: " + token);
+// The weekly promo calendar checked here was removed on 19 Dec 2026. What a promo has to keep is the
+// end-card rule, and that is now a property of the renderer's output rather than of a concept list:
+// the library manifest says what the card carries and what may not appear on it, and the renderer's
+// own end() card is what draws it. The rule itself is docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md
+// and scripts/tests/promo-end-card-rule.test.ts is the assertion.
+const promoLibrary = JSON.parse(read("src/features/promos/data/promo-library.json"));
+const promoEndCard = promoLibrary.spec?.end_card ?? [];
+for (const field of ["brand", "section_line", "domain", "recitation_credit"]) {
+  if (!promoEndCard.includes(field)) failures.push("promo end card missing field: " + field);
+}
+const promoEndCardForbidden = promoLibrary.spec?.end_card_forbidden ?? [];
+for (const banned of ["cta", "download_link", "badges", "store_link"]) {
+  if (!promoEndCardForbidden.includes(banned)) failures.push("promo end card must forbid: " + banned);
+}
+const promoScenes = read("tools/promo-renderer/scenes.py");
+for (const token of ["def end(", "text_layer(domain", "text_layer(credit", "CC0 1.0"]) {
+  if (!promoScenes.includes(token)) failures.push("promo renderer end card missing: " + token);
 }
 const hadyShow = read("src/features/videos/shows/hady-show.ts");
 const hadyContract = read("src/features/videos/shows/episode-contract.ts");
@@ -192,9 +206,12 @@ for (const token of ["research_candidate_not_approved", "autoPublishEligible: fa
   if (!prophetSeries.includes(token)) failures.push("Prophet story source-lock contract missing: " + token);
 }
 const advancedStudio = read("src/features/admin/video-studio/components/advanced-video-generators.tsx");
-for (const token of ["workflow: \"kids-series\"", "workflow: \"promo-campaign\"", "workflow: \"prophet-story\"", "workflow: \"hady-program\""]) {
-  if (!advancedStudio.includes(token)) failures.push("specialized video generator UI workflow missing: " + token);
+for (const token of ["workflow: \"kids-series\"", "workflow: \"prophet-story\"", "workflow: \"hady-program\"", "RenderPromoButton", "promo-library.json"]) {
+  if (!advancedStudio.includes(token)) failures.push("specialized video generator UI contract missing: " + token);
 }
+// A promo is not built here any more (19 Dec 2026): the panel presses the renderer's own control by
+// slug. A second request shape coming back is the thing this check exists to catch.
+if (advancedStudio.includes('workflow: "promo-campaign"')) failures.push("the studio must not build a promo request from a concept set");
 // The generators are peers of the studio's other panels now, so they are mounted by
 // the studio page's tab row rather than by the create form. The contract follows the
 // mount: every family must be a tab that renders its own generator, and none of them
