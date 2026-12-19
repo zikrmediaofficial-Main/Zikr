@@ -77,6 +77,11 @@ const CHECKS = [
   "node scripts/i18n/check-messages.mjs",
   "pnpm written-content:check",
   "pnpm video:providers:check",
+  // A generated surface that nobody regenerates is a surface that drifts. Each of these has a
+  // --check mode that compares the committed output against the file it is generated from, so a
+  // stale copy fails here - on a plain `npm test`, before a merge - rather than being noticed later
+  // by whoever reads CI. Add a generator to this list when you add one, not "remember to run it".
+  "node scripts/generate-approved-sources.mjs --check",
 ];
 
 /** The plan: what this runner would execute, in order, as { label, command, args }. */
