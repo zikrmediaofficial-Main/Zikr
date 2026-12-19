@@ -172,6 +172,7 @@ import {
   MEDIA_MAX_DURATION_SECONDS,
   MEDIA_MAX_LONG_FORM_SECONDS,
   measureFrameDiversity,
+  mediaMeasurements,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
   mediaDurationLimitFor,
@@ -1526,10 +1527,28 @@ export async function createVideoTechnicalQaSnapshot(
   if (!report.passed) {
     reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
+  // The two numbers the media gate approves a film by, recorded where they are measured. They are
+  // written on every render, whether or not VIDEO_AUTO_APPROVAL is on, because a gate that only starts
+  // collecting evidence the day it is trusted has no evidence on that day. A number that could not be
+  // measured is left out rather than written as zero: zero luma is a black first frame, which is a
+  // finding, and the gate has to be able to tell a finding from a gap.
+  //
+  // The luminance is the first frame the diversity screen sampled, at duration/(2*sampleCount) - 1.2
+  // seconds into a 28-second film. That is the measurement the gate's floor of 12 was derived from, so
+  // it is the one it has to be fed. It is not the frame at 0s: a card film fades up from black, and
+  // measured on a published chapter film the frame at 0s reads 0.0 against 9.3 once the fade is over.
+  // Whether a fade from black is itself a poster a viewer swipes past is a threshold question, not a
+  // measurement question, and it is not answered here.
+  const firstFramePixels = frames[0]?.pixels;
+  const firstFrameMean = Array.isArray(firstFramePixels) && firstFramePixels.length
+    ? firstFramePixels.reduce((sum, value) => sum + value, 0) / firstFramePixels.length
+    : null;
+  const measurements = mediaMeasurements(report, firstFrameMean);
   const snapshot: QaSnapshot = {
     ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
     envelope: { maxDurationSeconds, ...(options.lengthClass ? { lengthClass: options.lengthClass } : {}) },
     textScreen,
+    ...(Object.keys(measurements).length ? { measurements } : {}),
   };
   if (!verifyQaSnapshot(snapshot)) {
     reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
