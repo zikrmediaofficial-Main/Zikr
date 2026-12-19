@@ -161,3 +161,6 @@ jobs:
           # Log Query is itself over its limit tonight and every scan spends real quota.
           run "function events" "select count(*) as n from logs where event_message like '%/functions/v1/%'"
           run "function sample" "select event_message from logs where event_message like '%/functions/v1/%' limit 3"
+          # One scan, three counts: does the gateway see any function call at all, and do the two
+          # functions this project actually deploys appear anywhere in a day of logs.
+          run "function names" "select countIf(event_message like '%/functions/v1/%') as any_fn, countIf(event_message like '%spiritual-ai%') as spiritual_ai, countIf(event_message like '%prayer-notification-worker%') as prayer_worker, countIf(event_message like '%source-verified-content-agent%') as source_verified from logs"
