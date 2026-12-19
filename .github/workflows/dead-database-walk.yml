@@ -21,7 +21,7 @@ on:
         description: "Host that must not answer (default: a reserved .invalid name)"
         required: false
         type: string
-        default: "https://dead-database.invalid"
+        default: ""
 
 permissions:
   contents: read
@@ -34,8 +34,9 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       # The whole point: every database read fails, fast and loudly.
-      NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.base_url }}
-      SUPABASE_URL: ${{ inputs.base_url }}
+      # `inputs.*` is empty on a push trigger, so the default has to be written into the expression.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.base_url || 'https://dead-database.invalid' }}
+      SUPABASE_URL: ${{ inputs.base_url || 'https://dead-database.invalid' }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-database-walk-anon-key
       SUPABASE_ANON_KEY: dead-database-walk-anon-key
       SUPABASE_SERVICE_ROLE_KEY: dead-database-walk-service-key
@@ -62,29 +63,51 @@ jobs:
         run: |
           set -uo pipefail
           if [ ! -d .next ]; then echo "::error::no .next directory: the build did not produce a server"; exit 1; fi
-          npx next start -p 3000 > /tmp/start.log 2>&1 &
-          for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/ || true)
-            [ "$code" = "200" ] && break
-            sleep 2
-          done
-          echo "server answered $code"
           routes="/ /en /library /en/library /hadith /en/hadith /hadith/muslim/1 /en/hadith/muslim/1 /dua /en/dua /prophets /en/prophets /prophets/nuh /battles /en/battles /companions /en/companions /videos /en/videos /stories /en/stories /scholars /en/scholars /kids /en/kids /quran /en/quran /mushaf /en/mushaf /search /en/search /sitemap.xml"
-          printf '%-28s %-6s %-8s %s\n' ROUTE CODE BYTES MARKER
-          for r in $routes; do
-            out=/tmp/page.html
-            code=$(curl -s -o "$out" -w '%{http_code}' "http://localhost:3000$r")
-            bytes=$(wc -c < "$out")
-            # A page that renders carries the shell's own marker; an empty state does not.
-            marker=$(grep -c 'main-content\|<main' "$out" 2>/dev/null || echo 0)
-            printf '%-28s %-6s %-8s %s\n' "$r" "$code" "$bytes" "$marker"
-          done | tee /tmp/walk.txt
+
+          # Two ways for a database to be gone. A name that does not resolve fails at once, which is the
+          # kindest case. A blackholed address accepts the connection and then says nothing, which is the
+          # case that hangs a page - and a page that hangs for the crawler is worse than one that 500s.
+          walk() {
+            label="$1"; url="$2"
+            echo "===== $label  (SUPABASE_URL=$url)"
+            SUPABASE_URL="$url" npx next start -p 3000 > "/tmp/start-$label.log" 2>&1 &
+            pid=$!
+            code=000
+            for i in $(seq 1 60); do
+              code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://localhost:3000/ || true)
+              [ "$code" = "200" ] && break
+              sleep 2
+            done
+            echo "server answered $code"
+            printf '%-24s %-5s %-7s %-6s %-8s %s\n' ROUTE CODE SECONDS BYTES MARKER NOTE
+            for r in $routes; do
+              out=/tmp/page.html
+              res=$(curl -s -o "$out" -m 20 -w '%{http_code} %{time_total} %{redirect_url}' "http://localhost:3000$r" || echo "000 20 timeout")
+              set -- $res
+              rcode="$1"; secs="$2"; redirect="$3"
+              bytes=$(wc -c < "$out")
+              marker=$(grep -c 'main-content\|<main' "$out" 2>/dev/null || true)
+              note=""
+              [ "$rcode" = "000" ] && note="no answer within 20s"
+              [ "${rcode#3}" != "$rcode" ] && note="redirect -> $redirect"
+              [ "$rcode" = "200" ] && [ "$bytes" -lt 20000 ] && note="rendered thin"
+              printf '%-24s %-5s %-7s %-6s %-8s %s\n' "$r" "$rcode" "$secs" "$bytes" "${marker:-0}" "$note"
+            done | tee "/tmp/walk-$label.txt"
+            kill $pid 2>/dev/null || true
+            wait $pid 2>/dev/null || true
+            sleep 2
+          }
+
+          walk dead-dns https://dead-database.invalid
+          walk blackhole http://10.255.255.1:54321
+
       - name: Summary
         if: always()
         run: |
           {
             echo "### Public routes with a dead database"
             echo '```'
-            cat /tmp/walk.txt 2>/dev/null || echo "no walk output"
+            cat /tmp/walk-*.txt 2>/dev/null || echo "no walk output"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
