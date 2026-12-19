@@ -178,6 +178,24 @@ Known weak spots, so a new plate does not repeat them: set-01 night sea and set-
 slightly more CG than the interiors, because water is the hardest surface for this model; set-05
 desert valley carries the most drift risk, because dust and distance invite realism.
 
+## The diorama drift, which is the failure mode of this route
+
+A model asked for a clay place tends to show you an *object* rather than put you *inside a place*: a
+model on a table, a cut plate edge, black void at the corners, a base you could pick up. That is a
+composition instruction, not a material one, and the material can be perfect while it happens.
+
+Seen on 20 Dec 2026, the first new plate of this library: the material was unmistakably clay -
+thumbprints, pressed seams, matte - and the frame was a diorama on a wooden table with black corners.
+The fix is one line in the prompt ("camera inside the courtyard, at eye height, the place filling the
+frame edge to edge, no table, no plate edge, no void, no model base"), and it works: the second
+generation filled the frame from inside.
+
+The same generation then failed the other way, which is the second lesson: **a negative palette
+instruction can empty the palette.** Told "no green, no purple, no other bright colour", the model
+dropped the amber lamp as well and produced a flat ochre daylight courtyard with a white sky - no
+indigo, no warm source, which is the lock's whole composition. Name the two colours you want present
+(indigo shadow, one warm amber source) before naming the ones you want absent.
+
 ## How a plate is ADDED
 
 The steps, in order, so the next person does not reverse-engineer them from eleven images:
