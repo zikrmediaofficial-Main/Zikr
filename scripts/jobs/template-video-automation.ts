@@ -1,5 +1,6 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
 import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
+import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -3153,9 +3154,16 @@ export async function seedAutomatedVideoRequests(
         });
         continue;
       }
-      const kidsSlotsPerDay = Math.max(1, Math.ceil(Math.max(1, dailyTarget - 5) / 7));
-      const daysSinceFactoryLaunch = Math.max(0, day - KIDS_SERIES_START_DAY_INDEX);
-      const episodeSequence = daysSinceFactoryLaunch * kidsSlotsPerDay + Math.floor(slot / 7) + 1;
+      // The episode number comes from the record, not from a plan. It used to be computed as days
+      // since launch times the daily kids capacity plus the slot's position, which made the number a
+      // function of a capacity setting and the calendar: changing the setting renumbered a series a
+      // reader was following, and a skipped episode left a hole the plan walked straight past. The
+      // record is the only thing that knows what was published, and the Layl programme already reads
+      // its next number this way.
+      const kidsEpisodeRows = await supabaseServerAdminRequest<Array<{ content: unknown }>>(
+        "/rest/v1/video_generation_requests?automation_key=like.kids-series:*&select=content&order=created_at.desc&limit=200",
+      );
+      const episodeSequence = nextKidsEpisodeSequence(highestKidsEpisodeSequence(kidsEpisodeRows ?? []), 1);
       const episode = buildKidsSeriesEpisode(episodeSequence);
       const episodeValidation = validateGeneratedKidsEpisode(episode);
       if (!episodeValidation.ok) {
