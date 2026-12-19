@@ -1,242 +1,197 @@
 {
- "id": "badr",
- "series": "battles-clay",
- "title_ar": "الغزوات — الحلقة الأولى: بدر الكبرى",
- "out": "/downloads/badr-episode-v3.mp4",
- "fps": 24,
- "size": [
-  1080,
-  1920
- ],
- "verses": {
-  "b11": {
-   "text": "إِذْ يُغَشِّيكُمُ ٱلنُّعَاسَ أَمَنَةًۭ مِّنْهُ وَيُنَزِّلُ عَلَيْكُم مِّنَ ٱلسَّمَآءِ مَآءًۭ لِّيُطَهِّرَكُم بِهِۦ وَيُذْهِبَ عَنكُمْ رِجْزَ ٱلشَّيْطَٰنِ وَلِيَرْبِطَ عَلَىٰ قُلُوبِكُمْ وَيُثَبِّتَ بِهِ ٱلْأَقْدَامَ",
-   "label": "الأنفال ١١",
-   "files": [
-    "008011"
-   ]
+  "id": "badr",
+  "series": "battles-clay",
+  "title_ar": "الغزوات — الحلقة الأولى: بدر الكبرى",
+  "out": "/downloads/badr-episode-v3.mp4",
+  "fps": 24,
+  "size": [
+    1080,
+    1920
+  ],
+  "verses": {
+    "b11": {
+      "text": "إِذْ يُغَشِّيكُمُ ٱلنُّعَاسَ أَمَنَةًۭ مِّنْهُ وَيُنَزِّلُ عَلَيْكُم مِّنَ ٱلسَّمَآءِ مَآءًۭ لِّيُطَهِّرَكُم بِهِۦ وَيُذْهِبَ عَنكُمْ رِجْزَ ٱلشَّيْطَٰنِ وَلِيَرْبِطَ عَلَىٰ قُلُوبِكُمْ وَيُثَبِّتَ بِهِ ٱلْأَقْدَامَ",
+      "label": "الأنفال ١١",
+      "files": [
+        "008011"
+      ]
+    },
+    "b9": {
+      "text": "إِذْ تَسْتَغِيثُونَ رَبَّكُمْ فَٱسْتَجَابَ لَكُمْ أَنِّى مُمِدُّكُم بِأَلْفٍۢ مِّنَ ٱلْمَلَٰٓئِكَةِ مُرْدِفِينَ",
+      "label": "الأنفال ٩",
+      "files": [
+        "008009"
+      ]
+    },
+    "b7": {
+      "text": "وَإِذْ يَعِدُكُمُ ٱللَّهُ إِحْدَى ٱلطَّآئِفَتَيْنِ أَنَّهَا لَكُمْ وَتَوَدُّونَ أَنَّ غَيْرَ ذَاتِ ٱلشَّوْكَةِ تَكُونُ لَكُمْ وَيُرِيدُ ٱللَّهُ أَن يُحِقَّ ٱلْحَقَّ بِكَلِمَٰتِهِۦ وَيَقْطَعَ دَابِرَ ٱلْكَٰفِرِينَ",
+      "label": "الأنفال ٧",
+      "files": [
+        "008007"
+      ]
+    },
+    "b123": {
+      "text": "وَلَقَدْ نَصَرَكُمُ ٱللَّهُ بِبَدْرٍۢ وَأَنتُمْ أَذِلَّةٌۭ ۖ فَٱتَّقُوا۟ ٱللَّهَ لَعَلَّكُمْ تَشْكُرُونَ",
+      "label": "آل عمران ١٢٣",
+      "files": [
+        "003123"
+      ]
+    }
   },
-  "b9": {
-   "text": "إِذْ تَسْتَغِيثُونَ رَبَّكُمْ فَٱسْتَجَابَ لَكُمْ أَنِّى مُمِدُّكُم بِأَلْفٍۢ مِّنَ ٱلْمَلَٰٓئِكَةِ مُرْدِفِينَ",
-   "label": "الأنفال ٩",
-   "files": [
-    "008009"
-   ]
+  "narration": {
+    "1": "هذه أرض بدر. ماء ونخل وطريق، ولهذا كانت تُزار. وفيها التقى الناس في يوم سمّاه الله يوم الفرقان.",
+    "2": "وفي الليل، نزل المطر. ونام الناس نومًا هادئًا، وكان المطر رحمة قبل أن يكون عذابًا.",
+    "3": "ودعا النبي ﷺ ربه، فاستجاب الله له، ووعده بالمدد.",
+    "4": "وكان في الأرض فريقان. قال الله تعالى:",
+    "5": "وكان اليوم يوم الفرقان، يوم التقى الجمعان. وما رميت إذ رميت ولكن الله رمى.",
+    "6": "وقال الله لهم بعد ذلك: ولقد نصركم الله ببدر وأنتم أذلة. فالنصر ليس بكثرة العدد، بل بتأييد الله.",
+    "7": "وهذه الأرض نفسها، والماء نفسه. والدرس؟ أن الله ينصر من ينصره، وأن العدة بيده لا بيد الناس."
   },
-  "b7": {
-   "text": "وَإِذْ يَعِدُكُمُ ٱللَّهُ إِحْدَى ٱلطَّآئِفَتَيْنِ أَنَّهَا لَكُمْ وَتَوَدُّونَ أَنَّ غَيْرَ ذَاتِ ٱلشَّوْكَةِ تَكُونُ لَكُمْ وَيُرِيدُ ٱللَّهُ أَن يُحِقَّ ٱلْحَقَّ بِكَلِمَٰتِهِۦ وَيَقْطَعَ دَابِرَ ٱلْكَٰفِرِينَ",
-   "label": "الأنفال ٧",
-   "files": [
-    "008007"
-   ]
+  "cards": [
+    {
+      "text": "الغزوات\\N{\\fs52}الحلقة الأولى\\N{\\fs64}بدر الكبرى",
+      "from": 1,
+      "to": 1,
+      "style": "Card"
+    }
+  ],
+  "segments": [
+    {
+      "img": "set-10-well-palms.png",
+      "cam": "in",
+      "items": [
+        [
+          "n",
+          1
+        ]
+      ]
+    },
+    {
+      "img": "badr-02-camp-rain.png",
+      "cam": "right",
+      "items": [
+        [
+          "n",
+          2
+        ]
+      ]
+    },
+    {
+      "img": "badr-02b-camp-rain-close.png",
+      "cam": "in",
+      "items": [
+        [
+          "q",
+          "b11"
+        ]
+      ]
+    },
+    {
+      "img": "set-07-open-sky.png",
+      "cam": "up",
+      "items": [
+        [
+          "n",
+          3
+        ]
+      ]
+    },
+    {
+      "img": "set-07b-open-sky-close.png",
+      "cam": "in",
+      "items": [
+        [
+          "q",
+          "b9"
+        ]
+      ]
+    },
+    {
+      "img": "badr-04b-valley-banners.png",
+      "cam": "left",
+      "items": [
+        [
+          "n",
+          4
+        ]
+      ]
+    },
+    {
+      "img": "badr-04c-valley-banners-close.png",
+      "cam": "right",
+      "items": [
+        [
+          "q",
+          "b7"
+        ]
+      ]
+    },
+    {
+      "img": "badr-05-ground-objects.png",
+      "cam": "in",
+      "items": [
+        [
+          "n",
+          5
+        ]
+      ]
+    },
+    {
+      "img": "set-05-desert-valley.png",
+      "cam": "right",
+      "items": [
+        [
+          "n",
+          6
+        ]
+      ]
+    },
+    {
+      "img": "set-05b-desert-valley-close.png",
+      "cam": "in",
+      "items": [
+        [
+          "q",
+          "b123"
+        ]
+      ]
+    },
+    {
+      "img": "set-10-well-palms.png",
+      "cam": "topdown",
+      "items": [
+        [
+          "n",
+          7
+        ]
+      ]
+    }
+  ],
+  "verse_source": {
+    "name": "Quran Foundation per-ayah, AbdulBaset AbdulSamad (murattal)",
+    "reciter_id": "quran-foundation-abdulbaset-murattal",
+    "path": "/downloads/ab/{verse_id}.mp3",
+    "credit": "تلاوة: الشيخ عبد الباسط عبد الصمد — بإذن من مؤسسة القرآن (Quran.com)",
+    "note": "replaces the everyayah copies named in verses[*].files; those files are not to be used"
   },
-  "b123": {
-   "text": "وَلَقَدْ نَصَرَكُمُ ٱللَّهُ بِبَدْرٍۢ وَأَنتُمْ أَذِلَّةٌۭ ۖ فَٱتَّقُوا۟ ٱللَّهَ لَعَلَّكُمْ تَشْكُرُونَ",
-   "label": "آل عمران ١٢٣",
-   "files": [
-    "003123"
-   ]
+  "audio_source": {
+    "source_id": "quran-foundation-abdulbaset-murattal"
   },
-  "b11a": {
-   "text": "إِذْ يُغَشِّيكُمُ ٱلنُّعَاسَ أَمَنَةًۭ مِّنْهُ وَيُنَزِّلُ عَلَيْكُم مِّنَ ٱلسَّمَآءِ مَآءًۭ لِّيُطَهِّرَكُم بِهِۦ وَيُذْهِبَ عَنكُمْ رِجْزَ ٱلشَّيْطَٰنِ وَلِيَرْبِطَ عَلَىٰ قُلُوبِكُمْ وَيُثَبِّتَ بِهِ ٱلْأَقْدَامَ",
-   "label": "الأنفال ١١",
-   "files": [
-    "008011a"
-   ]
+  "mark": {
+    "position": "top-left",
+    "size_px_at_1920": 86,
+    "opacity": 0.7,
+    "variant": "adaptive (light mark on dark ground, dark on light)",
+    "exclusion_test": "per shot, lowest contrast must be >= 3:1",
+    "applied_by": "mark_film.py after stage_final"
   },
-  "b11b": {
-   "text": "إِذْ يُغَشِّيكُمُ ٱلنُّعَاسَ أَمَنَةًۭ مِّنْهُ وَيُنَزِّلُ عَلَيْكُم مِّنَ ٱلسَّمَآءِ مَآءًۭ لِّيُطَهِّرَكُم بِهِۦ وَيُذْهِبَ عَنكُمْ رِجْزَ ٱلشَّيْطَٰنِ وَلِيَرْبِطَ عَلَىٰ قُلُوبِكُمْ وَيُثَبِّتَ بِهِ ٱلْأَقْدَامَ",
-   "label": "الأنفال ١١",
-   "files": [
-    "008011b"
-   ]
-  },
-  "b7a": {
-   "text": "وَإِذْ يَعِدُكُمُ ٱللَّهُ إِحْدَى ٱلطَّآئِفَتَيْنِ أَنَّهَا لَكُمْ وَتَوَدُّونَ أَنَّ غَيْرَ ذَاتِ ٱلشَّوْكَةِ تَكُونُ لَكُمْ وَيُرِيدُ ٱللَّهُ أَن يُحِقَّ ٱلْحَقَّ بِكَلِمَٰتِهِۦ وَيَقْطَعَ دَابِرَ ٱلْكَٰفِرِينَ",
-   "label": "الأنفال ٧",
-   "files": [
-    "008007a"
-   ]
-  },
-  "b7b": {
-   "text": "وَإِذْ يَعِدُكُمُ ٱللَّهُ إِحْدَى ٱلطَّآئِفَتَيْنِ أَنَّهَا لَكُمْ وَتَوَدُّونَ أَنَّ غَيْرَ ذَاتِ ٱلشَّوْكَةِ تَكُونُ لَكُمْ وَيُرِيدُ ٱللَّهُ أَن يُحِقَّ ٱلْحَقَّ بِكَلِمَٰتِهِۦ وَيَقْطَعَ دَابِرَ ٱلْكَٰفِرِينَ",
-   "label": "الأنفال ٧",
-   "files": [
-    "008007b"
-   ]
-  }
- },
- "narration": {
-  "1": "هذه أرض بدر. ماء ونخل وطريق، ولهذا كانت تُزار. وفيها التقى الناس في يوم سمّاه الله يوم الفرقان.",
-  "2": "وفي الليل، نزل المطر. ونام الناس نومًا هادئًا، وكان المطر رحمة قبل أن يكون عذابًا.",
-  "3": "ودعا النبي ﷺ ربه، فاستجاب الله له، ووعده بالمدد.",
-  "4": "وكان في الأرض فريقان. قال الله تعالى:",
-  "5": "وكان اليوم يوم الفرقان، يوم التقى الجمعان. وما رميت إذ رميت ولكن الله رمى.",
-  "6": "وقال الله لهم بعد ذلك: ولقد نصركم الله ببدر وأنتم أذلة. فالنصر ليس بكثرة العدد، بل بتأييد الله.",
-  "7": "وهذه الأرض نفسها، والماء نفسه. والدرس؟ أن الله ينصر من ينصره، وأن العدة بيده لا بيد الناس."
- },
- "cards": [
-  {
-   "text": "الغزوات\\N{\\fs52}الحلقة الأولى\\N{\\fs64}بدر الكبرى",
-   "from": 1,
-   "to": 1,
-   "style": "Card"
-  }
- ],
- "segments": [
-  {
-   "img": "set-10-well-palms.png",
-   "cam": "in",
-   "items": [
-    [
-     "n",
-     1
-    ]
-   ]
-  },
-  {
-   "img": "badr-02-camp-rain.png",
-   "cam": "right",
-   "items": [
-    [
-     "n",
-     2
-    ]
-   ]
-  },
-  {
-   "img": "badr-02b-camp-rain-close.png",
-   "cam": "in",
-   "items": [
-    [
-     "q",
-     "b11a"
-    ]
-   ]
-  },
-  {
-   "img": "badr-02-camp-rain.png",
-   "cam": "left",
-   "items": [
-    [
-     "q",
-     "b11b"
-    ]
-   ]
-  },
-  {
-   "img": "set-07-open-sky.png",
-   "cam": "up",
-   "items": [
-    [
-     "n",
-     3
-    ]
-   ]
-  },
-  {
-   "img": "set-07b-open-sky-close.png",
-   "cam": "in",
-   "items": [
-    [
-     "q",
-     "b9"
-    ]
-   ]
-  },
-  {
-   "img": "badr-04b-valley-banners.png",
-   "cam": "left",
-   "items": [
-    [
-     "n",
-     4
-    ]
-   ]
-  },
-  {
-   "img": "badr-04c-valley-banners-close.png",
-   "cam": "right",
-   "items": [
-    [
-     "q",
-     "b7a"
-    ]
-   ]
-  },
-  {
-   "img": "badr-04b-valley-banners.png",
-   "cam": "in",
-   "items": [
-    [
-     "q",
-     "b7b"
-    ]
-   ]
-  },
-  {
-   "img": "badr-05-ground-objects.png",
-   "cam": "in",
-   "items": [
-    [
-     "n",
-     5
-    ]
-   ]
-  },
-  {
-   "img": "set-05-desert-valley.png",
-   "cam": "right",
-   "items": [
-    [
-     "n",
-     6
-    ]
-   ]
-  },
-  {
-   "img": "set-05b-desert-valley-close.png",
-   "cam": "in",
-   "items": [
-    [
-     "q",
-     "b123"
-    ]
-   ]
-  },
-  {
-   "img": "set-10-well-palms.png",
-   "cam": "topdown",
-   "items": [
-    [
-     "n",
-     7
-    ]
-   ]
-  }
- ],
- "verse_source": {
-  "name": "Quran Foundation per-ayah, AbdulBaset AbdulSamad (murattal)",
-  "reciter_id": 2,
-  "path": "/downloads/ab/{verse_id}.mp3",
-  "credit": "تلاوة: الشيخ عبد الباسط عبد الصمد — بإذن من مؤسسة القرآن (Quran.com)",
-  "note": "replaces the everyayah copies named in verses[*].files; those files are not to be used"
- },
- "mark": {
-  "position": "top-left",
-  "size_px_at_1920": 86,
-  "opacity": 0.7,
-  "variant": "adaptive (light mark on dark ground, dark on light)",
-  "exclusion_test": "per shot, lowest contrast must be >= 3:1",
-  "applied_by": "mark_film.py after stage_final"
- },
- "removed": [
-  {
-   "what": "cards[1] (style Rule)",
-   "text": "لا تُصوَّر الملائكة في هذه الحلقة\\N{\\fs28}ورد ذكرهم في الآية، ولم يُرسموا",
-   "why": "production note burned into the film at 1:14-1:26; not part of the episode"
-  }
- ],
- "split_note": "shots 2,4,5,10 each split across two framings; 2 and 4 carry the whole verse on both framings rather than cutting it in two, and that is emphasis rather than a defect; 5 and 10 need no split because narration and verse each fit under the cap",
- "series_ar": "الغزوات والفتوحات"
+  "removed": [
+    {
+      "what": "cards[1] (style Rule)",
+      "text": "لا تُصوَّر الملائكة في هذه الحلقة\\N{\\fs28}ورد ذكرهم في الآية، ولم يُرسموا",
+      "why": "production note burned into the film at 1:14-1:26; not part of the episode"
+    }
+  ],
+  "split_note": "shots 2,4,5,10 each split across two framings; 2 and 4 carry the whole verse on both framings rather than cutting it in two, and that is emphasis rather than a defect; 5 and 10 need no split because narration and verse each fit under the cap",
+  "series_ar": "الغزوات والفتوحات"
 }
