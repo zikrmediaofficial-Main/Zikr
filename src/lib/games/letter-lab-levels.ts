@@ -24,10 +24,16 @@ export type LetterLabLevel = {
   letter: string;
   nameAr: string;
   nameEn: string;
+  /** The level's title, as the header shows it: the letter and the cue that tells it apart. */
+  titleAr: string;
+  titleEn: string;
   cueAr: string;
   cueEn: string;
   objectiveAr: string;
   objectiveEn: string;
+  /** The one sentence the level is teaching, written to be read after the round. */
+  learningAr: string;
+  learningEn: string;
   /** Four letters, most confusable first. */
   distractors: string[];
 };
