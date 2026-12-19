@@ -255,5 +255,16 @@
   },
   "form_note": "The published films pin the verse at the top of the frame while the narration plays below it (item type vtop, style QuranTop). That is now the builder's supported form; a manifest written against it needs no conversion.",
   "framing_notes": "Re-plated 18 December: set-05 rebuilt as an Arabian wadi (pale cracked ground, gravel watercourse, dry thorn scrub, rounded clay hills to a flat horizon); set-03 gate edited to remove New World cacti from both foreground corners and checked at 100%; the gate plate rebuilt from the corrected set-03. Exclusion list for every future plate: no mesas, buttes, vertical red cliffs, canyon walls, cacti, agave, yucca or Joshua trees; no photographic clouds, haze or bokeh.",
-  "series_ar": "أنبياء الله"
+  "series_ar": "أنبياء الله",
+  "narration_sha256": {
+    "1": "d6857885e2740e7fe36a754dcbee667208f2b7b69e8e2f60fbe73fe95998d04d",
+    "2": "f3c14f138088a5701061c181a5fb745890d241dab2f84a167b493faad62d2743",
+    "3": "5e1269acc1198fd938aa42c05e7442ae5bd3e90b3c89cd8646400d5581486ac6",
+    "4": "49cc2d1295fbb5d53caef42eba05cde2fcb5acc45d196a4783f2f221de49d394",
+    "5": "d837daef9ec1b42aa7772e6a542f8d723f812c86677c3cb0b3b73ee438c27fc0",
+    "6": "6c27fe044db388093d6447418e61e505dd2b7a5a1da9c1828a4e2246de4a4281",
+    "7": "f4e33fd6d147751384e3f24ca8cf94aebe051684d65b56d529a18e954a32503c",
+    "8": "c61d03c491ee749e8a33210d08f8cae759829b1f000f9e073488cfe0ffba71cc",
+    "9": "7d3167e89bd6fd501638c31b15ef57e8014fb336247cf1ebb558bafd0fe0ed4e"
+  }
 }
