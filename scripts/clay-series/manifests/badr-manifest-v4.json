@@ -217,7 +217,7 @@
  ],
  "verse_source": {
   "name": "Quran Foundation per-ayah, AbdulBaset AbdulSamad (murattal)",
-  "reciter_id": 2,
+  "reciter_id": "quran-foundation-abdulbaset-murattal",
   "path": "/downloads/ab/{verse_id}.mp3",
   "credit": "تلاوة: الشيخ عبد الباسط عبد الصمد — بإذن من مؤسسة القرآن (Quran.com)",
   "note": "replaces the everyayah copies named in verses[*].files; those files are not to be used"
@@ -238,5 +238,8 @@
   }
  ],
  "split_note": "shots 2,4,5,10 each split across two framings; 2 and 4 carry the whole verse on both framings rather than cutting it in two, and that is emphasis rather than a defect; 5 and 10 need no split because narration and verse each fit under the cap",
- "series_ar": "الغزوات والفتوحات"
+ "series_ar": "الغزوات والفتوحات",
+ "audio_source": {
+  "source_id": "quran-foundation-abdulbaset-murattal"
+ }
 }
