@@ -171,26 +171,55 @@ jobs:
           set -uo pipefail
           version=$(basename "$MIGRATION" | sed -E 's/^([0-9]+)_.*/\1/')
           name=$(basename "$MIGRATION" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
-          # A file that opens its own transaction is applied as written. Wrapping it again would
-          # put a second begin inside the first and leave the inner commit deciding the outcome.
-          if grep -qE '^[[:space:]]*begin;' "$MIGRATION"; then
+          apply_one() {
+            jq -Rs '{query: .}' <<<"$1" > /tmp/body.json
+            code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/body.json)
+            echo "management query http status: $code"
+            echo "response: $(head -c 800 /tmp/result.json)"
+            [ "$code" = "200" ] || [ "$code" = "201" ]
+          }
+          # CREATE INDEX CONCURRENTLY and DROP INDEX CONCURRENTLY refuse to run inside a transaction
+          # block, so a file that declares itself concurrent is applied statement by statement with
+          # no wrapper. The marker is explicit and in the file, so the same text that is reviewed is
+          # the text that decides how it runs.
+          if grep -qiE '^--[[:space:]]*migration:[[:space:]]*concurrent' "$MIGRATION"; then
+            if grep -q '\$\$' "$MIGRATION"; then
+              echo "REFUSED: a concurrent file with a dollar-quoted body cannot be split here; apply it deliberately"
+              exit 1
+            fi
+            echo "file is marked concurrent; applying each statement with no transaction wrapper"
+            rm -rf /tmp/migration-statements && mkdir -p /tmp/migration-statements
+            awk '
+              { buf = buf $0 "\n" }
+              /;[[:space:]]*$/ {
+                if (buf ~ /[^[:space:]]/) { f = sprintf("/tmp/migration-statements/%03d.sql", ++n); printf "%s", buf > f; close(f) }
+                buf = ""
+              }
+              END { if (buf ~ /[^[:space:]]/) { f = sprintf("/tmp/migration-statements/%03d.sql", ++n); printf "%s", buf > f; close(f) } }
+            ' "$MIGRATION"
+            for stmt in /tmp/migration-statements/*.sql; do
+              # A leading comment block ends up in the first chunk; a chunk with no statement in it
+              # is not a statement and must not be sent.
+              if ! grep -qvE '^[[:space:]]*(--.*)?$' "$stmt"; then
+                echo "skipping comment-only chunk $(basename "$stmt")"
+                continue
+              fi
+              echo "applying $(basename "$stmt"): $(grep -vE '^[[:space:]]*--' "$stmt" | tr '\n' ' ' | cut -c1-120)"
+              apply_one "$(cat "$stmt")" || { echo "FAILED: $(basename "$stmt") did not apply"; exit 1; }
+            done
+          elif grep -qE '^[[:space:]]*begin;' "$MIGRATION"; then
+            # A file that opens its own transaction is applied as written. Wrapping it again would
+            # put a second begin inside the first and leave the inner commit deciding the outcome.
             echo "file carries its own transaction; applying as written"
-            jq -Rs '{query: .}' "$MIGRATION" > /tmp/body.json
+            apply_one "$(cat "$MIGRATION")" || { echo "FAILED: the migration statement did not apply"; exit 1; }
           else
             echo "wrapping the file in one transaction"
-            jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$MIGRATION" > /tmp/body.json
-          fi
-          code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
-            -X POST \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H 'Content-Type: application/json' \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-            --data-binary @/tmp/body.json)
-          echo "management query http status: $code"
-          echo "response: $(head -c 800 /tmp/result.json)"
-          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
-            echo "FAILED: the migration statement did not apply"
-            exit 1
+            apply_one "$(printf 'begin;\n%s\ncommit;' "$(cat "$MIGRATION")")" || { echo "FAILED: the migration statement did not apply"; exit 1; }
           fi
           # The endpoint runs arbitrary SQL and does not touch the ledger, so the row is written
           # here. A statement that ran without a row is how 20261218160000 came to be applied twice
