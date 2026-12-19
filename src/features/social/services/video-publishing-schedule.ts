@@ -119,6 +119,14 @@ export type VideoPublishSlot = {
    * offer them on every day and the control centre would label a Tuesday publish with a Friday slot.
    */
   daysOfWeek?: readonly number[];
+  /**
+   * The row id in video_publish_slots, when the schedule was read from the table.
+   *
+   * The guard needs it to tie a slot to the generation request that was stamped with it: publishing
+   * nulls the queue row's scheduled_at, so the stamp is the only evidence of the plan that survives.
+   * It is optional because a slot built from hours alone is still a valid slot for publishing.
+   */
+  id?: string;
 };
 
 /** Whether a slot runs on this weekday (0 = Sunday). A slot with no day list runs every day. */

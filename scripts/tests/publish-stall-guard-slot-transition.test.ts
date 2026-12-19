@@ -35,13 +35,21 @@ assert.equal(slotAlreadyRecorded(null, "2026-12-18T18:00:00.000Z"), false);
 assert.equal(slotAlreadyRecorded("", "2026-12-18T18:00:00.000Z"), false);
 assert.equal(slotAlreadyRecorded(body, ""), false);
 
-// The closing comment names what filled the slot: a publish and a scheduled row are different facts.
+// The closing comment names the row that filled the slot, and only a row can fill it. Since
+// 2026-12-19 a publish never closes a slot: closing on the outcome while the plan was missing is
+// exactly how #1128 closed on a row that published 1m51s after its slot.
 const slot = Date.parse("2026-12-18T18:00:00Z");
-const byPublish = coveringRowFor(slot, [{ id: "row-published", scheduled_at: null, published_at: "2026-12-18T18:03:04Z" }]);
-assert.deepEqual(byPublish, { id: "row-published", how: "published", at: "2026-12-18T18:03:04.000Z" });
+assert.equal(
+  coveringRowFor(slot, [{ id: "row-published", scheduled_at: null, published_at: "2026-12-18T18:03:04Z" }]),
+  null,
+  "a publish with no row scheduled for the slot does not close it",
+);
 
-const bySchedule = coveringRowFor(slot, [{ id: "row-queued", scheduled_at: "2026-12-18T18:01:00Z", published_at: null }]);
-assert.deepEqual(bySchedule, { id: "row-queued", how: "scheduled", at: "2026-12-18T18:01:00.000Z" });
+const bySchedule = coveringRowFor(slot, [{ id: "row-queued", scheduled_at: "2026-12-18T17:58:00Z", published_at: null }]);
+assert.deepEqual(bySchedule, { id: "row-queued", how: "scheduled", at: "2026-12-18T17:58:00.000Z" });
+
+// A row scheduled AFTER the slot was not planned for it, so it closes nothing either.
+assert.equal(coveringRowFor(slot, [{ id: "row-written-late", scheduled_at: "2026-12-18T18:01:00Z", published_at: null }]), null);
 
 // A publish an hour and a half later is a different slot's outcome, and a row for tomorrow covers nothing.
 assert.equal(coveringRowFor(slot, [{ id: "late", scheduled_at: null, published_at: "2026-12-18T19:45:00Z" }]), null);

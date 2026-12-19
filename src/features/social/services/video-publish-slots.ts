@@ -11,7 +11,7 @@ import type { VideoPublishSlot } from "./video-publishing-schedule";
  * must fail loudly, because the alternative is publishing on times nobody can see or change.
  */
 
-type SlotRow = { minute_of_day?: unknown; enabled?: unknown; days_of_week?: unknown };
+type SlotRow = { id?: unknown; minute_of_day?: unknown; enabled?: unknown; days_of_week?: unknown };
 
 /** Pure, so the mapping can be asserted without a database. */
 export function videoPublishSlotsFromRows(rows: readonly SlotRow[] | null | undefined): VideoPublishSlot[] {
@@ -24,9 +24,11 @@ export function videoPublishSlotsFromRows(rows: readonly SlotRow[] | null | unde
     const days = Array.isArray(row?.days_of_week)
       ? row.days_of_week.map((day) => Number(day)).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
       : [];
+    const id = typeof row?.id === "string" && row.id.trim() ? row.id.trim() : "";
     slots.push({
       hour: Math.floor(minutes / 60),
       minute: minutes % 60,
+      ...(id ? { id } : {}),
       ...(days.length > 0 && days.length < 7 ? { daysOfWeek: [...new Set(days)].sort((left, right) => left - right) } : {}),
     });
   }
@@ -50,7 +52,7 @@ export async function loadVideoPublishSlots(
 ): Promise<VideoPublishSlot[]> {
   let rows: unknown;
   try {
-    rows = await read("/rest/v1/video_publish_slots?enabled=eq.true&select=minute_of_day,days_of_week&order=minute_of_day.asc");
+    rows = await read("/rest/v1/video_publish_slots?enabled=eq.true&select=id,minute_of_day,days_of_week&order=minute_of_day.asc");
   } catch (error) {
     throw new VideoPublishScheduleUnavailableError(
       "the table could not be read (" + (error instanceof Error ? error.message : String(error)) + ")",

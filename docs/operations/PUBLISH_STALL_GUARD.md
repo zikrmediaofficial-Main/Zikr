@@ -28,6 +28,56 @@ An empty queue is never a stall.
 
 A row that was deliberately held sits at `scheduled_at` 2099-01-01 and carries `metadata.heldAt`, `metadata.heldFromScheduledAt` and `metadata.holdReason`. It is not due, so it is not late, and this guard should not name it. If a report does name one, the hold is showing through rather than a new stall: read `metadata.holdReason` before touching the row, and never restore the schedule just to make the guard quiet.
 
+## The slot alarm: was anything planned for the slot
+
+A stall is "something was due and did not publish". The other failure is "nothing was
+ever due", and the stall rule cannot see it: on 2026-12-18 the Friday 16:00 Cairo
+slot produced nothing, nothing was overdue, and the guard was green.
+
+So the guard also reads `video_publish_slots` and the queue over
+`SLOT_LOOKBACK_HOURS` (default 24) and lists every slot occurrence with no row
+planned for it. One issue, titled
+`STALL: a publish slot passed with no row (<HH:MM> Cairo, <date>)`, updated in
+place rather than one per slot, so a thin calendar cannot produce four issues a
+day and get the alarm muted.
+
+**A slot is covered by a plan, never by a publish.** A publish is the outcome, and
+a film created and published at once fills the channel while leaving the slot
+empty. A publish with no plan for the slot is recorded as a late publish and named
+in the issue body: an outcome with no plan, which does not cover the slot.
+
+A slot has **three** states, and the third is not a failure:
+
+- **covered** - a queue row was scheduled for it (`scheduled_at` at the slot or
+  inside `SLOT_TOLERANCE_MINUTES`, default 5, *before* it; a row whose time falls
+  after the slot was written to catch up, not planned), or a
+  `video_generation_requests` row carries the slot's `publish_slot_id` and was
+  created before the slot. A stamp covers the *next* occurrence of its slot at or
+  after the moment it was created - that is what a dispatch means, and it is why a
+  request written a day ahead for tomorrow's 06:30 still counts.
+- **uncovered** - nothing was planned for it. This opens the issue.
+- **unjudged** - the record cannot answer the question. Publishing nulls the queue
+  row's `scheduled_at` on success, so the row that worked stops carrying its slot
+  time; the stamp that survives only exists from 2026-12-17T03:22:20Z, the first one in the table
+  (`SLOT_STAMP_FLOOR` moves it). A slot older than the floor with no row is unjudged, listed with its
+  reason, and never counted as empty. A failed stamp read makes every slot in the
+  window unjudged for that run rather than switching the alarm off.
+
+Calling missing evidence a failure is the same defect as calling a late publish a
+cover, pointed the other way.
+
+That rule was reversed on 2026-12-19 at the operator's instruction. The earlier
+version counted a publish within `SLOT_COVER_MINUTES` (default 90) after a slot as
+coverage, and it closed #1128 on a row that published 1m51s after its slot with no
+row scheduled for it. `SLOT_COVER_MINUTES` is still read, but only to decide which
+slot a late publish belongs to: each publish belongs to the latest slot at or
+before it and no other, never to two.
+
+The alarm is about the transition. A run is red only when the most recent slot is
+empty *and* not already on the open issue; otherwise it exits 0 and says where the
+fact is recorded. If the open issue cannot be read, that is an unknown, and an
+unknown stays red.
+
 ## What a stall does
 
 - Opens one GitHub issue titled `STALL: publishing stopped (<row id>)`, with the
