@@ -167,7 +167,17 @@ export function RamlPedals({
     onBrakeUp();
   };
 
-  useEffect(() => () => onThrottle(false), [onThrottle]);
+  // The pedal used to be released by this effect's cleanup, and the cleanup ran
+  // whenever `onThrottle` changed identity - which is every render, because the
+  // parent passes a fresh arrow. So the accelerator was pressed and released a
+  // few milliseconds later, every time, and the pedal that never worked was the
+  // one with the cleanup. The brake has no such effect, which is why the brake
+  // worked and the accelerator did not.
+  const releaseThrottle = useRef(onThrottle);
+  useEffect(() => {
+    releaseThrottle.current = onThrottle;
+  }, [onThrottle]);
+  useEffect(() => () => releaseThrottle.current(false), []);
 
   return (
     <div className="flex items-end gap-3" dir="ltr">
@@ -180,7 +190,7 @@ export function RamlPedals({
         style={{ padding: 0, border: 0, background: "transparent", transform: brake ? "translateY(4px)" : "none", transition: "transform 90ms ease-out" }}
         onPointerDown={brakeDown}
         onPointerUp={brakeUp}
-        onPointerLeave={brakeUp}
+        onPointerLeave={(event) => { if (event.pointerType === "mouse") brakeUp(); }}
         onPointerCancel={brakeUp}
       >
         <Pedal width={84} height={94} pressed={brake} tint={reversing ? "#f2c14e" : "#8f2f2a"} />
@@ -193,7 +203,7 @@ export function RamlPedals({
         style={{ padding: 0, border: 0, background: "transparent", transform: throttle ? "translateY(6px)" : "none", transition: "transform 90ms ease-out" }}
         onPointerDown={throttleDown}
         onPointerUp={throttleUp}
-        onPointerLeave={throttleUp}
+        onPointerLeave={(event) => { if (event.pointerType === "mouse") throttleUp(); }}
         onPointerCancel={throttleUp}
       >
         <Pedal width={66} height={114} pressed={throttle} tint="#6d7a2f" />

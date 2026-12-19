@@ -356,10 +356,17 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
           </div>
         )}
 
-        <p className="pointer-events-none absolute bottom-20 right-2 rounded bg-black/45 px-1.5 py-0.5 text-[8px] leading-tight text-amber-100/80">
-          © OpenStreetMap · ODbL
-        </p>
       </div>
+
+      {/* The map's licence, on the page but off the controls. It used to sit
+          inside the frame at bottom-20 right-2, straddling the top of both
+          pedals, where it read as writing above the accelerator; and at 390 px
+          it was a white pill under white text. ODbL requires the attribution on
+          the screen, not in that corner, so it moves below the canvas where
+          nothing is ever pressed. */}
+      <p className="mt-1.5 px-3 text-end text-[11px] leading-tight text-amber-100/85">
+        © OpenStreetMap · ODbL
+      </p>
     </KidsGameStage>
   );
 }

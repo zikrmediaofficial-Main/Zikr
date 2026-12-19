@@ -20,6 +20,13 @@ import { RamlShift, type ShiftEvent, type ShiftReport, type ShiftView } from "./
  * and the position forms take it, so no Arabic name is string-matched here.
  */
 
+/** One simulation step. 60 Hz is the rate the shift rules were tuned at. */
+const FIXED_STEP = 1 / 60;
+/** Most steps one frame may take, so a slow frame cannot spiral. */
+const MAX_STEPS_PER_FRAME = 8;
+/** A frame longer than this is a stall, not a frame: its time is not caught up. */
+const MAX_FRAME_SECONDS = 0.25;
+
 export type ShiftScene = {
   snapshot: () => { x: number; z: number; heading: number; speed: number; damage: number };
   setPassengerAt: (point: { x: number; z: number }) => boolean;
@@ -42,6 +49,7 @@ export class RamlShiftRunner {
   private readonly callbacks: ShiftRunnerCallbacks;
   private frame = 0;
   private last = 0;
+  private accumulator = 0;
   private hudClock = 0;
   private paused = false;
   private reported = false;
@@ -96,10 +104,21 @@ export class RamlShiftRunner {
     if (!this.shift.ready || this.frame) return;
     this.last = performance.now();
     this.callbacks.onView(this.shift.view());
+    // The same fixed step as the scene, so the passenger's patience and the
+    // meter's clock keep real time on a phone that cannot hold 60 fps.
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      const frame = Math.min(MAX_FRAME_SECONDS, (now - this.last) / 1000);
       this.last = now;
-      if (!this.paused) this.step(dt);
+      if (!this.paused) {
+        this.accumulator += frame;
+        let steps = 0;
+        while (this.accumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
+          this.step(FIXED_STEP);
+          this.accumulator -= FIXED_STEP;
+          steps += 1;
+        }
+        if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
+      }
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);

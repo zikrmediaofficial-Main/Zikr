@@ -84,10 +84,26 @@ jobs:
           FILE_NAME: ${{ inputs.file_name }}
         run: |
           set -euo pipefail
-          # --repo because gh resolves the repository from the working tree, and without a checkout
-          # there is no working tree: the first run of this workflow died with "failed to run git:
-          # fatal: not a git repository" before it downloaded anything.
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE_NAME" --dir "$RUNNER_TEMP/film"
+          # Resolve the release by tag across drafts as well as published releases, then fetch the
+          # asset by its own API URL. `gh release download "$TAG"` resolves through
+          # /releases/tags/{tag}, which answers 404 for a draft even to a token with push access:
+          # that is why this step said "release not found" while the draft and its asset were both
+          # present. A draft is only reachable through the release id. Nothing here publishes,
+          # edits or otherwise changes the release.
+          mkdir -p "$RUNNER_TEMP/film"
+          releases="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
+          release_id="$(jq -r --arg tag "$TAG" '[.[] | select(.tag_name == $tag)] | .[0].id // empty' <<< "$releases")"
+          if [ -z "$release_id" ]; then
+            echo "::error::No release, draft or published, carries the tag $TAG."
+            exit 1
+          fi
+          asset_api="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" \
+            | jq -r --arg name "$FILE_NAME" '[.[] | select(.name == $name)] | .[0].url // empty')"
+          if [ -z "$asset_api" ]; then
+            echo "::error::Release $TAG (id $release_id) has no asset named $FILE_NAME."
+            exit 1
+          fi
+          gh api -H "Accept: application/octet-stream" "$asset_api" > "$RUNNER_TEMP/film/$FILE_NAME"
           test -s "$RUNNER_TEMP/film/$FILE_NAME"
           ls -l "$RUNNER_TEMP/film/$FILE_NAME"
 
@@ -100,9 +116,9 @@ jobs:
           FILE_NAME: ${{ inputs.file_name }}
         run: |
           set -euo pipefail
-          node <<'NODE'
-          const { createHash } = require("node:crypto");
-          const { readFileSync, appendFileSync } = require("node:fs");
+          node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { readFileSync, appendFileSync } from "node:fs";
           const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
           const bytes = readFileSync(path);
           const localSha = createHash("sha256").update(bytes).digest("hex");
