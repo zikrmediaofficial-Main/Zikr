@@ -217,22 +217,34 @@ if loaded:
     # bundled_copy and the audio ships inside the repository. So an absent dir for a bundled source
     # is a skip, printed, not a pass and not a failure - the failure would be a real one only where
     # the bundle is expected to be staged, and this test cannot tell that from here.
-    empty, skipped = [], []
+    empty, skipped, unstaged = [], [], []
     for src in loaded:
         directory = pathlib.Path(src["dir"])
         if directory.is_dir() and any(directory.iterdir()):
             continue
-        if src.get("bundled_copy"):
+        if not directory.exists():
+            # The register declares a staging path, and staging is a local act: /downloads exists on
+            # the box where the audio was staged and on no other. An absent directory here says
+            # nothing about the register, so it is a printed skip - the check did not run, rather
+            # than passed - and a directory that exists but is empty is still a failure.
+            unstaged.append(src["id"])
+        elif src.get("bundled_copy"):
             skipped.append(src["id"])
         else:
             empty.append(src["id"])
     ok = not empty
-    print(("  ok   " if ok else "  FAIL ") + "every source dir exists and holds at least one file")
+    # The label has to be true of what was actually checked: with staging absent on this box, the
+    # only thing this can assert is that no directory that IS present is empty.
+    label = ("every source dir exists and holds at least one file" if not unstaged
+             else "no source dir that is present here is empty")
+    print(("  ok   " if ok else "  FAIL ") + label)
     if empty:
         print("         -> empty or missing: " + ", ".join(empty))
     results.append(ok)
     if skipped:
         print("  skip   dir absent, but the source declares a bundled copy: " + ", ".join(skipped))
+    if unstaged:
+        print("  skip   staging dir absent on this box, the register declares it: " + ", ".join(unstaged))
 
 print("\n%d/%d checks passed" % (sum(1 for r in results if r), len(results)))
 sys.exit(0 if all(results) else 1)
