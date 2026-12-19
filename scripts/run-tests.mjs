@@ -45,6 +45,9 @@ const RUNNERS = {
   // Reads the baked occasions artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "ramadan-season-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Reads the baked audio artefact through src/lib/server/public-asset, which carries the
+  // server-only guard: without the server condition it throws on import instead of falling back.
+  "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the sitemap artefact through public-asset, which carries the server-only guard.
   "sitemap-lastmod.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
