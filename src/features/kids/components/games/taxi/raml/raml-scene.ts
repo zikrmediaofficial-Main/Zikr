@@ -1724,9 +1724,12 @@ export class RamlScene {
       // the car over the kerb, which is what the last frame showed.
       const lane = Math.max(1.1, Math.min(entry.road.w / 4, entry.road.w / 2 - 1.15));
       const walkers = Math.min(
-        // Nine metres of pavement per person is a quiet street. Six is what a
-        // Raml pavement actually holds, and the near roads get the difference.
-        Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 3 : entry.distance < 60 ? 5 : 8))),
+        // Six metres of pavement per person is what a Raml pavement holds. This
+        // used to be three on the nearest band, which put up to thirty people on
+        // a hundred-metre road around the spawn: a player who starts the shift
+        // and immediately collides ten times with pedestrians is being told the
+        // game is broken before touching the wheel.
+        Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 6 : entry.distance < 60 ? 8 : 10))),
         WALKERS - walkerCount.total,
       );
       const cars = Math.min(
@@ -1736,11 +1739,17 @@ export class RamlScene {
 
       for (let k = 0; k < cars; k += 1) {
         let distance = (entry.length * (k + 0.5)) / cars;
-        // Nothing spawns on top of the player: a car 40 cm off the taxi's flank
-        // at the first frame reads as a collision, and there is no collision.
+        // Nothing spawns on top of the player, and nothing spawns in the road
+        // ahead of him either. This used to push a car 18 m up the street, which
+        // put it exactly where the player was about to drive: the first thing
+        // the shift did was collide with a car that had been placed there by the
+        // rule meant to avoid a collision. Cars near the spawn now move half a
+        // road along, and are dropped rather than left in front of the car.
         const point = roadPointAt(entry.road, distance);
-        if (Math.hypot(point.x - this.state.x, point.z - this.state.z) < 16) {
-          distance = (distance + 18) % entry.length;
+        if (Math.hypot(point.x - this.state.x, point.z - this.state.z) < 30) {
+          distance = (distance + entry.length / 2) % entry.length;
+          const moved = roadPointAt(entry.road, distance);
+          if (Math.hypot(moved.x - this.state.x, moved.z - this.state.z) < 30) continue;
         }
         this.carActors.push({
           road: entry.road,
