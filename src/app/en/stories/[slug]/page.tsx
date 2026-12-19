@@ -54,7 +54,9 @@ interface StoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export const revalidate = 1800;
+// No time-based revalidate: scripts/verify-free-tier-guards.mjs refuses one on a public read,
+// because ISR on this deployment turns every view into a Worker invocation at ~12.6 ms p50 CPU
+// against the 10 ms free ceiling. The route renders on demand and the deploy carries the change.
 
 export async function generateMetadata({ params }: StoryPageProps): Promise<Metadata> {
   const { slug } = await params;
