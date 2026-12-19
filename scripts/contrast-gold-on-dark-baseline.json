@@ -208,7 +208,6 @@
   "src/features/kids/components/games/kids-values-coloring.tsx|button|min-h-11 rounded-xl border border-brand-gold/30 px-4 py-2 text-xs font-black text-brand-gold",
   "src/features/kids/components/games/kids-values-coloring.tsx|p|text-xs font-black tracking-[0.18em] text-brand-gold",
   "src/features/kids/components/games/level-retry-card.tsx|div|grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-brand-gold/35 bg-brand-gold/10 text-2xl text-brand-",
-  "src/features/kids/components/games/quiz-scene.tsx|span|ml-2 shrink-0 rounded-full bg-brand-gold/20 px-2 py-0.5 text-xs font-black text-brand-gold",
   "src/features/kids/components/games/taxi/alexandria-taxi-3d.tsx|div|rounded-full border border-brand-gold/30 bg-black/40 px-3 py-1.5 text-xs font-black text-brand-gold backdrop-blur-sm",
   "src/features/kids/components/games/taxi/alexandria-taxi-3d.tsx|p|mt-3 text-base font-black text-brand-gold",
   "src/features/kids/components/games/world-game-stage.tsx|h3|mt-3 text-xl font-black text-brand-gold",
