@@ -9,6 +9,7 @@ import {
   readProbeIds,
   type FeedPruneProbe,
 } from '@/features/videos/services/youtube-feed-prune';
+import { describeFeedFreshness, describeOlderThanCache, newestFeedPublishedAt } from '@/features/videos/services/youtube-feed-freshness';
 import { createAdminClient } from '@/lib/supabase/server';
 
 type YoutubeThumbnail = { url: string; width?: number; height?: number };
@@ -675,6 +676,14 @@ export async function syncYoutubeFeedFromPublicFeed(maxResults = 24): Promise<Yo
     return { configured: true, channelId, channel, videos: cached.slice(0, maxResults), playlists: health.cachedPlaylists, stale: true, error: 'YouTube sync is already in progress.', errorCode: 'unknown' };
   }
 
+  // What the cache already holds, so a copy that is older than it can be refused instead of stored.
+  const cachedBeforeSync = await readCachedVideos(channelId);
+  let newestCachedAt: number | null = null;
+  for (const video of cachedBeforeSync) {
+    const at = video.publishedAt ? Date.parse(video.publishedAt) : NaN;
+    if (Number.isFinite(at) && (newestCachedAt === null || at > newestCachedAt)) newestCachedAt = at;
+  }
+
   try {
     const response = await fetch(`${YOUTUBE_PUBLIC_FEED_URL}?channel_id=${encodeURIComponent(channelId)}`, {
       headers: { 'user-agent': 'zikr-site/1.0 (+https://zikrmediaofficial.dpdns.org)' },
@@ -683,6 +692,8 @@ export async function syncYoutubeFeedFromPublicFeed(maxResults = 24): Promise<Yo
     if (!response.ok) throw new Error(`YouTube public feed responded ${response.status}.`);
     const entries = parseYoutubePublicFeed(await response.text());
     if (entries.length === 0) throw new Error('YouTube public feed returned no entries.');
+    const olderThanCache = describeOlderThanCache(entries, newestCachedAt);
+    if (olderThanCache) throw new Error(`YouTube public feed served a copy older than the cache: ${olderThanCache}.`);
 
     const syncedAt = new Date().toISOString();
     const videoRows = entries.map((entry) => ({
@@ -713,7 +724,10 @@ export async function syncYoutubeFeedFromPublicFeed(maxResults = 24): Promise<Yo
     if (successStateError) throw successStateError;
 
     const [videos, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
-    return { configured: true, channelId, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists, stale: false };
+    // Fresh sync, but a channel that has not published in hours is stale to a reader whatever the
+    // fetch returned, and saying so is the difference between "current" and "we last heard this".
+    const freshness = describeFeedFreshness(entries, Date.now());
+    return { configured: true, channelId, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists, stale: freshness !== null, error: freshness ?? undefined };
   } catch (error) {
     const message = safeYoutubeErrorMessage(error);
     await supabase
