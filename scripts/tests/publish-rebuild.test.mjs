@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { decideDeploy, publishedCountFromLog } from "../ci/rebuild-after-publish.mjs";
+import { decideDeploy, publishedCountFromLog, servesMainTip } from "../ci/rebuild-after-publish.mjs";
 
 // --- reading the publisher's own count ---------------------------------------
 assert.equal(
@@ -190,3 +190,43 @@ assert.equal(
   "a real failure under a cancelled run is still an alarm",
 );
 
+
+// --- a red run whose deploy landed is not a stale site ------------------------
+//
+// On 2026-12-19 the deploy of b4d51ec5 landed and was verified by hand; the run was red because a
+// contrast sweep was killed by its own timeout after 21 clean pages. The publisher refused every
+// tick on the run's colour while the site was correct, and content stopped for it. The question it
+// means is "is production serving what main has", so that is the question it asks.
+
+assert.equal(servesMainTip({ servedSha: "b4d51ec5aaaa" + "1".repeat(28), mainTip: "b4d51ec5aaaa" + "2".repeat(28) }), true, "commits that agree on the short sha are the same commit");
+assert.equal(servesMainTip({ servedSha: "aaaa1111bbbb", mainTip: "b4d51ec5bbbb" }), false, "a different commit is not main's tip");
+assert.equal(servesMainTip({ servedSha: null, mainTip: "b4d51ec5" }), false, "an unread served commit is not evidence of anything");
+assert.equal(servesMainTip({ servedSha: "b4d51ec5", mainTip: null }), false, "an unread main tip is not evidence of anything");
+
+const redButDeployed = decideDeploy({
+  published: 3,
+  deploys: failed,
+  servedSha: "b4d51ec5aaaa" + "1".repeat(28),
+  mainTip: "b4d51ec5aaaa" + "2".repeat(28),
+});
+assert.equal(redButDeployed.action, "dispatch", "a publish still needs a rebuild when production serves main's tip on a red run");
+assert.equal(redButDeployed.deployedDespiteRed, true, "the decision must record that the deploy landed despite the red run");
+assert.match(redButDeployed.reason, /production serves main's tip/, "the reason must name the evidence, not the run's colour");
+
+const redButDeployedNothingPublished = decideDeploy({
+  published: 0,
+  deploys: failed,
+  servedSha: "b4d51ec5aaaa" + "1".repeat(28),
+  mainTip: "b4d51ec5aaaa" + "2".repeat(28),
+});
+assert.equal(redButDeployedNothingPublished.action, "skip", "nothing published and the site is current: nothing to do, and no alarm");
+
+const redAndBehind = decideDeploy({
+  published: 3,
+  deploys: failed,
+  servedSha: "aaaa1111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  mainTip: "b4d51ec5bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+});
+assert.equal(redAndBehind.action, "alarm", "a red run with production behind main is a real stale site and stays loud");
+assert.match(redAndBehind.reason, /Production serves aaaa1111/, "the alarm must name what production serves");
+assert.match(redAndBehind.reason, /main is at b4d51ec5/, "the alarm must name main's tip, so the reader does not have to go and find out");

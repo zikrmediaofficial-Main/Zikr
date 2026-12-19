@@ -63,7 +63,24 @@ function finishedAt(run) {
  * `previousRun` is the publisher's own previous run, so a failure that was already
  * reported is not reported again.
  */
-export function decideDeploy({ published, deploys = [], previousRun = null, currentSha = null, publishedAt = null }) {
+/**
+ * Is production serving the commit main is at?
+ *
+ * This is the question the publisher actually means. It used to ask "was the last deploy run
+ * green", which is a different question and only one of them is about the site: on 2026-12-19
+ * run 769 was red because a contrast sweep was killed by its own timeout after 21 clean pages,
+ * the deploy itself had landed and was verified by hand, and the publisher refused every tick
+ * because of the colour. Content stopped for a run's colour twice that night, and the site was
+ * correct both times.
+ */
+export function servesMainTip({ servedSha = null, mainTip = null } = {}) {
+  if (!servedSha || !mainTip) return false;
+  const served = String(servedSha);
+  const tip = String(mainTip);
+  return served.startsWith(tip.slice(0, 12)) || tip.startsWith(served.slice(0, 12));
+}
+
+export function decideDeploy({ published, deploys = [], previousRun = null, currentSha = null, publishedAt = null, servedSha = null, mainTip = null }) {
   const active = deploys.find(run => ACTIVE_STATUSES.includes(run.status));
   if (active) {
     // The test is TIME, not commit and not status. A deploy carries a publish only if it started after
@@ -111,6 +128,25 @@ export function decideDeploy({ published, deploys = [], previousRun = null, curr
   );
   const last = finished[0];
   if (last && last.conclusion !== "success") {
+    // A failed run is a statement about the run, not necessarily about production. If production
+    // serves main's tip, the deploy landed and only a post-deploy check failed: the site is current
+    // and a publish still needs a rebuild, so this is not an alarm and not a reason to refuse.
+    if (servesMainTip({ servedSha, mainTip })) {
+      if (published > 0) {
+        return {
+          action: "dispatch",
+          reason: `the last deploy run finished ${last.conclusion} (run ${last.id}), but production serves main's tip ${String(mainTip).slice(0, 8)}: the deploy landed and a post-deploy check failed, so the site is current and this publish still needs a rebuild`,
+          run: last,
+          deployedDespiteRed: true,
+        };
+      }
+      return {
+        action: "skip",
+        reason: `the last deploy run finished ${last.conclusion} (run ${last.id}), but production serves main's tip ${String(mainTip).slice(0, 8)} and nothing was published in this run, so the site is current`,
+        run: last,
+        deployedDespiteRed: true,
+      };
+    }
     const previousReported =
       previousRun &&
       previousRun.status === "completed" &&
@@ -120,7 +156,10 @@ export function decideDeploy({ published, deploys = [], previousRun = null, curr
     if (published > 0 || !previousReported) {
       return {
         action: "alarm",
-        reason: `the last deploy finished ${last.conclusion} (run ${last.id}); not retrying it from a publisher tick`,
+        reason:
+          `the last deploy finished ${last.conclusion} (run ${last.id}); not retrying it from a publisher tick. ` +
+          `Production serves ${servedSha ? String(servedSha).slice(0, 8) : "an unread commit"}, main is at ` +
+          `${mainTip ? String(mainTip).slice(0, 8) : "an unread commit"}: the site is behind`,
         run: last,
         alreadyReported: Boolean(previousReported),
       };
@@ -176,6 +215,33 @@ export async function main() {
   await run();
 }
 
+/**
+ * The commit production is serving, from the site's own health endpoint.
+ *
+ * A null here is "could not read", and decideDeploy treats it as "not serving main's tip" - the
+ * conservative answer, because the alternative is dispatching on a guess about what is live.
+ */
+async function readServedCommit() {
+  const base = (process.env.PRODUCTION_URL || process.env.SITE_URL || "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
+  try {
+    const res = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(15_000) });
+    const body = await res.json().catch(() => null);
+    return typeof body?.commit === "string" && body.commit ? body.commit : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The commit main is at. A null here is also "could not read", and reads the same way. */
+async function readMainTip(repo, branch) {
+  try {
+    const ref = await github(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`).then(response => response.json());
+    return typeof ref?.object?.sha === "string" ? ref.object.sha : null;
+  } catch {
+    return null;
+  }
+}
+
 async function run() {
   const repo = process.env.GITHUB_REPOSITORY;
   // Production deploys from main since the trigger moved off the feature branch.
@@ -209,9 +275,27 @@ async function run() {
     previousRun = null;
   }
 
+  // Read what production actually serves, and what main is at, but only when the newest completed
+  // deploy run is a failure: that is the only branch that consults them, and a healthy deploy should
+  // not pay for two extra network reads on every tick.
+  const newestFinished = (deployRuns.workflow_runs ?? []).find(
+    run => run.status === "completed" && (run.conclusion === "success" || run.conclusion === "failure"),
+  );
+  let servedSha = null;
+  let mainTip = null;
+  if (newestFinished && newestFinished.conclusion !== "success") {
+    servedSha = await readServedCommit();
+    mainTip = await readMainTip(repo, branch);
+    console.log(
+      `[rebuild-after-publish] the last deploy run finished ${newestFinished.conclusion}; production serves ${servedSha ?? "an unread commit"}, main is at ${mainTip ?? "an unread commit"}`,
+    );
+  }
+
   const decision = decideDeploy({
     published,
     deploys: deployRuns.workflow_runs ?? [],
+    servedSha,
+    mainTip,
     previousRun,
     currentSha: process.env.GITHUB_SHA ?? null,
     // This step runs after the site publish, so "now" is at or after the moment the rows were written.
