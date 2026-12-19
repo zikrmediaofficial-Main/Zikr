@@ -12,7 +12,10 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
 import { PUBLIC_CONTENT_THRESHOLDS } from '@/lib/content-quality';
 
-export const dynamic = 'force-dynamic';
+// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
+// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
+// rather than made dynamic by what it does.
+
 
 const MIN_PUBLIC_STORY_CHARS = PUBLIC_CONTENT_THRESHOLDS.story;
 
