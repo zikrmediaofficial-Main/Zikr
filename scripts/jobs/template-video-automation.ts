@@ -4375,6 +4375,28 @@ const assPath = temp + "/captions.ass";
     if (request.category === "adhkar") {
       assertAdhkarCardText(narrationText, String(request.id ?? request.title ?? "adhkar render"));
     }
+    // The same hole, one category over. Three refusals guard a quran film's body, and all three run at
+    // the seeder: resolveQuranFilmBody before the row is written, the no-ayahs check in the branch loop,
+    // and the label check at creation. The render had none, so a quran row written by any other door -
+    // and every row seeded before 2026-12-18 - still drew its own label in the verse panel, which is how
+    // films published showing «سورة الماعون، الآيات ١-٧» twice and no ayah; the header of
+    // quran-film-body.ts carries the count of rows seeded and of rows published before anyone looked at
+    // a frame. That header also said the render refused a row with no ayahs, and until this check it did
+    // not - a docstring promising a guarantee nobody implemented is a check that reads as passing. The
+    // predicate is the seeder's own, so a row it would have refused is refused here too.
+    if (request.category === "quran") {
+      const quranBody = resolveQuranFilmBody({
+        surahId: Number(request.content?.surahId) || 0,
+        cardText: String(request.title ?? ""),
+        bodyText: narrationText,
+        ayahs: request.content?.quranAyahs,
+      });
+      if (!quranBody.ok) {
+        throw new Error(
+          "quran film " + String(request.id ?? request.title ?? "?") + " would draw its label instead of its verse: " + quranBody.reasonAr,
+        );
+      }
+    }
     const narrationTextQuality = evaluateArabicNarrationText(narrationText, request.category);
     if (!narrationTextQuality.ok) {
       throw new Error("Narration content QA failed: " + narrationTextQuality.errors.join(" | "));

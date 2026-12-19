@@ -1780,15 +1780,40 @@ jobs:
             echo "::warning::This sweep measures production at ${served}, NOT this run's commit ${GITHUB_SHA}. Every finding below is a fact about ${served}: it says nothing about the build in this run, and a red gate here does not mean this commit made anything worse."
           fi
           printf '%s\n' "$pages" > /tmp/contrast-scope.txt
+          # The cap scales with the scope, because a fixed one was sized for the default eight
+          # pages and on 2026-12-19 it killed a 21-page sweep at 482 s, eight seconds past its
+          # 480 s limit. That kill was then read downstream as "no measurements at all" and the
+          # deploy rolled back a build whose every measured page was clean.
+          #   cap = 120 s of startup + 30 s per page in scope, never below 480 s
+          # 30 s/page is the observed rate, not a guess: 21 pages took 482 s and the eight-page
+          # default took 215 s. The cap is therefore about twice the time the pages actually need,
+          # which leaves room for a slow edge without letting a hung sweep run forever.
+          scope_count=$(printf '%s' "$pages" | tr ',' '\n' | sed '/^$/d' | wc -l)
+          cap=$((120 + 30 * scope_count))
+          [ "$cap" -lt 480 ] && cap=480
+          echo "Scope is ${scope_count} page(s), so the sweep's cap is ${cap}s."
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
           # the gate reported every one as unmeasured, so the net could not fail. The Worker's
           # own hostname is not behind the bot rule and is what the load check already measures.
+          # No `|| true` here. A timeout is the sweep failing, and it must leave the step red
+          # under its own name rather than let the next line decide what a kill meant. The sweep
+          # writes its artifact after every page, so a kill still leaves what it measured.
+          set +e
           SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
-            timeout 480 node scripts/contrast-sweep.mjs || true
+            timeout "$cap" node scripts/contrast-sweep.mjs
+          sweep_rc=$?
+          set -e
+          if [ "$sweep_rc" -eq 124 ]; then
+            killed_pages=$(jq -r '(.pages // []) | length' /tmp/deployed-contrast.json 2>/dev/null || echo 0)
+            killed_below=$(jq -r '[(.pages // [])[] | (.below // 0)] | add // 0' /tmp/deployed-contrast.json 2>/dev/null || echo 0)
+            echo "::error::The deployed sweep was killed at its ${cap}s cap after measuring ${killed_pages} of ${scope_count} page(s), ${killed_below} element(s) below the floor. A killed sweep is not a colour result: nothing here says a page is worse than production, and nothing may be rolled back on it."
+            echo "verdict=killed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
           # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
           # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
@@ -1797,8 +1822,16 @@ jobs:
           # element, which is normal, so the artifact and its page count are what get checked.
           if [ ! -f /tmp/deployed-contrast.json ]; then
             echo "::error::The deployed sweep produced no measurements at all; the net cannot vouch for the pages it was asked to check, so this deploy fails instead of passing."
+            echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
             exit 1
           fi
+          # The sweep's own verdict, published before the gate runs so a red gate cannot hide it.
+          # `fail` means a page or an element was read and is wrong; `unmeasured` means the host
+          # would not let the sweep read; `pass` means it looked and the site is fine. The rollback
+          # below acts on `fail` alone.
+          sweep_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/deployed-contrast.json)
+          echo "verdict=${sweep_kind}" >> "$GITHUB_OUTPUT"
+          echo "The sweep's own verdict: ${sweep_kind}." 
           # A page that navigates under the sweep and crashes it twice is a flake, not a
           # regression, and failing the deploy on it lets one flaky page block every change on
           # a busy night. The sweep records such a page as unmeasured and names it; it fails
@@ -1965,6 +1998,9 @@ jobs:
           # fail the deploy. The flag used to be a comment promising this and nothing implemented it:
           # the sweep never read the flag, so an unmeasured panel could only ever be a notice.
           unmeasured() {
+            # The rollback below reads this, not the step's outcome: an unmeasured panel is not a
+            # colour result and must never revert a deploy.
+            echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
             if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ]; then
               echo "::error::ADMIN SURFACE UNMEASURED. $1"
               exit 1
@@ -2012,6 +2048,9 @@ jobs:
             # missing cookie, and the step already knows how to say that.
             unmeasured "The admin sweep produced no measurements within eight minutes; the panel is unmeasured, not clean."
           fi
+          admin_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/admin-contrast.json)
+          echo "verdict=${admin_kind}" >> "$GITHUB_OUTPUT"
+          echo "The admin sweep's own verdict: ${admin_kind}."
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
 
@@ -2045,7 +2084,14 @@ jobs:
         # admin Worker is deployed, so it is named here on its own: the shape that requires
         # deploy_admin to have succeeded would let a dead public Worker through and leave the bad
         # build serving. Every other path still needs both Workers deployed, as before.
-        if: always() && (steps.worker_answers.outcome == 'failure' || (steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')))
+        # Two refusals added on 2026-12-19, both after a rollback that should not have happened.
+        # `!cancelled()`: the run was cancelled at 19:19 and this step, gated on `always()`, ran
+        # anyway and rolled back a deploy that had been verified by hand. A cancel means stop.
+        # `verdict == 'fail'`: a step outcome cannot tell "a page is worse" from "the sweep was
+        # killed", and on 2026-12-19 the second one rolled back a build whose 21 measured pages
+        # were all clean. Only a measured regression rolls back now; a killed or unmeasured sweep
+        # fails the run under its own name and leaves production alone.
+        if: ${{ !cancelled() && (steps.worker_answers.outcome == 'failure' || (steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
