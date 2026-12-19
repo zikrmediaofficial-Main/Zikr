@@ -8,6 +8,7 @@ import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retr
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
+import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
@@ -7091,6 +7092,43 @@ export async function revalidateLegacyRendersWithP08(
       if ((publishedRows ?? []).length > 0) {
         failed += 1;
         console.warn("[template-video] P08 revalidation kept an already-published render for " + row.id + ": " + message);
+        // Record the verdict on the film itself. On 19 December three of these existed only as log
+        // lines: the audit could not find them in any table, while the publish-time automatedVideoQa on
+        // the same films said passed. Two QA systems disagreeing silently is worse than either one being
+        // wrong, so the refusal is written where the pass would have been written.
+        //
+        // `updated_at` is deliberately NOT bumped: the row's version is what the pass path guards on, and
+        // a verdict is not a change to the film. A repeated identical verdict is dropped by
+        // appendRevalidationEntry, so a film refused on every pass does not grow a row per run.
+        try {
+          const stored = await supabaseServerAdminRequest<Array<{ id: string }>>(
+            "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+              "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+              body: JSON.stringify({
+                content: {
+                  ...(row.content ?? {}),
+                  videoTechnicalQaRevalidation: appendRevalidationEntry(
+                    (row.content as { videoTechnicalQaRevalidation?: unknown } | null)?.videoTechnicalQaRevalidation,
+                    revalidationEntry(message, new Date().toISOString()),
+                  ),
+                },
+              }),
+            },
+          );
+          if (!stored?.[0]?.id) {
+            console.warn("[template-video] the revalidation verdict for " + row.id + " was not stored: the row moved under the write");
+          }
+        } catch (writeError) {
+          // A verdict that could not be written must not turn into a second failure of the film, but it
+          // must be visible: the log line above already carries the reason, and this says it was not kept.
+          console.warn(
+            "[template-video] the revalidation verdict for " + row.id + " could not be stored: " +
+              (writeError instanceof Error ? writeError.message : String(writeError)),
+          );
+        }
         continue;
       }
       const requeuedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
