@@ -53,6 +53,14 @@ export const PACK_FILES = Object.freeze({
     readBy: "src/features/occasions/services/occasions.ts",
     carriedInRepository: false,
   },
+  // The site audio catalogue, baked at prebuild for the same reason as the two above: /api/site-audio
+  // must answer with the database unreachable, and with nothing baked it could only fall back to the
+  // bundled curated recordings - which silently dropped every asset an admin had uploaded.
+  "site-audio-catalogue.json": {
+    generatedBy: "scripts/bake-site-audio.ts",
+    readBy: "src/features/audio/services/site-audio.ts",
+    carriedInRepository: false,
+  },
 });
 
 /**
