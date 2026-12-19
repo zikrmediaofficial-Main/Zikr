@@ -40,8 +40,14 @@ for (const file of readdirSync(PACK_DIR).filter((name) => name.endsWith(".json")
 }
 
 // 2. Manifest count against the rows actually in the file.
+//
+// The file is where the manifest says it is, not where its dataset name suggests: the hadith corpus
+// ships as hadith/<slug>.json, so `${dataset}.json` looked for hadith_abudawud.json and the guard
+// crashed with ENOENT on the first split pack it ever saw. A guard that cannot find the file has to
+// read the manifest's own path.
 for (const [dataset, definition] of Object.entries(manifest.datasets ?? {})) {
-  const rows = JSON.parse(readFileSync(join(PACK_DIR, `${dataset}.json`), "utf8"));
+  const relative = typeof definition?.path === 'string' ? definition.path.replace(/^\/offline-content\/v1\//, '') : `${dataset}.json`;
+  const rows = JSON.parse(readFileSync(join(PACK_DIR, relative), "utf8"));
   if (!Array.isArray(rows)) {
     fail(`${dataset}.json is not an array`);
     continue;
