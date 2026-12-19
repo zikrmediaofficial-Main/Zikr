@@ -120,6 +120,35 @@ unscheduled for longer than the scheduling window is either waiting for a decisi
 above is how a person tells which. When this state is checked, say which of the two it is on the row rather
 than leaving the next reader to guess.
 
+## Where a published film's platform ids live
+
+`video_generation_requests.youtube_id` and `.facebook_id` are not where the ids are. On the seven quran rows
+created 15-18 December 2026 both columns are NULL on every row, while all five published rows carry their real
+ids in `social_publish_queue.metadata.platformResults` - `youtube.remoteId`, and `facebook_reels.remoteId` with
+`facebook_reels.videoId` as the numeric form. A header, report or sweep that reads the two columns will show
+blanks for those films forever, and a blank read as "never published" is the same failure as a completed row
+with no queue row: the film is live and invisible to the instrument.
+
+```sql
+select q.content_id, q.status, q.published_at,
+       q.metadata->'platformResults'->'youtube'->>'remoteId' as youtube_id,
+       q.metadata->'platformResults'->'facebook_reels'->>'remoteId' as facebook_reel_id
+from social_publish_queue q
+where q.status = 'published'
+order by q.published_at desc;
+```
+
+One row also shows why a remote id is not the same thing as a publish. Queue row `43f888e9` (content
+`4806ab4f`, «تدبر سورة الفاتحة: خريطة العبودية والهداية») targeted `facebook_reels` only, yet its metadata
+carries `platformResults.youtube.remoteId = eND1FOK1aeI`. That video is live and public on the channel, and its
+own publish date is 3 December 2026, twelve days before the queue row was created on 15 December. The id was
+recorded from an earlier upload of the same title onto a row that sent nothing to YouTube; it is not evidence
+that this row published there.
+
+So read the id from `metadata.platformResults`, then check the platform's own publish date against the row's
+`created_at` before saying a row published a film to that platform. A remote id on a row is a reference, not a
+receipt.
+
 ## Admin Run Now
 
 Admin Run Now does not run a second scheduler; the shared social queue has one bounded 15-minute retry schedule plus the immediate post-generation trigger.
