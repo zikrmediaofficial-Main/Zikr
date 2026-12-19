@@ -8,9 +8,14 @@
  * the export. A name filter cannot make that distinction, because the difference between the two
  * files is not in their names.
  *
- * So the answer is a declaration. The files the pack carries that are not datasets say so here, with
- * where they come from and who reads them; a retired dataset says so too. A file that is none of
- * those is not deleted quietly: the prune refuses, and the run says which file it could not place.
+ * So the answer is a declaration, and this is the one place that says what may live in the pack
+ * directory: the files the pack carries that are not datasets say so here, with where they come from and
+ * who reads them; a retired dataset says so too. A file that is none of those is not deleted quietly:
+ * the prune refuses, the path check fails the gate, and the run says which file it could not place.
+ *
+ * Each entry also says whether the repository carries it. "May live in this directory" and "is carried
+ * in the repository" are different questions - the sitemap artefact answers yes to the first and no to
+ * the second - and a step that restores declared files from main must not fail on the difference.
  */
 export const PACK_DIRECTORY_PREFIX = "/offline-content/v1/";
 
@@ -18,10 +23,26 @@ export const PACK_DIRECTORY_PREFIX = "/offline-content/v1/";
 export const PACK_FILES = Object.freeze({
   "kids_level_catalog.json": {
     generatedBy: "scripts/generate-kids-level-catalog.mjs",
+    carriedInRepository: true,
   },
   "article-search-index.json": {
     generatedBy: "scripts/build-article-search-index.ts",
     readBy: "src/features/search/services/article-search-index.ts",
+    carriedInRepository: true,
+  },
+  // Not pack content: the sitemap floor the route serves when a live build comes back short. It lives
+  // in this directory because a static asset does not ride in the Worker handler, and the prune deletes
+  // anything here it cannot place - so it has to be declared here or the next refresh removes the thing
+  // Google reads. The guard that caught this was verify-pack-paths.mjs, on its first gate run.
+  "sitemap-entries.json": {
+    generatedBy: "scripts/bake-sitemap-entries.ts",
+    readBy: "src/lib/seo/sitemap-entries.ts",
+    // Baked at prebuild and never committed, so the refresh cannot restore it from main the way it
+    // restores the two above. That is why the declaration carries this field rather than leaving the
+    // refresh to guess: "may live in this directory" and "is carried in the repository" are two
+    // questions, and a file that answers yes to the first and no to the second must not fail a step
+    // that only knows how to restore the ones that answer yes to both.
+    carriedInRepository: false,
   },
 });
 

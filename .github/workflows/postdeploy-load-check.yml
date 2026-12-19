@@ -49,6 +49,10 @@ jobs:
       # absent pin for a pinned target, and nothing downstream reads this as a judgement.
       pin_state: ${{ steps.record.outputs.state == 'not-deployed' && 'not-deployed' || steps.pin.outputs.state }}
       expected: ${{ steps.record.outputs.expected }}
+      # Which of the three the burst got: passed, inconclusive, failed, or probe-failed. The rollback
+      # job reads this, and so does the summary below, so a run that measured nothing cannot be
+      # recorded as a run that measured the site.
+      verdict: ${{ steps.burst.outputs.verdict }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -114,10 +118,18 @@ jobs:
             --github-output "$GITHUB_OUTPUT"
 
       - name: Burst check
+        id: burst
         if: steps.pin.outputs.state == 'pinned'
         env:
           LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
+          # The zone's traffic guard blocks a scripted client on page paths (custom rule
+          # 9856cf34: not cf.client.bot and a user agent containing node, python, curl, Go-http-client
+          # or nothing at all, on GET outside /api/). load-check.mjs sends no user agent of its own,
+          # so without this token every route it loads answers 403 and the check reports the site
+          # down while nothing is wrong with the site. The token makes scripts/ci-fetch-header.mjs
+          # attach x-zikr-ci-smoke, which the skip rule above the block rule matches.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           sleep 20
           # One tab, one load per route, in order. A six-tab burst trips our own limiter and the
@@ -126,10 +138,43 @@ jobs:
           # reference a header, so the runner cannot be exempted; the probe stays under the limit.
           node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 1
 
+      # The record is the point. A green run whose verdict was "inconclusive" is a run that measured
+      # nothing and said so in a log line, and everything downstream read the colour instead. This
+      # writes the verdict in words next to the run, so "verified" is only ever written by a run
+      # that verified something.
+      - name: Record which verdict this run reached
+        if: ${{ !cancelled() && steps.pin.outputs.state == 'pinned' }}
+        env:
+          VERDICT: ${{ steps.burst.outputs.verdict }}
+        run: |
+          set -euo pipefail
+          verdict="${VERDICT:-unrecorded}"
+          case "$verdict" in
+            passed)       sentence="VERIFIED - every measured route reached the Worker and answered." ;;
+            inconclusive) sentence="UNVERIFIED - some routes were answered by the edge, so this run says nothing about the site." ;;
+            failed)       sentence="SITE FAILURE - the Worker answered wrong on a measured route." ;;
+            probe-failed) sentence="UNVERIFIED - the probe itself was not exempt from the edge guard, so nothing about the site was measured." ;;
+            *)            sentence="UNVERIFIED - no verdict was recorded, so nothing about the site is known." ;;
+          esac
+          echo "load check verdict: $verdict - $sentence"
+          {
+            echo "### Post-deploy load check: **$verdict**"
+            echo ""
+            echo "$sentence"
+            echo ""
+            echo "Only \`passed\` means the site was measured and answered. \`inconclusive\` and \`probe-failed\` are recorded as unverified, because neither one reached the Worker on every route."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # The only job here that writes to production, and the only one that takes the lock.
+  #
+  # It acts on a SITE failure and on nothing else. A probe failure - the runner answered by the edge
+  # instead of the site - means the check measured nothing, and rolling back a good deploy over a
+  # misconfigured probe is exactly what happened on 2026-12-16 (27bfb9a0 went back to d596a59c while
+  # the deploy run stayed green). The condition names that case rather than trusting the colour of
+  # the job, because a failure and a failure are not the same thing here.
   rollback:
     needs: load-check
-    if: failure() && needs.load-check.outputs.pin_state == 'pinned'
+    if: failure() && needs.load-check.outputs.pin_state == 'pinned' && needs.load-check.outputs.verdict != 'probe-failed'
     concurrency:
       group: zikr-production-mutation
       cancel-in-progress: false

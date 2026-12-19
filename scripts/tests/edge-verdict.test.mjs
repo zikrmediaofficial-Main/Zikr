@@ -335,3 +335,48 @@ const FAILING_PROBES = [
 ];
 assert.ok(FAILING_PROBES.length >= 6, "the probe list is kept, not trimmed");
 for (const probe of FAILING_PROBES) assert.equal(typeof probe, "string", `probe registered: ${probe}`);
+
+// ── The probe's own precondition ──────────────────────────────────────────────────────────────
+//
+// Every burst run from at least 2026-12-18 06:37Z to 2026-12-19 10:32Z was answered by the edge on
+// all 25 routes, ended green, and said "inconclusive" in a line nothing reads. Green is what the
+// pipeline believes, so an unmeasured run must not be green: it gets its own verdict and its own
+// exit code, and the rollback job is taught to leave it alone.
+assert.equal(
+  exitCodeFor({ problems: [], inconclusive: [], probeFailed: true }),
+  3,
+  "a probe the edge refuses exits with its own code, not 0 and not 1",
+);
+assert.equal(
+  exitCodeFor({ problems: ["a 5xx from the Worker"], inconclusive: [], probeFailed: true }),
+  1,
+  "a real site failure still outranks a broken probe",
+);
+assert.equal(
+  loadCheckVerdict({ problems: [], inconclusive: [], probeFailed: true }),
+  "probe-failed",
+  "the verdict names the probe, not the site",
+);
+assert.equal(
+  loadCheckVerdict({ problems: ["one 500"], inconclusive: [], probeFailed: true }),
+  "failed",
+  "a measured site failure is never reported as a probe problem",
+);
+
+// And the behaviour, not only the function: a runner the edge refuses must stop before the burst
+// and say so, and must write the verdict where the workflow reads it.
+await check("challenge", async (base) => {
+  const outputFile = join(mkdtempSync(join(tmpdir(), "loadcheck-")), "out.txt");
+  writeFileSync(outputFile, "");
+  const { code, out } = await run("load-check.mjs", [base], { GITHUB_OUTPUT: outputFile });
+  assert.equal(code, 3, `a probe the edge refuses must exit 3:\n${out}`);
+  assert.match(out, /PROBE FAILURE/, `the run must name the probe as the fault:\n${out}`);
+  assert.doesNotMatch(out, /load check passed/, `it must not pass:\n${out}`);
+  assert.match(
+    readFileSync(outputFile, "utf8"),
+    /verdict=probe-failed/,
+    "the verdict must be written to GITHUB_OUTPUT, which is what the rollback condition reads",
+  );
+});
+
+console.log("edge-verdict: a refused probe fails as a probe, with its own verdict and exit code");

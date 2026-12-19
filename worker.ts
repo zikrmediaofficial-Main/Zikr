@@ -283,15 +283,44 @@ async function handlePurge(
  * The level here is console.error only because that change was already made and is harmless; it
  * is not what made the probe visible.
  */
-const API_PROBE_UNTIL = Date.parse("2026-12-19T14:00:00Z");
+const API_PROBE_UNTIL = Date.parse("2026-12-20T14:00:00Z");
 const API_PROBE_SAMPLE = 0.1;
 
-function probeApiInvocation(url: URL, request: Request): void {
-  if (!url.pathname.startsWith("/api/")) return;
-  if (Date.now() > API_PROBE_UNTIL) return;
-  if (Math.random() >= API_PROBE_SAMPLE) return;
+/**
+ * The line written before the work, and the line written after it.
+ *
+ * The first line is what makes a killed invocation visible at all: the invocations this exists to
+ * find are the ones that die, and a line written only after the work never appears for them. That was
+ * the whole design of the first version, and it named the paths - six of them - but not what happened
+ * on them, so 1,566 exceededCpu invocations still could not be attributed to a route that failed
+ * versus a route that was merely expensive.
+ *
+ * So there are two lines now, carrying the same `probe` id: `phase: "start"` before the work, and
+ * `phase: "done"` with the status and the elapsed milliseconds after it. A path with many starts and
+ * few dones is the one being killed, which is the question the aggregate could not answer.
+ *
+ * `ms` is WALL time, measured around the handler, not CPU time: the Workers runtime does not expose
+ * CPU time to the script, and calling wall time "cpu" would be the same kind of confidently wrong
+ * number this probe exists to replace. A killed invocation's wall time is a lower bound on the CPU it
+ * burned, which is enough to rank the routes.
+ */
+type ApiProbe = { probe: string; path: string; method: string; host: string };
+
+function startApiProbe(url: URL, request: Request): ApiProbe | null {
+  if (!url.pathname.startsWith("/api/")) return null;
+  if (Date.now() > API_PROBE_UNTIL) return null;
+  if (Math.random() >= API_PROBE_SAMPLE) return null;
+  const probe = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   console.error(
-    JSON.stringify({ zikrApiProbe: 1, path: url.pathname, method: request.method, host: url.hostname }),
+    JSON.stringify({ zikrApiProbe: 1, phase: "start", probe, path: url.pathname, method: request.method, host: url.hostname }),
+  );
+  return { probe, path: url.pathname, method: request.method, host: url.hostname };
+}
+
+function finishApiProbe(started: ApiProbe | null, status: number, ms: number): void {
+  if (!started) return;
+  console.error(
+    JSON.stringify({ zikrApiProbe: 1, phase: "done", probe: started.probe, path: started.path, method: started.method, host: started.host, status, ms: Math.round(ms) }),
   );
 }
 
@@ -300,9 +329,14 @@ export default {
     const url = new URL(request.url);
     const allowed = parseAllowedHosts(env.ALLOWED_HOSTS as string | undefined);
     if (!isAllowedHost(url.hostname, allowed)) return NOT_FOUND();
-    probeApiInvocation(url, request);
+    const probe = startApiProbe(url, request);
+    const startedAt = Date.now();
+    const finish = (response: Response): Response => {
+      finishApiProbe(probe, response.status, Date.now() - startedAt);
+      return response;
+    };
 
-    if (url.pathname === PURGE_PATH) return handlePurge(request, url, env);
+    if (url.pathname === PURGE_PATH) return finish(await handlePurge(request, url, env));
 
     // Three independent reasons a reader-specific page cannot be stored: it has to be a
     // public route from the allowlist, the request must carry no reader identity, and the
@@ -312,9 +346,9 @@ export default {
       cacheablePublicPath(url.pathname) &&
       !carriesReaderIdentity(request)
     ) {
-      return servePublicWithCache(request, url, env, ctx);
+      return finish(await servePublicWithCache(request, url, env, ctx));
     }
-    return (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx);
+    return finish(await (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, url, env, ctx));
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
     const handler = (openNextWorker as { scheduled?: ExportedHandlerScheduledHandler }).scheduled;

@@ -93,7 +93,9 @@ jobs:
       - name: Restore the declared pack files the branch has lost
         run: |
           set -euo pipefail
-          files="$(node --input-type=module -e 'import { PACK_FILES } from "./scripts/lib/offline-pack-prune.mjs"; console.log(Object.keys(PACK_FILES).join(" "))')"
+          # Only the files the repository carries can be restored from it. A declared file that is baked
+          # at prebuild - the sitemap artefact - is not in main and must not fail this step.
+          files="$(node --input-type=module -e 'import { PACK_FILES } from "./scripts/lib/offline-pack-prune.mjs"; console.log(Object.entries(PACK_FILES).filter(([, declaration]) => declaration.carriedInRepository).map(([file]) => file).join(" "))')"
           if [ -z "${files}" ]; then
             echo "::error::PACK_FILES declares no pack files, so this step cannot tell what to restore"
             exit 1

@@ -113,36 +113,90 @@ async function loadUpcomingOccasions(
       console.error("[occasions] published relations unavailable:", relationError);
     }
 
-    const byOccasion = new Map<string, RelatedLink[]>();
-    for (const relation of relations) {
-      const bucket = byOccasion.get(relation.source_slug) ?? [];
-      bucket.push({
-        type: relation.target_type,
-        slug: relation.target_slug,
-        kind: relation.relation_kind,
-        weight: relation.weight,
-      });
-      byOccasion.set(relation.source_slug, bucket);
-    }
+    return buildUpcomingOccasions(rows, relations, windowDays, limit, now);
+  }
+}
 
-    return resolved.map(({ row, date }) => ({
-      id: row.id,
-      slug: row.slug,
-      titleAr: row.title_ar,
-      titleEn: row.title_en,
-      descriptionAr: row.description_ar,
-      date: date.date as string,
-      daysAway: date.daysAway as number,
-      reminders: (row.occasion_reminders ?? [])
-        .filter((reminder) => reminder.is_enabled)
-        .map((reminder) => ({
-          daysBefore: reminder.days_before,
-          titleAr: reminder.title_ar,
-          remindOn: date.date ? shiftDays(date.date, reminder.days_before) : null,
-        }))
-        .sort((left, right) => left.daysBefore - right.daysBefore),
-      related: (byOccasion.get(row.slug) ?? []).slice(0, 6),
-    }));
+
+/**
+ * The occasions catalogue, built from rows that are already in hand.
+ *
+ * Pure and exported because two callers now build the same list from two sources: the database at
+ * request time, and the artefact the prebuild bakes, which is what the section reads when the
+ * database cannot be read at all. Resolution of the date and the countdown stay here rather than in
+ * the artefact, so a baked season still knows how many days away it is instead of freezing the number
+ * on the day it was baked.
+ */
+export function buildUpcomingOccasions(
+  rows: OccasionRow[],
+  relations: RelationRow[],
+  windowDays = 400,
+  limit = 60,
+  now: Date = new Date(),
+): UpcomingOccasion[] {
+  const resolved = rows
+    .map((row) => {
+      const date = resolveOccasionDate(occasionDateFromRow(row), now);
+      return { row, date };
+    })
+    .filter(
+      (entry) =>
+        entry.date.date !== null &&
+        entry.date.daysAway !== null &&
+        entry.date.daysAway >= 0 &&
+        entry.date.daysAway <= windowDays,
+    )
+    .sort((left, right) => (left.date.daysAway ?? 0) - (right.date.daysAway ?? 0))
+    .slice(0, limit);
+
+  if (resolved.length === 0) return [];
+
+  const byOccasion = new Map<string, RelatedLink[]>();
+  for (const relation of relations) {
+    const bucket = byOccasion.get(relation.source_slug) ?? [];
+    bucket.push({
+      type: relation.target_type,
+      slug: relation.target_slug,
+      kind: relation.relation_kind,
+      weight: relation.weight,
+    });
+    byOccasion.set(relation.source_slug, bucket);
+  }
+
+  return resolved.map(({ row, date }) => ({
+    id: row.id,
+    slug: row.slug,
+    titleAr: row.title_ar,
+    titleEn: row.title_en,
+    descriptionAr: row.description_ar,
+    date: date.date as string,
+    daysAway: date.daysAway as number,
+    reminders: (row.occasion_reminders ?? [])
+      .filter((reminder) => reminder.is_enabled)
+      .map((reminder) => ({
+        daysBefore: reminder.days_before,
+        titleAr: reminder.title_ar,
+        remindOn: date.date ? shiftDays(date.date, reminder.days_before) : null,
+      }))
+      .sort((left, right) => left.daysBefore - right.daysBefore),
+    related: (byOccasion.get(row.slug) ?? []).slice(0, 6),
+  }));
+}
+
+/** Where the prebuild writes the catalogue, and where this module reads it back. */
+export const BAKED_OCCASIONS_PATH = "offline-content/v1/occasion-catalogue.json";
+
+export type BakedOccasions = { generatedAt: string; rows: OccasionRow[]; relations: RelationRow[] };
+
+async function readBakedOccasions(): Promise<BakedOccasions | null> {
+  try {
+    const { readPublicJson } = await import("@/lib/server/public-asset");
+    const baked = await readPublicJson<BakedOccasions>(BAKED_OCCASIONS_PATH);
+    if (!baked || !Array.isArray(baked.rows) || baked.rows.length === 0) return null;
+    return baked;
+  } catch (error) {
+    console.error("[occasions] baked catalogue unreadable:", error);
+    return null;
   }
 }
 
@@ -166,6 +220,23 @@ export async function getUpcomingOccasionsState(
     return { ok: true, occasions: await loadUpcomingOccasions(windowDays, limit, now) };
   } catch (error) {
     console.error("[occasions] upcoming catalogue unavailable:", error);
+    // The season section used to print "the season schedule could not be loaded" here, which is an
+    // error string where a calendar should be. The dates are known at build time, so the section
+    // carries them and says only what is genuinely unknown - the countdown is still resolved from
+    // today rather than from the day the artefact was written.
+    // The countdown below is computed from today, at request time, and that is the whole reason the
+    // artefact stores rows rather than resolved entries: baking the resolved list would freeze
+    // «3 days away» on the day of the bake, which is worse than an error because it is confidently
+    // wrong. Anyone tempted to bake the resolved list is removing the only thing that keeps a baked
+    // season honest after the day it was written.
+    const baked = await readBakedOccasions();
+    if (baked) {
+      const occasions = buildUpcomingOccasions(baked.rows, baked.relations ?? [], windowDays, limit, now);
+      if (occasions.length > 0) {
+        console.error(`[occasions] serving the baked catalogue instead: ${occasions.length} occasion(s), written ${baked.generatedAt}`);
+        return { ok: true, occasions };
+      }
+    }
     return { ok: false };
   }
 }

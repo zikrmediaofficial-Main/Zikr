@@ -165,6 +165,15 @@ export function RamlShiftHud({
         >
           <Arrow bearing={view.bearing} />
           <div style={{ minWidth: 0, flex: "1 1 auto" }}>
+            {/* The street the car is on, not the street it is going to. The card
+                below already names the destination, and a driver who cannot read
+                the name of the street under the wheels cannot use the map. Empty
+                between streets, and then the line is not drawn at all. */}
+            {view.street ? (
+              <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(253,243,215,0.62)", marginBottom: 1 }}>
+                أنت في {view.street}
+              </div>
+            ) : null}
             <div style={{ fontSize: 11, fontWeight: 700, color: hailing ? "#ffd9a0" : "#9ff0c0" }}>
               {hailing ? `راكب مستني${view.familyAr ? ` · ${view.familyAr}` : ""}` : "ودّيه"}
             </div>
