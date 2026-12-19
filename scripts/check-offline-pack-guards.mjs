@@ -98,7 +98,11 @@ if (!KEY) {
     }
     const exported = dataset === HADITH_DATASET
       ? Object.entries(manifest.datasets ?? {})
-          .filter(([name]) => name === HADITH_DATASET || name.startsWith(`${HADITH_DATASET}_`))
+          // hadith_books is a catalogue of the books, not a book: counting its nine rows made the
+          // sum 36,305 against a database total of 36,296 and failed the guard on a pack that was
+          // exactly right. A filter that matches by prefix has to name the one entry the prefix
+          // catches and the meaning does not.
+          .filter(([name]) => name !== "hadith_books" && (name === HADITH_DATASET || name.startsWith(`${HADITH_DATASET}_`)))
           .reduce((total, [, definition]) => total + (Number(definition?.count) || 0), 0)
       : manifest.datasets?.[dataset]?.count;
     if (Number.isInteger(expected)) {
