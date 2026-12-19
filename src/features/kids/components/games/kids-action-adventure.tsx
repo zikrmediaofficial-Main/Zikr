@@ -1087,7 +1087,7 @@ export function MosqueAdventureGame({
           { label: isEnglish ? "Score" : "النقاط", value: score, tone: "gold" },
           { label: isEnglish ? "Stations" : "المحطات", value: formatGameNumber(position, isEnglish ? "en" : "ar") + "/" + formatGameNumber(Math.max(1, nodes.length - 1), isEnglish ? "en" : "ar"), tone: "emerald" },
           { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "violet" },
-          { label: isEnglish ? "Steps left" : "الخطوات المتبقية", value: sparesLeft, tone: sparesLeft <= 1 ? "text-rose-200" : "text-rose-100" },
+          { label: isEnglish ? "Steps left" : "الخطوات المتبقية", value: sparesLeft, tone: sparesLeft <= 1 ? "rose" : "plain" },
           { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"), tone: "amber" },
         ]} />
       </div>

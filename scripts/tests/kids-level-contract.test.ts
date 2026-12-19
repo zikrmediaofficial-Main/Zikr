@@ -31,7 +31,7 @@ import { getZikrRoadRules, ROAD_STAGE_COUNT } from "../../src/lib/games/zikr-roa
 const GAMES_DIR = "src/lib/games";
 
 // 1. The claim equals the content.
-for (const id of Object.keys(GAME_REGISTRY)) {
+for (const id of Object.keys(GAME_REGISTRY) as Array<keyof typeof GAME_REGISTRY>) {
   const authored = getGameLevelCount(id);
   assert.equal(
     levelCountFor(id),
@@ -70,7 +70,7 @@ for (const name of ruleFiles) {
 }
 
 // 3. Subtitles are authored or absent, never assembled.
-for (const id of Object.keys(GAME_REGISTRY)) {
+for (const id of Object.keys(GAME_REGISTRY) as Array<keyof typeof GAME_REGISTRY>) {
   for (const difficulty of ["easy", "normal", "hard"] as const) {
     for (const index of [0, 1, 6, 12, 29]) {
       const meta = getKidsLevelMeta(id, difficulty, index);

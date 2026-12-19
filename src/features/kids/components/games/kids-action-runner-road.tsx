@@ -1182,7 +1182,7 @@ export function ZikrRoadGame({
             {
               label: isEnglish ? "Lanterns" : "الفوانيس",
               value: isEnglish ? state.lanterns + "/" + rules.lanterns : formatGameNumber(state.lanterns, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.lanterns, isEnglish ? "en" : "ar"),
-              tone: state.lanterns <= 1 ? "text-rose-200" : "text-amber-200",
+              tone: state.lanterns <= 1 ? "rose" : "amber",
             },
             {
               label: isEnglish ? "Distance" : "المسافة",

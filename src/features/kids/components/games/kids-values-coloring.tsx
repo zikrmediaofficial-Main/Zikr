@@ -327,7 +327,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "gold" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "rose" },
-        { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
+        { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "rose" : "violet" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "sky" },
       ]} /></div>
       {levelFailed && (
