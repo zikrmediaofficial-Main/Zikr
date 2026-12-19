@@ -12,6 +12,8 @@
  * The URLs are read from a list written by the generator, so the check cannot drift from the seed:
  * both come from the same 58 slugs.
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 

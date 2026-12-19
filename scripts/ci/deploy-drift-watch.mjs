@@ -21,6 +21,7 @@
  * A red every fifteen minutes about an expected state is the metronome the slot guard was fixed to
  * stop being, and the same rule applies here: alarm on the transition, not on the condition.
  */
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const SITE_URL = process.env.SITE_URL || "https://zikrmediaofficial.dpdns.org";
 const REPO = process.env.GITHUB_REPOSITORY || "zikrmediaofficial-Main/Zikr";

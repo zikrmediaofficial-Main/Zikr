@@ -19,6 +19,8 @@
  *   PUBLISHED_ITEMS=/tmp/published-items.json SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
  *   SITE_URL=https://zikrmediaofficial.dpdns.org node scripts/ci/refresh-published-pages.mjs
  */
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 import { readFileSync } from "node:fs";
 
 const VERSION_ROW = "public-pages";
