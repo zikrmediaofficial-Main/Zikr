@@ -3253,7 +3253,7 @@
    "kind": "visual",
    "title": "Clay sets, backgrounds and generated imagery made for the project",
    "source": {
-    "url": "local: repo public/clay-sets, generated plates",
+    "url": "local: repo media/clay-sets, generated plates",
     "retrieved_at": "2026-12-12",
     "sha256": "n/a, generated"
    },

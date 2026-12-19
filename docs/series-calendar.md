@@ -136,7 +136,7 @@ Mon/Thu after آدم, the last slot is 25 March. A run to 1 April would need a 2
 
 1. Open the episode's script in docs/episodes/; if it does not exist, write it from the research file
    first, with the reference list split into verse, hadith and sira report, and the not-included list.
-2. Derive the stills from the library masters under public/clay-sets/. Apply the clay plate rule and the
+2. Derive the stills from the library masters under media/clay-sets/. Apply the clay plate rule and the
    torn-clay rule to every prompt. Count the generations and record them.
 3. Send the narration lines to main for TTS, or record which ones are already approved.
 4. Assemble with build_ep.py from the episode JSON. Verify: frames at eight points, caption size rule,

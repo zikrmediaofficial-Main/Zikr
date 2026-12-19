@@ -32,13 +32,13 @@ const MANIFEST = argOf("--manifest", "src/lib/images/variant-manifest.json");
 // imported so a config change that forgets this file shows up as a diff in the manifest.
 const WIDTHS = [320, 390, 640, 750, 828, 1080, 1280, 1920];
 // Every directory under public/ that carries raster images today, counted rather than guessed:
-// video 28, tiyar 20, clay-sets 11, article-covers 11, work 8, branding 7, icons 5, promos 4,
-// kids 3. A directory added later without being listed here is caught by the contract test, which
+// video 28, tiyar 20, article-covers 11, work 8, branding 7, icons 5, promos 4, kids 3. The
+// eleven clay-set plates used to be here: they are video source material, not site images, so
+// they live in media/clay-sets/ and never reach a visitor. A directory added later without being listed here is caught by the contract test, which
 // fails when a public image has no manifest entry.
 const SOURCE_DIRS = [
   "public/video",
   "public/tiyar",
-  "public/clay-sets",
   "public/article-covers",
   "public/work",
   "public/branding",

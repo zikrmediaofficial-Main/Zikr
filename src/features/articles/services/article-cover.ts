@@ -5,7 +5,7 @@
  * flow has ever written it, so every card on the index rendered the same faint placeholder and
  * the library read as unfinished. Rather than leave a blank field that has to be filled by hand
  * for each new article, a cover is derived at render time from assets the project already owns:
- * the eleven clay scene stills in public/article-covers, cropped from public/clay-sets.
+ * the eleven clay scene stills in public/article-covers, cropped from media/clay-sets.
  *
  * The rule: a real featured image always wins. This only answers the question "what do we show
  * when there is none", and it answers it the same way every time for the same article.

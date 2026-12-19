@@ -50,7 +50,7 @@ assert.equal(typeof manifest, "object");
 // image that nobody sized fails here rather than shipping at full size.
 const { readdirSync } = await import("node:fs");
 const { join } = await import("node:path");
-const SCANNED = ["public/video", "public/tiyar", "public/clay-sets", "public/article-covers", "public/work", "public/branding", "public/icons", "public/promos", "public/kids"];
+const SCANNED = ["public/video", "public/tiyar", "public/article-covers", "public/work", "public/branding", "public/icons", "public/promos", "public/kids"];
 const RASTER = /\.(webp|png|jpe?g|avif)$/i;
 const walk = (dir, out = []) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
