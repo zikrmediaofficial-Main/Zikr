@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  globalSearch,
+  searchPage,
   searchCacheKey,
   type SearchLocale,
 } from "@/features/search/services/search";
@@ -12,7 +12,7 @@ const SEARCH_CACHE_HEADERS = {
 const SEARCH_CACHE_MAX_ENTRIES = 100;
 const searchCache = new Map<
   string,
-  { expiresAt: number; results: Awaited<ReturnType<typeof globalSearch>> }
+  { expiresAt: number; results: Awaited<ReturnType<typeof searchPage>>["results"] }
 >();
 
 export async function GET(request: NextRequest) {
@@ -39,7 +39,24 @@ export async function GET(request: NextRequest) {
   if (cached) searchCache.delete(cacheKey);
 
   try {
-    const results = await globalSearch(query, locale);
+    // `searchPage`, not `globalSearch`: the latter returns only the results, and a result set is
+    // exactly the wrong thing to hand back when there is no result set to hand back. A failed
+    // index used to arrive here as an empty array with a 200, which a reader cannot tell from
+    // "nothing matched" - the difference between a search that found nothing and a search that
+    // never ran is the whole reason this route exists.
+    const outcome = await searchPage(query, locale);
+    if (outcome.unavailable) {
+      // The body keeps its array shape because the shipped Android client parses this endpoint as
+      // an array and must not be handed an object it cannot read. The status and the header carry
+      // the truth, and nothing is cached, so the next request asks again instead of replaying a
+      // failure for a minute.
+      console.error("[api/search] the index did not answer; returning 503 rather than an empty result");
+      return NextResponse.json([], {
+        status: 503,
+        headers: { ...SEARCH_CACHE_HEADERS, "Cache-Control": "no-store", "x-zikr-search": "unavailable" },
+      });
+    }
+    const results = outcome.results;
     searchCache.set(cacheKey, {
       expiresAt: Date.now() + SEARCH_CACHE_TTL_MS,
       results,
@@ -53,9 +70,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(results, { headers: SEARCH_CACHE_HEADERS });
   } catch (error) {
     console.error("[api/search] GET error:", error);
-    return NextResponse.json(
-      { error: "Failed to search" },
-      { status: 500 },
-    );
+    // Same shape as every other answer from this endpoint, for the same reason: the client parses
+    // an array. The status says it failed.
+    return NextResponse.json([], {
+      status: 500,
+      headers: { "Cache-Control": "no-store", "x-zikr-search": "failed" },
+    });
   }
 }
