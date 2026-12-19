@@ -1,6 +1,6 @@
 import { hasAdminPermission, resolveAdminRoleState } from "@/lib/access/admin-permissions";
 import { syncSecretsFromEnvironment } from "@/lib/secrets/secret-sync";
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
 import { withTimeout } from "@/lib/with-timeout";
 
 type SessionClient = Awaited<ReturnType<typeof createClient>>;
