@@ -31,6 +31,10 @@ on:
         description: "Cloudinary public id under zikr/episodes, lowercase letters, digits, dashes"
         required: true
         type: string
+      manifest_path:
+        description: "The episode manifest in this repository, so its on-screen verses can be checked before it ships"
+        required: true
+        type: string
 
 # contents: write because a DRAFT release is invisible to a read-only token - GitHub only shows
 # drafts to users with push access. The workflow reads one asset and writes nothing; the wider token
@@ -76,6 +80,26 @@ jobs:
           esac
 
       - uses: actions/checkout@v7
+
+      - name: Require every on-screen verse to be the canonical ayah
+        env:
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          MANIFEST: ${{ inputs.manifest_path }}
+        run: |
+          set -euo pipefail
+          # A film shows Quranic text on screen, and until now nothing checked the words: this
+          # workflow proved the bytes arrived, which says nothing about what they say. The gate
+          # reads the episode manifest, resolves each verse's reference from its own label (the
+          # keys are not ayah numbers), and compares against public.quran_ayahs. A wrong word, an
+          # unmarked portion of an ayah, an unreadable label and a missing ayah all refuse.
+          test -n "${MANIFEST:-}" || {
+            echo "::error::No manifest_path given. A film's verses must be checked before it ships, so this workflow will not upload one it cannot check."
+            exit 1
+          }
+          test -s "$MANIFEST" || { echo "::error::No manifest at $MANIFEST in this repository."; exit 1; }
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::No Supabase service-role secret, so the canonical text cannot be read."; exit 1; }
+          python3 scripts/clay-series/verse_gate.py --manifest "$MANIFEST"
 
       - name: Download the film from the release
         env:
