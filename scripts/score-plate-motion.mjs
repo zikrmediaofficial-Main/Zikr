@@ -7,7 +7,7 @@
  * pixels on it. This renders the drift over the plate and reports the share of consecutive frame pairs
  * that differ by more than 3/255, which is the number the winners were measured at (78%).
  *
- *   npx tsx scripts/score-plate-motion.mjs public/clay-sets/*.png
+ *   npx tsx scripts/score-plate-motion.mjs media/clay-sets/*.png
  */
 import { execFileSync } from "node:child_process";
 
