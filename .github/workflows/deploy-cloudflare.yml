@@ -602,6 +602,11 @@ jobs:
       # route. That is the check that would have caught this defect, which came in through a route
       # nobody declared. The declared markers stay as the belt for the routes that print no count.
       #
+      # The third check needs nothing from the page at all: for up to 48 routes, the page's byte
+      # size and internal link count are compared with what the previous build serves for the same
+      # path. A page that loses more than half of either baked empty, which is what covers /hadith,
+      # /duas, /kids and /mushaf/* - routes that print no total and carry no empty-state string.
+      #
       # The smoke header is the zone's rule for scripted clients: without it the edge can answer
       # 403 and the guard would read a refusal as nothing to compare. An unreadable previous build
       # is reported as no comparison rather than as a pass.

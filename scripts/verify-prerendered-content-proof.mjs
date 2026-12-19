@@ -242,6 +242,72 @@ try {
     "the pass claims a comparison over a previous build that could not be read"
   );
 
+  // 6. A page that lost most of itself between builds, with nothing printed to notice it. This is
+  // the case the count comparison cannot see: /hadith prints no total, so only its shape shows it.
+  const bigPage = (links, filler = 120000) =>
+    "<html><body>" +
+    Array.from(
+      { length: links },
+      (_, i) => `<a href="/hadith/bukhari/${i}">h${i}</a>`
+    ).join("") +
+    "x".repeat(filler) +
+    "</body></html>";
+  write(previousBuild, { "hadith.html": bigPage(84) });
+  write(join(root, "shrunk", "assets"), { "hadith.html": bigPage(30, 30000) });
+  const shrunk = runGuard([
+    "--root",
+    join(root, "shrunk"),
+    "--previous-dir",
+    previousBuild,
+  ]);
+  expect(
+    "a page that lost most of itself is refused",
+    shrunk.code !== 0,
+    `guard exited ${shrunk.code}`
+  );
+  expect(
+    "the refusal names both sizes and both link counts",
+    /shrank from \d+ bytes/.test(shrunk.output) &&
+      /links from 84 to 30/.test(shrunk.output),
+    "the refusal does not carry the before and after numbers"
+  );
+
+  // 7. The release valve works, and the pass says the verdict was a human's rather than the guard's.
+  const allowed = runGuard([
+    "--root",
+    join(root, "shrunk"),
+    "--previous-dir",
+    previousBuild,
+    "--allow-shrink",
+    "/hadith",
+  ]);
+  expect(
+    "a shrink a human allowed passes",
+    allowed.code === 0,
+    `guard exited ${allowed.code}`
+  );
+  expect(
+    "the allowed pass does not claim the guard judged it",
+    /allowed by --allow-shrink/.test(allowed.output),
+    "the pass does not say the shrink was allowed rather than measured clean"
+  );
+
+  // 8. A page that shrank a little is not a failure: the threshold has to be a loss, not a change.
+  write(join(root, "slightly", "assets"), {
+    "hadith.html": bigPage(84, 110000),
+  });
+  const slightly = runGuard([
+    "--root",
+    join(root, "slightly"),
+    "--previous-dir",
+    previousBuild,
+  ]);
+  expect(
+    "a page that shrank a little passes",
+    slightly.code === 0,
+    `guard exited ${slightly.code}`
+  );
+
   // 5. A declared marker that has drifted out of the file that renders it is refused.
   const driftedSource = join(root, "drifted-source.tsx");
   writeFileSync(
@@ -292,5 +358,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  "[prerendered-content-proof] ok: the guard refuses an empty build, an undeclared route, and a drifted marker, and passes a populated one"
+  "[prerendered-content-proof] ok: the guard refuses an empty build, an undeclared route, a page that lost most of itself, and a drifted marker, and passes a populated one"
 );

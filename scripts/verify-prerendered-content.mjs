@@ -30,12 +30,22 @@
  *    the component that renders it, because a guard matching text that cannot appear is not a
  *    guard.
  *
+ * 3. Page shape. The two checks above both need the page to say something about itself: a count,
+ *    or a declared empty state. A page that does neither (/hadith, /duas, /kids, /mushaf/*) has
+ *    nothing to say, so this compares the page itself with what the previous build serves for the
+ *    same path: how many bytes it is, and how many internal links it offers. A page that loses
+ *    more than half of either has baked empty, whatever it prints and whether or not anybody
+ *    declared it. Chrome and layout are in both numbers, so the comparison is relative and the
+ *    floors (2,000 bytes, 10 links) keep it to pages where half is a real loss. --allow-shrink
+ *    releases a deliberate large removal, and says in the log that the verdict was a human's.
+ *
  * Scope, stated so nobody reads more into a pass than it earns:
  *
- *   - A route that prints no count and is not declared here is not covered. The fix is to declare
- *     it. The published routes that render an empty state today are declared; the ones measured on
- *     2026-12-19 that print no count and carry no empty-state string (/hadith, /duas, /kids,
- *     /mushaf/*) have nothing to declare yet.
+ *   - The previous build is production as it stands before Deploy, so a route that is not served
+ *     from the asset layer is not compared: the guard sees the file it just wrote, not the page.
+ *   - The shape comparison is capped at 48 routes per deploy, with every declared page and every
+ *     counted route always included and the rest spread evenly across the asset layer. The routes
+ *     beyond the cap are listed in the log as not compared, so the cap cannot read as coverage.
  *   - A route that stops printing its count entirely cannot be compared, and is reported as a
  *     warning rather than a pass, because the guard cannot tell "no articles" from "no subtitle".
  *   - If the previous build cannot be read, the comparison is reported as not made. It is not a
@@ -63,6 +73,20 @@ const PREVIOUS_URL = valueOf(
 const PREVIOUS_DIR = valueOf("--previous-dir", "");
 const PREVIOUS_TIMEOUT_MS = Number(valueOf("--previous-timeout-ms", "20000"));
 const COMPARE_PREVIOUS = !flagOn("--no-previous");
+// The page-shape half: a page that lost most of its bytes or most of its links between builds
+// baked empty, whatever it prints and whoever remembered to declare it. --allow-shrink exists so
+// a deliberate large removal has a release valve that leaves a line in the log rather than a
+// threshold somebody quietly raises at 3am.
+const COMPARE_PAGE_SHAPE = !flagOn("--no-page-shape");
+const PAGE_COMPARE_CAP = Number(valueOf("--page-compare-cap", "48"));
+const ALLOW_SHRINK = new Set(
+  (valueOf("--allow-shrink", "") || "")
+    .split(",")
+    .map(route => route.trim())
+    .filter(Boolean)
+);
+// Fetches are cheap but the site is not a test fixture: six at a time, not six hundred.
+const PREVIOUS_CONCURRENCY = 6;
 const assetsRoot = join(ROOT, "assets");
 
 function walk(dir, found = []) {
@@ -129,6 +153,19 @@ function countsFor(html, route, countDefs) {
     }
   }
   return [...found.values()];
+}
+
+/**
+ * What a page is made of, for the comparison that needs no knowledge of the page: how many bytes
+ * it is, and how many links it offers. Both are relative to the previous build, because the
+ * absolute numbers differ per route and the layout's own chrome is in both.
+ */
+function shapeOf(html) {
+  const internal = (html.match(/href="\//g) ?? []).length;
+  const absolute = (
+    html.match(/href="https:\/\/zikrmediaofficial\.dpdns\.org/g) ?? []
+  ).length;
+  return { bytes: Buffer.byteLength(html, "utf8"), links: internal + absolute };
 }
 
 function previousFileFor(route) {
@@ -217,6 +254,7 @@ for (const file of files) {
 
 const failures = [];
 const regressions = [];
+const shrunk = [];
 const uncompared = [];
 const warnings = [];
 let pagesChecked = 0;
@@ -268,15 +306,64 @@ for (const [route, routeFiles] of byRoute) {
 
 let routesCompared = 0;
 let comparisonsMade = 0;
+let shapesCompared = 0;
+let routesSkipped = [];
+
+// Which routes the previous build is asked about: every declared page, every route that prints a
+// count, and then a spread across everything else on the asset layer up to the cap. The spread is
+// what covers a route nobody has thought about yet; the cap keeps a family of hundreds of pages
+// from turning every deploy into a crawl of the site.
+function selectRoutesForComparison() {
+  const declared = pages
+    .map(page => page.route)
+    .filter(route => byRoute.has(route));
+  const withCounts = [...countsByRoute.keys()];
+  const chosen = new Set([...declared, ...withCounts]);
+  const rest = [...byRoute.keys()].filter(route => !chosen.has(route)).sort();
+  const room = Math.max(0, PAGE_COMPARE_CAP - chosen.size);
+  if (room > 0 && rest.length > 0) {
+    const take = Math.min(room, rest.length);
+    const step = rest.length / take;
+    for (let k = 0; k < take; k += 1) chosen.add(rest[Math.floor(k * step)]);
+  }
+  routesSkipped = [...byRoute.keys()]
+    .filter(route => !chosen.has(route))
+    .sort();
+  return [...chosen];
+}
+
+async function readPreviousFor(routes) {
+  const results = new Map();
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < routes.length) {
+      const route = routes[cursor];
+      cursor += 1;
+      results.set(route, await readPrevious(route));
+    }
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(PREVIOUS_CONCURRENCY, routes.length) },
+      worker
+    )
+  );
+  return results;
+}
 
 if (COMPARE_PREVIOUS) {
-  for (const [route, counts] of countsByRoute) {
-    const previous = await readPrevious(route);
-    if (previous.error) {
-      uncompared.push({ route, reason: previous.error });
+  const routes = selectRoutesForComparison();
+  const previousByRoute = await readPreviousFor(routes);
+
+  for (const route of routes) {
+    const counts = countsByRoute.get(route) ?? [];
+    const previous = previousByRoute.get(route);
+    if (!previous || previous.error) {
+      uncompared.push({ route, reason: previous?.error ?? "not fetched" });
       continue;
     }
     routesCompared += 1;
+
     const previousCounts = new Map(
       countsFor(previous.html, route, countDefs).map(count => [
         count.collection,
@@ -313,6 +400,39 @@ if (COMPARE_PREVIOUS) {
         );
       }
     }
+
+    // The shape of the page itself, which needs no knowledge of what it prints.
+    if (!COMPARE_PAGE_SHAPE) continue;
+    const currentFiles = byRoute.get(route) ?? [];
+    if (currentFiles.length === 0) continue;
+    const currentFile = currentFiles[0];
+    const currentShape = shapeOf(readFileSync(currentFile, "utf8"));
+    const previousShape = shapeOf(previous.html);
+    // A page that was already tiny has no room to lose half of itself, and a page with a handful
+    // of links can lose two to a design tweak. Both floors keep the comparison to pages where
+    // half is a real loss.
+    const lostBytes =
+      previousShape.bytes >= 2000 &&
+      currentShape.bytes < previousShape.bytes * 0.5;
+    const lostLinks =
+      previousShape.links >= 10 &&
+      currentShape.links < previousShape.links * 0.5;
+    if (!lostBytes && !lostLinks) continue;
+    shapesCompared += 1;
+    const entry = {
+      route,
+      before: previousShape,
+      after: currentShape,
+      from: previous.from,
+      file: relative(ROOT, currentFile).split("\\").join("/"),
+    };
+    if (ALLOW_SHRINK.has(route)) {
+      warnings.push(
+        `${route} lost most of its content between builds (${previousShape.bytes} -> ${currentShape.bytes} bytes, ${previousShape.links} -> ${currentShape.links} links) and was allowed by --allow-shrink; if that was not deliberate, the page is empty on production`
+      );
+    } else {
+      shrunk.push(entry);
+    }
   }
 } else {
   warnings.push(
@@ -339,10 +459,21 @@ const lines = [
     : []),
   `[prerendered-content] ${markersChecked} marker checks, ${failures.length} hit, ${stale.length} stale`,
   `[prerendered-content] printed counts: ${countSummary || "no published page printed a count"}`,
+  COMPARE_PREVIOUS && !COMPARE_PAGE_SHAPE
+    ? `[prerendered-content] page-shape comparison switched off (--no-page-shape), so a page that baked empty without changing its printed count was not checked`
+    : null,
+].filter(line => line !== null);
+const linesRest = [
   COMPARE_PREVIOUS
-    ? `[prerendered-content] previous build (${previousLabel}): ${comparisonsMade} count comparison(s) over ${routesCompared} route(s), ${uncompared.length} route(s) unreadable`
+    ? `[prerendered-content] previous build (${previousLabel}): ${routesCompared} page(s) compared, ${comparisonsMade} count comparison(s), ${shapesCompared} page(s) that lost more than half of themselves, ${uncompared.length} route(s) unreadable`
     : `[prerendered-content] previous build: comparison switched off`,
+  ...(COMPARE_PREVIOUS && routesSkipped.length
+    ? [
+        `[prerendered-content] not compared, beyond the cap of ${PAGE_COMPARE_CAP}: ${routesSkipped.length} route(s) (${routesSkipped.slice(0, 12).join(", ")}${routesSkipped.length > 12 ? ", ..." : ""})`,
+      ]
+    : []),
 ];
+lines.push(...linesRest);
 for (const failure of failures) {
   lines.push(
     `  FAIL ${failure.file}: carries its "${failure.marker}" state, so the file would serve it until the next deploy`
@@ -352,6 +483,13 @@ for (const regression of regressions) {
   lines.push(
     `  FAIL ${regression.route}: ${regression.label} went from ${regression.previous} in the previous build (${regression.from}) to ${regression.current} in this one (${regression.file}). ` +
       `The published file would serve the empty state for ${regression.collection} until the next deploy.`
+  );
+}
+for (const entry of shrunk) {
+  const lost = Math.round((1 - entry.after.bytes / entry.before.bytes) * 100);
+  lines.push(
+    `  FAIL ${entry.route}: the page shrank from ${entry.before.bytes} bytes in the previous build (${entry.from}) to ${entry.after.bytes} in this one (${entry.file}, ${lost}% smaller), and its links from ${entry.before.links} to ${entry.after.links}. ` +
+      `A page that loses most of itself between builds has baked empty, and the published file would serve that until the next deploy.`
   );
 }
 for (const entry of stale) {
@@ -375,11 +513,16 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     `- declared pages on the asset layer: ${pagesChecked} of ${pages.length}`,
     `- empty-state hits: ${failures.length}`,
     `- count regressions: ${regressions.length}`,
+    `- pages that lost most of their bytes or links: ${shrunk.length}`,
     `- count comparisons made against the previous build: ${comparisonsMade} over ${routesCompared} route(s)`,
     `- routes whose previous count could not be read: ${uncompared.length}`,
     `- stale markers: ${stale.length}`,
     ...(countSummary ? [`- printed counts: ${countSummary}`] : []),
     ...failures.map(f => `  - ${f.file}: ${f.marker}`),
+    ...shrunk.map(
+      s =>
+        `  - ${s.route}: ${s.before.bytes} -> ${s.after.bytes} bytes, ${s.before.links} -> ${s.after.links} links (previous build: ${s.from})`
+    ),
     ...regressions.map(
       r =>
         `  - ${r.route}: ${r.label} ${r.previous} -> ${r.current} (previous build: ${r.from})`
@@ -396,7 +539,12 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   }
 }
 
-if (failures.length > 0 || stale.length > 0 || regressions.length > 0) {
+if (
+  failures.length > 0 ||
+  stale.length > 0 ||
+  regressions.length > 0 ||
+  shrunk.length > 0
+) {
   console.error(
     "[prerendered-content] refusing to publish: a timeless page carries its empty state, a collection that had content in the previous build baked empty, or a declared marker has drifted. " +
       "A page that can bake an empty state must keep its timer."
@@ -415,6 +563,9 @@ if (!COMPARE_PREVIOUS) {
   );
 } else {
   console.log(
-    `[prerendered-content] ok: no declared page carries its empty state, and ${comparisonsMade} count comparison(s) against the previous build found no collection that went from content to empty`
+    `[prerendered-content] ok: no declared page carries its empty state, and ${routesCompared} page(s) compared with the previous build found no collection that went from content to empty (${comparisonsMade} count comparison(s)). ` +
+      (shapesCompared > 0
+        ? `${shapesCompared} page(s) lost more than half of themselves and were allowed by --allow-shrink, so that verdict is a human's, not this guard's`
+        : "No page lost more than half of itself.")
   );
 }
