@@ -16,6 +16,14 @@
  *
  * Nothing else. A route that changed nothing has the same cached bytes it had before the deploy.
  *
+ * Third input, added after the purge was measured: the Worker's own cache allowlist. The deploy
+ * purges the whole zone, so the cache the Worker reads is empty and the site refills it from
+ * reader traffic. On 2026-12-19 between 07:45Z and 08:18Z, the thirty-three minutes after a purge,
+ * 174 edge cache requests answered 504 - all of them `requestSource: edgeWorkerCacheAPI` cache
+ * misses, none of them a reader's request. Warming the allowlist is what fills that cache before a
+ * reader arrives. The list comes from scripts/ci/warm-cache-paths.ts, already ordered hubs first,
+ * and is merged after the landing and changed routes so a cap can never drop either.
+ *
  * Two safety rules, because a warm that silently warms nothing is worse than a slow one:
  *   - if the diff cannot be computed (unknown base, shallow clone), it falls back to every route
  *     and says so;
@@ -23,7 +31,8 @@
  *
  * Usage:
  *   node scripts/ci/select-warm-routes.mjs --manifest .next/prerender-manifest.json \
- *     --changed-files /tmp/changed-files.txt [--max-routes 400]
+ *     --changed-files /tmp/changed-files.txt [--cacheable-file /tmp/cacheable-routes.txt] \
+ *     [--max-routes 400]
  */
 import { readFileSync } from "node:fs";
 
@@ -58,7 +67,7 @@ export function routeForFile(file) {
   return path;
 }
 
-export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400 }) {
+export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400, cacheableRoutes = [] }) {
   const available = new Set(manifestRoutes.filter((route) => !SKIP.test(route)));
   const landing = LANDING_ROUTES.filter((route) => available.has(route));
   const changed = [];
@@ -66,7 +75,10 @@ export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400 }) 
     const route = routeForFile(file);
     if (route && available.has(route) && !changed.includes(route)) changed.push(route);
   }
-  const routes = [...new Set([...landing, ...changed])];
+  // Already ordered hubs first by warm-cache-paths.ts. Only routes the build actually prerendered
+  // are warmed: a path the manifest does not know is a 404 with a warm copy of nothing.
+  const cacheable = cacheableRoutes.filter((route) => available.has(route) && !SKIP.test(route));
+  const routes = [...new Set([...landing, ...changed, ...cacheable])];
   if (routes.length === 0) {
     // An empty selection still warms something, and still within the bound: the landing list first,
     // then the rest of the site in a stable order. A cap that only applies to the well-behaved path
@@ -75,10 +87,17 @@ export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400 }) 
     return { routes: all.slice(0, maxRoutes), reason: all.length > maxRoutes ? "empty-selection-capped" : "empty-selection" };
   }
   if (routes.length > maxRoutes) {
-    // Landing routes first, then the changed ones in order, so a cap never drops the front page.
-    return { routes: routes.slice(0, maxRoutes), reason: "capped" };
+    // Landing routes first, then the changed ones, then the allowlist in its own order, so a cap
+    // never drops the front page and never reaches the detail pages before the hubs.
+    const capped = routes.slice(0, maxRoutes);
+    return {
+      routes: capped,
+      reason: "capped",
+      cacheableWarmed: capped.filter((route) => cacheable.includes(route)).length,
+      cacheableKnown: cacheable.length,
+    };
   }
-  return { routes, reason: "selected" };
+  return { routes, reason: "selected", cacheableWarmed: cacheable.length, cacheableKnown: cacheable.length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -91,6 +110,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch {
     console.error(`[warm] no prerender manifest at ${manifestPath}; warming nothing and saying so`);
     process.exit(0);
+  }
+  const cacheableFile = arg("cacheable-file");
+  let cacheableRoutes = [];
+  if (cacheableFile) {
+    try {
+      cacheableRoutes = readFileSync(cacheableFile, "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
+    } catch {
+      console.error(`[warm] no cacheable list at ${cacheableFile}; warming landing and changed routes only`);
+    }
   }
   let changedFiles = [];
   let fallback = "";
@@ -105,18 +133,27 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const all = manifestRoutes.filter((route) => !SKIP.test(route));
     const landing = LANDING_ROUTES.filter((route) => all.includes(route));
     const ordered = [...landing, ...all.filter((route) => !landing.includes(route)).sort()];
-    const chosen = ordered.slice(0, maxRoutes);
+    // The allowlist is ordered hubs first, so the fallback still spends its budget on the pages
+    // that are read most, then on the detail pages in the policy's own order.
+    const ranked = [...new Set([...landing, ...cacheableRoutes.filter((route) => all.includes(route)), ...ordered])];
+    const chosen = ranked.slice(0, maxRoutes);
     console.error(
-      `[warm] ${fallback}: ${ordered.length} routes known, warming ${chosen.length}` +
-        (ordered.length > chosen.length ? " (capped)" : ""),
+      `[warm] ${fallback}: ${ordered.length} routes known, ${cacheableRoutes.length} cacheable, warming ${chosen.length}` +
+        (ranked.length > chosen.length ? " (capped)" : ""),
     );
     process.stdout.write(chosen.join("\n") + "\n");
     process.exit(0);
   }
-  const { routes, reason } = selectRoutes({ manifestRoutes, changedFiles, maxRoutes });
+  const { routes, reason, cacheableWarmed = 0, cacheableKnown = 0 } = selectRoutes({
+    manifestRoutes,
+    changedFiles,
+    maxRoutes,
+    cacheableRoutes,
+  });
   // stderr: stdout is the routes file the warm step writes and then reads back.
   console.error(
-    `[warm] ${reason}: ${routes.length} of ${manifestRoutes.length} routes (${LANDING_ROUTES.length} landing + changed pages)`,
+    `[warm] ${reason}: ${routes.length} of ${manifestRoutes.length} routes ` +
+      `(${LANDING_ROUTES.length} landing + changed pages + ${cacheableWarmed} of ${cacheableKnown} cacheable)`,
   );
   process.stdout.write(routes.join("\n") + "\n");
 }

@@ -53,4 +53,27 @@ assert.equal(routeForFile("src/features/x/y.ts"), null, "a non-page file warms n
   assert.ok(routes.includes("/") && routes.includes("/videos"), "the cap never drops a landing route");
 }
 
-console.log("warm-route-selection: ok - changed pages and landing routes warm, nothing else does");
+// The allowlist merges after the landing and changed routes, and a cap never reaches it first.
+{
+  const cacheableRoutes = ["/quran/1", "/videos/abc", "/admin/secret"];
+  const { routes, cacheableKnown, cacheableWarmed } = selectRoutes({
+    manifestRoutes,
+    changedFiles: [],
+    cacheableRoutes,
+  });
+  assert.ok(routes.includes("/quran/1"), "a cacheable detail page is warmed even though nothing changed");
+  assert.ok(!routes.includes("/admin/secret"), "the allowlist cannot smuggle in a skipped path");
+  assert.equal(cacheableKnown, 2, "only paths the manifest knows are counted as cacheable");
+  assert.equal(cacheableWarmed, 2, "and both are warmed when the cap is not reached");
+}
+
+// A cap spends its budget on the landing routes first, then the allowlist in the order it was given,
+// which is hubs before detail pages.
+{
+  const cacheableRoutes = ["/videos", "/quran/1", "/videos/abc"];
+  const { routes, reason } = selectRoutes({ manifestRoutes, changedFiles: [], cacheableRoutes, maxRoutes: 5 });
+  assert.equal(reason, "capped");
+  assert.deepEqual(routes, ["/", "/videos", "/quran", "/search", "/quran/1"], "the cap keeps the landing routes and the first allowlist entry it was given");
+}
+
+console.log("warm-route-selection: ok - changed pages, landing routes and the cache allowlist warm, nothing else does");
