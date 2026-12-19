@@ -1,3 +1,10 @@
+/**
+ * Write-capable catalog reconciler, not a publication-discovery job. It repairs
+ * catalog state only from confirmed social_publish_queue history and cannot
+ * discover a publication absent from that queue. Runtime outcomes are written
+ * to the GitHub Actions step summary before this job exits.
+ */
+import { appendGithubStepSummary, safePublicSummaryText } from "./video-media-audit-summary";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoContentType } from "../../src/features/videos/services/video-publish-approval";
 import {
@@ -269,6 +276,37 @@ async function auditOne(
   return { state: mediaState, id: row.id, title: row.title, updated: true, youtubeFallback: hasConfirmedYoutubeFallback, httpStatus: probe?.httpStatus ?? null };
 }
 
+async function appendAuditSummary(
+  checked: number,
+  summary: Record<string, number>,
+  blockingResults: Array<{ state: string; id: string; reason?: unknown }>,
+  at: string,
+): Promise<void> {
+  const counts = Object.entries(summary).sort(([left], [right]) => left.localeCompare(right));
+  const lines = [
+    "## Published video media audit",
+    `Checked ${checked} video catalog row(s) at ${safePublicSummaryText(at, 80)}.`,
+    `Outcome: ${blockingResults.length === 0 ? "PASS" : `FAIL, ${blockingResults.length} blocking result(s)`}.`,
+    `State counts: ${counts.length > 0 ? counts.map(([state, count]) => `${safePublicSummaryText(state, 80)}=${count}`).join(", ") : "none"}.`,
+  ];
+  if (blockingResults.length > 0) {
+    lines.push("", "### Blocking results", "", "| State | Video row | Reason |", "|---|---|---|");
+    for (const result of blockingResults) {
+      lines.push(`| ${safePublicSummaryText(result.state, 80)} | ${safePublicSummaryText(result.id, 100)} | ${safePublicSummaryText(result.reason ?? "No reason recorded", 500)} |`);
+    }
+  }
+  await appendGithubStepSummary(lines.join("\n"));
+}
+
+async function appendAuditTopLevelFailure(message: string): Promise<void> {
+  await appendGithubStepSummary([
+    "## Published video media audit",
+    "Outcome: FAIL before the audit completed.",
+    "",
+    `Reason: ${safePublicSummaryText(message, 1000)}`,
+  ].join("\n"));
+}
+
 async function main() {
   const env = getServerEnv();
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -330,6 +368,7 @@ async function main() {
   }, {});
   console.log("[video-media-audit] " + JSON.stringify({ checked: rows.length, summary, at: now }));
   const blockingResults = results.filter(isBlockingVideoMediaAuditOutcome);
+  await appendAuditSummary(rows.length, summary, blockingResults, now);
   for (const result of blockingResults) {
     console.error("[video-media-audit] attention:", JSON.stringify(result));
   }
@@ -339,7 +378,12 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error("[video-media-audit] failed:", error instanceof Error ? error.message : String(error));
+  try {
+    await appendAuditTopLevelFailure(error instanceof Error ? error.message : String(error));
+  } catch (summaryError) {
+    console.error("[video-media-audit] could not write the GitHub step summary:", summaryError instanceof Error ? summaryError.message : String(summaryError));
+  }
   process.exitCode = 1;
 });
