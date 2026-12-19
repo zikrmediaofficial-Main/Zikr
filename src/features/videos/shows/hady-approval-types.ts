@@ -82,3 +82,26 @@ export type HadyEpisodeApprovalRecord = {
   shown: { scriptSha256: string; artifact: string; sourceId: string };
   measured: HadyEpisodeMeasurement;
 };
+
+/**
+ * The refusal a week carries. One week, one record, and it says what refused it and what it measured.
+ *
+ * A refusal used to exist only as a console line in the Thursday run: the seed returned before its
+ * POST, so a refused week left no row, and the panel showed the same empty page as a seed that never
+ * ran at all. A record nobody can see attests to nothing, and "refused" and "never happened" are the
+ * two states a reader most needs to tell apart. So the refusal is written down like the approval is,
+ * in the same shape and on the same row, and the card renders it red.
+ */
+export type HadyEpisodeRefusalRecord = {
+  week: number;
+  status: "refused";
+  refusedBy: HadyApprovalAuthority;
+  reviewedAt: string;
+  shown: { scriptSha256: string; artifact: string; sourceId: string };
+  /** Every reason the week was refused, in the order the gate found them. Empty is not a refusal. */
+  reasons: string[];
+  measured: HadyEpisodeMeasurement;
+};
+
+/** What a row can carry: an approval or a refusal. Both are read the same way, and told apart by status. */
+export type HadyEpisodeRecord = HadyEpisodeApprovalRecord | HadyEpisodeRefusalRecord;

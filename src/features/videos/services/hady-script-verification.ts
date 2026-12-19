@@ -93,19 +93,19 @@ export function verifyQuotedStretch(input: {
   if (count < QUOTED_STRETCH_MIN_WORDS) {
     return {
       status: "flagged",
-      reason: `${count} word(s) is too short to be a quotation: two words match half the Quran`,
+      reason: `${count} كلمة قصيرة جدًا لتكون اقتباسًا: كلمتان تطابقان نصف القرآن`,
     };
   }
   if (!normaliseForMatch(input.verseText).includes(wanted)) {
     return {
       status: "flagged",
-      reason: `the quoted words are not in ${input.reference}; a stretch the verse does not carry is a misquote`,
+      reason: `الكلمات المقتبسة ليست في ${input.reference}؛ والمقطع الذي لا تحمله الآية اقتباس خاطئ`,
     };
   }
   if (!normaliseForMatch(input.segmentText).includes(wanted)) {
     return {
       status: "flagged",
-      reason: "the quoted words are not in the segment, so the viewer never hears the quotation",
+      reason: "الكلمات المقتبسة ليست في المقطع، فلا يسمع المشاهد الاقتباس",
     };
   }
   return { status: "verified", words: count, reference: input.reference };

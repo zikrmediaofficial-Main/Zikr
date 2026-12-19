@@ -2352,8 +2352,68 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     now,
   });
   if (!approval.approved) {
+    // A refusal is written down, not only logged. Returning here used to leave no row at all, so a
+    // refused Thursday looked exactly like a Thursday on which nothing ran - and the seed runs with
+    // nobody watching. The row carries the gate's own refusal record, so the admin can show which
+    // week refused and why, and the row is 'cancelled' so nothing downstream can pick it up: the
+    // worker claims 'pending', the publisher reads the queue, and neither ever selects this status.
     console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
-    return 0;
+    if (engineConfig().dryRun) {
+      console.log("[template-video] dry-run planned refusal record " + automationKey + ":refused");
+      return 1;
+    }
+    try {
+      const script = segments.map((segment) => segment.text).join("\n\n");
+      await supabaseServerAdminRequest("/rest/v1/video_generation_requests", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          title: episode.titleAr + " (مرفوضة من فحص المصدر)",
+          description: approval.reason.slice(0, 900),
+          category: "other",
+          content: {
+            renderer: "template",
+            type: "hady_episode",
+            workflow: "hady-program",
+            hadyShowId: HADY_SHOW.id,
+            hadyRefused: true,
+            hadyReview: approval.record,
+            week: episode.week,
+            theme: episode.theme,
+            sourceType: "editorial",
+            sourceLabel: "برنامج دقيقتين مع هادي — نص محرر راجع مصدره",
+            sourceUrl: source.sourceUrl,
+            sourceId: source.id,
+            textAr: script,
+            text: script,
+            script,
+            prompt: script,
+            aiMode: "hady_program",
+            audience: "general",
+            visualTheme: "calm",
+            visualBackground: background,
+            videoFormat: "vertical",
+            resolution: "1080x1920",
+            publicPath: "/videos",
+            language: "ar-EG",
+            automationKey: automationKey + ":refused",
+          },
+          duration: 120,
+          status: "cancelled",
+          automation_key: automationKey + ":refused",
+          provider: "template",
+          template_version: VIDEO_TEMPLATE_VERSION,
+          error_message: approval.reason.slice(0, 900),
+        }),
+      });
+      console.log("[template-video] Recorded the refusal of Hady week " + episode.week + " as a cancelled row.");
+      return 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("duplicate key value violates unique constraint") && message.toLowerCase().includes("automation_key")) return 0;
+      console.error("[template-video] Recording the Hady refusal failed; the refusal is still in this log:", message.slice(0, 500));
+      return 0;
+    }
   }
   const review = approval.record;
   console.log("[template-video] Hady week " + episode.week + " approved by " + review.approvedBy.kind + ": " + review.measured.summary);

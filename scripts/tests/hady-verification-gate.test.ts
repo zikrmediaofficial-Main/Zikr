@@ -104,9 +104,9 @@ for (const week of [1, 2, 3, 4, 5, 6, 7, 8]) {
   assert.equal(record.measured.week, week);
   assert.equal(record.measured.counts.refused, 0, "an approved week has no refused segment");
   assert.equal(record.measured.screen.flagged.length, 0);
-  assert.ok(record.measured.summary.includes(`week ${week} (`), "the record carries its own sentence");
-  assert.match(record.measured.limits, /contradiction screen/, "and answers what happens if an unmeasured segment is wrong");
-  assert.match(record.measured.limits, /passes unread|pass no test of their own/);
+  assert.ok(record.measured.summary.includes(`الأسبوع ${week} (`), "the record carries its own sentence");
+  assert.match(record.measured.limits, /فحص التناقض/, "and answers what happens if an unmeasured segment is wrong");
+  assert.match(record.measured.limits, /بلا قراءة|لا تجتاز فحصًا/);
   assert.ok(record.measured.season, "the record carries the season it sits in");
   assert.deepEqual(
     { ...record.measured.season! },
@@ -121,7 +121,7 @@ for (const week of [1, 2, 3, 4, 5, 6, 7, 8]) {
     assert.ok(entry.why.length > 20, `week ${week}: ${entry.id} says why it could not be measured`);
   }
   assert.equal(record.measured.tafsir.wired, false, "the tafsir comparison is recorded as not wired");
-  assert.match(record.measured.tafsir.why, /control .* 20 of 24|20 of 24/);
+  assert.match(record.measured.tafsir.why, /20 من 24/);
 
   seasonTotals.segments += record.measured.counts.segments;
   seasonTotals.quotedStretches += record.measured.counts.quotedStretches;
@@ -162,7 +162,7 @@ const wrongQuoteMarkup: HadyScriptMarkup = {
   story: { kind: "retelling", source: "quran:27:19", quoted: { reference: "quran:27:19", words: "وكان سليمان يشكر ربه في كل أمر" } },
 };
 const wrongQuote = approve(2, { markup: wrongQuoteMarkup });
-refusals.push({ name: "a quoted stretch the verse does not carry", week: 2, verdict: wrongQuote, expect: /not in quran:27:19/ });
+refusals.push({ name: "a quoted stretch the verse does not carry", week: 2, verdict: wrongQuote, expect: /ليست في quran:27:19/ });
 
 // 2. A script with one segment resting on nothing: the story, whose whole job is to report the verse,
 //    replaced by a paragraph that shares none of the verse's words.
@@ -173,14 +173,14 @@ refusals.push({
   name: "a story resting on nothing",
   week: 5,
   verdict: restingOnNothing,
-  expect: /the story rests on quran:19:47 and shares none of its identifying words/,
+  expect: /الحكاية تقوم على quran:19:47 ولا تشترك/,
 });
 
 // 3. A segment nobody decided about: the markup has no entry for it.
 const unmarkedMarkup: HadyScriptMarkup = { ...HADY_EPISODE_SEGMENT_MARKUP[3] };
 delete (unmarkedMarkup as Record<string, unknown>).reflection;
 const unmarked = approve(3, { markup: unmarkedMarkup });
-refusals.push({ name: "a segment with no markup entry", week: 3, verdict: unmarked, expect: /reflection has no markup entry/ });
+refusals.push({ name: "a segment with no markup entry", week: 3, verdict: unmarked, expect: /reflection بلا مدخل في الترميز/ });
 
 // 4. A retelling pointed at a verse that does not exist.
 const missingVerseMarkup: HadyScriptMarkup = {
@@ -188,14 +188,14 @@ const missingVerseMarkup: HadyScriptMarkup = {
   story: { kind: "retelling", source: "quran:12:999" },
 };
 const missingVerse = approve(4, { markup: missingVerseMarkup });
-refusals.push({ name: "a verse that is not in the mushaf", week: 4, verdict: missingVerse, expect: /not an ayah in the repository's mushaf/ });
+refusals.push({ name: "a verse that is not in the mushaf", week: 4, verdict: missingVerse, expect: /وليس آية في مصحف المستودع/ });
 
 // 5. A clause that contradicts its verse. This is the one a person used to be asked to read; with the
 //    gate approving, a flag refuses instead of waiting for a reader who is not there.
 const contradicting = approve(1, {
   segments: replaceText(segmentsOf(1), "reflection", "أيوب ما كانش صابر على البلاء، وده اللي خلّاه يتعب أكتر."),
 });
-refusals.push({ name: "a clause that contradicts the verse", week: 1, verdict: contradicting, expect: /contradiction screen flagged/ });
+refusals.push({ name: "a clause that contradicts the verse", week: 1, verdict: contradicting, expect: /أشار فحص التناقض/ });
 
 // 6. A quotation too short to be one: two words match half the Quran.
 const shortQuoteMarkup: HadyScriptMarkup = {
@@ -207,16 +207,42 @@ const shortQuoteMarkup: HadyScriptMarkup = {
   },
 };
 const shortQuote = approve(8, { markup: shortQuoteMarkup });
-refusals.push({ name: "a two-word quotation", week: 8, verdict: shortQuote, expect: /too short to be a quotation/ });
+refusals.push({ name: "a two-word quotation", week: 8, verdict: shortQuote, expect: /قصيرة جدًا لتكون اقتباسًا/ });
 
 for (const control of refusals) {
   assert.equal(control.verdict.approved, false, `${control.name}: the gate must refuse`);
   if (!control.verdict.approved) {
     assert.match(control.verdict.reason, control.expect, `${control.name}: the refusal names what it measured - got: ${control.verdict.reason}`);
+    // A refusal is a record, and it has to survive the row and the reader - otherwise the panel
+    // shows a refused Thursday exactly as it shows a Thursday on which nothing ran.
+    const refused = control.verdict.record;
+    assert.equal(refused.status, "refused", `${control.name}: the refusal is a record`);
+    assert.equal(refused.week, control.week, `${control.name}: and it names its own week`);
+    assert.deepEqual(refused.reasons, [control.verdict.reason], `${control.name}: with the reasons the gate found`);
+    assert.equal(refused.refusedBy.kind, "gate", `${control.name}: and the authority that refused it`);
+    assert.match(refused.shown.scriptSha256, /^[a-f0-9]{64}$/, `${control.name}: covering the text it measured`);
+    assert.ok(refused.measured.counts.segments > 0, `${control.name}: carrying what it measured before it refused`);
+    const readBack = readHadyApprovalRecord({ workflow: "hady-program", hadyReview: refused });
+    assert.ok(readBack, `${control.name}: the refusal reads back off the row`);
+    assert.equal(readBack.status, "refused", `${control.name}: as a refusal, not as an absence`);
+    assert.equal(readBack.measured.summary, refused.measured.summary, `${control.name}: with the sentence it measured`);
   }
   onlyThatWeekRefused(control.week, control.verdict);
   console.log(`control refused week ${control.week} - ${control.name}`);
 }
+
+// The reader is structural about a refusal the same way it is about an approval: a refusal that
+// names no reason is not a record, and neither is one whose measurements are missing.
+assert.equal(
+  readHadyApprovalRecord({ hadyReview: { status: "refused", refusedBy: { kind: "gate", gate: "x", version: 1 }, reasons: [], measured: { counts: {} } } }),
+  null,
+  "a refusal with no reasons reads as no record at all",
+);
+assert.equal(
+  readHadyApprovalRecord({ hadyReview: { status: "refused", refusedBy: { kind: "gate", gate: "x", version: 1 }, reasons: ["سبب"] } }),
+  null,
+  "and a refusal with no measurements is not a record either",
+);
 
 // --- the renderer does not trust the row: it re-measures the script ---
 
