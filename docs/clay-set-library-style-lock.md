@@ -1,0 +1,165 @@
+# Clay set library - style lock and the record of how a plate is made
+
+The companion to `docs/clay-set-library.md`, which describes what the eleven clay sets are and how
+shots are derived from them. This file is the part that was missing: **how a plate is made, and what
+was spent to make the ones we have.** An artefact with no recipe cannot be remade, and the eleven
+plates are artefacts of exactly that kind today - eleven images, a style description, and no record
+of the tool, the account or the generations that were thrown away.
+
+Read this before adding a plate. Read the other file before using one.
+
+## What is not known, stated first
+
+- **The tool and the account that produced the eleven are not recorded anywhere in this repository.**
+  `docs/clay-set-library.md` says "11 generations", quotes prompt counter-instructions and describes
+  redos, so the eleven are model generations, but it never names the model or the account.
+- The project's only *documented* free generation route is Google Flow: `docs/free-tier-budget.md`
+  row 9, "Free 50 credits/day; one 8s 720p clip = 10 credits; 720p download free, 1080p/4K are paid
+  upgrades (observed 28 Nov 2026)". The vault holds two Flow-related Google accounts and a Gemini API
+  key. That is consistent with a free-tier workflow on rotating free accounts; it is not proof that
+  Flow made these plates.
+- **The test of free-ness is one generation.** A credit is not a bill: one generation either returns
+  an image on a free credit or asks for payment. Spend one, record the answer below, and the question
+  is closed for everyone after you.
+
+Fill this in when it is known. Do not guess it.
+
+| | |
+| --- | --- |
+| Tool / model | *not recorded* |
+| Account used | *not recorded* |
+| Cost per generation | *not recorded - test one generation, a credit is not a bill* |
+| Date of first new generation | *not recorded* |
+
+## The material rules, verbatim
+
+These are the words that produced clay rather than CG, and they are not paraphrases - they were
+learned by redoing three landscapes.
+
+**Works:** soft modelling clay, chunky rounded uneven hand-formed shapes, visible thumbprints and
+fingernail dents, sculpting-tool marks, matte surface, visible seams where pieces were joined, naive
+simple forms, no glossy plastic highlights, tabletop miniature, macro lens, shallow depth of field,
+gentle film grain.
+
+**Fails, and it fails hardest on landscapes:** "miniature", "diorama", "tilt-shift" and "photoreal"
+on their own produce a small realistic world, not a clay one. Open landscape prompts drift to a CG
+canyon, a CG beach and a CG ocean every time.
+
+**The fix: describe the build, not the subject.** Flat overlapping slabs of clay for the ground, hills
+as simple rounded lumps pressed by hand, the sky as a sheet of clay with shapes pressed into it, and
+then say plainly: absolutely not photorealistic, no realistic rock, sand or water texture, no
+photographic clouds.
+
+**Wide landscapes (set-05 and any vista) carry a counter-instruction every time:**
+
+- every rock and wall surface shows visible sculpting-tool marks and pressed thumbprints;
+- the edge of the clay ground plate is visible where the ground meets the backdrop, so the frame reads
+  as a built model rather than a photographed place;
+- the far hills stay crisp clay lumps with no atmospheric fade;
+- no photographic bokeh, only the very nearest foreground may be soft;
+- any haze or dust is scattered torn scraps of clay hanging in the air, never a smooth gradient;
+- no realistic rock, sand or stone texture anywhere.
+
+**Dust, smoke and fire are torn clay, always.** Dust is torn scraps of clay thrown by hand and caught
+mid-air, smoke is a torn clay ribbon, flame is a cut clay shape. Never realistic particles, never
+photographic haze. This is the fastest drift to CG in the whole vocabulary and it is worst exactly
+where battles need it most.
+
+**No human figure of any kind**, at any distance: not a face, not a body, not a shadow, not a
+silhouette, not a hand, not a crowd, not a figure on a horizon. If a shot only makes sense with a
+person in it, the shot is wrong and gets rewritten as an object, a place or a light.
+
+## Palette, measured from the masters
+
+Not chosen by taste: sampled from all eight master files.
+
+- Shadow, deep teal and indigo: `#102030`, `#002030`, `#001020`, `#103040`
+- Clay earth, terracotta and ochre: `#603020`, `#503020`, `#402010`, `#805030`, `#502010`, `#704030`
+- Near-black in the deepest corners: `#101010`
+- Light: warm amber only, from a lamp or a low sun. Never white, never a cool highlight. The amber
+  reads as `#A0602F` to `#F0B357` where it falls on clay.
+- Cream and bone for lit clay walls and cloth: the `#EBD9B8` family.
+
+Two colours do all the work: cool indigo for everything in shadow, warm amber for the one light
+source. If a frame needs a third dominant colour, the frame is off-style.
+
+## Composition and light, per set
+
+Every master is 9:16, generated once, and then left alone. This is what each one is built to hold:
+
+| id | set | composition | light |
+| --- | --- | --- | --- |
+| set-01 | night sea | chunky clay waves, indigo sky, pressed stars, thin crescent, moonlight path | moon as the only source, a thin amber path on the water |
+| set-02 | town street | narrow lane, rounded doorways, jars, bench, palm frond, lamps, deep blue shadows | lamps in the lane, amber pools, indigo shadow |
+| set-03 | town gate | long wall, rounded arch, lumpy houses behind, two palms, dry ground, wide dusk sky | low dusk sun, gate lamp |
+| set-04 | shore | wet clay sand, clay pebbles, a pressed shell, low bank, calm teal sea, low sun | low sun across the water |
+| set-05 | desert valley | stacked clay rock, cracked clay ground, dry shrubs, distant hills, wide pale sky | high pale daylight, no atmospheric fade |
+| set-06 | rock interior | curving tool-marked walls, one amber lamp, ledge, jug, deep shadow, no exit | one amber lamp, everything else shadow |
+| set-07 | open sky | wide indigo sky, pressed stars, soft moon, a thin band of clay hills at the base | moon and stars only |
+| set-08 | interior room | cream and ochre walls, shallow niche, one oil lamp, jars, woven mat | warm light from one side |
+| set-09 | night camp | three draped tents, campfire with torn-clay flame, banner poles, bedrolls, pot, indigo sky | firelight, amber on the tent cloth |
+| set-10 | well and palms | low well, stacked rim, rope and bucket, trough, three date palms, dry plate ground | pale sky, low warm sun |
+| set-11 | trench line | deep trench through clay plates, raised lip, block wall, rocky slope, leaning stakes | overcast pale light, shadow in the trench |
+
+Camera, shared by every plate: one warm soft key from the side, cool ambient fill, deep shadow in one
+third of the frame; 24 fps; one slow move per shot of 4 to 8 percent push or pan over the whole shot;
+no handheld, no whip, no zoom snap. A clay world that moves like a camera is honest; a clay world that
+pretends to be stop-motion is not, so the movement is declared as camera movement.
+
+## Deriving a shot from a master
+
+1. Take the master that owns the place. Never invent a new place for a shot the library can serve.
+2. Edit it with the change you need: time of day, weather, one added or removed object, a closer
+   framing. Ask explicitly to keep the clay walls, the matte surface, the fingerprints and the seams.
+3. Check for drift: if the clay texture has thinned or a new building appeared, the edit went too far.
+   Re-derive from the master with a narrower instruction.
+
+Proven 12 Dec 2026: set-03 town gate re-lit to deep night with the gate lamp as the only source
+(`derive-gate-night.png`). Same set, same camera, same clay, different hour, no new environment.
+
+## The kept-generation record
+
+The cost of the library, and the reason to derive rather than generate:
+
+| what | generations | outcome |
+| --- | --- | --- |
+| Eight masters | 8 | kept |
+| First landscape pass: night sea, town gate, shore, valley | 3 redos | came back photoreal; the same prompts with the build language in them produced clay. The night-sea redo also served as the second look at the sky |
+| **Library total** | **11** | 8 masters in use, 3 redos |
+| Yunus, before the library existed | 28 | 13 stills used |
+| Episodes built on the library | 8-12 expected | masters for places plus edits for derivations |
+
+If an episode goes past 15 generations, a set is missing from the library and should be added once,
+to the library, not to the episode.
+
+Known weak spots, so a new plate does not repeat them: set-01 night sea and set-04 shore still read
+slightly more CG than the interiors, because water is the hardest surface for this model; set-05
+desert valley carries the most drift risk, because dust and distance invite realism.
+
+## How a plate is ADDED
+
+The steps, in order, so the next person does not reverse-engineer them from eleven images:
+
+1. **Check the library first.** If an existing master owns the place, derive from it instead of
+   generating. A new master is for a place the library does not have.
+2. **Write the prompt from the build language**, not from the subject: material rules above, the
+   composition and light for the set from the table, the no-figure rule, and the wide-landscape
+   counter-instruction if the frame has a horizon.
+3. **Generate one.** Record the tool, the account and whether it cost a credit or asked for money.
+   If it asked for money, stop: the plate does not exist and that is a decision for the owner, not a
+   workaround for the build.
+4. **Look at it at the size a film uses it** - 1080x1920, behind a caption, not as a thumbnail on a
+   contact sheet. This is the step that catches the failures the metrics cannot: a third dominant
+   colour, a photographic texture, a modern object, a figure at the horizon.
+5. **Measure it, if it is going into the picker's store.** The plate is measured under the store's own
+   push at 720x1280 for 5s, and the share of frame pairs that change must clear the floor
+   (`BACKGROUND_MOTION_FLOOR` in `src/features/videos/services/background-store.ts`). Two of the
+   eleven fail it - set-06 rock interior at 15-29% and set-07 open sky at 0-8% - because a smooth
+   surface gives a push nothing to move. A plate that cannot pass can still be a set for a shot; it
+   cannot be a scene the picker draws from.
+6. **Keep it or redo it, and write down which.** A redo is recorded with what was wrong, because that
+   is the only thing that makes the next redo cheaper. Three of eleven were redos and the reason was
+   the same each time: photoreal drift on a landscape.
+7. **Add the row** to `docs/clay-set-library.md` (what is in it, what uses it) and the file to
+   `media/clay-sets/`, then ingest it into the catalogue with a one-line licence, a topic and a
+   Cloudinary public id, exactly as the other plates are.
