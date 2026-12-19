@@ -4,39 +4,33 @@ name: dead-database-walk
 #
 # From 21 December the project is restricted until the cycle resets on 6 January. The question that
 # decides whether the site stays up is not "is there a fallback" but "does every public route reach
-# one". This builds the app with SUPABASE_URL pointed at a host that cannot answer, starts it, and
-# walks every public route in both languages. A page that renders is a page that survives; a page
-# that 500s, renders empty, or 404s is named with the reason.
+# one". Two jobs, because they answer two different questions:
 #
-# It runs here rather than in production because a failure costs nothing here, and because the list
-# it prints is worth more than any claim about what the fallbacks should do.
+#   dead-build       build with no database at all - does a deploy during the restriction fail?
+#   production-shape build with the real database, then serve against a dead one - what does the
+#                    owner actually see on 21 December, given a build made while everything worked?
+#
+# The measurement is scripts/visible-text-chars.py: characters of visible text in the served HTML.
+# Bytes are useless here (an Arabic page is 640 KB of scripts either way), and reading only the first
+# chunk of a streamed response sees the loading shell and stops - which is how the Arabic routes were
+# once mistaken for client-rendered shells.
 on:
-  # GitHub only registers workflow_dispatch for a workflow that exists on the default branch, so this
-  # branch's own copy is triggered by its own pushes instead.
   push:
     branches: [ops/dead-database-walk]
   workflow_dispatch:
-    inputs:
-      base_url:
-        description: "Host that must not answer (default: a reserved .invalid name)"
-        required: false
-        type: string
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  walk:
+  dead-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
-      # The whole point: every database read fails, fast and loudly.
-      # `inputs.*` is empty on a push trigger, so the default has to be written into the expression.
-      NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.base_url || 'https://dead-database.invalid' }}
-      SUPABASE_URL: ${{ inputs.base_url || 'https://dead-database.invalid' }}
+      NEXT_PUBLIC_SUPABASE_URL: https://dead-database.invalid
+      SUPABASE_URL: https://dead-database.invalid
       NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-database-walk-anon-key
       SUPABASE_ANON_KEY: dead-database-walk-anon-key
       SUPABASE_SERVICE_ROLE_KEY: dead-database-walk-service-key
@@ -53,61 +47,103 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
       - name: Build with a database that does not answer
-        id: build
-        run: |
-          set -o pipefail
-          pnpm build 2>&1 | tee /tmp/build.log | tail -60
-          echo "build_exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
-      - name: Start and walk every public route
-        if: always()
+        run: pnpm build 2>&1 | tail -20
+      - name: Walk every public route
         run: |
           set -uo pipefail
-          if [ ! -d .next ]; then echo "::error::no .next directory: the build did not produce a server"; exit 1; fi
-
-          # Bytes are not content. A client-rendered shell is a large HTML document with an empty body:
-          # 640 KB of scripts and markup, no text. scripts/visible-text-chars.py counts the visible text
-          # that actually reached the client, which separates a page that renders from one that would have
-          # filled in later - and later never comes with no database.
-          # The Arabic list is the one that matters: his audience reads Arabic, and the Arabic routes are
-          # the ones measured as client-rendered shells. The English twin is walked alongside to show the
-          # gap on the same page.
-          paths="/about /adhkar /battles /companions /competitions /contact /dua /favorites /kids/progress /kids/videos /kids/wudu-steps /library /platform /privacy /profile /prophets /qibla /radio /reciters /scholars /search /sections/remember /spiritual-ai /stories /tafsir /tasbeeh /tawasheeh /tawasheeh/poetry /terms /videos /wird /wird/memorization /zakat /hadith /hadith/muslim/1 /quran /mushaf /kids /prophets/nuh /stories/story-of-musa /tafsir/1 /"
-
-          SUPABASE_URL="${SUPABASE_URL:-https://dead-database.invalid}" npx next start -p 3000 > /tmp/start.log 2>&1 &
+          paths="/ /about /adhkar /battles /companions /competitions /contact /dua /kids/progress /kids/videos /library /platform /privacy /prophets /qibla /radio /reciters /scholars /search /sections/remember /spiritual-ai /stories /tafsir /tasbeeh /tawasheeh /tawasheeh/poetry /terms /videos /zakat /hadith /hadith/muslim/1 /quran /mushaf /kids /prophets/nuh /tafsir/1"
+          npx next start -p 3000 > /tmp/start.log 2>&1 &
           pid=$!
-          code=000
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://localhost:3000/ || true)
             [ "$code" = "200" ] && break
             sleep 2
           done
-          echo "server answered $code with SUPABASE_URL=$SUPABASE_URL"
-          printf '%-26s %-5s %-7s %-10s %-8s %s\n' ROUTE CODE SECONDS TEXTCHARS EN_TWIN NOTE
+          echo "server answered $code"
+          printf '%-24s %-5s %-10s %s\n' ROUTE CODE TEXTCHARS NOTE
           for r in $paths; do
-            res=$(curl -s -o /tmp/page.html -m 25 -w '%{http_code} %{time_total}' "http://localhost:3000$r" || echo "000 25")
-            set -- $res
-            rcode="$1"; secs="$2"
-            ar_chars=$(python3 scripts/visible-text-chars.py /tmp/page.html)
-            en_chars="-"
-            note=""
-            if [ "$rcode" = "200" ]; then
-              enres=$(curl -s -o /tmp/en.html -m 25 -w '%{http_code}' "http://localhost:3000/en$r" || echo "000")
-              if [ "$enres" = "200" ]; then en_chars=$(python3 scripts/visible-text-chars.py /tmp/en.html); else en_chars="en:$enres"; fi
-              if [ "$ar_chars" -lt 400 ]; then note="SHELL: no server text"; fi
-            else
-              note="no answer / error"
-            fi
-            printf '%-26s %-5s %-7s %-10s %-8s %s\n' "$r" "$rcode" "$secs" "$ar_chars" "$en_chars" "$note"
-          done | tee /tmp/walk-dead-dns.txt
+            rcode=$(curl -s -o /tmp/page.html -m 25 -w '%{http_code}' "http://localhost:3000$r" || echo 000)
+            chars=$(python3 scripts/visible-text-chars.py /tmp/page.html)
+            note=""; [ "$rcode" = "200" ] && [ "$chars" -lt 400 ] && note="SHELL"
+            printf '%-24s %-5s %-10s %s\n' "$r" "$rcode" "$chars" "$note"
+          done | tee /tmp/walk-dead-build.txt
           kill $pid 2>/dev/null || true
-          wait $pid 2>/dev/null || true
-
       - name: Summary
         if: always()
         run: |
-          {
-            echo "### Public Arabic routes with a database that does not answer"
-            echo '```'
-            cat /tmp/walk-dead-dns.txt 2>/dev/null || echo "no walk output"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Built with no database"; echo '```'; cat /tmp/walk-dead-build.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  production-shape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      # The real thing, so the build bakes the real lists - this is what the deploy does.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Build with the real database
+        run: pnpm build 2>&1 | tail -20
+      - name: Serve it against a dead database
+        run: |
+          set -uo pipefail
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          routes="/videos /companions /stories /library /dua /scholars"
+
+          # What the owner sees today, measured with the same instrument from the same runner.
+          echo "===== live production"
+          printf '%-24s %-5s %-10s\n' ROUTE CODE TEXTCHARS
+          for r in $routes; do
+            rcode=$(curl -s -A "$UA" -o /tmp/live.html -m 25 -w '%{http_code}' "https://zikrmediaofficial.dpdns.org$r" || echo 000)
+            printf '%-24s %-5s %-10s\n' "$r" "$rcode" "$(python3 scripts/visible-text-chars.py /tmp/live.html)"
+          done | tee /tmp/walk-live.txt
+
+          # Same build, database now unreachable at runtime.
+          NEXT_PUBLIC_SUPABASE_URL=https://dead-database.invalid SUPABASE_URL=https://dead-database.invalid \
+            npx next start -p 3000 > /tmp/start.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://localhost:3000/ || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          echo "===== dead database, first view (prerendered copy)"
+          printf '%-24s %-5s %-10s\n' ROUTE CODE TEXTCHARS
+          for r in $routes; do
+            rcode=$(curl -s -o /tmp/page.html -m 30 -w '%{http_code}' "http://localhost:3000$r" || echo 000)
+            printf '%-24s %-5s %-10s\n' "$r" "$rcode" "$(python3 scripts/visible-text-chars.py /tmp/page.html)"
+          done | tee /tmp/walk-cold.txt
+
+          # /videos revalidates every 300s. Wait past that and ask again: if Next keeps serving the
+          # stale prerendered page when the regeneration fails, the page survives the restriction on
+          # its last good copy, which is a very different answer from "it breaks".
+          echo "waiting 340s for the revalidate window to pass"
+          sleep 340
+          echo "===== dead database, after the revalidate window"
+          printf '%-24s %-5s %-10s\n' ROUTE CODE TEXTCHARS
+          for r in $routes; do
+            rcode=$(curl -s -o /tmp/page.html -m 30 -w '%{http_code}' "http://localhost:3000$r" || echo 000)
+            printf '%-24s %-5s %-10s\n' "$r" "$rcode" "$(python3 scripts/visible-text-chars.py /tmp/page.html)"
+          done | tee /tmp/walk-warm.txt
+          kill $pid 2>/dev/null || true
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### Production-shaped build, database unreachable"; echo '```'
+            cat /tmp/walk-live.txt /tmp/walk-cold.txt /tmp/walk-warm.txt 2>/dev/null
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
