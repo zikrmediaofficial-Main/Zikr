@@ -51,6 +51,24 @@ assert.deepEqual(
   "the not-found document renders through the same boundary and is not a violation",
 );
 
+// The global error boundary is a shell on purpose. This case is in the test because the guard
+// refused a real deploy on it: 19 December 2026, step 27, "7080 prerendered documents read for
+// an error shell, 1 found", naming /_global-error. A guard that has only been shown the cases
+// its author thought of is a guard that will stop a deploy on the one they did not.
+assert.deepEqual(
+  findErrorShells([{ route: "/_global-error", html: SHELL }]),
+  [],
+  "the global error boundary is an error document on purpose and must not fail a deploy",
+);
+assert.deepEqual(
+  findErrorShells([
+    { route: "/_global-error", html: SHELL },
+    { route: "/en/lessons", html: SHELL },
+  ]),
+  [{ route: "/en/lessons", source: "" }],
+  "exempting the global error boundary must not exempt a real page",
+);
+
 // 2 and 3. The deploy step, run as the deploy runs it.
 const root = mkdtempSync(join(tmpdir(), "prerendered-shell-"));
 const script = join(process.cwd(), "scripts", "verify-prerendered-content.mjs");
