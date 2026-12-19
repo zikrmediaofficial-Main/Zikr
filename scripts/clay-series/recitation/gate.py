@@ -64,16 +64,22 @@ def load_sources():
 
 
 def pick_source(spec, sources):
-    """The named source, or the first approved one when the manifest is silent."""
+    """The source the manifest names, or a refusal.
+
+    This used to default to the first approved source when the manifest said nothing, and record
+    that it had defaulted. A default is a guess, and a rights gate must never guess: the guess
+    approves whichever recording happens to sit first in the list, and it reports success while
+    doing it. A manifest that does not name its recitation source has not decided what the film
+    plays, so the gate refuses and says what to add.
+    """
     asked = (spec.get("audio_source") or {}).get("source_id")
     if not sources:
         _die("no approved recitation source is configured; %d verse unit(s) are requested and "
              "nothing may be used until an approved source exists" % len(_needed(spec)))
     if asked is None:
-        chosen = sources[0]
-        spec.setdefault("audio_source", {})["source_id"] = chosen["id"]
-        spec["audio_source"]["defaulted"] = True
-        return chosen, True
+        _die("the manifest declares no audio_source.source_id, so nothing names the recitation it "
+             "plays. Add audio_source: {\"source_id\": \"...\"} naming one of the approved sources "
+             "(%s). The gate does not choose one for you." % ", ".join(s["id"] for s in sources))
     for s in sources:
         if s["id"] == asked:
             return s, False

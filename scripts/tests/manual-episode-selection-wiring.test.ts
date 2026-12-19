@@ -6,6 +6,12 @@ import { createHash } from "node:crypto";
 // media host stubbed at fetch. A rule that is correct in isolation and not reached from here would
 // let a handmade film through unapproved or leave an approved one unclaimed.
 
+// Both names, deliberately. The admin request path reads SUPABASE_URL before
+// NEXT_PUBLIC_SUPABASE_URL, so setting only the public one left this test one environment
+// variable away from calling the real project: with SUPABASE_URL exported in the shell it reached
+// a live host and failed on an assertion instead of on the stub. The stub only answers
+// db.example.test, so both names have to point there.
+process.env.SUPABASE_URL = "https://db.example.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://db.example.test";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-test";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "service-test";

@@ -164,7 +164,13 @@ export function assertApprovedAudioSource(input: {
   if (!sourceId) {
     return { ok: false, reason: "the film names no recitation source, so its rights cannot be checked" };
   }
-  const source = APPROVED_RECITATION_SOURCES.find((candidate) => candidate.id === sourceId);
+  // Resolve the id through the register's aliases before calling it unregistered: a row that names
+  // wikimedia-commons-bundled names aqib-azeez-cc0, the same source under an older spelling.
+  const source = APPROVED_RECITATION_SOURCES.find(
+    (candidate) =>
+      candidate.id === sourceId ||
+      ((candidate as { aliases?: readonly string[] }).aliases ?? []).includes(sourceId),
+  );
   if (!source) {
     return {
       ok: false,

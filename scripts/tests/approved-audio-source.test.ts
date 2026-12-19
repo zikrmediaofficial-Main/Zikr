@@ -26,7 +26,28 @@ assert.match(!unnamed.ok ? unnamed.reason : "", /names no recitation source/);
 
 const unregistered = assertApprovedAudioSource({ sourceId: "alafasy", urls: ["bundled-quran://surah/105"] });
 assert.equal(unregistered.ok, false);
-assert.match(!unregistered.ok ? unregistered.reason : "", /not in the rights register \(aqib-azeez-cc0\)/);
+// The refusal must name the sources the register actually holds, not a list frozen when the register
+// had one entry: adding a source is a change to the register, not a change to this assertion. It still
+// has to name every one of them, so a message that names none, or names a source that is not there,
+// fails here.
+assert.match(!unregistered.ok ? unregistered.reason : "", /not in the rights register \(/);
+const REGISTER = JSON.parse(readFileSync("scripts/clay-series/recitation/approved-sources.json", "utf8"));
+for (const source of REGISTER.sources) {
+  assert.ok(
+    (!unregistered.ok ? unregistered.reason : "").includes(source.id),
+    "the refusal must name " + source.id + ", which the register holds",
+  );
+}
+
+// A row may name a source by an older spelling. wikimedia-commons-bundled and aqib-azeez-cc0 are the
+// same CC0 source, and a literal comparison called a clean film a defect on 2026-12-18. The alias must
+// resolve, and an id that is neither a source nor an alias must still be refused.
+const aliased = assertApprovedAudioSource({
+  sourceId: "wikimedia-commons-bundled",
+  urls: ["https://commons.wikimedia.org/wiki/File:105.mp3"],
+});
+assert.equal(aliased.ok, true, "an alias the register declares must resolve to its source");
+assert.equal(assertApprovedAudioSource({ sourceId: "wikimedia-commons-bundled", urls: [] }).ok, false);
 
 const mirror = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["https://mirror.example.test/105.mp3"] });
 assert.equal(mirror.ok, false);

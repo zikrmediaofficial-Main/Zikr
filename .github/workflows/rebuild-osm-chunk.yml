@@ -70,6 +70,8 @@ jobs:
           name: rebuilt-chunk
           path: |
             /tmp/zikr-osm/*.json
+            scripts/osm/*.json
+            scripts/osm/*.sha256
             /tmp/rebuild.log
           if-no-files-found: warn
           retention-days: 7
