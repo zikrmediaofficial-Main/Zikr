@@ -16,7 +16,15 @@ import { readFileSync } from "node:fs";
  */
 
 const worker = readFileSync("worker.ts", "utf8");
-const probe = worker.slice(worker.indexOf("function probeApiInvocation"), worker.indexOf("export default"));
+// The region is delimited by what the probe must contain, not by the name of one function: the probe
+// grew a second half on 19 December (a done line with the outcome and the time) and the slice below
+// was pinned to the old function's name, so it went empty and failed on a change that kept every
+// property it asserts. If the expiry constant ever goes, indexOf returns -1 and the slice is empty -
+// so the assertions below still fail on the defect they name.
+const probeStart = worker.indexOf("const API_PROBE_UNTIL");
+const probeEnd = worker.indexOf("export default");
+assert.ok(probeStart > 0 && probeEnd > probeStart, "the probe region must exist in worker.ts");
+const probe = worker.slice(probeStart, probeEnd);
 
 assert.match(probe, /API_PROBE_UNTIL/, "the probe must carry the timestamp it stops at");
 assert.match(worker, /const API_PROBE_UNTIL = Date\.parse\("[\d-]+T[\d:]+Z"\)/, "the stop time must be a fixed instant, not a duration from boot");
