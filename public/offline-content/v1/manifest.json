@@ -1,6 +1,6 @@
 {
-  "version": "20261219-20261219141057",
-  "generatedAt": "2026-12-19T14:10:57.324Z",
+  "version": "20261219-20261219154726",
+  "generatedAt": "2026-12-19T15:47:26.570Z",
   "migrations": {
     "latest": "20261219150000_prayer_delivery_expired_status.sql",
     "count": 625,
