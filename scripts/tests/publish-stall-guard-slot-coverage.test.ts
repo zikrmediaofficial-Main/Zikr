@@ -90,8 +90,8 @@ const stamped = slotCoverageStates({
   slots,
   rows: [],
   requests: [
-    { publish_slot_id: "slot-0800", created_at: "2026-12-18T04:05:00Z" }, // Fri 08:00 Cairo, made ahead
-    { publish_slot_id: "slot-1600", created_at: "2026-12-18T13:10:00Z" }, // Fri 16:00 Cairo, made ahead
+    { publish_slot_id: "slot-0800", created_at: "2026-12-18T04:05:00Z", status: "completed" }, // Fri 08:00 Cairo, made ahead
+    { publish_slot_id: "slot-1600", created_at: "2026-12-18T13:10:00Z", status: "completed" }, // Fri 16:00 Cairo, made ahead
   ],
   fromMs: from,
   toMs: now,
@@ -107,8 +107,8 @@ const wrongStamp = slotCoverageStates({
   slots,
   rows: [],
   requests: [
-    { publish_slot_id: "slot-0630", created_at: "2026-12-18T06:10:00Z" }, // stamped 06:30, made at 08:10 Cairo
-    { publish_slot_id: "slot-0800", created_at: "2026-12-19T04:05:00Z" }, // right slot, next day
+    { publish_slot_id: "slot-0630", created_at: "2026-12-18T06:10:00Z", status: "completed" }, // stamped 06:30, made at 08:10 Cairo
+    { publish_slot_id: "slot-0800", created_at: "2026-12-19T04:05:00Z", status: "completed" }, // right slot, next day
   ],
   fromMs: from,
   toMs: now,
