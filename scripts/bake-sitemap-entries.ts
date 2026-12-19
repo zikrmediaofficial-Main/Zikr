@@ -25,7 +25,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { buildSitemapEntries, BAKED_SITEMAP_PATH, SITEMAP_FLOOR_RATIO, type BakedSitemap } from "../src/lib/seo/sitemap-entries";
+import { buildSitemapEntries, BAKED_SITEMAP_PATH, type BakedSitemap } from "../src/lib/seo/sitemap-entries";
+import { SITEMAP_FLOOR_RATIO } from "../src/lib/seo/sitemap-floor";
 
 const OUT = path.join("public", BAKED_SITEMAP_PATH);
 
