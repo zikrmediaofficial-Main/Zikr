@@ -547,6 +547,9 @@ export async function hydrateOfflineContent(
   }
 
   const failedDatasets: string[] = [];
+  // Named separately from failedDatasets so a store-level count check can tell a book that failed
+  // from a store that is short for some other reason.
+  const failedBooks = new Set<string>();
   const datasetCounts: Record<string, number> = {};
   const pendingDatasets: Record<string, unknown[]> = {};
   for (const dataset of OFFLINE_CONTENT_STORES) {
@@ -606,34 +609,58 @@ export async function hydrateOfflineContent(
       // Hadith books: clear once, then fetch, write and release each book in turn. A book that
       // fails leaves the pack incomplete and named, rather than silently missing from the corpus.
       if (hadithBookDatasets.length > 0) {
-        await offlineDb.clear("hadith");
-        let written = 0;
+        // Each book replaces its own rows and nothing else. Clearing the store first would mean a
+        // download that fails on book four has already destroyed books one to three, which is the
+        // wrong way to degrade: a failure should cost the book that failed, not the corpus.
+        const keptBookIds = new Set<string>();
         for (const [dataset, definition] of hadithBookDatasets) {
           try {
             const response = await fetch(definition.path, { cache: "no-store" });
             if (!response.ok) {
+              failedBooks.add(dataset);
               failedDatasets.push(dataset);
               continue;
             }
             const rows: unknown = await response.json();
             if (!Array.isArray(rows) || rows.length !== definition.count) {
+              failedBooks.add(dataset);
               failedDatasets.push(dataset);
               continue;
             }
-            written += await offlineDb.setMany("hadith", rows);
+            const bookId = (rows[0] as { book_id?: unknown } | undefined)?.book_id;
+            if (typeof bookId !== "string") {
+              failedBooks.add(dataset);
+              failedDatasets.push(dataset);
+              continue;
+            }
+            await offlineDb.replaceByIndex("hadith", "bookId", bookId, rows);
+            keptBookIds.add(bookId);
           } catch (error) {
+            failedBooks.add(dataset);
             failedDatasets.push(dataset);
             console.warn(`[OfflinePack] Failed to hydrate ${dataset}`, error);
           }
         }
-        datasetCounts.hadith = written;
+        // A book the pack no longer carries must not linger as rows nothing serves. Only swept when
+        // every book arrived: a partial download must not delete the books it did not replace.
+        if (failedBooks.size === 0) {
+          await offlineDb.deleteWhereIndexNotIn("hadith", "bookId", keptBookIds);
+        }
+        datasetCounts.hadith = await offlineDb.count("hadith");
       }
 
+      // A store-level shortfall is only news when no per-book failure already explains it.
+      // Otherwise one bad book would name all nine as failed and hide the one a reader can act on.
       const expectedByStore = expectedCountsByStore(manifest);
       for (const [storeName, expected] of Object.entries(expectedByStore)) {
-        if (datasetCounts[storeName] !== expected) {
-          for (const [dataset] of Object.entries(manifest.datasets)) {
-            if (storeForDataset(dataset) === storeName) failedDatasets.push(dataset);
+        if (datasetCounts[storeName] === expected) continue;
+        const explainedByBook = Object.keys(manifest.datasets).some(
+          dataset => storeForDataset(dataset) === storeName && failedBooks.has(dataset),
+        );
+        if (explainedByBook) continue;
+        for (const dataset of Object.keys(manifest.datasets)) {
+          if (storeForDataset(dataset) === storeName && !failedDatasets.includes(dataset)) {
+            failedDatasets.push(dataset);
           }
         }
       }

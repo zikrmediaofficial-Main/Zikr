@@ -173,6 +173,62 @@ export class OfflineDatabase {
     });
   }
 
+  /**
+   * Atomically replaces the rows of ONE book inside a shared store.
+   *
+   * The hadith store holds nine books. Clearing the store before a download and writing books into
+   * it means a download that fails on book four has already destroyed books one to three - a
+   * failure that costs a reader their working corpus. This deletes only the rows whose indexed
+   * value matches and inserts the new ones, in one transaction, so a failure costs the book that
+   * failed and nothing else.
+   */
+  async replaceByIndex<T>(storeName: string, indexName: string, value: IDBValidKey, rows: T[]): Promise<number> {
+    await this.initialize();
+    const store = this.getStore(storeName, 'readwrite');
+    return new Promise((resolve, reject) => {
+      const transaction = store.transaction;
+      transaction.oncomplete = () => resolve(rows.length);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB replacement failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB replacement aborted'));
+      const cursorRequest = store.index(indexName).openKeyCursor(IDBKeyRange.only(value));
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        store.delete(cursor.primaryKey);
+        cursor.continue();
+      };
+      cursorRequest.onerror = () => transaction.abort();
+      for (const row of rows) {
+        const request = store.put(row);
+        request.onerror = () => transaction.abort();
+      }
+    });
+  }
+
+  /** Removes rows of a shared store whose indexed value is not in the given set. */
+  async deleteWhereIndexNotIn(storeName: string, indexName: string, keep: Set<IDBValidKey>): Promise<number> {
+    await this.initialize();
+    const store = this.getStore(storeName, 'readwrite');
+    return new Promise((resolve, reject) => {
+      const transaction = store.transaction;
+      let removed = 0;
+      transaction.oncomplete = () => resolve(removed);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB sweep failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB sweep aborted'));
+      const cursorRequest = store.index(indexName).openKeyCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        if (!keep.has(cursor.key)) {
+          store.delete(cursor.primaryKey);
+          removed += 1;
+        }
+        cursor.continue();
+      };
+      cursorRequest.onerror = () => transaction.abort();
+    });
+  }
+
   /** Atomically replaces a complete public dataset, removing stale rows from older exports. */
   async replaceAll<T>(storeName: string, rows: T[]): Promise<number> {
     await this.initialize();
