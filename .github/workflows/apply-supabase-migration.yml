@@ -187,7 +187,14 @@ jobs:
           # block, so a file that declares itself concurrent is applied statement by statement with
           # no wrapper. The marker is explicit and in the file, so the same text that is reviewed is
           # the text that decides how it runs.
-          if grep -qiE '^--[[:space:]]*migration:[[:space:]]*concurrent' "$MIGRATION"; then
+          # The mode is decided once, named once, and logged before anything runs: a reader of the
+          # log can see whether this file was applied wrapped, as its own transaction, or statement
+          # by statement, without inferring it from which messages happened to print.
+          if grep -qiE '^--[[:space:]]*migration:[[:space:]]*concurrent' "$MIGRATION"; then mode=concurrent
+          elif grep -qE '^[[:space:]]*begin;' "$MIGRATION"; then mode=own-transaction
+          else mode=wrapped; fi
+          echo "apply mode: $mode for $MIGRATION"
+          if [ "$mode" = "concurrent" ]; then
             if grep -q '\$\$' "$MIGRATION"; then
               echo "REFUSED: a concurrent file with a dollar-quoted body cannot be split here; apply it deliberately"
               exit 1
@@ -212,7 +219,7 @@ jobs:
               echo "applying $(basename "$stmt"): $(grep -vE '^[[:space:]]*--' "$stmt" | tr '\n' ' ' | cut -c1-120)"
               apply_one "$(cat "$stmt")" || { echo "FAILED: $(basename "$stmt") did not apply"; exit 1; }
             done
-          elif grep -qE '^[[:space:]]*begin;' "$MIGRATION"; then
+          elif [ "$mode" = "own-transaction" ]; then
             # A file that opens its own transaction is applied as written. Wrapping it again would
             # put a second begin inside the first and leave the inner commit deciding the outcome.
             echo "file carries its own transaction; applying as written"
