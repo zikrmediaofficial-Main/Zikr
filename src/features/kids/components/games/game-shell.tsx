@@ -24,15 +24,18 @@ type GameGuidePanelProps = {
   sourceNotice?: string;
   onAction: () => void;
   actionLabel: string;
+  skill?: string;
 };
 
-function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction, actionLabel, showAction = true }: GameGuidePanelProps & { showAction?: boolean }) {
+function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction, actionLabel, showAction = true, bare = false, skill }: GameGuidePanelProps & { showAction?: boolean; bare?: boolean }) {
   return (
-    <section aria-labelledby="game-briefing-heading" className="w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-gradient-to-br from-[#102631] via-[#071b24] to-[#0b302f] p-5 shadow-2xl sm:p-6">
+    <section aria-labelledby="game-briefing-heading" className={bare ? "w-full" : "w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-gradient-to-br from-[#102631] via-[#071b24] to-[#0b302f] p-5 shadow-2xl sm:p-6"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <p className="text-xs font-black tracking-[0.18em] text-brand-emerald">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}</p>
-          <h3 id="game-briefing-heading" className="mt-2 text-xl font-black text-brand-gold">{instructions.title}</h3>
+          {!bare && (
+            <p className="text-xs font-black tracking-[0.18em] text-brand-emerald">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}</p>
+          )}
+          <h3 id="game-briefing-heading" className={bare ? "text-lg font-black text-brand-gold" : "mt-2 text-xl font-black text-brand-gold"}>{instructions.title}</h3>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/75">{instructions.intro}</p>
           {sourceNotice && (
             <p role="note" className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs leading-6 text-brand-cream/75">
@@ -40,7 +43,10 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
             </p>
           )}
         </div>
-        <span className="rounded-xl border border-brand-gold/20 bg-black/20 px-3 py-2 text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.goal")}: {goal}</span>
+        <span className="rounded-xl border border-brand-gold/20 bg-black/20 px-3 py-2 text-xs font-bold text-brand-gold">
+          {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.goal")}: {goal}
+          {skill && (<span className="mt-1 block text-[11px] font-bold text-brand-cream/60">{isEnglish ? "Skill: " + skill : "المهارة: " + skill}</span>)}
+        </span>
       </div>
       <ol className="mt-5 grid gap-3 md:grid-cols-3">
         {instructions.steps.map((step, index) => (
@@ -68,6 +74,22 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
         {showAction && <Button type="button" onClick={onAction} className="min-h-11">{actionLabel}</Button>}
       </div>
     </section>
+  );
+}
+
+function GameGuideDisclosure({ instructions, goal, isEnglish, sourceNotice, skill }: Omit<GameGuidePanelProps, "onAction" | "actionLabel">) {
+  return (
+    <details className="group w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-gradient-to-br from-[#102631] via-[#071b24] to-[#0b302f] shadow-xl">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+        <span className="text-sm font-black text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4 shrink-0 text-brand-cream/60 transition-transform duration-200 group-open:rotate-180">
+          <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="border-t border-white/10 px-4 pb-4 pt-3">
+        <GameGuidePanel instructions={instructions} goal={goal} isEnglish={isEnglish} sourceNotice={sourceNotice} skill={skill} onAction={() => {}} actionLabel="" showAction={false} bare />
+      </div>
+    </details>
   );
 }
 
@@ -502,14 +524,12 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       </div>
 
       {!hasStarted && (
-        <GameGuidePanel
+        <GameGuideDisclosure
           instructions={instructions}
           goal={isEnglish ? definition.goalEn : definition.goalAr}
           isEnglish={isEnglish}
           sourceNotice={sourceNotice}
-          onAction={startGame}
-          actionLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
-          showAction={false}
+          skill={isEnglish ? definition.skillEn : definition.skillAr}
         />
       )}
 
@@ -563,6 +583,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
         </details>
       )}
 
+      {hasStarted && (
       <div className="grid gap-3 rounded-xl border border-brand-emerald/20 bg-brand-emerald/5 p-3 text-sm leading-relaxed text-brand-cream/75 sm:p-4 sm:grid-cols-[1fr_auto] sm:items-center" role="note">
         <p>
           <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.round-goal")}</strong>{" "}
@@ -575,6 +596,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           {isEnglish ? "Skill: " + definition.skillEn : "المهارة: " + definition.skillAr}
         </span>
       </div>
+      )}
 
       {message && <p className="text-center text-sm text-brand-emerald" role="status">{message}</p>}
       {queuedCount > 0 && (
