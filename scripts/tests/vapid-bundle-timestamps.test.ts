@@ -11,7 +11,7 @@
  */
 import assert from "node:assert/strict";
 
-import { stampVapidBundle } from "../../supabase/functions/prayer-notification-worker/vapid-bundle.ts";
+import { stampVapidBundle } from "../../supabase/functions/prayer-notification-worker/vapid-bundle";
 
 const NOW = "2026-12-19T12:00:00.000Z";
 const EARLIER = "2026-11-21T14:04:00.000Z";
