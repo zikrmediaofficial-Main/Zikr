@@ -118,7 +118,7 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import { createHash } from "node:crypto";
-          import { readFileSync, appendFileSync } from "node:fs";
+          import { readFileSync, appendFileSync, writeFileSync } from "node:fs";
           const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
           const bytes = readFileSync(path);
           const localMd5 = createHash("md5").update(bytes).digest("hex");
@@ -161,12 +161,19 @@ jobs:
           console.log("bytes:    " + body.bytes);
           console.log("duration: " + body.duration);
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, "| film | " + process.env.FILE_NAME + " |\n|---|---|\n| url | " + body.secure_url + " |\n| sha256 | " + localSha + " |\n| bytes | " + body.bytes + " |\n");
+          // GITHUB_STEP_SUMMARY is a different file in every step, so the guard in the next step
+          // cannot read what this one wrote there. The URL goes to a file the whole job shares.
+          writeFileSync(process.env.RUNNER_TEMP + "/cloudinary-url.txt", body.secure_url + "\n");
           NODE
 
-      - name: Refuse a summary that reports no URL
+      - name: Refuse a run that reports no URL
         run: |
           set -euo pipefail
-          if ! grep -q "https://res.cloudinary.com/" "$GITHUB_STEP_SUMMARY"; then
-            echo "::error::No Cloudinary URL reached the summary; the upload did not happen."
+          # Not $GITHUB_STEP_SUMMARY: each step gets its own summary file, so this step would
+          # always read an empty one and fail whatever the upload did. The upload step leaves the
+          # URL in RUNNER_TEMP for this guard to read.
+          if ! grep -q "https://res.cloudinary.com/" "$RUNNER_TEMP/cloudinary-url.txt" 2>/dev/null; then
+            echo "::error::No Cloudinary URL was recorded; the upload did not happen."
             exit 1
           fi
+          cat "$RUNNER_TEMP/cloudinary-url.txt"
