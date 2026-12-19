@@ -23,6 +23,15 @@ export type AdhkarCardTextProblem = {
 
 /** Third-person forms that only appear when a sentence is describing the video to someone. */
 const REFERS_TO_VIDEO = [
+  // Bare «فيديو», not only «الفيديو». The template's own boilerplate opens with «فيديو آلي لذكر مأثور...»
+  // and the definite-article patterns below did not match it, so the one string this guard exists for
+  // passed it: on 2026-12-19 JuOV5ssu4KA went public narrating exactly that line. A dhikr does not
+  // contain the word for a video at all, so the bare form is the right test.
+  /فيديو/,
+  /آلي/,
+  /لذكر\s+مأثور/,
+  /مع\s+المصدر\s+والدرجة/,
+  /المكتبة\s+الرقمية/,
   /الفيديو/,
   /المقطع/,
   /هذا الفيديو/,
