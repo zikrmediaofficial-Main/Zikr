@@ -29,7 +29,7 @@ import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "@/features/videos/shows/topic-backgrounds";
 import { hadyScriptSha256, validateHadyEpisodeForProduction, type HadyEpisode } from "@/features/videos/shows/episode-contract";
-import { approveHadyEpisodeForRender } from "@/features/videos/services/hady-episode-approval";
+import { approveHadyEpisodeForRender, measureHadySeason } from "@/features/videos/services/hady-episode-approval";
 import { buildMushafCorpus, type MushafAyahRow } from "@/features/videos/services/verse-gate";
 import { readPublicJson } from "@/lib/server/public-asset";
 import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEFAULT_PROMO_VIDEO_TIME_ZONE } from "@/features/videos/data/promotional-video-campaign";
@@ -544,12 +544,14 @@ export async function POST(request: NextRequest) {
           sourceId: verifiedSource.id,
         },
       };
+      const corpus = buildMushafCorpus(await readPublicJson<MushafAyahRow[]>("quran/mushaf-hafs.json"));
       const approval = approveHadyEpisodeForRender({
         week,
         sourceId: verifiedSource.id,
         segments,
-        corpus: buildMushafCorpus(await readPublicJson<MushafAyahRow[]>("quran/mushaf-hafs.json")),
+        corpus,
         humanReviews: [humanReview],
+        season: measureHadySeason(corpus),
         now: new Date(),
       });
       if (!approval.approved) {

@@ -44,7 +44,7 @@
  * WHAT THIS DOES NOT DO. It reads text, not sound and not pixels: a swapped recitation under the
  * same card, or a card that fails to draw the string it was given, is outside what this can see.
  */
-import type { HadyEpisodeReviewRecord } from "../data/hady-episodes";
+import { HADY_EPISODES, type HadyEpisodeReviewRecord } from "../data/hady-episodes";
 import {
   HADY_EPISODE_SEGMENT_MARKUP,
   type HadyScriptMarkup,
@@ -77,6 +77,8 @@ export type {
   HadySegmentVerdict,
 } from "../shows/hady-approval-types";
 
+export type HadySeasonTotals = { segments: number; unmeasuredSegments: number; clausesRead: number; flagged: number };
+
 export type HadyApprovalVerdict =
   | { approved: true; record: HadyEpisodeApprovalRecord }
   | { approved: false; week: number; reason: string; measurement: HadyEpisodeMeasurement };
@@ -106,6 +108,7 @@ export function measureHadyEpisode(input: {
   segments: readonly EpisodeSegment[];
   markup: HadyScriptMarkup | undefined;
   corpus: MushafCorpus;
+  season?: HadySeasonTotals;
 }): { measurement: HadyEpisodeMeasurement; refusals: string[] } {
   const { week, sourceId, segments, markup, corpus } = input;
   const refusals: string[] = [];
@@ -270,6 +273,23 @@ export function measureHadyEpisode(input: {
     `; ${counts.craft} segment(s) the show's own voice; the contradiction screen read ${clausesRead} clause(s) and flagged ${flagged.length}` +
     (flagged.length ? " - refused" : "");
 
+  // The question a reader will ask about the segments above, answered where they are reading it.
+  const unmeasuredIds = verdicts.filter((entry) => entry.state === "unanchored").map((entry) => entry.id);
+  const limits = unmeasuredIds.length
+    ? `${unanchoredIds.length} of this week's ${counts.segments} segments (${unanchoredIds.join(", ")}) rest on ${sourceId} ` +
+      "in the show's own words, and no word-level check reaches them" +
+      (input.season ? ` - across the season it is ${input.season.unmeasuredSegments} of ${input.season.segments}` : "") +
+      ". They pass no test of their own. The only check that reads them is the contradiction screen: it read " +
+      `${clausesRead} clause(s) of this week` +
+      (input.season ? ` (${input.season.clausesRead} across the season)` : "") +
+      " and flagged none, and an empty flag means it found no clause that contradicts the verse - not that the " +
+      "segment is right. A wrong retelling is caught here only when it contradicts the verse in a clause the " +
+      "screen can see: a wrong claim that negates nothing the verse names passes unread, and nothing in this " +
+      "record claims otherwise."
+    : "Every segment of this week is either a verified quotation, anchored to its verse's own words, or the " +
+      "show's own voice, so the contradiction screen has nothing unmeasured to cover. It read " +
+      `${clausesRead} clause(s) and flagged none; that is a screen, not a certificate.`;
+
   return {
     measurement: {
       week,
@@ -280,9 +300,41 @@ export function measureHadyEpisode(input: {
       notMeasured,
       tafsir: { wired: false, why: TAFSIR_REFUSED },
       summary,
+      limits,
+      ...(input.season ? { season: input.season } : {}),
     },
     refusals,
   };
+}
+
+/**
+ * The season's totals, measured the same way as one week.
+ *
+ * A week's record says "fifteen of forty" so the reader of week 5 knows how much of the programme
+ * is like what they are looking at. It is computed rather than typed, because a constant would drift
+ * the first time a script changed.
+ */
+export function measureHadySeason(corpus: MushafCorpus): HadySeasonTotals {
+  const totals: HadySeasonTotals = { segments: 0, unmeasuredSegments: 0, clausesRead: 0, flagged: 0 };
+  for (const episode of HADY_EPISODES) {
+    const segments: EpisodeSegment[] = HADY_SEGMENT_ORDER.map((id, index) => ({
+      id,
+      text: episode[id],
+      ...(index === 2 ? { sourceRefs: [{ kind: episode.sourceKind, reference: episode.sourceId, verified: true }] } : {}),
+    }));
+    const { measurement } = measureHadyEpisode({
+      week: episode.week,
+      sourceId: episode.sourceId,
+      segments,
+      markup: HADY_EPISODE_SEGMENT_MARKUP[episode.week],
+      corpus,
+    });
+    totals.segments += measurement.counts.segments;
+    totals.unmeasuredSegments += measurement.counts.retellingUnanchored;
+    totals.clausesRead += measurement.screen.clausesRead;
+    totals.flagged += measurement.screen.flagged.length;
+  }
+  return totals;
 }
 
 /**
@@ -300,6 +352,7 @@ export function approveHadyEpisodeForRender(input: {
   markup?: HadyScriptMarkup;
   corpus: MushafCorpus;
   humanReviews?: readonly HadyEpisodeReviewRecord[];
+  season?: HadySeasonTotals;
   now: Date;
 }): HadyApprovalVerdict {
   const markup = input.markup ?? HADY_EPISODE_SEGMENT_MARKUP[input.week];
@@ -309,6 +362,7 @@ export function approveHadyEpisodeForRender(input: {
     segments: input.segments,
     markup,
     corpus: input.corpus,
+    season: input.season,
   });
   if (refusals.length) {
     return { approved: false, week: input.week, reason: refusals.join(" | "), measurement };

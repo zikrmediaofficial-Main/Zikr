@@ -57,6 +57,14 @@ export type HadyEpisodeMeasurement = {
   tafsir: { wired: false; why: string };
   /** What this week's record says, in one sentence a reader can check against the segments above. */
   summary: string;
+  /**
+   * The answer to the question the summary provokes: "so what happens if one of the unmeasured
+   * segments is wrong?" Not a promise - what is actually true of those segments, stated next to the
+   * measurements rather than left to be inferred.
+   */
+  limits: string;
+  /** The season the week sits in, so "fifteen of forty" is on the record and not in a chat. */
+  season?: { segments: number; unmeasuredSegments: number; clausesRead: number; flagged: number };
 };
 
 export type HadyApprovalAuthority =

@@ -192,7 +192,7 @@ import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATE
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
-import { approveHadyEpisodeForRender, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
+import { approveHadyEpisodeForRender, measureHadySeason, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
 import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/services/hady-program-schedule";
 
 const execFileAsync = promisify(execFile);
@@ -2346,6 +2346,7 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     segments,
     corpus: mushafCorpus(),
     humanReviews: HADY_EPISODE_REVIEWS,
+    season: measureHadySeason(mushafCorpus()),
     now,
   });
   if (!approval.approved) {
@@ -2354,6 +2355,7 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
   }
   const review = approval.record;
   console.log("[template-video] Hady week " + episode.week + " approved by " + review.approvedBy.kind + ": " + review.measured.summary);
+  console.log("[template-video] Hady week " + episode.week + " limits: " + review.measured.limits);
   const hadyEpisode = {
     week: episode.week,
     titleAr: episode.titleAr,

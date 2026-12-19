@@ -43,6 +43,7 @@ import {
 import { backgroundForTheme, SHOW_TOPIC_BACKGROUNDS } from "../../src/features/videos/shows/topic-backgrounds";
 import {
   approveHadyEpisodeForRender,
+  measureHadySeason,
   readHadyApprovalRecord,
   verifyHadyApprovalForRender,
 } from "../../src/features/videos/services/hady-episode-approval";
@@ -77,6 +78,7 @@ const approve = (week: number, options: { segments?: EpisodeSegment[]; markup?: 
     segments: options.segments ?? segmentsOf(week),
     markup: options.markup ?? HADY_EPISODE_SEGMENT_MARKUP[week],
     corpus,
+    season: measureHadySeason(corpus),
     now: NOW,
   });
 
@@ -103,6 +105,14 @@ for (const week of [1, 2, 3, 4, 5, 6, 7, 8]) {
   assert.equal(record.measured.counts.refused, 0, "an approved week has no refused segment");
   assert.equal(record.measured.screen.flagged.length, 0);
   assert.ok(record.measured.summary.includes(`week ${week} (`), "the record carries its own sentence");
+  assert.match(record.measured.limits, /contradiction screen/, "and answers what happens if an unmeasured segment is wrong");
+  assert.match(record.measured.limits, /passes unread|pass no test of their own/);
+  assert.ok(record.measured.season, "the record carries the season it sits in");
+  assert.deepEqual(
+    { ...record.measured.season! },
+    { segments: 40, unmeasuredSegments: 15, clausesRead: 259, flagged: 0 },
+    "and the season totals are measured, not typed",
+  );
 
   // The record is only worth having if a reader can tell what was NOT checked. Every unanchored
   // retelling is named with its verse; the tafsir comparison that was refused says so.

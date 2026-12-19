@@ -27,6 +27,7 @@ export function HadyApprovalRecordCard({ record }: { record: HadyEpisodeApproval
       <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-5">
         <p className="text-sm font-bold text-emerald-200">معتمدة، وهذا ما فُحص فيها وما لم يُفحص</p>
         <p className="mt-2 text-sm leading-7 text-brand-cream/80">{measured.summary}</p>
+        <p className="mt-3 rounded-xl bg-amber-300/5 p-3 text-[12px] leading-7 text-amber-100/80">{measured.limits}</p>
         <p className="mt-2 text-[11px] text-brand-cream/50">
           {approver} — {record.reviewedAt}
         </p>
