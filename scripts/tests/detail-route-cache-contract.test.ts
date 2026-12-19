@@ -27,15 +27,26 @@ const source = readFileSync("worker.ts", "utf8");
 // A literal list on purpose: a new hub or root has to be added here as well, so widening
 // the cache is a change someone reads rather than a one-word edit in the policy.
 
+// Nineteen hub roots became twenty-five on 2026-12-19: the landing page and the hub roots that
+// carried the rest of the page traffic were added after a measured window, each with its reason in
+// the policy, and /ramadan and /en/ramadan were left out with theirs - the page is the reader's own
+// month, so a cached copy is somebody else's. The two refusals are asserted below so the omission
+// cannot be undone by accident.
 assert.deepEqual(
   [...CACHEABLE_HUBS].sort(),
   [
-    "/companions", "/dua", "/duas", "/en/companions", "/en/dua", "/en/duas",
-    "/en/hadith", "/en/library", "/en/prophets", "/en/quran", "/en/videos",
-    "/hadith", "/library", "/prophets", "/quran", "/videos",
+    "/",
+    "/companions", "/dua", "/duas",
+    "/en", "/en/adhkar", "/en/companions", "/en/contact", "/en/dua", "/en/duas", "/en/faq",
+    "/en/hadith", "/en/knowledge", "/en/library", "/en/prophets", "/en/quran", "/en/sections",
+    "/en/tawasheeh", "/en/videos",
+    "/hadith", "/library", "/prophets", "/quran", "/sections", "/videos",
   ],
-  "the hub set must be exactly these sixteen, in both trees",
+  "the hub set must be exactly these twenty-five, in both trees",
 );
+
+assert.equal(cacheablePublicPath("/ramadan"), false, "the reader's own month is never cached");
+assert.equal(cacheablePublicPath("/en/ramadan"), false, "nor is its English mirror");
 
 assert.deepEqual(
   CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),
@@ -131,7 +142,11 @@ for (const path of [
 
 // ── The refused set, one case per class ──────────────────────────────────────
 
-for (const path of ["/", "/admin", "/admin/video", "/api/health", "/auth/login", "/profile", "/wishlist", "/hadithx/1"]) {
+// "/" left this list on 2026-12-19, when the landing page became a hub: it renders the same
+// document for every reader, and the parts that are personal arrive from the client after
+// hydration (home-personal.tsx is a client component reading auth state), which the
+// reader-independence guard proves rather than assumes.
+for (const path of ["/admin", "/admin/video", "/api/health", "/auth/login", "/profile", "/wishlist", "/hadithx/1"]) {
   assert.equal(cacheablePublicPath(path), false, `${path} is outside every root and must never be cached`);
 }
 
