@@ -18,7 +18,7 @@
 //
 // Env:
 //   CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
-//   PREFIXES        comma separated, default "clay-sets/,badr-,set-0"
+//   PREFIXES        comma separated, default "clay-sets/,badr-,set-0"; "*" lists the whole account
 //   RESOURCE_TYPES  comma separated, default "image,video"
 //   DELIVERY_TYPES  comma separated, default "upload,private,authenticated"
 //   MANIFEST_PATH   optional; reports name matches against the stored ids
@@ -52,11 +52,15 @@ const say = (line) => {
 async function listPrefix(resourceType, deliveryType, prefix) {
   const found = [];
   let cursor = "";
-  for (let page = 0; page < 40; page += 1) {
+  // "*" means the whole account. A prefix is a string match, so "everything" cannot be expressed
+  // as a prefix; the parameter is left off instead. Without this, a "gone" claim rests on whichever
+  // prefixes somebody happened to choose.
+  const wholeAccount = prefix === "*";
+  for (let page = 0; page < 200; page += 1) {
     const url = new URL(
       `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/resources/${encodeURIComponent(resourceType)}`,
     );
-    url.searchParams.set("prefix", prefix);
+    if (!wholeAccount) url.searchParams.set("prefix", prefix);
     url.searchParams.set("type", deliveryType);
     url.searchParams.set("max_results", "500");
     if (cursor) url.searchParams.set("next_cursor", cursor);
@@ -72,6 +76,7 @@ async function listPrefix(resourceType, deliveryType, prefix) {
     for (const item of body.resources) {
       found.push({
         publicId: item.public_id,
+        folder: item.public_id.includes("/") ? item.public_id.slice(0, item.public_id.lastIndexOf("/") + 1) : "(root)",
         resourceType,
         deliveryType,
         bytes: item.bytes ?? null,
@@ -90,7 +95,7 @@ const failures = [];
 for (const prefix of prefixes) {
   for (const resourceType of resourceTypes) {
     for (const deliveryType of deliveryTypes) {
-      const label = `prefix "${prefix}" ${resourceType}/${deliveryType}`;
+      const label = `${prefix === "*" ? "the whole account" : `prefix "${prefix}"`} ${resourceType}/${deliveryType}`;
       try {
         const found = await listPrefix(resourceType, deliveryType, prefix);
         assets.push(...found);
@@ -109,7 +114,7 @@ say("");
 say(`### Assets (${assets.length})`);
 for (const asset of assets) {
   const mb = asset.bytes === null ? "bytes unknown" : `${(asset.bytes / 1048576).toFixed(1)} MiB`;
-  say(`- ${asset.publicId} | ${asset.resourceType}/${asset.deliveryType} | ${asset.bytes ?? "?"} bytes (${mb}) | ${asset.createdAt ?? "created_at unknown"}`);
+  say(`- ${asset.publicId} | ${asset.folder} | ${asset.resourceType}/${asset.deliveryType} | ${asset.bytes ?? "?"} bytes (${mb}) | ${asset.createdAt ?? "created_at unknown"}`);
 }
 
 const manifestPath = process.env.MANIFEST_PATH?.trim();
