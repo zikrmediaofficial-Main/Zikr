@@ -23,7 +23,7 @@ on:
       batch_size:
         description: "Number of new video jobs to seed in this run"
         required: false
-        default: "3"
+        default: "4"
         type: string
       urgent:
         description: "Whether this dispatch originated from the admin Run Now control"
@@ -123,9 +123,10 @@ jobs:
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
-      # A quarter of the 50/day target: the worker runs in four windows, and the
-      # batch must not cap a window below what the daily target allows.
-      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '13' }}
+      # The publishing cadence is four films a day, so one window may seed four. This is the
+      # ceiling, not the target: the daily target lives in the admin setting
+      # video_automation_daily_target, and the inventory cap in daily-target.ts stays at 50.
+      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
       PUBLISH_SLOT_ID: ${{ inputs.publish_slot_id || '' }}
       DAILY_VIDEO_TARGET: "50"
       DAILY_VIDEO_PROGRAM: "quran-adhkar-series"
