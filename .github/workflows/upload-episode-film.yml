@@ -116,9 +116,9 @@ jobs:
           FILE_NAME: ${{ inputs.file_name }}
         run: |
           set -euo pipefail
-          node <<'NODE'
-          const { createHash } = require("node:crypto");
-          const { readFileSync, appendFileSync } = require("node:fs");
+          node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { readFileSync, appendFileSync } from "node:fs";
           const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
           const bytes = readFileSync(path);
           const localSha = createHash("sha256").update(bytes).digest("hex");
