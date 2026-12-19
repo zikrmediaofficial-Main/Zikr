@@ -1033,10 +1033,10 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
       <div className="p-3 sm:p-4" style={{ borderRadius: kidsRadius.card, border: "1px solid " + kidsLine, background: "linear-gradient(170deg, #10242e, #081820)" }}>
         {isEnglish && <p role="note" className="mb-2 text-[11px] leading-5" style={{ color: "rgba(246,239,221,0.55)" }}>Questions and answers stay in their verified Arabic. Only the game's own text follows the language setting.</p>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "rgba(246,239,221,0.72)" }}>
-          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score")} <strong style={{ color: kidsGold }}>{formatGameNumber(score, isEnglish ? "en" : "ar")}</strong></span>
-          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct")} <strong style={{ color: kidsEmerald }}>{formatGameNumber(correct, isEnglish ? "en" : "ar")}</strong></span>
-          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak")} <strong style={{ color: kidsCream }}>{formatGameNumber(streak, isEnglish ? "en" : "ar")}</strong></span>
-          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level")} <strong style={{ color: kidsCream }}>{formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar")}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score")} <strong style={{ color: kidsGold }}>{score}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct")} <strong style={{ color: kidsEmerald }}>{correct}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak")} <strong style={{ color: kidsCream }}>{streak}</strong></span>
+          <span>{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level")} <strong style={{ color: kidsCream }}>{levelIndex + 1}</strong></span>
           <span className="ms-auto" style={{ color: remaining <= 5 ? kidsRose : "rgba(246,239,221,0.72)" }}>
             {isEnglish ? "Time" : "الوقت"} <strong>{formatSeconds(Math.max(0, remaining))}</strong>
           </span>
