@@ -1,5 +1,5 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
-import { describeSeedingAccountingGap } from "../../src/features/videos/services/seeding-accounting";
+import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -2667,6 +2667,8 @@ export async function seedAutomatedVideoRequests(
   };
 
   for (let i = 0; i < allowed; i += 1) {
+    let branchKey = "";
+    try {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
     // The quota ordinal drifts as the day fills (it is the highest automation-key suffix + 1), so it
@@ -3267,6 +3269,7 @@ export async function seedAutomatedVideoRequests(
       };
     }
 
+    branchKey = key;
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
     // A quran film draws its body from the row's text. Rows seeded before 2026-12-18 carried the card
@@ -3426,6 +3429,21 @@ export async function seedAutomatedVideoRequests(
       console.warn(
         `[template-video] Skipping duplicate content hash for ${key} (${contentHash.slice(0, 12)}); an equivalent video request already exists.`,
       );
+    }
+    } catch (error) {
+      // A decision is recorded and the batch moves on; a fault stops it. Recording four skips
+      // because the database is down would satisfy the arithmetic and make a broken run look
+      // complete, which is worse than the silence this replaced.
+      if (isSeedingInfrastructureFault(error)) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      await recordSkip({
+        branch: branchKey.split(/[-:]/)[0] || "slot",
+        automationKey: branchKey || `slot-${i}`,
+        reasonAr: `تعذّر إنتاج طلب لهذه الفتحة: ${message.slice(0, 200)}`,
+        refusedIds: [],
+        publishSlotId: null,
+      });
+      console.warn(`[video-worker] slot ${i} (${branchKey || "no key"}) ended without a request: ${message.slice(0, 200)}`);
     }
   }
 

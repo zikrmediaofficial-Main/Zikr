@@ -31,3 +31,22 @@ export function describeSeedingAccountingGap(accounting: SeedingAccounting): str
   const missing = attempted - accounted;
   return `Seeding accounting: ${attempted} slot(s) attempted, ${requests} request(s) and ${skips} skip(s) recorded; ${missing} slot(s) ended without a request and without a reason.`;
 }
+
+/**
+ * Whether a branch that threw failed because the world is broken or because this subject is not
+ * usable today.
+ *
+ * The distinction decides whether the seeder records a skip and carries on, or stops. Getting it
+ * wrong in the generous direction is the dangerous one: with a database outage, recording four
+ * skips would satisfy the arithmetic and present a run that made nothing as a run that accounted
+ * for everything.
+ */
+const SEEDING_INFRASTRUCTURE_FAULT =
+  /(fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network error|57014|statement timeout|HTTP 5\d\d|responded 5\d\d|\b5\d\d\b|JWT|permission denied|invalid api key|service role|supabase|rate limit|quota exceeded)/i;
+
+export function isSeedingInfrastructureFault(error: unknown): boolean {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return SEEDING_INFRASTRUCTURE_FAULT.test(message);
+}

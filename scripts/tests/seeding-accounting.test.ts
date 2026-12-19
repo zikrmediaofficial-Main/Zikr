@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describeSeedingAccountingGap } from "../../src/features/videos/services/seeding-accounting";
+import { describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 
 // The 2026-12-19 morning: four attempted, three requests, no skip recorded anywhere.
 const morning = describeSeedingAccountingGap({ attempted: 4, requests: 3, skips: 0 });
@@ -41,5 +41,24 @@ assert.ok(
   duplicateBlock.slice(0, 900).includes("await recordSkip({"),
   "a duplicate slot is a skip and must be recorded as one",
 );
+
+
+// A fault is not a decision. Recording skips through a database outage would satisfy the
+// arithmetic and present a run that made nothing as a run that accounted for everything.
+assert.equal(isSeedingInfrastructureFault(new Error("canceling statement due to statement timeout")), true);
+assert.equal(isSeedingInfrastructureFault(new Error('Supabase REST 500: {"code":"57014"}')), true);
+assert.equal(isSeedingInfrastructureFault(new Error("fetch failed")), true);
+assert.equal(isSeedingInfrastructureFault(new Error("connect ECONNREFUSED 10.0.0.1:443")), true);
+const abort = new Error("aborted"); abort.name = "AbortError";
+assert.equal(isSeedingInfrastructureFault(abort), true);
+// These are decisions: the subject is unusable today, the batch should keep going.
+assert.equal(isSeedingInfrastructureFault(new Error("No verified story sources are available.")), false);
+assert.equal(isSeedingInfrastructureFault(new Error("Reminder pool exhausted (6 texts all used)")), false);
+assert.equal(isSeedingInfrastructureFault(new Error("Generated kids story failed editorial contract: x")), false);
+
+// The loop catches per branch, re-throws a fault, records a decision and carries on.
+assert.ok(seeder.includes("isSeedingInfrastructureFault(error)) throw error"), "a fault must stop the run");
+assert.ok(seeder.includes("} catch (error) {"), "each branch must be caught");
+assert.ok(seeder.includes("branchKey"), "a caught branch must name itself in the skip it records");
 
 console.log("seeding-accounting: all checks passed");
