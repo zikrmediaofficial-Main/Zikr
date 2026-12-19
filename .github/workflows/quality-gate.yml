@@ -457,18 +457,6 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
-      # The build reads the public corpus with the service key, by design: the anon key is
-      # published in wrangler.jsonc, so an anon SELECT grant is a grant to anyone who reads the
-      # repo. supabaseServerContentRequest falls back to anon when this is absent - for a bare
-      # build or a preview without secrets - but the admin path (supabaseServerAdminRequest) throws
-      # instead, and one build-time caller reaches it: on 2026-12-19 the gate died on
-      # "Missing SUPABASE_SERVICE_ROLE_KEY for server-admin Supabase request" while the repository
-      # secret had been set all along. The job simply never passed it, and a gate that fails for a
-      # secret it was never given is the same class as a green that measured nothing.
-      #
-      # It is a repository secret, not an environment one, so a pull request from a fork still gets
-      # nothing here - which is correct: that build degrades to anon rather than failing.
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -522,6 +510,9 @@ jobs:
         # anything pushed here builds the way production builds or does not report success.
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          # Scoped to this step and to the build step rather than the whole job: a secret at
+          # job-level env reaches every step, and the workflow policy test refuses that.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           if [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
@@ -537,6 +528,22 @@ jobs:
 
       - name: Build the application
         shell: bash
+        # The build reads the public corpus with the service key, by design: the anon key is
+        # published in wrangler.jsonc, so an anon SELECT grant is a grant to anyone who reads the
+        # repo. supabaseServerContentRequest falls back to anon when this is absent - for a bare
+        # build or a preview without secrets - but the admin path (supabaseServerAdminRequest) throws
+        # instead, and one build-time caller reaches it: on 2026-12-19 the gate died on
+        # "Missing SUPABASE_SERVICE_ROLE_KEY for server-admin Supabase request" while the repository
+        # secret had been set all along. The job simply never passed it, and a gate that fails for a
+        # secret it was never given is the same class as a green that measured nothing.
+        #
+        # It is a repository secret, not an environment one, so a pull request from a fork still gets
+        # nothing here - which is correct: that build degrades to anon rather than failing.
+        #
+        # Passed here, not at job level: the policy test refuses a secret in a job-level env block,
+        # because that hands it to every step in the job whether or not the step reads it.
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm build
 
       - name: Every listed static page has prerendered HTML
