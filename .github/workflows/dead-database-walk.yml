@@ -1,0 +1,86 @@
+name: dead-database-walk
+
+# Which public pages survive a database that does not answer.
+#
+# From 21 December the project is restricted until the cycle resets on 6 January. The question that
+# decides whether the site stays up is not "is there a fallback" but "does every public route reach
+# one". This builds the app with SUPABASE_URL pointed at a host that cannot answer, starts it, and
+# walks every public route in both languages. A page that renders is a page that survives; a page
+# that 500s, renders empty, or 404s is named with the reason.
+#
+# It runs here rather than in production because a failure costs nothing here, and because the list
+# it prints is worth more than any claim about what the fallbacks should do.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Host that must not answer (default: a reserved .invalid name)"
+        required: false
+        type: string
+        default: "https://dead-database.invalid"
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      # The whole point: every database read fails, fast and loudly.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.base_url }}
+      SUPABASE_URL: ${{ inputs.base_url }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-database-walk-anon-key
+      SUPABASE_ANON_KEY: dead-database-walk-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: dead-database-walk-service-key
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Build with a database that does not answer
+        id: build
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee /tmp/build.log | tail -60
+          echo "build_exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Start and walk every public route
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -d .next ]; then echo "::error::no .next directory: the build did not produce a server"; exit 1; fi
+          npx next start -p 3000 > /tmp/start.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/ || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          echo "server answered $code"
+          routes="/ /en /library /en/library /hadith /en/hadith /hadith/muslim/1 /en/hadith/muslim/1 /dua /en/dua /prophets /en/prophets /prophets/nuh /battles /en/battles /companions /en/companions /videos /en/videos /stories /en/stories /scholars /en/scholars /kids /en/kids /quran /en/quran /mushaf /en/mushaf /search /en/search /sitemap.xml"
+          printf '%-28s %-6s %-8s %s\n' ROUTE CODE BYTES MARKER
+          for r in $routes; do
+            out=/tmp/page.html
+            code=$(curl -s -o "$out" -w '%{http_code}' "http://localhost:3000$r")
+            bytes=$(wc -c < "$out")
+            # A page that renders carries the shell's own marker; an empty state does not.
+            marker=$(grep -c 'main-content\|<main' "$out" 2>/dev/null || echo 0)
+            printf '%-28s %-6s %-8s %s\n' "$r" "$code" "$bytes" "$marker"
+          done | tee /tmp/walk.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Public routes with a dead database"
+            echo '```'
+            cat /tmp/walk.txt 2>/dev/null || echo "no walk output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
