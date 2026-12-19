@@ -31,7 +31,7 @@ export async function recordAnswerRating(input: AnswerRatingInput): Promise<bool
     await supabaseServerAnonRequest('/rest/v1/companion_answer_ratings', {
       method: 'POST',
       cache: 'no-store',
-      timeoutMs: 8000,
+      timeoutMs: 3500,
       headers: {
         'Content-Type': 'application/json',
         Prefer: 'return=minimal',
