@@ -131,7 +131,7 @@ export type ShiftReport = {
   seconds: number;
 };
 
-export type ShiftSample = { x: number; z: number; speed: number; heading: number; damage: number };
+export type ShiftSample = { x: number; z: number; speed: number; heading: number; damage: number; street?: string };
 
 export type ShiftView = {
   phase: FarePhase;
@@ -139,6 +139,15 @@ export type ShiftView = {
   faresTotal: number;
   /** The place the player is driving to right now, or "" when the shift is over. */
   placeAr: string;
+  /**
+   * The street the car is on right now, or "" between streets.
+   *
+   * The card names the destination, which is not where the player is: a frame of
+   * the running game showed «شارع النبي دانيال» while the car sat on شارع سعد زغلول,
+   * and nothing on screen said which street that was. A taxi driver who cannot see
+   * the street they are on cannot use the map at all.
+   */
+  street: string;
   /** Metres to that place. */
   distance: number;
   /** Radians to turn: 0 is straight ahead, positive is right. */
@@ -450,6 +459,7 @@ export class RamlShift {
       fareNumber: Math.min(this.index + 1, this.plan.fares),
       faresTotal: this.plan.fares,
       placeAr: target?.ar ?? "",
+      street: this.sample.street ?? "",
       distance: target ? Math.round(distanceBetween(this.sample, target)) : 0,
       bearing: normalised,
       speed: this.sample.speed,
