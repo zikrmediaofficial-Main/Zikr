@@ -188,6 +188,8 @@ export const messages = {
   "videos.page.this-video-was-removed-from-youtube": { ar: "حُذف هذا الفيديو من يوتيوب، ولن يعمل رابطه.", en: "This video was removed from YouTube, so the link no longer works." },
   "videos.page.watch-video": { ar: "شاهد الفيديو", en: "Watch video" },
   "videos.page.no-original-videos-have-been-published-yet": { ar: "لا توجد فيديوهات أصلية منشورة حاليًا", en: "No original videos have been published yet" },
+  "videos.page.videos-unavailable-now": { ar: "الفيديوهات غير متاحة الآن", en: "Videos are unavailable right now" },
+  "videos.page.videos-unavailable-detail": { ar: "تعذّر تحميل قائمة الفيديوهات. هذا عطل مؤقت عندنا وليس فراغًا في المحتوى — جرّب تحديث الصفحة بعد قليل.", en: "We could not load the video list. This is a temporary fault on our side, not an empty library — try reloading in a moment." },
   "videos.page.the-video-factory-runs-on-its-configured-s": { ar: "يعمل مصنع الفيديوهات وفق الجدول المحدد. ستظهر الفيديوهات الجديدة هنا بعد اكتمال التوليد وفحوص الجودة.", en: "The video factory runs on its configured schedule. New videos will appear here after generation and quality checks." },
   "prophets.page.prophet-stories": { ar: "قصص الأنبياء", en: "Prophet stories" },
   "prophets.page.redirecting-to-the-canonical-prophet-story": { ar: "الانتقال إلى الرابط الأساسي لقصة النبي.", en: "Redirecting to the canonical prophet story URL." },

@@ -31,7 +31,9 @@ assert.doesNotMatch(
 );
 
 // 2. The locale reaches the service, from the route and from the page that renders results.
-assert.match(ROUTE, /globalSearch\(query, locale\)/, "the route must pass the locale to globalSearch");
+// searchPage rather than globalSearch since 2026-12-19: the route needs the local-fallback flag
+// as well as the rows, and globalSearch returns the rows alone.
+assert.match(ROUTE, /searchPage\(query, locale\)/, "the route must pass the locale to searchPage");
 assert.match(
   SERVICE,
   /export async function globalSearch\(\s*query: string,\s*locale: SearchLocale = "ar",?\s*\)/,

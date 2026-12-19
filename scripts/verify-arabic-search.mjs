@@ -23,7 +23,15 @@ const contents = Object.fromEntries(
 const failures = [];
 const normalizedFields = ["hadith", "articles", "duas", "stories", "prophets", "companions", "scholars"];
 if (!contents.normalizer.includes("normalizeArabicSearchText")) failures.push("shared Arabic normalizer missing");
-if (!contents.quran.includes("normalizeArabicSearchText(value).includes(cleanQuery)")) failures.push("local Quran search is not normalized")
+// The local corpus search normalises both sides, in two folds since 2026-12-19: the strip fold
+// answers «الصبر» and the mapped fold answers «الصلاة» and «الزكاة», because the Uthmani text writes
+// those with a waw carrying a dagger alef. One fold alone returned nothing for the two most common
+// devotional words - the same defect the database columns above exist to avoid.
+if (!contents.quran.includes("folds.strip.includes(cleanQuery)") ||
+    !contents.quran.includes("folds.mapped.includes(cleanQuery)")) {
+  failures.push("local Quran search is not normalized, or reads only one of the two folds")
+}
+if (!contents.quran.includes('replace(/\\u0648\\u0670/gu, "ا")')) failures.push("the local Quran mapped fold does not read waw+dagger alef as one alef")
 // A dagger-alef word is stored in one fold and not the other, so a Quran search that reads one
 // column tells a reader «الصلاة» is not in the Quran. Measured on 2026-12-14: 0 rows in
 // searchable_normalized, 55 in searchable_normalized_mapped. The reader-visible assertion that

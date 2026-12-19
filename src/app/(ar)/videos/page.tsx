@@ -9,7 +9,7 @@ import { isYoutubeVideoUnavailable } from "@/features/videos/data/unavailable-yo
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
-import { getInternalGeneratedVideos } from "@/features/videos/services/videos";
+import { getInternalGeneratedVideosListing } from "@/features/videos/services/videos";
 import { getYoutubeChannelFeed } from "@/features/videos/integrations/youtube";
 import { YoutubeFeedCard } from "@/features/videos/components/youtube-feed-card";
 import { getFacebookPublicProfile } from "@/features/social/services/facebook-credentials";
@@ -85,8 +85,8 @@ function resolveOfficialSocialUrl(value: string | null | undefined, allowedHosts
 export default async function VideosPage() {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
-  const [videos, youtubeFeed, facebookProfile, facebookPosts, socialSettings] = await Promise.all([
-    getInternalGeneratedVideos(60, { cacheable: true }),
+  const [videoListing, youtubeFeed, facebookProfile, facebookPosts, socialSettings] = await Promise.all([
+    getInternalGeneratedVideosListing(60, { cacheable: true }),
     getYoutubeChannelFeed(24),
     getFacebookPublicProfile({ cacheable: true }),
     getFacebookPublishedPosts(6, { cacheable: true }),
@@ -94,6 +94,10 @@ export default async function VideosPage() {
     // rather than asking the same row again on this page.
     getChromeSettings().then((chrome) => chrome.social ?? null),
   ]);
+  // A failed read is not an empty catalogue. Rendering "0 videos" on a failed request tells the
+  // reader the site has no videos, which is a claim about the content rather than about the
+  // database, and it is the kind of sentence a visitor believes.
+  const { videos, unavailable: videosUnavailable } = videoListing;
   const facebookPageUrl = resolveFacebookPageUrl(
     facebookProfile?.pageUrl ?? socialSettings?.facebookPageUrl ?? null,
     getServerEnv().FACEBOOK_PAGE_ID,
@@ -281,7 +285,13 @@ export default async function VideosPage() {
       <section className="space-y-6">
         <SectionHeader
           title={t(locale, "videos.page.original-zikr-videos")}
-          subtitle={isEnglish ? videos.length + " videos published inside ZIKR" : "عدد الفيديوهات المنشورة داخل ذِكر: " + videos.length}
+          subtitle={
+            videosUnavailable
+              ? t(locale, "videos.page.videos-unavailable-now")
+              : isEnglish
+                ? videos.length + " videos published inside ZIKR"
+                : "عدد الفيديوهات المنشورة داخل ذِكر: " + videos.length
+          }
         />
 
         {videos.length ? (
@@ -332,6 +342,13 @@ export default async function VideosPage() {
               );
             })}
           </div>
+        ) : videosUnavailable ? (
+          <Card className="space-y-4 p-8 text-center">
+            <h2 className="text-2xl font-bold text-brand-gold">{t(locale, "videos.page.videos-unavailable-now")}</h2>
+            <p className="mx-auto max-w-2xl leading-8 text-brand-cream/65">
+              {t(locale, "videos.page.videos-unavailable-detail")}
+            </p>
+          </Card>
         ) : (
           <Card className="space-y-4 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">{t(locale, "videos.page.no-original-videos-have-been-published-yet")}</h2>

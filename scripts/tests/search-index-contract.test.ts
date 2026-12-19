@@ -58,10 +58,12 @@ assert.deepEqual(
 );
 const searchRoute = readFileSync("src/app/api/search/route.ts", "utf8");
 const cachedResponse = searchRoute.slice(searchRoute.indexOf("if (cached &&"), searchRoute.indexOf("if (cached)"));
-const uncachedResponse = searchRoute.slice(searchRoute.indexOf("const results = await globalSearch"), searchRoute.indexOf("} catch (error)"));
+const uncachedResponse = searchRoute.slice(searchRoute.indexOf("const outcome = await searchPage"), searchRoute.indexOf("} catch (error)"));
 assert.match(searchRoute, /const SEARCH_CACHE_HEADERS = \{[\s\S]*?["']Cache-Control["']\s*:\s*["']public, max-age=60, stale-while-revalidate=300["']/);
-assert.match(cachedResponse, /headers: SEARCH_CACHE_HEADERS/, "cache-hit responses must retain the public cache policy");
-assert.match(uncachedResponse, /headers: SEARCH_CACHE_HEADERS/, "cache-miss responses must use the same public cache policy");
+// Both branches now spread SEARCH_CACHE_HEADERS when the answer came from the local copy, so the
+// assertion is that the policy is present in each, not that it is the whole object.
+assert.match(cachedResponse, /headers:[\s\S]*SEARCH_CACHE_HEADERS/, "cache-hit responses must retain the public cache policy");
+assert.match(uncachedResponse, /headers:[\s\S]*SEARCH_CACHE_HEADERS/, "cache-miss responses must use the same public cache policy");
 assert.ok(migration2.includes("quran_surahs_searchable_normalized_idx"));
 assert.ok(migration2.includes("content_library_searchable_normalized_idx"));
 assert.ok(migration3.includes("searchable_tags_normalized"));
