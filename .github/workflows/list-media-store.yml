@@ -1,0 +1,55 @@
+name: ZIKR Media Store Listing (read-only)
+
+# Manual and read-only. Lists Cloudinary assets by public-id prefix so "is this in the store?" can
+# be answered by a listing rather than by probing a delivery URL, which 404s for authenticated
+# assets even when the object exists. It never uploads, deletes or writes anything, and it has no
+# deploy step.
+#
+# A failed listing and an empty store are reported differently: a request that did not answer fails
+# the run, and a prefix with no assets still prints a zero count.
+on:
+  workflow_dispatch:
+    inputs:
+      prefixes:
+        description: "Comma-separated public-id prefixes to list"
+        required: true
+        default: "clay-sets/,badr-,set-0"
+      resource_types:
+        description: "Comma-separated Cloudinary resource types (image, video, raw)"
+        required: true
+        default: "image,video"
+      delivery_types:
+        description: "Comma-separated delivery types (upload, private, authenticated)"
+        required: true
+        default: "upload,private,authenticated"
+      manifest_path:
+        description: "Optional episode manifest whose named stills are checked against the listing"
+        required: false
+        default: "scripts/clay-series/manifests/badr-manifest-v4.json"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-store-listing
+  cancel-in-progress: false
+
+jobs:
+  list:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: List assets by prefix (read-only)
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          PREFIXES: ${{ inputs.prefixes }}
+          RESOURCE_TYPES: ${{ inputs.resource_types }}
+          DELIVERY_TYPES: ${{ inputs.delivery_types }}
+          MANIFEST_PATH: ${{ inputs.manifest_path }}
+        run: node scripts/jobs/list-cloudinary-assets.mjs
