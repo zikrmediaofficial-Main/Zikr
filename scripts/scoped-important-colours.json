@@ -6,7 +6,6 @@
     ".kids-room": "The kids room became white cards over artwork; the dark-surface utilities are repainted onto paper there. Load-bearing, and the block that produced the /en/kids chip contrast finding.",
     ".kids-game-stage": "The game stage keeps a dark surface inside the white kids room, so its title, copy and eyebrow are pinned to cream and gold. Load-bearing.",
     ".kids-progress": "Progress tiles are white cards inside the kids room; label and figure are repainted to ink and gold. Load-bearing.",
-    ".kids-hud": "The HUD tiles are white cards; every dark-surface utility inside them is repainted. This is the block the evening's finding names: a component author writing text-brand-emerald gets #1f7a63 from here.",
     ".admin-surface": "The admin panel reads on paper, not on the dark site surface; the Tailwind palette is remapped to the admin ink tokens so an operator can read a table. Load-bearing.",
     "header.hero-dark": "The home hero keeps its dark band, so the light-surface black washes are deepened inside it. Load-bearing.",
     ".taxi-status": "Alexandria Taxi's status line is a dark panel inside the kids theme, and the kids room's panel remap paints every bg-[#0...] fill paper-white. Measured with the gate's own pixel instrument on the built page at 390 before this block existed: the text came out cream on white at 1.1:1. It carries one more class than the remap so it wins on specificity rather than racing it with another !important.",
@@ -28,46 +27,6 @@
     {
       "selector": "#main-content .kids-game-stage .kids-stage-title",
       "block": ".kids-game-stage"
-    },
-    {
-      "selector": "#main-content .kids-hud .kids-hud-label",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-amber-200",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-brand-cream",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-brand-emerald",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-brand-gold",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-rose-100",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-sky-200",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-violet-200",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud .text-yellow-100",
-      "block": ".kids-hud"
-    },
-    {
-      "selector": "#main-content .kids-hud strong",
-      "block": ".kids-hud"
     },
     {
       "selector": "#main-content .kids-progress .kids-hud-label",
