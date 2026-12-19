@@ -218,7 +218,11 @@ export function KidsGameHud({
           className="flex min-w-0 flex-1 basis-[30%] flex-col justify-center gap-1 px-2.5 py-2.5 sm:basis-0 sm:px-3 sm:py-3"
           style={{ background: HUD_GROUND }}
         >
-          <span className="block text-[11px] font-semibold leading-[1.3]" style={{ color: "#a9bcbf" }}>
+          {/* 11px in Naskh made "الفرص" read as "العرص" at 1x: the ف's dot sits close to its
+              shallow bowl and the two letters separate only above 11px. 12px is the smallest size
+              at which the pair is unambiguous, and the label wraps rather than truncating, so the
+              long ones still fit. */}
+          <span className="block text-[12px] font-semibold leading-[1.3]" style={{ color: "#a9bcbf" }}>
             {item.label}
           </span>
           <strong
