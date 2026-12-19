@@ -48,3 +48,40 @@ export function resolveWorkerDailyTarget(value: unknown): number {
   if (!Number.isFinite(n)) return DEFAULT_VIDEO_DAILY_TARGET;
   return Math.max(1, Math.min(MAX_VIDEO_DAILY_TARGET_OVERRIDE, Math.trunc(n)));
 }
+
+/**
+ * Pacing target: how many films the "due by now" check expects by this point in the window.
+ *
+ * This used to be the daily target itself, in
+ * `dueByNow = ceil((dailyTarget * scheduleWindow) / 4)`. With the daily target at 20 - which is
+ * headroom for retries and manual dispatches - that asked for twenty films across a window the
+ * schedule can only express four slots in, so the shortfall check answered "yes, overdue" for
+ * most of the day. A guard told to expect five times what can be produced is not a guard.
+ *
+ * Pacing is the publishing cadence, so its default is the number of slots the schedule can
+ * express. It is a separate setting precisely so headroom and cadence cannot be confused again.
+ */
+export const DEFAULT_VIDEO_PACING_TARGET = 4;
+export const MAX_VIDEO_PACING_TARGET = 50;
+
+export function effectiveVideoPacingTarget(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_VIDEO_PACING_TARGET;
+  return Math.max(1, Math.min(MAX_VIDEO_PACING_TARGET, Math.trunc(n)));
+}
+
+/**
+ * Kids films planned per day.
+ *
+ * This was derived from the video headroom as `max(1, ceil(max(1, dailyTarget - 5) / 7))`: 3 at a
+ * daily target of 20, and 1 at a target of 4. So lowering the headroom silently cut the kids slate
+ * to a third, and nothing in the panel said so. Kids output is its own decision, not a remainder.
+ */
+export const DEFAULT_VIDEO_KIDS_DAILY_SLOTS = 3;
+export const MAX_VIDEO_KIDS_DAILY_SLOTS = 24;
+
+export function effectiveVideoKidsDailySlots(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_VIDEO_KIDS_DAILY_SLOTS;
+  return Math.max(1, Math.min(MAX_VIDEO_KIDS_DAILY_SLOTS, Math.trunc(n)));
+}
