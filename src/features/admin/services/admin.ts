@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
@@ -31,7 +32,20 @@ export type AdminAccess =
   | { status: 'anonymous' }
   | { status: 'unavailable'; reason: AdminRoleUnresolvedReason };
 
-export async function getAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
+/**
+ * Resolved once per request, not once per caller.
+ *
+ * One /admin render used to resolve the same session three times: the layout's requireAdmin(),
+ * the page's requireAdminPermission(), and any server component that asks for the current
+ * profile. Each resolution is four sequential round trips (createClient, auth.getUser, the
+ * profiles row, the role assignment), so the panel paid twelve network waits before it rendered
+ * anything - on a page measured at 36 seconds with an admin session and 0.58 seconds anonymously,
+ * where only the first of those four calls happens.
+ *
+ * cache() keys on the arguments, so API routes that pass their own timing object still get their
+ * own entry and keep their per-route measurements.
+ */
+async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
   let supabase: Awaited<ReturnType<typeof createClient>>;
   let user: { id: string; email?: string } | null = null;
 
@@ -84,6 +98,8 @@ export async function getAdminAccess(timing?: RouteTiming): Promise<AdminAccess>
     profile: { ...profile, email: user.email, role: resolution.role },
   };
 }
+
+export const getAdminAccess = cache(resolveAdminAccess);
 
 /**
  * للقراءة والعرض فقط (مركز القيادة، لوحة الأمان، لوحة التحكم).
