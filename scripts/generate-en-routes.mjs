@@ -35,18 +35,23 @@ const HANDWRITTEN = new Set([
   // links to, and the page the recovery link lands on.
   join(enDir, "auth", "forgot", "page.tsx"),
   join(enDir, "auth", "reset", "page.tsx"),
-  // Routes with no English page. Their /en URL redirects to the Arabic page, because the
-  // content behind them is Arabic and an English address answering in Arabic tells the
-  // reader the wrong thing. The redirect files are hand-written, so the generator must
-  // neither rewrite them nor delete them as stale.
+  // The stories section, whose content is Arabic and whose English pages are therefore written
+  // by hand rather than mirrored: /en/stories is an English index of the section and
+  // /en/stories/<slug> is an English page about one story, both linking to the Arabic text.
+  // They used to be permanent redirects; the redirect was honest about the content but left
+  // the English address with no page, so an English link dropped a reader onto Arabic with no
+  // explanation. The files are hand-written, so the generator must neither rewrite them nor
+  // delete them as stale.
   join(enDir, "stories", "page.tsx"),
   join(enDir, "stories", "[slug]", "page.tsx"),
+  // The lessons section still has no English page: its /en URL redirects to the Arabic page.
+  // Delete these three entries, and write the pages, when the lessons are translated.
   join(enDir, "lessons", "page.tsx"),
   join(enDir, "lessons", "[track]", "page.tsx"),
   join(enDir, "lessons", "[track]", "[slug]", "page.tsx"),
 ]);
 
-/** Arabic routes that get a redirect instead of a mirror. */
+/** Arabic routes the generator must never mirror: their English pages are hand-written, or their /en URL redirects to the Arabic page. */
 const ARABIC_ONLY_ROUTES = new Set([
   "stories",
   "stories/[slug]",
