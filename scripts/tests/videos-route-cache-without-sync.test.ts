@@ -81,7 +81,10 @@ const videosService = readFileSync(new URL("../../src/features/videos/services/v
 const fbProfile = readFileSync(new URL("../../src/features/social/services/facebook-credentials.ts", import.meta.url), "utf8");
 const fbPosts = readFileSync(new URL("../../src/features/social/services/facebook-public-posts.ts", import.meta.url), "utf8");
 
-assert.match(page, /getInternalGeneratedVideos\(60, \{ cacheable: true \}\)/);
+// The listing call since 2026-12-19: it returns the same rows plus whether the read failed, so the
+// page can tell "unavailable" from "nothing published". The cacheable option is the thing this
+// assertion is about, and it is still passed.
+assert.match(page, /getInternalGeneratedVideosListing\(60, \{ cacheable: true \}\)/);
 assert.match(page, /getFacebookPublicProfile\(\{ cacheable: true \}\)/);
 assert.match(page, /getFacebookPublishedPosts\(6, \{ cacheable: true \}\)/);
 
