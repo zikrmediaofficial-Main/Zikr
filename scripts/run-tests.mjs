@@ -42,6 +42,9 @@ const RUNNERS = {
   "section-visibility-legacy.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Imports verse-references, which carries a server-only guard; needs the server condition.
   "arabic-marks.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Reads the baked occasions artefact through src/lib/server/public-asset, which carries the
+  // server-only guard: without the server condition it throws on import instead of falling back.
+  "ramadan-season-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the baked audio artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],

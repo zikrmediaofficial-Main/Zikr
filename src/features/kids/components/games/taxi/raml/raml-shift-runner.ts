@@ -28,7 +28,7 @@ const MAX_STEPS_PER_FRAME = 8;
 const MAX_FRAME_SECONDS = 0.25;
 
 export type ShiftScene = {
-  snapshot: () => { x: number; z: number; heading: number; speed: number; damage: number };
+  snapshot: () => { x: number; z: number; heading: number; speed: number; damage: number; street?: string };
   setPassengerAt: (point: { x: number; z: number }) => boolean;
   setDestinationAt: (point: { x: number; z: number }) => boolean;
   clearMarkers: () => void;
@@ -132,7 +132,7 @@ export class RamlShiftRunner {
   private step(dt: number) {
     const snapshot = this.scene.snapshot();
     const events = this.shift.update(
-      { x: snapshot.x, z: snapshot.z, speed: snapshot.speed, heading: snapshot.heading, damage: snapshot.damage },
+      { x: snapshot.x, z: snapshot.z, speed: snapshot.speed, heading: snapshot.heading, damage: snapshot.damage, street: snapshot.street },
       dt,
     );
     for (const event of events) this.callbacks.onEvent(event);

@@ -17,6 +17,36 @@ export type FrameDiversityReport = {
   warnings?: string[];
 };
 
+export type MediaMeasurements = {
+  /** Mean luminance (0-255) of the frame at 0s, the poster a viewer sees before anything moves. */
+  firstFrameLuma?: number;
+  /** Share of consecutive sampled frames that are not near-duplicates, 0 to 1. */
+  motionShare?: number;
+};
+
+/**
+ * The media gate's two numbers, from a report that already measured the frames.
+ *
+ * `motionShare` is the complement of the near-duplicate ratio over consecutive samples: the QA already
+ * counts how many adjacent pairs are near-identical, and the gate asks what share moves. A film with a
+ * single sample has no pairs and therefore no measurement, not a share of 1.
+ */
+export function mediaMeasurements(
+  report: Pick<FrameDiversityReport, "frameCount" | "nearDuplicateFrames">,
+  firstFrameLuma: number | null,
+): MediaMeasurements {
+  const pairs = Math.max(0, report.frameCount - 1);
+  const measurements: MediaMeasurements = {};
+  if (firstFrameLuma !== null && Number.isFinite(firstFrameLuma)) {
+    measurements.firstFrameLuma = Math.round(firstFrameLuma * 10) / 10;
+  }
+  if (pairs > 0) {
+    const moving = Math.max(0, pairs - report.nearDuplicateFrames);
+    measurements.motionShare = Math.round((moving / pairs) * 1000) / 1000;
+  }
+  return measurements;
+}
+
 export type VideoMediaFacts = {
   videoCodec: string;
   audioCodec: string;
@@ -152,6 +182,14 @@ export type QaSnapshot = {
    * snapshot written before the envelope existed still verifies; a reader may only widen as far
    * as mediaDurationLimitFor allows, which is why a tampered value cannot open a hole.
    */
+  /**
+   * The two numbers the media gate measures a film by: the luminance of the frame at 0s, and the share
+   * of consecutive samples that move. Not part of the digest, like `envelope`, so a snapshot written
+   * before they were recorded still verifies. A number that was not measured is absent rather than
+   * zero: a zero luma is a black first frame, which is a finding, and a missing measurement is a
+   * different fact that the gate must refuse rather than read as a finding.
+   */
+  measurements?: MediaMeasurements;
   envelope?: {
     maxDurationSeconds: number;
     /**

@@ -62,12 +62,30 @@ test("a retired dataset is removed, and so is a path the previous manifest decla
   );
 });
 
-test("every declared pack file says where it comes from", () => {
+test("every declared pack file says where it comes from and whether the repository carries it", () => {
   for (const [file, declaration] of Object.entries(PACK_FILES)) {
     assert.ok(
       typeof declaration.generatedBy === "string" && declaration.generatedBy.length > 0,
       `${file} must name the script that writes it; a bare name is how the next one gets missed`,
     );
+    // "May live in this directory" and "is carried in the repository" are different questions. The
+    // sitemap artefact answers yes then no, and the refresh's restore step reads this field so the
+    // difference does not fail it.
+    assert.equal(
+      typeof declaration.carriedInRepository,
+      "boolean",
+      `${file} must say whether the repository carries it, because the restore step cannot restore what main does not have`,
+    );
   }
   assert.ok(RETIRED_DATASET_FILES.includes("hadith.json"));
+});
+
+test("a file the repository does not carry is still kept by the prune", () => {
+  const { keep } = planPackPrune({
+    files: ["manifest.json", "sitemap-entries.json", "ayahs.json"],
+    declaredPaths,
+    previousPaths: [],
+  });
+  assert.deepEqual(keep, ["sitemap-entries.json"], "the sitemap artefact lives in the pack directory and must not be pruned");
+  assert.equal(PACK_FILES["sitemap-entries.json"].carriedInRepository, false);
 });
