@@ -73,6 +73,15 @@ import {
  * there is room for traffic and street life later.
  */
 
+/** One simulation step. 60 Hz is the rate the drive model was tuned at. */
+const FIXED_STEP = 1 / 60;
+/** Most steps one frame may take, so a slow frame cannot spiral. */
+const MAX_STEPS_PER_FRAME = 8;
+/** A frame longer than this is a stall, not a frame: its time is not caught up. */
+const MAX_FRAME_SECONDS = 0.25;
+/** How far the car may drive before the street's fronts are rebuilt around it. */
+const STREET_DETAIL_METRES = 70;
+
 export type RamlHud = {
   money: number;
   damage: number;
@@ -1193,6 +1202,10 @@ export class RamlScene {
   /** Damage taken on this leg, charged at the workshop when the fare settles. */
   private pendingDamage = 0;
   private lastFrame = 0;
+  private accumulator = 0;
+  /** The fronts, props and balconies around the car, rebuilt as it moves. */
+  private detail: THREE.Group | null = null;
+  private detailAt = { x: Number.NaN, z: Number.NaN };
   private frame = 0;
   private running = false;
   private hudClock = 0;
@@ -1341,9 +1354,12 @@ export class RamlScene {
     this.scene.add(buildRails(options.chunk));
     // The four shops from the verified list, on the fronts nearest the start.
     const ramlShops = (shopData as { shops: Shop[] }).shops.filter((shop) => shop.district === "raml");
-    this.scene.add(buildShopfronts(options.chunk, ramlShops, [this.state.x, this.state.z]));
-    this.scene.add(buildStreetProps(options.chunk, [this.state.x, this.state.z]));
-    this.scene.add(buildBalconies(options.chunk, [this.state.x, this.state.z], 4));
+    // The street's fronts are built around the car and rebuilt as it moves, not
+    // once at the spawn: built once, the shopfronts, awnings, signs, balconies
+    // and props were all left behind at the start, and every street the player
+    // drove to - including the one the first fare sends him to - was bare
+    // extruded boxes. That is what "it does not look like Alexandria" was.
+    this.buildStreetDetail();
     // The street's own building records: rooflines and water tanks, and the
     // per-building facade colour below.
     const records = (buildingData as { buildings: Array<{ index: number; height_m: number }> }).buildings;
@@ -1834,6 +1850,37 @@ export class RamlScene {
     this.moveStreet(0);
   }
 
+  /**
+   * The street detail around the car: shopfronts, signs, awnings, balconies and
+   * props. Rebuilt when the car has moved far enough that the old ones are
+   * behind it, and the old geometry is disposed so a long shift does not leak.
+   */
+  private buildStreetDetail() {
+    const moved = Math.hypot(this.state.x - this.detailAt.x, this.state.z - this.detailAt.z);
+    if (this.detail && moved < STREET_DETAIL_METRES) return;
+    if (this.detail) {
+      this.scene.remove(this.detail);
+      this.detail.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+        else material.dispose();
+      });
+      this.detail = null;
+    }
+    const group = new THREE.Group();
+    const ramlShops = (shopData as { shops: Shop[] }).shops.filter((shop) => shop.district === "raml");
+    const near: [number, number] = [this.state.x, this.state.z];
+    group.add(buildShopfronts(this.chunk, ramlShops, near));
+    group.add(buildStreetProps(this.chunk, near));
+    group.add(buildBalconies(this.chunk, near, 4));
+    this.detail = group;
+    this.detailAt = { x: this.state.x, z: this.state.z };
+    this.scene.add(group);
+  }
+
   private clearStreet() {
     for (const mesh of [this.carPaint, this.carDark, this.carShade, ...this.walkerMeshes]) {
       if (!mesh) continue;
@@ -1849,11 +1896,136 @@ export class RamlScene {
     this.walkerActors.length = 0;
   }
 
+  /**
+   * Where the roads meet, so a car can leave one street for the next.
+   *
+   * The ends are joined the same way the router joins them - within nine metres
+   * of each other - because that is what a junction looks like in this extract.
+   * Built once per chunk.
+   */
+  private junctionMap: Map<ChunkRoad, Array<{ road: ChunkRoad; at: number; direction: 1 | -1; fromEnd: 0 | 1 }>> | null = null;
+
+  /**
+   * Where a car can go when it runs out of street.
+   *
+   * Two roads meet either end to end or, far more often in an OSM extract, when
+   * one road's end lands in the middle of another - a side street meeting a main
+   * one. Joining only end to end left the network in 45 pieces with a largest
+   * piece of eight roads, so a car had nowhere to go but back the way it came.
+   * Here an end joins any point of any driveable road within nine metres, which
+   * is what a T-junction is.
+   */
+  private junctions() {
+    if (this.junctionMap) return this.junctionMap;
+    const roads = this.chunk.roads.filter((road) => road.w >= 5);
+    const map = new Map<ChunkRoad, Array<{ road: ChunkRoad; at: number; direction: 1 | -1; fromEnd: 0 | 1 }>>();
+    for (const road of roads) {
+      const list: Array<{ road: ChunkRoad; at: number; direction: 1 | -1; fromEnd: 0 | 1 }> = [];
+      for (const fromEnd of [0, 1] as const) {
+        const [ex, ez] = fromEnd === 0 ? road.p[0] : road.p[road.p.length - 1];
+        for (const other of roads) {
+          if (other === road) continue;
+          let travelled = 0;
+          for (let index = 1; index < other.p.length; index += 1) {
+            const [ax, az] = other.p[index - 1];
+            const [bx, bz] = other.p[index];
+            const dx = bx - ax;
+            const dz = bz - az;
+            const lengthSquared = dx * dx + dz * dz;
+            const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((ex - ax) * dx + (ez - az) * dz) / lengthSquared));
+            const px = ax + t * dx;
+            const pz = az + t * dz;
+            const gap = Math.hypot(px - ex, pz - ez);
+            const at = travelled + t * Math.sqrt(lengthSquared);
+            if (gap <= 9) {
+              list.push({ road: other, at, direction: 1, fromEnd });
+              list.push({ road: other, at, direction: -1, fromEnd });
+            }
+            travelled += Math.sqrt(lengthSquared);
+          }
+        }
+      }
+      map.set(road, list);
+    }
+    this.junctionMap = map;
+    return map;
+  }
+
+  /**
+   * The next street for a car that has run out of its own.
+   *
+   * Before this the car was put back at the other end of the street it was on:
+   * with 40 cars on a median street of 115 m at 6 m/s that is two cars a second
+   * vanishing somewhere in the city and appearing somewhere else, and a car that
+   * appears at the end of the street the player is looking down reads as a car
+   * driving out of a wall.
+   */
+  private handOverCar(actor: StreetActor, past: number): boolean {
+    const atEnd: 0 | 1 = past > actor.length ? 1 : 0;
+    const lane = Math.abs(actor.offset);
+    const travel = actor.direction === 1 ? this.headingOf(actor.road, actor.distance) : this.headingOf(actor.road, actor.distance) + Math.PI;
+    const options = (this.junctions().get(actor.road) ?? []).filter((option) => option.fromEnd === atEnd);
+    let best: { road: ChunkRoad; at: number; direction: 1 | -1 } | null = null;
+    let bestDot = -2;
+    for (const option of options) {
+      const segment = this.headingOf(option.road, option.at) + (option.direction === 1 ? 0 : Math.PI);
+      const dot = Math.cos(segment) * Math.cos(travel) + Math.sin(segment) * Math.sin(travel);
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = { road: option.road, at: option.at, direction: option.direction };
+      }
+    }
+    if (best && bestDot > -0.2) {
+      const entry = roadPointAt(best.road, best.at);
+      const heading = entry.heading + (best.direction === 1 ? 0 : Math.PI);
+      // Nothing drives into the side of a car that is already there.
+      const busy = this.carActors.some((other) => {
+        if (other === actor) return false;
+        const point = roadPointAt(other.road, other.distance);
+        if (Math.hypot(point.x - entry.x, point.z - entry.z) >= 8) return false;
+        // Only a car going the same way blocks the entry: two cars meeting at a
+        // junction from different streets would otherwise hold each other for
+        // ever, which is a worse defect than the one being fixed.
+        const theirs = point.heading + (other.direction < 0 ? Math.PI : 0);
+        return Math.cos(theirs - heading) > 0;
+      });
+      if (busy) {
+        actor.distance = atEnd === 1 ? actor.length : 0;
+        return false;
+      }
+      actor.road = best.road;
+      actor.length = roadLength(best.road);
+      actor.distance = best.at;
+      actor.direction = best.direction;
+      actor.offset = (actor.direction === 1 ? -1 : 1) * lane;
+      return true;
+    }
+    // A dead end: turn round in the street rather than teleport across the map.
+    actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
+    actor.offset = -actor.offset;
+    actor.distance = atEnd === 1 ? actor.length : 0;
+    return false;
+  }
+
+  /** The centre-line heading at a distance along a road. */
+  private headingOf(road: ChunkRoad, distance: number) {
+    return roadPointAt(road, distance).heading;
+  }
+
   private moveStreet(dt: number) {
-    const place = (actor: StreetActor, y: number) => {
-      actor.distance += actor.speed * dt * actor.direction;
-      if (actor.distance > actor.length) actor.distance -= actor.length;
-      if (actor.distance < 0) actor.distance += actor.length;
+    const place = (actor: StreetActor, y: number, scale = 1) => {
+      actor.distance += actor.speed * scale * dt * actor.direction;
+      if (actor.distance > actor.length || actor.distance < 0) {
+        const isCar = this.carActors.includes(actor);
+        if (isCar) {
+          this.handOverCar(actor, actor.distance);
+        } else {
+          // A walker turns round at the end of the pavement rather than
+          // teleporting to the other end of the street.
+          actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
+          actor.distance = Math.max(0, Math.min(actor.length, actor.distance));
+        }
+      }
       const point = roadPointAt(actor.road, actor.distance);
       const nx = -Math.sin(point.heading);
       const nz = Math.cos(point.heading);
@@ -1864,8 +2036,35 @@ export class RamlScene {
       this.spot.updateMatrix();
     };
 
+    // Where every car is right now, so a car can see what is in front of it.
+    // Before this the street's cars drove through the player's taxi and through
+    // each other, which is what "the collisions are broken" looks like from the
+    // driver's seat: traffic that cannot be hit and cannot hit you.
+    const here = this.carActors.map((actor) => {
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const heading = point.heading + (actor.direction < 0 ? Math.PI : 0);
+      return { x: point.x + nx * (actor.offset + (actor.swerve ?? 0)), z: point.z + nz * (actor.offset + (actor.swerve ?? 0)), heading };
+    });
+    const blocked = this.carActors.map((actor, index) => {
+      const me = here[index];
+      const forwardTo = (x: number, z: number) => {
+        const dx = x - me.x;
+        const dz = z - me.z;
+        return { ahead: dx * Math.cos(me.heading) + dz * Math.sin(me.heading), side: Math.abs(-dx * Math.sin(me.heading) + dz * Math.cos(me.heading)) };
+      };
+      const taxi = forwardTo(this.state.x, this.state.z);
+      if (taxi.ahead > 0 && taxi.ahead < 9 && taxi.side < 2.4) return true;
+      for (let other = 0; other < here.length; other += 1) {
+        if (other === index) continue;
+        const seen = forwardTo(here[other].x, here[other].z);
+        if (seen.ahead > 0 && seen.ahead < 7 && seen.side < 2) return true;
+      }
+      return false;
+    });
     this.carActors.forEach((actor, index) => {
-      place(actor, 0);
+      place(actor, 0, blocked[index] ? 0 : 1);
       this.carPaint?.setMatrixAt(index, this.spot.matrix);
       this.carDark?.setMatrixAt(index, this.spot.matrix);
     });
@@ -2245,11 +2444,25 @@ export class RamlScene {
     this.running = true;
     this.lastFrame = performance.now();
     this.callbacks.onReady();
+    // A fixed step with an accumulator, so the car drives the same on every
+    // device. The loop used to pass the frame time straight through, clamped at
+    // 0.05 s: on a phone below 20 fps that made the whole world run in slow
+    // motion - three quarters speed at 15 fps, half speed at 10 - which reads as
+    // a slow car rather than as a slow phone.
     const loop = (now: number) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+      const frame = Math.min(MAX_FRAME_SECONDS, (now - this.lastFrame) / 1000);
       this.lastFrame = now;
-      this.tick(dt);
+      this.accumulator += frame;
+      let steps = 0;
+      while (this.accumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
+        this.tick(FIXED_STEP);
+        this.accumulator -= FIXED_STEP;
+        steps += 1;
+      }
+      // A frame that cannot be caught up (a backgrounded tab, a stall) drops its
+      // time instead of banking it and then lurching to catch up.
+      if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
@@ -2387,6 +2600,7 @@ export class RamlScene {
     }
 
     this.moveStreet(dt);
+    this.buildStreetDetail();
     this.resolveActors(dt);
     this.applyCamera();
     this.renderer.render(this.scene, this.camera);
