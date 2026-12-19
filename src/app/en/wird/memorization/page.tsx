@@ -4,10 +4,6 @@ import * as arabicPage from "@/app/(ar)/wird/memorization/page";
 import ArabicPage from "@/app/(ar)/wird/memorization/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
-// Not force-dynamic: neither this page nor anything it imports reads the database or a request API,
-// so it is prerendered at build and costs a visitor no database work at all. It was declared dynamic
-// rather than made dynamic by what it does.
-
 export default withEnglishLocale(ArabicPage);
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/wird/memorization");
