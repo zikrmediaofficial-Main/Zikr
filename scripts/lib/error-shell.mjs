@@ -29,6 +29,11 @@ export const ERROR_SHELL_MARKER = 'id="__next_error__"';
 export const ERROR_SHELL_EXEMPT_ROUTES = new Map([
   ["/404", "the not-found document renders through the same boundary; its status is 404, not 200"],
   ["/_not-found", "Next's own name for the not-found document"],
+  // The global error boundary is a page whose whole job is to be an error document: Next
+  // prerenders it so it can be served when the app throws before React hydrates. Its document
+  // is a shell by definition. Found the hard way - the first deploy carrying this guard refused
+  // at step 27 on 19 December 2026 naming exactly this route, 1 of 7,080 documents read.
+  ["/_global-error", "the global error boundary is an error document on purpose; it is what renders when the app throws"],
 ]);
 
 /**
