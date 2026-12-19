@@ -69,12 +69,12 @@ const SELECT = `(
 out body;
 >;
 out skel qt;`;
-const QUERY = `[out:json][timeout:180][date:"${SOURCE_DATE}"]\n${SELECT}`;
+const QUERY = `[out:json][timeout:180][date:"${SOURCE_DATE}"];\n${SELECT}`;
 // Some mirrors refuse a date-pinned query outright. Asking for the current data
 // instead is worth trying, because the comparison to the committed chunk still
 // fails loudly if the map has moved - but the result is then NOT date-pinned and
 // the run says so, so nobody mistakes it for a reproduction.
-const QUERY_UNDATED = `[out:json][timeout:180]\n${SELECT}`;
+const QUERY_UNDATED = `[out:json][timeout:180];\n${SELECT}`;
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
@@ -94,7 +94,10 @@ async function fetchExtract(target) {
       });
       const text = await response.text();
       if (!response.ok) {
-        console.error(`${endpoint}: HTTP ${response.status}`);
+        // Overpass says what is wrong with the query in the body of a 400, and a
+        // bare status is the difference between "the network" and "our query".
+        const detail = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+        console.error(`${endpoint}: HTTP ${response.status} - ${detail}`);
         continue;
       }
       let parsed;
