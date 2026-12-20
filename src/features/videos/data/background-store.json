@@ -712,6 +712,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-interior-morning-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-interior-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-interior-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "painted-mountain-window-night-pan",
       "family": "painted",
       "register": "poster",
@@ -1421,8 +1431,16 @@
       "plateIds": [
         "painted-harbour-night-pan",
         "painted-interior-lamp-night-pan",
-        "painted-mountain-window-night-pan",
-        "painted-ruins-lantern-night-pan"
+        "painted-interior-morning-sway",
+        "painted-mountain-window-night-pan"
+      ]
+    },
+    {
+      "id": "fam-painted-general-4",
+      "topic": "general",
+      "plateIds": [
+        "painted-ruins-lantern-night-pan",
+        "painted-street-lantern-night-pan"
       ]
     },
     {

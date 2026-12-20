@@ -5616,6 +5616,78 @@
       "repoPath": "media/background-store/scenes/painted-interior-lamp-night-sway.mp4"
     },
     {
+      "id": "painted-interior-morning-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-morning.jpg",
+        "plateSha256": "f08d3e5abba4cf06ea461b5682a8bce843645df7ddf1a02893e5fa815172f2a7",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 362744,
+      "sha256": "6438f7a722a3c9725a40829584664e712a133c87642e23cc0939acb4354a2e8d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.57,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.241,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-morning-push.mp4"
+    },
+    {
+      "id": "painted-interior-morning-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-morning.jpg",
+        "plateSha256": "f08d3e5abba4cf06ea461b5682a8bce843645df7ddf1a02893e5fa815172f2a7",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 171290,
+      "sha256": "9e934a00caafb06e7f4e83497ce91d186d54a8f457b44816388f66f08ce2fd7d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.4,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.248,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-morning-sway.mp4"
+    },
+    {
       "id": "painted-mountain-window-night-pan",
       "topic": "general",
       "family": "painted",
