@@ -77,3 +77,40 @@ const callBlock = worker.slice(Math.max(0, call - 500), call + 500);
 assert.ok(callBlock.includes("catch (error)"), "a revalidation failure must never stop the render queue");
 
 console.log("P08 pre-gate revalidation contract passed.");
+
+// --- a handmade film is not a render, and acceptance holds ---
+//
+// On 2026-12-20 the pass refused six films placed by hand, put each row back to pending, and the
+// render worker spent three attempts on rows that carry no narration at all. Two rules now sit
+// beside the one above: a placement row gets its own terminal state instead of the queue, and a
+// film its owner has accepted is not screened again.
+assert.ok(
+  block.includes("if (isPlacementOnlyRequest(row)) {"),
+  "the pass must tell a placement row from a render request",
+);
+const placementGuard = block.indexOf("if (isPlacementOnlyRequest(row)) {");
+const requeueAfter = block.indexOf("const requeuedRows = await supabaseServerAdminRequest");
+assert.ok(placementGuard > 0 && requeueAfter > placementGuard, "and check it before the requeue");
+const placementBranch = block.slice(placementGuard, requeueAfter);
+assert.ok(
+  placementBranch.includes('status: "needs_replacement"'),
+  "a refused placement row records the gap by name",
+);
+assert.ok(
+  placementBranch.includes("error_details: message.slice(0, 2000)"),
+  "and carries the criterion that refused it",
+);
+assert.ok(
+  !placementBranch.includes('status: "pending"'),
+  "a placement row is never put back in the render queue",
+);
+assert.ok(
+  block.includes("content->ownerAcceptance=is.null"),
+  "an accepted film is not screened again, or the acceptance is undone by the next run",
+);
+assert.ok(
+  block.includes("content->p08Refusal=is.null"),
+  "and neither is a film that already records its refusal",
+);
+
+console.log("P08 placement-row and acceptance contracts passed.");

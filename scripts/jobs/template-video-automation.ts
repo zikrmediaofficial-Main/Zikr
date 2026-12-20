@@ -7135,28 +7135,7 @@ export async function revalidateLegacyRendersWithP08(
           },
         ).catch(() => [] as Array<{ id: string }>);
         if (replaced?.[0]?.id) needsReplacement += 1;
-        else {
-          // The status check may not allow needs_replacement yet: the migration that widens it ships
-          // with this change. Falling back to failed keeps the criterion on the row rather than
-          // losing it, which is the one outcome that would make the refusal invisible again.
-          const fallback = await supabaseServerAdminRequest<Array<{ id: string }>>(
-            "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
-              "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
-            {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-              body: JSON.stringify({
-                status: "failed",
-                next_retry_at: null,
-                error_message: "الفيلم الموضوع يدويًا رفضه الفحص الفني P08، ويحتاج إلى استبدال بفيلم مصحح.",
-                error_details: message.slice(0, 2000),
-                updated_at: new Date().toISOString(),
-              }),
-            },
-          ).catch(() => [] as Array<{ id: string }>);
-          if (fallback?.[0]?.id) needsReplacement += 1;
-          else failed += 1;
-        }
+        else failed += 1;
         continue;
       }
       const requeuedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
