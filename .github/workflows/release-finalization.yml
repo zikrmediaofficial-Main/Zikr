@@ -220,6 +220,39 @@ jobs:
       - name: Verify release contract
         run: pnpm release:contract:check
 
+      # The release re-runs the same suite the Quality Gate runs, so it needs the same inputs the
+      # gate builds before it. It had none of them: on 2026-12-20 run 50587916705 got past the
+      # staleness check, the credential checks and the owner-identity check, and then died here on
+      #
+      #   Error: ENOENT: no such file or directory, open 'public/content-bundles/article-files.json'
+      #   ✗ failed: scripts/tests/article-english-body.test.ts
+      #
+      # because public/content-bundles/ is generated and nothing in this job generated it. rg and
+      # ffmpeg are the next two it would have hit: the suite shells out to them and the runner image
+      # carries neither.
+      - name: Install the tools the suite shells out to
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=""
+          command -v rg >/dev/null 2>&1 || missing="${missing} ripgrep"
+          command -v ffmpeg >/dev/null 2>&1 || missing="${missing} ffmpeg"
+          if [[ -n "${missing}" ]]; then
+            sudo apt-get update -qq
+            # shellcheck disable=SC2086
+            sudo apt-get install -y -qq ${missing}
+          fi
+          rg --version | head -n 1
+          ffmpeg -version | head -n 1
+        timeout-minutes: 5
+
+      - name: Generate the content bundles the suite reads
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-content-bundles.mjs
+        timeout-minutes: 5
+
       - name: Re-run release integrity gate
         run: pnpm verify:pr
         timeout-minutes: 15
