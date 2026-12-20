@@ -1,6 +1,9 @@
 # أنبياء الله — الحلقة ٥: صالح عليه السلام | ثمود والناقة
 
-Script for the Thursday 24 December 2026 slot (20:00 Cairo). Written 18 Dec 2026.
+Script for the Monday 21 December 2026 slot (20:00 Cairo). Written 18 Dec 2026.
+The slot is the 21st, not the 24th: the queue row for this film is scheduled
+2026-12-21T18:00:00Z, and 24 December already carries ابراهيم (ibrahim-ep6). Corrected
+20 Dec 2026. The episode file and the sha256 below are unchanged.
 Series: prophets-clay. Episode number 5 (يونس ١، نوح ٢، آدم ٣، هود ٤).
 
 ## Shape
