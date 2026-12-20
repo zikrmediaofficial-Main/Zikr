@@ -1154,6 +1154,78 @@
       "repoPath": "media/background-store/scenes/clay-shelf-beads-morning-sway.mp4"
     },
     {
+      "id": "clay-stairs-lamp-dusk-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-stairs-lamp-dusk.jpg",
+        "plateSha256": "a500c48fc2f6b13f1140e9c5e2a443b2b90658025dc10fda635af119f7eef97c",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 343521,
+      "sha256": "3d397b68e8533f91530cdbc5ffe0731f139f455455d6ab33552e52bd53bca591",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.67,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.393,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-stairs-lamp-dusk-push.mp4"
+    },
+    {
+      "id": "clay-stairs-lamp-dusk-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-stairs-lamp-dusk.jpg",
+        "plateSha256": "a500c48fc2f6b13f1140e9c5e2a443b2b90658025dc10fda635af119f7eef97c",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 161842,
+      "sha256": "c9aa02f4c6c31713274510fdc2cdf5f203f7013c1969d20f98b5cc0e2e99b296",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.36,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.399,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-stairs-lamp-dusk-sway.mp4"
+    },
+    {
       "id": "clay-stall-sacks-morning-push",
       "topic": "hadith",
       "family": "clay",

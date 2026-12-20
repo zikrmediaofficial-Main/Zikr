@@ -162,6 +162,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-stairs-lamp-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/clay-stairs-lamp-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-stairs-lamp-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-stall-sacks-morning-push",
       "family": "clay",
       "register": null,
@@ -1032,9 +1042,14 @@
       "plateIds": [
         "adhkar-room-niche-sway",
         "clay-shelf-beads-morning-push",
-        "set-02-town-street",
-        "set-08-interior-room"
+        "clay-stairs-lamp-dusk-push",
+        "set-02-town-street"
       ]
+    },
+    {
+      "id": "fam-clay-adhkar-2",
+      "topic": "adhkar",
+      "plateIds": ["set-08-interior-room", "set-10-well-palms"]
     },
     {
       "id": "fam-clay-dua-1",
