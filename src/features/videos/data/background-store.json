@@ -992,6 +992,150 @@
       }
     },
     {
+      "id": "painted-interior-lamp-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-interior-lamp-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-interior-lamp-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-interior-lamp-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-mountain-window-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-mountain-window-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-mountain-window-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-mountain-window-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-ruins-lantern-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-ruins-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-ruins-lantern-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-ruins-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-street-lantern-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-street-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-street-lantern-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-street-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",
