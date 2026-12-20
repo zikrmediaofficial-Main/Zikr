@@ -7,7 +7,8 @@
  * ceiling becomes a parameter the render reads rather than a constant buried in it.
  *
  * Three things this file pins down:
- *   1. the parameter exists, defaults to 30, and cannot be set to something absurd by a typo;
+ *   1. the parameter exists, defaults to 60 since 2026-12-20, and cannot be set to something
+ *      absurd by a typo;
  *   2. a narration that does not fit is REFUSED, with both numbers in the message - never cut;
  *   3. it is not the quran ceiling. A chapter film is 90 seconds for a different reason, and the
  *      two must not be collapsed into one number.
@@ -25,26 +26,31 @@ import {
 
 // --- the parameter ---
 
-assert.equal(AUTO_FILM_MAX_SECONDS_DEFAULT, 30, "the auto-film ceiling is 30 seconds by default");
-assert.equal(autoFilmMaxSeconds(undefined), 30, "no setting means the default, not the old 60");
+assert.equal(AUTO_FILM_MAX_SECONDS_DEFAULT, 60, "the auto-film ceiling is 60 seconds by default since 2026-12-20");
+assert.equal(autoFilmMaxSeconds(undefined), 60, "no setting means the default");
 assert.equal(autoFilmMaxSeconds("25"), 25, "the cap is a parameter: 25 is honoured");
-assert.equal(autoFilmMaxSeconds(30), 30);
-assert.equal(autoFilmMaxSeconds("9"), 30, "a typo below the floor falls back to the default");
-assert.equal(autoFilmMaxSeconds("120"), 30, "and so does one above the standard ceiling: a typo must not make a two-minute film");
-assert.equal(autoFilmMaxSeconds("abc"), 30);
-assert.ok(AUTO_FILM_MAX_SECONDS_DEFAULT < MAX_AUTO_VIDEO_SECONDS, "the auto cap sits below the 60-second standard ceiling");
+assert.equal(autoFilmMaxSeconds(30), 30, "and so is the old 30, for a caller that asks for it");
+assert.equal(autoFilmMaxSeconds("9"), 60, "a typo below the floor falls back to the default");
+assert.equal(autoFilmMaxSeconds("120"), 60, "and so does one above the standard ceiling: a typo must not make a two-minute film");
+assert.equal(autoFilmMaxSeconds("abc"), 60);
+assert.ok(AUTO_FILM_MAX_SECONDS_DEFAULT <= MAX_AUTO_VIDEO_SECONDS, "the auto cap cannot exceed the 60-second standard ceiling");
+
+// The refusal rule below is tested against an explicit 30, not against the default: what has to
+// hold is that a cap refuses rather than truncates, whichever number the cap carries.
+const SHORT_CAP = 30;
 
 // --- the cap applies, and it refuses rather than truncates ---
 
 assert.ok(Math.abs(resolveRenderDuration(20, 18, AUTO_FILM_MAX_SECONDS_DEFAULT) - 20.8) < 1e-9, "a 20-second narration fits and keeps its tail");
 assert.ok(Math.abs(resolveRenderDuration(10, 18, AUTO_FILM_MAX_SECONDS_DEFAULT) - 10.8) < 1e-9, "a short narration keeps its own length plus the tail, not the target");
-assert.ok(Math.abs(resolveRenderDuration(29.1, 18, AUTO_FILM_MAX_SECONDS_DEFAULT) - 29.9) < 1e-9, "29.1 seconds of speech fits under 30");
+assert.ok(Math.abs(resolveRenderDuration(29.1, 18, SHORT_CAP) - 29.9) < 1e-9, "29.1 seconds of speech fits under a 30-second cap");
+assert.ok(Math.abs(resolveRenderDuration(44.3, 18, AUTO_FILM_MAX_SECONDS_DEFAULT) - 45.1) < 1e-9, "a 44.3-second narration, the prophets episode that failed on 2026-12-20, fits under the 60-second default");
 
 // The rule that matters: a narration that does not fit fails the render. Cutting it would cut a
 // verse mid-ayah, which is the same class of defect as publishing an unlicensed recording.
 const tooLong = (() => {
   try {
-    resolveRenderDuration(29.5, 18, AUTO_FILM_MAX_SECONDS_DEFAULT);
+    resolveRenderDuration(29.5, 18, SHORT_CAP);
     return null;
   } catch (error) {
     return error as Error;
@@ -54,7 +60,8 @@ assert.ok(tooLong, "29.5 seconds of speech needs 30.3 and must be refused, not t
 assert.match(tooLong.message, /30\.0/, "the refusal names the ceiling");
 assert.match(tooLong.message, /30\.3/, "and the length the audio actually needs");
 assert.match(tooLong.message, /لا يُقص الصوت/, "and says plainly that the audio is not cut");
-assert.throws(() => resolveRenderDuration(49, 18, AUTO_FILM_MAX_SECONDS_DEFAULT), /التعليق أطول/, "a 49-second film is refused under a 30-second cap");
+assert.throws(() => resolveRenderDuration(49, 18, SHORT_CAP), /التعليق أطول/, "a 49-second film is refused under a 30-second cap");
+assert.throws(() => resolveRenderDuration(61, 18, AUTO_FILM_MAX_SECONDS_DEFAULT), /التعليق أطول/, "and a 61-second film is refused under the 60-second default");
 assert.ok(Math.abs(resolveRenderDuration(49, 18, MAX_AUTO_VIDEO_SECONDS) - 49.8) < 1e-9, "and the same film is allowed where the ceiling is 60, so the cap is the only thing that changed");
 
 // --- the two ceilings are different numbers for different reasons ---

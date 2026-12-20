@@ -9,16 +9,18 @@ import {
 // Rule: a script that cannot render is refused where it is written, with the message the render
 // would have given, instead of becoming a failed row hours later.
 //
-// The ceiling does not move. 30 seconds is a measurement (2026-12-17: films of 25s or less earned a
-// median 28.5 views, longer ones 3.0), so the defect this closes is the enforcement point, not the
-// number. On 2026-12-20 six requests died at render this way, five of them written by hand.
+// The ceiling moved on 2026-12-20, from 30 to 60, by the owner's decision: 30 came from a
+// twenty-film views sample, and it was being read as a ceiling on the content rather than on the
+// sample. What this file protects is the enforcement point, not the number: whatever the ceiling
+// is, the writer is told at enqueue instead of the row failing at render hours later. The number
+// lives in one constant, so the enqueue budget and the renderer's refusal cannot disagree.
 
 const ceiling = AUTO_FILM_MAX_SECONDS_DEFAULT;
-assert.equal(ceiling, 30, "the auto ceiling is a measurement and must not move to fit content");
+assert.equal(ceiling, 60, "the auto ceiling is 60 seconds since 2026-12-20");
 
 // The boundary is exact: the budget in characters is what the renderer's own arithmetic allows.
 const budget = narrationCharacterBudget(ceiling);
-assert.equal(budget, 321, `expected a 321-character budget at a 30s ceiling, got ${budget}`);
+assert.equal(budget, 651, `expected a 651-character budget at a 60s ceiling, got ${budget}`);
 assert.ok(estimatedNarrationSeconds("ا".repeat(budget)) + 0.8 <= ceiling, "the last permitted length must fit");
 assert.ok(estimatedNarrationSeconds("ا".repeat(budget + 1)) + 0.8 > ceiling, "one character more must not fit");
 
@@ -39,12 +41,20 @@ assert.throws(
   },
 );
 assert.match(message, /التعليق أطول من حد الفيديو الآلي/, "the refusal must be the renderer's own message");
-assert.match(message, /30\.0/, "the refusal must name the ceiling");
+assert.match(message, /60\.0/, "the refusal must name the ceiling");
 assert.match(message, /اختصار التعليق|اختصر التعليق/, "the refusal must tell the writer what to do");
 
-// The six rows that failed on 2026-12-20 needed 42.2 to 46.4 seconds of audio. Each one is refused
-// here now, and the shortest of them is refused by more than ten seconds of narration.
+// The six rows that failed at render on 2026-12-20 needed 42.2 to 46.4 seconds of audio. They fit
+// under the 60-second ceiling, which is the point of raising it: nothing has to be re-cut for
+// length. What still has to be refused is a script that cannot render at all.
 for (const seconds of [42.2, 44.0, 46.4]) {
+  const characters = Math.ceil((seconds - 0.8) * 11);
+  assert.doesNotThrow(
+    () => assertNarrationFitsAutoCeiling("ا".repeat(characters)),
+    `a ${seconds}s narration fits under a 60-second ceiling`,
+  );
+}
+for (const seconds of [60.5, 75.0, 120.0]) {
   const characters = Math.ceil((seconds - 0.8) * 11);
   assert.throws(
     () => assertNarrationFitsAutoCeiling("ا".repeat(characters)),
