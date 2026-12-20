@@ -10,6 +10,25 @@
   // 2026-12-12 about a third of the day's invocations arrived on that hostname.
   // The canonical hostname is the only public address.
   "workers_dev": false,
+  // The queue database, for ONE read: the public cache version token.
+  //
+  // The token rides in the Worker's cache key, so a bump is what makes a change visible. Reading it
+  // from Supabase means the only thing that invalidates the cache depends on the one service that
+  // can stop answering - and a 402 on that read leaves the Worker on the static token, where a bump
+  // changes nothing and the TTL is the only invalidation left. D1 is not restricted, and the read is
+  // one row against a five-million-a-day allowance.
+  //
+  // READ ONLY. The publisher owns the bump. Two writers of a version token is a cache that
+  // invalidates itself unpredictably, so the site Worker reads this table and never writes it; do
+  // not add a write here because the binding makes it easy.
+  "d1_databases": [
+    {
+      "binding": "CACHE_DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    }
+  ],
+
   "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",

@@ -183,6 +183,31 @@ export async function getInternalGeneratedVideosListing(
   return { videos: listing.videos.filter(isInternalGeneratedVideo), unavailable: listing.unavailable };
 }
 
+/**
+ * Every slug the public detail route is allowed to render, from the same read the route itself
+ * uses - published, general audience, and not hidden by metadata.siteHidden.
+ *
+ * This exists so /videos/[slug] can declare generateStaticParams. Without it the route is purely
+ * dynamic, and on a dynamic route inside a segment with a loading.tsx the shell is flushed with a
+ * 200 before generateMetadata resolves: measured on 20 December, a slug that does not exist at all
+ * answered 200 while /hadith/bukhari/999999 answered 404. Prerendering the slugs that exist is what
+ * makes an unknown one take Next's own 404 path.
+ */
+export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
+  if (!isSupabaseConfigured()) return FALLBACK_VIDEOS.filter((video) => video.published).map((video) => ({ slug: video.slug }));
+  const rows = await supabaseServerContentRequest<Array<{ slug: string; metadata: Record<string, unknown> | null }>>(
+    `/rest/v1/videos?select=slug,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
+    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+  ).catch(error => {
+    console.error("[content] Failed to list published video slugs:", error);
+    return [];
+  });
+  return rows
+    .filter((row) => typeof row.slug === "string" && row.slug.trim())
+    .filter((row) => !isSiteHiddenVideoMetadata(row.metadata))
+    .map((row) => ({ slug: row.slug.trim() }));
+}
+
 export async function getVideoBySlug(slug: string): Promise<Video | null> {
   const safeSlug = encodeURIComponent(slug?.trim() ?? '');
   if (!safeSlug) return null;

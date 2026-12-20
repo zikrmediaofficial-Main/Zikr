@@ -1,0 +1,65 @@
+name: Pooler socket probe (throwaway)
+
+# THROWAWAY. One question, one answer: can a Cloudflare Worker open a TCP connection to the
+# Supabase pooler and get a reply? Nothing else is tested and nothing is written to the database.
+#
+# Why a workflow rather than a local run: the Cloudflare credentials live in this repository's
+# secrets, and the probe has to be a deployed Worker to answer the question at all. Dispatch-only.
+# It deploys to its own name, asks the question, and deletes itself in an always-run step.
+#
+# Delete this workflow, scripts/probes/, and its branch after the read.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Deploy the probe Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # The deployed hostname is the account's workers.dev subdomain, not <worker-name>.workers.dev.
+        # The first run curled the wrong host, could not resolve it, and the job still went green -
+        # which is the failure this workflow exists to avoid reproducing. The URL now comes from
+        # wrangler's own output and the curl below fails the job if it cannot be reached.
+        run: |
+          set -euo pipefail
+          cd scripts/probes
+          npx --yes wrangler@4 deploy --config pooler-probe.wrangler.toml | tee /tmp/deploy.txt
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.txt | head -1)
+          echo "probe url: $URL"
+          test -n "$URL"
+          echo "PROBE_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Ask the pooler, on both ports
+        env:
+          POOLER_HOST: ${{ secrets.SUPABASE_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          HOST="${POOLER_HOST:-aws-0-eu-west-2.pooler.supabase.com}"
+          for PORT in 6543 5432; do
+            echo "--- ${HOST}:${PORT}"
+            # No `|| echo`: a probe that could not be reached measured nothing, and a green job
+            # that measured nothing is the defect this project keeps producing.
+            curl -sS --max-time 30 "${PROBE_URL}/?host=${HOST}&port=${PORT}"
+            echo
+          done
+
+      - name: Delete the probe Worker
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 delete zikr-pooler-probe --force || true

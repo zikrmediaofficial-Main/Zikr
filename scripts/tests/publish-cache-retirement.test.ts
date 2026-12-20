@@ -34,6 +34,10 @@ function deps(overrides: Partial<CacheRetirementDeps> = {}, calls: Call[] = []):
       calls.push({ url });
       return { status: 200 };
     },
+    purgePaths: async paths => {
+      calls.push({ url: "/api/internal/cache/purge", body: JSON.stringify({ paths: [...paths] }) });
+      return { purged: paths.length, requested: paths.length };
+    },
     siteUrl: "https://site.test",
     now: () => 1_767_000_000_000,
     ...overrides,
@@ -55,13 +59,23 @@ function deps(overrides: Partial<CacheRetirementDeps> = {}, calls: Call[] = []):
   const body = JSON.parse(patches[0].body ?? "{}");
   assert.equal(body.version, 1_767_000_000_000, "the version is the clock, not a read-modify-write");
   assert.equal(body.updated_at, new Date(1_767_000_000_000).toISOString());
-  const warmed = calls.filter(call => !call.url.includes("content_cache_version")).map(call => call.url);
+  // The pages the bump warms, after the purge that precedes it. Filtered to the warm calls so
+  // this assertion keeps measuring "which pages are made ready", not the order of every request
+  // the retirement makes - that order is asserted on its own below.
+  const warmed = calls
+    .filter(call => call.url.startsWith("https://site.test"))
+    .map(call => call.url);
   assert.deepEqual(warmed, [
     "https://site.test/videos",
     "https://site.test/en/videos",
     "https://site.test/videos/zikr-36f8a418",
     "https://site.test/en/videos/zikr-36f8a418",
   ]);
+  assert.deepEqual(
+    calls.map(call => call.url).slice(0, 2),
+    ["/rest/v1/content_cache_version?id=eq.public-pages", "/api/internal/cache/purge"],
+    "the bump comes first, and the purge is the first thing after it",
+  );
 }
 
 // 2. Every outcome that is not a publish retires nothing - no bump, no warm, no request at all.
@@ -151,6 +165,44 @@ for (const outcome of ["failed", "deferred", "approval_blocked", "auth_blocked"]
   assert.ok(wrapperStart > 0, "the wrapper must exist");
   const wrapper = service.slice(wrapperStart, wrapperStart + 900);
   assert.ok(wrapper.includes("retireCacheForPublishOutcome(outcome"), "the wrapper must pass the outcome, not a guess");
+}
+
+// 6. THE PURGE RUNS, WITH THE SAME PATHS THE WARM USES, AND BEFORE THE WARM.
+//    The version token retires the cache while it can be read; when the read fails the Worker falls
+//    back to a static token and a bump changes nothing, so the purge is the only invalidation left.
+{
+  const order: string[] = [];
+  const d = deps({
+    purgePaths: async paths => {
+      order.push(`purge:${[...paths].join(",")}`);
+      return { purged: paths.length, requested: paths.length };
+    },
+    fetchImpl: async (url: string) => {
+      order.push(`warm:${url.replace("https://site.test", "")}`);
+      return { status: 200 };
+    },
+  });
+  await retirePublicCacheForVideo({ contentId: "abc" }, d);
+  const purgeIndex = order.findIndex(entry => entry.startsWith("purge:"));
+  const warmIndex = order.findIndex(entry => entry.startsWith("warm:"));
+  assert.ok(purgeIndex >= 0, "a published video must purge its paths");
+  assert.ok(warmIndex > purgeIndex, "the purge must run before the warm, or the warm measures the old bytes");
+  assert.equal(order[purgeIndex], "purge:/videos,/en/videos,/videos/zikr-36f8a418,/en/videos/zikr-36f8a418");
+}
+
+// 7. A PURGE THAT FAILS IS NOT A BUMP THAT SUCCEEDED. A bump that lies about the change being live
+//    is worse than no bump, because everything downstream believes it.
+{
+  const d = deps({
+    purgePaths: async () => {
+      throw new Error("cache purge failed: HTTP 403 forbidden");
+    },
+  });
+  await assert.rejects(
+    () => retirePublicCacheForVideo({ contentId: "abc" }, d),
+    /cache purge failed/,
+    "a failed purge must not be reported as a retired cache",
+  );
 }
 
 console.log("publish cache retirement: 8 groups of assertions passed");

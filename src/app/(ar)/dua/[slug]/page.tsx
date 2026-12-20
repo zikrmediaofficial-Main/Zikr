@@ -4,12 +4,13 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { cache } from 'react';
 import { Container } from '@/components/ui/container';
-import { getDuaBySlug } from '@/features/dua/services/dua';
+import { getDuaBySlug, getPublishedDuaSlugs } from '@/features/dua/services/dua';
 import type { Dua } from '@/features/dua/types/dua';
 import { pageMetadata } from '@/lib/site';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { RelatedContent } from "@/components/content/related-content";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 
 // Not force-dynamic. It was declared dynamic rather than made dynamic by what it does, and the
 // declaration cost every visitor a fresh render. What it does read - published rows, the feed - is
@@ -30,6 +31,31 @@ function hasPublicDuaContent(dua: Dua | null): dua is Dua {
   const title = contentLocale === "en" ? dua?.titleEn : dua?.titleAr;
   const text = contentLocale === "en" ? dua?.textEn : dua?.textAr;
   return Boolean(title?.trim() && text?.trim() && text.trim().length >= MIN_PUBLIC_DUA_CHARS);
+}
+
+// The slugs that exist, so this route is prerendered for them and an unknown one takes Next's own
+// 404 path. Without params the route is purely dynamic, and a dynamic route inside a segment with a
+// loading.tsx flushes a 200 shell before generateMetadata resolves - measured on 20 December, a dua
+// that does not exist answered 200. Verify a 404 by fetching the URL; the throw proves nothing.
+// Prerendered, not rendered per request - and this line is what makes that true.
+//
+// generateStaticParams alone was not enough: the page's own data read is a no-store fetch, and Next
+// abandons static generation for a route whose render performs one, discarding the params with the
+// route. The build printed ƒ for this route and said why in its own words ("couldn't be rendered
+// statically because it used no-store fetch"). A dynamic route inside a segment with loading.tsx
+// flushes the 200 shell before generateMetadata resolves, which is why an unknown slug answered 200
+// with the throw already in place.
+//
+// force-static is the pattern the companion and hadith detail routes already use, and it is what
+// turns the no-store read into a build-time read. dynamicParams stays at its default, so a slug
+// published after the build still renders on demand - and its metadata throw lands before the
+// response starts, so it answers 404 rather than 200.
+export const dynamic = "force-static";
+
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await getPublishedDuaSlugs();
+  return skipPrerenderWhenReadFailed("/dua/[slug]", mark, params);
 }
 
 export async function generateMetadata({

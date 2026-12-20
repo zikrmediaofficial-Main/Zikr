@@ -179,7 +179,16 @@ async function filterOfflineCompanionsByPublicationState(
   );
 }
 
-export async function getPublishedCompanions(): Promise<CompanionSummary[]> {
+export type CompanionListing = { companions: CompanionSummary[]; unavailable: boolean };
+
+/**
+ * The listing, and whether it is empty because nobody wrote anything or because the database did
+ * not answer. The page cannot tell those apart from the array alone, and the empty state says
+ * "no published biographies yet" - a claim about the content team's work. When the read fails and
+ * the bundled fallback is empty too, the page must say the biographies are unavailable rather than
+ * put those words in the reader's mouth.
+ */
+async function loadPublishedCompanions(): Promise<CompanionListing> {
   let offline: CompanionSummary[] = [];
   try {
     offline = await loadOfflineCompanions();
@@ -189,9 +198,20 @@ export async function getPublishedCompanions(): Promise<CompanionSummary[]> {
 
   const database = isSupabaseConfigured() ? await getDatabaseCompanions() : null;
   const fallback = offline.length ? offline : FALLBACK_COMPANIONS;
-  if (database?.length) return resolveCanonicalPublished(database, fallback);
+  if (database?.length) return { companions: resolveCanonicalPublished(database, fallback), unavailable: false };
 
-  return filterOfflineCompanionsByPublicationState(fallback);
+  const companions = await filterOfflineCompanionsByPublicationState(fallback);
+  // Only a failed read that also left nothing to show is "unavailable". A failed read that the
+  // bundled catalogue covers is still a page with biographies on it.
+  return { companions, unavailable: database === null && companions.length === 0 };
+}
+
+export async function getPublishedCompanions(): Promise<CompanionSummary[]> {
+  return (await loadPublishedCompanions()).companions;
+}
+
+export async function getPublishedCompanionsState(): Promise<CompanionListing> {
+  return loadPublishedCompanions();
 }
 
 export async function searchPublishedCompanions(query: string): Promise<CompanionSummary[]> {

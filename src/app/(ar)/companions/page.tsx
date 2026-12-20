@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SectionHeader } from "@/components/ui/section-header";
 import { companionCategoryLabel } from "@/features/companions/utils/companions";
-import { getPublishedCompanions } from "@/features/companions/services/companions";
+import { getPublishedCompanionsState } from "@/features/companions/services/companions";
 
 export const metadata: Metadata = pageMetadata({
   title: "الصحابة رضي الله عنهم",
@@ -31,6 +31,8 @@ const COPY = {
       "تراجم ومواقف أصحاب النبي محمد ﷺ مع نبذة المصدر والمراجع التعليمية. هذا فهرس معرفي متدرج يُضاف إليه المحتوى على دفعات مراجعة، ولا يدّعي حصر جميع من ثبتت لهم الصحابة في سجل واحد.",
     emptyTitle: "لا تتوفر تراجم منشورة حاليًا",
     emptyBody: "ستظهر التراجم هنا بعد إضافتها ومراجعتها من فريق المحتوى.",
+    unavailableTitle: "تعذّر تحميل التراجم الآن",
+    unavailableBody: "التراجم موجودة، لكن لم نتمكن من قراءتها في هذه اللحظة. حاول مرة أخرى بعد قليل.",
     count: (count: number, category: string) =>
       category === "أمهات المؤمنين" ? `${count} صحابية` : `${count} صحابي`,
     footnote:
@@ -43,6 +45,8 @@ const COPY = {
       "Biographies and situations from the lives of the Companions of the Prophet Muhammad ﷺ, with their sources and teaching references. This is a growing index, added to in reviewed batches; it does not claim to list everyone whose companionship is established.",
     emptyTitle: "No published biographies yet",
     emptyBody: "Biographies appear here once the content team has added and reviewed them.",
+    unavailableTitle: "The biographies could not be loaded just now",
+    unavailableBody: "The biographies are there, but we could not read them at this moment. Please try again in a little while.",
     count: (count: number, category: string) =>
       category === "The Mothers of the Believers"
         ? `${count} mothers of the believers`
@@ -59,7 +63,7 @@ export default async function CompanionsPage() {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   const copy = isEnglish ? COPY.en : COPY.ar;
-  const companions = await getPublishedCompanions();
+  const { companions, unavailable } = await getPublishedCompanionsState();
   const displayCompanions = companions;
   const grouped = displayCompanions.reduce<Record<string, typeof displayCompanions>>(
     (acc, companion) => {
@@ -82,9 +86,16 @@ export default async function CompanionsPage() {
       </section>
 
       {displayCompanions.length === 0 ? (
+        // Two different sentences, because they are two different facts. "No published
+        // biographies yet" is a claim about the content team's work; when the database did not
+        // answer, saying it would put words in their mouth that the reader believes.
         <Card className="p-8 text-center space-y-3">
-          <h2 className="text-xl font-bold text-brand-gold">{copy.emptyTitle}</h2>
-          <p className="arabic-muted leading-7">{copy.emptyBody}</p>
+          <h2 className="text-xl font-bold text-brand-gold">
+            {unavailable ? copy.unavailableTitle : copy.emptyTitle}
+          </h2>
+          <p className="arabic-muted leading-7">
+            {unavailable ? copy.unavailableBody : copy.emptyBody}
+          </p>
         </Card>
       ) : (
         Object.entries(grouped).map(([category, items]) => (
