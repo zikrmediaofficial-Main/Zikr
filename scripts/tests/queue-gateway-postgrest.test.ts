@@ -48,3 +48,36 @@ import { buildSelect, parsePath, term } from "../../src/lib/queue-gateway/postgr
 assert.throws(() => term("status", "like.queued%"), /Unsupported operator/);
 
 console.log("queue-gateway-postgrest: OK - the claim, the due window, json paths, arrays, ordering and refusal all translate");
+
+// ---------------------------------------------------------------------------------------------
+// The same translator, told the backend is Postgres. This is what makes the swap a dialect rather
+// than a second implementation: every case above has to mean the same thing, and the four places
+// where SQLite and Postgres differ have to differ correctly.
+import { toPostgresParams } from "../../src/lib/queue-gateway/postgrest";
+
+{
+  const query = parsePath("/rest/v1/social_publish_queue?id=eq.abc&status=eq.queued", "postgres");
+  assert.equal(query.where.sql, '"id" = ? AND "status" = ?');
+  assert.deepEqual(query.where.params, ["abc", "queued"]);
+  assert.equal(toPostgresParams(query.where.sql), '"id" = $1 AND "status" = $2');
+}
+
+{
+  const query = parsePath("/rest/v1/videos?metadata->>videoGenerationRequestId=eq.3e4b", "postgres");
+  assert.equal(query.where.sql, `("metadata"->>'videoGenerationRequestId') = ?`);
+}
+
+{
+  const filter = term("target_platforms", "cs.{youtube}", "postgres");
+  assert.equal(
+    filter.sql,
+    "EXISTS (SELECT 1 FROM jsonb_array_elements_text(\"target_platforms\") AS element WHERE element = ?)",
+  );
+}
+
+{
+  const filter = term("status", "neq.retired", "postgres");
+  assert.equal(filter.sql, '"status" IS DISTINCT FROM ?');
+}
+
+console.log("queue-gateway-postgrest: Postgres dialect - json paths, containment, null-safe inequality and $n parameters all translate");

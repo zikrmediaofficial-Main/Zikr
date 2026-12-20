@@ -21,14 +21,30 @@
 
 export type Filter = { sql: string; params: unknown[] };
 
+/**
+ * Which database the SQL is for.
+ *
+ * The translator emits one shape of SQL and the dialect decides the four places where SQLite and
+ * Postgres differ: how a json path is read, how array containment is tested, how "not equal" treats
+ * NULL, and how a parameter is written. Keeping it a parameter rather than a second translator is
+ * what makes the gateway backend-agnostic: if the direct Postgres connection survives, the same
+ * code, the same boundary and the same tests serve the real tables instead of a copy.
+ */
+export type Dialect = 'sqlite' | 'postgres';
+
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict']);
 
-export function columnExpr(raw: string): string {
-  // col->>key becomes a JSON text extraction; col stays a column.
+export function columnExpr(raw: string, dialect: Dialect = 'sqlite'): string {
+  // col->>key is a JSON text extraction; col is a column. SQLite has one function for both,
+  // Postgres has two operators and they are not interchangeable.
   const arrow = raw.split('->>');
-  if (arrow.length === 2) return `json_extract("${arrow[0]}", '$.${arrow[1]}')`;
+  if (arrow.length === 2) {
+    return dialect === 'postgres' ? `("${arrow[0]}"->>'${arrow[1]}')` : `json_extract("${arrow[0]}", '$.${arrow[1]}')`;
+  }
   const arrowJson = raw.split('->');
-  if (arrowJson.length === 2) return `json_extract("${arrowJson[0]}", '$.${arrowJson[1]}')`;
+  if (arrowJson.length === 2) {
+    return dialect === 'postgres' ? `("${arrowJson[0]}"->'${arrowJson[1]}')` : `json_extract("${arrowJson[0]}", '$.${arrowJson[1]}')`;
+  }
   return `"${raw}"`;
 }
 
@@ -40,8 +56,8 @@ function literal(value: string): unknown {
 }
 
 /** One `col=op.value` term. */
-export function term(rawKey: string, rawValue: string): Filter {
-  const col = columnExpr(rawKey);
+export function term(rawKey: string, rawValue: string, dialect: Dialect = 'sqlite'): Filter {
+  const col = columnExpr(rawKey, dialect);
   const dot = rawValue.indexOf('.');
   if (dot < 0) throw new Error(`Unsupported filter ${rawKey}=${rawValue}`);
   const op = rawValue.slice(0, dot);
@@ -51,7 +67,10 @@ export function term(rawKey: string, rawValue: string): Filter {
     case 'eq':
       return { sql: `${col} = ?`, params: [literal(value)] };
     case 'neq':
-      return { sql: `${col} IS NOT ?`, params: [literal(value)] };
+      // SQLite's IS NOT is Postgres's IS DISTINCT FROM: both are null-safe, and = would not be.
+      return dialect === 'postgres'
+        ? { sql: `${col} IS DISTINCT FROM ?`, params: [literal(value)] }
+        : { sql: `${col} IS NOT ?`, params: [literal(value)] };
     case 'gt':
       return { sql: `${col} > ?`, params: [value] };
     case 'gte':
@@ -81,7 +100,9 @@ export function term(rawKey: string, rawValue: string): Filter {
       const inner = value.replace(/^\{/, '').replace(/\}$/, '');
       const parts = inner ? inner.split(',').filter(Boolean) : [];
       if (parts.length === 0) return { sql: '1 = 1', params: [] };
-      const clauses = parts.map(() => `EXISTS (SELECT 1 FROM json_each(${col}) WHERE json_each.value = ?)`);
+      const clauses = parts.map(() => dialect === 'postgres'
+        ? `EXISTS (SELECT 1 FROM jsonb_array_elements_text(${col}) AS element WHERE element = ?)`
+        : `EXISTS (SELECT 1 FROM json_each(${col}) WHERE json_each.value = ?)`);
       return { sql: clauses.join(' AND '), params: parts };
     }
     default:
@@ -109,7 +130,7 @@ export function splitTop(input: string): string[] {
 }
 
 /** `or=(a.eq.1,b.is.null)` and `and=(...)`, recursively. */
-function group(raw: string, joiner: 'OR' | 'AND'): Filter {
+function group(raw: string, joiner: 'OR' | 'AND', dialect: Dialect = 'sqlite'): Filter {
   const inner = raw.replace(/^\(/, '').replace(/\)$/, '');
   const parts = splitTop(inner);
   const clauses: string[] = [];
@@ -119,15 +140,15 @@ function group(raw: string, joiner: 'OR' | 'AND'): Filter {
     const nestedAnd = /^and\((.*)\)$/.exec(part);
     const eq = part.indexOf('=');
     let piece: Filter;
-    if (nestedOr) piece = group(nestedOr[1], 'OR');
-    else if (nestedAnd) piece = group(nestedAnd[1], 'AND');
-    else if (eq > 0) piece = term(part.slice(0, eq), part.slice(eq + 1));
+    if (nestedOr) piece = group(nestedOr[1], 'OR', dialect);
+    else if (nestedAnd) piece = group(nestedAnd[1], 'AND', dialect);
+    else if (eq > 0) piece = term(part.slice(0, eq), part.slice(eq + 1), dialect);
     else {
       // Inside or=(...)/and=(...), PostgREST writes `col.op.value` with no '='. Split at the first
       // dot that follows the column: `scheduled_at.is.null`, `metadata->>key.eq.x`.
       const dot = part.indexOf('.');
       if (dot < 0) throw new Error(`Unsupported group term ${part}`);
-      piece = term(part.slice(0, dot), part.slice(dot + 1));
+      piece = term(part.slice(0, dot), part.slice(dot + 1), dialect);
     }
     clauses.push(piece.sql);
     params.push(...piece.params);
@@ -137,6 +158,7 @@ function group(raw: string, joiner: 'OR' | 'AND'): Filter {
 }
 
 export type ParsedQuery = {
+  dialect: Dialect;
   table: string;
   select: string[];
   where: Filter;
@@ -146,7 +168,7 @@ export type ParsedQuery = {
   onConflict: string[];
 };
 
-export function parsePath(path: string): ParsedQuery {
+export function parsePath(path: string, dialect: Dialect = 'sqlite'): ParsedQuery {
   const clean = path.replace(/^\/?rest\/v1\//, '').replace(/^\//, '');
   const [table, search = ''] = clean.split('?');
   if (!/^[a-z_][a-z0-9_]*$/i.test(table)) throw new Error(`Invalid table ${table}`);
@@ -164,26 +186,26 @@ export function parsePath(path: string): ParsedQuery {
       select = splitTop(value).map((entry) => {
         // "col->>key as alias" is not used today; if it appears, keep the alias and refuse the rest.
         const as = /^(.+?)\s+as\s+([a-z_][a-z0-9_]*)$/i.exec(entry);
-        if (as) return `${columnExpr(as[1])} AS "${as[2]}"`;
+        if (as) return `${columnExpr(as[1], dialect)} AS "${as[2]}"`;
         if (entry === '*') return '*';
-        return columnExpr(entry);
+        return columnExpr(entry, dialect);
       });
       continue;
     }
     if (key === 'order') {
       order = splitTop(value).map((entry) => {
         const [col, dir] = entry.split('.');
-        return `${columnExpr(col)} ${dir === 'desc' ? 'DESC' : 'ASC'}`;
+        return `${columnExpr(col, dialect)} ${dir === 'desc' ? 'DESC' : 'ASC'}`;
       });
       continue;
     }
     if (key === 'limit') { limit = Number(value); continue; }
     if (key === 'offset') { offset = Number(value); continue; }
     if (key === 'on_conflict') { onConflict = value.split(','); continue; }
-    if (key === 'or') { clauses.push(group(value, 'OR')); continue; }
-    if (key === 'and') { clauses.push(group(value, 'AND')); continue; }
+    if (key === 'or') { clauses.push(group(value, 'OR', dialect)); continue; }
+    if (key === 'and') { clauses.push(group(value, 'AND', dialect)); continue; }
     if (RESERVED.has(key)) continue;
-    clauses.push(term(key, value));
+    clauses.push(term(key, value, dialect));
   }
 
   const where: Filter = clauses.length
@@ -193,7 +215,7 @@ export function parsePath(path: string): ParsedQuery {
       }
     : { sql: '1 = 1', params: [] };
 
-  return { table, select, where, order, limit, offset, onConflict };
+  return { dialect, table, select, where, order, limit, offset, onConflict };
 }
 
 export function buildSelect(query: ParsedQuery, countOnly = false): { sql: string; params: unknown[] } {
@@ -240,4 +262,15 @@ export function buildUpdate(query: ParsedQuery, patch: Record<string, unknown>):
 
 export function buildDelete(query: ParsedQuery): { sql: string; params: unknown[] } {
   return { sql: `DELETE FROM "${query.table}" WHERE ${query.where.sql} RETURNING *`, params: [...query.where.params] };
+}
+
+
+/**
+ * Postgres numbers its parameters; SQLite does not. The translator builds with '?' throughout and
+ * this rewrites them in order at the last moment, so there is exactly one place that knows the
+ * difference and no builder has to carry an index.
+ */
+export function toPostgresParams(sql: string): string {
+  let index = 0;
+  return sql.replace(/\?/g, () => `$${(index += 1)}`);
 }
