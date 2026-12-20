@@ -117,6 +117,9 @@ import { APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationDeclarationForWrite } 
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
 import { planAyahPages, parseVideoClipSpec, planClipAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
+import { buildVideoApprovalSnapshotHashForRequest } from "../../src/features/videos/services/video-publish-approval";
+import { clipPointerLine } from "../../src/features/videos/services/film-clip-hook";
+import { queueFilmClipsForRequest } from "./film-clip-hook";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
@@ -5996,12 +5999,55 @@ const assPath = temp + "/captions.ass";
       await concatAudioFiles(partPaths, audioPath, videoOperationSignal(signal, 120_000));
       for (const partPath of partPaths) await rm(partPath, { force: true });
     } else {
+      // A clip plays the film's own audio window, taken from the master that was published.
+      //
+      // The film's audio is a build product - a concatenation of per-ayah parts, or a window of a chapter
+      // file - so rebuilding it for a fifteen-second clip would mean reproducing the film's timeline to the
+      // frame, which is the kind of second implementation that drifts. The master already is that timeline:
+      // the window is cut from it, and the cut is the one the clip was planned with.
+      const clipAudio = (() => {
+        const block = request.content?.clip;
+        if (!block || typeof block !== "object" || Array.isArray(block)) return null;
+        const entry = block as Record<string, unknown>;
+        const masterUrl = typeof entry.masterUrl === "string" ? entry.masterUrl.trim() : "";
+        const inSeconds = Number(entry.inSeconds);
+        const outSeconds = Number(entry.outSeconds);
+        if (!masterUrl || !Number.isFinite(inSeconds) || !Number.isFinite(outSeconds) || outSeconds <= inSeconds) {
+          return null;
+        }
+        return { masterUrl, inSeconds, outSeconds };
+      })();
       const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
       const bundledAyah = parseBundledQuranAyahUrl(audioUrl);
       const bundledAudioPath = bundledAyah
         ? bundledQuranAyahLocalPath(bundledAyah.surahId, bundledAyah.ayahNumber)
         : bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
-      if (audioUrl && bundledAudioPath) {
+      if (clipAudio) {
+        const response = await fetch(clipAudio.masterUrl, {
+          headers: { Accept: "video/mp4" },
+          redirect: "error",
+          signal: videoOperationSignal(signal, 120_000),
+        });
+        if (!response.ok) throw new Error("Clip master download failed (HTTP " + response.status + ").");
+        const masterPath = audioPath + ".master.mp4";
+        await writeFile(masterPath, Buffer.from(await response.arrayBuffer()));
+        try {
+          await execFileAsync(
+            "ffmpeg",
+            [
+              "-y", "-loglevel", "error",
+              "-ss", clipAudio.inSeconds.toFixed(3),
+              "-t", (clipAudio.outSeconds - clipAudio.inSeconds).toFixed(3),
+              "-i", masterPath,
+              "-vn", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+              audioPath,
+            ],
+            { signal, timeout: 120_000 },
+          );
+        } finally {
+          await rm(masterPath, { force: true });
+        }
+      } else if (audioUrl && bundledAudioPath) {
         // Read from the checkout, never over the network: the site's bot filter would refuse
         // the worker's own request and fail every render.
         const bundledBytes = await readFile(bundledAudioPath);
@@ -7889,12 +7935,23 @@ export async function queueSocialItems(
     // queue, and a refusal swallowed into "the link check did not run" would let it through.
     return assertQueueCaption(repaired);
   };
+  // A clip is a video row with its own content type. The approval gate reads `video_clip` to know the row
+  // inherits its parent film's approval instead of carrying a quality review of its own; queued as
+  // `<category>_video` the same row would be published with nothing checked at all.
+  const clipParentUrl = (() => {
+    const block = request.content?.clip;
+    if (!block || typeof block !== "object" || Array.isArray(block)) return "";
+    const url = (block as Record<string, unknown>).parentUrl;
+    return typeof url === "string" ? url.trim() : "";
+  })();
   const buildQueuePayload = (queueTargets: string[], queueAutomationKey: string, scheduledAt: string) => ({
-    content_type: `${request.category || "content"}_video`,
+    content_type: clipParentUrl ? "video_clip" : `${request.category || "content"}_video`,
     content_id: request.id,
     title: request.title,
     body: enqueueCaption([
       buildAutomatedSocialCaption(request, `${siteUrl()}${publicPath}`),
+      // The clip's description points at the film it was cut from. The gate refuses a clip without it.
+      clipParentUrl ? clipPointerLine(clipParentUrl) : "",
       content.audience === "kids" && typeof content.seriesTitle === "string"
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
@@ -9503,6 +9560,43 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           console.error(`[template-video] Social queue is durable but completion state could not be persisted for ${request.id}; stale recovery will finalize it:`, completionError);
         }
         continue;
+      }
+      // A film is not finished until its clips exist. The cut is planned here, from the master that was just
+      // published and the page plan this render used, and written as one render request per unit: the
+      // worker's own clip path draws them, and the publisher holds them until this film is approved.
+      try {
+        const clipOutcome = await queueFilmClipsForRequest({
+          requestId: request.id,
+          title: request.title,
+          category: request.category,
+          audience: String(request.content?.audience ?? "general"),
+          videoUrl: rendered.videoUrl,
+          parentApprovalSnapshotHash:
+            buildVideoApprovalSnapshotHashForRequest({
+              status: "completed",
+              category: request.category,
+              video_url: rendered.videoUrl,
+              source_hash: rendered.sourceHash,
+              content_hash: rendered.contentHash,
+              template_version: rendered.templateVersion,
+              content: request.content,
+            }) ?? "",
+          ayahs: Array.isArray(request.content?.quranAyahs) ? (request.content.quranAyahs as QuranFilmAyah[]) : [],
+          compositionSeed: request.id,
+          sourceHash: rendered.sourceHash,
+          templateVersion: rendered.templateVersion,
+          isClip: Boolean(request.content?.clip),
+        });
+        console.log(
+          `[template-video] Clips for ${request.id}: ${clipOutcome.written} written of ${clipOutcome.planned} planned, ${clipOutcome.refusals.length} refused`,
+        );
+        for (const refusal of clipOutcome.refusals) {
+          console.warn(`[template-video] Clip refused for ${request.id}: ${refusal.reason} - ${refusal.detail}`);
+        }
+      } catch (clipError) {
+        // A film that published without its clips is a gap to fill from the film; it is not a reason to
+        // hold a film that is already good.
+        console.warn(`[template-video] Clip step failed for ${request.id}; the film stands and its clips can be cut from it:`, clipError);
       }
       succeeded += 1;
       console.log(`[template-video] Completed ${request.id}`);
