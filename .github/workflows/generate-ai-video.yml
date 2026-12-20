@@ -124,6 +124,10 @@ jobs:
       AUTO_VIDEO_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL: "false"
+      # Who approves a finished film: a person, or the four gates. Off unless the repository
+      # variable says otherwise, so an unset or unreadable value fails closed - the predicate
+      # only runs when this is explicitly something other than 0/false/off/no/disabled.
+      VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'false' }}
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
