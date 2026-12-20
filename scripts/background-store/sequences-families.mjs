@@ -19,16 +19,26 @@ const FLOOR = 50; // percent, matching the picker's 0.5 floor
 const MAX_PLATES = 4;
 
 const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
-const admitted = (catalogue.clips ?? []).filter(
-  (c) => c.pickerId && (c.family ?? (c.category === "clay" ? "clay" : null)) && (c.motion?.changingPairs ?? 0) >= FLOOR,
-);
+// The admission gate is the emitted store, not a second copy of the rule. This file used to re-derive
+// admission from the catalogue with its own copy of the motion floor, so it could name a plate the store
+// had refused and the store then dropped the whole sequence for naming an unadmitted plate - a sequence
+// built from a rule the picker does not apply. One gate: emit-picker-store decides what a plate is, and
+// this reads that list.
+const STORE = path.join(ROOT, "src/features/videos/data/background-store.json");
+const store = JSON.parse(readFileSync(STORE, "utf8"));
+const admitted = (store.plates ?? []).map((plate) => ({
+  id: plate.id,
+  family: plate.family,
+  topic: plate.topic,
+  storage: { repo: { path: plate.path } },
+}));
 
 const groups = new Map();
 for (const clip of admitted) {
   const family = clip.family ?? "clay";
   const key = `${family}\u0000${clip.topic}`;
   if (!groups.has(key)) groups.set(key, []);
-  groups.get(key).push({ id: clip.pickerId, plate: clip.storage?.repo?.path ?? clip.pickerId });
+  groups.get(key).push({ id: clip.id, plate: clip.storage?.repo?.path ?? clip.id });
 }
 
 const generated = [];

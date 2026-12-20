@@ -391,6 +391,8 @@ A deep town lane was tried twice and dropped twice. Both prompts pulled the rece
 
 So: clay holds at close walls, interiors and trenches. A lane that recedes to a vanishing point drifts to stone. The idea is dropped, not pending - if a town street is needed it comes from the paper-cut family, which already has one (`adhkar-lane-paper-night`).
 
+**Third attempt, 20 Dec, and it is the same failure a third time.** The 200-grid asked for a clay street at dawn, so it was drawn: a lane between two rows of clay houses running back to an arch. It passed all five store checks - flat 0.094, bandStd 27.1, cornerVoid 0.003, warm 0.168 - and was refused by eye and by this paragraph. The far houses read as plastered model buildings with cut wooden doors and a wooden bench; only the paving and the pots stayed plasticine. A checker that measures light, band, corner and palette cannot see two materials in one frame, which is why the clay lock lives in prose. The plate was deleted, its prompt was not kept, and the grid's clay cells were re-cut to close subjects only.
+
 ## Style six: shadow-theatre
 
 **What it is.** A cut silhouette held in front of a lit surface. The plate is not a picture of a place lit by a

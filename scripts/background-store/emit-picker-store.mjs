@@ -76,6 +76,29 @@ for (const clip of catalogue.clips) {
   });
 }
 
+// One plate is one picture file. A scene id is a plate plus a move, so the two moves of one plate both
+// arrived here and the store listed the same JPEG twice under two ids - which put the same picture in a
+// sequence twice, the exact fault the sequence builder was already fixed for. The picture is what the
+// picker serves (the worker applies the move itself), so the plate is keyed by its path and keeps the
+// better of its measured moves: a plate whose push clears the floor and whose sway does not is a usable
+// plate, not two entries.
+const byPath = new Map();
+for (const plate of plates) {
+  const held = byPath.get(plate.path);
+  if (!held) {
+    byPath.set(plate.path, plate);
+    continue;
+  }
+  if (plate.motionScore > held.motionScore) {
+    // The id has to survive: sequences name plates by id, so the winner keeps its own id and the loser
+    // is dropped rather than renamed.
+    byPath.set(plate.path, plate);
+  }
+}
+const dedupedPlates = [...byPath.values()].sort((a, b) => a.id.localeCompare(b.id));
+plates.length = 0;
+plates.push(...dedupedPlates);
+
 const byId = new Map(plates.map((p) => [p.id, p]));
 const sequences = [];
 for (const sequence of catalogue.sequences ?? []) {

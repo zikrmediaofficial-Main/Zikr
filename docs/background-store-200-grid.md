@@ -38,33 +38,40 @@ Each line is one plate: place / time / weather. The order within a family is the
 
 ### clay - 27 to draw
 
-1. street / dawn / clear
-2. mosque / dawn / overcast
+Re-cut at 18:08 on 20 Dec, after the first cell was drawn and refused. The grid asked for a street at dawn and the
+plate came back as a receding lane, which is the one thing this family cannot do: the register records the lane
+being tried and dropped twice for pulling the far buildings into smooth masonry while the near wall stayed
+thumb-pressed clay. A cell that the family's own rule forbids is not a cell, so the list is now close subjects
+only - walls, niches, doorways, trenches, interiors, stalls, wells, stairs - and the hours and weather are spread
+across them instead of the places being spread.
+
+1. wall / dawn / clear
+2. niche / dawn / overcast
 3. courtyard / dawn / rain
 4. room / dawn / dust
 5. desert / dawn / wind
-6. garden / morning / clear
-7. rooftop / morning / overcast
-8. souk / morning / rain
-9. river / morning / dust
-10. hillside / morning / wind
-11. street / noon / clear
-12. mosque / noon / overcast
+6. garden-wall / morning / clear
+7. rooftop-terrace / morning / overcast
+8. souk-stall / morning / rain
+9. well / morning / dust
+10. stairs / morning / wind
+11. wall / noon / clear
+12. arcade / noon / overcast
 13. courtyard / noon / rain
 14. room / noon / dust
 15. desert / noon / wind
-16. garden / afternoon / clear
-17. rooftop / afternoon / overcast
-18. souk / afternoon / rain
-19. river / afternoon / dust
-20. hillside / afternoon / wind
-21. street / dusk / clear
-22. mosque / dusk / overcast
+16. garden-wall / afternoon / clear
+17. doorway / afternoon / overcast
+18. souk-stall / afternoon / rain
+19. well / afternoon / dust
+20. stairs / afternoon / wind
+21. wall / dusk / clear
+22. niche / dusk / overcast
 23. courtyard / dusk / rain
 24. room / dusk / dust
 25. desert / dusk / wind
-26. garden / night / clear
-27. rooftop / night / overcast
+26. garden-wall / night / clear
+27. doorway / night / overcast
 
 ### ink-wash - 12 to draw
 
