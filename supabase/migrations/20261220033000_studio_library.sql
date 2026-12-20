@@ -165,3 +165,42 @@ INSERT INTO public.studio_types (slug, name_ar, name_en, sort_order) VALUES
   ('story', 'القصص', 'Story', 50),
   ('promo', 'الترويج', 'Promo', 70)
 ON CONFLICT (slug) DO NOTHING;
+
+-- A character is not usable in a talking scene until its speech shapes exist. That is a fact the
+-- table carries, not something people remember: a film generated with a character who has no
+-- speech shapes produces a silent figure in a talking scene, and the failure is found in the edit
+-- rather than at the point of the mistake.
+--
+-- The state has three values, not two, because a cat that does not talk is complete, not missing:
+--   present        the asset exists
+--   missing        the asset is required and has not been made yet
+--   not_applicable the asset is deliberately absent for this character
+CREATE TABLE IF NOT EXISTS public.studio_character_assets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  character_id uuid NOT NULL REFERENCES public.studio_characters(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('turnaround', 'expressions', 'poses', 'speech_shapes', 'blink', 'head_turn', 'behaviour_states')),
+  state text NOT NULL DEFAULT 'missing' CHECK (state IN ('present', 'missing', 'not_applicable')),
+  asset_url text,
+  note text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS studio_character_assets_kind
+  ON public.studio_character_assets (character_id, kind);
+
+ALTER TABLE public.studio_character_assets ENABLE ROW LEVEL SECURITY;
+
+-- "4 of 6" without counting a deliberate absence as a gap, and the one flag a generate action needs.
+CREATE OR REPLACE VIEW public.studio_character_readiness AS
+SELECT
+  c.id AS character_id,
+  c.slug,
+  c.name_ar,
+  count(*) FILTER (WHERE a.state = 'present') AS present_count,
+  count(*) FILTER (WHERE a.state <> 'not_applicable') AS required_count,
+  bool_or(a.kind = 'speech_shapes' AND a.state = 'not_applicable') AS never_speaks,
+  coalesce(bool_or(a.kind = 'speech_shapes' AND a.state = 'present'), false) AS can_speak,
+  coalesce(bool_and(a.state <> 'missing'), false) AS complete
+FROM public.studio_characters c
+LEFT JOIN public.studio_character_assets a ON a.character_id = c.id
+GROUP BY c.id, c.slug, c.name_ar;
