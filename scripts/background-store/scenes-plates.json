@@ -6160,6 +6160,1014 @@
       "repoPath": "media/background-store/scenes/painted-street-lantern-night-sway.mp4"
     },
     {
+      "id": "paper-cut-cave-lantern-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-cave-lantern.jpg",
+        "plateSha256": "3d30256a508c03023c19e4754ceed6fdfdd0e819b2659f4a5a12d6886c01617a",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 426606,
+      "sha256": "187376032ae6138e9f44151c24ab3e8a9dafddb82ac5b706a8bfba9d666fa9d4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.76,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.472,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-cave-lantern-push.mp4"
+    },
+    {
+      "id": "paper-cut-cave-lantern-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-cave-lantern.jpg",
+        "plateSha256": "3d30256a508c03023c19e4754ceed6fdfdd0e819b2659f4a5a12d6886c01617a",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198364,
+      "sha256": "17a87e154831afa69f65a7af6bac47e8276228a0293f9376b8953a2dde4434ef",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.21,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.478,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-cave-lantern-sway.mp4"
+    },
+    {
+      "id": "paper-cut-courtyard-well-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-courtyard-well.jpg",
+        "plateSha256": "f3e09e4e918bec734b0b7fb673d7ba086c065e116ad663f6618c19fbe263c97f",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 484430,
+      "sha256": "1631a94965fa6fcc102f8f8cf15fe793265a1d9b31d00efac67c472c4e7c8dcf",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.1,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.51,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-courtyard-well-push.mp4"
+    },
+    {
+      "id": "paper-cut-courtyard-well-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-courtyard-well.jpg",
+        "plateSha256": "f3e09e4e918bec734b0b7fb673d7ba086c065e116ad663f6618c19fbe263c97f",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 241783,
+      "sha256": "61c3114ac0c35c7ca8e0dcdc3752049c1d76357a6355cdcfd07b80f2acb90d7c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.87,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.508,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-courtyard-well-sway.mp4"
+    },
+    {
+      "id": "paper-cut-field-dawn-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-field-dawn.jpg",
+        "plateSha256": "df230651e8443e19d1b0de290a06404197d2035474f071d8a305d0f29f27d3f8",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 561454,
+      "sha256": "f99154820efeac57ea97eda970d430ff6451e8c911c6ac31740afc8684cd8018",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.62,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.201,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-field-dawn-push.mp4"
+    },
+    {
+      "id": "paper-cut-field-dawn-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-field-dawn.jpg",
+        "plateSha256": "df230651e8443e19d1b0de290a06404197d2035474f071d8a305d0f29f27d3f8",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 265219,
+      "sha256": "06ef266421a09cca9f5abcb9d5bc8c9b42ded0d0b7e56383b6ac134c5e06d6ed",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.34,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.21,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-field-dawn-sway.mp4"
+    },
+    {
+      "id": "paper-cut-forest-overcast-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-forest-overcast.jpg",
+        "plateSha256": "f66650c333ae8a458612074fb647d94e73cc338fbd5bac15e2609b1b022ca123",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 680001,
+      "sha256": "6bb558e8eaef2396c0d2db3b72fa4d847671c958c0c9e1ac7d405d736a9fd3c7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.08,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.185,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-forest-overcast-push.mp4"
+    },
+    {
+      "id": "paper-cut-forest-overcast-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-forest-overcast.jpg",
+        "plateSha256": "f66650c333ae8a458612074fb647d94e73cc338fbd5bac15e2609b1b022ca123",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 298872,
+      "sha256": "1f0bbe080b6cdc8872830ce996e875d02e236a040db08d4be40c3d4674afcca1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 13.3,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.196,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-forest-overcast-sway.mp4"
+    },
+    {
+      "id": "paper-cut-market-dusk-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-market-dusk.jpg",
+        "plateSha256": "b8a22f4a5513bec6ee297c711627b590722c432b3f1f6f37434be6aa247d596d",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 561430,
+      "sha256": "52a9f95318ac661042c0d41d8c0812f1defd9313d1d395e3b2cc2abd0c8d8d7b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.87,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.439,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-market-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-market-dusk-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-market-dusk.jpg",
+        "plateSha256": "b8a22f4a5513bec6ee297c711627b590722c432b3f1f6f37434be6aa247d596d",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 253907,
+      "sha256": "b7e760fde1ac1246d586fb0f7c6419f4580c726f3631a7ded1df822131bcc0ab",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.67,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.449,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-market-dusk-sway.mp4"
+    },
+    {
+      "id": "paper-cut-mosque-day-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mosque-day.jpg",
+        "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 488017,
+      "sha256": "6098d30019e1ede14bfed2b50dd049ea7c6a27a7e739340a8b3827cc42bb48b4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.51,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.166,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-mosque-day-push.mp4"
+    },
+    {
+      "id": "paper-cut-mosque-day-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mosque-day.jpg",
+        "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 214534,
+      "sha256": "a418a90f90e0329482d85c5e37a647d39080fb28cd45ed5c68b345737f0910df",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.05,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.17,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-mosque-day-sway.mp4"
+    },
+    {
+      "id": "paper-cut-mountain-haze-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mountain-haze.jpg",
+        "plateSha256": "1c70d625754e03e0a3e4848c4e5acee68f47f015df4e90c3f92cbcf3073f1084",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 367075,
+      "sha256": "5ceabcfb171e525000e30933f71cb9fb0a375fff5144f6ffb0cc3ae54a0270bc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.69,
+        "changingPairs": 37.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.2,
+        "floor": 0.08
+      },
+      "refusal": "motion 37.5% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-cut-mountain-haze-push.mp4"
+    },
+    {
+      "id": "paper-cut-mountain-haze-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mountain-haze.jpg",
+        "plateSha256": "1c70d625754e03e0a3e4848c4e5acee68f47f015df4e90c3f92cbcf3073f1084",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 196570,
+      "sha256": "ec21598875bd258672c1a42838fca5f5e378f07a5a6cd22f758afdc83f1c7635",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.29,
+        "changingPairs": 66.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.199,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-mountain-haze-sway.mp4"
+    },
+    {
+      "id": "paper-cut-mountain-path-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mountain-path.jpg",
+        "plateSha256": "615c5f618b391b32b25699e3bf1cb3911dfbc70d5692a785d2a889aa16507820",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 520282,
+      "sha256": "42b006150520c3e73214d22c9c46acd21d94be2089cdb4e4755ace698fd57bac",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.64,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.522,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-mountain-path-push.mp4"
+    },
+    {
+      "id": "paper-cut-mountain-path-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-mountain-path.jpg",
+        "plateSha256": "615c5f618b391b32b25699e3bf1cb3911dfbc70d5692a785d2a889aa16507820",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 259886,
+      "sha256": "9214c7f8b047a4eae142a9a5e7d4a34e5f777095b12698397e1566b692594b32",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.79,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.526,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-mountain-path-sway.mp4"
+    },
+    {
+      "id": "paper-cut-ruins-dusk-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-ruins-dusk.jpg",
+        "plateSha256": "07c8f0b4133ba555daeb20f58b0a15427e2e08028074c42d70207aa56f1e1a91",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 522976,
+      "sha256": "50d88d73afb6a3b5fe9174f02868f92192b9725e31c712b0cede234256902670",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.56,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.353,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-ruins-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-ruins-dusk-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-ruins-dusk.jpg",
+        "plateSha256": "07c8f0b4133ba555daeb20f58b0a15427e2e08028074c42d70207aa56f1e1a91",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 242552,
+      "sha256": "1a720d4b75d7de1b0536e7395928ff96d71990a03dfcb117f2348316e62fabf6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.51,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.356,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-ruins-dusk-sway.mp4"
+    },
+    {
+      "id": "paper-cut-shore-lantern-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-shore-lantern.jpg",
+        "plateSha256": "adba4db5f9e128007517ef6a368f31fe8349adb3b05d1476599c39d71d934445",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 464047,
+      "sha256": "15effda90d186623559be25ff21b6b285e86f6c9ecdb6c4ed0b7e8c1c26b0343",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.29,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.473,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-shore-lantern-push.mp4"
+    },
+    {
+      "id": "paper-cut-shore-lantern-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-shore-lantern.jpg",
+        "plateSha256": "adba4db5f9e128007517ef6a368f31fe8349adb3b05d1476599c39d71d934445",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 223600,
+      "sha256": "c5314159114ad838bcee81208b247af83d9cd106910fc2819bffc8373c1a0fbf",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.06,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.476,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-shore-lantern-sway.mp4"
+    },
+    {
+      "id": "paper-cut-street-dawn-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-street-dawn.jpg",
+        "plateSha256": "171befd2043bdb0e3d067598d60eff9c68d3d4554030ebff67d78e1e75b2dc2b",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 581188,
+      "sha256": "58a34b940de6a8179d47cbf1ecf9485dfe58508822a37f84a992eb5735034297",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.47,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.25,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-street-dawn-push.mp4"
+    },
+    {
+      "id": "paper-cut-street-dawn-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-street-dawn.jpg",
+        "plateSha256": "171befd2043bdb0e3d067598d60eff9c68d3d4554030ebff67d78e1e75b2dc2b",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 272084,
+      "sha256": "dc9b3aa12b442d3c2b980986556d8eb3ad2187bb041e71b3e6e8808a41698222",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.61,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.253,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-street-dawn-sway.mp4"
+    },
+    {
+      "id": "paper-cut-tent-haze-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-tent-haze.jpg",
+        "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 366976,
+      "sha256": "92c071d8cd6f7e62571650129ab467ee3502b91128ec29675ea8bb731d5e29b3",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.1,
+        "changingPairs": 50,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.268,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-tent-haze-push.mp4"
+    },
+    {
+      "id": "paper-cut-tent-haze-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-tent-haze.jpg",
+        "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202835,
+      "sha256": "59c40fde339350e74c1dabc67ba0af2e7e4ef72316daf496cde238a1882b97ea",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.2,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.267,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-tent-haze-sway.mp4"
+    },
+    {
+      "id": "paper-cut-water-rain-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-water-rain.jpg",
+        "plateSha256": "43d8fccdbb2b12df8feb5d83f6436f3391f8c0c58c5550692d87b4d0aa73d3f9",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 550875,
+      "sha256": "e9d12250d0bbf28977f333321b2dea67817ccc0ddf6e52940760b573b0164ef9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.164,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-water-rain-push.mp4"
+    },
+    {
+      "id": "paper-cut-water-rain-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-water-rain.jpg",
+        "plateSha256": "43d8fccdbb2b12df8feb5d83f6436f3391f8c0c58c5550692d87b4d0aa73d3f9",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 252568,
+      "sha256": "a4593f1644df216a12624ab291ed4f17655ef4a4aee66e394edf90cac19d3df5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.27,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.168,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-water-rain-sway.mp4"
+    },
+    {
+      "id": "paper-room-table-night-push",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-room-table-night.jpg",
+        "plateSha256": "17d612eede4dca3263e81fcfcf59c123c8bb27db87a1e4d47607f980210b6597",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 293375,
+      "sha256": "7c9f2af43d0fd6de66cb8b3a04e653185fb01f40398a24d5f0c76be3c1e43948",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.59,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.452,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-room-table-night-push.mp4"
+    },
+    {
+      "id": "paper-room-table-night-sway",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-room-table-night.jpg",
+        "plateSha256": "17d612eede4dca3263e81fcfcf59c123c8bb27db87a1e4d47607f980210b6597",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 162334,
+      "sha256": "6a666e94e6d115beb44d728e8cb11c35057a8e0b745bee0d8ac7bfd08a33d764",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.85,
+        "changingPairs": 75,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.447,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-room-table-night-sway.mp4"
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "topic": "quran",
       "family": "paper-cut",

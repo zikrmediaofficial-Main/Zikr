@@ -742,6 +742,146 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-cave-lantern-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-cave-lantern.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-cave-lantern.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-courtyard-well-sway",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-courtyard-well.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-courtyard-well.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-field-dawn-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-field-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-field-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-forest-overcast-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-forest-overcast.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-forest-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-market-dusk-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-market-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-market-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-mosque-day-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-mosque-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-mosque-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-mountain-haze-sway",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-mountain-haze.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-mountain-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.667
+    },
+    {
+      "id": "paper-cut-mountain-path-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-mountain-path.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-mountain-path.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-ruins-dusk-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-ruins-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-ruins-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-shore-lantern-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-shore-lantern.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-shore-lantern.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
+    },
+    {
+      "id": "paper-cut-street-dawn-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-street-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-street-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-tent-haze-sway",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-tent-haze.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-tent-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
+      "id": "paper-cut-water-rain-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-water-rain.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-water-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-room-table-night-sway",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/paper-room-table-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-room-table-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.75
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "family": "paper-cut",
       "register": null,
@@ -1235,6 +1375,41 @@
       "id": "fam-painted-quran-1",
       "topic": "quran",
       "plateIds": ["painted-river-dusk-push", "painted-steps-night-push"]
+    },
+    {
+      "id": "fam-paper-cut-adhkar-1",
+      "topic": "adhkar",
+      "plateIds": ["adhkar-lane-paper-push", "paper-room-table-night-sway"]
+    },
+    {
+      "id": "fam-paper-cut-general-1",
+      "topic": "general",
+      "plateIds": [
+        "paper-cut-cave-lantern-push",
+        "paper-cut-courtyard-well-sway",
+        "paper-cut-field-dawn-push",
+        "paper-cut-forest-overcast-push"
+      ]
+    },
+    {
+      "id": "fam-paper-cut-general-2",
+      "topic": "general",
+      "plateIds": [
+        "paper-cut-market-dusk-push",
+        "paper-cut-mosque-day-push",
+        "paper-cut-mountain-haze-sway",
+        "paper-cut-mountain-path-push"
+      ]
+    },
+    {
+      "id": "fam-paper-cut-general-3",
+      "topic": "general",
+      "plateIds": [
+        "paper-cut-ruins-dusk-push",
+        "paper-cut-shore-lantern-push",
+        "paper-cut-street-dawn-push",
+        "paper-cut-tent-haze-sway"
+      ]
     },
     {
       "id": "fam-shadow-general-1",
