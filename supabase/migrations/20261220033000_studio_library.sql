@@ -1,0 +1,167 @@
+-- The studio library: series, scenarios, episodes, ideas, characters, slots, stats.
+--
+-- Today a "series" is a free-text key inside videos.metadata, used by 11 of 116 catalog rows (105
+-- carry none), and one of those stores a JSON object in the text field. The seven video types are
+-- code paths in scripts/jobs/template-video-automation.ts, so adding one needs a deploy. Nothing
+-- here is a rewrite: these are new tables, and the only existing rows touched are the eleven the
+-- backfill reads.
+--
+-- Two keys carry the design:
+--   * studio_episodes points at BOTH the generation request and the catalog row. That is what stops
+--     a registry and a video library from drifting: one row says which episode this is, what
+--     rendered it, and where it is published.
+--   * studio_episodes.scenario_id makes the scenario the unit of work, not the render: an episode is
+--     a scenario plus a render, so a scenario can be edited into a new version and re-run without
+--     touching the old render.
+--
+-- Every row is data. A new type, series, character, idea, scenario, slot or episode is an INSERT.
+
+CREATE TABLE IF NOT EXISTS public.studio_types (
+  slug text PRIMARY KEY,
+  name_ar text NOT NULL,
+  name_en text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  default_platforms text[] NOT NULL DEFAULT '{}',
+  sort_order integer NOT NULL DEFAULT 100,
+  spec_schema jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.studio_characters (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text NOT NULL UNIQUE,
+  name_ar text NOT NULL,
+  sheet_md text,
+  reference_media jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.studio_series (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  type_slug text NOT NULL REFERENCES public.studio_types(slug) ON UPDATE CASCADE,
+  slug text NOT NULL UNIQUE,
+  name_ar text NOT NULL,
+  name_en text,
+  description text,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'complete')),
+  -- Content type, not audience: everything is for a general audience, children's stories included.
+  -- A story sits beside a documentary on the same shelf and the viewer chooses.
+  format text CHECK (format IN ('story', 'programme', 'documentary', 'clip', 'film')),
+  episodes_planned integer,
+  cadence text,
+  default_platforms text[] NOT NULL DEFAULT '{}',
+  character_ids uuid[] NOT NULL DEFAULT '{}',
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.studio_ideas (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  type_slug text NOT NULL REFERENCES public.studio_types(slug) ON UPDATE CASCADE,
+  title text NOT NULL,
+  body text,
+  source text,
+  status text NOT NULL DEFAULT 'idea' CHECK (status IN ('idea', 'promoted', 'dropped')),
+  promoted_series_id uuid REFERENCES public.studio_series(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.studio_scenarios (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  series_id uuid REFERENCES public.studio_series(id) ON DELETE CASCADE,
+  type_slug text NOT NULL REFERENCES public.studio_types(slug) ON UPDATE CASCADE,
+  part_number integer NOT NULL DEFAULT 1,
+  episode_number integer,
+  title text NOT NULL,
+  scenario_body text NOT NULL,
+  spec jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'used', 'retired')),
+  version integer NOT NULL DEFAULT 1,
+  source text NOT NULL DEFAULT 'human',
+  approved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- One scenario version per episode. A new version is a new row, so an episode keeps the scenario
+-- it was rendered from while a newer one waits.
+CREATE UNIQUE INDEX IF NOT EXISTS studio_scenarios_episode_version
+  ON public.studio_scenarios (series_id, part_number, episode_number, version)
+  WHERE series_id IS NOT NULL AND episode_number IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public.studio_episodes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  series_id uuid NOT NULL REFERENCES public.studio_series(id) ON DELETE CASCADE,
+  scenario_id uuid REFERENCES public.studio_scenarios(id) ON DELETE SET NULL,
+  -- A series runs in parts. The part is explicit on every episode, never implied: an implied part
+  -- is how episode 13 of part one gets generated when the writer meant part two episode one.
+  part_number integer NOT NULL DEFAULT 1,
+  episode_number integer NOT NULL,
+  status text NOT NULL DEFAULT 'scenario_ready'
+    CHECK (status IN ('scenario_ready', 'queued', 'generating', 'ready', 'published', 'failed')),
+  request_id uuid REFERENCES public.video_generation_requests(id) ON DELETE SET NULL,
+  video_id uuid REFERENCES public.videos(id) ON DELETE SET NULL,
+  caption_standard_version integer,
+  render_attempts integer NOT NULL DEFAULT 0,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- The idempotency of "next episode": two presses insert the same key, one wins, and the handler
+-- returns the row that exists. No lock, nothing to deadlock, and it self-heals.
+CREATE UNIQUE INDEX IF NOT EXISTS studio_episodes_series_part_number
+  ON public.studio_episodes (series_id, part_number, episode_number);
+
+CREATE TABLE IF NOT EXISTS public.studio_publish_slots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  type_slug text REFERENCES public.studio_types(slug) ON UPDATE CASCADE,
+  weekday smallint NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  time_local time NOT NULL,
+  timezone text NOT NULL DEFAULT 'Africa/Cairo',
+  platforms text[] NOT NULL DEFAULT '{}',
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.studio_stats (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  platform text NOT NULL CHECK (platform IN ('youtube', 'facebook', 'tiktok', 'instagram')),
+  platform_post_id text NOT NULL,
+  video_id uuid REFERENCES public.videos(id) ON DELETE SET NULL,
+  captured_at timestamptz NOT NULL DEFAULT now(),
+  metrics jsonb NOT NULL DEFAULT '{}'::jsonb,
+  availability jsonb NOT NULL DEFAULT '{}'::jsonb,
+  source text NOT NULL DEFAULT 'api' CHECK (source IN ('api', 'manual')),
+  error text
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS studio_stats_daily
+  ON public.studio_stats (platform, platform_post_id, (date(captured_at AT TIME ZONE 'Africa/Cairo')));
+
+CREATE INDEX IF NOT EXISTS studio_episodes_status ON public.studio_episodes (status);
+CREATE INDEX IF NOT EXISTS studio_scenarios_series ON public.studio_scenarios (series_id, episode_number);
+
+-- The studio is an admin surface: the service role writes, and nothing here is public. RLS on with
+-- no policy means anon and authenticated read nothing, which is what a control panel needs.
+ALTER TABLE public.studio_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_characters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_series ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_ideas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_scenarios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_episodes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_publish_slots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.studio_stats ENABLE ROW LEVEL SECURITY;
+
+INSERT INTO public.studio_types (slug, name_ar, name_en, sort_order) VALUES
+  ('quran', 'القرآن', 'Quran', 10),
+  ('adhkar', 'الأذكار', 'Adhkar', 20),
+  ('dua', 'الدعاء', 'Dua', 30),
+  ('hadith', 'الحديث', 'Hadith', 40),
+  ('story', 'القصص', 'Story', 50),
+  ('promo', 'الترويج', 'Promo', 70)
+ON CONFLICT (slug) DO NOTHING;
