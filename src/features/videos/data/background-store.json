@@ -712,6 +712,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-orchard-night-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "quran",
+      "path": "media/background-store/plates/painted-orchard-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-orchard-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "painted-river-dusk-push",
       "family": "painted",
       "register": "naturalistic",
