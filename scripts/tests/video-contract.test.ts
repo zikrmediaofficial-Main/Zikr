@@ -123,8 +123,13 @@ const videoDetailPage = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
 const videoMediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
 assert.ok(videoCatalog.includes("resolveVideoMediaUrl(row)"), "video catalog must delegate media URL validation to the shared media contract");
-assert.ok(videoMediaContract.includes('parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com"'), "internal generated media must be served only from HTTPS Cloudinary URLs");
-assert.ok(videoDetailPage.includes('parsed.hostname === "res.cloudinary.com"'), "public internal video player must enforce the Cloudinary host allowlist");
+assert.ok(videoMediaContract.includes("if (!isTrustedGeneratedMediaUrl(parsed)) continue;"),
+  "internal generated media must be served only from a trusted HTTPS host, through the shared predicate");
+assert.ok(videoMediaContract.includes('MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/"') &&
+  videoMediaContract.includes('parsed.hostname === "res.cloudinary.com"'),
+  "the trusted hosts are Cloudinary and this repository's own media release, with the release path pinned");
+assert.ok(videoDetailPage.includes("isTrustedGeneratedMediaUrl(parsed)"),
+  "public internal video player must enforce the media host allowlist through the shared predicate");
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 assert.ok(
