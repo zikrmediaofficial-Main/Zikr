@@ -553,4 +553,23 @@ the hour without showing rain at all. A streak, a dash, a drop or a slash on the
 fails the rule however good it looks. Two cells were spent learning that and the four remaining rain cells
 (shore, sky, cave, water) are made against it.
 
-Eight cells remain for this family.
+**Three more.** Generated 2026-12-20, all looked at:
+
+- `shadow-cave-rain` (cave / rain) - **kept on the second attempt.** The first filled the frame with a dark brown
+  card and cut an oval hole in it for the light: ground p95 157, warm-lit 0.089, and it failed `groundIsLit` and
+  `groundIsWarm`, which is the checker doing exactly its job. A cave mouth is the one subject that inverts this
+  family's construction - the light is a hole and the card is all round it - so the re-make states that the lit
+  ground fills the whole frame and the rock is a foreground mass at the left, top and bottom only. Readings:
+  ground p95 214, warm-lit 0.347, cool 0.000, silhouette std 9.8, dark 0.641, bright 0.319.
+- `shadow-water-overcast` (water / overcast) - **kept on the second attempt, and it is the closest call in the
+  family.** The first read p95 169 against a floor of 170 and failed `groundIsLit` by one point. The temptation was
+  to say an overcast plate is entitled to a dimmer ground; the floor was set from the family, so the plate was
+  re-made brighter instead of the reading being moved for one cell. Readings: ground p95 176, warm-lit 0.606,
+  cool 0.000, silhouette std 9.7, dark 0.379, bright 0.209.
+- `shadow-shore-rain` (shore / rain) - **kept first time.** A mast with its rigging, a net frame, a boat hauled up,
+  rocks and a coil of rope, a far headland. Readings: ground p95 174, warm-lit 0.503, cool 0.000, silhouette std
+  8.8, dark 0.476, bright 0.171. **No rain is shown in it**, which the rule above permits: the hour is carried by
+  the dim wet ground rather than by a rain curtain, because a curtain over this composition would have been the
+  comb the mosque attempts already refused.
+
+Five cells remain for this family.
