@@ -7456,6 +7456,78 @@
       "repoPath": "media/background-store/scenes/shadow-cave-rain-sway.mp4"
     },
     {
+      "id": "shadow-courtyard-dusk-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-courtyard-dusk.jpg",
+        "plateSha256": "8ebd3047651516d9adbc92fe993458a9ec53f717b14d2458257994cca8b96f26",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 387576,
+      "sha256": "73bb94502dbc0ce17dd3faeb5ba4be16a25fd90a7b7a0b33f1bf977559ce9598",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.84,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.748,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-courtyard-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-courtyard-dusk-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-courtyard-dusk.jpg",
+        "plateSha256": "8ebd3047651516d9adbc92fe993458a9ec53f717b14d2458257994cca8b96f26",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 199667,
+      "sha256": "5a6f511d1388b99fb737a5ce570f67a5cfd7cad026f41d12327fffd6e11f5cb3",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.28,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.747,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-courtyard-dusk-sway.mp4"
+    },
+    {
       "id": "shadow-field-haze-push",
       "topic": "general",
       "family": "shadow",

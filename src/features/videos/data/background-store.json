@@ -1012,6 +1012,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "shadow-courtyard-dusk-push",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-courtyard-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-courtyard-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "shadow-field-haze-sway",
       "family": "shadow",
       "register": null,
@@ -1427,38 +1437,38 @@
       "plateIds": [
         "shadow-bridge-dawn-sway",
         "shadow-cave-rain-sway",
-        "shadow-field-haze-sway",
-        "shadow-forest-dusk-push"
+        "shadow-courtyard-dusk-push",
+        "shadow-field-haze-sway"
       ]
     },
     {
       "id": "fam-shadow-general-2",
       "topic": "general",
       "plateIds": [
+        "shadow-forest-dusk-push",
         "shadow-interior-rain-push",
         "shadow-market-lamp-sway",
-        "shadow-mosque-rain-push",
-        "shadow-mountain-dawn-sway"
+        "shadow-mosque-rain-push"
       ]
     },
     {
       "id": "fam-shadow-general-3",
       "topic": "general",
       "plateIds": [
+        "shadow-mountain-dawn-sway",
         "shadow-room-rain-push",
         "shadow-ruins-overcast-sway",
-        "shadow-shore-rain-sway",
-        "shadow-sky-rain-sway"
+        "shadow-shore-rain-sway"
       ]
     },
     {
       "id": "fam-shadow-general-4",
       "topic": "general",
       "plateIds": [
+        "shadow-sky-rain-sway",
         "shadow-street-dusk-sway",
         "shadow-tent-haze-sway",
-        "shadow-water-lamp-sway",
-        "shadow-water-overcast-push"
+        "shadow-water-lamp-sway"
       ]
     },
     {
