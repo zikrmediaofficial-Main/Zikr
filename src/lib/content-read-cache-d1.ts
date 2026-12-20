@@ -1,0 +1,219 @@
+/**
+ * A read-through cache for public content reads, on the CACHE_DB D1 binding.
+ *
+ * WHY THIS EXISTS. Every server read asks Next for `cache: 'force-cache'` with a 900 second
+ * revalidate, and on this deployment that directive has never held. open-next.config.ts installs
+ * the static-assets incremental cache, whose `set` is a no-op by design, so nothing is ever
+ * stored; and every read carries an Authorization header, which Next's patched fetch refuses to
+ * cache on a dynamic route. The result is that a page render is a live PostgREST read, every
+ * time, and the project has spent 18.94 GB of a 5 GB egress allowance on it.
+ *
+ * WHAT IT IS FOR NOW. From 21 December the Supabase API answers 402 to every request while the
+ * organisation is over its free-plan quota. A cache that only saves requests saves nothing when
+ * the origin refuses them. So this one holds the last good body and serves it when the origin
+ * fails, up to a bounded age. That is the difference between a section that goes dark for
+ * sixteen days and a section that shows yesterday's content.
+ *
+ * THE THREE RULES IT IS BUILT AROUND.
+ *   1. It sits above the fetch, not inside it, so the Authorization header cannot switch it off.
+ *   2. A cache that cannot answer is not an error: no binding, a missing table, a slow query or
+ *      a malformed row all fall through to the live read, which is what the code did before.
+ *   3. Nothing is served past its stale ceiling. Fresh until `fresh_until`; if the origin then
+ *      fails, the stored body is served until `stale_until` and no further.
+ */
+
+export type D1Statement = {
+  bind?: (...values: unknown[]) => D1Statement;
+  first?: <T = unknown>() => Promise<T | null>;
+  run?: () => Promise<unknown>;
+};
+
+export type D1LikeBinding = {
+  prepare?: (sql: string) => D1Statement | undefined;
+};
+
+/** Table created by supabase/d1/0002_content_read_cache.sql. */
+export const CONTENT_READ_CACHE_TABLE = "content_read_cache";
+
+/**
+ * How long a stale body may still be served after its freshness expires.
+ *
+ * Twenty-four hours, so a restriction that starts today is covered by what was read yesterday,
+ * and a body that is two days old is allowed to fail rather than stand in for content nobody has
+ * checked. This is the ceiling the stale path must never cross.
+ */
+export const CONTENT_READ_CACHE_STALE_MS = 24 * 60 * 60 * 1000;
+
+export type CachedRead = {
+  body: string;
+  freshUntil: number;
+  staleUntil: number;
+};
+
+const SELECT_SQL =
+  `select body, fresh_until, stale_until from ${CONTENT_READ_CACHE_TABLE} where key = ?1`;
+const UPSERT_SQL =
+  `insert into ${CONTENT_READ_CACHE_TABLE} (key, body, fresh_until, stale_until, created_at) values (?1, ?2, ?3, ?4, ?5) ` +
+  `on conflict(key) do update set body = excluded.body, fresh_until = excluded.fresh_until, ` +
+  `stale_until = excluded.stale_until, created_at = excluded.created_at`;
+const PRUNE_SQL = `delete from ${CONTENT_READ_CACHE_TABLE} where stale_until < ?1`;
+
+/**
+ * A stored body for this key, or null.
+ *
+ * Null covers every way this can fail to answer, and the caller treats all of them the same way:
+ * ask the origin. A row that has passed `stale_until` is returned as well, with the timestamps
+ * intact, so the caller decides whether it may still be served - the ceiling is enforced in one
+ * place rather than two.
+ */
+export async function readCachedContentRead(
+  env: Record<string, unknown> | null | undefined,
+  key: string,
+  log: (message: string) => void = message => console.warn(message),
+): Promise<CachedRead | null> {
+  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  if (!binding || typeof binding.prepare !== "function") return null;
+  try {
+    const statement = binding.prepare(SELECT_SQL);
+    if (!statement || typeof statement.bind !== "function" || typeof statement.first !== "function") {
+      return null;
+    }
+    const row = await statement.bind(key).first<{ body?: unknown; fresh_until?: unknown; stale_until?: unknown }>();
+    if (!row || typeof row.body !== "string") return null;
+    const freshUntil = Number(row.fresh_until);
+    const staleUntil = Number(row.stale_until);
+    if (!Number.isFinite(freshUntil) || !Number.isFinite(staleUntil)) return null;
+    return { body: row.body, freshUntil, staleUntil };
+  } catch (error) {
+    log(`[content-read-cache] read failed; falling through to the live read: ${describe(error)}`);
+    return null;
+  }
+}
+
+/**
+ * Store a body. Returns true when it was written.
+ *
+ * A write that fails is logged and forgotten: the live read has already succeeded and the page
+ * has what it needs, so a cache that cannot store must not turn into a page that cannot render.
+ */
+export async function writeCachedContentRead(
+  env: Record<string, unknown> | null | undefined,
+  key: string,
+  body: string,
+  ttlSeconds: number,
+  now: number = Date.now(),
+  log: (message: string) => void = message => console.warn(message),
+): Promise<boolean> {
+  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  if (!binding || typeof binding.prepare !== "function") return false;
+  const ttlMs = Math.max(1, Math.trunc(ttlSeconds)) * 1000;
+  const freshUntil = now + ttlMs;
+  const staleUntil = freshUntil + CONTENT_READ_CACHE_STALE_MS;
+  try {
+    const statement = binding.prepare(UPSERT_SQL);
+    if (!statement || typeof statement.bind !== "function" || typeof statement.run !== "function") {
+      return false;
+    }
+    await statement.bind(key, body, freshUntil, staleUntil, now).run();
+    await pruneExpired(binding, now, log);
+    return true;
+  } catch (error) {
+    log(`[content-read-cache] write failed; the read is still served: ${describe(error)}`);
+    return false;
+  }
+}
+
+/**
+ * Delete rows nothing may serve any more.
+ *
+ * Best effort, and it runs on a write that has already been answered, so a failure here is
+ * noise rather than a fault. Without it the table grows by one row per distinct URL per
+ * revalidate window for ever, which is a slow way to fill a database.
+ */
+async function pruneExpired(
+  binding: D1LikeBinding,
+  now: number,
+  log: (message: string) => void,
+): Promise<void> {
+  try {
+    const statement = binding.prepare?.(PRUNE_SQL);
+    if (!statement || typeof statement.bind !== "function" || typeof statement.run !== "function") return;
+    await statement.bind(now).run();
+  } catch (error) {
+    log(`[content-read-cache] prune failed: ${describe(error)}`);
+  }
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Whether this process can reach the D1 binding at all.
+ *
+ * `getCloudflareContext` outside the Worker starts a local workerd instance with its own SQLite
+ * state, and the build already collides with that: public-asset.ts records 384 pages prerendered
+ * from fallback data on 2026-12-13 after `SQLITE_BUSY` during "Collecting page data". So the
+ * binding is only asked for where it exists - in the Worker - and the check is a Workers-only
+ * global rather than a guess from an environment variable.
+ */
+export function isWorkerRuntime(): boolean {
+  return typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+}
+
+/**
+ * Fresh hit, then the origin, then - only when the origin throws - the stored body.
+ *
+ * The order is the whole design, so it lives here where a test can drive it without a Worker,
+ * a database or a network:
+ *   1. a body inside its freshness window is served and the origin is not asked;
+ *   2. otherwise the origin is asked, and a success is stored;
+ *   3. if the origin throws - a 402 while the project is restricted, a timeout, a 500 - the last
+ *      good body is served, but only until its stale ceiling.
+ * A cold key with a failing origin has nothing to serve and throws exactly what it threw before.
+ */
+export async function readThroughContentCache<T>(options: {
+  env: Record<string, unknown> | null | undefined;
+  key: string;
+  ttlSeconds: number;
+  load: () => Promise<T>;
+  now?: () => number;
+  log?: (message: string) => void;
+}): Promise<T> {
+  const { env, key, ttlSeconds, load } = options;
+  const now = options.now ?? Date.now;
+  const log = options.log ?? ((message: string) => console.warn(message));
+
+  const stored = await readCachedContentRead(env, key, log);
+  const at = now();
+  if (stored && at < stored.freshUntil) {
+    const parsed = parseStoredBody<T>(stored.body);
+    if (parsed !== undefined) return parsed;
+  }
+
+  try {
+    const value = await load();
+    await writeCachedContentRead(env, key, JSON.stringify(value), ttlSeconds, at, log);
+    return value;
+  } catch (error) {
+    if (stored && at < stored.staleUntil) {
+      const parsed = parseStoredBody<T>(stored.body);
+      if (parsed !== undefined) {
+        const minutesPastFreshness = Math.max(0, Math.round((at - stored.freshUntil) / 60000));
+        log(
+          `[content-read-cache] origin failed; serving a stored body ${minutesPastFreshness}m past freshness`,
+        );
+        return parsed;
+      }
+    }
+    throw error;
+  }
+}
+
+function parseStoredBody<T>(body: string): T | undefined {
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    return undefined;
+  }
+}

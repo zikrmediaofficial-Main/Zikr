@@ -3,6 +3,11 @@ import { cookies } from "next/headers";
 import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
+import {
+  isWorkerRuntime,
+  readThroughContentCache,
+} from "@/lib/content-read-cache-d1";
+import { readD1CacheVersion } from "@/lib/cache-version-d1";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -240,6 +245,81 @@ function noteFetchCacheProbe(path: string, init?: RestRequestInit) {
  * by the page and by metadata, once per locale. Outside a production build this wrapper is a
  * pass-through and every request behaves exactly as it did before.
  */
+/**
+ * The Worker's bindings, or null anywhere else.
+ *
+ * Only asked for in the Worker: `getCloudflareContext` outside it starts a local workerd instance
+ * with its own SQLite state, and public-asset.ts records what that collision cost the build on
+ * 2026-12-13. A build, a test and the Node renderer therefore never take this path and keep the
+ * behaviour they had.
+ */
+async function workerBindings(): Promise<Record<string, unknown> | null> {
+  if (!isWorkerRuntime()) return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env } = await getCloudflareContext({ async: true });
+    return env as unknown as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether this read may be cached, and under which role.
+ *
+ * Three conditions, each of which excludes a family rather than a call site:
+ *   - the caller asked for it, with `cache: 'force-cache'` and a positive revalidate. Nothing
+ *     that passes `no-store` is ever stored.
+ *   - the caller did not supply its own Authorization header. A read that carries somebody's
+ *     token answers for that person, and a body keyed by URL alone would hand it to the next
+ *     caller.
+ *   - the key is one of this deployment's own: the service key or the anon key. Any other key,
+ *     including a user's access token, is refused here rather than keyed on a guess.
+ */
+function cacheableReadScope(init: RestRequestInit | undefined, apiKey: string | undefined): "service" | "anon" | null {
+  if (!init || !apiKey) return null;
+  if (init.cache !== "force-cache") return null;
+  const ttl = init.next?.revalidate;
+  if (typeof ttl !== "number" || !(ttl > 0)) return null;
+  const headers = new Headers((init.headers ?? undefined) as HeadersInit | undefined);
+  if (headers.has("authorization")) return null;
+  const { serviceKey } = getSupabaseConfig();
+  if (serviceKey && apiKey === serviceKey) return "service";
+  const { anonKey } = getClientEnv();
+  if (anonKey && apiKey === anonKey) return "anon";
+  return null;
+}
+
+const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = 900;
+
+/**
+ * Read through the D1 cache, and serve the last good body when the origin refuses.
+ *
+ * The key carries the cache version, so a bump retires every entry rather than waiting out the
+ * TTL, and it carries the role, so an anon read and a service read of the same path are two
+ * entries rather than one that answers for both.
+ */
+async function cachedContentRead<T>(
+  path: string,
+  init: RestRequestInit,
+  apiKey: string | undefined,
+  scope: "service" | "anon",
+): Promise<T> {
+  const env = await workerBindings();
+  if (!env) return restRequestUncached<T>(path, init, apiKey);
+
+  const ttlSeconds = init.next?.revalidate ?? CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+  const version = (await readD1CacheVersion(env)) ?? "no-version";
+  const key = `content-read|v${version}|${scope}|${path}`;
+
+  return readThroughContentCache<T>({
+    env,
+    key,
+    ttlSeconds,
+    load: () => restRequestUncached<T>(path, init, apiKey),
+  });
+}
+
 async function restRequest<T>(
   path: string,
   init?: RestRequestInit,
@@ -249,6 +329,10 @@ async function restRequest<T>(
   if (method === "GET" && isPerItemRead(path)) {
     const scope = apiKey ? "service" : "anon";
     return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
+  }
+  if (method === "GET") {
+    const scope = cacheableReadScope(init, apiKey);
+    if (scope) return cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope);
   }
   return restRequestUncached<T>(path, init, apiKey);
 }
