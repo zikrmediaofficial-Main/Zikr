@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "topic": "plates",
+  "renderedAt": "2026-12-20T00:26:54.875Z",
+  "scenes": [
+    {
+      "id": "adhkar-lane-paper-sway",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 215696,
+      "sha256": "99d062b70542f69a531f9aa8abd3382ba323a36dc5d6df8aaab43b3a83e8fc9c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.67,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.439,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-lane-paper-push",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 516700,
+      "sha256": "90ab5ef4a566ead00befcadca1290f5e53a6d4705053f212747997c1467e4022",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.432,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-niche-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "push",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 282804,
+      "sha256": "ad9b53e6669029dace19301e8ab79ab2d230aeae03eef7844ae693ac3d26cee2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.27,
+        "changingPairs": 54.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.373,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-niche-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "sway-gentle",
+        "breath": 0.024,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 188880,
+      "sha256": "f7532d29267e534497910c03f7b6e9201b44af52a9042381f16f184932503aba",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.03,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.376,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "story-courtyard-night-push",
+      "topic": "story",
+      "family": "clay",
+      "subject": "city",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 342307,
+      "sha256": "6f6a3c844f9983c494db7ed14e3ec8252c509ac87f2ddbfc6d77217618965069",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.15,
+        "changingPairs": 58.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.511,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "story-courtyard-night-pan",
+      "topic": "story",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180900,
+      "sha256": "fa2bad0b819206782693a542aff324c90ed2500ac3cb0af5c527954329427e2e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.97,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.513,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "quran-gate-dusk-pull",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "pull",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 475123,
+      "sha256": "de566b5cded8f8d7215ca9fe949ae4decbf929a3632eebb21c04b1f48c892fa9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.48,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.536,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "quran-gate-dusk-sway",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221153,
+      "sha256": "d23e54004d698c2cd7e1a6173150abd578e4156eef9adfcff3ccc744bb1843bd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.32,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.537,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "hadith-trench-night-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 177930,
+      "sha256": "4896e2771734f301f9246a7bc3103a0bde53b7a9bb36e598bbbc7c06277b3cb9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.78,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.527,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "hadith-trench-night-pan",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 178629,
+      "sha256": "dd2c3f34f426723ef0e77bacba0a248d5a6dc5bc65bd2b773e09c502347f3fce",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.66,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.522,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-courtyard-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.018,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 460174,
+      "sha256": "54d0cabdcf6a2004e99ec6e26d560ab51a68c54dc6733f284ded230f607588fe",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.486,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-courtyard-painted-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 219844,
+      "sha256": "dffd8d1644edcc9b9b14bfe6062596d1534211da8dfc8e83be82e87ceb961f91",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.5,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null
+    }
+  ]
+}

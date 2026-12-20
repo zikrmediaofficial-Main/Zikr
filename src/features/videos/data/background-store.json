@@ -70,6 +70,40 @@
       }
     },
     {
+      "id": "adhkar-lane-paper-push",
+      "kind": "clip",
+      "family": "paper-cut",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-lane-paper-sway",
+      "kind": "clip",
+      "family": "paper-cut",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4
+      }
+    },
+    {
       "id": "adhkar-room-lamp",
       "kind": "clip",
       "family": "clay",
@@ -83,6 +117,40 @@
         "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
         "move": "push",
         "breath": 0.022,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-room-niche-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.542,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "push",
+        "breath": 0.022,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-room-niche-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "sway-gentle",
+        "breath": 0.024,
         "grain": 4
       }
     },
@@ -206,6 +274,74 @@
       }
     },
     {
+      "id": "general-courtyard-painted-push",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.018,
+        "grain": 4
+      }
+    },
+    {
+      "id": "general-courtyard-painted-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4
+      }
+    },
+    {
+      "id": "hadith-trench-night-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "hadith",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "hadith-trench-night-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "hadith",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.02,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",
@@ -226,6 +362,40 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "fileSeconds": 5
+    },
+    {
+      "id": "quran-gate-dusk-pull",
+      "kind": "clip",
+      "family": "paper-cut",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move pull (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "pull",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "quran-gate-dusk-sway",
+      "kind": "clip",
+      "family": "paper-cut",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
     },
     {
       "id": "quran-interior-push",
@@ -555,6 +725,40 @@
       "cloudinary": "clay-sets/set-11-trench-line-88fed223",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "story-courtyard-night-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "story",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "story-courtyard-night-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "story",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.583,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4
+      }
     }
   ],
   "sequences": [

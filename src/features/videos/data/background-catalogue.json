@@ -20548,6 +20548,990 @@
         "lastUsedAt": null
       },
       "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-lane-paper-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-lane-paper-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.67,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on adhkar-lane-paper-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-lane-paper-sway",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+          "move": "sway-gentle",
+          "breath": 0.016,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-lane-paper-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-lane-paper-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.69,
+        "changingPairs": 100,
+        "recipe": "push on adhkar-lane-paper-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-lane-paper-push",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+          "move": "push",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-room-niche-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-room-niche-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.27,
+        "changingPairs": 54.2,
+        "recipe": "push on adhkar-room-lamp-niche.jpg"
+      },
+      "motionBand": "medium",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-room-niche-push",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+          "move": "push",
+          "breath": 0.022,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "adhkar-room-niche-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "adhkar",
+      "pickerId": "adhkar-room-niche-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.03,
+        "changingPairs": 87.5,
+        "recipe": "sway-gentle on adhkar-room-lamp-niche.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "adhkar-room-niche-sway",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+          "move": "sway-gentle",
+          "breath": 0.024,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "story-courtyard-night-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "city",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "topic": "story",
+      "pickerId": "story-courtyard-night-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.15,
+        "changingPairs": 58.3,
+        "recipe": "push on seerah-mosque-courtyard-night.jpg"
+      },
+      "motionBand": "medium",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "story-courtyard-night-push",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+          "move": "push",
+          "breath": 0.02,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "story-courtyard-night-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "story",
+      "pickerId": "story-courtyard-night-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.97,
+        "changingPairs": 100,
+        "recipe": "pan-lr on seerah-mosque-courtyard-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "story-courtyard-night-pan",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+          "move": "pan-lr",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-gate-dusk-pull",
+      "kind": "video",
+      "category": "procedural",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "dusk",
+      "topic": "quran",
+      "pickerId": "quran-gate-dusk-pull",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.48,
+        "changingPairs": 100,
+        "recipe": "pull on quran-gate-dusk.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "quran-gate-dusk-pull",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move pull (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+          "move": "pull",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "quran-gate-dusk-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "topic": "quran",
+      "pickerId": "quran-gate-dusk-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.32,
+        "changingPairs": 91.7,
+        "recipe": "sway-gentle on quran-gate-dusk.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "quran-gate-dusk-sway",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+          "move": "sway-gentle",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "hadith-trench-night-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "topic": "hadith",
+      "pickerId": "hadith-trench-night-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.78,
+        "changingPairs": 83.3,
+        "recipe": "sway-gentle on hadith-trench-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "hadith-trench-night-sway",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/hadith-trench-night.jpg",
+          "move": "sway-gentle",
+          "breath": 0.02,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "hadith-trench-night-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "topic": "hadith",
+      "pickerId": "hadith-trench-night-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.66,
+        "changingPairs": 100,
+        "recipe": "pan-lr on hadith-trench-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "hadith-trench-night-pan",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/hadith-trench-night.jpg",
+          "move": "pan-lr",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-courtyard-painted-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-courtyard-painted-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "recipe": "push on painted-courtyard-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-courtyard-painted-push",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+          "move": "push",
+          "breath": 0.018,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-courtyard-painted-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-courtyard-painted-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.5,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on painted-courtyard-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-courtyard-painted-sway",
+        "fetchedAt": "2026-12-20T00:27:00.474Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+          "move": "sway-gentle",
+          "breath": 0.016,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     }
   ],
   "screened": {

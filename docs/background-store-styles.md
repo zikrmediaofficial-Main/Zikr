@@ -88,6 +88,10 @@ Two rules the first two plates taught, both cheap to state and expensive to miss
 - **Paint has to reach all four frame edges.** The first painted plate came back with bare toned paper left around the image, which reads as a print on a page, not a place. A video background cannot carry an unpainted margin, so the prompt now says the painting fills the frame edge to edge, no painted border, no vignette.
 - **No green, stated as a colour and not as an absence.** The first plate put a green palm in a courtyard whose palette has no green. Naming the alternative in the prompt - a bare trunk with dried ochre fronds - is what worked; naming only the absence did not.
 
+**Palette drift is this family's material drift.** In clay the failure is a surface that stops reading as clay; in paint it is a colour that belongs to another palette - the first plate put a green palm in a courtyard whose palette has no green, and the checker's palette test does not see it, so it has to be caught by the eye and prevented in the prompt. State the colour you want in place of the forbidden one.
+
+**The frame edge is a checker condition, not a preference.** `check-plate.mjs` now measures the outer 1.5% ring of the frame: if its luminance barely varies (under 10), the plate is a picture on a page with bare paper left as a margin, and it is refused. The first painted plate sits at 3.0 and is refused by it; every plate that fills its frame sits at 19.9 or above. This test runs on every family, because a flat margin is unusable in any of them.
+
 Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
 
 ## What the lane taught about clay
