@@ -1,5 +1,6 @@
 import { DUA_CANONICAL_SLUG, getDuaGuide } from "@/features/dua/data/dua-guides";
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { cache } from 'react';
 import { Container } from '@/components/ui/container';
@@ -39,6 +40,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const locale = await getRequestLocale();
   const dua = await loadDua(slug, locale);
+  // A dua that is missing or not public must answer 404, not 200 with an inline card and a
+  // noindex hint. Measured on 20 December: /dua/<unknown> answered 200, and so did /videos/<unknown>
+  // before it was fixed the same way. A 200 tells a crawler and every link checker that the URL is
+  // real, and noindex is a request, not a status.
+  if (!hasPublicDuaContent(dua)) notFound();
   const isEnglish = (dua?.contentLocale ?? locale) === "en";
 
   return pageMetadata({
@@ -61,33 +67,7 @@ export default async function DuaDetailPage({
   const guide = getDuaGuide(slug);
 
   if (!hasPublicDuaContent(dua)) {
-    return (
-      <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
-        <Container className="max-w-2xl py-20" dir={locale === "en" ? "ltr" : "rtl"}>
-          <DetailCard className="space-y-4 text-center">
-            <h1
-              className="text-2xl font-bold text-[#8a6828]"
-              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
-            >
-              {locale === "en" ? "Supplication not found" : "الدعاء غير موجود"}
-            </h1>
-            <p className="leading-7 text-brand-emeraldDeep/70">
-              {locale === "en"
-                ? "This supplication is unavailable or is not approved for public display."
-                : "هذا الدعاء غير متاح حاليًا أو لم يستوفِ شروط العرض العام."}
-            </p>
-            <p>
-              <Link
-                href="/dua"
-                className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
-              >
-                {locale === "en" ? "Back to Duas" : "العودة إلى الأدعية"}
-              </Link>
-            </p>
-          </DetailCard>
-        </Container>
-      </div>
-    );
+    notFound();
   }
   const isEnglish = (dua.contentLocale ?? locale) === "en";
   const title = isEnglish ? dua.titleEn : dua.titleAr;
