@@ -61,14 +61,16 @@ jobs:
 
       - name: Backfill
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          MODE: ${{ inputs.mode }}
+          # The canonical URL is public and the factory's workflow sets it the same way; only the key
+          # is a secret, and it is read under both names the repository has used.
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          MODE: ${{ github.event_name == 'push' && 'dry_run' || inputs.mode }}
           BATCH: ${{ inputs.batch }}
         run: |
           set -euo pipefail
-          npx --yes tsx --version >/dev/null
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::no service key in secrets; this run measured nothing"; exit 1; }
           if [ "${MODE:-dry_run}" = "apply" ]; then
             npx --yes tsx scripts/backfill-film-hash.ts --apply --batch="${BATCH:-50}"
           else
