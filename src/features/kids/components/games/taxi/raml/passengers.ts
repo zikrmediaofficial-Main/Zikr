@@ -1,7 +1,9 @@
 import {
   MISSION_FAMILIES,
+  PRICES,
   deliver,
   fareFor,
+  meterFor,
   startOfDay,
   type Economy,
   type Mission,
@@ -293,7 +295,8 @@ export class RamlShift {
   private clockLeft: number;
   private economy: Economy;
   private taken = 0;
-  private repairs = 0;
+  /** Damage the fares took, charged once at the end of the shift. */
+  private damageTaken = 0;
   private delivered = 0;
   private missed = 0;
   private shiftSeconds = 0;
@@ -463,7 +466,9 @@ export class RamlShift {
       distance: target ? Math.round(distanceBetween(this.sample, target)) : 0,
       bearing: normalised,
       speed: this.sample.speed,
-      meter: phase === "onboard" ? quote.base + quote.tip : 0,
+      // The meter counts up as the car covers the trip, and the tip is settled
+      // at the end rather than added to it here.
+      meter: phase === "onboard" && fare ? meterFor(fare.mission, this.metres, fare.family) : 0,
       tip: phase === "onboard" ? quote.tip : 0,
       patience: this.plan.patience ? this.patienceLeft / this.plan.patience : 0,
       budgetUsed: fare && fare.mission.budget ? Math.min(1, this.fareSeconds / (fare.mission.budget * 2.2)) : 0,
@@ -471,7 +476,7 @@ export class RamlShift {
       cash: this.economy.cash,
       target: this.plan.target,
       taken: this.taken,
-      repairs: this.repairs,
+      repairs: this.pendingRepairs(),
       delivered: this.delivered,
       missed: this.missed,
       familyAr: fare?.familyAr ?? "",
@@ -490,15 +495,24 @@ export class RamlShift {
   }
 
   private pay(fare: Fare, events: ShiftEvent[]) {
-    const settled = deliver(this.economy, fare.mission, this.fareSeconds, this.metres, this.fareDamage);
+    // The fare is paid at the kerb; the workshop bill is not. Charging repairs
+    // per fare is what put الحصيلة at -121 on a player's first trip, from three
+    // hard knocks: the same money, but it read as a broken game rather than a
+    // hard one. The bill is charged once, at the end of the shift, and shown
+    // there as its own line.
+    const settled = deliver(this.economy, fare.mission, this.fareSeconds, this.metres, 0);
     this.economy = settled.economy;
     this.taken += settled.fare;
-    this.repairs += settled.repairBill;
+    this.damageTaken += this.fareDamage;
     this.delivered += 1;
-    const rough = settled.repairBill > 0 ? ` وخبطات: -${settled.repairBill}` : "";
-    events.push({ kind: "pay", textAr: `وصلت. الأجرة ${settled.fare} ج.م${rough}`, amount: settled.fare });
+    events.push({ kind: "pay", textAr: `وصلت. الأجرة ${settled.fare} ج.م`, amount: settled.fare });
     this.phase = "settling";
     this.settleLeft = SETTLE_SECONDS;
+  }
+
+  /** What the shift's damage will cost at the workshop, at the game's own rate. */
+  private pendingRepairs(): number {
+    return this.damageTaken > 0 ? Math.round(this.damageTaken * PRICES.repairPerPoint) : 0;
   }
 
   /** The clock ran out on a fare: half the meter, no tip, and it counts as missed. */
@@ -546,7 +560,11 @@ export class RamlShift {
   }
 
   private reportOf(): ShiftReport {
-    const cash = this.economy.cash;
+    // The shift settles once: what the fares earned, what the repairs cost, and
+    // what is left. Success is judged on what is left, not on the takings.
+    const repairs = this.pendingRepairs();
+    const taken = this.economy.taken;
+    const cash = taken - repairs;
     const target = this.plan.target;
     const success = cash >= target;
     const stars = !success ? (cash >= target * 0.8 ? 1 : 0) : cash >= target * 1.3 ? 3 : 2;
@@ -554,8 +572,8 @@ export class RamlShift {
       fares: this.plan.fares,
       delivered: this.delivered,
       missed: this.missed,
-      taken: this.taken,
-      repairs: this.repairs,
+      taken,
+      repairs,
       cash,
       target,
       success,

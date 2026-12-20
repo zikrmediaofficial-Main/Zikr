@@ -283,17 +283,23 @@ export function RamlShiftHud({
   );
 }
 
-/** The end of the shift: the verdict first, then the four numbers behind it. */
+/** The end of the shift: the verdict first, then the numbers behind it. */
 function ShiftCard({ report }: { report: ShiftReport }) {
   const verdict = report.success ? "نجحت" : "الهدف ما جاش";
-  const line = report.success
-    ? `جمعت ${money(report.cash)} في ${num(report.delivered)} مشوار.`
-    : `جمعت ${money(report.cash)} والهدف كان ${money(report.target)}.`;
+  // What the fares earned, what the workshop took, and what is left. The repair
+  // bill used to come off each fare as it settled, which is why the first fare a
+  // player finished could read -121: the same money, but charged where it read
+  // as a hole rather than as a bill.
+  const line = report.repairs > 0
+    ? `الدخل ${money(report.taken)}، الورشة خدت ${money(report.repairs)}، فاضل ${money(report.cash)}.`
+    : `جمعت ${money(report.cash)} في ${num(report.delivered)} مشوار.`;
   const cells = [
     { label: "مشاوير", value: num(report.delivered) },
     { label: "ضايع", value: num(report.missed) },
     { label: "دخل", value: money(report.taken) },
     { label: "خبطات", value: money(report.repairs) },
+    { label: "الصافي", value: money(report.cash) },
+    { label: "الهدف", value: money(report.target) },
   ];
 
   return (
