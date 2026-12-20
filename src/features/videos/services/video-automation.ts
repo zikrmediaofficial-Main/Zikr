@@ -18,6 +18,7 @@ import {
 } from '@/features/social/services/facebook-reels-rate-limit';
 import type { VideoGenerationRequest } from '@/lib/types/video';
 import { captionSiteLine } from './video-cta';
+import { assertNarrationFitsAutoCeiling } from './render-duration';
 import { resolveVideoRequestAudience } from './video-audience-visibility';
 import { sourceHash, videoContentHash } from '../providers/content-hash';
 import { filmContentHash } from '../providers/film-content-hash';
@@ -194,6 +195,10 @@ export async function createVideoGenerationRequest(data: {
         contentHash: contentHashValue,
       };
     }
+
+    // A script that cannot render is refused here, in the form that wrote it, with the message the
+    // render would have given - not hours later in a failed row. The ceiling itself is unchanged.
+    assertNarrationFitsAutoCeiling(text);
 
     // The film, not the render: same words under a different automation key bind a different
     // template, so content_hash differs and the unique index lets a second copy through.
