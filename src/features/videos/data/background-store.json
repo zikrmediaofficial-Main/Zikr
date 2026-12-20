@@ -668,6 +668,42 @@
       }
     },
     {
+      "id": "kids-night-bedroom-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-night-bedroom-lamp.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-night-bedroom-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-night-bedroom-lamp.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.708,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-playground-day-push",
       "kind": "clip",
       "family": "kids",
