@@ -80,7 +80,10 @@ assert.match(companionService, /async function filterOfflineCompanionsByPublicat
 assert.match(companionService, /getDatabasePublicationStates/);
 assert.match(companionService, /candidates\.map\(\(candidate\) => candidate\.slug\)/);
 assert.match(companionService, /shouldSuppressOfflineFallback\(publicationStates\.get/);
-assert.match(companionService, /return filterOfflineCompanionsByPublicationState\(fallback\)/);
+// The property: the bundled fallback is filtered through the database publication state. Whether
+// the call is the function's return expression or the value it returns is a spelling the service is
+// free to change - the listing now reports availability alongside the rows, so it is assigned first.
+assert.match(companionService, /filterOfflineCompanionsByPublicationState\(fallback\)/);
 assert.match(companionDetail, /if \(isSupabaseConfigured\(\) && hasLocalFallback\)/, "detail fallback must be checked after both empty-success and failed database reads");
 assert.doesNotMatch(companionDetail, /databaseLookupFailed/, "a failed primary read must not bypass the authoritative publication-state check");
 assert.match(companionDetail, /stories: dbStories/, "a successful empty companion-story query must remain authoritative");
