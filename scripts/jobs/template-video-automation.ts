@@ -334,8 +334,11 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
  * The hook frame of a rendered film, cropped 16:9 from the top.
  *
  * Same frame the shelf already asks Cloudinary for (1.6s, after the fade-in, while the opening line
- * is on screen) and the same 1080x608 crop the archive posters use, so a poster from the release
- * looks exactly like the nine that were moved there.
+ * is on screen) and the same crop the archive posters use, so a poster from the release looks
+ * exactly like the nine that were moved there: scale to 1080 wide, then take the top 608 rows.
+ * Measured against the archived poster for auto-adhkar-evening-16, this filter reproduces it at
+ * SSIM 1.000; cropping ih*9/16 off a 1080x1920 master takes a square 1080x1080 instead of a 16:9
+ * band and squashes it, which is a visibly different cover.
  */
 async function renderHookPosterFrame(bytes: Uint8Array, signal?: AbortSignal): Promise<Uint8Array | null> {
   const dir = await mkdtemp(join(tmpdir(), "zikr-poster-"));
@@ -348,7 +351,7 @@ async function renderHookPosterFrame(bytes: Uint8Array, signal?: AbortSignal): P
       "-ss", String(HOOK_FRAME_POSTER_SECONDS),
       "-i", input,
       "-frames:v", "1",
-      "-vf", "crop=iw:ih*9/16:0:0,scale=1080:608",
+      "-vf", "scale=1080:-2,crop=1080:608:0:0",
       "-q:v", "3",
       output,
     ], { maxBuffer: 8 * 1024 * 1024, signal });

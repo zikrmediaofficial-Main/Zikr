@@ -51,5 +51,6 @@ test("the AI factory publishes the master and its poster to the release, with Cl
   assert.match(factory, /name: assetName \+ "-poster\.jpg"/);
   assert.match(factory, /rendered\.posterUrl \?\? resolveCloudinaryVideoPoster\(rendered\.videoUrl\)/);
   assert.match(factory, /assertPublishedMediaIsReleaseBacked\(\{/);
-  assert.match(factory, /crop=iw:ih\*9\/16:0:0,scale=1080:608/);
+  assert.match(factory, /scale=1080:-2,crop=1080:608:0:0/);
+  assert.doesNotMatch(factory, /crop=iw:ih\*9\/16:0:0/, "a 1080x1920 master needs a 16:9 band, not a square crop squashed into the card");
 });
