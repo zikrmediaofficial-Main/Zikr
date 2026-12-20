@@ -1,7 +1,7 @@
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, uploadQuotaPlan, youtubeQuotaDayStart, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -365,20 +365,66 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
  * with its reason on it. A film deferred a day is invisible; a film that dies on a quota error at its
  * slot is what the owner sees.
  */
+/**
+ * How many YouTube legs are due inside the current quota window but have not arrived yet.
+ *
+ * These are the uploads the schedule has promised, and they are counted before the backlog is allowed
+ * to spend anything. A row counts when it targets YouTube, is still waiting its turn, has not already
+ * uploaded, and its time is after now and before the window closes.
+ */
+async function countYoutubeLegsDueInsideWindow(now: Date, windowEndsAt: Date): Promise<number> {
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; scheduled_at: string | null; metadata: unknown }>>(
+    "/rest/v1/social_publish_queue?status=in.(queued,partial)&target_platforms=cs.{youtube}" +
+      "&scheduled_at=gt." + encodeURIComponent(now.toISOString()) +
+      "&scheduled_at=lt." + encodeURIComponent(windowEndsAt.toISOString()) +
+      "&select=id,scheduled_at,metadata&limit=200",
+  );
+  return (rows ?? []).filter((row) => {
+    const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : {};
+    const results = metadata.platformResults && typeof metadata.platformResults === "object"
+      ? (metadata.platformResults as Record<string, unknown>)
+      : {};
+    const youtube = results.youtube && typeof results.youtube === "object" ? (results.youtube as Record<string, unknown>) : {};
+    return youtube.ok !== true;
+  }).length;
+}
+
 async function enforceYoutubeUploadQuota(): Promise<void> {
   const dayStart = youtubeQuotaDayStart(new Date());
   const used = await youtubeUploadsUsedSince(dayStart);
-  if (youtubeUploadsRemaining({ used }) > 0) return;
+  // The slots that have not arrived yet come first. A catch-up pass used to spend the whole budget on
+  // whatever was due, and the slot the schedule had named - the one the owner waits for - was deferred
+  // to the next quota day by an evening pass. The cap does not move; the order it is spent in does.
+  const now = new Date();
   const nextDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-  const moved = await deferYoutubeLegToNextQuotaDay({
+  let slotsStillAhead = 0;
+  try {
+    slotsStillAhead = await countYoutubeLegsDueInsideWindow(now, nextDayStart);
+  } catch (error) {
+    console.error(
+      "[social-worker] Could not count the slots still ahead, so the quota cap will not defer anything this pass:",
+      error instanceof Error ? error.message : error,
+    );
+    return;
+  }
+  const plan = uploadQuotaPlan({ used, slotsStillAhead });
+  // Runs every pass, not only when the cap is spent: the reservation has to be made before the backlog
+  // spends, or there is nothing left to reserve. With nothing to defer it costs one query and no writes.
+  if (plan.backlogBudget >= YOUTUBE_UPLOADS_PER_QUOTA_DAY && plan.remaining >= YOUTUBE_UPLOADS_PER_QUOTA_DAY) return;
+  const deferred = await deferYoutubeLegToNextQuotaDay({
     nextDayStart,
+    now,
+    keepBacklogAtMost: plan.backlogBudget,
     reason:
-      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day is spent (${used} uploaded since the Pacific midnight); ` +
+      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day leaves ${plan.backlogBudget} for the backlog once ` +
+      `${plan.reservedForSlots} slot(s) still to come are reserved (${used} uploaded since the Pacific midnight); ` +
       `the YouTube leg moves to the next quota day while the film's other platforms publish now. ` +
       `The provider allows ${YOUTUBE_PROVIDER_UPLOADS_PER_DAY} uploads a day, so this is our choice, not its limit`,
   });
-  if (moved > 0) {
-    console.log(`[social-worker] YouTube quota cap: ${used} uploads spent today, ${moved} row(s) deferred to ${nextDayStart.toISOString()}.`);
+  if (deferred.moved > 0 || deferred.keptForSlots > 0) {
+    console.log(
+      `[social-worker] YouTube quota cap: ${used} uploads spent today, ${deferred.moved} backlog row(s) deferred to ${nextDayStart.toISOString()}, ${deferred.keptForSlots} slot(s) still to come left alone.`,
+    );
   }
 }
 
