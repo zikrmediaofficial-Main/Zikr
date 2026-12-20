@@ -22,7 +22,7 @@ for (const file of files) {
 
 const bad = results.filter((r) => r.file.startsWith("bad-"));
 const good = results.filter((r) => r.file.startsWith("good-"));
-assert.ok(bad.length >= 3, "at least three known-bad frames: " + bad.length);
+assert.equal(bad.length, 6, "six known-bad frames: " + bad.length);
 assert.ok(good.length >= 9, "at least nine known-good frames: " + good.length);
 
 for (const r of bad) {
