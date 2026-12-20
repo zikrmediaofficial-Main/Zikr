@@ -938,6 +938,78 @@
       "repoPath": "media/background-store/scenes/clay-room-day-sway.mp4"
     },
     {
+      "id": "clay-shelf-beads-morning-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-shelf-beads-morning.jpg",
+        "plateSha256": "98907f178d26994fdd76cbecd043681cb0d106b74482b118c9cc3633ec59b908",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 350968,
+      "sha256": "e34a3e6c12a5b8b794f3ee53d67706e847daaf3b1c91fc96e82eb91544b49658",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.9,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.322,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-shelf-beads-morning-push.mp4"
+    },
+    {
+      "id": "clay-shelf-beads-morning-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-shelf-beads-morning.jpg",
+        "plateSha256": "98907f178d26994fdd76cbecd043681cb0d106b74482b118c9cc3633ec59b908",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 164184,
+      "sha256": "9a3ecf1650e77d4e51a419c23e2a57ca5a43e20641d4dc167f722ff87c9a5d14",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.8,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.332,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-shelf-beads-morning-sway.mp4"
+    },
+    {
       "id": "clay-wall-dawn-push",
       "topic": "general",
       "family": "clay",
@@ -1082,44 +1154,8 @@
       "repoPath": "media/background-store/scenes/clay-well-dawn-sway.mp4"
     },
     {
-      "id": "clay-window-lamp-night-push",
-      "topic": "dua",
-      "family": "clay",
-      "subject": "place",
-      "mood": "calm",
-      "timeOfDay": "night",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
-        "plateSha256": "f51c3983799adddfb0b381d15143fa7bb9bdb7eeefabe1aea4faaa8dae474689",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 266665,
-      "sha256": "3d27ed45096e81d2dd4b497d11f5fad940e792d3efb864e0bd508d9f82b8df95",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 1.56,
-        "changingPairs": 33.3,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.571,
-        "floor": 0.08
-      },
-      "refusal": "motion 33.3% under the 50% floor",
-      "repoPath": "media/background-store/scenes/clay-window-lamp-night-push.mp4"
-    },
-    {
       "id": "clay-window-lamp-night-sway",
-      "topic": "dua",
+      "topic": "general",
       "family": "clay",
       "subject": "place",
       "mood": "reflective",

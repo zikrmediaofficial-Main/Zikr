@@ -132,6 +132,16 @@
       "motionScore": 0.958
     },
     {
+      "id": "clay-shelf-beads-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/clay-shelf-beads-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-shelf-beads-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-wall-dawn-push",
       "family": "clay",
       "register": null,
@@ -155,7 +165,7 @@
       "id": "clay-window-lamp-night-sway",
       "family": "clay",
       "register": null,
-      "topic": "dua",
+      "topic": "general",
       "path": "media/background-store/plates/clay-window-lamp-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-window-lamp-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
@@ -961,9 +971,9 @@
       "topic": "adhkar",
       "plateIds": [
         "adhkar-room-niche-sway",
+        "clay-shelf-beads-morning-push",
         "set-02-town-street",
-        "set-08-interior-room",
-        "set-10-well-palms"
+        "set-08-interior-room"
       ]
     },
     {
@@ -975,11 +985,6 @@
         "clay-prayer-corner-dusk-sway",
         "clay-rooftop-terrace-dusk-sway"
       ]
-    },
-    {
-      "id": "fam-clay-dua-2",
-      "topic": "dua",
-      "plateIds": ["clay-well-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-general-1",
