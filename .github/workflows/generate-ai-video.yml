@@ -5,6 +5,13 @@ name: ZIKR Autonomous AI Video Worker
 # difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
 run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Autonomous AI Video Worker"
 
+# TWO CLOCKS. A code change reaches GENERATION the moment it is on main - this workflow checks the
+# repository out and renders from it, fonts and all - and it reaches a READER only when a deploy
+# ships. Measured 2026-12-20: a vendored font and a fixed recitation gate were both on main while
+# production still served the commit from before them, and the films were rendering with the fix
+# while the site was still serving the defect. Do not hold a render for a deploy, and do not claim
+# a fix is live because it merged. Confusing the two costs either a needless delay or a false claim.
+
 on:
   # The Worker in workers/cron-trigger dispatches this workflow at 03:17, 09:17, 15:17 and
   # 21:17Z, and it is punctual: measured 2026-12-16, its dispatch landed at 09:20:25Z while the
