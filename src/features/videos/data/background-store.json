@@ -848,6 +848,78 @@
       }
     },
     {
+      "id": "painted-desert-campfire-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-desert-campfire-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-desert-campfire-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-desert-campfire-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-harbour-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-harbour-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-harbour-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-harbour-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",
@@ -1525,13 +1597,17 @@
         "general-courtyard-painted-push",
         "general-room-painted-sway",
         "general-shore-painted-push",
-        "general-rooftop-painted-push"
+        "general-rooftop-painted-push",
+        "painted-harbour-night-pan",
+        "painted-desert-campfire-night-pan"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
-        4.9
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {

@@ -91,6 +91,10 @@ const TOPICS = {
     { id: "kids-rainy-window-sway", plate: "media/background-store/plates/kids-rainy-window.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "day" },
     { id: "kids-night-bedroom-pan", plate: "media/background-store/plates/kids-night-bedroom-lamp.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "interior", mood: "calm", timeOfDay: "night" },
     { id: "kids-night-bedroom-sway", plate: "media/background-store/plates/kids-night-bedroom-lamp.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "night" },
+    { id: "painted-harbour-night-pan", plate: "media/background-store/plates/painted-harbour-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "water", mood: "calm", timeOfDay: "night" },
+    { id: "painted-harbour-night-sway", plate: "media/background-store/plates/painted-harbour-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "water", mood: "calm", timeOfDay: "night" },
+    { id: "painted-desert-campfire-night-pan", plate: "media/background-store/plates/painted-desert-campfire-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "desert", mood: "awe", timeOfDay: "night" },
+    { id: "painted-desert-campfire-night-sway", plate: "media/background-store/plates/painted-desert-campfire-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "desert", mood: "warmth", timeOfDay: "night" },
   ],
 };
 
