@@ -6469,7 +6469,11 @@ export async function queueSocialItems(
   // repair is right, but it must not be the first place a retired host is noticed. This runs on the caption
   // as it is queued, so a writer that still emits one is corrected before the row exists, and the log names
   // it rather than leaving the next day's repair to discover it.
+  // The last thing that happens to a caption before it becomes a row: the retired-host repair, and
+  // then the ad-block refusal. Both live here, at the funnel, so every queued caption goes through
+  // them by construction rather than by each call site remembering to.
   const enqueueCaption = (caption: string): string => {
+    let repaired = caption;
     try {
       const repair = repairPublishedDescription({ description: caption, canonicalOrigin: canonicalPublicOrigin() });
       if (repair.changed) {
@@ -6477,22 +6481,24 @@ export async function queueSocialItems(
           `[template-video] ${request.id} caption was repaired before queueing: ${repair.hostReplacements} retired host link(s), ${repair.duplicateLinksRemoved} duplicate link line(s).`,
         );
       }
-      return repair.description;
+      repaired = repair.description;
     } catch (error) {
       console.warn(`[template-video] ${request.id} caption link check did not run: ${error instanceof Error ? error.message : String(error)}`);
-      return caption;
     }
+    // Outside the try: a caption carrying an affiliate host or the ad-block tag must stop the
+    // queue, and a refusal swallowed into "the link check did not run" would let it through.
+    return assertQueueCaption(repaired);
   };
   const buildQueuePayload = (queueTargets: string[], queueAutomationKey: string, scheduledAt: string) => ({
     content_type: `${request.category || "content"}_video`,
     content_id: request.id,
     title: request.title,
-    body: assertQueueCaption(enqueueCaption([
+    body: enqueueCaption([
       buildAutomatedSocialCaption(request, `${siteUrl()}${publicPath}`),
       content.audience === "kids" && typeof content.seriesTitle === "string"
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
-    ].filter(Boolean).join("\n\n"))),
+    ].filter(Boolean).join("\n\n")),
     video_url: mediaUrl,
     target_platforms: queueTargets,
     status: "queued",
