@@ -1,0 +1,1945 @@
+{
+  "version": 1,
+  "topic": "plates",
+  "renderedAt": "2026-12-20T04:13:10.693Z",
+  "scenes": [
+    {
+      "id": "adhkar-lane-paper-sway",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 215696,
+      "sha256": "99d062b70542f69a531f9aa8abd3382ba323a36dc5d6df8aaab43b3a83e8fc9c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.67,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.439,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-lane-paper-push",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-lane-paper-night.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 516700,
+      "sha256": "90ab5ef4a566ead00befcadca1290f5e53a6d4705053f212747997c1467e4022",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.432,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-niche-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "push",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 282804,
+      "sha256": "ad9b53e6669029dace19301e8ab79ab2d230aeae03eef7844ae693ac3d26cee2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.27,
+        "changingPairs": 54.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.373,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-niche-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+        "move": "sway-gentle",
+        "breath": 0.024,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 188880,
+      "sha256": "f7532d29267e534497910c03f7b6e9201b44af52a9042381f16f184932503aba",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.03,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.376,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "story-courtyard-night-push",
+      "topic": "story",
+      "family": "clay",
+      "subject": "city",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 342307,
+      "sha256": "6f6a3c844f9983c494db7ed14e3ec8252c509ac87f2ddbfc6d77217618965069",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.15,
+        "changingPairs": 58.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.511,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "story-courtyard-night-pan",
+      "topic": "story",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180900,
+      "sha256": "fa2bad0b819206782693a542aff324c90ed2500ac3cb0af5c527954329427e2e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.97,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.513,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "quran-gate-dusk-pull",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "pull",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 475123,
+      "sha256": "de566b5cded8f8d7215ca9fe949ae4decbf929a3632eebb21c04b1f48c892fa9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.48,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.536,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "quran-gate-dusk-sway",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/quran-gate-dusk.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221153,
+      "sha256": "d23e54004d698c2cd7e1a6173150abd578e4156eef9adfcff3ccc744bb1843bd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.32,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.537,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "hadith-trench-night-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 177930,
+      "sha256": "4896e2771734f301f9246a7bc3103a0bde53b7a9bb36e598bbbc7c06277b3cb9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.78,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.527,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "hadith-trench-night-pan",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/hadith-trench-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 178629,
+      "sha256": "dd2c3f34f426723ef0e77bacba0a248d5a6dc5bc65bd2b773e09c502347f3fce",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.66,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.522,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-courtyard-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "push",
+        "breath": 0.018,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 460174,
+      "sha256": "54d0cabdcf6a2004e99ec6e26d560ab51a68c54dc6733f284ded230f607588fe",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.486,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-courtyard-painted-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 219844,
+      "sha256": "dffd8d1644edcc9b9b14bfe6062596d1534211da8dfc8e83be82e87ceb961f91",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.5,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 464131,
+      "sha256": "2570c6318dc629a0cba3c0391e032fbb75daa43f637ee3e7986f7afd270e7836",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.12,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 228919,
+      "sha256": "dbbb65dd177ffdac5da3870a5fded69e9c933718b4a7d5340847d5a8dbedb7a5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 436019,
+      "sha256": "887252476c8e07c0349e400f9edfce9a4334a0c2f7a61d74065ee14c96115d8f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.406,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 235309,
+      "sha256": "20f0eff1b59c4e3eae4a0537d25a2606a6e7173c8d5a7540462473eff285e93d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.54,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.416,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 435428,
+      "sha256": "fac0e61bdcfb07a1e628f0cb7b1c7c4d956105519e99d0a96001a4b11c543353",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.62,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 236075,
+      "sha256": "3fd715b4510726d6e5c132317bb5cf1bec0310e5159a2cb28e34c857fa46f667",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.89,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.399,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-classroom-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-classroom-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 453114,
+      "sha256": "62623cdcd522b611c1e6521fb57f8a05c57d8ae1109d9551c1685898dfd581dc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.58,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.292,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-classroom-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-classroom-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 179634,
+      "sha256": "842ddbed32bb442f1ca4eb4bf7cee07cb53c94d60bd2cea9b76e74a09442d46d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.03,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.299,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "field",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 604805,
+      "sha256": "87d4df4c8adc6035c35e981df90e64e88cfe4b7d3a2a8410d7dcdb43e3dd6585",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.321,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 273171,
+      "sha256": "d143ac6f728fa378c82620e005d2e3c57d7306831ca54279486f178150c92665",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.58,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.339,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 459561,
+      "sha256": "72d713708513b6549c6151535f52e85cdcbc21dba5e8147caf60693de0e3fb99",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.38,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.294,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187400,
+      "sha256": "7bf11a3213a52db8053442186ad37b6db5e9ca03b60aef4db02b135ff8feacad",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.91,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-shore-morning-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 342958,
+      "sha256": "3f0e32c54fd50a7dfc5b9bf79528f9c44a526ac022037fe3ba760a7de5c228d4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.65,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.168,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor"
+    },
+    {
+      "id": "kids-shore-morning-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180065,
+      "sha256": "b2c9b6a56d9becf6912c0cb22cbbe33f69f7ac443b2bf379d62e316aae15ecb4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.73,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.166,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-bedroom-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 433488,
+      "sha256": "dc90c0fe94f908bb9e4ee1f3676a08c3d40c3d2969a857d3ccd04987c872288b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.254,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-bedroom-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 178643,
+      "sha256": "a91efec98bd401d9dc736fb58329a9097f32a4cd906098eb81a947b42f3d3e7b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.43,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.256,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-forest-path-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 214907,
+      "sha256": "a530079c7ba1e06361f3d72bc7f871ca474b425ba6eb64a06a11c21b326741fb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-kitchen-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 522762,
+      "sha256": "7477d89fa70e6c4c10f95536ebb46c18a8e805193e68325fe75f6498909d8661",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.5,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.359,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-kitchen-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198576,
+      "sha256": "7cc26719beb4a44113c22cdebf2f3b4dce3e5f43d8d47ad5feecebcd0064379d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.78,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.365,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-mosque-courtyard-day-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 222949,
+      "sha256": "1526ddef399374ed304edaa54823cfb20b65e0f7a686c23f1c3a19feec617cea",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.44,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.278,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-mosque-courtyard-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "mosque",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 442002,
+      "sha256": "df0fa6ff8d5d02894103ff3670f21f0530040e5e1851443ef0f28d083891b4ab",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.53,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.266,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-reading-corner-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 449348,
+      "sha256": "3fa57e38c55dc0ee1ad373cc9fa75655ca1c2c1386904e48dfc2b0a2b3bf60d2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.46,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.267,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-reading-corner-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173364,
+      "sha256": "0995d3861a97fc0e07b590c5956d5497e50714d42420757d9f857606af46b389",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.85,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.271,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-space-moon-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "push",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 244635,
+      "sha256": "6d64b71163a69fad273ed040d42187ea3b65b7cf32af20867478713797a2d2b5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.26,
+        "changingPairs": 8.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": "motion 8.3% under the 50% floor"
+    },
+    {
+      "id": "kids-space-moon-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173408,
+      "sha256": "189e6ddf6b228c21d8d7e9bdf7e227e304e5bc917b7831e29c472986b90daa16",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.29,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.392,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 468314,
+      "sha256": "8317a0e7e1527743b6acdc009233dec679cf6a6db461ea1fc6028bcca4c08cc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.165,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168947,
+      "sha256": "c7bf85996bf8038425292a5fc954c61c019626729b799cd29460308ec69f959a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.55,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.171,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-night-bedroom-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 196700,
+      "sha256": "13886612989620dd45414fc575d0ae39f5fe1d1cbb4c8aca6c4bc7cb1d23f7d7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.11,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.502,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-night-bedroom-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202305,
+      "sha256": "9cb79faab6958d4109ca9b4461685c9b12331694f660f79b96f52cfc34dff16a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.86,
+        "changingPairs": 70.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.497,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-harbour-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 197455,
+      "sha256": "62aedb5d2d3d657bb78da5511e6a3e37ee6ab6f0b9ef1aee148360ac80af4e12",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.43,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.481,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-harbour-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 199490,
+      "sha256": "678cb82280e527a7e824afac2f34eeddca90a224c4dc9f78b0ef95c9ffd3fbcb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.66,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.487,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-desert-campfire-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208611,
+      "sha256": "3350833a421d2e52c1bef5151c2747069a93cc67fbd82239b04ea04ecce9176b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.1,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.512,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-desert-campfire-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 210645,
+      "sha256": "2b58de814ca3b1d09bcdb489c00c1fd400e60e1ad56aa1d81f640ee7a4fdc217",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.73,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.509,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208200,
+      "sha256": "312c3a626c4da5a35e6f93b0f0fdce12b01c28aa98044bb85cbfb1093ff3f0ff",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.353,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221765,
+      "sha256": "aaf6622699c06f4ea63bb0e8a09d4fb975ff8b3ee2751a806ad5e4f3b273b5c4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.4,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.348,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 229228,
+      "sha256": "64eda498b76ef70d360416956349a7398f31ff53a6751a52f56631f09b417d2c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212213,
+      "sha256": "dbe2d02c2bf953bedde928a4835f352d85f59c7ebebd6fd149e16349ed8aabeb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.09,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.391,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-ruins-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 252269,
+      "sha256": "f9cf0cd45063040d9062552ada5e36c9bbc94484ee93b8163f5bf3955ec3c2e7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.53,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.482,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-ruins-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 240120,
+      "sha256": "7447e8f7936615d89db905e2077abcefb337868b8802450d95784494305467d9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.47,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.483,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-street-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 242735,
+      "sha256": "156ee242f4e183801dbb6ff83be8f511f5abb6570d616c3b6e05be36ef2abd82",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 10.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.335,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-street-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 241387,
+      "sha256": "c94ce5d41adf84c237a71f880b5d78975aef0caddb168a7a83c7ff2b35929540",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.76,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.327,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-interior-lamp-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 233747,
+      "sha256": "5b2815daea19b563c65ab92cfbe1d64f7ec55e1f6ca72054d83ec7865518f163",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.39,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-interior-lamp-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 215984,
+      "sha256": "a754f2ae7137b5c52c86e29856639cc0a4e6498f2a0c662f36f45c1ec56cdcc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.88,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-mountain-window-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 232797,
+      "sha256": "93ebf7f8805c9b2e19157624697b02035689d79c064eaf6f813347c9c595d257",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.31,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.417,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-mountain-window-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 231603,
+      "sha256": "199966725c7a401393075816511d69f1c2ba8fff9ec13108d875ca4a0de0bc52",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.15,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.413,
+        "floor": 0.08
+      },
+      "refusal": null
+    }
+  ]
+}
