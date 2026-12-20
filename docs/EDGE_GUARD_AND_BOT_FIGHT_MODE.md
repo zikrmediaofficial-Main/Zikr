@@ -263,3 +263,29 @@ same time, and the load check is not the only candidate: it runs only inside a d
 Which scripts in `scripts/` are never invoked by any workflow, any step of the test chain or
 any other script has not been worked out. When someone does, the answer belongs here, and the
 first thing to do with it is give each one either a caller or a note saying why it has none.
+
+## Which instrument can read which route
+
+Measured 2026-12-20 on `/api/download/android`, a route that was healthy the whole time (302 to
+the GitHub release, 302 to the signed asset, 200 with a 34,612,464-byte APK).
+
+- **Our own cloud browser is blocked by rule 2.** That rule is an `eq` on the whole
+  `Chrome/158.0.0.0` user agent, and the cloud browser presents it, so a browser read of any path
+  on this zone can come back as `403` with a Cloudflare challenge document instead of the route's
+  answer. That is the guard answering, not the route failing. Config `config-h` did exactly that
+  on the route above while curl reached it in the same minute.
+- **curl reaches an API route.** Rule 3 challenges scripted clients on GET but not on `/api/`, so
+  a scripted request to an `/api/` path reads the real status, headers and redirect chain. The
+  same request to a page path is challenged, so this is a rule about paths, not about curl.
+- **Choose the instrument by the question.** To measure a response's status, headers, redirect
+  chain or byte length, use curl against the `/api/` path. To see what a reader sees, use the
+  browser. Reading a challenge page as the route's answer has produced wrong findings before, and
+  re-navigating does not clear a block the guard already made.
+- **An in-page `fetch` needs the tab on the site's origin.** A fetch from a tab still on
+  `about:blank` fails as `TypeError: Failed to fetch`, which is a CORS refusal and not a finding
+  about the site. Navigate first, then fetch.
+- **Decide the instrument before the measurement, and record it with the number.** The first
+  question about a route on this zone is whether it sits behind the bot rule: an `/api/` path does
+  not, a page path does. Every number written down afterwards should name the instrument that
+  produced it, because a number without its instrument cannot be reproduced or trusted, and
+  measuring the wrong one is what turns a healthy route into a false finding.
