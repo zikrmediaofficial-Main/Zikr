@@ -294,7 +294,15 @@ assert.equal(
 assert.equal(generatedVideoCatalogSlug("7F1AC35E-09AF-4149-87B1-885313CD68B2"), "zikr-7f1ac35e-09af-4149-87b1-885313cd68b2");
 
 const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-assert.match(workerSource, /import \{ generatedVideoCatalogSlug, resolveSocialVideoMediaUrl \} from "\.\.\/\.\.\/src\/features\/social\/services\/video-catalog-publication-policy";/);
+// The property, not the spelling: the worker imports both policy functions from that module.
+// Pinning the exact named-import list made this go red the moment the same module also exported
+// something the worker needed - a test that fails when the code improves is measuring the wrong
+// thing. Any import from that module that names both is a pass.
+const policyImport = workerSource.match(/import \{([^}]*)\} from "\.\.\/\.\.\/src\/features\/social\/services\/video-catalog-publication-policy";/);
+assert.ok(policyImport, "the worker imports the video catalog publication policy");
+for (const name of ["generatedVideoCatalogSlug", "resolveSocialVideoMediaUrl"]) {
+  assert.match(policyImport[1], new RegExp(`\\b${name}\\b`), `the worker imports ${name} from the publication policy`);
+}
 const queueFunction = workerSource.slice(workerSource.indexOf("async function queueSocialItems("));
 assert.match(queueFunction, /resolveSocialVideoMediaUrl\(\{ queuedVideoUrl: videoUrl, catalogVideoUrl: catalogMasterUrl \}\)/,
   "the worker must resolve the queued media against the published catalog master");
