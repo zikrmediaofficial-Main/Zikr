@@ -24,6 +24,7 @@ import {
 } from "./video-auto-approval";
 import { APPROVED_RECITATION_SOURCES } from "@/features/videos/data/approved-sources.generated";
 import { audioProvenanceFromRecord, type FilmAudioProvenance } from "@/features/media/services/video-audio-source";
+import { renderLengthClass, type RenderLengthClass } from "./legacy-render-envelope";
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
@@ -80,7 +81,13 @@ export type RenderFacts = {
   verses: AutoApprovalInput["verses"];
   audio: { sourceId: unknown; urls: readonly unknown[]; provenance?: FilmAudioProvenance | null };
   copy: { title: string; description: string; credit: string };
-  media: { seconds: number | null; firstFrameLuma: number | null; motionShare: number | null };
+  media: {
+    seconds: number | null;
+    firstFrameLuma: number | null;
+    motionShare: number | null;
+    /** The kind of film the row declares itself to be; absent is unknown, measured as a short. */
+    lengthClass?: RenderLengthClass;
+  };
   platforms?: readonly { platform: string; limit: number }[];
 };
 
@@ -99,6 +106,7 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
     seconds: seconds ?? -1,
     firstFrameLuma: firstFrameLuma ?? -1,
     motionShare: motionShare ?? -1,
+    lengthClass: facts.media.lengthClass ?? ("unknown" as RenderLengthClass),
   };
   const decision = evaluateAutoApproval({
     verses: facts.verses,
@@ -139,6 +147,8 @@ export function factsFromRenderContent(input: {
   description: string;
   content: Record<string, unknown>;
   renderDurationMs: number;
+  /** The row's template version, one of the two things `renderLengthClass` reads the class from. */
+  templateVersion?: string | null;
 }): RenderFacts {
   const content = input.content;
   const verseCheck = content.autoApprovalVerseCheck && typeof content.autoApprovalVerseCheck === "object"
@@ -184,6 +194,7 @@ export function factsFromRenderContent(input: {
       seconds,
       firstFrameLuma: number(measurements.firstFrameLuma),
       motionShare: number(measurements.motionShare),
+      lengthClass: renderLengthClass({ template_version: input.templateVersion ?? null, content }),
     },
   };
 }
