@@ -36,7 +36,12 @@ export class CachePurgeError extends Error {
   }
 }
 
-export type SocialPublishOutcome = "published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed";
+/**
+ * awaiting_creator: the film was handed to the account owner as a draft and is not
+ * published. It is its own outcome because it must not retire the public cache - the
+ * cache exists for content readers can reach, and nobody can reach a draft.
+ */
+export type SocialPublishOutcome = "published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed";
 
 export type CacheRetirementDeps = {
   /** PATCH the version row. Returns the representation, which must hold exactly one row. */
