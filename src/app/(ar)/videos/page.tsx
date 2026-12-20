@@ -4,7 +4,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
-import { hookFramePoster } from "@/features/videos/services/video-media-url";
+import { hookFramePoster, youtubeThumbnailFor } from "@/features/videos/services/video-media-url";
 import { isYoutubeVideoUnavailable } from "@/features/videos/data/unavailable-youtube-ids";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -300,6 +300,14 @@ export default async function VideosPage() {
               // A card for a deleted video is a tap that lands on a 404. It says so instead of
               // offering a black thumbnail and a watch button, and it is not a link.
               const removed = isYoutubeVideoUnavailable(video.youtubeId);
+              // YouTube's own poster when the film is published there: the card then costs the
+              // metered Cloudinary account nothing, and YouTube already holds the image. A row
+              // with no id keeps its stored frame, hook frame included.
+              const poster =
+                youtubeThumbnailFor(video.youtubeId) ??
+                hookFramePoster(video.thumbnailUrl) ??
+                video.thumbnailUrl ??
+                null;
               const card = (
                 <Card className="h-full overflow-hidden transition hover:border-brand-gold/40">
                   <div className="relative aspect-video bg-black/40">
@@ -308,9 +316,9 @@ export default async function VideosPage() {
                         <span className="on-dark text-sm font-semibold text-brand-gold">{t(locale, "videos.page.no-longer-available-on-youtube")}</span>
                         <span className="on-dark text-xs leading-5 text-brand-cream/60">{t(locale, "videos.page.this-video-was-removed-from-youtube")}</span>
                       </div>
-                    ) : video.thumbnailUrl ? (
+                    ) : poster ? (
                       <Image
-                        src={hookFramePoster(video.thumbnailUrl) ?? video.thumbnailUrl}
+                        src={poster}
                         alt={video.title}
                         fill
                         unoptimized

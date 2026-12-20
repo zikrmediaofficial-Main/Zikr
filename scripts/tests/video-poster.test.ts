@@ -30,3 +30,33 @@ assert.equal(isHookFramePosterEnabled({ VIDEO_THUMBNAIL_HOOK_FRAME: "true" }), t
   assert.equal(hookFramePoster("   "), null);
   console.log("Home shelf poster contracts passed.");
 }
+
+// A film published on YouTube takes its poster from YouTube, so the card costs the metered
+// Cloudinary account nothing; a row without an id keeps its stored frame.
+{
+  const { youtubeThumbnailFor } = await import("../../src/features/videos/services/video-media-url");
+  assert.equal(
+    youtubeThumbnailFor("gyygzU-nqUI"),
+    "https://i.ytimg.com/vi/gyygzU-nqUI/hqdefault.jpg",
+    "a real id resolves to YouTube's always-present poster",
+  );
+  assert.equal(youtubeThumbnailFor("  gyygzU-nqUI  "), "https://i.ytimg.com/vi/gyygzU-nqUI/hqdefault.jpg", "whitespace is trimmed");
+  assert.equal(youtubeThumbnailFor(null), null);
+  assert.equal(youtubeThumbnailFor(undefined), null);
+  assert.equal(youtubeThumbnailFor(""), null);
+  assert.equal(youtubeThumbnailFor("   "), null);
+  assert.equal(youtubeThumbnailFor("abc"), null, "too short to be an id");
+  assert.equal(youtubeThumbnailFor("../../etc/passwd"), null, "a path is not an id");
+  assert.equal(youtubeThumbnailFor("a/b?x=1"), null, "query and slash are refused, not escaped into the URL");
+  assert.equal(youtubeThumbnailFor("x".repeat(33)), null, "an over-long id is refused");
+
+  // Both surfaces that drew a Cloudinary frame must ask YouTube first, or the saving is undone
+  // by whichever one was forgotten.
+  const fs = await import("node:fs/promises");
+  const listing = await fs.readFile(new URL("../../src/app/(ar)/videos/page.tsx", import.meta.url), "utf8");
+  assert.ok(listing.includes("youtubeThumbnailFor(video.youtubeId) ??\n                hookFramePoster(video.thumbnailUrl)"), "the listing card asks YouTube first");
+  const shelf = await fs.readFile(new URL("../../src/app/api/home-videos/route.ts", import.meta.url), "utf8");
+  assert.ok(shelf.includes("const fromYoutube = youtubeThumbnailFor(video.youtubeId);"), "the home shelf asks YouTube first");
+  assert.ok(!/if \(video\.youtubeId\) \{\s*return "https:\/\/i\.ytimg/.test(shelf), "the old fallback-after-Cloudinary order is gone");
+  console.log("YouTube poster contracts passed.");
+}

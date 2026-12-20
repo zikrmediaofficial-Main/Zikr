@@ -20,6 +20,9 @@ import type { VideoGenerationRequest } from '@/lib/types/video';
 import { captionSiteLine } from './video-cta';
 import { resolveVideoRequestAudience } from './video-audience-visibility';
 import { sourceHash, videoContentHash } from '../providers/content-hash';
+import { filmContentHash } from '../providers/film-content-hash';
+import { resolveFilmIdentity } from './film-identity';
+import { assertNoDuplicateFilm, DuplicateFilmError } from './film-duplicate-guard';
 import { CURRENT_VIDEO_RENDERER_VERSION } from './video-template-version';
 import { resolveYouTubeUploadPrivacy } from './youtube-upload-privacy';
 
@@ -152,21 +155,12 @@ export async function createVideoGenerationRequest(data: {
       content = { ...data.content };
     }
 
-    const category = data.category.trim();
-    const text = ['textAr', 'text', 'script', 'prompt', 'narration']
-      .map((key) => content[key])
-      .find((value): value is string => typeof value === 'string' && Boolean(value.trim()))?.trim()
-      ?? data.description.trim();
-    const sourceId = typeof content.sourceId === 'string'
-      ? content.sourceId
-      : typeof content.curatedSourceId === 'string'
-        ? content.curatedSourceId
-        : '';
+    // The words, the source and the format are read by resolveFilmIdentity, which the duplicate
+    // guard and the backfill also use. One reader, so a guard cannot hash a different film than
+    // the writer wrote.
+    const identity = resolveFilmIdentity({ category: data.category, content, description: data.description });
+    const { category, sourceId, text, format } = identity;
     const sourceUrl = typeof content.sourceUrl === 'string' ? content.sourceUrl : '';
-    const resolution = typeof content.resolution === 'string' ? content.resolution : '';
-    const format = /^\d+x\d+$/.test(resolution)
-      ? (Number(resolution.split('x')[0]) > Number(resolution.split('x')[1]) ? 'horizontal' : 'vertical')
-      : content.videoFormat === 'horizontal' ? 'horizontal' : 'vertical';
     const templateVersion = typeof content.templateVersion === 'string' && content.templateVersion.trim()
       ? content.templateVersion.trim()
       : CURRENT_VIDEO_RENDERER_VERSION;
@@ -201,6 +195,11 @@ export async function createVideoGenerationRequest(data: {
       };
     }
 
+    // The film, not the render: same words under a different automation key bind a different
+    // template, so content_hash differs and the unique index lets a second copy through.
+    const filmHashValue = filmContentHash(identity);
+    await assertNoDuplicateFilm(request, filmHashValue, identity);
+
     const result = await request<VideoGenerationRequest[]>(
       '/rest/v1/video_generation_requests',
       {
@@ -211,6 +210,8 @@ export async function createVideoGenerationRequest(data: {
           description: data.description.trim(),
           category,
           content,
+          // Written on every row, render or not: it describes the film, not the render.
+          film_hash: filmHashValue,
           // The measurements are written only when this row is a template render. A caller that
           // opts out keeps exactly what it wrote - its status, its video_url, its provider - and
           // no hash or template version is invented for a film no template produced. Every other
@@ -233,6 +234,9 @@ export async function createVideoGenerationRequest(data: {
     );
     return Array.isArray(result) ? result[0] ?? null : result ?? null;
   } catch (error) {
+    // A refusal is not a failure to write: it is the answer. Returning null here would turn
+    // "this film already exists" into "the queue is broken".
+    if (error instanceof DuplicateFilmError) throw error;
     console.error('[video-automation] Failed to create video request:', error);
     return null;
   }
