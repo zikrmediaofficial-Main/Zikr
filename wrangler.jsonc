@@ -21,14 +21,6 @@
   // READ ONLY. The publisher owns the bump. Two writers of a version token is a cache that
   // invalidates itself unpredictably, so the site Worker reads this table and never writes it; do
   // not add a write here because the binding makes it easy.
-  "d1_databases": [
-    {
-      "binding": "CACHE_DB",
-      "database_name": "zikr-queue",
-      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
-    }
-  ],
-
   "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",
@@ -72,10 +64,25 @@
     // mechanism and the TTL is the backstop.
     "CACHE_VERSION": "1"
   },
-  // The generation queue and the publishing ledger. Supabase's API returns 402 from 2026-12-21
-  // until 6 January, so these live here. See supabase/d1/0001_queue_schema.sql for the schema and
-  // src/lib/queue-gateway/ for the route that reads it.
+  // BOTH bindings, in ONE array. This file used to declare `d1_databases` twice - CACHE_DB up with
+  // the cache version token, DB here with the queue and the ledger - and JSON keeps the last key, so
+  // the deploy shipped DB alone. The content-read cache asks for `env.CACHE_DB` by name
+  // (src/lib/content-read-cache-d1.ts, src/lib/cache-version-d1.ts), found nothing, and fell through
+  // to the live read on every request: correct by its own rule 2 ("a cache that cannot answer is not
+  // an error"), and invisible, because a missing binding looks exactly like a cache with no traffic.
+  // Measured on 2026-12-20: scripts/zikr/settings listed DB and no CACHE_DB, and content_read_cache
+  // held only its two baseline rows after ten public routes were rendered.
+  //
+  // The queue and the ledger need DB (Supabase's API returns 402 from 2026-12-21 until 6 January, so
+  // they live here; see supabase/d1/0001_queue_schema.sql and src/lib/queue-gateway/). The cache and
+  // its version token need CACHE_DB, read only. Both point at the same database. Dropping either one
+  // is not a tidy-up: it is the queue going dark or the cache going inert, and neither fails loudly.
   "d1_databases": [
+    {
+      "binding": "CACHE_DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    },
     {
       "binding": "DB",
       "database_name": "zikr-queue",
