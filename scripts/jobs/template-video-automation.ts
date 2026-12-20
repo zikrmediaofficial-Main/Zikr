@@ -7,7 +7,7 @@ import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retr
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
-import { uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
+import { mediaFallbackRecord, uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
@@ -322,19 +322,37 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
       !delivery.pathname.includes("/" + cloudName + "/video/upload/")) {
     throw new Error("Cloudinary returned an unexpected generated-video delivery URL.");
   }
-  const metered = { secureUrl: payload.secure_url, publicId, bytes: payload.bytes ?? bytes.byteLength, posterUrl: null as string | null };
+  const metered = {
+    secureUrl: payload.secure_url,
+    publicId,
+    bytes: payload.bytes ?? bytes.byteLength,
+    posterUrl: null as string | null,
+    releaseFallback: null as { reason: string; at: string } | null,
+  };
   // The release is the destination, Cloudinary the fallback: a film that is ready must not be held
   // because the release is briefly unreachable, but every film that can go to the release does.
+  //
+  // A fallback is recorded, not just warned about. A warning in a log is how fifty films end up on
+  // the metered account with nobody able to say which of them were meant for the release: the
+  // reason goes into the run output AND onto the catalog row, so the film says on itself which host
+  // it was meant for and why it is not there.
   const released = await publishGeneratedFilmToMediaRelease(bytes, publicId, signal).catch((error) => {
-    console.warn("[video-worker] Media release upload failed; publishing on Cloudinary instead:", error);
-    return null;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(
+      "[video-worker] MEDIA RELEASE UPLOAD FAILED: this film is published on Cloudinary instead. Reason:",
+      reason,
+    );
+    return { failed: true as const, reason };
   });
-  if (!released) return metered;
+  if ("failed" in released) {
+    return { ...metered, releaseFallback: mediaFallbackRecord(released.reason) };
+  }
   return {
     secureUrl: released.videoUrl,
     publicId,
     bytes: released.bytes,
     posterUrl: released.posterUrl,
+    releaseFallback: null as { reason: string; at: string } | null,
   };
 }
 /**
@@ -5458,6 +5476,7 @@ const assPath = temp + "/captions.ass";
     return {
       videoUrl: uploadedMedia.secureUrl,
       posterUrl: uploadedMedia.posterUrl ?? null,
+      releaseFallback: uploadedMedia.releaseFallback ?? null,
       scene,
       durationSeconds: renderedDurationSeconds,
       renderDurationMs,
@@ -5477,6 +5496,7 @@ export function buildAutomatedVideoQaChecklist(
   rendered: {
     videoUrl: string;
     posterUrl?: string | null;
+    releaseFallback?: { reason: string; at: string } | null;
     scene: string;
     renderDurationMs: number;
     sourceHash: string;
@@ -5884,6 +5904,7 @@ async function registerGeneratedVideoOnSite(
   rendered: {
     videoUrl: string;
     posterUrl?: string | null;
+    releaseFallback?: { reason: string; at: string } | null;
     scene: string;
     durationSeconds: number;
     renderDurationMs: number;
@@ -5944,6 +5965,11 @@ async function registerGeneratedVideoOnSite(
       generatedVideoUrl: rendered.videoUrl,
       videoUrl: rendered.videoUrl,
       thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
+      // A fallback is a fact about this film, not a log line: the row says which host it was meant
+      // for and why it is on the other one.
+      mediaFallback: rendered.releaseFallback
+        ? mediaFallbackRecord(rendered.releaseFallback.reason, rendered.releaseFallback.at)
+        : null,
       contentHash: rendered.contentHash,
       sourceHash: rendered.sourceHash,
       renderDurationSeconds: rendered.durationSeconds,
@@ -6046,6 +6072,9 @@ async function registerGeneratedVideoOnSite(
     generatedVideoUrl: rendered.videoUrl,
     videoUrl: rendered.videoUrl,
     thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
+    mediaFallback: rendered.releaseFallback
+      ? mediaFallbackRecord(rendered.releaseFallback.reason, rendered.releaseFallback.at)
+      : null,
     caption: request.description ?? "",
     // The caption track is built from these two, never from the description: the transcript then carries
     // the same string the card draws, with the attribution under it.
