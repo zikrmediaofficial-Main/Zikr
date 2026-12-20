@@ -132,7 +132,12 @@ import {
   factsFromRenderContent,
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
-import { assertCreditInkHeights, endCardCreditAnchors } from "../../src/features/videos/services/end-card-credit";
+import {
+  assertCreditInkHeights,
+  CREDIT_RULE_VERSION,
+  creditFactsForQueue,
+  endCardCreditAnchors,
+} from "../../src/features/videos/services/end-card-credit";
 import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
@@ -4249,7 +4254,7 @@ async function assertEndCardReadable(
   height: number,
   temp: string,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<{ inkHeights: number[]; floorPx: number } | null> {
   const ass = await readFile(assPath, "utf8");
   const start = endCardTime(ass);
   const at = start === null ? Math.max(0.1, durationSeconds - 0.6) : Math.min(start + 0.2, Math.max(0.1, durationSeconds - 0.2));
@@ -4270,9 +4275,8 @@ async function assertEndCardReadable(
   // Present is not the same as readable. The published master of 2026-12-20 carried both credits at
   // 10 px of ink on a 1920-tall frame, and every check that asked whether they were there said yes.
   const anchors = endCardCreditAnchors(ass);
-  if (anchors.length > 0) {
-    assertCreditInkHeights({ ...frame, anchors, atSeconds: at });
-  }
+  if (anchors.length === 0) return null;
+  return assertCreditInkHeights({ ...frame, anchors, atSeconds: at });
 }
 
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
@@ -5407,7 +5411,7 @@ const assPath = temp + "/captions.ass";
       );
     }
     await assertAudibleAudio(outputPath, signal);
-    await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
+    const endCardInk = await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 
@@ -5507,6 +5511,17 @@ const assPath = temp + "/captions.ass";
         sourceLocked: ["quran", "hadith", "dua", "adhkar", "story"].includes(request.category),
         aiVisualPolicyVersion: AI_VISUAL_POLICY_VERSION,
         generatedAt: new Date().toISOString(),
+        // The credit's measured ink, smallest line first, so the publish gate can compare against the
+        // floor without re-measuring the frame - and so a master rendered before the rule carries
+        // nothing rather than claiming a version it never had.
+        ...(endCardInk && endCardInk.inkHeights.length > 0
+          ? {
+              creditRuleVersion: CREDIT_RULE_VERSION,
+              creditInkPx: Math.min(...endCardInk.inkHeights),
+              creditLineCount: endCardInk.inkHeights.length,
+              creditFloorPx: endCardInk.floorPx,
+            }
+          : {}),
         renderDurationMs,
         composition: composition.key,
         cameraPath: composition.cameraPath,
@@ -6774,6 +6789,10 @@ export async function queueSocialItems(
       // cannot be checked against that source's band, and the gate holds it.
       recitationSourceId: typeof content.recitationSourceId === "string" ? content.recitationSourceId : null,
       recitationChapters: Array.isArray(content.recitationChapters) ? content.recitationChapters : null,
+      // The credit facts the publish gate reads, copied onto the row it already has: which rule the
+      // render was made under and the smallest credit line's measured ink. A row without them predates
+      // the rule, so the gate exempts and counts it rather than passing it silently.
+      render: creditFactsForQueue(content),
     },
     automation_key: queueAutomationKey,
   });

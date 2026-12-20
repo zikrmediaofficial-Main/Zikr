@@ -14,6 +14,16 @@
 /** The floor: 1.25% of the frame height, measured as ink on the rendered frame. */
 export const END_CARD_MIN_INK_FRACTION = 0.0125;
 
+/**
+ * Which credit rule a render was made under.
+ *
+ * The publish gate enforces the floor on this version and above, and exempts and counts anything below
+ * it. An integer rather than a timestamp, because a clock cannot say whether a renderer had the rule and
+ * a version can: every master rendered before the rule existed carries nothing, and every one after it
+ * carries 1 or more.
+ */
+export const CREDIT_RULE_VERSION = 1;
+
 /** A pixel this much brighter than the film's dark tone is lettering rather than picture. */
 const INK_THRESHOLD = 90;
 
@@ -109,4 +119,29 @@ export function assertCreditInkHeights(input: {
     );
   }
   return { inkHeights, floorPx };
+}
+
+/**
+ * The credit facts the publish gate reads, copied from the render onto the queue row.
+ *
+ * The render measured the ink; the gate reads the queue row. Copying the numbers here means the gate
+ * answers its question without downloading a frame or trusting a clock, and a master rendered before the
+ * rule carries nulls rather than a version it never had.
+ */
+export function creditFactsForQueue(content: unknown): Record<string, unknown> | null {
+  const record = content && typeof content === "object" && !Array.isArray(content)
+    ? (content as Record<string, unknown>)
+    : null;
+  const render = record?.render && typeof record.render === "object" && !Array.isArray(record.render)
+    ? (record.render as Record<string, unknown>)
+    : null;
+  if (!render) return null;
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  return {
+    creditRuleVersion: number(render.creditRuleVersion),
+    creditInkPx: number(render.creditInkPx),
+    creditLineCount: number(render.creditLineCount),
+    creditFloorPx: number(render.creditFloorPx),
+    generatedAt: typeof render.generatedAt === "string" ? render.generatedAt : null,
+  };
 }

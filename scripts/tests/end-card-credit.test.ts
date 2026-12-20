@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   END_CARD_MIN_INK_FRACTION,
   assertCreditInkHeights,
+  creditFactsForQueue,
   endCardCreditAnchors,
   measureCreditInkHeights,
 } from "../../src/features/videos/services/end-card-credit";
@@ -80,4 +81,35 @@ test("the anchors come from the EndCard dialogues and nothing else", () => {
 
 test("a film with no credit line is not measured at all", () => {
   assert.deepEqual(endCardCreditAnchors("Dialogue: 1,0:00:00.00,0:00:05.00,Verse,,0,0,0,,{\\an2\\pos(540,900)}نص"), []);
+});
+
+test("the queue row carries the rule version and the smallest credit line", () => {
+  const facts = creditFactsForQueue({
+    render: {
+      creditRuleVersion: 1,
+      creditInkPx: 26,
+      creditLineCount: 2,
+      creditFloorPx: 24,
+      generatedAt: "2026-12-21T03:20:00.000Z",
+    },
+  });
+  assert.deepEqual(facts, {
+    creditRuleVersion: 1,
+    creditInkPx: 26,
+    creditLineCount: 2,
+    creditFloorPx: 24,
+    generatedAt: "2026-12-21T03:20:00.000Z",
+  });
+});
+
+test("a master rendered before the rule carries nulls, not a version it never had", () => {
+  const facts = creditFactsForQueue({ render: { generatedAt: "2026-12-19T07:20:04.000Z" } });
+  assert.equal(facts?.creditRuleVersion, null);
+  assert.equal(facts?.creditInkPx, null);
+  assert.equal(facts?.generatedAt, "2026-12-19T07:20:04.000Z");
+});
+
+test("a request with no render block says nothing rather than guessing", () => {
+  assert.equal(creditFactsForQueue({ textAr: "نص" }), null);
+  assert.equal(creditFactsForQueue(null), null);
 });
