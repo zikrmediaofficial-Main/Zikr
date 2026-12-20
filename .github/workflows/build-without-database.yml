@@ -76,6 +76,59 @@ jobs:
           pnpm build 2>&1 | tee /tmp/build.log
           cp /tmp/build.log build-without-database.log
 
+      - name: Assert the build-time flags match production
+        # A route that exists only when a flag is set is a route this build can silently lose.
+        # On 19 December NEXT_PUBLIC_TIYAR_FEED was unset here and /tiyar answered 404, which read
+        # as "the section disappears under restriction" when the truth was that this workflow had
+        # not set the variable. The flag is a repository variable; if it ever goes missing, this
+        # step says so instead of the sweep reporting a phantom 404.
+        env:
+          TIYAR_FLAG: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+        run: |
+          if [ "$TIYAR_FLAG" != "1" ]; then
+            echo "::error::NEXT_PUBLIC_TIYAR_FEED is '$TIYAR_FLAG' in repository variables; production builds with it set to 1, so this build would answer 404 on /tiyar and /en/tiyar and prove the wrong thing."
+            exit 1
+          fi
+          echo "NEXT_PUBLIC_TIYAR_FEED=$TIYAR_FLAG matches production."
+
+      - name: Serve the build with no database and walk every public route
+        # The proof the restriction does not reach the public site: start the build this job just
+        # produced (still pointed at the dead host) and read every route the sitemap declares, in
+        # both languages, by what the page says rather than by its status. A 5xx, an error shell or
+        # a false content claim ("0 published videos") fails the job.
+        run: |
+          set -o pipefail
+          pnpm start > /tmp/server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null -m 5 http://127.0.0.1:3000/; then break; fi
+            sleep 2
+          done
+          if ! curl -fsS -o /dev/null -m 5 http://127.0.0.1:3000/; then
+            echo "::error::the server did not answer on 127.0.0.1:3000 within 120s"
+            tail -100 /tmp/server.log
+            kill $SERVER_PID 2>/dev/null || true
+            exit 1
+          fi
+          set +e
+          BASE_URL=http://127.0.0.1:3000 node scripts/dead-host-sweep.mjs > dead-host-sweep.log 2>&1
+          SWEEP_EXIT=$?
+          set -e
+          cat dead-host-sweep.log
+          kill $SERVER_PID 2>/dev/null || true
+          {
+            echo "## Dead-host sweep"
+            echo ""
+            echo "- commit: ${{ github.sha }}"
+            echo "- dead host: ${{ inputs.dead_host }}"
+            echo "- sweep exit: $SWEEP_EXIT"
+            echo ""
+            echo '```'
+            tail -120 dead-host-sweep.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $SWEEP_EXIT
+
       - name: Record what the build did
         if: always()
         run: |
@@ -103,6 +156,7 @@ jobs:
             .next
             build-without-database.log
             build-summary.md
+            dead-host-sweep.log
           # upload-artifact@v4 and later exclude dot-paths by default, so the first run of this
           # workflow uploaded the two log files and 12,862 bytes of nothing where .next should have
           # been. The artifact is the point of the job: it is what a person inspects when the
