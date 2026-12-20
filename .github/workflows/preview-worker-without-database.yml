@@ -101,7 +101,13 @@ jobs:
           NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
           NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_COMMIT_SHA: ${{ github.sha }}
-        run: pnpm cf:build
+        # The bake chain, not just the Next build. `pnpm build` runs it through npm's prebuild hook;
+        # `opennextjs-cloudflare build` invokes next build directly and would skip it, which would
+        # sweep a site with no baked content and answer a different question than the one asked.
+        run: |
+          set -o pipefail
+          pnpm prebuild 2>&1 | tee /tmp/prebuild.log
+          pnpm cf:build
 
       - name: Deploy the throwaway Worker
         env:
