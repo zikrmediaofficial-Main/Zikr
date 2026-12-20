@@ -27,7 +27,15 @@ const slugList = videoService.slice(
   videoService.indexOf("export async function getPublishedVideoSlugs"),
   videoService.indexOf("export async function getVideoBySlug"),
 );
-assert.ok(slugList.includes("isSiteHiddenVideoMetadata"), "the slug list must exclude films hidden by siteHidden");
+// This is a wiring assertion, not the rule. The rule - a siteHidden row is not listed, a published
+// visible row is - is exercised with fixtures in scripts/tests/video-public-visibility.test.ts,
+// because a guard that greps source can only see that a name is mentioned. An earlier version of this
+// line accepted either of two spellings so it would pass after a correct refactor; that was a matcher
+// loosened to fit, and it could not tell whether a hidden film was excluded at all.
+assert.ok(
+  slugList.includes("selectPubliclyServedVideoSlugs"),
+  "the slug list must select through selectPubliclyServedVideoSlugs, the same rule the detail read uses",
+);
 assert.ok(slugList.includes("published=eq.true"), "the slug list must be published only");
 
 console.log("Detail-route params passed: both routes prerender their slugs and exclude hidden films.");
