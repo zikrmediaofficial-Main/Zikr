@@ -1481,6 +1481,38 @@ jobs:
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
 
+      # The Worker's page cache is a second store, and the purge below does not reach it.
+      # caches.default is keyed on cacheKeyFor(url, version), where the version is the row in
+      # public.content_cache_version (id 'public-pages'), and until 2026-12-20 only a PUBLISH
+      # bumped that row. So a deploy changed the rendering code while the Worker kept serving
+      # pages rendered by the previous code, under an unchanged token, for up to the 24 hour
+      # detail TTL. Measured 2026-12-20: a missing film, a hidden film and a non-public dua all
+      # answered 200 with an 82 KB page carrying public, max-age=86400, and the deploy that fixed
+      # them could not retire those entries.
+      #
+      # The order is the mechanism, so it is pinned here and must stay this way:
+      #   1. the Worker is already live - the Deploy step above ran and its probes passed;
+      #   2. bump the token: every entry becomes unreachable and re-renders on its next request;
+      #   3. wait past the 60 s memo in worker.ts cacheVersion. A purge and warm that run inside
+      #      that window read the OLD token and repopulate the cache that was just retired;
+      #   4. purge the edge (the next step), then warm it.
+      # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
+      # looks clean and serves stale pages, which is the failure this step exists to end.
+      - name: Retire the Worker page cache for this build
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
+          # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
+          # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
+          # deploy cannot report success while the cache still serves the previous build.
+          node scripts/ci/bump-cache-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
+          # the warm below act on the new token instead of repopulating the retired one.
+          sleep 65
+
       # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
       # so the cache is cleared on every deploy and the guard immediately below
       # warms it again, followed by the broad warm two steps later. Purge before the
@@ -1617,6 +1649,40 @@ jobs:
             --gap-ms 500 \
             --json /tmp/warm-public-routes.json | tee /tmp/warm-public-routes.txt || echo "[warm] the warm itself exited non-zero; this does not fail the deploy"
           echo "[warm] attempted ${ATTEMPTED} in $(( $(date +%s) - STARTED ))s"
+
+      # A page that does not exist must answer 404, and the 404 must not invite a hold.
+      #
+      # Measured on production 2026-12-20 before #1399: /en/videos/no-such-film and
+      # /en/videos/quran-reflection-al-fatiha (published = false) and a non-public dua all
+      # answered 200 with an 82 KB page, and the Worker stored them under
+      # `public, max-age=86400` because it stores any 200. That is a wrong page a reader keeps
+      # for a day, and no purge reaches the reader's own browser. The Worker refuses to store a
+      # non-200 (storable()), so the 404 is the whole fix - and this step pins both halves on the
+      # deployed artifact, because a future change that returns 200 here, or that adds a public
+      # cache header to a not-found response, would restore the defect silently.
+      - name: A page that does not exist is not served as a page
+        if: ${{ !cancelled() }}
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          fail=0
+          for path in "/en/videos/no-such-film-$$" "/en/dua/no-such-dua-$$"; do
+            code=$(curl -sS -m 20 -o /dev/null -D /tmp/notfound.headers -w '%{http_code}' \
+              -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" \
+              "https://zikrmediaofficial.dpdns.org${path}" || echo 000)
+            cc=$(grep -i '^cache-control:' /tmp/notfound.headers | tr -d '\r' | cut -d' ' -f2- | head -1)
+            maxage=$(printf '%s' "${cc}" | grep -oE 'max-age=[0-9]+' | head -1 | cut -d= -f2)
+            echo "${path} -> http ${code}, cache-control: ${cc:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            if [ "${code}" != "404" ]; then
+              echo "::error::${path} answered ${code}. A page that does not exist must answer 404; a 200 here is the defect that put an 82 KB wrong page in the page cache for a day."
+              fail=1
+            fi
+            if [ -n "${maxage:-}" ] && [ "${maxage}" -gt 60 ]; then
+              echo "::error::${path} answered ${code} with max-age=${maxage}. A not-found response that invites a hold is a wrong page a reader keeps after every purge has run."
+              fail=1
+            fi
+          done
+          exit "$fail"
 
       # The before-and-after is the point of the step above. A warming run that says "warmed 243
       # routes" without saying how many answered, and which ones never did, is the same silence
