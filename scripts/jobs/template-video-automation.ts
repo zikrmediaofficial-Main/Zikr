@@ -147,6 +147,7 @@ import {
   type QuranWindow,
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import type { QuranFilmAyah } from "../../src/features/videos/services/quran-ayah-pages";
 import {
   applyCopyRepair,
   autoApprovalContentPatch,

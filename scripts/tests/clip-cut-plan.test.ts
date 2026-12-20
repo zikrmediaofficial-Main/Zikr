@@ -102,6 +102,7 @@ const single = planFilmClipRequests({
   parentUrl: "https://www.youtube.com/watch?v=abc123",
   parentTitle: "سورة الكافرون",
   parentApprovalSnapshotHash: "hash",
+  parentVideoUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/film-1.mp4",
   category: "quran",
   audience: "general",
   ayahs: singleAyah,

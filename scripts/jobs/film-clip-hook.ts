@@ -170,7 +170,7 @@ export async function queueFilmClipsForRequest(input: {
 
     const result = planFilmClipRequests({
       parentRequestId: input.requestId,
-      parentUrl: input.parentUrl,
+      parentUrl,
       parentTitle: input.title,
       parentApprovalSnapshotHash: input.parentApprovalSnapshotHash,
       parentVideoUrl: input.videoUrl,
