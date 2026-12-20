@@ -1,5 +1,13 @@
 # Background store styles
 
+**Read this before drawing, not after refusing.** This register exists to be consulted before a plate is asked
+for. On 20 Dec it predicted three failures before the plates existed: a clay street would pull its far buildings
+into stone (it did, third attempt, and the plate was refused), drawn rain would read as hatching at delivery size
+(it did, and the window was re-drawn with no drawn water at all), and a flat subject would not clear the motion
+floor under a zoom (a night dune field failed its push and its sway, and the cell now waits on a pan). Three for
+three. A plate drawn against a rule written here passes first time more often than one drawn from the picture in
+the head; a plate drawn against a rule written after the refusal costs a generation and teaches less.
+
 The store holds **styles**, not one house look. A style is a first-class thing: a name, the material
 rules that produce it, its palette, its composition rules, and its own kept-generation record. A film
 uses one style and never mixes two; a style is only added when its plate holds up at film size behind a
