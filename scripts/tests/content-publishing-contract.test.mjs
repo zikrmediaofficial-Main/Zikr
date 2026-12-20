@@ -32,12 +32,14 @@ assert.match(job, /metadata\.kidsVideoQaStatus === "passed" && automatedQa\.stat
 const mediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
 assert.match(mediaContract, /parsed\.pathname\.includes\("\/video\/upload\/"\)/,
   "internal video publication must reject non-video Cloudinary URLs");
-assert.match(job, /isApprovedZikrOwnedCloudinaryMedia\(metadata\)/,
-  "internal video publication must use the canonical ZIKR-owned Cloudinary media predicate");
+assert.match(job, /isApprovedZikrOwnedMedia\(metadata\)/,
+  "internal video publication must use the canonical ZIKR-owned media predicate, on either host");
+assert.match(job, /assertPublishedMediaIsReleaseBacked\(\{/,
+  "internal video publication must refuse a release master published beside a Cloudinary poster");
 assert.match(job, /resolveVideoMediaUrl\(/,
   "scheduled video publication must use the same canonical playable-media resolver as public video routes");
-assert.match(job, /select=id,updated_at,published,youtube_id,metadata/,
-  "scheduled video publication must load the YouTube fallback identifier used by the canonical media resolver");
+assert.match(job, /select=id,updated_at,published,youtube_id,thumbnail_url,metadata/,
+  "scheduled video publication must load the poster and the YouTube fallback identifier the canonical resolvers read");
 assert.match(job, /!hasPlayableMedia/,
   "a video with a known missing Cloudinary master and no confirmed YouTube fallback must not be published");
 
