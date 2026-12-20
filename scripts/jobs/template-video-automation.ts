@@ -16,7 +16,7 @@ import { createStageTimer } from "../../src/features/videos/services/stage-timin
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
-import { assertPublishedMediaIsReleaseBacked } from "../../src/features/videos/services/video-media-contract";
+import { assertPublishedMediaIsReleaseBacked, isMediaReleaseUrl } from "../../src/features/videos/services/video-media-contract";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
@@ -5606,9 +5606,12 @@ export function buildAutomatedVideoQaChecklist(
   const parsedMediaUrl = (() => {
     try { return new URL(rendered.videoUrl); } catch { return null; }
   })();
+  // The name is historical: the question is whether the master is one of ours, and since
+  // 2026-12-20 that is either Cloudinary or our own media release. Left named as it was because
+  // this boolean is a key in the stored QA snapshot and the approval fingerprint hashes it.
   const cloudinaryVerified = parsedMediaUrl?.protocol === "https:" &&
-    parsedMediaUrl.hostname === "res.cloudinary.com" &&
-    parsedMediaUrl.pathname.includes("/video/upload/") &&
+    (parsedMediaUrl.hostname === "res.cloudinary.com" || isMediaReleaseUrl(rendered.videoUrl)) &&
+    (isMediaReleaseUrl(rendered.videoUrl) || parsedMediaUrl.pathname.includes("/video/upload/")) &&
     media.provider === "cloudinary" &&
     typeof media.publicId === "string" && Boolean(media.publicId.trim()) &&
     Number(media.bytes) >= 1024;
