@@ -27,6 +27,8 @@ function githubHeaders(token: string): Record<string, string> {
     Authorization: "Bearer " + token,
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
+    // GitHub refuses a REST call with no User-Agent, and Node's fetch does not always send one.
+    "User-Agent": "ZIKR-media-release",
   };
 }
 
