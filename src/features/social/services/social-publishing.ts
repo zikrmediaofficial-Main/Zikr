@@ -41,7 +41,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
-import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { assertPublishRowsAgree, readMediaDigest, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
@@ -406,6 +406,7 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
         requestSnapshotHash: expectedApprovalSnapshotHash,
         catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
+        catalogMediaDigest: readMediaDigest(catalogMetadata),
         requestQaStatus: (() => {
           const qa = requestContent?.automatedVideoQa;
           return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;

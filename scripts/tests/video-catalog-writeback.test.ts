@@ -94,7 +94,7 @@ assert.doesNotThrow(() => assertPublishRowsAgree(agreeing), "four agreeing copie
 for (const field of ["queueVideoUrl", "requestVideoUrl", "catalogVideoUrl", "catalogGeneratedVideoUrl"] as const) {
   assert.throws(
     () => assertPublishRowsAgree({ ...agreeing, [field]: OLD_MASTER }),
-    /master URL disagrees across rows/,
+    /name different masters and the catalog row records no media digest/,
     `${field} disagreeing with the others must stop the publish`,
   );
   assert.throws(

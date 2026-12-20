@@ -1010,6 +1010,46 @@ export function mergePublishedCatalogRefresh(input: {
   return merged;
 }
 
+/** Which bytes each host is serving for one film, recorded on the catalog row when it moves. */
+export type MediaDigestRecord = {
+  render?: { sha256: string; url?: string } | null;
+  release?: { sha256: string; url?: string } | null;
+};
+
+/** Read the digest record off a catalog row's metadata, if it has one. */
+export function readMediaDigest(metadata: Record<string, unknown> | null | undefined): MediaDigestRecord | null {
+  const record = metadata?.mediaDigest;
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  const source = record as Record<string, unknown>;
+  const side = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const entry = value as Record<string, unknown>;
+    const sha256 = typeof entry.sha256 === "string" ? entry.sha256.trim().toLowerCase() : "";
+    if (!/^[0-9a-f]{64}$/.test(sha256)) return null;
+    return { sha256, url: typeof entry.url === "string" ? entry.url.trim() : undefined };
+  };
+  const render = side(source.render);
+  const release = side(source.release);
+  if (!render && !release) return null;
+  return { render, release };
+}
+
+/**
+ * The digest of the bytes behind one of the four URLs, or null when nothing proves it.
+ *
+ * Matching is by URL, because the record is written from the URL that was actually served: the
+ * render's URL comes from the generation request, the release asset's from the archive. A URL that
+ * the record does not name has no proof, and no proof is a refusal.
+ */
+export function resolveMediaDigestForUrl(url: string, digests: MediaDigestRecord | null): string | null {
+  const target = (url ?? "").trim();
+  if (!target || !digests) return null;
+  for (const side of [digests.render, digests.release]) {
+    if (side && side.url && side.url === target) return side.sha256;
+  }
+  return null;
+}
+
 /**
  * The four copies of one artifact, checked in one place before a publish pass.
  *
@@ -1027,6 +1067,8 @@ export function assertPublishRowsAgree(input: {
   catalogSnapshotHash: string | null;
   requestQaStatus?: string | null;
   queueQaStatus?: string | null;
+  /** The digests recorded on the catalog row: which bytes each host is serving. */
+  catalogMediaDigest?: MediaDigestRecord | null;
 }): void {
   const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
   const masters = {
@@ -1044,11 +1086,33 @@ export function assertPublishRowsAgree(input: {
   }
   const distinct = new Set(Object.values(masters));
   if (distinct.size !== 1) {
-    throw new Error(
-      "Refusing to publish: the master URL disagrees across rows — " +
-        Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
-        ". Refresh the catalog row from the render before publishing it.",
-    );
+    // The four copies name different URLs. That is no longer a refusal on its own: a film migrated
+    // to the media release has its catalog row on our archive while the request and the queue still
+    // name the render Cloudinary produced, and both are the same bytes. What settles it is the
+    // digest record on the catalog row, not the host. Absence of that record is not agreement: a
+    // row that predates it must not pass by having nothing to compare.
+    const digests = input.catalogMediaDigest ?? null;
+    const identities = Object.entries(masters).map(([key, url]) => [key, resolveMediaDigestForUrl(url, digests)] as const);
+    const unresolved = identities.filter(([, digest]) => !digest).map(([key, ,]) => key);
+    const listing = Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ");
+    if (unresolved.length > 0 || !digests) {
+      throw new Error(
+        "Refusing to publish: the four copies name different masters and the catalog row records no " +
+          "media digest, so they cannot be shown to be one film — " + listing +
+          ". Record metadata.mediaDigest on the catalog row: the render's sha256 and the release asset's " +
+          "sha256 (a migration adds the release side, a re-render refreshes both), and the publish passes " +
+          "even though the request and the queue still name the render's host.",
+      );
+    }
+    const digestsSeen = new Set(identities.map(([, digest]) => digest));
+    if (digestsSeen.size !== 1) {
+      throw new Error(
+        "Refusing to publish: the four copies name different films — " +
+          identities.map(([key, digest]) => key + "=" + digest).join(", ") +
+          " (URLs: " + listing + "). Record the digest of the bytes this film is actually served from " +
+          "in metadata.mediaDigest; if the render really changed, the catalog must be re-recorded, not re-pointed.",
+      );
+    }
   }
   const requestHash = normalize(input.requestSnapshotHash);
   const catalogHash = normalize(input.catalogSnapshotHash);
