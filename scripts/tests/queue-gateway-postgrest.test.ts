@@ -1,45 +1,50 @@
-/**
- * The translator is the whole risk of the D1 move: a filter that is dropped or misread does not
- * fail, it touches the wrong row, and a wrong row in this queue is a film published twice.
- *
- * These cases are taken from the query strings the factory actually sends, not invented.
- */
-import { describe, expect, it } from 'vitest';
-import { buildSelect, parsePath, term } from '../../src/lib/queue-gateway/postgrest';
+import assert from "node:assert/strict";
+import { buildSelect, parsePath, term } from "../../src/lib/queue-gateway/postgrest";
 
-describe('postgrest -> sqlite', () => {
-  it('reads the claim filter the publisher sends', () => {
-    const query = parsePath('/rest/v1/social_publish_queue?id=eq.abc&status=eq.queued&updated_at=eq.2026-12-20T02:00:00.000Z');
-    expect(query.where.sql).toBe('"id" = ? AND "status" = ? AND "updated_at" = ?');
-    expect(query.where.params).toEqual(['abc', 'queued', '2026-12-20T02:00:00.000Z']);
-  });
+// The translator is the whole risk of the D1 move: a filter that is dropped or misread does not
+// fail, it touches the wrong row, and a wrong row in this queue is a film published twice.
+//
+// Every case below is taken from a query string the factory actually sends, not invented.
 
-  it('reads the due-window or() the candidate scan sends', () => {
-    const query = parsePath('/rest/v1/social_publish_queue?status=in.(queued,partial)&or=(scheduled_at.is.null,scheduled_at.lte.2026-12-20T03:00:00.000Z)');
-    expect(query.where.sql).toContain('"status" IN (?,?)');
-    expect(query.where.sql).toContain('("scheduled_at" IS NULL OR "scheduled_at" <= ?)');
-  });
+// The claim the publisher makes before it touches a provider: id, status and the exact row version
+// it read. If this translation loses a term, two runs claim the same row and it publishes twice.
+{
+  const query = parsePath("/rest/v1/social_publish_queue?id=eq.abc&status=eq.queued&updated_at=eq.2026-12-20T02:00:00.000Z");
+  assert.equal(query.where.sql, '"id" = ? AND "status" = ? AND "updated_at" = ?');
+  assert.deepEqual(query.where.params, ["abc", "queued", "2026-12-20T02:00:00.000Z"]);
+}
 
-  it('reads a json path filter', () => {
-    const query = parsePath('/rest/v1/videos?metadata->>videoGenerationRequestId=eq.3e4b&published=eq.true');
-    expect(query.where.sql).toBe(`json_extract("metadata", '$.videoGenerationRequestId') = ? AND "published" = 1`);
-  });
+// The due-window scan: a row is due when it has no schedule or its schedule has passed.
+{
+  const query = parsePath("/rest/v1/social_publish_queue?status=in.(queued,partial)&or=(scheduled_at.is.null,scheduled_at.lte.2026-12-20T03:00:00.000Z)");
+  assert.ok(query.where.sql.includes('"status" IN (?,?)'), query.where.sql);
+  assert.ok(query.where.sql.includes('("scheduled_at" IS NULL OR "scheduled_at" <= ?)'), query.where.sql);
+}
 
-  it('reads array containment', () => {
-    const filter = term('target_platforms', 'cs.{youtube}');
-    expect(filter.sql).toBe('EXISTS (SELECT 1 FROM json_each("target_platforms") WHERE json_each.value = ?)');
-    expect(filter.params).toEqual(['youtube']);
-  });
+// A json path filter, which is how the publisher finds the catalog row for a request.
+{
+  const query = parsePath("/rest/v1/videos?metadata->>videoGenerationRequestId=eq.3e4b&published=eq.true");
+  assert.equal(query.where.sql, `json_extract("metadata", '$.videoGenerationRequestId') = ? AND "published" = ?`);
+  assert.deepEqual(query.where.params, ["3e4b", 1]);
+}
 
-  it('keeps order, limit and offset', () => {
-    const query = parsePath('/rest/v1/video_generation_requests?status=eq.pending&order=created_at.asc&limit=5&offset=10');
-    const { sql } = buildSelect(query);
-    expect(sql).toContain('ORDER BY "created_at" ASC');
-    expect(sql).toContain('LIMIT 5');
-    expect(sql).toContain('OFFSET 10');
-  });
+// Array containment: target_platforms=cs.{youtube} is how the quota and insight sweeps pick rows.
+{
+  const filter = term("target_platforms", "cs.{youtube}");
+  assert.equal(filter.sql, 'EXISTS (SELECT 1 FROM json_each("target_platforms") WHERE json_each.value = ?)');
+  assert.deepEqual(filter.params, ["youtube"]);
+}
 
-  it('refuses an operator it does not implement instead of ignoring it', () => {
-    expect(() => term('status', 'like.queued%')).toThrow(/Unsupported operator/);
-  });
-});
+// Order, limit and offset survive, because the queue is drained oldest-first.
+{
+  const { sql } = buildSelect(parsePath("/rest/v1/video_generation_requests?status=eq.pending&order=created_at.asc&limit=5&offset=10"));
+  assert.ok(sql.includes('ORDER BY "created_at" ASC'), sql);
+  assert.ok(sql.includes("LIMIT 5"), sql);
+  assert.ok(sql.includes("OFFSET 10"), sql);
+}
+
+// An operator outside the supported subset must throw, not be ignored: a silently dropped filter is
+// the failure this file exists to prevent.
+assert.throws(() => term("status", "like.queued%"), /Unsupported operator/);
+
+console.log("queue-gateway-postgrest: OK - the claim, the due window, json paths, arrays, ordering and refusal all translate");
