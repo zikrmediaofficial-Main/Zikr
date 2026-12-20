@@ -170,6 +170,15 @@ export type ShiftView = {
   repairs: number;
   delivered: number;
   missed: number;
+  /**
+   * The damage on the car right now, on the panel and not only in the report.
+   *
+   * Damage accrued and persisted and surfaced nowhere until the shift ended,
+   * where it appeared as a repair bill: a player who scraped a wall was told
+   * nothing until the shift was over. The number the scene already carries is
+   * the number the panel shows.
+   */
+  damage: number;
   familyAr: string;
   report: ShiftReport | null;
 };
@@ -480,6 +489,7 @@ export class RamlShift {
       delivered: this.delivered,
       missed: this.missed,
       familyAr: fare?.familyAr ?? "",
+      damage: Math.round((this.sample.damage ?? 0) * 10) / 10,
       report: this.report,
     };
   }

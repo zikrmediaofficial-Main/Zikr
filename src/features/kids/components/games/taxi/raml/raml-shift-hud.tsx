@@ -141,6 +141,13 @@ export function RamlShiftHud({
           <span style={chipLabel}>الوقت</span>
           <strong style={{ ...chipValue, color: view.clockLeft < 60 ? "#ffb3a7" : INK }}>{clock(view.clockLeft)}</strong>
         </div>
+        {/* The damage on the car, while it is happening. It used to appear only in
+            the report at the end of the shift, as a repair bill, so a player who
+            scraped a wall was told nothing until the shift was over. */}
+        <div style={{ ...chip, borderColor: view.damage >= 1 ? "rgba(255,122,102,0.55)" : EDGE }}>
+          <span style={chipLabel}>خبطات</span>
+          <strong style={{ ...chipValue, color: view.damage >= 1 ? "#ffb3a7" : INK }}>{num(view.damage)}</strong>
+        </div>
       </div>
 
       {/* What to do now. The one line a player reads at a red light. */}
