@@ -39,6 +39,10 @@ test("a stand-down still lists the channel and reports the backlog", () => {
   assert.match(branch, /measuring the backlog without repairing/, "and it says so in the log");
 });
 
-test("the repair loop is bounded by the quota it computed", () => {
-  assert.match(job, /if \(summary\.repaired >= maxUpdates\) break;/, "the loop stops at the computed budget");
+test("the repair loop is bounded by the quota it computed, and a rehearsal is not", () => {
+  assert.match(
+    job,
+    /if \(!dryRun && summary\.repaired >= maxUpdates\) break;/,
+    "a live run stops at the computed budget; a rehearsal spends nothing, so it reads every candidate and reports what a real run would do",
+  );
 });
