@@ -38,6 +38,13 @@ const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"
 // an overcast shore is the right place for it, but the absence has to be a decision on one named plate, not a
 // drift that starts wherever a prompt forgot the stroke. Any other ink-wash plate measuring 0 fails.
 const UNACCENTED_INK_PLATES = ["ink-wash-shore-overcast.jpg"];
+// The accent's ceiling is per plate, and the family's normal ceiling is 0.0092 - the loudest accent of the ten
+// plates made without a light source in the frame. One plate is allowed more: market/haze carries a hanging lamp,
+// the warm comes off it, and the owner's reading is that the accent reads as canvas in lamplight rather than as a
+// stripe. Named here so the exception is a decision recorded against a plate, not a ceiling that drifts upward.
+// A later plate with no lamp in it that comes back above 0.0092 is a fault.
+const INK_ACCENT_CEILING = 0.0092;
+const INK_ACCENT_CEILINGS = { "ink-wash-market-haze.jpg": 0.0207 };
 // The accent's floor. "One warm accent" is a rule about something visible, and a check that only asked for a
 // share above zero passed a plate whose ochre measured 0.0002 and could not be found by eye - presence where the
 // rule is about effect. The floor is set from the family, not picked: the accented plates read 0.0006 (water/
@@ -694,6 +701,7 @@ function inkWashStats() {
     paperP98: at(0.98),
     dryEdge: Math.round((steps / pairs) * 1000) / 1000,
     accentShare: Math.round((accent / (W * H)) * 10000) / 10000,
+    accentPx: accent,
     blueShare: Math.round((blue / Math.max(1, kept)) * 10000) / 10000,
     bStarP05: Math.round(bStars[Math.round((bStars.length - 1) * 0.05)] * 100) / 100,
   };
@@ -708,7 +716,10 @@ report.checks = family === "ink-wash"
         dryEdgeIsContent: ink.dryEdge >= 0.06,
         paperIsLight: ink.paperP98 >= 190,
         inkIsDark: ink.inkP2 <= 100,
-        paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && ink.accentShare <= 0.05,
+        paletteClean:
+          report.greenShare < 0.03 &&
+          report.purpleShare < 0.03 &&
+          ink.accentShare <= (INK_ACCENT_CEILINGS[base] ?? INK_ACCENT_CEILING),
         // One warm stroke, or the one plate named above and nothing else. See UNACCENTED_INK_PLATES.
         accentIsDeliberate: ink.accentShare >= 0.0005 || UNACCENTED_INK_PLATES.includes(base),
         inkIsNeutral: ink.blueShare <= 0.005,
@@ -785,6 +796,6 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
-  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.accentShare}  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
+  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.accentShare} (${report.ink.accentPx} px at 216x384)  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

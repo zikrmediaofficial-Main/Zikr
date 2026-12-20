@@ -271,6 +271,19 @@ The accent has a floor as well as a ceiling, and the floor came the same way: th
 0.0012, 0.0018, 0.0020, 0.0036, 0.0037, 0.0047, 0.0049, 0.0079 and 0.0092, so the floor sits just under the lowest
 genuine accent at 0.0005. A plate measuring 0.0002 has no visible accent and fails.
 
+The ceiling is per plate. The family's normal ceiling is 0.0092, the loudest accent of the ten plates made without
+a light source in the frame. One plate is allowed more and is named in the checker: `ink-wash-market-haze` at
+0.0207, because a lamp hangs under the awning the ochre runs along and the warm is coming off it. The owner's
+ruling is that this is the upper bound and not a new normal - a later plate with no lamp in it that comes back
+above 0.0092 is a fault.
+
+**The floor cannot tell two faults apart, and that is recorded here rather than discovered again.** The checker
+reads the plate at 216x384, so an accent that is present but tiny falls under the floor exactly as an absent one
+does: market/haze's first attempt had its accent on a lamp rim, visible to the eye and 0.0003 to the measurement,
+because it was a few dozen pixels at that size. The two faults are different - one is a missing stroke, the other
+is a stroke too small to survive the downscale - and the printed accent pixel count is there so they can be told
+apart without a re-make.
+
 What the reading does not catch, so nobody reads its pass as the only proof: a plate with one hard edge and soft
 fog everywhere else; bloom structure absent while edges are present; a repeated motif stamped at the same size
 in two places (the shore's first cloud pair passed every number); and every question of composition. Those are
@@ -339,7 +352,11 @@ Then the next cells from the matrix, made after the owner read all three and sai
   0.0005) - the accent was there but too small to survive the 216x384 the checker reads it at, so it was re-made
   with the accent as a band rather than a rim.
 
-Five cells remain for this family.
+- `ink-wash-forest-haze` (forest / haze) - near trunks at the frame's sides in the darkest dilution, ranks of
+  trunks behind them in progressively paler washes each still carrying pooling and a dried edge, a pale bare-paper
+  path between them, and an ochre wash along the near trunk's lit side. First attempt; check PASS.
+
+Four cells remain for this family.
 
 ## What the lane taught about clay
 
