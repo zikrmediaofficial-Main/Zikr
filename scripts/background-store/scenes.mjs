@@ -64,6 +64,10 @@ const TOPICS = {
     { id: "general-shore-painted-pan", plate: "media/background-store/plates/painted-shore-moonlight.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.012, subject: "water", mood: "reflective", timeOfDay: "night" },
     { id: "general-rooftop-painted-push", plate: "media/background-store/plates/painted-rooftop-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
     { id: "general-rooftop-painted-pan", plate: "media/background-store/plates/painted-rooftop-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.012, subject: "city", mood: "calm", timeOfDay: "night" },
+    // The kids family: daylight, one sun, a place a child can name. Judged by the kids variant of the
+    // checker, not the night tests - see check-plate.mjs --family kids.
+    { id: "kids-classroom-day-push", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-classroom-day-sway", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
   ],
 };
 

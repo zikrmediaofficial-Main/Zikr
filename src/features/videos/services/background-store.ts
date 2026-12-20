@@ -37,7 +37,7 @@ export const BACKGROUND_CROSSFADE_SECONDS = 1;
 export type BackgroundSceneKind = "plate" | "clip";
 
 /** The two visual worlds the store holds. A film draws from one of them, never from both. */
-export type BackgroundFamily = "clay" | "paper-cut" | "painted" | "light";
+export type BackgroundFamily = "clay" | "paper-cut" | "painted" | "kids" | "light";
 
 /**
  * How to build a clip that is not committed as a file: the plate it starts from and the move that
@@ -68,7 +68,8 @@ export type BackgroundScene = {
   timeOfDay?: string;
   /**
    * The visual family the scene belongs to: `clay` (the narrative world), `paper-cut` (layered cut
-   * paper), `painted` (opaque gouache and tempera) or `light` (abstract light
+   * paper), `painted` (opaque gouache and tempera), `kids` (daylight, a place a child can name) or
+   * `light` (abstract light
    * plates for the short contemplative pieces). Two families in one film is the failure; two in the
    * store is a range, so the family travels with the scene and the sequence rather than being implied.
    */
