@@ -53,7 +53,18 @@ export const AUTO_FILM_MAX_FIRST_LINE = 100;
 
 export type AutoApprovalInput = {
   verses: { state: "match" | "mismatch" | "not_measured"; detail: string };
-  audio: { sourceId: unknown; urls: readonly unknown[] };
+  audio: {
+    sourceId: unknown;
+    urls: readonly unknown[];
+    /**
+     * What the render used as this film's audio, from the audio policy: `arabic_tts` for a narration,
+     * `quran_ayah_cdn` or `human_recording` for a recitation, `source_audio` for anything else.
+     *
+     * It decides whether the rights register applies at all. Optional so an older caller keeps its
+     * behaviour: absent is not "narration", it is "not stated", and that still faces the register.
+     */
+    sourceKind?: unknown;
+  };
   copy: {
     title: string;
     description: string;
@@ -74,6 +85,25 @@ function verseGate(verses: AutoApprovalInput["verses"]): AutoApprovalGate {
 }
 
 function audioGate(audio: AutoApprovalInput["audio"]): AutoApprovalGate {
+  // A narration is not a recitation, so the register does not govern it.
+  //
+  // The render path learned this first: it computes `playsRecitation` and only then asks the register, after
+  // the first version of that check refused a Friday dua for audio it does not use. The approval path never
+  // got the same test, so on 2026-12-20 it refused three TTS-narrated films for "naming no recitation source"
+  // - audio that is not a recitation, on surahs the bundled set does not contain. A guard added in one place
+  // and not the other is a guard that half works, and the half that failed was deciding whether a film lives.
+  //
+  // Deliberately narrow: only `arabic_tts` skips. `source_audio` and an unstated kind still face the
+  // register, because a film whose audio we cannot name is the case the register exists for.
+  const sourceKind = typeof audio.sourceKind === "string" ? audio.sourceKind.trim() : "";
+  if (sourceKind === "arabic_tts") {
+    return {
+      id: "audioRights",
+      ok: true,
+      measured: "no recitation audio: the render used Arabic TTS narration, so the rights register does not apply",
+      threshold: "the recitation source is in the rights register and every audio URL is on that source's own host",
+    };
+  }
   const verdict = assertApprovedAudioSource(audio);
   return {
     id: "audioRights",

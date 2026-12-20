@@ -77,7 +77,7 @@ export const AUTO_APPROVAL_PLATFORM_LIMITS: readonly { platform: string; limit: 
 /** A film's facts as the render left them. A null measurement was not taken. */
 export type RenderFacts = {
   verses: AutoApprovalInput["verses"];
-  audio: { sourceId: unknown; urls: readonly unknown[] };
+  audio: { sourceId: unknown; urls: readonly unknown[]; sourceKind?: unknown };
   copy: { title: string; description: string; credit: string };
   media: { seconds: number | null; firstFrameLuma: number | null; motionShare: number | null };
   platforms?: readonly { platform: string; limit: number }[];
@@ -168,6 +168,13 @@ export function factsFromRenderContent(input: {
       // so the check refuses it by name rather than by accident.
       sourceId: resolveDeclaredAudioSourceId(content),
       urls: [content.audioUrl],
+      // What the audio policy recorded for this render. The rights gate needs it to tell a recitation from
+      // a narration: on 2026-12-20 three TTS films were refused for naming no reciter. Absent on rows
+      // rendered before the field was written, and absent still faces the register.
+      sourceKind:
+        content.audio && typeof content.audio === "object" && typeof (content.audio as Record<string, unknown>).sourceKind === "string"
+          ? ((content.audio as Record<string, unknown>).sourceKind as string)
+          : undefined,
     },
     copy: {
       title: input.title,

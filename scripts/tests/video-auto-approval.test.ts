@@ -98,4 +98,41 @@ assert.equal(evaluateAutoApproval(caseOf({ copy: { title: "" } })).approved, fal
 assert.equal(black.record.gates.length, 4);
 assert.ok(black.record.gates.some((gate) => gate.id === "verses" && gate.ok));
 
-console.log("video-auto-approval: eleven refusals named, and one film approved with every measurement recorded");
+// A narration is not a recitation, so the register does not govern it.
+//
+// Three films rendered on 2026-12-20 with Arabic TTS narration - no audioUrl, no reciter - and this gate
+// refused all three for "naming no recitation source". The render path had already learned the same lesson
+// and computed playsRecitation before asking the register; the approval path never got the test, and the
+// half that failed is the half that decides whether a film lives.
+const narration = evaluateAutoApproval(
+  caseOf({ audio: { sourceId: undefined, urls: [], sourceKind: "arabic_tts" } }),
+);
+assert.equal(narration.approved, true, "a TTS-narrated film is not refused for having no reciter");
+assert.match(
+  narration.record.gates.find((gate) => gate.id === "audioRights")?.measured ?? "",
+  /does not apply/,
+  "and the record says why the register did not apply rather than leaving it unmeasured",
+);
+
+// The other two directions stay refusals: a recitation with no declared source, and a recitation naming a
+// source the register does not hold. Widening the skip to "audio we cannot identify" would pass both.
+const unnamedRecitation = evaluateAutoApproval(
+  caseOf({ audio: { sourceId: undefined, urls: ["https://download.quranicaudio.com/x/105.mp3"], sourceKind: "quran_ayah_cdn" } }),
+);
+assert.equal(unnamedRecitation.approved, false);
+assert.equal(!unnamedRecitation.approved && unnamedRecitation.gate, "audioRights");
+assert.match(!unnamedRecitation.approved ? unnamedRecitation.reason : "", /names no recitation source/);
+
+const unknownSource = evaluateAutoApproval(
+  caseOf({ audio: { sourceId: "someone-else-recitation", urls: ["https://download.quranicaudio.com/x/105.mp3"], sourceKind: "human_recording" } }),
+);
+assert.equal(unknownSource.approved, false);
+assert.equal(!unknownSource.approved && unknownSource.gate, "audioRights");
+assert.match(!unknownSource.approved ? unknownSource.reason : "", /is not in the rights register/);
+
+// An unstated kind is not a narration: an older row faces the register exactly as before.
+const unstated = evaluateAutoApproval(caseOf({ audio: { sourceId: undefined, urls: [] } }));
+assert.equal(unstated.approved, false);
+assert.equal(!unstated.approved && unstated.gate, "audioRights");
+
+console.log("video-auto-approval: eleven refusals named, one film approved, and a narration told apart from a recitation");
