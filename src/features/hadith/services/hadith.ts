@@ -10,6 +10,7 @@ import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import { getServerEnv } from "@/lib/env";
 import { safeApiFetch } from "@/lib/services/http";
 import { supabaseServerContentRequest } from "@/lib/supabase/server";
+import { ServiceError } from "@/lib/types/common";
 import { cleanHadithGrade, degreeBadge, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
 import {
   createOfflineHadithSnapshotLoader,
@@ -425,7 +426,25 @@ export async function getHadithBooks(locale: Locale = "ar"): Promise<HadithBook[
   }
 
   const remote = await getUmmahBooks(locale);
-  return remote.length > 0 ? remote : [];
+  if (remote.length > 0) return remote;
+
+  // Nothing answered: the database read failed, the local snapshot was unreadable, and the
+  // external API returned no books. The first version of this returned an empty array, and that
+  // is the worst of the three possible answers - it renders as a library with no books, logs no
+  // failure, and tells a reader the books are gone rather than that we could not reach them.
+  //
+  // So it fails loudly instead. The page's error boundary is the honest surface: a reader who sees
+  // "something went wrong" knows to come back, and a reader who sees an empty shelf does not.
+  // Measured 2026-12-20: this path is reachable with no database at all (the Supabase restriction
+  // from 21 December answers 402 to every read), so it is not a theoretical branch.
+  console.error(
+    "[hadith-service] no book catalogue from any source: database read failed, the offline snapshot was unreadable, and the external API returned nothing",
+  );
+  throw new ServiceError(
+    "The hadith library could not be loaded from any source. Please try again shortly.",
+    "HADITH_BOOKS_UNAVAILABLE",
+    503,
+  );
 }
 
 async function getHadithBookImpl(
@@ -567,7 +586,13 @@ export async function searchHadithWithSource(
     return { rows: offlineMatches, source: "snapshot" };
   }
 
-  const books = await getHadithBooks(locale);
+  // Search degrades to "no results" rather than an error page: getHadithBooks now throws when no
+  // source answers, and a search box that returns nothing is a better answer than a page that
+  // breaks. The books page itself is where the honest failure belongs.
+  const books = await getHadithBooks(locale).catch((error): HadithBook[] => {
+    console.error("[hadith-service] search could not read the book catalogue:", error);
+    return [];
+  });
   const seedBooks = books.slice(0, 3);
   const normalizedQuery = normalizeArabicSearchText(q);
   const collections = await Promise.all(
