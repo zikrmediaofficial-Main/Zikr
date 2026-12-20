@@ -96,10 +96,7 @@ jobs:
         run: pnpm exec tsx scripts/alert-self-test.ts
 
   generate:
-    # PROOF RUN ONLY, branch feat/queue-on-d1: the D1 cutover has to be proved with a real film on
-    # the branch before it goes near main, and this gate is what stops a branch generating. Remove
-    # the branch clause before this file is merged.
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/queue-on-d1') && github.event.inputs.alert_self_test != 'true' && github.event.inputs.caption_render_check != 'true'
+    if: github.ref == 'refs/heads/main' && github.event.inputs.alert_self_test != 'true' && github.event.inputs.caption_render_check != 'true'
     # Pinned, not ubuntu-latest: this job installs system packages, and a label that moves under it
     # has already cost a generation window (see the runtime step). Move this line deliberately.
     runs-on: ubuntu-24.04
