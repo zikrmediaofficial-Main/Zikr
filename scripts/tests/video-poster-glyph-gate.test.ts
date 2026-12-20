@@ -23,7 +23,7 @@ for (const file of files) {
 const bad = results.filter((r) => r.file.startsWith("bad-"));
 const good = results.filter((r) => r.file.startsWith("good-"));
 assert.equal(bad.length, 6, "six known-bad frames: " + bad.length);
-assert.ok(good.length >= 9, "at least nine known-good frames: " + good.length);
+assert.equal(good.length, 13, "thirteen known-good frames: " + good.length);
 
 for (const r of bad) {
   assert.equal(r.tofu, true, "known-bad frame is flagged: " + r.file + " row=" + r.boxRow + " share=" + r.lineShare);
