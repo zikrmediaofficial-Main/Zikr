@@ -74,6 +74,12 @@ type Summary = {
   uploadsReservingQuota: number;
   quotaDayEndsAt: string;
   uploadsNotReserved: Array<{ id: string; reason: string }>;
+  /** In a rehearsal, the first twenty before/after pairs, so the words can be read before a bulk edit. */
+  samples: Array<{ id: string; title: string; before: string; after: string }>;
+  /** How many candidates would lose a URL they carry now. Not zero is a stop sign, not a statistic. */
+  wouldLoseLinks: number;
+  /** The first few of those, with the URLs that would disappear. */
+  lostLinkSamples: Array<{ id: string; lost: string[] }>;
 };
 
 function bounded(name: string, fallback: number, min: number, max: number) {
@@ -191,7 +197,24 @@ async function updateDescription(token: string, video: Video, description: strin
 
 async function main(): Promise<Summary> {
   const canonicalOrigin = canonicalPublicOrigin();
-  const dryRun = (process.env.REPAIR_LINK_DRY_RUN ?? "").trim().toLowerCase() === "true";
+  // The mode must be stated. It used to be an inverted flag - absence of REPAIR_LINK_DRY_RUN meant a
+  // LIVE repair - so a forgotten variable spent real quota on the channel, and the wake prompt that
+  // drove this job said "the real run with REPAIR_LINK_DRY_RUN=false" while the code read the absence
+  // as live. A rehearsal must never be the thing you get by forgetting something.
+  const legacyFlag = (process.env.REPAIR_LINK_DRY_RUN ?? "").trim();
+  if (legacyFlag) {
+    throw new Error(
+      "REPAIR_LINK_DRY_RUN is retired and must not be set (it was ".concat(legacyFlag, "). Set REPAIR_LINK_MODE=dry for a rehearsal or REPAIR_LINK_MODE=live to repair."),
+    );
+  }
+  const mode = (process.env.REPAIR_LINK_MODE ?? "").trim().toLowerCase();
+  if (mode !== "dry" && mode !== "live") {
+    throw new Error(
+      'REPAIR_LINK_MODE must be stated as "dry" (rehearse, change nothing) or "live" (repair). ' +
+        "It is required because the old flag read a missing variable as a live repair.",
+    );
+  }
+  const dryRun = mode === "dry";
   const quotaBudget = bounded("REPAIR_LINK_QUOTA_UNITS", 9_000, UPDATE_QUOTA_UNITS, 10_000);
   const pendingUploads = await queuedUploadRows();
   const reserve = reserveForUploads(pendingUploads, new Date());
@@ -219,11 +242,19 @@ async function main(): Promise<Summary> {
     uploadsReservingQuota: reserve.reserving,
     quotaDayEndsAt: reserve.quotaDayEndsAt,
     uploadsNotReserved: reserve.ignored,
+    samples: [],
+    wouldLoseLinks: 0,
+    lostLinkSamples: [],
   };
 
   if (maxUpdates === 0) {
-    console.log("[repair-channel-links] No quota left after reserving uploads:", JSON.stringify(summary));
-    return summary;
+    // Standing down used to return here, before the channel was listed, so the run printed
+    // candidates: 0 and the backlog read as empty when it was 635. A pass that cannot spend must
+    // still say what is waiting.
+    console.log(
+      "[repair-channel-links] No quota left after reserving uploads; measuring the backlog without repairing:",
+      JSON.stringify({ reservedForUploads, quotaBudget }),
+    );
   }
 
   const token = await accessToken();
@@ -238,27 +269,40 @@ async function main(): Promise<Summary> {
   }
 
   const retired = RETIRED_PUBLIC_HOSTS[0];
-  // Two classes of broken caption: the retired host, and a description that ends
-  // with more than one link on the live origin. The second class exists because
-  // the dedupe rule used to require an identical URL, so a second path on the
-  // same host survived; those videos no longer contain the retired host and a
-  // host-keyed pass would never see them again.
-  const canonicalCount = (text: string) => text.split(canonicalOrigin).length - 1;
-  const candidates = videos
-    .filter((video) => {
-      const description = video.snippet?.description ?? "";
-      return description.includes(retired) || canonicalCount(description) > 1;
-    })
+  // A candidate is a description the repair WOULD CHANGE, not a description that mentions the origin
+  // twice. The old filter counted the Android app-download line as a second canonical link, and the
+  // repair then correctly declined to touch it, so on 2026-12-20 the backlog read 820 when 637 were
+  // real and 181 were films with nothing to fix. Asking the repair itself removes that class by
+  // construction and cannot drift from it again.
+  const repairable = videos
+    .map((video) => ({
+      video,
+      repair: repairPublishedDescription({ description: video.snippet?.description ?? "", canonicalOrigin }),
+    }))
+    // Changed is not enough: the repair also trims and collapses blank lines, so a description that
+    // differs only in whitespace would count as work and cost 50 units to rewrite for nothing. A
+    // candidate is a description where the repair replaced a retired host or removed a duplicate
+    // link, which is what "broken caption" means.
+    .filter((entry) => entry.repair.hostReplacements > 0 || entry.repair.duplicateLinksRemoved > 0);
+  const candidates = repairable
+    .map((entry) => entry.video)
     .sort((a, b) => Number(b.statistics?.viewCount ?? 0) - Number(a.statistics?.viewCount ?? 0));
   summary.candidates = candidates.length;
   summary.remaining = candidates.length;
+  const retiredCandidates = candidates.filter((video) => (video.snippet?.description ?? "").includes(retired)).length;
+  console.log(
+    "[repair-channel-links] candidates by class: " +
+      JSON.stringify({ repairable: candidates.length, retiredHost: retiredCandidates, other: candidates.length - retiredCandidates }),
+  );
 
   for (const video of candidates) {
-    if (summary.repaired >= maxUpdates) break;
+    // A rehearsal spends no update quota, so it reads every candidate and reports what a real run
+    // would do. Only a live run is bounded by the budget it computed.
+    if (!dryRun && summary.repaired >= maxUpdates) break;
     // The listing calls above spend units too, and they are not free: stop before the next edit would
     // take the run past its own budget, so the guard bounds what is actually spent rather than only
-    // what is repaired.
-    if (summary.quotaSpent + UPDATE_QUOTA_UNITS > quotaBudget) break;
+    // what is repaired. A rehearsal is exempt for the same reason as the line above.
+    if (!dryRun && summary.quotaSpent + UPDATE_QUOTA_UNITS > quotaBudget) break;
     const current = video.snippet?.description ?? "";
     const repair = repairPublishedDescription({ description: current, canonicalOrigin });
     if (!repair.changed) continue;
@@ -269,6 +313,28 @@ async function main(): Promise<Summary> {
     }
     if (dryRun) {
       summary.repaired += 1;
+      // A rehearsal is only worth reading if it shows the words. The first twenty are printed so a
+      // person can check the before and after before six hundred videos are touched: there is no
+      // undo for a bulk description edit.
+      // A URL is lost only when its PATH is gone. A retired host being replaced by the canonical
+      // one is the repair working, not a loss, and counting it would report 637 losses on a run
+      // that removed nothing a reader needs.
+      const pathOf = (u: string) => u.replace(/^https?:\/\/[^/]+/u, "");
+      const beforeUrls = current.match(/https?:\/\/[^\s]+/gu) ?? [];
+      const afterPaths = new Set((repair.description.match(/https?:\/\/[^\s]+/gu) ?? []).map(pathOf));
+      const lost = beforeUrls.filter((u) => !afterPaths.has(pathOf(u)));
+      if (lost.length > 0) {
+        summary.wouldLoseLinks += 1;
+        if (summary.lostLinkSamples.length < 5) summary.lostLinkSamples.push({ id: video.id, lost });
+      }
+      if (summary.samples.length < 20) {
+        summary.samples.push({
+          id: video.id,
+          title: (video.snippet?.title ?? "").slice(0, 80),
+          before: current,
+          after: repair.description,
+        });
+      }
       continue;
     }
     const result = await updateDescription(token, video, repair.description);

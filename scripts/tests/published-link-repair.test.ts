@@ -88,10 +88,14 @@ console.log("published-link-repair tests passed");
     "https://zikrmediaofficial.vercel.app/quran/2/5",
     "https://zikrmediaofficial.vercel.app/quran/2/6",
   ].join("\n");
+  // This used to assert that BOTH trailing lines went, on the theory that a second bare line on our
+  // host is a repeat whatever path it names. It is not: /quran/2/6 is a different page from
+  // /quran/2/5, and dropping it left a film with no pointer to the second verse. The exact repeat
+  // goes; the different destination stays.
   const fixed = repairPublishedDescription({ description: twoPaths, canonicalOrigin: origin });
-  assert.equal(fixed.duplicateLinksRemoved, 2, "both trailing bare links go: one repeats a path, one repeats the origin");
-  assert.equal(fixed.description, ["نص", "", "المصدر: " + origin + "/quran/2/5"].join("\n"));
-  assert.equal((fixed.description.match(new RegExp(origin, "gu")) ?? []).length, 1, "exactly one canonical link survives");
+  assert.equal(fixed.duplicateLinksRemoved, 1, "the exact repeat goes, the different path does not");
+  assert.equal(fixed.description, ["نص", "", "المصدر: " + origin + "/quran/2/5", "", origin + "/quran/2/6"].join("\n"));
+  assert.equal((fixed.description.match(new RegExp(origin, "gu")) ?? []).length, 2, "both distinct destinations survive");
 }
 
 // A link on another origin is not a repeat and is kept.
@@ -121,6 +125,61 @@ console.log("published-link-repair tests passed");
   });
   assert.equal(edited.linkOnly, false, "a changed prose line is not a link repair");
   assert.deepEqual(edited.unexplained, ["نص عربي قديم"]);
+}
+
+
+// --- a duplicate is an exact repeat, not "the second link on our host" ---
+//
+// The rule has been wrong twice by keying on the origin instead of the destination. A prophets
+// episode citing three passages lost two of its three quran.com links; a caption with «المصدر:» on
+// one page and a bare line to another page lost the second one even when it was the only pointer to
+// that page. On 2026-12-20 the channel rehearsal showed both before anything was written.
+{
+  const { repairPublishedDescription } = await import("../../src/features/social/services/published-link-repair");
+  const keep = (before: string) => repairPublishedDescription({ description: before, canonicalOrigin: origin });
+
+  // Pair 2: two identical /quran lines, and «المصدر:» on a different path. One /quran stays.
+  const twoQuran = ["المصدر: " + origin + "/dua/zikr-dua-quran-007126", "", origin + "/quran", "", origin + "/quran"].join("\n");
+  const pair2 = keep(twoQuran);
+  assert.equal(pair2.duplicateLinksRemoved, 1, "the exact repeat goes");
+  assert.equal((pair2.description.match(/\/quran/gu) ?? []).length, 1, "and one link to /quran stays beside the source line");
+
+  // Pairs 1 and 5: the root and /videos are different destinations. Both stay.
+  const rootAndVideos = ["الموقع: " + origin, "", origin + "/videos"].join("\n");
+  const pair1 = keep(rootAndVideos);
+  assert.equal(pair1.duplicateLinksRemoved, 0, "a different path on our host is not a duplicate");
+  assert.ok(pair1.description.includes(origin + "/videos"), "the /videos line survives");
+
+  // Pair 3: an android link and a bare /quran line. /quran is the only pointer to that page.
+  const androidAndQuran = ["نزّل التطبيق: " + origin + "/api/download/android", "", origin + "/quran"].join("\n");
+  const pair3 = keep(androidAndQuran);
+  assert.equal(pair3.duplicateLinksRemoved, 0, "and neither is a different path beside the app link");
+  assert.ok(pair3.description.includes(origin + "/quran"));
+
+  // Pair 6: «المصدر:» on /kids, two bare lines on /stories. The stories page keeps its link.
+  const kidsAndStories = ["المصدر: " + origin + "/kids", "", origin + "/stories", "", origin + "/stories"].join("\n");
+  const pair6 = keep(kidsAndStories);
+  assert.equal(pair6.duplicateLinksRemoved, 1, "the second identical /stories line goes");
+  assert.equal((pair6.description.match(/\/stories/gu) ?? []).length, 1, "and one /stories link survives");
+
+  // Pairs 8, 9, 10: a bare line that repeats the «المصدر:» URL exactly goes, and the source line stays.
+  const repeatedSource = ["المصدر: " + origin + "/hadith", "", origin + "/hadith"].join("\n");
+  const pair8 = keep(repeatedSource);
+  assert.equal(pair8.duplicateLinksRemoved, 1, "an exact repeat of the source URL is a duplicate");
+  assert.equal((pair8.description.match(/\/hadith/gu) ?? []).length, 1, "and the source line remains");
+
+  // Pair 7: a bare /adhkar line that nothing else duplicates stays.
+  const adhkar = ["المصدر: https://sunnah.com/riyadussalihin:1", "", origin + "/adhkar"].join("\n");
+  assert.equal(keep(adhkar).duplicateLinksRemoved, 0, "a link nothing else carries is not a duplicate");
+
+  // Three distinct citations on one origin all survive; an identical repeat of one does not.
+  const citations = ["المصادر:", "سورة هود 11:25-49", "https://quran.com/hud/25-49", "", "سورة نوح 71:1-28", "https://quran.com/nuh/1-28", "", "سورة المؤمنون 23:23-30", "https://quran.com/al-muminun/23-30"].join("\n");
+  const keptCitations = keep(citations);
+  assert.equal(keptCitations.changed, false, "three citations on one origin are not duplicates of each other");
+  assert.equal((keptCitations.description.match(/https:\/\/quran\.com\//gu) ?? []).length, 3, "all three survive");
+
+  const repeatedCitation = ["https://quran.com/hud/25-49", "", "https://quran.com/hud/25-49"].join("\n");
+  assert.equal(keep(repeatedCitation).duplicateLinksRemoved, 1, "the same URL twice is a duplicate whoever owns it");
 }
 
 console.log("published-link-repair: links and nothing else");

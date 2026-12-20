@@ -78,21 +78,31 @@ assert.match(
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 
-// 1b. The two-a-day repair candidates were never the retired host.
+// 1b. A caption is a repair candidate only when it repeats one exact URL.
 //
-// Six descriptions read off the channel contain no retired host at all, which fits: the repair job's
-// candidate count includes its second rule, one link line per origin. The generator printed the app origin
-// as "المصدر" whenever the content named no source, then repeated it as the trailing link, so the repair job
-// removed the duplicate - two captions a day, forever. A caption built that way is a candidate; the same
-// caption with one link line is not.
+// This block used to assert the opposite: that a caption printing our homepage as "المصدر" and ending with a
+// deep link on the same host was a candidate, because the rule was one link line per origin. That rule was
+// the fault. On this very caption it dropped the deep link to the surah page and kept the bare homepage - the
+// worse of the two lines to keep - and on the channel rehearsal of 2026-12-20 it would have taken the second
+// and third quran.com citation from a film where each was the reader's only pointer to that page. A link to
+// /quran/105 and a link to / are different promises, so the rule now keys on the exact URL.
+//
+// The legacy "المصدر: <our origin>" line is left in place by this job on purpose: the generator stopped
+// writing it (#876), and dropping it would be a source-disclosure change rather than a link repair.
 const canonical = "https://zikrmediaofficial.dpdns.org";
 const oldShape = `تلاوة كاملة لسورة الفيل\n\nالمصدر: ${canonical}\n\n#القرآن_الكريم #تدبر\n\n${canonical}/quran/105`;
 const newShape = `تلاوة كاملة لسورة الفيل\n\n#القرآن_الكريم #تدبر\n\n${canonical}/quran/105`;
+const repeatedUrl = `تلاوة كاملة لسورة الفيل\n\nالمصدر: ${canonical}/quran/105\n\n#القرآن_الكريم #تدبر\n\n${canonical}/quran/105`;
 assert.equal(linkOriginsIn(oldShape).length, 2, "the old caption linked our origin twice");
 assert.equal(
   repairPublishedDescription({ description: oldShape, canonicalOrigin: canonical }).changed,
-  true,
-  "and the repair job treated it as a candidate - that is the two a day",
+  false,
+  "two different destinations on one origin are both kept, even when the shorter one is our homepage",
+);
+assert.equal(
+  repairPublishedDescription({ description: repeatedUrl, canonicalOrigin: canonical }).duplicateLinksRemoved,
+  1,
+  "the exact repeat of one URL is a candidate, and that is the class the batch repairs",
 );
 assert.equal(
   repairPublishedDescription({ description: newShape, canonicalOrigin: canonical }).changed,
