@@ -224,14 +224,18 @@ export async function getCompetitions(limit = 20): Promise<Competition[]> {
   }
 
   try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('competitions')
-      .select('id, title, description, prize, starts_at, ends_at, metadata')
-      .eq('published', true)
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (data?.length) return data;
+    // A public read of a public table must not build a cookie-reading client: createClient()
+    // reads cookies, which is what opted this route into dynamic rendering, and it builds a
+    // client object per request on a Worker for no benefit. Same rows, same filters, no cookies.
+    // No init: the shared helper's default is force-cache with a 900-second revalidate, which is
+    // exactly what this read wants. Passing it again made the file carry a fetch-level revalidate,
+    // and a fetch-level revalidate sets the route's revalidate - an ISR route is generated on demand
+    // instead of being pre-populated at build, which is why "/" never reached the asset layer before
+    // 12 December. The contract that forbids it here is right; the option was redundant, not needed.
+    const rows = await supabaseServerContentRequest<Competition[]>(
+      `/rest/v1/competitions?select=id,title,description,prize,starts_at,ends_at,metadata&published=eq.true&order=created_at.desc&limit=${limit}`,
+    );
+    if (Array.isArray(rows) && rows.length) return rows;
   } catch {
     // Fall through to bundled editorial competitions.
   }
