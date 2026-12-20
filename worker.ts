@@ -16,6 +16,7 @@
 import openNextWorker from "./.open-next/worker.js";
 import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
 import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
+import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 
 const NOT_FOUND = () =>
   new Response("Not found", {
@@ -66,6 +67,8 @@ const VERSION_READ_TTL_MS = 60_000;
 let versionMemo: { token: string; readAt: number } | null = null;
 
 async function readDatabaseCacheVersion(env: Record<string, unknown>): Promise<string | null> {
+  const fromD1 = await readD1CacheVersion(env);
+  if (fromD1 !== null) return fromD1;
   const url = env.SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (typeof url !== "string" || typeof key !== "string" || !url || !key) return null;
