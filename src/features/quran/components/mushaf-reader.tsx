@@ -65,6 +65,9 @@ const formatClock = (seconds: number) => {
 
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
+/** The lines a printed page of this mushaf carries, page 2 onwards. */
+const MUSHAF_PAGE_LINES = 15;
+
 /** How many times the memorisation loop replays one ayah before it stops. */
 const AYAH_REPEAT_OPTIONS = [1, 3, 5, 10] as const;
 
@@ -865,6 +868,18 @@ function MushafLineLeaf({
 }) {
   const linesRef = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildLeafRows(page, lines, isEnglish, surahsIndex), [page, lines, isEnglish, surahsIndex]);
+  // The lines of scripture on this leaf, without the surah band or the basmala
+  // row: a printed page holds fifteen of them, and this leaf's own count is what
+  // says how far its type may grow before the page stops being a page.
+  const printedRows = useMemo(() => rows.filter((row) => row.kind === "words").length, [rows]);
+  // The opening leaf is the book's frontispiece: seven short lines under an
+  // ornamental band. Print sets that leaf centred and un-justified instead of
+  // spreading it to the margins, because a line of four or five words justified
+  // across the measure is scattered words rather than a line. Every body leaf
+  // justifies: its own longest line is within a quarter of the measure, and the
+  // sparsest of them (page 604) is at 0.79 of it, so this treatment cannot leak
+  // onto them.
+  const displayLeaf = page.page === 1;
 
   useEffect(() => {
     const element = linesRef.current;
@@ -896,17 +911,19 @@ function MushafLineLeaf({
       }
       element.classList.remove("mushaf-lines-measuring");
       if (widest <= 0) return;
-      // The page fills its own width. The bounds keep a page of unusually long
-      // or short lines within reach of the rest of the book's type, and a few
-      // pixels of slack stop a row that measures exactly the leaf from wrapping.
-      const fit = Math.min(1.5, Math.max(0.72, (available - 6) / widest));
+      // Two bounds, both read off this leaf rather than off a house rule: its
+      // longest line has to hold inside the measure, and its own line count may
+      // not grow past the fifteen lines a printed page carries. Whichever binds
+      // first is the page's type size. Nothing else caps it, so a dense page and
+      // a sparse one are sized by the same two facts, not by a clamp that suits
+      // one of them. The few pixels of slack stop a row that measures exactly
+      // the leaf from wrapping.
+      const widthFit = (available - 6) / widest;
+      const heightFit = MUSHAF_PAGE_LINES / Math.max(1, printedRows);
+      const fit = Math.max(0.72, Math.min(widthFit, heightFit));
       element.style.setProperty("--mushaf-fit", String(fit));
-      // A line shorter than the leaf is centred, not stretched: on a short page
-      // like Al-Fatiha, spacing a handful of words across the whole width tears
-      // the line apart.
-      for (const { row, width } of widths) {
-        row.classList.toggle("mushaf-line-short", width * fit < available * 0.9);
-      }
+      // The display leaf centres its lines in CSS (see .mushaf-lines-display).
+      // Every other leaf justifies, so nothing here may move a body page's rows.
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(fit);
@@ -924,12 +941,12 @@ function MushafLineLeaf({
       if (frame) window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [page.page, lines]);
+  }, [page.page, lines, printedRows]);
 
   return (
     <div className="mushaf-paper">
       <div className="mushaf-frame">
-        <div className="mushaf-lines" ref={linesRef}>
+        <div className={displayLeaf ? "mushaf-lines mushaf-lines-display" : "mushaf-lines"} ref={linesRef}>
           {rows.map((row, index) => {
               if (row.kind === "band") {
                 return (
