@@ -27,6 +27,7 @@ import {
 import shopData from "./shops.json";
 import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
 import { CAR_BUDGET, carsForRoad } from "./raml-traffic-density";
+import { holdShortDistance, kerbTurnOffset } from "./raml-traffic-rules";
 import { createDamageMarks, type DamageMarks } from "./raml-damage";
 import buildingData from "./buildings.json";
 import {
@@ -2027,7 +2028,10 @@ export class RamlScene {
         return Math.cos(theirs - heading) > 0;
       });
       if (busy) {
-        actor.distance = atEnd === 1 ? actor.length : 0;
+        // A car that cannot enter the junction holds short of it rather than
+        // stopping across the mouth of the street it is turning into, which read
+        // as a car parked in the middle of the junction.
+        actor.distance = holdShortDistance(atEnd, actor.length);
         return false;
       }
       actor.road = best.road;
@@ -2037,9 +2041,10 @@ export class RamlScene {
       actor.offset = (actor.direction === 1 ? -1 : 1) * lane;
       return true;
     }
-    // A dead end: turn round in the street rather than teleport across the map.
+    // A dead end: turn round in the street rather than teleport across the map,
+    // and turn at the kerb rather than across the middle of the road.
     actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
-    actor.offset = -actor.offset;
+    actor.offset = kerbTurnOffset(actor.direction, actor.road.w);
     actor.distance = atEnd === 1 ? actor.length : 0;
     return false;
   }
