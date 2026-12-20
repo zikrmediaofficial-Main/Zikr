@@ -9,7 +9,7 @@ import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/serv
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
-import { mediaFallbackRecord, uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
+import { mediaFallbackRecord, storeGeneratedFilm, uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
@@ -298,21 +298,51 @@ async function isVideoGenerationPaused(signal?: AbortSignal): Promise<boolean> {
  * Supabase remains the database/queue only; generated public videos are never
  * staged in Supabase Storage where Cloudinary and Meta reads consume Egress.
  */
-async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: string, signal?: AbortSignal) {
+/**
+ * Store one rendered film and say where its bytes went.
+ *
+ * The release is the destination and Cloudinary is the fallback, and the order is the whole change:
+ * this used to POST to Cloudinary first and unconditionally, so every film reached the metered
+ * account before anything else was tried and a missing Cloudinary credential threw before the
+ * release was ever attempted. The Cloudinary upload now lives inside the fallback, so a
+ * release-only environment stores films with no Cloudinary configuration at all.
+ */
+async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal?: AbortSignal) {
   if (await isVideoGenerationPaused(signal)) throw new Error("Video generation is paused by the administrator; upload was blocked before storage.");
   throwIfVideoLeaseAborted(signal);
+  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_PROVIDER_VIDEO_BYTES) {
+    throw new Error("Generated MP4 must be between 1 byte and 50 MiB before storage.");
+  }
+  const safeKey = storageKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "video";
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const publicId = "auto-" + safeKey + "-" + digest;
+  const stored = await storeGeneratedFilm({
+    uploadToRelease: () => publishGeneratedFilmToMediaRelease(bytes, publicId, signal),
+    uploadToCloudinary: () => uploadToCloudinary(bytes, publicId, signal),
+    onReleaseFailure: (reason) => {
+      console.error(
+        "[video-worker] MEDIA RELEASE UPLOAD FAILED: this film is published on Cloudinary instead. Reason:",
+        reason,
+      );
+    },
+  });
+  return {
+    secureUrl: stored.secureUrl,
+    publicId,
+    bytes: stored.bytes,
+    posterUrl: stored.posterUrl,
+    releaseFallback: stored.releaseFallback,
+  };
+}
+
+/** The fallback: the metered account, used only when the release could not take the film. */
+async function uploadToCloudinary(bytes: Uint8Array, publicId: string, signal?: AbortSignal) {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error("Cloudinary video upload is not configured; refusing to use Supabase Storage as a fallback.");
   }
-  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_PROVIDER_VIDEO_BYTES) {
-    throw new Error("Generated MP4 must be between 1 byte and 50 MiB before Cloudinary upload.");
-  }
-  const safeKey = storageKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "video";
-  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const publicId = "auto-" + safeKey + "-" + digest;
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(bytes)], { type: "video/mp4" }), publicId + ".mp4");
   form.append("public_id", publicId);
@@ -341,38 +371,7 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
       !delivery.pathname.includes("/" + cloudName + "/video/upload/")) {
     throw new Error("Cloudinary returned an unexpected generated-video delivery URL.");
   }
-  const metered = {
-    secureUrl: payload.secure_url,
-    publicId,
-    bytes: payload.bytes ?? bytes.byteLength,
-    posterUrl: null as string | null,
-    releaseFallback: null as { reason: string; at: string } | null,
-  };
-  // The release is the destination, Cloudinary the fallback: a film that is ready must not be held
-  // because the release is briefly unreachable, but every film that can go to the release does.
-  //
-  // A fallback is recorded, not just warned about. A warning in a log is how fifty films end up on
-  // the metered account with nobody able to say which of them were meant for the release: the
-  // reason goes into the run output AND onto the catalog row, so the film says on itself which host
-  // it was meant for and why it is not there.
-  const released = await publishGeneratedFilmToMediaRelease(bytes, publicId, signal).catch((error) => {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.error(
-      "[video-worker] MEDIA RELEASE UPLOAD FAILED: this film is published on Cloudinary instead. Reason:",
-      reason,
-    );
-    return { failed: true as const, reason };
-  });
-  if ("failed" in released) {
-    return { ...metered, releaseFallback: mediaFallbackRecord(released.reason) };
-  }
-  return {
-    secureUrl: released.videoUrl,
-    publicId,
-    bytes: released.bytes,
-    posterUrl: released.posterUrl,
-    releaseFallback: null as { reason: string; at: string } | null,
-  };
+  return { secureUrl: payload.secure_url, bytes: payload.bytes ?? bytes.byteLength };
 }
 /**
  * The hook frame of a rendered film, cropped 16:9 from the top.
@@ -808,7 +807,7 @@ async function captureGeneratedScene(input: {
       console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape, or the request carried no theme to tag it with.");
       return;
     }
-    const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
+    const uploaded = await storeGeneratedVideo(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
     // The hash is the identity: the same scene regenerated twice stays one row.
     await supabaseServerAdminRequest("/rest/v1/video_clip_library?on_conflict=content_hash", {
       method: "POST",
@@ -5634,7 +5633,7 @@ const assPath = temp + "/captions.ass";
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
-    const uploadedMedia = await uploadGeneratedVideoToCloudinary(bytes, storageKey, signal);
+    const uploadedMedia = await storeGeneratedVideo(bytes, storageKey, signal);
     throwIfVideoLeaseAborted(signal);
     request.content = {
       ...request.content,

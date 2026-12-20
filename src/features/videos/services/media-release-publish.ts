@@ -51,6 +51,53 @@ export function mediaFallbackRecord(reason: unknown, at: string = new Date().toI
   };
 }
 
+/** What a stored film says about where its bytes went. */
+export type StoredGeneratedFilm = {
+  secureUrl: string;
+  bytes: number;
+  posterUrl: string | null;
+  releaseFallback: MediaFallbackRecord | null;
+};
+
+/**
+ * Store one rendered film: the release first, Cloudinary only if the release fails.
+ *
+ * The order is the point. Until now the worker uploaded to Cloudinary first, unconditionally, and
+ * then tried the release - so every film was POSTed to the metered account before anything else
+ * happened, and a failure there threw before the release was ever attempted. That made Cloudinary a
+ * prerequisite and the release an upgrade, which is why the archive kept refilling while the code
+ * was said to have moved to the release. Now the release is the prerequisite and Cloudinary is the
+ * fallback, and an environment with no Cloudinary credentials at all can still store a film.
+ *
+ * The uploaders are passed in rather than imported so the order and the fallback record are
+ * testable without a network, a Cloudinary account or a repository token.
+ */
+export async function storeGeneratedFilm(input: {
+  uploadToRelease: () => Promise<{ videoUrl: string; posterUrl: string | null; bytes: number }>;
+  uploadToCloudinary: () => Promise<{ secureUrl: string; bytes: number }>;
+  onReleaseFailure?: (reason: string) => void;
+}): Promise<StoredGeneratedFilm> {
+  try {
+    const released = await input.uploadToRelease();
+    return {
+      secureUrl: released.videoUrl,
+      bytes: released.bytes,
+      posterUrl: released.posterUrl,
+      releaseFallback: null,
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    input.onReleaseFailure?.(reason);
+    const metered = await input.uploadToCloudinary();
+    return {
+      secureUrl: metered.secureUrl,
+      bytes: metered.bytes,
+      posterUrl: null,
+      releaseFallback: mediaFallbackRecord(reason),
+    };
+  }
+}
+
 export function isMediaReleaseAssetUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());

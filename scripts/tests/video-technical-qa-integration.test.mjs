@@ -7,8 +7,8 @@ const approval = readFileSync("src/features/videos/services/video-publish-approv
 const adminUi = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
 
 const qaPosition = worker.indexOf("const videoTechnicalQa = await createVideoTechnicalQaSnapshot(");
-const uploadPosition = worker.indexOf("const uploadedMedia = await uploadGeneratedVideoToCloudinary(bytes, storageKey, signal);", qaPosition);
-assert.ok(qaPosition >= 0 && uploadPosition > qaPosition, "technical QA must run before every Cloudinary write");
+const uploadPosition = worker.indexOf("const uploadedMedia = await storeGeneratedVideo(bytes, storageKey, signal);", qaPosition);
+assert.ok(qaPosition >= 0 && uploadPosition > qaPosition, "technical QA must run before the film is stored anywhere");
 assert.ok(worker.includes("videoTechnicalQaStatus: \"passed\""), "the request must persist the passed P08 state");
 assert.ok(worker.includes("const technicalQaPassed = Boolean("), "approval checklist must validate the P08 report");
 assert.ok(worker.includes("verifyQaSnapshot(technicalQa)"), "approval must reject tampered or unversioned P08 snapshots");
