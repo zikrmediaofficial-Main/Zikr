@@ -157,8 +157,25 @@ async function cloudinary() {
   const usage = await res.json();
   const storage = usage.storage?.usage ?? 0;
   const bandwidth = usage.bandwidth?.usage ?? 0;
-  console.log(`cloudinary  storage ${(storage / 1073741824).toFixed(2)} GB, bandwidth ${(bandwidth / 1073741824).toFixed(2)} GB`);
-  result.sources.cloudinary = { measured: true, storageBytes: storage, bandwidthBytes: bandwidth, requests: usage.requests ?? null };
+  // The credits counter is the number that decides how long the account lasts, and this collector
+  // was printing storage and bandwidth without it - so the one figure anyone asked for was the one
+  // figure it did not have. `used` is cumulative for the billing cycle; two snapshots a day apart
+  // give the burn rate, which is what a stale reading cannot.
+  const creditsUsed = usage.credits?.usage ?? null;
+  const creditsLimit = usage.credits?.limit ?? null;
+  console.log(
+    `cloudinary  storage ${(storage / 1073741824).toFixed(2)} GB, bandwidth ${(bandwidth / 1073741824).toFixed(2)} GB, `
+    + `credits ${creditsUsed === null ? "not reported" : creditsUsed}${creditsLimit === null ? "" : ` of ${creditsLimit}`}`,
+  );
+  result.sources.cloudinary = {
+    measured: true,
+    storageBytes: storage,
+    bandwidthBytes: bandwidth,
+    requests: usage.requests ?? null,
+    creditsUsed,
+    creditsLimit,
+    readAt: new Date().toISOString(),
+  };
   if (bandwidth > BUDGET.cloudinaryBandwidthBytesPerDay) {
     result.findings.push(
       `cloudinary: ${(bandwidth / 1073741824).toFixed(2)} GB bandwidth over ${(BUDGET.cloudinaryBandwidthBytesPerDay / 1073741824).toFixed(0)} GB`,
