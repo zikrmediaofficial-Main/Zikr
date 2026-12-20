@@ -25,8 +25,9 @@
 // the form that works in both.
 import pg from 'pg';
 import type { Pool as PgPool } from 'pg';
-const { Pool } = pg;
+const { Pool, types } = pg;
 import { QUEUE_TABLES } from '../queue-gateway/schema';
+import { isoFromPostgresTimestamp, toPostgresArray } from './values';
 import {
   buildDelete,
   buildInsert,
@@ -65,10 +66,14 @@ export async function closeQueuePool(): Promise<void> {
   await current.end().catch(() => undefined);
 }
 
+// 1184 timestamptz, 1114 timestamp, 1082 date.
+types.setTypeParser(1184, (value: string) => isoFromPostgresTimestamp(value));
+types.setTypeParser(1114, (value: string) => isoFromPostgresTimestamp(value));
+
 /**
- * Timestamps come back as Date objects and every caller in this codebase compares them as ISO
- * strings (the row-version claim, the due window, the ordering). Converting here keeps one shape
- * across both backends: `2026-12-20T02:00:00.000Z`, the same string D1 stores and Supabase returns.
+ * Every caller in this codebase compares timestamps as ISO strings (the row-version claim, the due
+ * window, the ordering). Text parsers above cover the columns; this is the fallback for a Date that
+ * reaches here from anywhere else.
  */
 function normaliseValue(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString();
@@ -86,9 +91,14 @@ function toStorageRow(table: string, row: Record<string, unknown>): Record<strin
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
     const kind = columns[key];
-    // jsonb and text[] are native here; only the SQLite path stringifies them.
-    if (kind === 'json' || kind === 'array') out[key] = typeof value === 'string' ? value : JSON.stringify(value);
-    else out[key] = value;
+    if (kind === 'array') {
+      // A text[] column takes a Postgres array literal, not JSON: sending `[]` fails with
+      // `malformed array literal: "[]"`, which is how every skipped-branch record was lost.
+      // node-postgres formats a real array itself, so hand it one.
+      out[key] = toPostgresArray(value);
+    } else if (kind === 'json') {
+      out[key] = typeof value === 'string' ? value : JSON.stringify(value);
+    } else out[key] = value;
   }
   return out;
 }
