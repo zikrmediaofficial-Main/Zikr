@@ -97,13 +97,19 @@ export function assertQueueMediaUrl(value: string, field = "video_url"): string 
  * Source assertions already cover the two modules that injected it; this covers the caption itself,
  * whatever builds it.
  */
-const AFFILIATE_CAPTION_MARKERS = [/uplcm\.com/i, /#رابط_إعلاني/];
+const AFFILIATE_CAPTION_MARKERS: Array<{ pattern: RegExp; why: string }> = [
+  { pattern: /uplcm\.com/i, why: "an affiliate host" },
+  { pattern: /#رابط_إعلاني/, why: "the affiliate hashtag" },
+  // A raw media URL in prose is a click that bills metered delivery for a file the page already
+  // plays. The film's description carried one on 20 December; nothing stopped the next one.
+  { pattern: /res\.cloudinary\.com/i, why: "a metered media URL" },
+];
 
 export function assertQueueCaption(body: string): string {
-  const marker = AFFILIATE_CAPTION_MARKERS.find((pattern) => pattern.test(body));
-  if (marker) {
+  const hit = AFFILIATE_CAPTION_MARKERS.find(({ pattern }) => pattern.test(body));
+  if (hit) {
     throw new Error(
-      `a caption must not carry an affiliate block (matched ${String(marker)}); the caption is what the channel will say`,
+      `a caption must not carry ${hit.why} (matched ${String(hit.pattern)}); the caption is what the channel will say`,
     );
   }
   return body;
