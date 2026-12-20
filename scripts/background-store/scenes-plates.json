@@ -7168,6 +7168,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-tent-haze-sway.mp4"
     },
     {
+      "id": "paper-cut-terrace-dusk-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-terrace-dusk.jpg",
+        "plateSha256": "8faaaa162ce6ab27691c34eb7cb248f78848e7b7fbb188245b2eddc7ded0f904",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 369110,
+      "sha256": "853f8b6ffdfe05ea9d33f83a38338aad4d06280454bc071fcddd940f39d8e5a2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.01,
+        "changingPairs": 50,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.377,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-terrace-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-terrace-dusk-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-terrace-dusk.jpg",
+        "plateSha256": "8faaaa162ce6ab27691c34eb7cb248f78848e7b7fbb188245b2eddc7ded0f904",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 166902,
+      "sha256": "9c97f0bae3a64d4aecc82bb9ac05ac9fec5ab6920db6aff6b930f3eb751f266a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.27,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.375,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-terrace-dusk-sway.mp4"
+    },
+    {
       "id": "paper-cut-water-rain-push",
       "topic": "general",
       "family": "paper-cut",

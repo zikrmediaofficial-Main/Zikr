@@ -882,6 +882,16 @@
       "motionScore": 0.875
     },
     {
+      "id": "paper-cut-terrace-dusk-sway",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-terrace-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-terrace-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
       "id": "paper-cut-water-rain-push",
       "family": "paper-cut",
       "register": null,
@@ -1440,6 +1450,11 @@
         "paper-cut-street-dawn-push",
         "paper-cut-tent-haze-sway"
       ]
+    },
+    {
+      "id": "fam-paper-cut-general-4",
+      "topic": "general",
+      "plateIds": ["paper-cut-terrace-dusk-sway", "paper-cut-water-rain-push"]
     },
     {
       "id": "fam-shadow-general-1",
