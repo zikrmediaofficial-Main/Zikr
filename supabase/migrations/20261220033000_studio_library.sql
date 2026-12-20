@@ -204,3 +204,46 @@ SELECT
 FROM public.studio_characters c
 LEFT JOIN public.studio_character_assets a ON a.character_id = c.id
 GROUP BY c.id, c.slug, c.name_ar;
+
+-- Two more types the studio names, and both are real: ختمة exists as a generator in
+-- scripts/jobs/template-video-automation.ts (the quran-khatmah series program), and نصائح exists
+-- only as a segment inside a film template ("advice" in hook/advice/story/reflection/closing), so
+-- it is a type with no generator behind it yet. The library shows the count rather than omitting a
+-- type that has nothing in it.
+INSERT INTO public.studio_types (slug, name_ar, name_en, sort_order) VALUES
+  ('khatmah', 'ختمة', 'Khatmah', 15),
+  ('advice', 'نصائح', 'Advice', 45)
+ON CONFLICT (slug) DO NOTHING;
+
+-- Every episode declares its characters, and there is no half state: either it has characters and
+-- all of them are complete, or it has none. A film generated with a character who cannot speak
+-- produces a silent figure in a talking scene, and that is found in the edit rather than at the
+-- mistake, so the generate action refuses an incomplete cast by name.
+ALTER TABLE public.studio_episodes ADD COLUMN IF NOT EXISTS character_ids uuid[] NOT NULL DEFAULT '{}';
+
+CREATE OR REPLACE VIEW public.studio_type_counts AS
+SELECT
+  t.slug AS type_slug,
+  t.name_ar,
+  (SELECT count(*) FROM public.studio_series s WHERE s.type_slug = t.slug) AS series_count,
+  (SELECT count(*) FROM public.studio_scenarios sc WHERE sc.type_slug = t.slug) AS scenario_count,
+  (SELECT count(*) FROM public.studio_episodes e JOIN public.studio_series s2 ON s2.id = e.series_id WHERE s2.type_slug = t.slug) AS episode_count,
+  (SELECT count(*) FROM public.studio_episodes e JOIN public.studio_series s3 ON s3.id = e.series_id WHERE s3.type_slug = t.slug AND e.status IN ('ready', 'published')) AS ready_count
+FROM public.studio_types t
+ORDER BY t.sort_order;
+
+CREATE OR REPLACE VIEW public.studio_episode_readiness AS
+SELECT
+  e.id AS episode_id,
+  e.series_id,
+  e.part_number,
+  e.episode_number,
+  coalesce(array_length(e.character_ids, 1), 0) AS character_count,
+  CASE WHEN coalesce(array_length(e.character_ids, 1), 0) = 0 THEN true
+       ELSE coalesce(bool_and(r.complete), false) END AS characters_complete,
+  array_agg(c.name_ar) FILTER (WHERE r.complete IS FALSE) AS incomplete_names
+FROM public.studio_episodes e
+LEFT JOIN unnest(e.character_ids) AS cid ON true
+LEFT JOIN public.studio_characters c ON c.id = cid
+LEFT JOIN public.studio_character_readiness r ON r.character_id = cid
+GROUP BY e.id, e.series_id, e.part_number, e.episode_number, e.character_ids;
