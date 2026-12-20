@@ -294,7 +294,14 @@ assert.ok(finalization.includes("github.ref == 'refs/heads/main'"), "web product
 assert.ok(finalization.includes("uses: ./.github/workflows/deploy-cloudflare.yml"), "web production release must deploy through the single Cloudflare pipeline");
 assert.ok(finalization.includes("secrets: inherit"), "the reusable Cloudflare deploy must receive the repository secrets");
 assert.ok(!/vercel (build|pull|deploy)/.test(finalization) && !finalization.includes("VERCEL_ORG_ID"), "the controlled release must not contain a Vercel deploy path");
-assert.ok(finalization.includes("node scripts/verify-cloudflare-deployment-ready.mjs"), "web production release must verify the deployed Worker carries the approved commit");
+assert.ok(finalization.includes("scripts/verify-cloudflare-deployment-ready.mjs"), "web production release must verify the deployed Worker carries the approved commit");
+// The check reads the canonical host, which is behind the zone's scripted-client rule, so it has to
+// be loaded with the module that sends the smoke header. Asserted separately from the script name so
+// that neither the script nor the header can be dropped without this failing.
+assert.ok(
+  finalization.includes("node --import ./scripts/ci-fetch-header.mjs scripts/verify-cloudflare-deployment-ready.mjs"),
+  "web production release must run the readiness check with the CI smoke header the zone rule skips on",
+);
 assert.ok(finalization.includes("node scripts/verify-supabase-edge-health.mjs"), "web production release must smoke-test the deployed Supabase health Edge Function");
 assert.ok(finalization.includes("pnpm production:smoke"), "web production release must verify its deployment");
 assert.ok(finalization.includes("fetch-depth: 0"), "schema-baseline verification must have the parent commit available");
@@ -322,7 +329,7 @@ const baselineStep = finalization.indexOf("Verify production data and baseline s
 const preMigrationShaStep = finalization.indexOf("Recheck approved main SHA immediately before production database changes");
 const migrationStep = finalization.indexOf("Verify production already carries every migration this release ships");
 const schemaStep = finalization.indexOf("Verify production schema after migration");
-const readinessStep = finalization.indexOf("node scripts/verify-cloudflare-deployment-ready.mjs");
+const readinessStep = finalization.indexOf("scripts/verify-cloudflare-deployment-ready.mjs");
 const finalSmokeStep = finalization.indexOf("Production smoke test after schema migration and deployment");
 assert.ok(baselineStep >= 0 && baselineStep < preMigrationShaStep && preMigrationShaStep < migrationStep, "the schema baseline and the exact-main recheck must complete before any production database mutation");
 assert.ok(migrationStep >= 0 && migrationStep < schemaStep, "the production migration-coverage proof must precede the schema verification");
