@@ -28,8 +28,8 @@ jobs:
     environment: production
     timeout-minutes: 30
     env:
-      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres directly
-      # instead of the Supabase REST API. This is the cutover switch, in one visible line.
+      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres
+      # directly instead of the Supabase REST API. The cutover switch, in one line.
       QUEUE_BACKEND: "postgres"
       # The canonical Supabase URL is public configuration; only the service-role key remains secret.
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
@@ -89,9 +89,6 @@ jobs:
       - name: Validate production automation credentials before dependency installation
         shell: bash
         env:
-      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres directly
-      # instead of the Supabase REST API. This is the cutover switch, in one visible line.
-      QUEUE_BACKEND: "postgres"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
@@ -212,9 +209,6 @@ jobs:
       - name: Verify Supabase data-plane access
         shell: bash
         env:
-      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres directly
-      # instead of the Supabase REST API. This is the cutover switch, in one visible line.
-      QUEUE_BACKEND: "postgres"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: |
           set -euo pipefail
@@ -233,9 +227,6 @@ jobs:
 
       - name: Run autonomous queue
         env:
-      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres directly
-      # instead of the Supabase REST API. This is the cutover switch, in one visible line.
-      QUEUE_BACKEND: "postgres"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
@@ -263,9 +254,6 @@ jobs:
         if: always()
         shell: bash
         env:
-      # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres directly
-      # instead of the Supabase REST API. This is the cutover switch, in one visible line.
-      QUEUE_BACKEND: "postgres"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           WORKER_STATUS: ${{ job.status }}
           WORKER_RUN_ID: ${{ github.run_id }}
