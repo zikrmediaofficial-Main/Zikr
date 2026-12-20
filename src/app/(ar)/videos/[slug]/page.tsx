@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getVideoBySlug } from '@/features/videos/services/videos';
-import { masterAnswers } from '@/features/videos/services/master-playback';
+import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
@@ -126,14 +126,9 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // page plays, not what the row records or what the channel shows.
   // The marker is a claim, not a fact: a marked row whose master does not answer falls back to
   // the embed rather than serving a player that cannot load.
+  const masterUrl = directVideoUrl ? resolveMasterUrl(directVideoUrl) : null;
   const prefersMasterPlayback =
-    video.metadata?.playbackSource === "master" &&
-    Boolean(directVideoUrl) &&
-    (await masterAnswers(
-      (directVideoUrl as string).startsWith("/")
-        ? new URL(directVideoUrl as string, process.env.NEXT_PUBLIC_SITE_URL ?? "https://zikrmediaofficial.dpdns.org").toString()
-        : (directVideoUrl as string),
-    ));
+    video.metadata?.playbackSource === "master" && Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
 
   const facts = [

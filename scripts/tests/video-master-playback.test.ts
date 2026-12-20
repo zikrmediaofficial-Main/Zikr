@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { masterAnswers } from "../../src/features/videos/services/master-playback";
+import { masterAnswers, resolveMasterUrl } from "../../src/features/videos/services/master-playback";
 
 type Call = { url: string; method: string; range?: string };
 const calls: Call[] = [];
@@ -53,10 +53,32 @@ assert.equal(calls[1].range, "bytes=0-0");
 
 // 7. The detail page cannot honour the marker without the probe.
 const page = readFileSync(new URL("../../src/app/(ar)/videos/[slug]/page.tsx", import.meta.url), "utf8");
-assert.ok(page.includes("await masterAnswers(directVideoUrl as string)"), "the marker must be gated on the probe");
+// The rule, not a spelling: whatever expression defines the marker, it must await the probe.
+const markerBlock = page.slice(page.indexOf("const prefersMasterPlayback"), page.indexOf("const publicCaption"));
+assert.ok(markerBlock.includes("await masterAnswers("), "the marker must be gated on the probe");
 assert.ok(
   page.indexOf("masterAnswers") < page.indexOf("video.youtubeId && !prefersMasterPlayback"),
   "the probe must be resolved before the player is chosen",
 );
+
+// 8. A hosted film is probed at an absolute URL, and a path that cannot be resolved is not a master.
+assert.equal(
+  resolveMasterUrl("/videos/film.mp4", "https://example.test"),
+  "https://example.test/videos/film.mp4",
+  "a site-relative master resolves against the site before it is probed",
+);
+assert.equal(
+  resolveMasterUrl("/videos/film.mp4"),
+  "https://zikrmediaofficial.dpdns.org/videos/film.mp4",
+  "with no site given, the canonical site is used",
+);
+assert.equal(resolveMasterUrl("not a url"), null, "an unresolvable master is not a master");
+assert.equal(resolveMasterUrl("http://example.test/film.mp4"), null, "a plain-http master is not a master");
+assert.ok(
+  page.includes("Boolean(masterUrl) && (await masterAnswers(masterUrl as string))"),
+  "an unresolvable master must fall back to the embed",
+);
+
+console.log("Master resolution passed: a hosted path is probed absolutely, an unresolvable one falls back.");
 
 console.log("Master-playback guard passed: a dead master falls back to the embed, never to a broken player.");

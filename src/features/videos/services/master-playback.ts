@@ -40,3 +40,26 @@ export async function masterAnswers(url: string): Promise<boolean> {
     return false;
   }
 }
+
+// A row may name a film we host as a site-relative path. The probe needs an absolute URL, so the
+// path is resolved against the site before it is asked; a path that cannot be resolved is not a
+// master, and the caller falls back to the embed.
+export const DEFAULT_SITE_URL = "https://zikrmediaofficial.dpdns.org";
+
+export function resolveMasterUrl(candidate: string, siteUrl?: string): string | null {
+  const value = candidate.trim();
+  if (!value) return null;
+  if (value.startsWith("/")) {
+    try {
+      return new URL(value, siteUrl || process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).toString();
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
