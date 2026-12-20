@@ -15,21 +15,38 @@ const videoMetadata = videoPage.slice(0, videoPageComponentAt);
 const videoPageComponent = videoPage.slice(videoPageComponentAt);
 assert.match(videoMetadata, /if \(!video\)\s*\{\s*(?:\/\/[^\n]*\n\s*)*notFound\(\)/,
   "video detail must decide its 404 in generateMetadata, before the response starts streaming");
-assert.doesNotMatch(videoPageComponent, /\bnotFound\s*\(/,
-  "video detail page component must not throw a late notFound once streaming has started");
+// Measured on 20 December 2026: the metadata-only throw did not set the status. A slug that does
+// not exist at all answered 200 with the inline card, and so did ten films hidden by
+// metadata.siteHidden - while /hadith, /companions and /prophets, whose pages throw for themselves,
+// answered 404. Ten soft 404s are ten thin pages for a crawler to index. So the component throws
+// too, in its first guard, before it produces any output: the property this test protects is "no
+// notFound after the response starts streaming", and a throw in the opening guard is not late.
+assert.match(videoPageComponent, /if \(!video\) \{\s*(?:\/\/[^\n]*\n\s*)*notFound\(\);/,
+  "video detail page must throw its 404 in the opening guard, before any output");
+assert.equal((videoPageComponent.match(/notFound\(\);/g) || []).length, 1,
+  "the component must throw once, in that guard, and nowhere later");
 
-for (const [name, source] of [["dua", duaPage]]) {
-  assert.doesNotMatch(source, /from ['"]next\/navigation['"]/,
-    `${name} detail route must not throw a late Next notFound boundary during streaming`);
-  assert.doesNotMatch(source, /\bnotFound\s*\(/,
-    `${name} detail route must render an inline not-found state`);
-}
-assert.match(videoPage, /if \(!video\)\s*\{\s*return\s*\(/,
-  "video route must return its inline missing-content state before reading video fields");
+// The dua route was the second soft 404: it answered 200 with an inline card and a noindex hint,
+// which a crawler reads as a real page. It now throws in both the metadata phase and its opening
+// guard, the same way the video route does.
+const duaComponentAt = duaPage.indexOf("export default async function");
+assert.ok(duaComponentAt > 0, "dua detail page must keep a page component");
+const duaMetadata = duaPage.slice(0, duaComponentAt);
+const duaComponent = duaPage.slice(duaComponentAt);
+assert.match(duaMetadata, /if \(!hasPublicDuaContent\(dua\)\) notFound\(\);/,
+  "dua detail must decide its 404 in generateMetadata, before the response starts streaming");
+assert.match(duaComponent, /if \(!hasPublicDuaContent\(dua\)\) \{\s*notFound\(\);\s*\}/,
+  "dua detail page must throw its 404 in the opening guard, before any output");
+assert.equal((duaComponent.match(/notFound\(\);/g) || []).length, 1,
+  "the dua component must throw once, in that guard, and nowhere later");
+// The inline missing-content state is gone: it was what made a missing page answer 200. The
+// guard above now asserts the throw that replaced it.
+assert.doesNotMatch(videoPage, /الفيديو غير موجود/,
+  "the inline missing-content card must not come back - it answered 200 to crawlers");
 assert.match(videoPage, /noindex:\s*true/,
   "video detail pages must remain excluded from indexing");
-assert.match(duaPage, /if \(!hasPublicDuaContent\(dua\)\)\s*\{\s*return\s*\(/,
-  "dua route must return its inline missing/unapproved-content state before dereferencing the dua");
+assert.doesNotMatch(duaPage, /if \(!hasPublicDuaContent\(dua\)\)\s*\{\s*return\s*\(/,
+  "the dua inline missing-content state must not come back - it answered 200 to crawlers");
 assert.match(duaPage, /noindex:\s*!hasPublicDuaContent\(dua\)/,
   "missing or unapproved dua details must remain noindex");
 const videoBySlug = videoService.slice(

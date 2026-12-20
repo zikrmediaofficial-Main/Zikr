@@ -61,31 +61,13 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const { slug } = await params;
   const video = await loadVideo(slug);
   if (!video) {
-    return (
-      <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
-        <Container className="max-w-3xl py-20">
-          <DetailCard className="space-y-4 text-center">
-            <h1
-              className="text-2xl font-bold text-[#8a6828]"
-              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
-            >
-              الفيديو غير موجود
-            </h1>
-            <p className="leading-7 text-brand-emeraldDeep/70">
-              ربما حُذف الفيديو أو لم يعد متاحًا للعامة. يمكنك العودة إلى مكتبة الفيديوهات.
-            </p>
-            <p>
-              <Link
-                href="/videos"
-                className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
-              >
-                العودة إلى الفيديوهات
-              </Link>
-            </p>
-          </DetailCard>
-        </Container>
-      </div>
-    );
+    // A page that is not there must answer 404, not 200 with a not-found card. This rendered the
+    // card instead, on the theory that generateMetadata's notFound() had already set the status -
+    // and it had not: every missing slug, and every film hidden by metadata.siteHidden, answered
+    // 200. Measured on 20 December: a slug that does not exist at all returned 200 with the
+    // not-found card, and so did ten hidden films. A 200 tells a crawler and every link checker
+    // that the URL is real, so this throws here, before the page has produced any output.
+    notFound();
   }
 
   const directVideoCandidate =
