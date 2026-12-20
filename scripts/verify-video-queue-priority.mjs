@@ -186,12 +186,24 @@ assert(
   "failed or interrupted social enqueue handoffs are retried under an exact-row-version lease",
 );
 const socialQueueHandoffContract =
-  /let\s+socialQueueResult:\s*["']queued["']\s*\|\s*["']not_required["']\s*;/.test(postClaimWorker) &&
-  /socialQueueEnqueueStatus:\s*socialQueueResult/.test(postClaimWorker) &&
+  /let\s+socialQueueResult:\s*SocialQueueOutcome\s*;/.test(postClaimWorker) &&
+  /socialQueueEnqueueStatus:\s*socialQueueResult\.status/.test(postClaimWorker) &&
   /catch\s*\(socialError\)[\s\S]*?socialQueueEnqueueStatus:\s*["']pending["'][\s\S]*?continue\s*;/.test(postClaimWorker);
 assert(
   socialQueueHandoffContract,
   "video completion cannot hide a failed social queue handoff",
+);
+// The stronger rule that came out of the three-day invisible film: the approval is not written
+// before the queue row exists. The marker persist holds the decision, and only the write after the
+// queue attempt settles it.
+const approvalWaitsForItsQueueRow =
+  /holdApprovalForQueue\(request\.content,\s*approvalMarkerAt\)/.test(postClaimWorker) &&
+  /settleApprovalAfterQueue\(/.test(postClaimWorker) &&
+  postClaimWorker.indexOf("holdApprovalForQueue(request.content, approvalMarkerAt)") <
+    postClaimWorker.indexOf("settleApprovalAfterQueue(");
+assert(
+  approvalWaitsForItsQueueRow,
+  "an approval is held until the queue row that makes it publishable exists",
 );
 assert(
   claim.includes("video_url=eq.") &&

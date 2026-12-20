@@ -75,6 +75,12 @@ import {
   type MushafCorpus,
   type VerseGateCheck,
 } from "../../src/features/videos/services/verse-gate";
+import {
+  APPROVAL_AWAITING_PUBLICATION_QUEUE,
+  holdApprovalForQueue,
+  settleApprovalAfterQueue,
+  type SocialQueueOutcome,
+} from "../../src/features/videos/services/approval-publication";
 import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
@@ -6433,12 +6439,22 @@ async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal
  * make one. A backfill calls this with the request's own id and video_url and gets a row that is
  * indistinguishable from a worker's, because it is the same function that wrote the worker's.
  */
+/**
+ * The queue declining a film, with the two facts the caller needs: why, and whether an approval
+ * may stand without a queue row. A QA-only row or a channel with external publishing switched off
+ * was never meant to be queued, so its approval stands. A film with no platform target was meant to
+ * publish and cannot, so its approval is held - that is the three-day film's exact shape.
+ */
+function notRequired(reason: string, approvalMayStand: boolean): SocialQueueOutcome {
+  return { status: "not_required", reason, approvalMayStand };
+}
+
 export async function queueSocialItems(
   request: GeneratedRequest,
   videoUrl: string,
   signal?: AbortSignal,
   options?: { scheduledAt?: string },
-): Promise<"queued" | "not_required"> {
+): Promise<SocialQueueOutcome> {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
     throwIfVideoLeaseAborted(signal);
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
@@ -6446,23 +6462,30 @@ export async function queueSocialItems(
   throwIfVideoLeaseAborted(signal);
   if (request.content.qaOnly === true) {
     console.log(`[template-video] QA request ${request.id}: no external queue item was created.`);
-    return "not_required";
+    return notRequired("the request is QA-only", true);
   }
   if (!engineConfig().autoPublishEnabled) {
     console.log(`[template-video] External publishing is disabled for ${request.id}; internal video remains available.`);
-    return "not_required";
+    return notRequired("external publishing is disabled", true);
   }
   if (engineConfig().requiresApproval) {
     console.log(`[template-video] External publishing remains held by the explicit approval setting for ${request.id}.`);
-    return "not_required";
+    return notRequired("external publishing is held by the approval setting", true);
   }
   const content = request.content;
   const automatedQa = content.automatedVideoQa && typeof content.automatedVideoQa === "object"
     ? content.automatedVideoQa as Record<string, unknown>
     : {};
-  if (automatedQa.status !== "passed" || content.approvalStatus !== "approved") {
+  // A decided film whose queue row has not landed yet is exactly the film the queue is for, so
+  // `awaiting_publication_queue` counts as decided here: the recovery sweep retries those rows, and
+  // when the queue row lands the approval is settled to `approved` beside it. What is not decided -
+  // a blocked QA, a failed film - gets no queue row at all.
+  const approvalIsDecided =
+    content.approvalStatus === "approved" ||
+    content.approvalStatus === APPROVAL_AWAITING_PUBLICATION_QUEUE;
+  if (automatedQa.status !== "passed" || !approvalIsDecided) {
     console.log(`[template-video] Automated QA did not pass for ${request.id}; no external queue item was created.`);
-    return "not_required";
+    return notRequired("the film is not decided for publication", true);
   }
   const isKidsVideo = content.audience === "kids";
   const kidsSocialStoryContractPassed = !isKidsVideo || (
@@ -6471,11 +6494,11 @@ export async function queueSocialItems(
   );
   if (!kidsSocialStoryContractPassed) {
     console.warn(`[template-video] Kids story contract did not pass for ${request.id}; no Kids social post was queued.`);
-    return "not_required";
+    return notRequired("the kids story contract did not pass", false);
   }
   if (content.skipSocialPublish === true) {
     console.log(`[template-video] Social publishing skipped for test request ${request.id}`);
-    return "not_required";
+    return notRequired("the request is marked skipSocialPublish", true);
   }
   // Before anything is queued: does the frame actually draw text? A render whose caption font was
   // substituted draws boxes and exits 0, so this is the only place the mistake can still be stopped.
@@ -6541,7 +6564,7 @@ export async function queueSocialItems(
   } else {
     facebookSkipReason = "no enabled Facebook Page credential is stored, so the row carries YouTube only until the channel is configured";
   }
-  if (!targets.length) return "not_required";
+  if (!targets.length) return notRequired("no platform target is configured", false);
 
   const socialKey = `${key}:social-video`;
   const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string, notBefore?: string) => {
@@ -6711,7 +6734,7 @@ export async function queueSocialItems(
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify(buildQueuePayload(targets, socialKey, scheduledAt)),
     });
-    return "queued";
+    return { status: "queued" };
   }
 
   const existingTargets = Array.isArray(existing.target_platforms)
@@ -6753,7 +6776,7 @@ export async function queueSocialItems(
     // Do not reset a live publisher lease. Queue only newly enabled targets
     // in separate idempotent rows so the active worker can finish its snapshot.
     if (newlyEnabledTargets.length > 0) await queueSupplementalTargets(newlyEnabledTargets);
-    return "queued";
+    return { status: "queued" };
   }
 
   // The one sanctioned place the queue row is brought back into agreement with the master the request now
@@ -6788,7 +6811,7 @@ export async function queueSocialItems(
         `[template-video] Reconciled social queue row ${existing.id} to the current master: ` +
           `${masterMismatch.queueVideoUrl} -> ${masterMismatch.requestVideoUrl}`,
       );
-      return "queued";
+      return { status: "queued" };
     }
   }
 
@@ -6880,7 +6903,7 @@ export async function queueSocialItems(
       console.warn("[template-video] Social queue row changed during target expansion; reconciled once against the latest lease state:", existing.id);
     }
   }
-  return "queued";
+  return { status: "queued" };
 }
 
 
@@ -7006,19 +7029,25 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         },
         (signal) => queueSocialItems(request, videoUrl, signal),
       );
-      await patchWithLease({
-        status: "completed",
-        content: {
+      const queueRecoveredAt = new Date().toISOString();
+      const recoveredContent = settleApprovalAfterQueue(
+        {
           ...leaseContent,
-          socialQueueEnqueueStatus: queueResult,
+          socialQueueEnqueueStatus: queueResult.status,
           socialQueueEnqueueLastError: null,
         },
+        queueResult,
+        queueRecoveredAt,
+      );
+      await patchWithLease({
+        status: "completed",
+        content: recoveredContent,
         error_message: null,
         error_details: null,
         next_retry_at: null,
       });
       recovered += 1;
-      console.info(`[template-video] Recovered durable social queue handoff for video request ${request.id} (${queueResult}).`);
+      console.info(`[template-video] Recovered durable social queue handoff for video request ${request.id} (${queueResult.status}).`);
     } catch (error) {
       if (error instanceof VideoSocialQueueLeaseLostError) {
         deferred += 1;
@@ -7924,6 +7953,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         socialQueueEnqueueLastError: null,
         stageTimingsMs: stageTimer.snapshot(),
       };
+      // The approval is written with the queue row it needs, never before it. This marker is the
+      // handoff that protects the rendered asset from purge, so it goes down now - but a film that
+      // has been decided carries `awaiting_publication_queue` here, not `approved`. If the enqueue
+      // below never lands, the row stays visibly undecided instead of becoming an approved film no
+      // path can publish, which is what happened on 2026-12-20 for three days.
+      const approvalMarkerAt = new Date().toISOString();
       // The column holds what the file is, not what was asked for: see
       // measuredRequestDurationSeconds. The intention moves to content.requestedDurationSeconds
       // so a later reader can still see what the request wanted.
@@ -7947,7 +7982,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       try {
         await patchProcessingRequestWithLease({
           ...completedMediaFields,
-          content: request.content,
+          content: holdApprovalForQueue(request.content, approvalMarkerAt),
           error_message: null,
           error_details: null,
         });
@@ -7961,18 +7996,25 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         continue;
       }
 
-      let socialQueueResult: "queued" | "not_required";
+      let socialQueueResult: SocialQueueOutcome;
       try {
         socialQueueResult = await withLeaseHeartbeat(
           (signal) => queueSocialItems(request, rendered.videoUrl, signal),
         );
       } catch (socialError) {
         const message = socialError instanceof Error ? socialError.message : String(socialError);
-        request.content = {
-          ...request.content,
-          socialQueueEnqueueStatus: "pending",
-          socialQueueEnqueueLastError: message.slice(0, 500),
-        };
+        // No queue row, no approval: the marker already holds the decision as
+        // `awaiting_publication_queue`, so a failed enqueue cannot leave an approved film behind.
+        // The recovery sweep owns the row from here and settles the approval when the row lands.
+        request.content = holdApprovalForQueue(
+          {
+            ...request.content,
+            socialQueueEnqueueStatus: "pending",
+            socialQueueEnqueueLastError: message.slice(0, 500),
+            publicationQueue: { status: "failed", reason: message.slice(0, 500), at: new Date().toISOString() },
+          },
+          new Date().toISOString(),
+        );
         try {
           await patchProcessingRequestWithLease({
             content: request.content,
@@ -7998,15 +8040,27 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         continue;
       }
 
-      request.content = {
-        ...request.content,
-        requestedDurationSeconds:
-          Number.isFinite(requestedDurationSeconds) && requestedDurationSeconds > 0
-            ? requestedDurationSeconds
-            : null,
-        socialQueueEnqueueStatus: socialQueueResult,
-        socialQueueEnqueueLastError: null,
-      };
+      const queueSettledAt = new Date().toISOString();
+      request.content = settleApprovalAfterQueue(
+        {
+          ...request.content,
+          requestedDurationSeconds:
+            Number.isFinite(requestedDurationSeconds) && requestedDurationSeconds > 0
+              ? requestedDurationSeconds
+              : null,
+          socialQueueEnqueueStatus: socialQueueResult.status,
+          socialQueueEnqueueLastError: null,
+        },
+        socialQueueResult,
+        queueSettledAt,
+      );
+      if (qaApproval && request.content.approvalStatus !== "approved") {
+        const queue = request.content.publicationQueue as Record<string, unknown> | undefined;
+        console.warn(
+          `[template-video] ${request.id} passed the factory's checks but has no publication queue row ` +
+            `(${String(queue?.reason ?? "unknown reason")}); the approval is held as ${APPROVAL_AWAITING_PUBLICATION_QUEUE}.`,
+        );
+      }
       try {
         await patchProcessingRequestWithLease({
           status: "completed",

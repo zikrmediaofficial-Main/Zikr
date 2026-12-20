@@ -461,7 +461,7 @@ const processingSocialQueueBranch = worker.match(
 )?.[1] ?? "";
 if (!/newlyEnabledTargets\.length\s*>\s*0/.test(processingSocialQueueBranch) ||
     !/queueSupplementalTargets\(newlyEnabledTargets\)/.test(processingSocialQueueBranch) ||
-    !/return\s+["']queued["']/.test(processingSocialQueueBranch) ||
+    !/return\s+\{\s*status:\s*["']queued["']\s*\}/.test(processingSocialQueueBranch) ||
     !worker.includes(":late:${target}") ||
     !/buildVideoSocialQueueUpdateFilter\s*\(\s*existing\.id,\s*existing\.status,\s*existing\.updated_at\s*\)/.test(worker) ||
     !/const\s+latest\s*=\s*await\s+findSocialQueueByAutomationKey\(socialKey,\s*signal\)/.test(worker) ||
