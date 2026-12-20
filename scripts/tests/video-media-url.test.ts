@@ -6,7 +6,8 @@ import {
   isGeneratedCloudinaryVideoUrl,
   resolveCloudinaryVideoPoster,
 } from "../../src/features/videos/services/video-media-url";
-import { isUnlinkedInternalVideoMedia, resolveLatestConfirmedYoutubeQueueState, resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "../../src/features/videos/services/video-media-contract";
+import { isUnlinkedInternalVideoMedia, isMediaReleaseUrl, MEDIA_RELEASE_READY_STATE, resolveLatestConfirmedYoutubeQueueState, resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "../../src/features/videos/services/video-media-contract";
+import { isBlockingVideoMediaAuditOutcome } from "../../src/features/videos/services/video-media-audit-outcome";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
 const assertForZikrCloudinaryVideoUrl = (url: string, target: string) =>
@@ -124,8 +125,8 @@ test("scheduled media audit avoids checkedAt-only database writes and reports un
   assert.match(auditScript, /const updatedAt = row\.updated_at/);
   assert.match(auditScript, /youtubePublicationsByRequest/);
   assert.match(auditScript, /status=in\.\(published,partial\)/);
-  assert.match(auditScript, /else if \(!assetUrl && hasConfirmedYoutubeFallback\) mediaState = "youtube_only"/);
-  assert.match(auditScript, /else if \(!assetUrl\) mediaState = "unavailable"/);
+  assert.match(auditScript, /else if \(!assetUrl && !releaseUrl && hasConfirmedYoutubeFallback\) mediaState = "youtube_only"/);
+  assert.match(auditScript, /else if \(!assetUrl && !releaseUrl\) mediaState = "unavailable"/);
   assert.match(auditScript, /thumbnailFor\(metadata, confirmedYoutubeFallbackId, row\.thumbnail_url, !explicitlyPurged\)/);
   assert.match(auditScript, /isUnlinkedInternalVideoMedia\(row\)/);
   assert.match(auditScript, /state: "skipped"/);
@@ -184,6 +185,56 @@ test("internal video catalog IDs are never trusted without publisher confirmatio
   };
   assert.equal(resolveVideoMediaUrl(internal), "https://res.cloudinary.com/zikr/video/upload/auto-ready.mp4");
   assert.equal(resolveVideoThumbnail(internal, "/branding/og-image.jpg"), "https://res.cloudinary.com/zikr/video/upload/so_0/auto-ready.jpg");
+});
+
+test("a media-release master is playable and is never classified unavailable", () => {
+  const releaseUrl = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4";
+  const posterUrl = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee-poster.jpg";
+  assert.equal(isMediaReleaseUrl(releaseUrl), true);
+  assert.equal(isMediaReleaseUrl("https://github.com/zikrmediaofficial-Main/Zikr/releases/download/"), true);
+  for (const foreign of [
+    "https://github.com/someone-else/repo/releases/download/v1/film.mp4",
+    "https://res.cloudinary.com/zikr/video/upload/auto-ready.mp4",
+    "http://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1/film.mp4",
+    "https://user:pass@github.com/zikrmediaofficial-Main/Zikr/releases/download/v1/film.mp4",
+    "not a url",
+  ]) {
+    assert.equal(isMediaReleaseUrl(foreign), false, `must not accept ${foreign}`);
+  }
+
+  // A release-hosted film carries no youtube_id, so any state the resolver treats as
+  // "not playable" returns null and the page loses the film. The release state must not.
+  const releaseHosted = {
+    youtube_id: null,
+    thumbnail_url: posterUrl,
+    metadata: {
+      generator: "zikr_internal_video_factory",
+      mediaState: MEDIA_RELEASE_READY_STATE,
+      videoUrl: releaseUrl,
+      generatedVideoUrl: releaseUrl,
+    },
+  };
+  assert.equal(resolveVideoMediaUrl(releaseHosted), releaseUrl);
+  assert.equal(resolveVideoThumbnail(releaseHosted, "/branding/og-image.jpg"), posterUrl);
+  assert.equal(isBlockingVideoMediaAuditOutcome({ state: MEDIA_RELEASE_READY_STATE }), false);
+  for (const notPlayable of ["unavailable", "cloudinary_missing", "youtube_only", "purged"]) {
+    assert.equal(
+      resolveVideoMediaUrl({ ...releaseHosted, metadata: { ...releaseHosted.metadata, mediaState: notPlayable } }),
+      null,
+      `${notPlayable} must keep a release-hosted film off the page rather than serve it anyway`,
+    );
+  }
+
+  // The audit has to probe the release host itself, following the 302, and name the release state.
+  const auditScript = readFileSync("scripts/jobs/audit-video-media.ts", "utf8");
+  assert.match(auditScript, /function mediaReleaseAssetUrl\(metadata: JsonRecord\)/);
+  assert.match(auditScript, /redirect: "follow"/);
+  assert.match(auditScript, /releaseProbe\?\.status === "available"\) mediaState = MEDIA_RELEASE_READY_STATE/);
+  assert.match(auditScript, /media_release_head_or_range/);
+  assert.ok(
+    auditScript.indexOf('mediaState = MEDIA_RELEASE_READY_STATE') < auditScript.indexOf('mediaState = "unavailable"'),
+    "the release branch must be classified before the unavailable branch",
+  );
 });
 
 test("missing internal masters use only publisher-confirmed YouTube fallbacks", () => {
