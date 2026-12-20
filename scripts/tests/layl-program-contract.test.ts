@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
-import { resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS } from "../../src/features/videos/services/render-duration";
+import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
+import { reviewedDurationCeilingSeconds } from "../../scripts/jobs/template-video-automation";
+import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS } from "../../src/features/videos/services/render-duration";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { resolveVideoCatalogDuration } from "../../src/features/videos/services/video-render-contract";
 
@@ -143,11 +144,29 @@ assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE
 // assertion is that the exception is SCOPED rather than widened - a blanket raise would let any class
 // run long without a reviewed ceiling, which is how the 60 that refused the first 285-second film got
 // there in the first place.
-assert.ok(worker.includes("const maximumReviewedDuration = isLaylProgram"), "the QA duration exception must stay a per-class decision");
-assert.ok(worker.includes("isVerifiedHadyEditorial"), "verified Hady episodes keep their 135-second ceiling");
-assert.ok(worker.includes('request.category === "quran"'), "a whole-chapter quran film is reviewed at its own class ceiling");
-assert.ok(worker.includes("QURAN_MAX_VIDEO_SECONDS"), "and that ceiling is the quran class constant, not a literal");
-assert.ok(worker.includes(": 60;"), "every other class keeps the 60-second ceiling");
+// Asserted on the decision, not on the source text that used to spell it out: on 2026-12-20 the
+// three-way ternary moved into one function so the gate and the block message could not disagree,
+// and a text assertion here failed a correct refactor. What must stay true is the SCOPING.
+assert.equal(
+  reviewedDurationCeilingSeconds({ category: "other", content: { workflow: "layl-program", programId: LAYL_PROGRAM_ID }, verifiedHadyEditorial: false }),
+  LAYL_MAX_DURATION_SECONDS,
+  "the QA duration exception must stay a per-class decision: Layl keeps its 120 seconds",
+);
+assert.equal(
+  reviewedDurationCeilingSeconds({ category: "other", content: {}, verifiedHadyEditorial: true }),
+  135,
+  "verified Hady episodes keep their 135-second ceiling",
+);
+assert.equal(
+  reviewedDurationCeilingSeconds({ category: "quran", content: {}, verifiedHadyEditorial: false }),
+  QURAN_MAX_VIDEO_SECONDS,
+  "a whole-chapter quran film is reviewed at its own class ceiling",
+);
+assert.equal(
+  reviewedDurationCeilingSeconds({ category: "story", content: {}, verifiedHadyEditorial: false }),
+  60,
+  "every other class keeps the 60-second ceiling",
+);
 
 const mascot = readFileSync("public/video/templates/layl.svg", "utf8");
 const character = readFileSync("public/video/templates/layl-character.svg", "utf8");
