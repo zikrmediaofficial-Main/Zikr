@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:23:03.125Z",
+  "renderedAt": "2026-12-20T02:25:27.702Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1053,6 +1053,74 @@
       },
       "chroma": {
         "meanSaturation": 0.365,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-mosque-courtyard-day-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 222949,
+      "sha256": "1526ddef399374ed304edaa54823cfb20b65e0f7a686c23f1c3a19feec617cea",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.44,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.278,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-mosque-courtyard-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "mosque",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 442002,
+      "sha256": "df0fa6ff8d5d02894103ff3670f21f0530040e5e1851443ef0f28d083891b4ab",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.53,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.266,
         "floor": 0.08
       },
       "refusal": null

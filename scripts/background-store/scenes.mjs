@@ -81,6 +81,8 @@ const TOPICS = {
     { id: "kids-forest-path-pan", plate: "media/background-store/plates/kids-forest-path.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "forest", mood: "hope", timeOfDay: "day" },
     { id: "kids-kitchen-day-push", plate: "media/background-store/plates/kids-kitchen-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
     { id: "kids-kitchen-day-sway", plate: "media/background-store/plates/kids-kitchen-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "kids-mosque-courtyard-day-pan", plate: "media/background-store/plates/kids-mosque-courtyard-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "mosque", mood: "calm", timeOfDay: "day" },
+    { id: "kids-mosque-courtyard-day-push", plate: "media/background-store/plates/kids-mosque-courtyard-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "mosque", mood: "hope", timeOfDay: "day" },
   ],
 };
 
