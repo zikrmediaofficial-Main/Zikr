@@ -38,6 +38,25 @@ test("a row with no confirmed YouTube publication keeps the URL it has", () => {
   );
 });
 
+test("a confirmed result from another provider does not rewrite the row", () => {
+  for (const youtubeResult of [
+    { ok: true, platform: "facebook", remoteId: "gyygzU-nqUI" },
+    { ok: true, platform: "Instagram", remoteId: "gyygzU-nqUI" },
+    { ok: true, platform: "", remoteId: "gyygzU-nqUI" },
+  ]) {
+    assert.equal(
+      youtubeWatchUrlForPublishedQueueRow(CLOUDINARY_MASTER, youtubeResult),
+      null,
+      `a ${JSON.stringify(youtubeResult.platform)} result is not this row's playback source`,
+    );
+  }
+  assert.equal(
+    youtubeWatchUrlForPublishedQueueRow(CLOUDINARY_MASTER, { ok: true, platform: "youtube", remoteId: "gyygzU-nqUI" }),
+    YOUTUBE_WATCH_URL_PREFIX + "gyygzU-nqUI",
+    "an explicitly YouTube result still rewrites",
+  );
+});
+
 test("only a Cloudinary delivery URL is replaced, so a row that already points elsewhere keeps it", () => {
   for (const current of [
     YOUTUBE_WATCH_URL_PREFIX + "gyygzU-nqUI",

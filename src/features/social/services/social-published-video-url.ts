@@ -22,8 +22,11 @@ const CLOUDINARY_DELIVERY_URL = /^https:\/\/res\.cloudinary\.com\//i;
 
 function confirmedYoutubeRemoteId(youtubeResult: unknown): string | null {
   if (!youtubeResult || typeof youtubeResult !== "object") return null;
-  const result = youtubeResult as { ok?: unknown; remoteId?: unknown };
+  const result = youtubeResult as { ok?: unknown; remoteId?: unknown; platform?: unknown };
   if (result.ok !== true) return null;
+  // A result that names a different provider is not this row's playback source: a Facebook
+  // publication that happens to carry a YouTube-looking id must not rewrite the row.
+  if (typeof result.platform === "string" && result.platform.trim().toLowerCase() !== "youtube") return null;
   const remoteId = typeof result.remoteId === "string" ? result.remoteId.trim() : "";
   return YOUTUBE_VIDEO_ID.test(remoteId) ? remoteId : null;
 }
