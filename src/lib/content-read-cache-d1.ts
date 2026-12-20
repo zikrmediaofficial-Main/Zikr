@@ -217,3 +217,42 @@ function parseStoredBody<T>(body: string): T | undefined {
     return undefined;
   }
 }
+
+/**
+ * Whether a read may be cached, decided by the wrapper that asked for it and by nothing else.
+ *
+ * The first version of this inferred eligibility from the key, and that was wrong in a way worth
+ * writing down: `supabaseServerContentRequest` (public corpus) and `supabaseServerAdminRequest`
+ * (admin) both pass the same service key, so at the fetch layer an admin read is indistinguishable
+ * from a public one. A key-based rule would have cached an admin payload under a public URL and
+ * served it to the next reader.
+ *
+ * So eligibility is an explicit marker the public-content wrapper sets, and every other family -
+ * admin, queue, user-token, anything that passes its own headers, anything that asks for
+ * `no-store` - simply never sets it and is never cached.
+ *
+ * The scope is in the key because a service-key read and an anon read of the same URL can return
+ * different rows, so they must not share an entry.
+ */
+export type ContentCacheInit = {
+  contentCache?: "public";
+  cache?: string;
+  next?: { revalidate?: number };
+  headers?: unknown;
+};
+
+export function contentCacheScope(
+  init: ContentCacheInit | undefined,
+  apiKey: string | undefined,
+  keys: { serviceKey?: string | null; anonKey?: string | null },
+): "public-service" | "public-anon" | null {
+  if (!init || init.contentCache !== "public") return null;
+  if (init.cache !== "force-cache") return null;
+  const ttl = init.next?.revalidate;
+  if (typeof ttl !== "number" || !(ttl > 0)) return null;
+  if (init.headers !== undefined && init.headers !== null) return null;
+  if (!apiKey) return null;
+  if (keys.serviceKey && apiKey === keys.serviceKey) return "public-service";
+  if (keys.anonKey && apiKey === keys.anonKey) return "public-anon";
+  return null;
+}

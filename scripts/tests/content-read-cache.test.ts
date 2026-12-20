@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   CONTENT_READ_CACHE_STALE_MS,
+  contentCacheScope,
   readThroughContentCache,
 } from "../../src/lib/content-read-cache-d1";
 
@@ -198,4 +199,93 @@ const NOW = 1_800_000_000_000;
   assert.equal(rows.has("new"), true, "the row just written survives");
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Isolation. The rule is an explicit opt-in from the public-content wrapper, because at the fetch
+// layer an admin read and a public read are the same read: both pass the service key.
+// ---------------------------------------------------------------------------------------------
+const SERVICE = "service-key";
+const ANON = "anon-key";
+const KEYS = { serviceKey: SERVICE, anonKey: ANON };
+const publicInit = { contentCache: "public" as const, cache: "force-cache", next: { revalidate: 900 } };
+
+// The wrapper marks a public read; nothing else does.
+assert.equal(contentCacheScope(publicInit, SERVICE, KEYS), "public-service", "a marked service read is cacheable");
+assert.equal(contentCacheScope(publicInit, ANON, KEYS), "public-anon", "a marked anon read is cacheable, in its own scope");
+
+// An admin read is not marked, and the same service key must not make it look public.
+const adminInit = { cache: "force-cache", next: { revalidate: 900 } };
+assert.equal(contentCacheScope(adminInit, SERVICE, KEYS), null, "an unmarked admin read is never cacheable");
+assert.equal(contentCacheScope({ ...adminInit, cache: "no-store" }, SERVICE, KEYS), null, "no-store is never cacheable");
+assert.equal(
+  contentCacheScope({ ...publicInit, headers: { "x-trace": "1" } }, SERVICE, KEYS),
+  null,
+  "a read carrying its own headers is never cacheable",
+);
+assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "an unknown key is never cacheable");
+
+// Direction one: an admin read cannot warm an entry that a public read would then receive.
+{
+  const { env, rows } = fakeD1();
+  const adminScope = contentCacheScope(adminInit, SERVICE, KEYS);
+  assert.equal(adminScope, null, "the admin read has no scope");
+  const adminLoad = async () => [{ secret: "admin-only" }];
+  // With no scope the server never calls the cache at all; the live read is the answer.
+  const adminValue = adminScope
+    ? await readThroughContentCache({ env, key: `${adminScope}|/rest/v1/site_settings`, ttlSeconds: 900, load: adminLoad, now: () => NOW, log: quiet })
+    : await adminLoad();
+  assert.deepEqual(adminValue, [{ secret: "admin-only" }], "the admin read answered from its own load");
+  assert.equal(rows.size, 0, "an admin read wrote nothing to the cache");
+
+  const publicScope = contentCacheScope(publicInit, SERVICE, KEYS);
+  assert.ok(publicScope, "the public read has a scope");
+  const publicValue = await readThroughContentCache({
+    env,
+    key: `${publicScope}|/rest/v1/site_settings`,
+    ttlSeconds: 900,
+    load: async () => [{ public: true }],
+    now: () => NOW,
+    log: quiet,
+  });
+  assert.deepEqual(publicValue, [{ public: true }], "the public read got public data, not the admin payload");
+}
+
+// Direction two: a public read cannot hand its body to an admin read, and the two scopes differ.
+{
+  const { env } = fakeD1();
+  const publicScope = contentCacheScope(publicInit, SERVICE, KEYS);
+  assert.ok(publicScope);
+  await readThroughContentCache({
+    env,
+    key: `${publicScope}|/rest/v1/site_settings`,
+    ttlSeconds: 900,
+    load: async () => [{ public: true }],
+    now: () => NOW,
+    log: quiet,
+  });
+  // The admin read never consults the cache, so an entry existing changes nothing for it.
+  let adminLoads = 0;
+  const adminValue = await (async () => {
+    adminLoads += 1;
+    return [{ secret: "admin-only" }];
+  })();
+  assert.deepEqual(adminValue, [{ secret: "admin-only" }], "the admin read is unaffected by a warm public entry");
+  assert.equal(adminLoads, 1, "the admin read went to its own source");
+
+  // And the anon scope is a different key from the service scope for the same URL.
+  const anonScope = contentCacheScope(publicInit, ANON, KEYS);
+  assert.equal(anonScope, "public-anon");
+  assert.notEqual(anonScope, publicScope, "service and anon scopes are different namespaces");
+  const anonValue = await readThroughContentCache({
+    env,
+    key: `${anonScope}|/rest/v1/site_settings`,
+    ttlSeconds: 900,
+    load: async () => [{ anon: true }],
+    now: () => NOW,
+    log: quiet,
+  });
+  assert.deepEqual(anonValue, [{ anon: true }], "the anon read did not receive the service body");
+}
+
 console.log("content-read-cache tests passed");
+

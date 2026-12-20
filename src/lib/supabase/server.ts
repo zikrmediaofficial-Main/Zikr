@@ -4,6 +4,7 @@ import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
 import {
+  contentCacheScope,
   isWorkerRuntime,
   readThroughContentCache,
 } from "@/lib/content-read-cache-d1";
@@ -124,6 +125,12 @@ type RestRequestInit = RequestInit & {
   timeoutMs?: number;
   retries?: number;
   next?: { revalidate?: number; tags?: string[] };
+  /**
+   * Set only by the public-content wrapper. It is the whole opt-in for the D1 read cache: a read
+   * that does not carry it is never cached, which is how admin, queue and user-token reads stay
+   * out without any of them being named here.
+   */
+  contentCache?: "public";
 };
 
 function isRetryableTransportError(error: unknown): boolean {
@@ -265,29 +272,19 @@ async function workerBindings(): Promise<Record<string, unknown> | null> {
 }
 
 /**
- * Whether this read may be cached, and under which role.
+ * The cache scope for this read, or null when it must not be cached.
  *
- * Three conditions, each of which excludes a family rather than a call site:
- *   - the caller asked for it, with `cache: 'force-cache'` and a positive revalidate. Nothing
- *     that passes `no-store` is ever stored.
- *   - the caller did not supply its own Authorization header. A read that carries somebody's
- *     token answers for that person, and a body keyed by URL alone would hand it to the next
- *     caller.
- *   - the key is one of this deployment's own: the service key or the anon key. Any other key,
- *     including a user's access token, is refused here rather than keyed on a guess.
+ * The rule lives in content-read-cache-d1.ts so a test can drive it without a Worker: eligibility
+ * is the marker the public-content wrapper sets, never a guess from the key. Admin reads pass the
+ * same service key as public ones, so a key-based rule would have mixed them.
  */
-function cacheableReadScope(init: RestRequestInit | undefined, apiKey: string | undefined): "service" | "anon" | null {
-  if (!init || !apiKey) return null;
-  if (init.cache !== "force-cache") return null;
-  const ttl = init.next?.revalidate;
-  if (typeof ttl !== "number" || !(ttl > 0)) return null;
-  const headers = new Headers((init.headers ?? undefined) as HeadersInit | undefined);
-  if (headers.has("authorization")) return null;
+function cacheableReadScope(
+  init: RestRequestInit | undefined,
+  apiKey: string | undefined,
+): "public-service" | "public-anon" | null {
   const { serviceKey } = getSupabaseConfig();
-  if (serviceKey && apiKey === serviceKey) return "service";
   const { anonKey } = getClientEnv();
-  if (anonKey && apiKey === anonKey) return "anon";
-  return null;
+  return contentCacheScope(init, apiKey, { serviceKey, anonKey });
 }
 
 const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = 900;
@@ -303,7 +300,7 @@ async function cachedContentRead<T>(
   path: string,
   init: RestRequestInit,
   apiKey: string | undefined,
-  scope: "service" | "anon",
+  scope: "public-service" | "public-anon",
 ): Promise<T> {
   const env = await workerBindings();
   if (!env) return restRequestUncached<T>(path, init, apiKey);
@@ -487,13 +484,25 @@ export const supabaseServerContentRequest = <T>(
     }
     return restRequest<T>(
       path,
-      init ?? { cache: "force-cache", next: { revalidate: 900 } },
+      {
+        cache: "force-cache",
+        next: { revalidate: 900 },
+        ...init,
+        contentCache: "public",
+      },
       anonKey,
     );
   }
   return restRequest<T>(
     path,
-    init ?? { cache: "force-cache", next: { revalidate: 900 } },
+    {
+      cache: "force-cache",
+      next: { revalidate: 900 },
+      ...init,
+      // The opt-in for the D1 read cache, set here and nowhere else: this wrapper is the public
+      // corpus read, and a caller's own init cannot take the marker away or give it to another.
+      contentCache: "public",
+    },
     serviceKey,
   );
 };
