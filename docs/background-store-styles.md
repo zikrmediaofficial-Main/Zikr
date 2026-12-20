@@ -125,6 +125,18 @@ fire, moon and screen all satisfy that; a flat, evenly-lit picture does not. The
 still measured and printed as evidence, and the canopy plate that was kept on the owner's ruling now
 passes on its own numbers, so the exception disappeared into the reading rather than sitting beside it.
 
+**The brightness floor is gone (20 Dec, from the night bedroom).** The restated reading kept one clause
+that did not belong to it: the frame mean had to reach 95. That is a daylight floor wearing the reading's
+clothes. A room lit by one lamp has a frame mean of 57 and a brightest block of 122 - a source and depth by
+the reading's own sentence, which asks only "is there a source, and does the frame have depth because of
+it". Measured across all twelve kids plates, every one passes with or without the floor, so removing it
+changed exactly one verdict, the night bedroom's. A flat frame of any brightness still fails, because a
+frame with no source has its brightest block close to its mean.
+
+The lesson is the one this register keeps relearning: when a reading is restated from the property, every
+clause of the old proxy has to be re-derived or dropped, or it stays in the code as a leftover and refuses
+the next plate that satisfies the property and not the proxy.
+
 **The old blind spot, kept as history: canopy light.** A forest path lit by beams through trees fails all three of the sun
 readings, and three attempts at a measurable beam property could not separate it from the plates the eye
 rejects. It is in the store on the owner's reading with the machine verdict recorded beside it. If this
