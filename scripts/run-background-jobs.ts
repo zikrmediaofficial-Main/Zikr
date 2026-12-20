@@ -14,6 +14,7 @@ import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRun
 import { isVideoAutomationEnabled } from "../src/features/videos/services/background-job-settings";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../src/features/videos/services/video-purge-lease";
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
+import { queueStoreMode, registerQueueBackend } from "../src/lib/queue-d1/client";
 import { notifyNewQueueFailures } from "./jobs/admin-queue-alerts";
 import { planOccasionReminderDeliveries } from "../src/features/occasions/services/occasion-reminder-delivery";
 import { parseVideoPublishDefaults } from "../src/features/videos/services/video-publish-defaults";
@@ -466,7 +467,24 @@ async function recordAutomationRun(summary: RunAuditSummary, claimAudit: VideoCl
     },
   }, claimAudit.runId);
 }
+/**
+ * Point the queue at Postgres, when the run asks for it.
+ *
+ * The driver is imported here rather than inside the queue client, because the queue client is in
+ * the Next server bundle and OpenNext compiles that bundle for Cloudflare: a dynamic import there
+ * left an unresolvable relative specifier in a chunk and failed the deploy build, and a static one
+ * would put `pg` into the Worker. This file only ever runs under Node, so the import is safe and
+ * the Worker never sees it.
+ */
+async function installQueueBackend(): Promise<void> {
+  if (queueStoreMode() !== "postgres") return;
+  const { pgRequest, pgExactCount } = await import("../src/lib/queue-pg/client");
+  registerQueueBackend({ request: pgRequest, exactCount: pgExactCount });
+  console.log("[background-jobs] Queue backend: postgres (direct connection, registered by the runner).");
+}
+
 async function main() {
+  await installQueueBackend();
   validateRequiredEnv();
   const target = process.env.BACKGROUND_JOB_TARGET ?? "videos";
   const videoSettings = await getVideoAutomationSettings();
