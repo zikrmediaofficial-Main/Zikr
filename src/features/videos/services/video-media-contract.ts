@@ -394,6 +394,30 @@ export function shouldKeepPublishedVideoAfterMediaPurge(
 export const MEDIA_RELEASE_HOST = "github.com";
 export const MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/";
 
+/**
+ * Catalog state for a generated film whose master lives on the media release instead of Cloudinary.
+ *
+ * It means the same thing "cloudinary_ready" means - the bytes are ours and playable - so it is
+ * deliberately absent from the not-playable list in resolveVideoMediaUrl and resolveVideoThumbnail.
+ * Without a named state the media audit had no way to say "release hosted, playable" and wrote
+ * "unavailable" instead, which dropped the film from any page built after that audit.
+ */
+export const MEDIA_RELEASE_READY_STATE = "release_ready";
+
+/** True when a URL names an asset of our own media release, on either host. */
+export function isMediaReleaseUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.hostname === MEDIA_RELEASE_HOST &&
+      parsed.pathname.startsWith(MEDIA_RELEASE_PATH_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
 export function isTrustedGeneratedMediaUrl(parsed: URL): boolean {
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
   if (parsed.hostname === "res.cloudinary.com") return true;
