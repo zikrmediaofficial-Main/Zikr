@@ -54,14 +54,19 @@ Real clips by kind: mountain 7, desert 8, sea 15, forest 4, sky 4, waterfall 4, 
 city 5, architecture 2, mosque 1, interior 1 (plus 2 still interiors), coast, beach, creek, river,
 lake, field and ruins one each. `procedural:123`, `clay:11`.
 
-## Two families, and the line is drawn per film
+## Three families, and the line is drawn per film
 
-The store holds two visual families, and a scene says which one it is in:
+The store holds three visual families, and a scene says which one it is in:
 
 - **`clay`** - the eleven plates and everything derived from them: the narrative episodes, seerah, the
   prophets series, the battles.
+- **`paper-cut`** - layered cut paper: deckled edges, layer shadows, paper fibre. Holds a lane at night,
+  a room, a gate; the first family that travelled outside the topic it was made for.
+- **`painted`** - opaque gouache and tempera: flat poster colour with visible brush, dry-brush edges.
+  One accepted plate so far (`painted-courtyard-night`).
 - **`light`** - abstract light plates: a glowing source on a colour field, for the short contemplative
-  pieces where there is no place to show.
+  pieces where there is no place to show. Held: the owner's verdict on the one film made from it was
+  that it is weak, so it is not being invested in.
 
 The rule is the owner's, in his words: «مش لازم كله طين المهم ليه علاقه بالمحتوي و الفيديوهات» - it does
 not all have to be clay; what matters is that it relates to the content and the videos. Two styles in
