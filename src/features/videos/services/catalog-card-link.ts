@@ -1,0 +1,182 @@
+/**
+ * A card that names the film it was made for gets that film's media when the film publishes.
+ *
+ * The defect this closes: a published video card is a row in `videos` with its own slug, and a film
+ * is a row in `video_generation_requests` that registers itself in the catalog under a different
+ * slug (`zikr-<requestId>`). Nothing joined the two. So a card seeded from a content pack - seven of
+ * them on 2026-12-20 - stayed unrenderable for good: `isPubliclyRenderableVideo` needs a media URL or
+ * a YouTube id on the card, and no code path ever wrote one there. Generating a film for such a card
+ * produced a second, unrelated catalog row and left the card exactly as empty as before.
+ *
+ * The link is a property of the REQUEST, not of the seven rows: a request that carries
+ * `content.cardSlug` says which card it was written for, and the publish path writes the confirmed
+ * YouTube id, the media URL and the poster onto that card. A request with no `cardSlug` is untouched,
+ * so every existing film behaves exactly as it did.
+ *
+ * Why the publish path and not the render: the card's public playback is the published video, and a
+ * YouTube id that is written before the upload is confirmed would be a link to nothing. The render
+ * registers the film's own catalog row as it always has; this runs where the platform result is known.
+ */
+
+import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_SLUG_LENGTH = 96;
+
+/**
+ * The card a request names, or null.
+ *
+ * Deliberately strict. A slug that is not a slug would either match nothing (a silent no-op that looks
+ * like a link) or match the wrong row, and the caller cannot tell those apart afterwards.
+ */
+export function cardSlugFromContent(content: unknown): string | null {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const raw = (content as Record<string, unknown>).cardSlug;
+  if (typeof raw !== "string") return null;
+  const slug = raw.trim().toLowerCase();
+  if (!slug || slug.length > MAX_SLUG_LENGTH || !SLUG.test(slug)) return null;
+  return slug;
+}
+
+export type CardLinkInput = {
+  requestId: string;
+  youtubeId: string;
+  publishedAt: string;
+};
+
+export type CardLinkRow = {
+  id: string;
+  slug: string | null;
+  published: boolean | null;
+  metadata: Record<string, unknown> | null;
+  updated_at: string | null;
+};
+
+/**
+ * Why this card must not be linked to this film, or null when it may be.
+ *
+ * A card is one film. Re-pointing a card that already carries a different film would silently replace
+ * a published video's identity with another's, so the refusal is explicit and the caller logs it. The
+ * same request linking twice is not a conflict: it is a retry, and it is a no-op.
+ */
+export function cardLinkRefusal(row: CardLinkRow | null, requestId: string): string | null {
+  if (!row) return "the card named by the request does not exist";
+  const existing = row.metadata?.videoGenerationRequestId;
+  const existingId = typeof existing === "string" ? existing.trim() : "";
+  if (existingId && existingId !== requestId) {
+    return `the card already carries the film ${existingId}`;
+  }
+  return null;
+}
+
+/** True when the card already describes this film's publication, so the write can be skipped. */
+export function cardAlreadyLinked(row: CardLinkRow, input: CardLinkInput): boolean {
+  return row.metadata?.videoGenerationRequestId === input.requestId
+    && row.metadata?.youtubePublishedVideoId === input.youtubeId;
+}
+
+/** The metadata a linked card carries: which film it is, and where that film plays. */
+export function buildCardLinkMetadata(
+  existing: Record<string, unknown> | null | undefined,
+  input: CardLinkInput,
+): Record<string, unknown> {
+  return {
+    ...(existing ?? {}),
+    videoGenerationRequestId: input.requestId,
+    youtubePublishedVideoId: input.youtubeId,
+    youtubePublishedUrl: "https://www.youtube.com/watch?v=" + input.youtubeId,
+    youtubePublishedAt: input.publishedAt,
+    mediaFallbackAvailable: true,
+    cardLinkedAt: input.publishedAt,
+  };
+}
+
+/** The poster for a confirmed YouTube publication, which is what the card shows before playback. */
+export function cardPosterForYoutube(youtubeId: string): string {
+  return "https://i.ytimg.com/vi/" + youtubeId + "/hqdefault.jpg";
+}
+
+export type CardLinkOutcome =
+  | { status: "linked"; slug: string; cardId: string }
+  | { status: "already_linked"; slug: string; cardId: string }
+  | { status: "skipped"; reason: string }
+  | { status: "refused"; slug: string; reason: string }
+  | { status: "conflict"; slug: string; reason: string };
+
+type RequestFn = <T>(path: string, init?: {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | null;
+}) => Promise<T>;
+
+/**
+ * Write a confirmed publication onto the card its request names.
+ *
+ * `published` is deliberately not written: giving a card its media is not the same decision as
+ * putting the card live, and an editor who unpublished a card did so for a reason this function
+ * cannot see. The card becomes renderable the moment it has media; whether it is listed stays theirs.
+ */
+export async function linkPublishedFilmToCard(input: {
+  requestId: string;
+  youtubeId: string;
+  publishedAt?: string;
+  request?: RequestFn;
+}): Promise<CardLinkOutcome> {
+  // The caller may pass its own reader (the tests do); the default is the same admin client every
+  // other queue and catalog writer uses, imported statically so no bundler has to resolve a specifier
+  // that only exists at runtime.
+  const request: RequestFn = input.request ?? ((path, init) => supabaseServerAdminRequest(path, init));
+
+  const youtubeId = input.youtubeId.trim();
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) {
+    return { status: "skipped", reason: "the platform result carries no usable YouTube id" };
+  }
+  if (!input.requestId) return { status: "skipped", reason: "the queue item names no generation request" };
+
+  const requestRows = await request<Array<{ content: Record<string, unknown> | null }>>(
+    "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(input.requestId) + "&select=content&limit=1",
+  );
+  const slug = cardSlugFromContent(requestRows?.[0]?.content ?? null);
+  if (!slug) return { status: "skipped", reason: "the request names no card" };
+
+  const rows = await request<CardLinkRow[]>(
+    "/rest/v1/videos?slug=eq." + encodeURIComponent(slug) +
+      "&select=id,slug,published,metadata,updated_at&limit=1",
+  );
+  const row = rows?.[0] ?? null;
+  const refusal = cardLinkRefusal(row, input.requestId);
+  if (refusal) {
+    return row
+      ? { status: "refused", slug, reason: refusal }
+      : { status: "skipped", reason: refusal };
+  }
+  const card = row as CardLinkRow;
+  if (typeof card.updated_at !== "string" || !Number.isFinite(Date.parse(card.updated_at))) {
+    return { status: "conflict", slug, reason: "the card has no valid updated_at, so the write cannot be versioned" };
+  }
+
+  const publishedAt = input.publishedAt ?? new Date().toISOString();
+  const link: CardLinkInput = { requestId: input.requestId, youtubeId, publishedAt };
+  if (cardAlreadyLinked(card, link)) {
+    return { status: "already_linked", slug, cardId: card.id };
+  }
+
+  const updated = await request<Array<{ id: string }>>(
+    "/rest/v1/videos?id=eq." + encodeURIComponent(card.id) +
+      "&updated_at=eq." + encodeURIComponent(card.updated_at),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({
+        youtube_id: youtubeId,
+        thumbnail_url: cardPosterForYoutube(youtubeId),
+        metadata: buildCardLinkMetadata(card.metadata, link),
+        updated_at: publishedAt,
+      }),
+    },
+  );
+  if (!updated?.length) {
+    return { status: "conflict", slug, reason: "the card changed while it was being linked" };
+  }
+  return { status: "linked", slug, cardId: card.id };
+}
