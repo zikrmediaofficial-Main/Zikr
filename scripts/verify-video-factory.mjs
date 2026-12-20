@@ -56,10 +56,14 @@ if (!template.includes("if (qaApproval)") ||
     !template.includes("automatedVideoQa: request.content.automatedVideoQa ?? null")) {
   failures.push("failed automated QA renders must remain in the generation audit and must not be published to site or social queues");
 }
+// The poster is still persisted for every film. Since 2026-12-20 the master may be born on our own
+// media release, and then the poster is the frame the factory renders itself and uploads beside it;
+// a film whose master stayed on Cloudinary keeps the Cloudinary frame. What this check protects is
+// that a poster is always written, not which host it came from.
 if (!template.includes("resolveCloudinaryVideoPoster") ||
     !template.includes('"/video/upload/so_0/"') ||
-    !template.includes("thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl)")) {
-  failures.push("newly generated videos must persist a poster frame from the Cloudinary playback master");
+    !template.includes("thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl))")) {
+  failures.push("newly generated videos must persist a poster frame: the release poster when the master moved to the release, the Cloudinary frame otherwise");
 }
 if (!template.includes("assertPlayableOutput")) failures.push("rendered videos must pass media integrity QA");
 if (!template.includes("assertAudibleAudio")) failures.push("rendered videos must pass audible-audio QA");

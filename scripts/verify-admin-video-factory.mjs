@@ -560,7 +560,8 @@ const videoMediaContract = read("src/features/videos/services/video-media-contra
 if (!contentPublisher.includes("content_publish_queue") ||
     !contentPublisher.includes("inspectVideoQueueItemApproval") ||
     !contentPublisher.includes("!approval.approved") ||
-    !contentPublisher.includes("isApprovedZikrOwnedCloudinaryMedia(metadata)") ||
+    !contentPublisher.includes("isApprovedZikrOwnedMedia(metadata)") ||
+    !contentPublisher.includes("assertPublishedMediaIsReleaseBacked({") ||
     !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
     !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
     !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||

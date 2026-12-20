@@ -100,8 +100,10 @@ assert.match(videoMediaContract, /metadata\.mediaState !== ["']purged["']/,
   "scheduled video publication must reject media already marked purged");
 assert.match(videoMediaContract, /metadata\.mediaState !== ["']unlinked["']/,
   "scheduled video publication must reject media whose storage link is unlinked");
-assert.match(contentPublisher, /isApprovedZikrOwnedCloudinaryMedia\(metadata\)/,
-  "scheduled video publication must use the canonical ZIKR-owned media predicate");
+assert.match(contentPublisher, /isApprovedZikrOwnedMedia\(metadata\)/,
+  "scheduled video publication must use the canonical ZIKR-owned media predicate, on either host");
+assert.match(contentPublisher, /assertPublishedMediaIsReleaseBacked\(\{/,
+  "scheduled video publication must refuse a release master published beside a Cloudinary poster");
 assert.match(contentPublisher, /!approval\.approved/,
   "scheduled video publication must revalidate the source-bound approval snapshot");
 

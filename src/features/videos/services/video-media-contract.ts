@@ -350,6 +350,24 @@ export function isApprovedZikrOwnedCloudinaryMedia(metadata: Record<string, unkn
   }
 }
 
+/**
+ * The publication gate's question: is this row's master our own media, on either host?
+ *
+ * A factory film is born on the media release now, so a gate that only accepted a Cloudinary
+ * master would refuse every film the factory makes from today on - the change that moves the
+ * upload would have stopped publishing instead of stopping the meter. The host check widens by
+ * exactly one pinned path, our own media release, and nothing else: ownership, the retired states
+ * and the scheme are the checks they were.
+ */
+export function isApprovedZikrOwnedMedia(metadata: Record<string, unknown>): boolean {
+  if (isApprovedZikrOwnedCloudinaryMedia(metadata)) return true;
+  const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl.trim() : "";
+  return isZikrOwnedMedia(metadata) &&
+    metadata.mediaState !== "purged" &&
+    metadata.mediaState !== "unlinked" &&
+    isMediaReleaseUrl(mediaUrl);
+}
+
 export function isUnlinkedInternalVideoMedia(row: Record<string, unknown>): boolean {
   const metadata = metadataFor(row);
   return metadata.generator === "zikr_internal_video_factory" && metadata.mediaState === "unlinked";
@@ -415,6 +433,30 @@ export function isMediaReleaseUrl(value: string): boolean {
       parsed.pathname.startsWith(MEDIA_RELEASE_PATH_PREFIX);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Refuse to publish a release-hosted film with a metered poster.
+ *
+ * Moving a master to the release fixes the video and leaves the image behind: the card still asks
+ * Cloudinary for a frame on every view, and the row still depends on the account whose credits are
+ * spent. This is the check at publish, not a rule someone remembers - the factory writes both URLs
+ * in one place, and a row that reaches published with a Cloudinary host next to a release master
+ * fails here instead of shipping.
+ */
+export function assertPublishedMediaIsReleaseBacked(media: {
+  videoUrl?: unknown;
+  thumbnailUrl?: unknown;
+}): void {
+  const videoUrl = typeof media.videoUrl === "string" ? media.videoUrl.trim() : "";
+  if (!isMediaReleaseUrl(videoUrl)) return;
+  const thumbnailUrl = typeof media.thumbnailUrl === "string" ? media.thumbnailUrl.trim() : "";
+  if (/^https:\/\/res\.cloudinary\.com\//i.test(thumbnailUrl)) {
+    throw new Error(
+      "A release-hosted film cannot be published with a Cloudinary poster; move the poster to the release too: " +
+        thumbnailUrl,
+    );
   }
 }
 

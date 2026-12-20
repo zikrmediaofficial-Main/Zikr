@@ -1,5 +1,6 @@
 import { hasCompleteKidsVideoSeriesMetadata, isAutomatedKidsVideoApprovalRecorded } from "../../videos/services/video-publish-approval";
 import { normalizeVideoAudience, normalizeVideoMarker } from "../../videos/services/video-audience-visibility";
+import { isTrustedGeneratedMediaUrl } from "../../videos/services/video-media-contract";
 
 export type VideoCatalogPublicationDecision =
   | { status: "approved" }
@@ -31,13 +32,21 @@ function normalizeAudience(value: unknown): "kids" | "general" | null {
   return normalizeVideoAudience(value, false);
 }
 
-function isTrustedCloudinaryVideoUrl(value: string): boolean {
+/**
+ * A master this channel may hand to another platform.
+ *
+ * Since 2026-12-20 a factory film is born on our own media release, so a check that only accepted
+ * res.cloudinary.com would refuse every new film its social delivery - and the YouTube upload is
+ * the fallback that keeps a film playable when the release is not. The host allowlist is the
+ * contract's own, which pins the release path and still refuses every other host.
+ */
+function isTrustedMasterVideoUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
+    if (!isTrustedGeneratedMediaUrl(parsed)) return false;
+    if (parsed.hostname.toLowerCase() !== "res.cloudinary.com") return true;
     const segments = parsed.pathname.split("/").filter(Boolean);
-    return parsed.protocol === "https:" &&
-      parsed.hostname.toLowerCase() === "res.cloudinary.com" &&
-      !parsed.username &&
+    return !parsed.username &&
       !parsed.password &&
       (!parsed.port || parsed.port === "443") &&
       segments.length >= 4 &&
@@ -118,7 +127,7 @@ export function resolveSocialVideoMediaUrl(input: {
 }): string {
   const queued = input.queuedVideoUrl?.trim() ?? "";
   const catalog = input.catalogVideoUrl?.trim() ?? "";
-  if (catalog && isTrustedCloudinaryVideoUrl(catalog) && catalog !== queued) return assertQueueMediaUrl(catalog);
+  if (catalog && isTrustedMasterVideoUrl(catalog) && catalog !== queued) return assertQueueMediaUrl(catalog);
   return assertQueueMediaUrl(queued);
 }
 
@@ -171,8 +180,8 @@ export function evaluateVideoCatalogPublication(
   if (metadata.videoGenerationRequestId !== contentId) {
     return { status: "blocked", reason: "The catalog row does not match the social queue's video generation request." };
   }
-  if (metadata.generatedVideoUrl !== queuedVideoUrl || !isTrustedCloudinaryVideoUrl(queuedVideoUrl)) {
-    return { status: "blocked", reason: "The catalog's Cloudinary master URL does not match the queued source media." };
+  if (metadata.generatedVideoUrl !== queuedVideoUrl || !isTrustedMasterVideoUrl(queuedVideoUrl)) {
+    return { status: "blocked", reason: "The catalog's master URL does not match the queued source media." };
   }
 
   const mediaState = typeof metadata.mediaState === "string" ? metadata.mediaState.trim().toLowerCase() : "";

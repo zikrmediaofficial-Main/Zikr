@@ -7,6 +7,7 @@ import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retr
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
+import { uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
@@ -16,6 +17,7 @@ import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily
 import { isRecitationAudioUrl } from "../../src/features/videos/services/recitation-approval";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
+import { assertPublishedMediaIsReleaseBacked, isMediaReleaseUrl } from "../../src/features/videos/services/video-media-contract";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
@@ -314,8 +316,88 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
       !delivery.pathname.includes("/" + cloudName + "/video/upload/")) {
     throw new Error("Cloudinary returned an unexpected generated-video delivery URL.");
   }
-  return { secureUrl: payload.secure_url, publicId, bytes: payload.bytes ?? bytes.byteLength };
+  const metered = { secureUrl: payload.secure_url, publicId, bytes: payload.bytes ?? bytes.byteLength, posterUrl: null as string | null };
+  // The release is the destination, Cloudinary the fallback: a film that is ready must not be held
+  // because the release is briefly unreachable, but every film that can go to the release does.
+  const released = await publishGeneratedFilmToMediaRelease(bytes, publicId, signal).catch((error) => {
+    console.warn("[video-worker] Media release upload failed; publishing on Cloudinary instead:", error);
+    return null;
+  });
+  if (!released) return metered;
+  return {
+    secureUrl: released.videoUrl,
+    publicId,
+    bytes: released.bytes,
+    posterUrl: released.posterUrl,
+  };
 }
+/**
+ * The hook frame of a rendered film, cropped 16:9 from the top.
+ *
+ * Same frame the shelf already asks Cloudinary for (1.6s, after the fade-in, while the opening line
+ * is on screen) and the same crop the archive posters use, so a poster from the release looks
+ * exactly like the nine that were moved there: scale to 1080 wide, then take the top 608 rows.
+ * Measured against the archived poster for auto-adhkar-evening-16, this filter reproduces it at
+ * SSIM 1.000; cropping ih*9/16 off a 1080x1920 master takes a square 1080x1080 instead of a 16:9
+ * band and squashes it, which is a visibly different cover.
+ */
+async function renderHookPosterFrame(bytes: Uint8Array, signal?: AbortSignal): Promise<Uint8Array | null> {
+  const dir = await mkdtemp(path.join(tmpdir(), "zikr-poster-"));
+  const input = path.join(dir, "master.mp4");
+  const output = path.join(dir, "poster.jpg");
+  try {
+    await writeFile(input, bytes);
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-ss", String(HOOK_FRAME_POSTER_SECONDS),
+      "-i", input,
+      "-frames:v", "1",
+      "-vf", "scale=1080:-2,crop=1080:608:0:0",
+      "-q:v", "3",
+      output,
+    ], { maxBuffer: 8 * 1024 * 1024, signal });
+    return new Uint8Array(await readFile(output));
+  } catch (error) {
+    console.warn("[video-worker] Could not render a poster frame for the media release:", error);
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Put one rendered film - master and poster - on the media release.
+ *
+ * Throws on any failure; the caller falls back to the old host rather than holding the publish.
+ */
+async function publishGeneratedFilmToMediaRelease(
+  bytes: Uint8Array,
+  publicId: string,
+  signal?: AbortSignal,
+): Promise<{ videoUrl: string; posterUrl: string | null; bytes: number }> {
+  const token = process.env.GH_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
+  if (!token) throw new Error("No GH_TOKEN or GITHUB_TOKEN for the media release.");
+  const assetName = publicId.split("/").join("_");
+  const video = await uploadMediaReleaseAsset({
+    token,
+    name: assetName + ".mp4",
+    bytes,
+    contentType: "video/mp4",
+  });
+  let posterUrl: string | null = null;
+  const poster = await renderHookPosterFrame(bytes, signal);
+  if (poster) {
+    const uploaded = await uploadMediaReleaseAsset({
+      token,
+      name: assetName + "-poster.jpg",
+      bytes: poster,
+      contentType: "image/jpeg",
+    });
+    posterUrl = uploaded.url;
+  }
+  return { videoUrl: video.url, posterUrl, bytes: video.bytes };
+}
+
 function getAiAttemptsPerRunLimit() {
   const configured = Number(process.env.VIDEO_AI_ATTEMPTS_PER_RUN ?? 4);
   return Number.isFinite(configured) ? Math.max(0, Math.min(4, Math.floor(configured))) : 4;
@@ -5369,6 +5451,7 @@ const assPath = temp + "/captions.ass";
     };
     return {
       videoUrl: uploadedMedia.secureUrl,
+      posterUrl: uploadedMedia.posterUrl ?? null,
       scene,
       durationSeconds: renderedDurationSeconds,
       renderDurationMs,
@@ -5387,6 +5470,7 @@ export function buildAutomatedVideoQaChecklist(
   request: GeneratedRequest,
   rendered: {
     videoUrl: string;
+    posterUrl?: string | null;
     scene: string;
     renderDurationMs: number;
     sourceHash: string;
@@ -5534,9 +5618,12 @@ export function buildAutomatedVideoQaChecklist(
   const parsedMediaUrl = (() => {
     try { return new URL(rendered.videoUrl); } catch { return null; }
   })();
+  // The name is historical: the question is whether the master is one of ours, and since
+  // 2026-12-20 that is either Cloudinary or our own media release. Left named as it was because
+  // this boolean is a key in the stored QA snapshot and the approval fingerprint hashes it.
   const cloudinaryVerified = parsedMediaUrl?.protocol === "https:" &&
-    parsedMediaUrl.hostname === "res.cloudinary.com" &&
-    parsedMediaUrl.pathname.includes("/video/upload/") &&
+    (parsedMediaUrl.hostname === "res.cloudinary.com" || isMediaReleaseUrl(rendered.videoUrl)) &&
+    (isMediaReleaseUrl(rendered.videoUrl) || parsedMediaUrl.pathname.includes("/video/upload/")) &&
     media.provider === "cloudinary" &&
     typeof media.publicId === "string" && Boolean(media.publicId.trim()) &&
     Number(media.bytes) >= 1024;
@@ -5790,6 +5877,7 @@ async function registerGeneratedVideoOnSite(
   request: GeneratedRequest,
   rendered: {
     videoUrl: string;
+    posterUrl?: string | null;
     scene: string;
     durationSeconds: number;
     renderDurationMs: number;
@@ -5849,7 +5937,7 @@ async function registerGeneratedVideoOnSite(
     const refreshed: Record<string, unknown> = {
       generatedVideoUrl: rendered.videoUrl,
       videoUrl: rendered.videoUrl,
-      thumbnailUrl: resolveCloudinaryVideoPoster(rendered.videoUrl),
+      thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
       contentHash: rendered.contentHash,
       sourceHash: rendered.sourceHash,
       renderDurationSeconds: rendered.durationSeconds,
@@ -5864,6 +5952,11 @@ async function registerGeneratedVideoOnSite(
         refreshed[key] = (request.content as Record<string, unknown>)[key];
       }
     }
+    // The check at publish: a release master must not go out beside a Cloudinary poster.
+    assertPublishedMediaIsReleaseBacked({
+      videoUrl: rendered.videoUrl,
+      thumbnailUrl: rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl),
+    });
     const refreshRows = await adminRequest<Array<{ id: string }>>(
       "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&published=eq.true",
       {
@@ -5876,7 +5969,7 @@ async function registerGeneratedVideoOnSite(
             existingMetadata: existingVideo?.metadata ?? null,
             refreshed,
           }),
-          thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
+          thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
           updated_at: buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null),
         }),
       },
@@ -5946,7 +6039,7 @@ async function registerGeneratedVideoOnSite(
     videoGenerationRequestId: request.id,
     generatedVideoUrl: rendered.videoUrl,
     videoUrl: rendered.videoUrl,
-    thumbnailUrl: resolveCloudinaryVideoPoster(rendered.videoUrl),
+    thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
     caption: request.description ?? "",
     // The caption track is built from these two, never from the description: the transcript then carries
     // the same string the card draws, with the attribution under it.
@@ -6057,7 +6150,7 @@ async function registerGeneratedVideoOnSite(
     slug,
     description: request.description ?? null,
     youtube_id: null,
-    thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
+    thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
     duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds()),
     views: 0,
     published: false,
