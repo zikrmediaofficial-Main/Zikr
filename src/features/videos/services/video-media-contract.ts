@@ -350,6 +350,24 @@ export function isApprovedZikrOwnedCloudinaryMedia(metadata: Record<string, unkn
   }
 }
 
+/**
+ * The publication gate's question: is this row's master our own media, on either host?
+ *
+ * A factory film is born on the media release now, so a gate that only accepted a Cloudinary
+ * master would refuse every film the factory makes from today on - the change that moves the
+ * upload would have stopped publishing instead of stopping the meter. The host check widens by
+ * exactly one pinned path, our own media release, and nothing else: ownership, the retired states
+ * and the scheme are the checks they were.
+ */
+export function isApprovedZikrOwnedMedia(metadata: Record<string, unknown>): boolean {
+  if (isApprovedZikrOwnedCloudinaryMedia(metadata)) return true;
+  const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl.trim() : "";
+  return isZikrOwnedMedia(metadata) &&
+    metadata.mediaState !== "purged" &&
+    metadata.mediaState !== "unlinked" &&
+    isMediaReleaseUrl(mediaUrl);
+}
+
 export function isUnlinkedInternalVideoMedia(row: Record<string, unknown>): boolean {
   const metadata = metadataFor(row);
   return metadata.generator === "zikr_internal_video_factory" && metadata.mediaState === "unlinked";

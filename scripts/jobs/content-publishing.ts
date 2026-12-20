@@ -1,6 +1,6 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
-import { isApprovedZikrOwnedCloudinaryMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
+import { assertPublishedMediaIsReleaseBacked, isApprovedZikrOwnedMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
@@ -121,19 +121,26 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
     updated_at: string;
     published: boolean | null;
     youtube_id: string | null;
+    thumbnail_url: string | null;
     metadata: Record<string, unknown> | null;
   }>>(
-    "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&select=id,updated_at,published,youtube_id,metadata&limit=1",
+    "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&select=id,updated_at,published,youtube_id,thumbnail_url,metadata&limit=1",
   );
   const row = rows?.[0];
   const metadata = row?.metadata && typeof row.metadata === "object" ? row.metadata : {};
   const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl : "";
+  // The master may live on Cloudinary or on our own media release; both are ours. A row that has
+  // moved its master to the release must not go out with a poster still on the metered account.
+  const approvedOwnedMedia = isApprovedZikrOwnedMedia(metadata);
+  assertPublishedMediaIsReleaseBacked({
+    videoUrl: mediaUrl,
+    thumbnailUrl: row?.thumbnail_url ?? (typeof metadata.thumbnailUrl === "string" ? metadata.thumbnailUrl : ""),
+  });
   const requestId = typeof metadata.videoGenerationRequestId === "string" ? metadata.videoGenerationRequestId : "";
   const audience = metadata.audience;
   const automatedQa = metadata.automatedVideoQa && typeof metadata.automatedVideoQa === "object" && !Array.isArray(metadata.automatedVideoQa)
     ? metadata.automatedVideoQa as Record<string, unknown>
     : {};
-  const approvedCloudinaryMedia = isApprovedZikrOwnedCloudinaryMedia(metadata);
 
   const requests = requestId
     ? await supabaseServerAdminRequest<Array<{
@@ -162,7 +169,7 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const kidsQaPassed = audience !== "kids" ||
     (metadata.kidsVideoQaStatus === "passed" && automatedQa.status === "passed");
 
-  if (!row || row.published !== false || !row.updated_at || !approvedCloudinaryMedia || !hasPlayableMedia || !audienceEligible || !approval.approved || !kidsQaPassed) {
+  if (!row || row.published !== false || !row.updated_at || !approvedOwnedMedia || !hasPlayableMedia || !audienceEligible || !approval.approved || !kidsQaPassed) {
     throw new Error("Generated video is not an unpublished, verified, QA-approved, available ZIKR-owned media asset.");
   }
   return row.updated_at;

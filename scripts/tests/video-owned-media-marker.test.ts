@@ -11,11 +11,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  assertPublishedMediaIsReleaseBacked,
   isApprovedZikrOwnedCloudinaryMedia,
+  isApprovedZikrOwnedMedia,
   isZikrOwnedMedia,
 } from "../../src/features/videos/services/video-media-contract";
 
 const CLOUDINARY = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797511403/zikr/hud-v2.mp4";
+const RELEASE = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-hud-v2-4b590d8a.mp4";
 const job = readFileSync("scripts/jobs/content-publishing.ts", "utf8");
 const approval = readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8");
 
@@ -62,6 +65,61 @@ test("a retired master stays retired whatever the provenance", () => {
   assert.equal(isApprovedZikrOwnedCloudinaryMedia({ ...owned, mediaState: "purged" }), false);
   assert.equal(isApprovedZikrOwnedCloudinaryMedia({ ...owned, mediaState: "unlinked" }), false);
   assert.equal(isApprovedZikrOwnedCloudinaryMedia({ ...owned, mediaState: "linked" }), true);
+});
+
+test("a release-hosted master is our own media, on our pinned release path and nowhere else", () => {
+  const owned = { generator: "zikr_clay_lane", zikrOwnedMedia: true };
+  assert.equal(isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: CLOUDINARY }), true, "Cloudinary is still accepted");
+  assert.equal(isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: RELEASE }), true, "a factory film is born on the release now");
+  assert.equal(
+    isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: "https://github.com/someone-else/repo/releases/download/v1/x.mp4" }),
+    false,
+    "another repository's release is not our media",
+  );
+  assert.equal(
+    isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: "https://github.com/zikrmediaofficial-Main/Zikr/blob/main/x.mp4" }),
+    false,
+    "a repository file outside the media release is not our master",
+  );
+  assert.equal(
+    isApprovedZikrOwnedMedia({ generator: "zikr_clay_lane", generatedVideoUrl: RELEASE }),
+    false,
+    "a release URL does not declare ownership: the flag still has to be there",
+  );
+  assert.equal(isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: RELEASE, mediaState: "purged" }), false);
+  assert.equal(isApprovedZikrOwnedMedia({ ...owned, generatedVideoUrl: RELEASE, mediaState: "unlinked" }), false);
+});
+
+test("a release master may not be published beside a Cloudinary poster", () => {
+  assert.throws(
+    () => assertPublishedMediaIsReleaseBacked({
+      videoUrl: RELEASE,
+      thumbnailUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/so_0/v1/auto-hud-v2.jpg",
+    }),
+    /Cloudinary poster/,
+    "the poster is what stays behind when only the master moves",
+  );
+  assert.doesNotThrow(() => assertPublishedMediaIsReleaseBacked({
+    videoUrl: RELEASE,
+    thumbnailUrl: "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-hud-v2-4b590d8a-poster.jpg",
+  }));
+  assert.doesNotThrow(
+    () => assertPublishedMediaIsReleaseBacked({
+      videoUrl: CLOUDINARY,
+      thumbnailUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/so_0/v1/auto-hud-v2.jpg",
+    }),
+    "the old path is not a fault: a Cloudinary master with a Cloudinary poster is what it always was",
+  );
+});
+
+test("the publication gate asks the host question once, and refuses the mixed row", () => {
+  assert.match(job, /const approvedOwnedMedia = isApprovedZikrOwnedMedia\(metadata\)/, "the gate asks the predicate that knows both hosts");
+  assert.match(job, /assertPublishedMediaIsReleaseBacked\(\{/, "the gate refuses a release master with a Cloudinary poster");
+  assert.equal(
+    job.includes("isApprovedZikrOwnedCloudinaryMedia"),
+    false,
+    "the Cloudinary-only predicate must not be the gate: it would refuse every film the factory now makes",
+  );
 });
 
 test("the flag does not touch any other publication condition", () => {
