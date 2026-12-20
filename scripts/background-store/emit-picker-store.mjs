@@ -86,6 +86,8 @@ for (const clip of catalogue.clips) {
     motionScore: score,
   };
   if (clip.timeOfDay) scene.timeOfDay = clip.timeOfDay;
+  // A plate scene is its own plate: its identity is its set id, which is what a sequence names.
+  if (kind === "plate") scene.plateIdentity = clip.pickerId;
   if (kind === "clip") {
     // The file's own length, which is not the scene's on-screen time: the sequence decides that.
     const seconds = Number(clip.durationSeconds);
@@ -94,6 +96,12 @@ for (const clip of catalogue.clips) {
       scene.source = { plate: recipe.plate, move: recipe.move, breath: recipe.breath ?? 0, grain: recipe.grain ?? 0 };
     }
     if (drawable === "release") scene.release = { tag: release.tag, assetId: release.assetId, file: release.file };
+    // A clip that is not built from a repo plate still has an identity: the release asset file, or its
+    // own committed file. Without it the plate rule cannot see the scene at all.
+    if (!scene.source?.plate) {
+      if (drawable === "release") scene.plateIdentity = `release:${release.file}`;
+      else if (repoPath) scene.plateIdentity = repoPath;
+    }
   }
   scenes.push(scene);
 }

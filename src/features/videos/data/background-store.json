@@ -479,7 +479,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "day",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-desert-push.mp4"
     },
     {
       "id": "quran-desert-sway",
@@ -491,7 +492,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "day",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-desert-sway.mp4"
     },
     {
       "id": "quran-gate-dusk-pull",
@@ -539,7 +541,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-08-interior-room-d4ae0b01.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 0.958,
       "timeOfDay": "day",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-interior-push.mp4"
     },
     {
       "id": "quran-night-camp-push",
@@ -551,7 +554,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-night-camp-push.mp4"
     },
     {
       "id": "quran-night-camp-sway",
@@ -563,7 +567,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-night-camp-sway.mp4"
     },
     {
       "id": "quran-night-sea-push",
@@ -575,7 +580,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-night-sea-push.mp4"
     },
     {
       "id": "quran-night-sea-sway",
@@ -587,7 +593,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-night-sea-sway.mp4"
     },
     {
       "id": "quran-rock-interior-pan",
@@ -599,7 +606,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-06-rock-interior-73bcd2c0.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-rock-interior-pan.mp4"
     },
     {
       "id": "quran-shore-pan",
@@ -611,7 +619,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "dawn",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-shore-pan.mp4"
     },
     {
       "id": "quran-shore-pull",
@@ -623,7 +632,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "dawn",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-shore-pull.mp4"
     },
     {
       "id": "quran-town-gate-pull",
@@ -635,7 +645,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-03-town-gate-fe61aece.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "dusk",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-town-gate-pull.mp4"
     },
     {
       "id": "quran-town-street-pan",
@@ -647,7 +658,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-02-town-street-f8fa3beb.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "night",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-town-street-pan.mp4"
     },
     {
       "id": "quran-trench-sway",
@@ -659,7 +671,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-11-trench-line-88fed223.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "day",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-trench-sway.mp4"
     },
     {
       "id": "quran-well-palms-pan",
@@ -671,7 +684,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "day",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-well-palms-pan.mp4"
     },
     {
       "id": "quran-well-palms-pull",
@@ -683,7 +697,8 @@
       "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
       "motionScore": 1,
       "timeOfDay": "dusk",
-      "fileSeconds": 5
+      "fileSeconds": 5,
+      "plateIdentity": "media/background-store/quran/quran-well-palms-pull.mp4"
     },
     {
       "id": "scene-001-night-deep-drift-slow",
@@ -700,7 +715,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-001-night-deep-drift-slow.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-001-night-deep-drift-slow.mp4"
     },
     {
       "id": "scene-028-day-cyan-drift-wide",
@@ -717,7 +733,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-028-day-cyan-drift-wide.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-028-day-cyan-drift-wide.mp4"
     },
     {
       "id": "scene-055-emerald-night-sheen-horizontal",
@@ -734,7 +751,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-055-emerald-night-sheen-horizontal.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-055-emerald-night-sheen-horizontal.mp4"
     },
     {
       "id": "scene-091-dawn-rose-high-noon",
@@ -751,7 +769,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-091-dawn-rose-high-noon.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-091-dawn-rose-high-noon.mp4"
     },
     {
       "id": "scene-135-desert-sand-sweep-wide",
@@ -768,7 +787,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-135-desert-sand-sweep-wide.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-135-desert-sand-sweep-wide.mp4"
     },
     {
       "id": "scene-170-emerald-night-pool-low",
@@ -785,7 +805,8 @@
         "tag": "bgstore-v1",
         "assetId": 908041975,
         "file": "scene-170-emerald-night-pool-low.mp4"
-      }
+      },
+      "plateIdentity": "release:scene-170-emerald-night-pool-low.mp4"
     },
     {
       "id": "set-01-night-sea",
@@ -796,7 +817,8 @@
       "cloudinary": "clay-sets/set-01-night-sea-9deb30ef",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "night"
+      "timeOfDay": "night",
+      "plateIdentity": "set-01-night-sea"
     },
     {
       "id": "set-02-town-street",
@@ -807,7 +829,8 @@
       "cloudinary": "clay-sets/set-02-town-street-f8fa3beb",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "night"
+      "timeOfDay": "night",
+      "plateIdentity": "set-02-town-street"
     },
     {
       "id": "set-03-town-gate",
@@ -818,7 +841,8 @@
       "cloudinary": "clay-sets/set-03-town-gate-fe61aece",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "night"
+      "timeOfDay": "night",
+      "plateIdentity": "set-03-town-gate"
     },
     {
       "id": "set-04-shore",
@@ -829,7 +853,8 @@
       "cloudinary": "clay-sets/set-04-shore-11637a37",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "day"
+      "timeOfDay": "day",
+      "plateIdentity": "set-04-shore"
     },
     {
       "id": "set-05-desert-valley",
@@ -840,7 +865,8 @@
       "cloudinary": "clay-sets/set-05-desert-valley-e7cbe495",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "day"
+      "timeOfDay": "day",
+      "plateIdentity": "set-05-desert-valley"
     },
     {
       "id": "set-08-interior-room",
@@ -851,7 +877,8 @@
       "cloudinary": "clay-sets/set-08-interior-room-d4ae0b01",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 0.8,
-      "timeOfDay": "day"
+      "timeOfDay": "day",
+      "plateIdentity": "set-08-interior-room"
     },
     {
       "id": "set-09-night-camp",
@@ -862,7 +889,8 @@
       "cloudinary": "clay-sets/set-09-night-camp-844a81d7",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "night"
+      "timeOfDay": "night",
+      "plateIdentity": "set-09-night-camp"
     },
     {
       "id": "set-10-well-palms",
@@ -873,7 +901,8 @@
       "cloudinary": "clay-sets/set-10-well-palms-e27cca58",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "day"
+      "timeOfDay": "day",
+      "plateIdentity": "set-10-well-palms"
     },
     {
       "id": "set-11-trench-line",
@@ -884,7 +913,8 @@
       "cloudinary": "clay-sets/set-11-trench-line-88fed223",
       "licence": "Generated by ZIKR for the prophets-clay library, 12 Dec 2026 (docs/clay-set-library.md); owned outright, no third-party rights.",
       "motionScore": 1,
-      "timeOfDay": "day"
+      "timeOfDay": "day",
+      "plateIdentity": "set-11-trench-line"
     },
     {
       "id": "story-courtyard-night-pan",

@@ -90,6 +90,13 @@ export type BackgroundScene = {
   /** How to build the clip when it is not committed. Present on a clip with no path. */
   source?: BackgroundSceneSource;
   /**
+   * What this scene was made from, when it was not made from a plate in the repo: a clip in the release
+   * asset names the asset file, a committed clip names its own file. The plate rule counts distinct
+   * identities, so a scene without one is not "its own plate" - it is a scene the rule cannot see, and
+   * that is an error rather than a refusal.
+   */
+  plateIdentity?: string;
+  /**
    * Where the file lives when it is neither committed nor reproducible: an asset in a GitHub release.
    * The render job fetches and extracts it before the build, and BGSTORE_RELEASE_DIR names the directory.
    */
@@ -204,8 +211,11 @@ export function sequencePlateSpread(
   const totalSeconds = sequenceDurationSeconds(sequence);
   const shareByPlate = new Map<string, number>();
   for (const [index, id] of ids.entries()) {
-    const plate = sceneById(store, id)?.source?.plate;
-    const key = plate ?? `unknown:${id}`;
+    const scene = sceneById(store, id);
+    const plate = scene?.source?.plate ?? scene?.plateIdentity;
+    // A scene the rule cannot identify is not counted as a plate of its own: that would make every
+    // unidentified clip look like a distinct picture and pass a rule it was never measured against.
+    const key = plate ?? `unidentified:${id}`;
     shareByPlate.set(key, (shareByPlate.get(key) ?? 0) + sceneRenderSecondsFor(sequence, index));
   }
   const drawn = totalSeconds > 0 ? totalSeconds : 1;
@@ -254,6 +264,16 @@ export function sequenceTimeOfDaySpread(
 
 /** Why a sequence cannot make a film, in words a report can carry. Null means it can. */
 export function sequenceFilmRefusal(store: BackgroundStore, sequence: BackgroundSequence): string | null {
+  // First, the scenes the rule cannot see. A scene with no plate identity is an error, not a refusal:
+  // "this clip was not measured" and "this clip was measured and rejected" are different states, and
+  // folding them together is how a store fills with things nobody can account for.
+  const unidentified = sequenceSceneIds(sequence).filter((id) => {
+    const scene = sceneById(store, id);
+    return !scene?.source?.plate && !scene?.plateIdentity;
+  });
+  if (unidentified.length > 0) {
+    return `the rule cannot see ${unidentified.length} scene${unidentified.length === 1 ? "" : "s"} with no plate identity: ${unidentified.slice(0, 3).join(", ")}`;
+  }
   const spread = sequencePlateSpread(store, sequence);
   if (spread.plates.length < BACKGROUND_FILM_MIN_PLATES) {
     return `${spread.plates.length} plate${spread.plates.length === 1 ? "" : "s"} for a film that needs ${BACKGROUND_FILM_MIN_PLATES}`;

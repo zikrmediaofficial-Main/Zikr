@@ -72,8 +72,14 @@ keeps a second promo from showing the same four screens.
 
 Not in this list and deliberately so: every admin route (the admin surface is never advertised), every
 `[slug]` page as a class (capture the three or four that a promo would actually show, not all of them),
-and the API. When a new surface ships, it enters this table in the same commit that ships it, which is
-how the set keeps up.
+and the API.
+
+**A new surface enters this table in the same commit that ships it, and that rule is enforced rather than
+stated.** A stated rule rots; the check is the rule. The shape is the one the cookie test already uses:
+`scripts/tests/verify-capture-manifest.test.mjs` walks the app's own route table, compares it with the
+manifest, and fails on a route that is not classified - either captured, or explicitly listed as
+`not-promotable` with a reason (admin routes, API routes, `[slug]` classes). A route that is simply
+missing from both is a red build, not a note in a doc.
 
 ## c. How a capture knows it is stale
 
@@ -104,17 +110,33 @@ job against the production URL once the deploy is green, with the sha it just de
 
 What it needs:
 
-- **A capture account.** Signed-in states (home signed in, profile, offline library) need a login. That
+- **A capture account, and it does not exist yet.** Signed-in states (home signed in, profile, offline library) need a login. That
   is a dedicated account, credentials in the vault, and the job logging in with Playwright storage
   state rather than a password in the workflow. Signed-out states need nothing.
+
+  Precondition, so nobody shortcuts it later by borrowing the owner's account: the account is created
+  as its own identity with the narrowest role that can see the surfaces in the table, its reachable
+  routes are reviewed and written down **before** it exists, and the vault entry is the only place its
+  credentials live. A capture job that runs as the owner is a job that can do everything the owner can,
+  which is not a price worth paying for a screenshot.
 - **Representative data, never lorem.** The account is seeded with real-looking data: a few surahs read,
   a few adhkar counted, a shelf with entries. A capture of an empty state is honest and useful, but it
   must be an *intentional* empty state, not an account nobody set up.
 - **A time budget.** 54 captures at roughly 2-4 seconds each, plus one browser start, is about three
   minutes. That fits after a deploy; it does not need its own schedule.
-- **Storage.** Cloudinary under `product/captures/<sha>/<route>-<viewport>.png`, with the manifest
+- **Storage.** The manifest is a contract, so it carries `"version": 1` from the first row; a reader
+  that meets a version it does not know refuses rather than guessing. Cloudinary under `product/captures/<sha>/<route>-<viewport>.png`, with the manifest
   (`route`, `viewport`, `sha`, `capturedAt`, `pngSha256`, `perceptualHash`, `supersedes`) committed to
   the repo. The manifest is the thing a promo reads; the images are the payload.
+
+## The pairing a promo asks for
+
+When both halves exist, a promo asks for a composition rather than a picture: a capture of a named
+route at a named viewport, and a ground from the grounds family, and it gets back the manifest entry
+plus the ground's id - `{ capture: { route, viewport, sha }, ground: { id, family: "promo-grounds" } }` -
+never a rendered file. The renderer composes them, because the composition is layout and layout belongs
+to the renderer; the store supplies the two parts and the proof of where each came from. That is the same
+split the film store already uses: the recipe is the artefact, the render is the output.
 
 The cost is one job and one account. The alternative - capturing by hand when someone remembers - is how
 the set goes stale, and a stale capture in a promo is worse than no capture, because it advertises a
