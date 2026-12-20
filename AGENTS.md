@@ -128,6 +128,37 @@ Work is either ready to review or it is not opened. A pull request is opened whe
 
 All 24 drafts open on 13 December had their work already committed and no commit after creation. The flag cost the queue 24 slots and told a reader nothing about the work: #214 through #251 were one census batch of finished fixes, each waiting for someone to press a button.
 
+## Main is closed until 7 January, with two named exceptions (decided 2026-12-19 00:45 EET)
+
+From 00:45 EET on 19 December 2026 until the free quotas renew on 7 January 2027, `main` takes no
+new merges. Everything else lands on `integration`, cut from main at `91d6038d`. This is the one
+place that decision is written down, so that nobody has to reconstruct the reasoning later.
+
+**The exception is exactly two commits, both about the 25 December Cloudinary credit deadline, and
+nothing else is inside it:**
+
+- **#1370**, merged as `a29cf98a` on 19 December at 23:08Z - the 72 assets the public pages serve,
+  moved off Cloudinary and onto the deployment. The bytes.
+- **#1383** - the pages and the code that point at those local paths instead of Cloudinary. The
+  references. Without it the deadline is not met: on 25 December every page still asking Cloudinary
+  breaks while the moved files sit unused. Bytes without references is half a move.
+
+The exception is closed. A third commit on main before 7 January is a new decision, not a
+continuation of this one.
+
+**What happens on 7 January:** `plan/2027-01-07` merges into `integration` first, as one unit; its
+stacked children follow once their parent has landed; then `integration` merges to `main` in one
+sequence, one deploy, verified live with every main check green; then every branch except `main` is
+deleted from GitHub.
+
+**One cleanup owed after that merge:** #1370 added four zero-byte `.jpg` files under
+`public/audio/library/` - `zikr_audio_dhikr_astaghfirullah-variant.jpg`,
+`zikr_audio_dhikr_tasbih-spotless-variant.jpg`, `zikr_audio_dhikr_tasbih-zinou-variant.jpg`,
+`zikr_audio_salawat_ba-salawat-variant.jpg`. All four are git's empty blob and nothing references
+them; they are the leftover siblings of the four dead audio entries #1383 removes. They are not
+worth an exception of their own, so they go with the merge: a file that answers 200 with
+`content-length: 0` looks alive to a checker and is dead to a reader.
+
 ## A hydration failure in this sandbox is not a defect (2026-12-13)
 
 Every page served by `next dev` inside the agent sandbox renders its server HTML and then never
