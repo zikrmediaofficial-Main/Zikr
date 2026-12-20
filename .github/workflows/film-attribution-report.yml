@@ -1,0 +1,81 @@
+name: ZIKR Film Attribution Report
+
+# Which pictures earn the views. Read-only, no queue claim, no publish path.
+#
+# The owner's rule is that the background store is steered by how films perform rather than by taste, so
+# this runs weekly and prints the answer with its sample size: per family, per scene, per topic, and
+# recipe-built against committed files. It writes the report to the job summary, which is where a scheduled
+# report is actually read.
+#
+# It never fails on a small sample. A report that turns the build red because the channel is young is a
+# report somebody mutes, and then nobody reads the week it mattered.
+on:
+  schedule:
+    # Monday 04:23 UTC - after the weekend's publishing, before the week's generation is planned.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      window_days:
+        description: "How many days back to count published films (default 28)."
+        required: false
+        type: string
+        default: "28"
+      platform:
+        description: "Which platform's views to read: youtube or facebook_reels."
+        required: false
+        type: string
+        default: "youtube"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-film-attribution
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      - name: Report
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          WINDOW_DAYS: ${{ inputs.window_days || '28' }}
+          PLATFORM: ${{ inputs.platform || 'youtube' }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || {
+            echo "::error::Missing Supabase service-role secret for the attribution report." >&2
+            exit 1
+          }
+          pnpm exec tsx scripts/report-film-attribution.ts \
+            --window-days "${WINDOW_DAYS}" \
+            --platform "${PLATFORM}"

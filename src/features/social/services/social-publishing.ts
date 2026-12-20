@@ -33,7 +33,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
-import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
@@ -250,9 +250,39 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   return verdict.ok;
 }
 
+/**
+ * The film a clip was cut from, read from the clip's own block.
+ *
+ * The approval gate cannot look this up itself - it is a pure function over rows - so the caller that has a
+ * database connection fetches it. A clip whose parent cannot be read returns null, and null is a refusal
+ * inside the gate rather than a pass: an approval nobody could verify is not an inherited approval.
+ */
+async function loadClipParentRequest(
+  contentType: string,
+  request: { content: unknown } | null | undefined,
+): Promise<VideoPublishRequestSnapshot | null> {
+  if (!isClipContentType(contentType)) return null;
+  const content = request?.content && typeof request.content === "object" && !Array.isArray(request.content)
+    ? (request.content as Record<string, unknown>)
+    : null;
+  const clip = content?.clip && typeof content.clip === "object" && !Array.isArray(content.clip)
+    ? (content.clip as Record<string, unknown>)
+    : null;
+  const parentRequestId = typeof clip?.parentRequestId === "string" ? clip.parentRequestId.trim() : "";
+  if (!parentRequestId) return null;
+  const rows = await supabaseServerAdminRequest<VideoPublishRequestSnapshot[]>(
+    "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(parentRequestId) +
+      "&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=2",
+  );
+  if (!Array.isArray(rows) || rows.length !== 1) return null;
+  return rows[0];
+}
+
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
-  if (!isVideoContentType(item.content_type)) return true;
+  // A clip is a video row even though its content type does not end in `_video`. Before this it fell through
+  // the next line as "not a video", which is a clip publishing with nothing checked at all.
+  if (!isVideoContentType(item.content_type) && !isClipContentType(item.content_type)) return true;
   if (!item.content_id || !item.video_url) return false;
   const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
   if (manual.ok) {
@@ -266,12 +296,18 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
     const rows = await supabaseServerAdminRequest<Array<{ status: string; category: string; video_url: string | null; source_hash: string | null; content_hash: string | null; template_version: string | null; content: unknown }>>(
       '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(item.content_id) + '&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=1',
     );
+    const request = rows?.[0] ?? null;
+    // A clip inherits its parent's approval, and the two checks below read the audio the film declares. For a
+    // clip that is the parent's row: the clip's own audio URL is a trim, which names no catalogue reciter.
+    const parentRequest = await loadClipParentRequest(item.content_type, request);
+    const approvalRequest = parentRequest ?? request;
     return isVideoQueueItemApprovedForPublishing({
       contentType: item.content_type,
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
-      request: rows?.[0] ?? null,
-    }) && hasApprovedAudioSource(item, rows?.[0] ?? null) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
+      request,
+      parentRequest,
+    }) && hasApprovedAudioSource(item, approvalRequest) && await hasFilmRecitationApproval(item, approvalRequest);
   } catch (error) {
     console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
     return false;
