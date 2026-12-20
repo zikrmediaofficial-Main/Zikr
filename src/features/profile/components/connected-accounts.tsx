@@ -68,7 +68,7 @@ function PlatformRow({
   const copy = PLATFORM_COPY[provider];
   const scopes = creatorScopesFor(provider);
   return (
-    <div className="rounded-xl border border-brand-gold/15 bg-black/10 p-4">
+    <div className="surface-light rounded-xl border border-brand-gold/15 bg-black/10 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base text-brand-cream" dir="ltr">

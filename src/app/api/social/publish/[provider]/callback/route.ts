@@ -1,3 +1,5 @@
+// resource-gate: cost requests=5 bytes=3000 one OAuth callback: the Facebook path spends the most (short token, long token, permissions, pages, then one upsert of the caller's own row), the YouTube path three (token, channels, upsert)
+// resource-gate: bounded an OAuth callback cannot be crawled, because it needs a provider code and a signed state, so it runs once per link attempt and its extra requests are the account's own page enumeration rather than a per-visitor or per-crawl cost
 import { timingSafeEqual } from "node:crypto";
 import { getServerEnv } from "@/lib/env";
 import { PRODUCTION_URL } from "@/lib/site";
