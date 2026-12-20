@@ -53,6 +53,10 @@ jobs:
       - name: Publish due site content
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The purge key the Worker's /api/internal/cache/purge route compares against. Scoped to the
+          # steps that run the publisher: a secret at job level is exposed to every step in the job,
+          # and the repository's own policy test refuses that.
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
         # The log is teed because the rebuild step reads the publisher's own
         # [publish-site-content] line to learn how many items it published.
         run: |
@@ -66,6 +70,7 @@ jobs:
       - name: Rebuild the site when this run published something
         if: always()
         env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISH_LOG: /tmp/publish.log
         run: node scripts/ci/rebuild-after-publish.mjs
