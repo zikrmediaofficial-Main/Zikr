@@ -45,7 +45,7 @@ import { buildSelect, parsePath, term } from "../../src/lib/queue-gateway/postgr
 
 // An operator outside the supported subset must throw, not be ignored: a silently dropped filter is
 // the failure this file exists to prevent.
-assert.throws(() => term("status", "like.queued%"), /Unsupported operator/);
+assert.throws(() => term("status", "fts.queued"), /Unsupported operator/);
 
 console.log("queue-gateway-postgrest: OK - the claim, the due window, json paths, arrays, ordering and refusal all translate");
 
@@ -81,3 +81,23 @@ import { toPostgresParams } from "../../src/lib/queue-gateway/postgrest";
 }
 
 console.log("queue-gateway-postgrest: Postgres dialect - json paths, containment, null-safe inequality and $n parameters all translate");
+
+// A LIKE filter is a duplicate check in this codebase: "is there already a row for this film's
+// automation key prefix". Dropping it would let a second row for the same film through, so it is
+// asserted in both dialects, with PostgREST's '*' translated to SQL's '%'.
+{
+  const filter = term("automation_key", "like.*:20807:*");
+  assert.equal(filter.sql, '"automation_key" LIKE ?');
+  assert.deepEqual(filter.params, ["%:20807:%"]);
+}
+{
+  const filter = term("content_type", "like.*_video", "postgres");
+  assert.equal(filter.sql, '"content_type" LIKE ?');
+  assert.deepEqual(filter.params, ["%_video"]);
+}
+{
+  const filter = term("content_type", "not.ilike.*_video", "postgres");
+  assert.equal(filter.sql, '"content_type" NOT ILIKE ?');
+  assert.deepEqual(filter.params, ["%_video"]);
+}
+console.log("queue-gateway-postgrest: like/ilike - the duplicate prefix check translates in both dialects");

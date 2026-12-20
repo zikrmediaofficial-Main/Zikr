@@ -87,7 +87,22 @@ export function term(rawKey: string, rawValue: string, dialect: Dialect = 'sqlit
     }
     case 'not': {
       if (value === 'is.null') return { sql: `${col} IS NOT NULL`, params: [] };
+      if (value.startsWith('like.') || value.startsWith('ilike.')) {
+        const negated = value.slice(value.indexOf('.') + 1).replace(/\*/g, '%');
+        const operator = value.startsWith('ilike.') && dialect === 'postgres' ? 'NOT ILIKE' : 'NOT LIKE';
+        return { sql: `${col} ${operator} ?`, params: [negated] };
+      }
       throw new Error(`Unsupported not filter ${value}`);
+    }
+    case 'like':
+    case 'ilike': {
+      // PostgREST spells a LIKE wildcard as '*'. The factory uses this for "every row whose
+      // automation_key starts with this film's prefix", which is a duplicate check - a dropped
+      // filter here would let a second row for the same film through.
+      const pattern = value.replace(/\*/g, '%');
+      return dialect === 'postgres'
+        ? { sql: `${col} ${op === 'ilike' ? 'ILIKE' : 'LIKE'} ?`, params: [pattern] }
+        : { sql: `${col} LIKE ?`, params: [pattern] };
     }
     case 'in': {
       const inner = value.replace(/^\(/, '').replace(/\)$/, '');
