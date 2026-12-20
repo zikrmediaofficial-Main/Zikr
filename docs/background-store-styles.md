@@ -144,6 +144,54 @@ family grows woodland, the reading has to be built properly first.
 
 Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
 
+## Style four: promo grounds
+
+**What it is for, and why it is not a place.** A promo ground is the background of a promotional or
+announcement video: a title, a logo, a caption and a lower third sit on top of it. Every other family in
+this store is a place, and a place is the wrong thing here for a concrete reason: a place makes the eye
+ask "where is that", and the answer competes with the words. A ground answers nothing. It is a colour
+field with texture, quiet where the text goes, alive where it does not.
+
+**The two shapes it must survive.** Delivery is 390x844 (a phone story) and 1280x800 (a landscape frame).
+A plate that is generated at 9:16 and cropped to 16:10 loses its top and bottom; a plate generated at 16:10
+and cropped to 9:16 loses its sides. So the ground has to be a field rather than a composition: the
+texture is spread across the frame, and there is no single object worth losing. A focal object in a corner
+is a defect in this family, not a detail.
+
+**What it must never contain.** No text, letters, numbers or logo-like shapes. No faces, people or
+animals. No place illusion - no horizon that reads as a landscape, no window or door that reads as a room,
+no object that reads as a still life. And no second colour story: the palette is one field plus its
+texture, because the caption has to win the frame.
+
+**Which checks apply, and which do not - stated rather than quietly relaxed.**
+
+- `edgeIsContent` applies unchanged. A bare margin is unusable in any family.
+- `paletteClean` applies unchanged, with the same numbers (purple and neon out).
+- `oneLightSource` does **not** apply. It asks whether a light falls on a surface in a place. A colour
+  field has no place and no surface, so the test would either refuse every good ground or force a fake
+  lamp into a frame whose whole job is to stay quiet. The test is not loosened and its numbers do not
+  move; it simply is not the question here, and the family branch says so in code.
+- `readsAsPlace` does **not** apply, and for this family it is inverted: a ground that reads as a place has
+  failed. Its two numbers are reused with the opposite sign as `doesNotReadAsPlace` - no corner void and no
+  dark bottom - so a ground cannot smuggle in a vignette or a floor.
+- `holdsBehindCaption` as written does **not** apply. It wants variation (`flatShare < 0.35`, `bandStd >=
+  12`), which is right for a place and wrong for a ground: quiet is the requirement. The family gets its
+  own reading instead, and its numbers are set from the first three plates and recorded here, the same way
+  the kids reading was calibrated - not guessed now.
+
+**The promo reading, to be calibrated on the first three plates.** Three properties, in this order:
+
+1. **Quiet where the caption goes** - the top band and the bottom third carry low local contrast, so a
+   title and a lower third sit clean. Measured, then the ceiling set from the plates that pass the eye.
+2. **Not dead flat** - the frame carries texture, above a floor, so it neither bands under compression nor
+   reads as a solid fill. A gradient alone is not texture; a grain, a wash or a brush edge is.
+3. **Survives the crop** - the centre 60% of the frame keeps most of the texture of the whole, so the
+   390x844 and 1280x800 crops are the same ground rather than one good frame and one empty one.
+
+**Kept-generation record.** Empty; the family starts here. The first three plates are calibration plates:
+if they pass the eye and the three properties, the numbers they measure become the family's; if they fail,
+the properties are wrong and get restated before any more are generated.
+
 ## What the lane taught about clay
 
 A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
