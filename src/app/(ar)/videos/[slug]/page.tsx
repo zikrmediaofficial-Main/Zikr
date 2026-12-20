@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getVideoBySlug } from '@/features/videos/services/videos';
+import { masterAnswers } from '@/features/videos/services/master-playback';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
@@ -112,7 +113,12 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // A film whose platform copy will not play is served from our own master instead, while the
   // platform link stays on the page. The row keeps its youtube_id: the marker changes what this
   // page plays, not what the row records or what the channel shows.
-  const prefersMasterPlayback = video.metadata?.playbackSource === "master" && Boolean(directVideoUrl);
+  // The marker is a claim, not a fact: a marked row whose master does not answer falls back to
+  // the embed rather than serving a player that cannot load.
+  const prefersMasterPlayback =
+    video.metadata?.playbackSource === "master" &&
+    Boolean(directVideoUrl) &&
+    (await masterAnswers(directVideoUrl as string));
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
 
   const facts = [
