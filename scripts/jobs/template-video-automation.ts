@@ -1312,7 +1312,7 @@ function backgroundTopicFor(request: GeneratedRequest): string {
  * The plates are joined with a one-second crossfade each and the result is looped by the caller's own
  * `-stream_loop -1`, so the film's length does not have to match the sequence's.
  */
-async function renderSequenceBackground(
+export async function renderSequenceBackground(
   temp: string,
   platePaths: readonly string[],
   width: number,
