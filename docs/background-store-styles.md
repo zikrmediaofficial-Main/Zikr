@@ -529,4 +529,28 @@ one large filled region, so any aggregate statistic will read higher on the good
 an eye check, recorded with its numbers so the next person does not spend an hour rediscovering that the statistic
 points the wrong way.
 
-Eleven cells remain for this family.
+**Three more, and the family's rain problem named.** All generated 2026-12-20, all looked at:
+
+- `shadow-market-lamp` (market / lamp) - **kept on the third attempt.** v1 filled the rear canopies with a lighter
+  tone; v2 answered that by putting a uniform light rim around every shape and lost the recession. v3 is the fix
+  the diagnosis predicted: five continuous cards with their shapes joined into a mass, no rim anywhere, all one
+  near-black, depth from lit slivers where one card crosses another. Readings: ground p95 177, warm-lit 0.467,
+  cool 0.000, silhouette std 14.2, dark 0.478, bright 0.194. Its ground p95 is the thinnest in the family - seven
+  above the floor - because the lit ground is mostly the upper third.
+- `shadow-mosque-rain` (mosque / rain) - **kept on the third attempt, and it is the cell that taught the rain
+  rule.** v1 drew the rain as thin light streaks on the lit ground: decoration on a single piece, refused on the
+  cut-versus-decoration rule the same hour it was set. v2 cut the rain properly but framed the plate with a black
+  mount and made the slits a uniform comb. v3 cuts the rain as hanging slits in the top card, varying in length,
+  width and spacing, some broken into two, with the card running off three edges and no mount. Readings: ground
+  p95 183, warm-lit 0.368, cool 0.000, silhouette std 13.5, dark 0.569, bright 0.175.
+- `shadow-ruins-overcast` (ruins / overcast) - **kept first time.** Broken walls, two surviving arches, a fallen
+  column and a tower, every block edge a cut against the layer behind. Readings: ground p95 192, warm-lit 0.361,
+  cool 0.000, silhouette std 10.7, dark 0.628, bright 0.282.
+
+**Rain in this family.** It can only be cut, never drawn: a card cut into hanging slits so the lit ground shows
+between the cuts, with the slits uneven in length, width and spacing and some broken in two, or the plate carries
+the hour without showing rain at all. A streak, a dash, a drop or a slash on the lit ground is decoration and
+fails the rule however good it looks. Two cells were spent learning that and the four remaining rain cells
+(shore, sky, cave, water) are made against it.
+
+Eight cells remain for this family.
