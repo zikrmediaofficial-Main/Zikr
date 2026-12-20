@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RESERVE_MARGIN_UNITS, UPLOAD_QUOTA_UNITS, nextQuotaReset, reserveForUploads } from "../../src/features/social/services/upload-quota-reserve";
+import { RESERVE_MARGIN_UNITS, UPLOAD_RESERVE_MAX_UNITS, UPLOAD_SHARED_QUOTA_UNITS, nextQuotaReset, reserveForUploads } from "../../src/features/social/services/upload-quota-reserve";
 
 // The quota day ends at midnight Pacific, which is 08:00 UTC in winter (PST) and
 // 07:00 UTC in summer (PDT). A fixed offset would be an hour wrong for half the
@@ -12,8 +12,8 @@ assert.equal(nextQuotaReset(new Date("2026-12-18T08:00:01Z")).toISOString(), "20
 
 // The rows the queue actually held on 17 December 2026, copied from the database
 // (ids shortened, everything that decides the reserve kept). Under the old rule -
-// every queued row reserves 1,600 - these eight reserved 13,200 units, which is
-// more than YouTube's whole daily 10,000, so the repair pass could never run again.
+// every queued row reserves 1,600 - these eight reserved 13,200 units, more than the
+// whole shared 10,000, so the repair pass could never run again.
 const rowsOn17Dec = [
   // Already uploaded to YouTube (remoteId rNWieog81o8) yet still queued, and
   // scheduled 18 Dec 04:30 UTC - inside today's quota day if you only read the date.
@@ -34,7 +34,7 @@ const now = new Date("2026-12-17T08:45:00Z");
 const reserve = reserveForUploads(rowsOn17Dec, now);
 assert.equal(reserve.seen, 8);
 assert.equal(reserve.reserving, 2, "only the two uploads due before the next Pacific midnight reserve today's quota");
-assert.equal(reserve.reservedForUploads, 2 * UPLOAD_QUOTA_UNITS + RESERVE_MARGIN_UNITS);
+assert.equal(reserve.reservedForUploads, RESERVE_MARGIN_UNITS, "uploads spend none of the shared pool, so the reserve is the margin");
 assert.equal(reserve.quotaDayEndsAt, "2026-12-18T08:00:00.000Z");
 assert.deepEqual(
   reserve.ignored.find((row) => row.id === "76fb0d14"),
@@ -44,12 +44,27 @@ assert.deepEqual(
 assert.equal(reserve.ignored.find((row) => row.id === "e238ba8f")?.reason, "due-after-quota-reset", "the 2099 hold sentinel must not reserve");
 assert.equal(reserve.ignored.find((row) => row.id === "974cb90d")?.reason, "due-after-quota-reset", "an upload in tomorrow's quota day must not reserve today's");
 
-// The regression this exists to stop: the old arithmetic against the same rows.
-const oldReserve = rowsOn17Dec.length * UPLOAD_QUOTA_UNITS + RESERVE_MARGIN_UNITS;
+// The regression this exists to stop, kept as a date: on 20 December 2026 the queue owed seven
+// uploads inside the quota day and the old arithmetic reserved 7 x 1,600 + 400 = 11,600 against a
+// 9,000 budget, so the pass stood down before it could list the channel.
 const budget = 9_000;
-assert.equal(Math.floor(Math.max(0, budget - oldReserve) / 50), 0, "the old rule starved the pass completely");
-const spendable = Math.max(0, budget - reserve.reservedForUploads);
-assert.equal(Math.floor(spendable / 50), 108, "the new rule leaves room for 108 description updates");
+const sevenOwed = Array.from({ length: 7 }, (_, index) => ({ id: "owed-" + index, status: "queued", scheduled_at: null, metadata: {} }));
+const sevenReserve = reserveForUploads(sevenOwed, now);
+assert.equal(sevenReserve.reserving, 7, "all seven are owed inside this quota day");
+assert.equal(sevenReserve.reservedForUploads, RESERVE_MARGIN_UNITS, "and they reserve none of the shared budget");
+assert.ok(Math.floor(Math.max(0, budget - sevenReserve.reservedForUploads) / 50) > 0, "so the pass runs: six owed uploads must no longer block it");
+assert.equal(Math.floor(Math.max(0, budget - (7 * 1_600 + RESERVE_MARGIN_UNITS)) / 50), 0, "the old rule starved it completely, which is the defect");
+
+// The guard is pointed at the right thing, not removed: the pass still cannot spend past its budget.
+const spendable = Math.max(0, budget - sevenReserve.reservedForUploads);
+assert.equal(Math.floor(spendable / 50), 172, "9,000 less the 400 margin is 172 description updates");
+assert.equal(Math.max(0, budget - (spendable + RESERVE_MARGIN_UNITS)), 0, "and what is left after the reserve and the updates is nothing");
+
+// The ceiling binds the day the per-upload cost stops being zero, which is the change that caused this.
+assert.equal(UPLOAD_SHARED_QUOTA_UNITS, 0, "videos.insert spends none of the shared pool");
+const expensive = reserveForUploads(sevenOwed, now, { unitsPerUpload: 1_600 });
+assert.equal(expensive.reservedForUploads, UPLOAD_RESERVE_MAX_UNITS, "a non-zero per-upload cost is capped, not multiplied into the whole budget");
+assert.ok(Math.floor(Math.max(0, budget - expensive.reservedForUploads) / 50) > 0, "and even then the pass still has room to run");
 
 // A processing row is spending quota right now, whatever its schedule says.
 assert.equal(reserveForUploads([{ id: "p1", status: "processing", scheduled_at: "2099-01-01T00:00:00+00:00" }], now).reserving, 1);

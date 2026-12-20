@@ -240,6 +240,10 @@ async function main(): Promise<Summary> {
 
   for (const video of candidates) {
     if (summary.repaired >= maxUpdates) break;
+    // The listing calls above spend units too, and they are not free: stop before the next edit would
+    // take the run past its own budget, so the guard bounds what is actually spent rather than only
+    // what is repaired.
+    if (summary.quotaSpent + UPDATE_QUOTA_UNITS > quotaBudget) break;
     const current = video.snippet?.description ?? "";
     const repair = repairPublishedDescription({ description: current, canonicalOrigin });
     if (!repair.changed) continue;
