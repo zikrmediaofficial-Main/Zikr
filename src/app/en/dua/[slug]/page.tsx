@@ -5,5 +5,6 @@ import ArabicPage from "@/app/(ar)/dua/[slug]/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
+export { generateStaticParams } from "@/app/(ar)/dua/[slug]/page";
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/dua/[slug]");
