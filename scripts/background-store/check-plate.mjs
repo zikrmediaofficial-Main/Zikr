@@ -660,7 +660,19 @@ report.checks = family === "kids"
       ...commonChecks,
       // One light: a bounded highlight (a lamp on a surface), or moonlight - one coherent source whose
       // light falls on one large surface, in a cool frame, with the source high where the moon is.
-      oneLightSource: (report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05) || report.moonlit === true,
+      //
+      // OR the frame has a source and depth, which is the same property the kids family measures and the
+      // reason it is here: the matrix asks these families for dawn, full day, overcast, dusk, rain and haze
+      // as well as night, and a bounded warm blob is a night test. A daylit place with a sky and a floor has
+      // a source and depth without a lamp in it, and refusing it would mean the matrix can plan those cells
+      // and nothing can ever fill them. Measured before it was added: all 23 existing place plates pass both
+      // readings, so this changes no verdict that already existed - it only stops refusing a lit frame for
+      // not being a night frame. A flat, evenly-lit picture still fails, because its brightest block sits
+      // near its mean.
+      oneLightSource:
+        (report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05) ||
+        report.moonlit === true ||
+        (report.brightBlock >= report.frameMean + 25 && report.brightBlock - report.darkBlock >= 45),
       paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
     };
 report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
