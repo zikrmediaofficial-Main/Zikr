@@ -156,8 +156,8 @@
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 401411,
-      "sha256": "95283774542d663d2ebd76452ca3f8dd6d6527df3dba03a4cb797a8a1be50339",
+      "bytes": 314586,
+      "sha256": "86f8510ce7d2b2931b9f9859cc55c06f738bc4138070f84e8f8b3ccdec5a089f",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -165,12 +165,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 3.5,
+        "medianDiff": 2.52,
         "changingPairs": 100,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.208,
+        "meanSaturation": 0.224,
         "floor": 0.08
       },
       "refusal": null,
@@ -191,8 +191,8 @@
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 184148,
-      "sha256": "37f9fc3f3cac5ac965cec7925ae6ec85deedc266cfeff805fdfac47b5b501e38",
+      "bytes": 165278,
+      "sha256": "c66189d74a0dd569f7f69f69755efbbaf1a42ecfe783fb594a51d902f5d2c1a8",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -200,12 +200,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 5.81,
-        "changingPairs": 95.8,
+        "medianDiff": 4.03,
+        "changingPairs": 87.5,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.216,
+        "meanSaturation": 0.236,
         "floor": 0.08
       },
       "refusal": null,
