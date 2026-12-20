@@ -12,6 +12,7 @@ import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/ser
 import { ayahAtMs, hasAyahTimings, loadAyahTimings, type AyahTiming } from "@/features/quran/services/recitation-timings";
 import { bundledRecitationUrl, BUNDLED_RECITATION } from "@/lib/audio/bundled-library";
 import pageLineLengths from "../../../../content/quran-page-lines.json";
+import { buildLeafRows } from "./mushaf-leaf-rows";
 import { quranAyahAudioUrl, resolveQuranVideoReciter } from "@/features/videos/services/quran-reciter";
 import {
   READER_SCALE_MAX,
@@ -832,62 +833,6 @@ function pageLinesFor(page: number): number[] | undefined {
   const map = pageLineLengths as Record<string, number[]>;
   const lengths = map[String(page)];
   return Array.isArray(lengths) && lengths.length > 0 ? lengths : undefined;
-}
-
-type LeafItem = {
-  text: string;
-  s: number;
-  a: number;
-  ayahText: string;
-  number?: number;
-  sajda?: 1;
-};
-
-type LeafRow =
-  | { kind: "band"; label: string }
-  | { kind: "basmala" }
-  | { kind: "words"; items: LeafItem[] };
-
-/**
- * Split a page into the mushaf's own rows. Word counts per row come from the
- * quran.com line map, already scaled onto this text's word count, so a page
- * draws as fixed justified lines instead of one flowing block.
- */
-function buildLeafRows(page: MushafPage, lengths: number[], isEnglish: boolean, surahsIndex: SurahMeta[]): LeafRow[] {
-  const rows: LeafRow[] = [];
-  let items: LeafItem[] = [];
-  let rowIndex = 0;
-  let used = 0;
-  let previousSurah = 0;
-  const closeRow = () => {
-    if (items.length > 0) rows.push({ kind: "words", items });
-    items = [];
-    used = 0;
-  };
-  for (const ayah of page.ayahs) {
-    if (ayah.s !== previousSurah) {
-      closeRow();
-      const surah = page.surahs.find((row) => row.id === ayah.s);
-      rows.push({
-        kind: "band",
-        label: isEnglish ? englishName(surahsIndex.find((row) => row.id === ayah.s)) : `سورة ${surah?.name ?? ""}`,
-      });
-      if (ayah.b === 1) rows.push({ kind: "basmala" });
-      previousSurah = ayah.s;
-    }
-    const words = ayah.t.split(/\s+/).filter(Boolean);
-    for (const word of words) {
-      items.push({ text: word, s: ayah.s, a: ayah.a, ayahText: ayah.t });
-      used += 1;
-      if (used >= (lengths[rowIndex] ?? lengths[lengths.length - 1] ?? 10)) {
-        rowIndex += 1;
-        closeRow();
-      }
-    }
-    items.push({ text: "", s: ayah.s, a: ayah.a, ayahText: ayah.t, number: ayah.a, sajda: ayah.sajda });
-  }
-  closeRow();
-  return rows;
 }
 
 /** The foot of the leaf: the page number, as a printed page carries it. */
