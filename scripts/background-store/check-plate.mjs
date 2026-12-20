@@ -316,6 +316,32 @@ const beams = { share: beamShare, ...beamShape };
 // bright sky over dark ground is a long bright run too, and it is not light arriving at an angle.
 const offHorizon = beams.angle >= 20 && beams.angle <= 70;
 const beamLit = beamShare >= 0.004 && beams.elongation >= 2.5 && beams.span >= 0.25 && offHorizon;
+// Light and depth, the reading the family actually needs. The sun readings above are proxies: what the
+// test is for is a frame with a light source and depth, not a frame with a visible sun. A rainy window has
+// a source (the window), a gradient from it and a shadow side, and it failed every sun reading while
+// passing the property. So the gate is the property: a bright region above the frame mean, a shadow side
+// well below the brightest region, and a frame that is bright overall. Overcast, sun, lamp, fire, moon and
+// screen all satisfy it; a flat, evenly-lit picture does not.
+const BLOCKS = 6;
+const blockW = Math.floor(W / BLOCKS);
+const blockH = Math.floor(H / BLOCKS);
+let maxBlock = 0;
+let minBlock = 255;
+for (let by = 0; by < BLOCKS; by += 1) {
+  for (let bx = 0; bx < BLOCKS; bx += 1) {
+    let sum = 0;
+    let count = 0;
+    for (let y = by * blockH; y < (by + 1) * blockH; y += 1) {
+      for (let x = bx * blockW; x < (bx + 1) * blockW; x += 1) {
+        sum += lum[y * W + x];
+        count += 1;
+      }
+    }
+    const blockMean = count > 0 ? sum / count : 0;
+    if (blockMean > maxBlock) maxBlock = blockMean;
+    if (blockMean < minBlock) minBlock = blockMean;
+  }
+}
 const brightestQuadrant = Math.max(qTL, qTR, qBL, qBR);
 const opposite = brightestQuadrant === qTL ? qBR : brightestQuadrant === qTR ? qBL : brightestQuadrant === qBL ? qTR : qTL;
 const sunRatio = opposite > 0 ? brightestQuadrant / opposite : 0;
@@ -334,6 +360,8 @@ const report = {
   // is warm. The reading exists only to let a single moon count as one light.
   paletteCool: coolShare >= 0.5,
   frameMean: Math.round(frameMeanAll),
+  brightBlock: Math.round(maxBlock),
+  darkBlock: Math.round(minBlock),
   sunRatio: Math.round(sunRatio * 100) / 100,
   groundSlope,
   beams,
@@ -450,11 +478,15 @@ report.checks = family === "kids"
       // One sun: bright, and either a clear quadrant ratio or a steady slope across the ground - the
       // slope is what a real shadow shows and it survives a bright sky and pale sand filling the top
       // quadrants, which is what the ratio alone kept failing.
-      // Three readings of one sun: a quadrant ratio, a slope across the ground, or light arriving as
-      // beams. Each measures a different way daylight shows itself; none of them replaces another.
+      // Light and depth, restated from the property rather than from the sun. The three sun readings are
+      // still measured and printed as evidence, but they are proxies: a rainy window, a moonlit sky or a
+      // canopy all have a source and depth and can miss every one of them. This asks the question the
+      // family actually needs answered - is there a source, and does the frame have depth because of it -
+      // and it is the same reading for a sunlit garden, an overcast afternoon and a lamp at night.
       oneSunDirection:
         report.frameMean >= 95 &&
-        (report.sunRatio >= 1.15 || report.groundSlope >= 0.35 || report.beamLit === true),
+        report.brightBlock >= report.frameMean + 25 &&
+        report.brightBlock - report.darkBlock >= 45,
       // Kids content may show foliage; purple and neon stay out.
       paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.35,
     }

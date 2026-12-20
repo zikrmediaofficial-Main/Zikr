@@ -87,6 +87,8 @@ const TOPICS = {
     { id: "kids-reading-corner-day-sway", plate: "media/background-store/plates/kids-reading-corner-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "day" },
     { id: "kids-space-moon-push", plate: "media/background-store/plates/kids-space-moon.jpg", family: "kids", topic: "kids", move: "push", breath: 0.010, subject: "sky", mood: "awe", timeOfDay: "night" },
     { id: "kids-space-moon-pan", plate: "media/background-store/plates/kids-space-moon.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "sky", mood: "awe", timeOfDay: "night" },
+    { id: "kids-rainy-window-push", plate: "media/background-store/plates/kids-rainy-window.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "kids-rainy-window-sway", plate: "media/background-store/plates/kids-rainy-window.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "day" },
   ],
 };
 

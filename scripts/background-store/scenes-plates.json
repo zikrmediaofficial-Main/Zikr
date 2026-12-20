@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:47:55.268Z",
+  "renderedAt": "2026-12-20T02:50:30.441Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1257,6 +1257,74 @@
       },
       "chroma": {
         "meanSaturation": 0.392,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 468314,
+      "sha256": "8317a0e7e1527743b6acdc009233dec679cf6a6db461ea1fc6028bcca4c08cc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.165,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168947,
+      "sha256": "c7bf85996bf8038425292a5fc954c61c019626729b799cd29460308ec69f959a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.55,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.171,
         "floor": 0.08
       },
       "refusal": null
