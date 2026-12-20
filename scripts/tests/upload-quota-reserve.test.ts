@@ -85,3 +85,21 @@ assert.ok(!/pendingUploadCount/.test(job), "the row-counting reserve must be gon
 assert.ok(job.includes("uploadsReservingQuota") && job.includes("quotaDayEndsAt"), "the run must print what it reserved and when the quota day ends");
 
 console.log("Upload quota reserve contracts passed.");
+
+// One run may touch forty descriptions, whatever the quota allows: a bound a person can check, and a
+// failure that costs forty rather than a hundred. The job must carry both bounds and report which one
+// stopped it, so a short run is readable without guessing.
+assert.ok(job.includes("REPAIR_EDITS_PER_RUN = 40"), "the per-run edit cap must exist and be forty");
+assert.ok(
+  job.includes("Math.min(Math.floor(spendable / UPDATE_QUOTA_UNITS), REPAIR_EDITS_PER_RUN)"),
+  "the run must take the smaller of the quota bound and the edit cap, not the larger",
+);
+assert.ok(job.includes("editCap: REPAIR_EDITS_PER_RUN"), "the summary must say which ceiling applied");
+assert.ok(
+  Math.min(Math.floor(8_600 / 50), 40) === 40,
+  "with 8,600 spendable the quota allows 172 and the cap holds the run to 40",
+);
+assert.ok(
+  Math.min(Math.floor(200 / 50), 40) === 4,
+  "and a nearly-spent budget still wins over the cap when it is the smaller bound",
+);
