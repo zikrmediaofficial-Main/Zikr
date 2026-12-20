@@ -123,4 +123,42 @@ console.log("published-link-repair tests passed");
   assert.deepEqual(edited.unexplained, ["نص عربي قديم"]);
 }
 
+
+// --- somebody else's citations are not our duplicate links ---
+//
+// A prophets episode cites two or three passages, each with its own bare quran.com link under a
+// «سورة … a:b» line. The dedupe rule kept one bare URL line per ORIGIN, so the second and third
+// citation lost its link. A rehearsal over the channel on 2026-12-20 showed 643 of 643 candidates
+// would have lost at least one URL before a single edit was written.
+{
+  const { repairPublishedDescription } = await import("../../src/features/social/services/published-link-repair");
+  const citations = [
+    "المصادر القرآنية:",
+    "سورة هود 11:25-49",
+    "https://quran.com/hud/25-49",
+    "",
+    "سورة نوح 71:1-28",
+    "https://quran.com/nuh/1-28",
+    "",
+    "سورة المؤمنون 23:23-30",
+    "https://quran.com/al-muminun/23-30",
+  ].join("\n");
+  const kept = repairPublishedDescription({ description: citations, canonicalOrigin: origin });
+  assert.equal(kept.changed, false, "three citations on one origin are not a duplicate link");
+  assert.equal(kept.duplicateLinksRemoved, 0, "nothing is removed");
+  assert.equal((kept.description.match(/https:\/\/quran\.com\//gu) ?? []).length, 3, "all three quran.com links survive");
+
+  // Our own link, printed twice, is still collapsed to one.
+  const ours = ["نص", "", "الموقع: " + origin, "", origin + "/videos"].join("\n");
+  const collapsed = repairPublishedDescription({ description: ours, canonicalOrigin: origin });
+  assert.equal(collapsed.duplicateLinksRemoved, 1, "a second bare line on our own origin is still a duplicate");
+  assert.equal((collapsed.description.match(new RegExp(origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gu")) ?? []).length, 1);
+
+  // And a third-party link is never touched even when it repeats, because we do not own the citation.
+  const repeated = ["نص", "", "https://quran.com/hud/25-49", "", "https://quran.com/hud/25-49"].join("\n");
+  const untouched = repairPublishedDescription({ description: repeated, canonicalOrigin: origin });
+  assert.equal(untouched.duplicateLinksRemoved, 0, "we do not dedupe somebody else's origin");
+  assert.equal((untouched.description.match(/quran\.com/gu) ?? []).length, 2);
+}
+
 console.log("published-link-repair: links and nothing else");
