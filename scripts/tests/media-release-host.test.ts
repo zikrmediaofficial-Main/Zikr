@@ -41,6 +41,11 @@ assert.equal(assertCloudinaryVideoUrl(FILM, "youtube"), FILM);
 assert.equal(assertCloudinaryVideoUrl(CLOUDINARY_FILM, "youtube", CLOUD), CLOUDINARY_FILM);
 assert.throws(() => assertCloudinaryVideoUrl("https://example.com/x.mp4", "youtube", CLOUD),
   /trusted/, "publishing still refuses an arbitrary host");
+assert.throws(
+  () => assertCloudinaryVideoUrl("https://res.cloudinary.com/other-cloud/video/upload/v1/x.mp4", "youtube", CLOUD),
+  /configured Cloudinary cloud/,
+  "a foreign Cloudinary tenant is still refused: the release host is the only addition",
+);
 
 // The queue still recognises a generated film by its asset name after the move.
 assert.equal(isGeneratedCloudinaryVideoUrl(FILM, CLOUD), true);
