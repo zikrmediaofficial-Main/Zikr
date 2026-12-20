@@ -22,6 +22,10 @@ on:
         description: "Number of Hadith records to synchronize in this run (maximum 100)"
         required: false
         default: "75"
+      translation_slugs:
+        description: "Comma-separated article slugs to translate by name, whatever their published state. Empty runs the default query unchanged."
+        required: false
+        default: ""
 
 concurrency:
   group: zikr-english-content-sync
@@ -40,6 +44,10 @@ jobs:
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.article_batch_size || '10' }}
+      # Unset, the article query is exactly what it was: published rows with empty English fields.
+      # Set, the script selects those slugs whatever their published state and keeps only rows whose
+      # English body is empty or still the placeholder sentence.
+      TRANSLATION_SLUGS: ${{ github.event.inputs.translation_slugs || '' }}
       CONTENT_TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.content_batch_size || '10' }}
       HADITH_API_BASE_URL: https://ummahapi.com/api/hadith
       HADITH_TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.hadith_batch_size || '75' }}
