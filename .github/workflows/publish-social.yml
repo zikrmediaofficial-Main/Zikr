@@ -371,6 +371,12 @@ jobs:
         # credential READ failed (HTTP 522 from the database), and the run told the owner to
         # re-authorise an account that had never been broken. The readiness check now writes the
         # reason it measured to GITHUB_ENV, and this step says that reason instead of guessing at it.
+        #
+        # On 2026-12-20 the probe minted an access token and then read a quota refusal from Google,
+        # and this step called it a credential that could not obtain a token; the next run, four
+        # minutes later, minted a token and read the channel. A spent allowance now has its own
+        # reason and its own sentence, so no message here can send anyone to re-authorise a
+        # credential that is working.
         if: always() && env.YOUTUBE_CREDENTIAL_READY == 'false'
         shell: bash
         run: |
@@ -388,6 +394,9 @@ jobs:
               ;;
             refresh_rejected)
               echo "::error::Google refused the stored refresh token (${detail:-unknown}, HTTP $status). This one is an action for the owner: re-authorise at /admin/social/youtube/connect."
+              ;;
+            provider_quota_exceeded)
+              echo "::error::The YouTube credential is not the problem: Google minted an access token and then refused the channel read on the project's YouTube quota (${detail:-quota}, HTTP $status). Uploads are refused until the quota day resets at 00:00 Pacific. Nobody should re-authorise and no secret needs changing."
               ;;
             authenticated_call_failed)
               echo "::error::An access token was minted but could not read the channel (${detail:-HTTP $status}). That is Google answering, not the database, and it is not fixed by re-authorising."
