@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T00:26:54.875Z",
+  "renderedAt": "2026-12-20T00:56:53.687Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -407,6 +407,74 @@
       },
       "chroma": {
         "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 464131,
+      "sha256": "2570c6318dc629a0cba3c0391e032fbb75daa43f637ee3e7986f7afd270e7836",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.12,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 228919,
+      "sha256": "dbbb65dd177ffdac5da3870a5fded69e9c933718b4a7d5340847d5a8dbedb7a5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
         "floor": 0.08
       },
       "refusal": null

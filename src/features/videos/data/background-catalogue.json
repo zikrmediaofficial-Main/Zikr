@@ -20591,7 +20591,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-lane-paper-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20673,7 +20673,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-lane-paper-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20755,7 +20755,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-niche-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20837,7 +20837,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-niche-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20919,7 +20919,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "story-courtyard-night-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21001,7 +21001,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "story-courtyard-night-pan",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21083,7 +21083,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "quran-gate-dusk-pull",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21165,7 +21165,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "quran-gate-dusk-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.023Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21247,7 +21247,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "hadith-trench-night-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21329,7 +21329,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "hadith-trench-night-pan",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21411,7 +21411,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "general-courtyard-painted-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21493,7 +21493,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "general-courtyard-painted-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21522,6 +21522,170 @@
           "plate": "media/background-store/plates/painted-courtyard-night.jpg",
           "move": "sway-gentle",
           "breath": 0.016,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-room-painted-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-room-painted-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.12,
+        "changingPairs": 100,
+        "recipe": "push on painted-room-niche-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-room-painted-push",
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+          "move": "push",
+          "breath": 0.02,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-room-painted-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-room-painted-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on painted-room-niche-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-room-painted-sway",
+        "fetchedAt": "2026-12-20T00:57:01.024Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+          "move": "sway-gentle",
+          "breath": 0.022,
           "grain": 4,
           "seconds": 5
         }
@@ -21902,17 +22066,19 @@
       "family": "painted",
       "sceneIds": [
         "general-courtyard-painted-push",
+        "general-room-painted-sway",
         "general-courtyard-painted-sway",
+        "general-room-painted-push",
         "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
-        "general-courtyard-painted-push"
+        "general-room-painted-sway"
       ],
       "sceneSeconds": [
         4.9,
         4.3,
         4.6,
         4.4,
-        4.7
+        4.7,
+        4.5
       ]
     }
   ],

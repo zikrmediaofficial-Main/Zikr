@@ -58,6 +58,8 @@ const TOPICS = {
     { id: "hadith-trench-night-pan", plate: "media/background-store/plates/hadith-trench-night.jpg", family: "clay", topic: "hadith", move: "pan-lr", breath: 0.014, subject: "ruins", mood: "solemn", timeOfDay: "night" },
     { id: "general-courtyard-painted-push", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.018, subject: "city", mood: "calm", timeOfDay: "night" },
     { id: "general-courtyard-painted-sway", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "general-room-painted-push", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.020, subject: "interior", mood: "warmth", timeOfDay: "night" },
+    { id: "general-room-painted-sway", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.022, subject: "interior", mood: "calm", timeOfDay: "night" },
   ],
 };
 

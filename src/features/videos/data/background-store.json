@@ -308,6 +308,40 @@
       }
     },
     {
+      "id": "general-room-painted-push",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4
+      }
+    },
+    {
+      "id": "general-room-painted-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.022,
+        "grain": 4
+      }
+    },
+    {
       "id": "hadith-trench-night-pan",
       "kind": "clip",
       "family": "clay",
@@ -913,17 +947,19 @@
       "family": "painted",
       "sceneIds": [
         "general-courtyard-painted-push",
+        "general-room-painted-sway",
         "general-courtyard-painted-sway",
+        "general-room-painted-push",
         "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
-        "general-courtyard-painted-push"
+        "general-room-painted-sway"
       ],
       "sceneSeconds": [
         4.9,
         4.3,
         4.6,
         4.4,
-        4.7
+        4.7,
+        4.5
       ]
     },
     {

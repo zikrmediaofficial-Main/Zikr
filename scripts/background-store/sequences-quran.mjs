@@ -159,8 +159,8 @@ const PLATES = [
     id: "general-painted-courtyard",
     topic: "general",
     family: "painted",
-    sceneIds: ["general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push"],
-    sceneSeconds: [4.9, 4.3, 4.6, 4.4, 4.7],
+    sceneIds: ["general-courtyard-painted-push", "general-room-painted-sway", "general-courtyard-painted-sway", "general-room-painted-push", "general-courtyard-painted-push", "general-room-painted-sway"],
+    sceneSeconds: [4.9, 4.3, 4.6, 4.4, 4.7, 4.5],
   },
 ];
 
