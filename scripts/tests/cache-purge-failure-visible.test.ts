@@ -15,6 +15,21 @@ import { reportCachePurgeFailure, CACHE_PURGE_TITLE_PREFIX } from "../../scripts
 
 const NOW = Date.parse("2026-12-20T03:00:00Z");
 
+/**
+ * The guard prints its failure line with an `::error::` prefix, because that is how GitHub turns it
+ * into an annotation on a real run. In a test that prefix is a defect: the check passes, and the
+ * annotation still lands red on every pull request that runs the suite. On 2026-12-20 that cost two
+ * wrong diagnoses - a 403 fixture was read as a live production failure twice. The streams are
+ * captured here, and what was written is asserted at the end, so the behaviour is still checked
+ * without putting a red annotation on a green check.
+ */
+const printed: string[] = [];
+const realLog = console.log;
+const realError = console.error;
+console.log = (...args: unknown[]) => { printed.push(args.map(String).join(" ")); };
+console.error = (...args: unknown[]) => { printed.push(args.map(String).join(" ")); };
+
+
 // 1. A recent failure is live, with its paths and error intact.
 {
   const live = cachePurgeFailureIsLive(
@@ -85,3 +100,10 @@ const NOW = Date.parse("2026-12-20T03:00:00Z");
 }
 
 console.log("Cache purge failure visibility passed: live failures open a named issue, cleared ones close it, unreadable is unknown.");
+
+console.log = realLog;
+console.error = realError;
+assert.ok(
+  printed.some((line) => line.startsWith("::error::") && /cache purge failed/.test(line)),
+  "the guard must still announce the failure at error level, so a real run surfaces it; the test only keeps that line out of its own output",
+);
