@@ -794,6 +794,78 @@
       "repoPath": "media/background-store/scenes/clay-prayer-corner-dusk-sway.mp4"
     },
     {
+      "id": "clay-rooftop-terrace-dusk-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-rooftop-terrace-dusk.jpg",
+        "plateSha256": "92a4b8a0f49845aa287fbf77e6990d309a7ac5ce93d64778b5d73b959eafc52e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 321122,
+      "sha256": "b463d40711dc3cb75025b8b65604ffda9d3395d4a3c5ef01ae71a4c2434a662d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.31,
+        "changingPairs": 62.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.482,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-rooftop-terrace-dusk-push.mp4"
+    },
+    {
+      "id": "clay-rooftop-terrace-dusk-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-rooftop-terrace-dusk.jpg",
+        "plateSha256": "92a4b8a0f49845aa287fbf77e6990d309a7ac5ce93d64778b5d73b959eafc52e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 166433,
+      "sha256": "b87c444f3a572e629dcdbee13c44d882e1fae203bdc369a25a2e8fd1febe4033",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.47,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.489,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-rooftop-terrace-dusk-sway.mp4"
+    },
+    {
       "id": "clay-room-day-push",
       "topic": "general",
       "family": "clay",

@@ -101,6 +101,15 @@
       "motionScore": 0.833
     },
     {
+      "id": "clay-rooftop-terrace-dusk-sway",
+      "family": "clay",
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-rooftop-terrace-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-rooftop-terrace-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "clay-room-day-push",
       "family": "clay",
       "topic": "general",
@@ -808,8 +817,13 @@
         "clay-ablution-step-dusk-push",
         "clay-doorway-night-push",
         "clay-prayer-corner-dusk-sway",
-        "clay-well-dawn-push"
+        "clay-rooftop-terrace-dusk-sway"
       ]
+    },
+    {
+      "id": "fam-clay-dua-2",
+      "topic": "dua",
+      "plateIds": ["clay-well-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-general-1",
