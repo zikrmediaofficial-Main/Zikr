@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
+import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
@@ -46,7 +47,22 @@ export const dynamic = "force-static";
 export async function generateStaticParams() {
   const mark = readFailureMark();
   const params = await getPublishedVideoSlugs();
-  return skipPrerenderWhenReadFailed("/videos/[slug]", mark, params);
+  // A published slug is not automatically a page: the detail read applies three rules the slug
+  // list does not (the audience check, isPubliclyRenderableVideo, and the Kids fallback), and a
+  // slug it refuses must not be prerendered. On 2026-12-20 seven published slugs were in the list,
+  // the build prerendered /en/videos/<slug> for each, the render called notFound(), and Next wrote
+  // the refusal into the asset layer - 21 documents that would have served a frozen 404 until the
+  // next deploy. The guard before the upload refused it. Prerendering the slugs that resolve keeps
+  // the refusal out of the output without giving up the prerender.
+  const { slugs, refused } = await selectRenderableVideoSlugs(params, (slug) => getVideoBySlug(slug));
+  if (refused.length) {
+    console.warn(
+      `[prerender] /videos/[slug]: ${refused.length} of ${params.length} published slug(s) do not render, so they are not prerendered and will answer on demand: ${refused.slice(0, 12).join(", ")}${refused.length > 12 ? ", ..." : ""}`,
+    );
+  }
+  // Checked after the detail reads as well: a read that failed anywhere in this route is not a
+  // refusal, and it drops the whole route rather than baking the pages it could not see.
+  return skipPrerenderWhenReadFailed("/videos/[slug]", mark, slugs);
 }
 
 // A film we host: /videos/<file>.mp4, named by an entry in local-films.json.
