@@ -15,6 +15,7 @@ import { shouldTargetFacebookVideo } from "../../src/features/social/services/fa
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
 import { isRecitationAudioUrl } from "../../src/features/videos/services/recitation-approval";
+import { ttsRecitationDeclaration } from "../../src/features/videos/services/recitation-declaration";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { assertPublishedMediaIsReleaseBacked, isMediaReleaseUrl } from "../../src/features/videos/services/video-media-contract";
@@ -7669,6 +7670,25 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         };
       }
       request.content = { ...request.content, autoApprovalVerseCheck: verseCheck };
+      // A TTS film carries no recitation, and the publish gate refuses a film that stays silent
+      // about it (recitation-approval.ts judgeRecitationSource, last branch). Declaring it here means
+      // the film says so at the moment it is made, instead of someone reconstructing the declaration
+      // from a queue afterwards - three films on 2026-12-20 were refused for exactly that gap.
+      const audioRecord = request.content.audio;
+      const recitationDeclaration = ttsRecitationDeclaration({
+        audioKind:
+          audioRecord && typeof audioRecord === "object" && !Array.isArray(audioRecord)
+            ? (audioRecord as Record<string, unknown>).kind
+            : null,
+        hasRecitation: request.content.hasRecitation,
+        recitationSourceId: request.content.recitationSourceId,
+        recitationChapters: request.content.recitationChapters,
+        type: request.content.type,
+        verseCheckState: verseCheck.state,
+      });
+      if (recitationDeclaration) {
+        request.content = { ...request.content, ...recitationDeclaration };
+      }
       // Who decides that this film may publish. Off (the default), nothing here changes and the QA checklist
       // decides as before. On, the predicate decides from measurements, and a refusal fails the film here with
       // the gate and the number that failed it - it does not go to a queue that only a person could empty.
