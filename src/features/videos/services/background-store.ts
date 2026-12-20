@@ -150,6 +150,12 @@ export function pickFilmSequence(
     considered.push({ family: options.previousFamily, reason: "excluded: the previous film used it" });
   }
 
+  if (eligible.length === 1) {
+    considered.push({
+      family: eligible[0],
+      reason: "the only eligible family for this topic: the rotation has nothing to alternate with",
+    });
+  }
   if (pool.length === 0) return { sequence: null, family: null, considered };
 
   let hash = 0;

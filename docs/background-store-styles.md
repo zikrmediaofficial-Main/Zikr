@@ -629,6 +629,20 @@ renders were spent on the sixteen plates. The seven refusals were, in the order 
 
 No cell remains for this family.
 
+**How a shadow-theatre plate is moved, measured 2026-12-20.** Sixteen plates were rendered with two moves each for
+the picker. Every `sway-gentle` passed at 95.8 per cent of frame pairs changing. Seven of the eight `push` scenes
+were refused under the 50 per cent motion floor: bridge/dawn 37.5, cave/rain 25.0, mountain/dawn 33.3,
+ruins/overcast 45.8, sky/rain 41.7, street/dusk 37.5, tent/haze 29.2. The one that survived, water/lamp, did so at
+54.2 - barely.
+
+The cause is the composition, not the plate. A push zooms into the centre of the frame, and in this family the
+centre is the flat lit ground while the cut shapes sit at the edges; the camera moves and nothing in the picture
+does. A sway travels across the frame and crosses the cuts, so the cuts move against the ground.
+
+So shadow-theatre is a **sway family**: its plates are moved across the frame, not into it. This is a constraint on
+use, not a fault in the plates, and it is why the picker's store holds 25 shadow plates from 16 plates' worth of
+scenes rather than 32.
+
 ## Style seven: clay (the store's share of an existing style)
 
 Clay is not a new style and this section does not restate it. The production style lives in
