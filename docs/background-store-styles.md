@@ -356,7 +356,17 @@ Then the next cells from the matrix, made after the owner read all three and sai
   trunks behind them in progressively paler washes each still carrying pooling and a dried edge, a pale bare-paper
   path between them, and an ochre wash along the near trunk's lit side. First attempt; check PASS.
 
-Four cells remain for this family.
+- `ink-wash-sky-day` (sky / day) - the sky filling almost the whole frame in three dilutions: a broad pale wash
+  high, a darker massed cloud with a hard dried edge, one long thin wash torn sideways; a low ridge and plain in
+  the bottom sixth with one small ochre where the daylight catches the ridge. First attempt; check PASS.
+- `ink-wash-garden-overcast` (garden / overcast) - a walled garden: a mud-brick wall across the middle distance, a
+  stone basin, a bench, dry-brush stems, a bare tree in dry-brush lines, a gravel path as bare paper, one torn
+  cloud over the wall, and one ochre stroke on a single coping stone where a break in the overcast catches it.
+  **Made twice**: the first ran the ochre as a band along the whole wall top, 0.0110 against the family's ceiling
+  of 0.0092 - a plate with no lamp in it, so a fault by the ceiling's own rule - and was re-made with the accent as
+  one lit stone.
+
+Two cells remain for this family.
 
 ## What the lane taught about clay
 
