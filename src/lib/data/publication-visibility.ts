@@ -38,17 +38,17 @@ export async function getDatabasePublicationState(
       return rows[0].published === true ? "published" : "unpublished";
     } catch (error) {
       console.error(`[publication-visibility] Failed to verify ${table} slug:`, error);
-      return "unknown";
+      return "unreachable";
     }
   })();
 
   try {
     const state = await lookup;
-    const ttl = state === "unknown" ? UNKNOWN_CACHE_TTL_MS : CACHE_TTL_MS;
+    const ttl = state === "unknown" || state === "unreachable" ? UNKNOWN_CACHE_TTL_MS : CACHE_TTL_MS;
     publicationStateCache.set(cacheKey, { state, expiresAt: Date.now() + ttl });
     return state;
   } catch {
-    return "unknown";
+    return "unreachable";
   }
 }
 
@@ -104,7 +104,7 @@ export async function getDatabasePublicationStates(
           error,
         );
         return new Map(
-          batch.map((slug) => [slug, "unknown"] as const),
+          batch.map((slug) => [slug, "unreachable"] as const),
         );
       }
     })();
@@ -112,7 +112,7 @@ export async function getDatabasePublicationStates(
     const batchStates = await lookup;
     for (const slug of batch) {
       const state = batchStates.get(slug) ?? "unknown";
-      const ttl = state === "unknown" ? UNKNOWN_CACHE_TTL_MS : CACHE_TTL_MS;
+      const ttl = state === "unknown" || state === "unreachable" ? UNKNOWN_CACHE_TTL_MS : CACHE_TTL_MS;
       const cacheKey = table + ":" + slug;
       publicationStateCache.set(cacheKey, { state, expiresAt: Date.now() + ttl });
       states.set(slug, state);

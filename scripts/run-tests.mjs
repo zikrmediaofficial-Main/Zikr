@@ -45,6 +45,9 @@ const RUNNERS = {
   // Reads the baked occasions artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "ramadan-season-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports a service that reaches the database through server-only modules; the same dead-database
+  // proof as the ramadan bake test, for the companions fallback.
+  "companions-fallback-dead-database.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the baked audio artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
