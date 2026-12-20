@@ -1,0 +1,140 @@
+name: ZIKR Rewrite Published Descriptions
+
+# Puts the caption standard onto descriptions that are already published on YouTube.
+#
+# Two text-only changes: remove the labelled affiliate block ("رابط إعلاني خارجي…" plus two
+# hashtags and a shortener URL), and append the app download line in the wording the channel has
+# already published. Measured 2026-12-20 across the channel's 89 distinct public videos: 24 carried
+# the block, 88 carried no app line, 88 bodies change and 1 is already correct.
+#
+# The ids come from the store: the job reads published rows from social_publish_queue and takes
+# each row's own YouTube remote id, so nothing is pasted into a run and a re-run picks up anything
+# published since.
+#
+# Dry run by default, and it prints every before and after. A live rewrite needs mode=apply and a
+# typed confirmation, because it rewrites descriptions people have already published. Each write
+# reads the live snippet first and sends back title, categoryId and tags unchanged; only the
+# description differs. Every write records the previous description on the row, so a revert is a
+# data change rather than a guess. The job is idempotent and fails on the first write error.
+#
+# YouTube charges 50 quota units per videos.update out of a 10,000 daily budget shared with
+# uploads, so the run is bounded by `limit` and stops cleanly when Google reports quotaExceeded.
+#
+# Precondition on the app line: /api/download/android must resolve a selected release. "No release
+# is selected" is a defect in our own release process, and a link that 302s to nothing is worse
+# than no link.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run prints every before/after and writes nothing; apply rewrites live descriptions"
+        required: true
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      confirmation:
+        description: "Type APPLY_DESCRIPTION_REWRITE to authorize rewriting published descriptions"
+        required: false
+        type: string
+        default: ""
+      limit:
+        description: "How many published rows this run may scan"
+        required: false
+        type: string
+        default: "1000"
+      extra_ids:
+        description: "Optional: YouTube ids with no queue row left, comma or space separated. Fill this only from what the dry run reports as missing."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-rewrite-published-descriptions
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    if: github.ref == 'refs/heads/main' || inputs.mode == 'dry_run'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      DESCRIPTION_REWRITE_LIMIT: ${{ inputs.limit }}
+      EXTRA_VIDEO_IDS: ${{ inputs.extra_ids }}
+    steps:
+      - name: Checkout the dispatched revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Require typed confirmation before rewriting published descriptions
+        if: inputs.mode == 'apply'
+        shell: bash
+        env:
+          REWRITE_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "${REWRITE_CONFIRMATION}" = "APPLY_DESCRIPTION_REWRITE" || {
+            echo "::error::Rewriting published descriptions requires typed confirmation APPLY_DESCRIPTION_REWRITE." >&2
+            exit 1
+          }
+
+      - name: Validate the credentials this job needs
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          test -z "$missing" || {
+            echo "::error::Missing required secret(s):$missing" >&2
+            exit 1
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+
+      - name: Check the rewrite rule against the text that actually shipped
+        run: pnpm exec tsx scripts/tests/published-description-rewrite.test.ts
+
+      - name: Report every before and after (dry run)
+        if: inputs.mode == 'dry_run'
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/jobs/rewrite-published-descriptions.ts
+
+      - name: Rewrite the published descriptions
+        if: inputs.mode == 'apply'
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/jobs/rewrite-published-descriptions.ts --apply
