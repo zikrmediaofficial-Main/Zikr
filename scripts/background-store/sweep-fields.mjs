@@ -23,10 +23,21 @@ const argOf = (name, fallback) => {
 const MANIFEST = argOf("--manifest", "src/features/videos/data/background-catalogue.json");
 const asJson = args.includes("--json");
 
+// The vocabulary is the store's own, not an imported list. A value belongs here when it names something the
+// store actually draws and nothing reads it as an enum; it does not belong here when it is a typo or a value
+// borrowed from another field (the `timeOfDay: "still"` this file exists for).
+//
+// 20 Dec: the drawn families added three values the CC0-stock vocabulary never needed - `place` and `object`
+// as subjects, `morning` as a time. They are declared rather than remapped for two reasons. Nothing in the
+// renderer, the picker or the worker reads clip.subject or clip.timeOfDay - they are descriptive metadata, so
+// no query breaks - and a courtyard really is a place and a shelf of beads really is an object; rewriting 178
+// rows to call them `landscape` and `interior` would make the catalogue say something untrue to fit a list
+// written before the store drew anything. `morning` is declared for the same reason: the register treats the
+// morning light as its own reading, distinct from dawn, and the plates are drawn to it.
 const SUBJECT = new Set(["desert", "water", "sky", "mountain", "mosque", "city", "interior", "forest",
-  "cave", "ruins", "street", "field", "abstract", "landscape"]);
+  "cave", "ruins", "street", "field", "abstract", "landscape", "place", "object"]);
 const MOOD = new Set(["still", "awe", "warmth", "night", "dawn", "storm", "calm", "reflective", "solemn", "hope"]);
-const TIME = new Set(["dawn", "day", "dusk", "night"]);
+const TIME = new Set(["dawn", "day", "dusk", "night", "morning"]);
 const BAND = new Set(["low", "medium", "high", "n/a"]);
 const CATEGORY = new Set(["coverr-real", "procedural", "clay", "cc0-abstract", "cc0-still-parallax"]);
 const DEST = new Set(["film", "public"]);

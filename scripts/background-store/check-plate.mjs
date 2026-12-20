@@ -33,7 +33,7 @@ const image = arg("--image", "");
 // plate's own filename prefix (kids-…, painted-…, clay-…, paper-…, promo-…) and --family overrides it.
 // An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
 // looks like a right one is the failure this file exists to prevent.
-const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"];
+const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash", "shadow"];
 // The one ink-wash plate allowed to carry no warm accent. The owner's ruling: a family needs one cold plate and
 // an overcast shore is the right place for it, but the absence has to be a decision on one named plate, not a
 // drift that starts wherever a prompt forgot the stroke. Any other ink-wash plate measuring 0 fails.
@@ -723,7 +723,71 @@ function inkWashStats() {
   };
 }
 
-report.checks = family === "ink-wash"
+/**
+ * The shadow-theatre family's reading, set from its three calibration plates - a street at dusk, water under a
+ * lamp, a mountain at dawn - and from the constraint the register names for it: the light is the subject, so the
+ * family is the one that can drift into a large bright field and fight the text laid over it.
+ *
+ * Four properties, all measured, all with the plates' numbers beside them:
+ *
+ * - `groundIsLit`: the 95th luminance percentile is the lit ground, floor 170. Plates 214 / 204 / 184.
+ * - `groundIsWarm`: the share of pixels that are warm and lit (red 25+ above blue, luminance above 90), floor
+ *   0.25. Plates 0.461 / 0.495 / 0.479. A cool ground is not a lit surface, and this is the only family in the
+ *   store with no cool colour in it at all.
+ * - `silhouettesAreFlat`: the standard deviation of luminance inside the dark shapes (below 60), ceiling 20.
+ *   Plates 13.8 / 8.4 / 9.9. This is the family's failure sentence as a number - *if the dark shapes are lit, it
+ *   is not shadow-theatre* - because modelling inside a silhouette is exactly luminance varying within it.
+ * - `carriesTheCaption`: dark share at least 0.30 of the frame and bright share (above 150) at most 0.45. Plates
+ *   0.49/0.44/0.51 dark and 0.295/0.287/0.235 bright, against an ink-wash plate at 0.59 bright - which is the
+ *   plate the constraint exists to keep out of this family. Text needs somewhere dark to sit; the style gives it
+ *   and the style can also take it away.
+ */
+function shadowStats() {
+  const sorted = Array.from(lum).sort((a, b) => a - b);
+  const at = (q) => sorted[Math.min(sorted.length - 1, Math.round((sorted.length - 1) * q))];
+  let dark = 0, bright = 0, warmLit = 0, darkSum = 0, darkSq = 0, cool = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const { r, g, b } = px(x, y);
+    const l = lum[y * W + x];
+    if (l < 60) { dark += 1; darkSum += l; darkSq += l * l; }
+    if (l > 150) bright += 1;
+    if (r - b >= 25 && l > 90) warmLit += 1;
+    if (b - r > 12) cool += 1;
+  }
+  const n = W * H;
+  const darkMean = dark ? darkSum / dark : 0;
+  return {
+    groundP95: at(0.95),
+    darkShare: Math.round((dark / n) * 1000) / 1000,
+    brightShare: Math.round((bright / n) * 1000) / 1000,
+    warmLitShare: Math.round((warmLit / n) * 1000) / 1000,
+    coolShare: Math.round((cool / n) * 10000) / 10000,
+    silhouetteStd: dark ? Math.round(Math.sqrt(Math.max(0, darkSq / dark - darkMean * darkMean)) * 10) / 10 : 0,
+  };
+}
+
+report.checks = family === "shadow" || family === "shadow-theatre"
+  ? (() => {
+      const sh = shadowStats();
+      report.shadow = sh;
+      return {
+        // Restated for this family rather than reused. `cornerVoid` asks whether a painting left bare paper as a
+        // margin; in a shadow-theatre plate the corners are the cut shapes themselves, so street/dusk reads 0.57 of
+        // corner void for having dark buildings in every corner - the opposite of the fault. What the family needs
+        // from the frame edge is that the shadow reaches it, which is `edgeIsContent` unchanged.
+        // Restated again for this family, for the same reason holdsBehindCaption was: `edgeIsContent` asks whether
+        // the ring varies, and a plate whose dark cuts reach the frame's edge on every side has a ring that is
+        // uniformly *dark* - room/rain reads 3.7 of ring variation with the ring at 9.4 against a frame of 51.5.
+        // The fault the property names is a bare lit margin, so a ring far darker than the frame is content too.
+        edgeIsContent: report.edgeRingStd >= 10 || report.edgeRingMean <= report.frameMeanAll - 20,
+        groundIsLit: sh.groundP95 >= 170,
+        groundIsWarm: sh.warmLitShare >= 0.25 && sh.coolShare <= 0.005,
+        silhouettesAreFlat: sh.silhouetteStd <= 20,
+        carriesTheCaption: sh.darkShare >= 0.3 && sh.brightShare <= 0.45,
+        paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
+      };
+    })()
+  : family === "ink-wash"
   ? (() => {
       const ink = inkWashStats();
       report.ink = ink;
@@ -813,6 +877,7 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
+  if (report.shadow) console.log(`  ground p95 ${report.shadow.groundP95}  warm-lit ${report.shadow.warmLitShare}  cool ${report.shadow.coolShare}  silhouette std ${report.shadow.silhouetteStd}  dark ${report.shadow.darkShare}  bright ${report.shadow.brightShare}`);
   if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.deliveryAccentShare} at delivery (${report.ink.deliveryAccentPx} px) / ${report.ink.accentShare} at 216x384 (${report.ink.accentPx} px${report.ink.accentShare < 0.0005 ? ", below the floor at thumbnail size - warning only" : ""})  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

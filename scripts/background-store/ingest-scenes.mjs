@@ -19,6 +19,7 @@
  *   node scripts/background-store/ingest-scenes.mjs --table ... --dry-run
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -50,10 +51,33 @@ for (const row of table.scenes) {
   const cloudinary = existing?.storage?.cloudinary?.publicId
     ? existing.storage.cloudinary
     : { publicId: null, delivery: "upload", url: null };
-  const repoPath = row.repoPath ?? "";
+  // A scene with no committed clip still has a file the picker can open: the plate it was measured on.
+  // The picker's plate is a STILL that the renderer crossfades and moves; the clip exists to measure motion,
+  // not to be served. Pointing the store at clips made the worker fail on `-loop 1` for a video input, and
+  // it would have put 125 MB of derived video in the repository.
+  const repoPath = row.recipe?.plate ?? row.repoPath ?? "";
   const hasFile = repoPath.length > 0 && existsSync(path.join(ROOT, repoPath));
   const storage = { cloudinary };
-  if (hasFile) storage.repo = { path: repoPath, sha256: row.sha256, bytes: row.bytes };
+  if (hasFile) storage.repo = { path: repoPath };
+  // The hash of the picture this entry serves, recorded where the measurement is recorded: from the
+  // recipe when the scene was rendered from a plate, and from the file itself when the clip was measured
+  // on its own. Written once and never refreshed, so a plate re-drawn in place cannot quietly re-bind an
+  // old measurement to a new picture - emit-picker-store refuses it until its scenes are re-rendered.
+  // WHERE THE HASH CAME FROM IS PART OF THE RECORD. A hash taken from the recipe is the hash of the picture
+  // the measurement was rendered from. A hash taken from the file only proves the file has not changed since
+  // this entry was written - it does not prove the measurement was ever taken from that file. Recording both
+  // under one name would let a weaker claim be read later as the stronger one.
+  if (hasFile) {
+    const previous = catalogue.clips.find((clip) => clip.id === row.id)?.storage ?? {};
+    const fromRecipe = row.recipe?.plateSha256 ?? null;
+    const plateSha256 = fromRecipe
+      ?? previous.plateSha256
+      ?? createHash("sha256").update(readFileSync(path.join(process.cwd(), repoPath))).digest("hex");
+    storage.plateSha256 = plateSha256;
+    storage.plateHashSource = fromRecipe ? "recipe" : (previous.plateHashSource ?? "file");
+  }
+  // The rendered clip is provenance for the measurement, not the file the picker serves.
+  if (row.repoPath) storage.clip = { path: row.repoPath, sha256: row.sha256, bytes: row.bytes };
   // A scene with no committed file carries its recipe instead, which is what makes the clip
   // reproducible at render time. The file's own length is kept apart from the scene's on-screen time.
   if (row.recipe) storage.recipe = row.recipe;
@@ -120,6 +144,22 @@ for (const row of table.scenes) {
     added += 1;
   }
 }
+
+// Every clip the catalogue already holds gets the hash of the file it serves, marked as hash-from-file so the
+// weaker claim is never read as the stronger one. These are the entries no table in this script feeds - the
+// hand-built place plates and the recovered clips - and without this pass the emitting guard cannot tell a
+// re-drawn plate from an unchanged one, so it would refuse them all.
+let stamped = 0;
+for (const clip of catalogue.clips) {
+  const repoPath = clip?.storage?.repo?.path ?? "";
+  if (!repoPath || clip?.storage?.plateSha256) continue;
+  const absolute = path.join(process.cwd(), repoPath);
+  if (!existsSync(absolute)) continue;
+  clip.storage.plateSha256 = createHash("sha256").update(readFileSync(absolute)).digest("hex");
+  clip.storage.plateHashSource = clip?.storage?.recipe?.plateSha256 ? "recipe" : "file";
+  stamped += 1;
+}
+if (stamped) console.log(`ingest-scenes: stamped ${stamped} existing clips with the hash of the file they serve (hash from file)`);
 
 if (!dryRun) writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
 console.log(`ingest-scenes: ${table.topic} - ${added} added, ${updated} updated, ${refused} refused, ${catalogue.clips.length} clips in the catalogue${dryRun ? " (dry run)" : ""}`);

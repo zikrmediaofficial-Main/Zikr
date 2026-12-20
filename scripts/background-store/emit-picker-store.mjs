@@ -24,6 +24,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -42,17 +43,33 @@ function motionFraction(clip) {
   return Math.round((pct / 100) * 1000) / 1000;
 }
 
+/** The hash of the file on disk, so a measurement can be tied to the picture it measured. */
+function fileSha256(filePath) {
+  return createHash("sha256").update(readFileSync(filePath)).digest("hex");
+}
+
 const plates = [];
 const refusals = [];
 for (const clip of catalogue.clips) {
-  if (clip.category !== "clay" || !clip.pickerId) continue;
+  // A clip is admitted on its family, not on its category. This used to read
+  // `clip.category !== "clay"`, which admitted the eleven clay masters and skipped every other family
+  // before its motion, licence or path was looked at - the reason every film looked like clay.
+  const family = clip.family ?? (clip.category === "clay" ? "clay" : null);
+  if (!clip.pickerId || !family) continue;
   const score = motionFraction(clip);
   const repoPath = clip?.storage?.repo?.path ?? "";
+  const measuredPlateHash = () => clip?.storage?.plateSha256 ?? null;
   const licence = (clip.licenceLine ?? "").trim();
   const reason =
     !repoPath ? "no repo path" :
     !existsSync(path.join(ROOT, repoPath)) ? `file missing: ${repoPath}` :
     score === null ? "no motion measurement" :
+    // The guard: a measurement names the picture it was taken from. A plate re-drawn in place used to
+    // inherit the motion numbers of the file it replaced - same path, same scene ids, a measurement of a
+    // picture that no longer exists - and nothing said so. The refusal names the plate and both hashes,
+    // because "hash mismatch" on nine plates is the same silence one layer down.
+    measuredPlateHash() === null ? `no recorded plate hash: ${repoPath} has a measurement but nothing says which picture it measured` :
+    measuredPlateHash() !== fileSha256(path.join(ROOT, repoPath)) ? `the picture changed since it was measured: ${repoPath} is ${fileSha256(path.join(ROOT, repoPath)).slice(0, 16)} but the measurement recorded ${String(measuredPlateHash()).slice(0, 16)} (${clip?.storage?.plateHashSource === "recipe" ? "hash from the recipe it was rendered from" : "hash from the file, recorded at ingest"})` :
     score < FLOOR ? `under the floor: ${score}` :
     !licence ? "no one-line licence" :
     !clip.topic ? "no topic" :
@@ -63,6 +80,14 @@ for (const clip of catalogue.clips) {
   }
   plates.push({
     id: clip.pickerId,
+    family,
+    // A family can hold more than one register of its own material. Painted has two: flat poster gouache,
+    // which the family started with, and a naturalistic register with a deeper value range. Both are paint
+    // and both are usable, but a dissolve between them is a cut between two worlds - the same fault as two
+    // families in one film, one level down. The register travels on the plate so the sequence builder and
+    // the emitter can both see it. Named by the plates that taught it: painted-river-dusk (naturalistic)
+    // against painted-arcade-night (poster).
+    register: clip?.storage?.recipe?.register ?? (family === "painted" ? "poster" : null),
     topic: clip.topic,
     path: repoPath,
     cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
@@ -71,12 +96,65 @@ for (const clip of catalogue.clips) {
   });
 }
 
+// One plate is one picture file. A scene id is a plate plus a move, so the two moves of one plate both
+// arrived here and the store listed the same JPEG twice under two ids - which put the same picture in a
+// sequence twice, the exact fault the sequence builder was already fixed for. The picture is what the
+// picker serves (the worker applies the move itself), so the plate is keyed by its path and keeps the
+// better of its measured moves: a plate whose push clears the floor and whose sway does not is a usable
+// plate, not two entries.
+const byPath = new Map();
+for (const plate of plates) {
+  const held = byPath.get(plate.path);
+  if (!held) {
+    byPath.set(plate.path, plate);
+    continue;
+  }
+  if (plate.motionScore > held.motionScore) {
+    // The id has to survive: sequences name plates by id, so the winner keeps its own id and the loser
+    // is dropped rather than renamed.
+    byPath.set(plate.path, plate);
+  }
+}
+const dedupedPlates = [...byPath.values()].sort((a, b) => a.id.localeCompare(b.id));
+plates.length = 0;
+plates.push(...dedupedPlates);
+
 const byId = new Map(plates.map((p) => [p.id, p]));
+// A sequence names a plate by the id of one of its moves, and which move wins the dedupe above depends on
+// the measurement. A plate re-rendered so its other move scores higher changes the winner and the sequence
+// that named the loser is dropped whole - a family lost to a naming detail, not to a picture. The picture
+// is what the picker serves, so a name that points at the losing move is resolved to the admitted plate
+// with the same file; only a name with no admitted picture at all is refused.
+const clipById = new Map((catalogue.clips ?? []).map((clip) => [clip.id, clip]));
+const admittedByPath = new Map(plates.map((plate) => [plate.path, plate]));
 const sequences = [];
 for (const sequence of catalogue.sequences ?? []) {
-  const missing = sequence.plateIds.filter((id) => !byId.has(id));
+  const resolved = [];
+  const missing = [];
+  for (const id of sequence.plateIds) {
+    if (byId.has(id)) {
+      resolved.push(id);
+      continue;
+    }
+    const path = clipById.get(id)?.storage?.repo?.path;
+    const winner = path ? admittedByPath.get(path) : null;
+    if (winner) {
+      if (!resolved.includes(winner.id)) resolved.push(winner.id);
+      continue;
+    }
+    missing.push(id);
+  }
   if (missing.length) {
     refusals.push({ id: sequence.id, reason: `sequence names plates that are not admitted: ${missing.join(", ")}` });
+    continue;
+  }
+  sequence.plateIds = resolved;
+  const registers = new Set(sequence.plateIds.map((id) => byId.get(id)?.register).filter(Boolean));
+  if (registers.size > 1) {
+    refusals.push({
+      id: sequence.id,
+      reason: `a sequence cannot crossfade two registers of one family: ${[...registers].sort().join(" and ")}`,
+    });
     continue;
   }
   if (sequence.plateIds.length < 2) {
