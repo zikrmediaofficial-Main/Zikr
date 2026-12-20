@@ -418,6 +418,30 @@ export function isMediaReleaseUrl(value: string): boolean {
   }
 }
 
+/**
+ * Refuse to publish a release-hosted film with a metered poster.
+ *
+ * Moving a master to the release fixes the video and leaves the image behind: the card still asks
+ * Cloudinary for a frame on every view, and the row still depends on the account whose credits are
+ * spent. This is the check at publish, not a rule someone remembers - the factory writes both URLs
+ * in one place, and a row that reaches published with a Cloudinary host next to a release master
+ * fails here instead of shipping.
+ */
+export function assertPublishedMediaIsReleaseBacked(media: {
+  videoUrl?: unknown;
+  thumbnailUrl?: unknown;
+}): void {
+  const videoUrl = typeof media.videoUrl === "string" ? media.videoUrl.trim() : "";
+  if (!isMediaReleaseUrl(videoUrl)) return;
+  const thumbnailUrl = typeof media.thumbnailUrl === "string" ? media.thumbnailUrl.trim() : "";
+  if (/^https:\/\/res\.cloudinary\.com\//i.test(thumbnailUrl)) {
+    throw new Error(
+      "A release-hosted film cannot be published with a Cloudinary poster; move the poster to the release too: " +
+        thumbnailUrl,
+    );
+  }
+}
+
 export function isTrustedGeneratedMediaUrl(parsed: URL): boolean {
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
   if (parsed.hostname === "res.cloudinary.com") return true;
