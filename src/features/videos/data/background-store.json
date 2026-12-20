@@ -758,6 +758,24 @@
       }
     },
     {
+      "id": "kids-space-moon-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-space-moon.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:30:46.456Z",
+  "renderedAt": "2026-12-20T02:47:55.268Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1189,6 +1189,74 @@
       },
       "chroma": {
         "meanSaturation": 0.271,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-space-moon-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "push",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 244635,
+      "sha256": "6d64b71163a69fad273ed040d42187ea3b65b7cf32af20867478713797a2d2b5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.26,
+        "changingPairs": 8.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": "motion 8.3% under the 50% floor"
+    },
+    {
+      "id": "kids-space-moon-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173408,
+      "sha256": "189e6ddf6b228c21d8d7e9bdf7e227e304e5bc917b7831e29c472986b90daa16",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.29,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.392,
         "floor": 0.08
       },
       "refusal": null

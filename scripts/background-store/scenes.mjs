@@ -85,6 +85,8 @@ const TOPICS = {
     { id: "kids-mosque-courtyard-day-push", plate: "media/background-store/plates/kids-mosque-courtyard-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "mosque", mood: "hope", timeOfDay: "day" },
     { id: "kids-reading-corner-day-push", plate: "media/background-store/plates/kids-reading-corner-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "calm", timeOfDay: "day" },
     { id: "kids-reading-corner-day-sway", plate: "media/background-store/plates/kids-reading-corner-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-space-moon-push", plate: "media/background-store/plates/kids-space-moon.jpg", family: "kids", topic: "kids", move: "push", breath: 0.010, subject: "sky", mood: "awe", timeOfDay: "night" },
+    { id: "kids-space-moon-pan", plate: "media/background-store/plates/kids-space-moon.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "sky", mood: "awe", timeOfDay: "night" },
   ],
 };
 
