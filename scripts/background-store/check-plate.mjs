@@ -19,7 +19,7 @@
  * Usage: node scripts/background-store/check-plate.mjs --image /tmp/plate.jpg [--json]
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -58,6 +58,48 @@ function declaredFamily(path) {
   return null;
 }
 const family = explicitFamily ?? familyFromName ?? declaredFamily(image) ?? null;
+/**
+ * `--calibrate`: the promo family's controls, made executable.
+ *
+ * A threshold with a story behind it is worth less than a threshold that re-measures its own controls. This
+ * mode draws the two controls the family's numbers were set from and asserts them, so anyone can check the
+ * claim without having been in the room:
+ *
+ * - a pure gradient (the promo renderer's own grounds are this shape) must measure under 0.10 of texture,
+ *   which is what "a gradient is not texture" means as a number;
+ * - every promo ground in the plates directory must pass the family's checks;
+ * - and the spread of the grounds must sit well under a place plate's, which is the "quiet" control.
+ */
+if (args.includes("--calibrate")) {
+  const tmp = execFileSync("mktemp", ["-d"], { encoding: "utf8" }).trim();
+  const controlPath = `${tmp}/control-gradient.jpg`;
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i",
+    "gradients=s=1280x844:c0=0x0E4B45:c1=0x072E2A:x0=0:y0=0:x1=0:y1=844:d=1",
+    "-frames:v", "1", controlPath]);
+  const control = promoStats(controlPath);
+  const rows = [];
+  const dir = new URL("../../media/background-store/plates/", import.meta.url).pathname;
+  for (const name of readdirSync(dir).filter((f) => f.startsWith("promo-") && f.endsWith(".jpg")).sort()) {
+    rows.push({ name, ...promoStats(`${dir}${name}`) });
+  }
+  const failures = [];
+  if (control.texture >= 0.1) failures.push(`the pure-gradient control measures ${control.texture} of texture, expected under 0.10`);
+  if (rows.length === 0) failures.push("no promo grounds found to check");
+  for (const row of rows) {
+    if (row.texture < 0.35) failures.push(`${row.name}: texture ${row.texture} under the 0.35 floor`);
+    if (row.topStd > 6 || row.lowStd > 8) failures.push(`${row.name}: bands ${row.topStd}/${row.lowStd} over the 6/8 ceilings`);
+    if (row.portraitKeep < 0.6 || row.landscapeKeep < 0.6) failures.push(`${row.name}: crops keep ${row.portraitKeep}/${row.landscapeKeep}, under 0.6`);
+  }
+  console.log(`control: pure gradient   texture ${control.texture}  (the family's floor is 0.35; the grounds must sit above it)`);
+  for (const r of rows) console.log(`ground:  ${r.name.padEnd(30)} texture ${String(r.texture).padEnd(5)} top ${String(r.topStd).padEnd(5)} low ${String(r.lowStd).padEnd(5)} keep ${r.portraitKeep}/${r.landscapeKeep}`);
+  if (failures.length) {
+    console.log(`CALIBRATION FAILED\n  ${failures.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`CALIBRATION HOLDS: ${rows.length} grounds, control at ${control.texture}`);
+  process.exit(0);
+}
+
 if (!image) {
   console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo] [--json]");
   process.exit(2);
