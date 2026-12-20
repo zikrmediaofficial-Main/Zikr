@@ -294,6 +294,13 @@ that keeps the spelling. That is the same failure as a contrast sweep that canno
 confusion from the world's answer, and it is worse here, because a test's verdict is trusted without
 being re-derived.
 
+**A guard that reads spelling can be tripped by a comment about the rule.** `verify-release-contract`
+is a text match, not a parse: it fails a file that contains `next: { revalidate` anywhere, and a comment
+that quotes the forbidden pattern to explain why it is forbidden trips it exactly as code does. The
+infrastructure lane hit that by writing the explanation into the file. When touching a file guarded
+that way, phrase the note around the rule rather than reproducing the pattern - and when you own the
+guard, prefer a parse over a match, or at minimum match code and ignore comments.
+
 **The rule for new contract tests, stated once and applied everywhere:**
 
 - Assert the observable behaviour: the order of calls, the shape of the output, the query that
