@@ -179,7 +179,24 @@ async function updateDescription(token: string, video: Video, description: strin
 
 async function main(): Promise<Summary> {
   const canonicalOrigin = canonicalPublicOrigin();
-  const dryRun = (process.env.REPAIR_LINK_DRY_RUN ?? "").trim().toLowerCase() === "true";
+  // The mode must be stated. It used to be an inverted flag - absence of REPAIR_LINK_DRY_RUN meant a
+  // LIVE repair - so a forgotten variable spent real quota on the channel, and the wake prompt that
+  // drove this job said "the real run with REPAIR_LINK_DRY_RUN=false" while the code read the absence
+  // as live. A rehearsal must never be the thing you get by forgetting something.
+  const legacyFlag = (process.env.REPAIR_LINK_DRY_RUN ?? "").trim();
+  if (legacyFlag) {
+    throw new Error(
+      "REPAIR_LINK_DRY_RUN is retired and must not be set (it was ".concat(legacyFlag, "). Set REPAIR_LINK_MODE=dry for a rehearsal or REPAIR_LINK_MODE=live to repair."),
+    );
+  }
+  const mode = (process.env.REPAIR_LINK_MODE ?? "").trim().toLowerCase();
+  if (mode !== "dry" && mode !== "live") {
+    throw new Error(
+      'REPAIR_LINK_MODE must be stated as "dry" (rehearse, change nothing) or "live" (repair). ' +
+        "It is required because the old flag read a missing variable as a live repair.",
+    );
+  }
+  const dryRun = mode === "dry";
   const quotaBudget = bounded("REPAIR_LINK_QUOTA_UNITS", 9_000, UPDATE_QUOTA_UNITS, 10_000);
   const pendingUploads = await queuedUploadRows();
   const reserve = reserveForUploads(pendingUploads, new Date());
@@ -207,8 +224,13 @@ async function main(): Promise<Summary> {
   };
 
   if (maxUpdates === 0) {
-    console.log("[repair-channel-links] No quota left after reserving uploads:", JSON.stringify(summary));
-    return summary;
+    // Standing down used to return here, before the channel was listed, so the run printed
+    // candidates: 0 and the backlog read as empty when it was 635. A pass that cannot spend must
+    // still say what is waiting.
+    console.log(
+      "[repair-channel-links] No quota left after reserving uploads; measuring the backlog without repairing:",
+      JSON.stringify({ reservedForUploads, quotaBudget }),
+    );
   }
 
   const token = await accessToken();
