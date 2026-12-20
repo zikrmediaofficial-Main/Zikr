@@ -3,8 +3,9 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
-import { getVideoBySlug } from '@/features/videos/services/videos';
+import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
+import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
@@ -18,6 +19,19 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 // prerender, and getVideoBySlug keeps its no-store read.
 
 const loadVideo = cache((slug: string) => getVideoBySlug(slug));
+
+// The slugs that exist, so this route is prerendered for them. Without generateStaticParams the
+// route is purely dynamic, and on a dynamic route inside a segment with a loading.tsx the shell is
+// flushed with a 200 before generateMetadata resolves - measured on 20 December: a slug that does
+// not exist answered 200, while /hadith/bukhari/999999 answered 404 because that route declares its
+// params. Verify a 404 by fetching the URL; reading the throw proves nothing.
+//
+// A read that fails at build returns no params rather than freezing a fallback into the output.
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await getPublishedVideoSlugs();
+  return skipPrerenderWhenReadFailed("/videos/[slug]", mark, params);
+}
 
 // A film we host: /videos/<file>.mp4, named by an entry in local-films.json.
 const SITE_FILM_PATH = /^\/videos\/[A-Za-z0-9._-]+\.mp4$/;
