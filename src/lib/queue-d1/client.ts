@@ -26,22 +26,28 @@ async function readConfig(name: string): Promise<string> {
   return ((await getSecretValue(name)) ?? process.env[name] ?? '').trim();
 }
 
+export type QueueStore = 'postgres' | 'd1' | 'supabase';
+
 /**
  * Which store answers a queue call. Synchronous on purpose.
  *
  * This sits in front of every Supabase admin REST call in the codebase, including calls on a
  * request path that must not gain an await it did not have: scripts/tests/supabase-admin-rest-abort
  * exists because cancellation has to reach the fetch, and an extra async hop before the fetch is
- * enough to change when that cancellation lands. So the decision reads the environment, and only
- * the call that has already decided to route to D1 pays for resolving the gateway secret.
+ * enough to change when that cancellation lands.
  *
- * No flag: D1 when a gateway is configured, Supabase otherwise. A runner without the gateway
- * secret keeps the old path rather than failing every queue call.
+ * QUEUE_BACKEND decides, and it is set in the workflow rather than inferred, so the cutover is a
+ * line somebody can see and revert:
+ *   postgres  the runner talks to Postgres directly (the factory's path)
+ *   d1        the Worker gateway over a D1 binding (the fallback, and the admin's route)
+ *   supabase  the old path, which is what 6 January's comparison needs
+ * With no flag: D1 when a gateway is configured, Supabase otherwise.
  */
-export function queueStoreMode(): 'd1' | 'supabase' {
-  const mode = (process.env.QUEUE_STORE ?? '').trim().toLowerCase();
+export function queueStoreMode(): QueueStore {
+  const mode = (process.env.QUEUE_BACKEND ?? process.env.QUEUE_STORE ?? '').trim().toLowerCase();
   if (mode === 'supabase') return 'supabase';
   if (mode === 'd1') return 'd1';
+  if (mode === 'postgres') return 'postgres';
   return (process.env.QUEUE_GATEWAY_URL ?? '').trim() ? 'd1' : 'supabase';
 }
 
@@ -115,6 +121,14 @@ export async function queueRequest<T>(path: string, init?: QueueInit): Promise<T
   }
 
   const method = (init?.method ?? 'GET').toUpperCase();
+
+  if (queueStoreMode() === 'postgres') {
+    // Imported dynamically so the Node driver never enters a Worker bundle: the Worker path is D1,
+    // and only the runner ever takes this branch.
+    const mod = await import(/* webpackIgnore: true */ '../queue-pg/client');
+    return mod.pgRequest<T>(path, { method, headers: init?.headers, body: init?.body });
+  }
+
   const payload = await callGateway(path, method, body, prefer, init);
   if (method !== 'GET' && method !== 'HEAD' && prefer.return !== 'representation') return undefined as T;
   return payload.rows as T;
@@ -122,6 +136,10 @@ export async function queueRequest<T>(path: string, init?: QueueInit): Promise<T
 
 /** The equivalent of Prefer: count=exact - an exact count, never a 0/1 guess. */
 export async function queueExactCount(table: string): Promise<number> {
+  if (queueStoreMode() === 'postgres') {
+    const mod = await import(/* webpackIgnore: true */ '../queue-pg/client');
+    return mod.pgExactCount(table);
+  }
   const payload = await callGateway(`/rest/v1/${table}?select=*&limit=1`, 'GET', undefined, { count: 'exact' });
   return Number(payload.count ?? 0);
 }

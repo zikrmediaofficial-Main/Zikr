@@ -71,7 +71,7 @@ import { toPostgresParams } from "../../src/lib/queue-gateway/postgrest";
   const filter = term("target_platforms", "cs.{youtube}", "postgres");
   assert.equal(
     filter.sql,
-    "EXISTS (SELECT 1 FROM jsonb_array_elements_text(\"target_platforms\") AS element WHERE element = ?)",
+    "EXISTS (SELECT 1 FROM unnest(\"target_platforms\") AS element WHERE element = ?)",
   );
 }
 

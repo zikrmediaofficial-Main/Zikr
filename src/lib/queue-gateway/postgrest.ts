@@ -101,7 +101,7 @@ export function term(rawKey: string, rawValue: string, dialect: Dialect = 'sqlit
       const parts = inner ? inner.split(',').filter(Boolean) : [];
       if (parts.length === 0) return { sql: '1 = 1', params: [] };
       const clauses = parts.map(() => dialect === 'postgres'
-        ? `EXISTS (SELECT 1 FROM jsonb_array_elements_text(${col}) AS element WHERE element = ?)`
+        ? `EXISTS (SELECT 1 FROM unnest(${col}) AS element WHERE element = ?)`
         : `EXISTS (SELECT 1 FROM json_each(${col}) WHERE json_each.value = ?)`);
       return { sql: clauses.join(' AND '), params: parts };
     }
