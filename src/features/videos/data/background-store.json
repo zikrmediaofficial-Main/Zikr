@@ -848,6 +848,78 @@
       }
     },
     {
+      "id": "painted-arcade-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-arcade-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-arcade-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-arcade-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-cave-lantern-night-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-cave-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "painted-cave-lantern-night-sway",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-cave-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
       "id": "painted-desert-campfire-night-pan",
       "kind": "clip",
       "family": "painted",

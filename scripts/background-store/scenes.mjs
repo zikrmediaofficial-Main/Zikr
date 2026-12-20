@@ -95,6 +95,10 @@ const TOPICS = {
     { id: "painted-harbour-night-sway", plate: "media/background-store/plates/painted-harbour-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "water", mood: "calm", timeOfDay: "night" },
     { id: "painted-desert-campfire-night-pan", plate: "media/background-store/plates/painted-desert-campfire-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "desert", mood: "awe", timeOfDay: "night" },
     { id: "painted-desert-campfire-night-sway", plate: "media/background-store/plates/painted-desert-campfire-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "desert", mood: "warmth", timeOfDay: "night" },
+    { id: "painted-arcade-night-pan", plate: "media/background-store/plates/painted-arcade-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "mosque", mood: "reflective", timeOfDay: "night" },
+    { id: "painted-arcade-night-sway", plate: "media/background-store/plates/painted-arcade-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "mosque", mood: "calm", timeOfDay: "night" },
+    { id: "painted-cave-lantern-night-pan", plate: "media/background-store/plates/painted-cave-lantern-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "cave", mood: "awe", timeOfDay: "night" },
+    { id: "painted-cave-lantern-night-sway", plate: "media/background-store/plates/painted-cave-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "cave", mood: "calm", timeOfDay: "night" },
   ],
 };
 

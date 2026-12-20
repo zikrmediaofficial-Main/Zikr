@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T03:08:51.954Z",
+  "renderedAt": "2026-12-20T03:13:15.888Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1529,6 +1529,142 @@
       },
       "chroma": {
         "meanSaturation": 0.509,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208200,
+      "sha256": "312c3a626c4da5a35e6f93b0f0fdce12b01c28aa98044bb85cbfb1093ff3f0ff",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.353,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221765,
+      "sha256": "aaf6622699c06f4ea63bb0e8a09d4fb975ff8b3ee2751a806ad5e4f3b273b5c4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.4,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.348,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 229228,
+      "sha256": "64eda498b76ef70d360416956349a7398f31ff53a6751a52f56631f09b417d2c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212213,
+      "sha256": "dbe2d02c2bf953bedde928a4835f352d85f59c7ebebd6fd149e16349ed8aabeb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.09,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.391,
         "floor": 0.08
       },
       "refusal": null
