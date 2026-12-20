@@ -1,6 +1,7 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { PRODUCTION_URL } from "@/lib/site";
 import { isVideoContentType } from "@/features/videos/services/video-publish-approval";
+import { recordCachePurgeFailure } from "@/features/social/services/cache-purge-failure";
 
 /**
  * "Published" and "visible" are two states, and what sits between them is a cache.
@@ -21,6 +22,19 @@ import { isVideoContentType } from "@/features/videos/services/video-publish-app
  */
 
 const CACHE_VERSION_ID = "public-pages";
+
+/**
+ * A purge that did not happen. Distinct from any other retirement failure so the catch below can
+ * record it as the named condition the stall guard watches.
+ */
+export class CachePurgeError extends Error {
+  readonly paths: readonly string[];
+  constructor(message: string, paths: readonly string[]) {
+    super(message);
+    this.name = "CachePurgeError";
+    this.paths = paths;
+  }
+}
 
 export type SocialPublishOutcome = "published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed";
 
@@ -76,7 +90,7 @@ export function defaultCacheRetirementDeps(): CacheRetirementDeps {
       const site = (process.env.SITE_URL || PRODUCTION_URL || "").replace(/\/$/, "");
       // No secret means no purge, and that is said out loud rather than swallowed: the bump below
       // will still retire the cache while the version read works, and will not while it does not.
-      if (!secret) throw new Error("CACHE_PURGE_SECRET is not set, so a bumped cache cannot be purged");
+      if (!secret) throw new CachePurgeError("CACHE_PURGE_SECRET is not set, so a bumped cache cannot be purged", paths);
       const response = await fetch(`${site}/api/internal/cache/purge`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-zikr-cache-purge": secret },
@@ -84,7 +98,7 @@ export function defaultCacheRetirementDeps(): CacheRetirementDeps {
       });
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
-        throw new Error(`cache purge failed: HTTP ${response.status} ${detail.slice(0, 200)}`);
+        throw new CachePurgeError(`cache purge failed: HTTP ${response.status} ${detail.slice(0, 200)}`, paths);
       }
       const body = (await response.json().catch(() => null)) as { purged?: unknown; requested?: unknown } | null;
       return { purged: Number(body?.purged ?? 0), requested: Number(body?.requested ?? paths.length) };
@@ -180,6 +194,15 @@ export async function retireCacheForPublishOutcome(
       input.contentId,
       error instanceof Error ? error.message : String(error),
     );
+    // A purge failure is the one retirement failure a person has to see: the bump happened, the page
+    // did not retire, and nothing retries it. It is recorded for the stall guard to raise as a named
+    // condition - not thrown, because the film is already on the channel and a throw would hand the
+    // queue row back for a second publish, which is the one thing that must not happen.
+    if (error instanceof CachePurgeError) {
+      await recordCachePurgeFailure({ paths: error.paths, error: error.message }).catch(recordError => {
+        console.error("[social-publishing] could not record the cache purge failure:", recordError instanceof Error ? recordError.message : String(recordError));
+      });
+    }
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
 }

@@ -29,6 +29,7 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
+import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -797,11 +798,64 @@ function reconnectTargets(failures: AuthFailure[]) {
   return [...new Set(failures.map((failure) => reauthHint(failure.platform)))];
 }
 
+/**
+ * A cache purge that failed after a publish, as its own named condition.
+ *
+ * The purge is what retires a page when the version read cannot - and from 21 December a 402 leaves
+ * the Worker on the static token, where a bump changes no key. So a purge failure means a published
+ * change is not visible and nothing retries it. It is deliberately NOT part of the stall verdict:
+ * the queue is healthy in that case, and folding it into the stall alarm would make a healthy queue
+ * read as a stall. Its own issue, its own name, closed when the record clears.
+ */
+export const CACHE_PURGE_TITLE_PREFIX = "STALL: a published page did not retire";
+
+export async function reportCachePurgeFailure(
+  now: number,
+  deps: {
+    read: () => Promise<unknown>;
+    openOrUpdate: (title: string, body: string, prefix: string) => Promise<string>;
+    close: (comment: string, prefix: string) => Promise<string>;
+  },
+): Promise<string> {
+  let stored: unknown;
+  try {
+    stored = await deps.read();
+  } catch (error) {
+    // An unreadable record is an unknown, not a pass - the same rule the queue read follows.
+    return "cache purge: record unreadable (" + (error instanceof Error ? error.message : String(error)) + ")";
+  }
+  const live = cachePurgeFailureIsLive(stored, now);
+  if (!live) return deps.close("The cache purge is no longer failing. This issue closes itself.", CACHE_PURGE_TITLE_PREFIX);
+  const body = [
+    "A publish bumped the cache version and the purge that follows it failed, at " + live.at + ".",
+    "",
+    "- Error: " + live.error,
+    "- Paths: " + (live.paths.length ? live.paths.join(", ") : "none recorded"),
+    "",
+    "What this means: the version token in the cache key retires pages while it can be read. When it cannot - a 402, an outage - the Worker falls back to the static token and a bump changes no key, so the purge is the only thing that retires the page. If the purge is failing in that state, the change is live in the database and not on the site, and nothing retries it.",
+    "",
+    "This is not a publishing stall: the queue is fine. The issue closes itself when a later purge succeeds.",
+  ].join("\n");
+  console.error("[publish-stall-guard] CACHE PURGE FAILING: " + live.error);
+  console.log("::error::The cache purge failed after a publish, so a published change is not visible on the site. " + live.error);
+  return deps.openOrUpdate(CACHE_PURGE_TITLE_PREFIX + " (" + live.at.slice(0, 16) + "Z)", body, CACHE_PURGE_TITLE_PREFIX);
+}
+
 async function main() {
   const graceMinutes = nonNegative("STALL_GRACE_MINUTES", 90);
   const silenceHours = positive("STALL_SILENCE_HOURS", 14);
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
   const now = Date.now();
+
+  // Reported on its own, before the queue verdict, and never folded into it: a purge failure leaves
+  // the queue healthy while a published change stays invisible, and one alarm must not claim to be
+  // the other.
+  const cachePurgeResult = await reportCachePurgeFailure(now, {
+    read: readCachePurgeFailure,
+    openOrUpdate: (title, body, prefix) => openOrUpdateStallIssue(title, body, prefix),
+    close: (comment, prefix) => closeStallIssues(comment, prefix),
+  });
+  console.log("[publish-stall-guard] " + cachePurgeResult);
 
   // The two reads the whole verdict rests on. They used to be bare awaits, so a database that could
   // not be reached ended the run with an uncaught abort: "Failed to run: This operation was aborted",
