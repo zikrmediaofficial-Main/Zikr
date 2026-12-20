@@ -286,7 +286,13 @@ if [[ "${#missing_versions[@]}" -gt 0 ]]; then
       python3 scripts/supabase-management-sql.py "INSERT INTO supabase_migrations.schema_migrations (version) VALUES ('${version}') ON CONFLICT DO NOTHING" >/dev/null
     done
   else
-    supabase migration repair --db-url "$SUPABASE_DB_URL" --status applied "${missing_versions[@]}"
+    # --yes, because this script never runs at a terminal. Supabase CLI v3.2.0 asks for
+    # confirmation before it marks versions applied, and a run with no TTY cannot answer: on
+    # 2026-12-20 that turned a history-only reconciliation into "Confirmation required ... Nothing
+    # was changed" and exit 1, after the schema parity check had already passed. The repair is
+    # history-only by construction - the diff above proved the schema matches the replayed chain,
+    # and nothing here re-executes SQL.
+    supabase migration repair --db-url "$SUPABASE_DB_URL" --status applied --yes "${missing_versions[@]}"
   fi
 fi
 
