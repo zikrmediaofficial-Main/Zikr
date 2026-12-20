@@ -26,13 +26,23 @@ async function readConfig(name: string): Promise<string> {
   return ((await getSecretValue(name)) ?? process.env[name] ?? '').trim();
 }
 
-export async function queueStoreMode(): Promise<'d1' | 'supabase'> {
-  const mode = (await readConfig('QUEUE_STORE')).toLowerCase();
+/**
+ * Which store answers a queue call. Synchronous on purpose.
+ *
+ * This sits in front of every Supabase admin REST call in the codebase, including calls on a
+ * request path that must not gain an await it did not have: scripts/tests/supabase-admin-rest-abort
+ * exists because cancellation has to reach the fetch, and an extra async hop before the fetch is
+ * enough to change when that cancellation lands. So the decision reads the environment, and only
+ * the call that has already decided to route to D1 pays for resolving the gateway secret.
+ *
+ * No flag: D1 when a gateway is configured, Supabase otherwise. A runner without the gateway
+ * secret keeps the old path rather than failing every queue call.
+ */
+export function queueStoreMode(): 'd1' | 'supabase' {
+  const mode = (process.env.QUEUE_STORE ?? '').trim().toLowerCase();
   if (mode === 'supabase') return 'supabase';
   if (mode === 'd1') return 'd1';
-  // No flag: D1 when the gateway is configured, Supabase otherwise. A runner without the gateway
-  // secret keeps the old path rather than failing every queue call.
-  return (await gatewayUrl()) ? 'd1' : 'supabase';
+  return (process.env.QUEUE_GATEWAY_URL ?? '').trim() ? 'd1' : 'supabase';
 }
 
 async function gatewayUrl(): Promise<string | null> {

@@ -96,7 +96,7 @@ async function restRequest<T>(
   // over a D1 binding. The flag is the way back: QUEUE_STORE=supabase puts every table on the old
   // path again, which is what 6 January's comparison needs.
   const queueTable = queueTableOf(path);
-  if (queueTable && (await queueStoreMode()) === "d1") {
+  if (queueTable && queueStoreMode() === "d1") {
     return queueRequest<T>(path, {
       method: init?.method,
       headers: init?.headers as Record<string, string> | undefined,
@@ -248,7 +248,7 @@ export async function supabaseServerAdminCount(table: string): Promise<number> {
  * Unlike the legacy display-count helper, this never substitutes a boolean 0/1.
  */
 export async function supabaseServerAdminExactCount(table: string): Promise<number> {
-  if (table in QUEUE_TABLES && (await queueStoreMode()) === "d1") {
+  if (table in QUEUE_TABLES && queueStoreMode() === "d1") {
     return queueExactCount(table);
   }
   const url = await getSupabaseUrl();
