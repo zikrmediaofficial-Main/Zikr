@@ -1,0 +1,50 @@
+name: Videos refusal probe (throwaway)
+
+# Two questions, one read-only pass:
+#
+# 1. Why do seven published films refuse to render? generateStaticParams dropped them and the build
+#    says so by name. The predicate is isPubliclyRenderableVideo(row) = Boolean(resolveVideoMediaUrl(row)),
+#    so the answer is whichever field makes that return null - and the probe calls the real function
+#    rather than restating it.
+#
+# 2. Do the repointed rows agree with the media contract? The rescue lane moved six rows to github.com
+#    masters. isTrustedGeneratedMediaUrl accepts github.com only under
+#    /zikrmediaofficial-Main/Zikr/releases/download/. A repointed row whose URL is not trusted stops
+#    rendering, and the next prerender count rises - a regression reaching visitors.
+#
+# Dispatch-only, read-only, no writes. Delete this workflow and scripts/probes/videos-refusal-probe.mjs
+# once the rows are known.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ask the table
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so this probe cannot read the table"
+            exit 1
+          fi
+          node --import tsx --conditions=react-server scripts/probes/videos-refusal-probe.mjs | tee /tmp/refusal.log
