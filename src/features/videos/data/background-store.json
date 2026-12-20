@@ -20,6 +20,15 @@
       "motionScore": 0.875
     },
     {
+      "id": "clay-courtyard-dawn-rain-push",
+      "family": "clay",
+      "topic": "general",
+      "path": "media/background-store/plates/clay-courtyard-dawn-rain.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-courtyard-dawn-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-courtyard-lamp-night-sway",
       "family": "clay",
       "topic": "general",
@@ -63,6 +72,15 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-niche-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "clay-prayer-corner-dusk-sway",
+      "family": "clay",
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-prayer-corner-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-prayer-corner-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
     },
     {
       "id": "clay-room-day-push",
@@ -751,16 +769,17 @@
       "id": "fam-clay-general-1",
       "topic": "general",
       "plateIds": [
+        "clay-courtyard-dawn-rain-push",
         "clay-courtyard-lamp-night-sway",
         "clay-desert-overcast-push",
-        "clay-mosque-dawn-sway",
-        "clay-mosque-night-push"
+        "clay-mosque-dawn-sway"
       ]
     },
     {
       "id": "fam-clay-general-2",
       "topic": "general",
       "plateIds": [
+        "clay-mosque-night-push",
         "clay-niche-dawn-push",
         "clay-room-day-push",
         "clay-wall-dawn-push"

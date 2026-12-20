@@ -142,6 +142,76 @@
       "refusal": null
     },
     {
+      "id": "clay-courtyard-dawn-rain-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-courtyard-dawn-rain.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 401411,
+      "sha256": "95283774542d663d2ebd76452ca3f8dd6d6527df3dba03a4cb797a8a1be50339",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.5,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.208,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-courtyard-dawn-rain-push.mp4"
+    },
+    {
+      "id": "clay-courtyard-dawn-rain-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-courtyard-dawn-rain.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 184148,
+      "sha256": "37f9fc3f3cac5ac965cec7925ae6ec85deedc266cfeff805fdfac47b5b501e38",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.81,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.216,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-courtyard-dawn-rain-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-lamp-night-push",
       "topic": "general",
       "family": "clay",
@@ -490,6 +560,76 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-niche-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-prayer-corner-dusk-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "prayer-corner",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-prayer-corner-dusk.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 306131,
+      "sha256": "567c0d02b6add83600bd6d19eba057db0de6dfc904fc8ace1cbc29c2587acf6c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.96,
+        "changingPairs": 45.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.495,
+        "floor": 0.08
+      },
+      "refusal": "motion 45.8% under the 50% floor",
+      "repoPath": "media/background-store/scenes/clay-prayer-corner-dusk-push.mp4"
+    },
+    {
+      "id": "clay-prayer-corner-dusk-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "prayer-corner",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-prayer-corner-dusk.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 150165,
+      "sha256": "7df364648d314ebfe183ad6dae9c61b3f67ad0d1a2d4081f6f3ce404f5f5126f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.45,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.511,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-prayer-corner-dusk-sway.mp4"
     },
     {
       "id": "clay-room-day-push",
