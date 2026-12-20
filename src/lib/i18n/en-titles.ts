@@ -197,6 +197,10 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Sign in",
     description: "Sign in to or create an account on ZIKR.",
   },
+  "/auth/register": {
+    title: "Create an account",
+    description: "Create a ZIKR account to keep your bookmarks, reading progress and preferences.",
+  },
   "/profile": {
     title: "Your Profile",
     description: "Manage your account details and reading preferences on ZIKR.",

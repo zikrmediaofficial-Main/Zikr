@@ -286,6 +286,9 @@
       "path": "/en/auth/login"
     },
     {
+      "path": "/en/auth/register"
+    },
+    {
       "path": "/en/auth/reset"
     },
     {
