@@ -9,7 +9,7 @@ import { POSTER_TOFU_MIN_LINE_SHARE, POSTER_TOFU_MIN_ROW, scorePosterGlyphs } fr
 // Arabic correctly. The gate has to separate them, not a synthetic drawing.
 const dir = path.join(process.cwd(), "scripts", "tests", "fixtures", "poster-glyphs");
 const files = readdirSync(dir).filter((f) => f.endsWith(".png"));
-assert.ok(files.length >= 12, "fixture set present: " + files.length);
+assert.ok(files.length >= 19, "fixture set present: " + files.length);
 
 const results: { file: string; boxRow: number; lineShare: number; tofu: boolean }[] = [];
 for (const file of files) {
@@ -22,8 +22,8 @@ for (const file of files) {
 
 const bad = results.filter((r) => r.file.startsWith("bad-"));
 const good = results.filter((r) => r.file.startsWith("good-"));
-assert.equal(bad.length, 3, "three known-bad frames");
-assert.ok(good.length >= 9, "at least nine known-good frames");
+assert.equal(bad.length, 6, "six known-bad frames: " + bad.length);
+assert.equal(good.length, 13, "thirteen known-good frames: " + good.length);
 
 for (const r of bad) {
   assert.equal(r.tofu, true, "known-bad frame is flagged: " + r.file + " row=" + r.boxRow + " share=" + r.lineShare);
