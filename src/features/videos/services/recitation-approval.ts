@@ -32,6 +32,7 @@ const SIDECAR_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video"]);
 type ApprovedSourceRecord = {
   id?: unknown;
   usable_chapters?: unknown;
+  source_url?: unknown;
 };
 
 type ChapterRange = readonly [number, number];
@@ -65,6 +66,56 @@ function audioHostsOf(entry: ApprovedSourceRecord & { audio_hosts?: unknown }): 
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host.length > 0);
 }
+
+/**
+ * The URL path prefix a source's recordings live under, from the register's own source_url.
+ *
+ * A host is not a reciter. verses.quran.com serves several, and on 2026-12-20 the host-only match
+ * resolved 29 films playing /Alafasy/ to the register's one verses.quran.com entry, whose path is
+ * /AbdulBaset/Murattal/mp3/ - a name that is not what those films play. The path is the evidence the
+ * host was standing in for, so a source that records a path is matched on it too.
+ */
+function sourcePathPrefixOf(entry: ApprovedSourceRecord): string | null {
+  const raw = typeof entry.source_url === "string" ? entry.source_url.trim() : "";
+  if (!raw) return null;
+  try {
+    const path = new URL(raw).pathname;
+    return path && path !== "/" ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+export const APPROVED_RECITATION_PATH_PREFIXES: ReadonlyMap<string, string> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile)
+    .map((entry) => [String(entry.id).trim(), sourcePathPrefixOf(entry)] as const)
+    .filter((pair): pair is readonly [string, string] => Boolean(pair[1])),
+);
+
+/**
+ * The host whose path the register records, per source.
+ *
+ * The path is evidence only on the host it was read from. A source may list several hosts - the
+ * Quran Foundation entry names both verses.quran.com and download.quranicaudio.com - and the same
+ * recording lives at a different path on each. Applying verses.quran.com's path to a quranicaudio
+ * URL would refuse a film the register covers, which is the failure mode this whole day is about in
+ * the other direction.
+ */
+function sourcePathHostOf(entry: ApprovedSourceRecord): string | null {
+  const raw = typeof entry.source_url === "string" ? entry.source_url.trim() : "";
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export const APPROVED_RECITATION_PATH_HOSTS: ReadonlyMap<string, string> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile)
+    .map((entry) => [String(entry.id).trim(), sourcePathHostOf(entry)] as const)
+    .filter((pair): pair is readonly [string, string] => Boolean(pair[1])),
+);
 
 /** Every source id a film may name. */
 export const APPROVED_RECITATION_SOURCE_IDS: ReadonlySet<string> = new Set(
@@ -172,12 +223,22 @@ export function recitationSourceFromAudioUrls(urls: readonly string[]): string |
     }
     const host = hostOf(value);
     if (!host) return null;
+    let path = "";
+    try {
+      path = new URL(value).pathname;
+    } catch {
+      path = "";
+    }
     let matched: string | null = null;
     for (const [sourceId, hosts] of APPROVED_RECITATION_AUDIO_HOSTS) {
-      if (hosts.some((allowed) => host === allowed || host.endsWith("." + allowed))) {
-        if (matched && matched !== sourceId) return null;
-        matched = sourceId;
-      }
+      if (!hosts.some((allowed) => host === allowed || host.endsWith("." + allowed))) continue;
+      // The host matches; the path decides whether this is the source's own recording or another
+      // reciter's file served from the same CDN. A source that records a path is only satisfied by it.
+      const prefix = APPROVED_RECITATION_PATH_PREFIXES.get(sourceId);
+      const prefixHost = APPROVED_RECITATION_PATH_HOSTS.get(sourceId);
+      if (prefix && prefixHost && host === prefixHost && !path.startsWith(prefix)) continue;
+      if (matched && matched !== sourceId) return null;
+      matched = sourceId;
     }
     if (!matched) return null;
     resolved.add(matched);
