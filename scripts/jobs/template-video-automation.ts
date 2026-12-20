@@ -341,9 +341,9 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
  * band and squashes it, which is a visibly different cover.
  */
 async function renderHookPosterFrame(bytes: Uint8Array, signal?: AbortSignal): Promise<Uint8Array | null> {
-  const dir = await mkdtemp(join(tmpdir(), "zikr-poster-"));
-  const input = join(dir, "master.mp4");
-  const output = join(dir, "poster.jpg");
+  const dir = await mkdtemp(path.join(tmpdir(), "zikr-poster-"));
+  const input = path.join(dir, "master.mp4");
+  const output = path.join(dir, "poster.jpg");
   try {
     await writeFile(input, bytes);
     await execFileAsync("ffmpeg", [

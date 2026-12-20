@@ -98,7 +98,7 @@ export async function uploadMediaReleaseAsset(options: {
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { ...headers, "Content-Type": options.contentType },
-    body: options.bytes,
+    body: new Blob([options.bytes], { type: options.contentType }),
   });
   let payload = await response.json().catch(() => null) as
     { browser_download_url?: string; size?: number; errors?: Array<{ code?: string }> } | null;
