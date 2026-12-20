@@ -57,9 +57,35 @@ async function mainTip() {
   }
 }
 
-async function deployRuns(perPage = 20) {
-  const data = await gh(`/actions/workflows/deploy-cloudflare.yml/runs?per_page=${perPage}`);
-  return data.workflow_runs ?? [];
+/**
+ * Every deploy run the decision needs, not the first page of them.
+ *
+ * This used to ask for one page of 20 and treat that page as the count. On 2026-12-20 it reported
+ * `dispatches24h=20` - which is the page size - while the true count in the same window was 28.
+ * A measurement that reads the same at 20 and at 200 is not a measurement, so the count now pages
+ * until it has covered the window rather than until it has filled a page.
+ */
+const DAY_MS = 24 * 3600_000;
+
+async function deployRuns({ perPage = 100, maxPages = 5 } = {}) {
+  const collected = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const data = await gh(`/actions/workflows/deploy-cloudflare.yml/runs?per_page=${perPage}&page=${page}`);
+    const runs = data.workflow_runs ?? [];
+    collected.push(...runs);
+    const oldest = runs[runs.length - 1];
+    if (!oldest || runs.length < perPage) break;
+    if (new Date(oldest.created_at).getTime() < Date.now() - DAY_MS) break;
+  }
+  return collected;
+}
+
+/** A dispatch a workflow made, as opposed to one a lane or a person made. */
+const AUTOMATION_LOGIN = "github-actions[bot]";
+
+function dispatchedByAutomation(run) {
+  const login = run.triggering_actor?.login ?? run.actor?.login ?? "";
+  return login === AUTOMATION_LOGIN;
 }
 
 /**
@@ -101,10 +127,14 @@ const [served, main, runs, errorRatePct] = await Promise.all([
 ]);
 
 const inFlight = runs.some((run) => run.status === "queued" || run.status === "in_progress");
-const dayAgo = Date.now() - 24 * 3600_000;
-const dispatchesLast24h = runs.filter(
+const dayAgo = Date.now() - DAY_MS;
+const dispatchesInWindow = runs.filter(
   (run) => run.event === "workflow_dispatch" && new Date(run.created_at).getTime() > dayAgo,
-).length;
+);
+// The ceiling restrains this alarm, so it counts this alarm's kind of dispatch. Manual dispatches
+// by lanes and people are reported beside it and are not spent against it.
+const dispatchesLast24h = dispatchesInWindow.filter(dispatchedByAutomation).length;
+const manualDispatchesLast24h = dispatchesInWindow.length - dispatchesLast24h;
 // "The last deploy attempt on this commit" - the newest run whose head is main's tip.
 const attemptOnTarget = main
   ? runs.find((run) => run.head_sha === main)
@@ -147,18 +177,30 @@ const decision = decideDispatch({
   lastAttemptOnTarget,
   deployOutcome,
   dispatchesLast24h,
+  manualDispatchesLast24h,
   errorRatePct,
 });
 
-console.log(`[dispatch] served=${served?.slice(0, 8) ?? "unreadable"} main=${main?.slice(0, 8) ?? "unreadable"} inFlight=${inFlight} dispatches24h=${dispatchesLast24h} errorRate=${errorRatePct ?? "unreadable"}`);
+console.log(`[dispatch] served=${served?.slice(0, 8) ?? "unreadable"} main=${main?.slice(0, 8) ?? "unreadable"} inFlight=${inFlight} automaticDispatches24h=${dispatchesLast24h} manualDispatches24h=${manualDispatchesLast24h} errorRate=${errorRatePct ?? "unreadable"}`);
 console.log(`[dispatch] decision: ${decision.dispatch ? "DISPATCH" : "hold"} — ${decision.reason}`);
 
 if (!decision.dispatch) {
   // A hold is a report, not a failure: the gap is real but this is not the moment.
+  //
+  // But a hold while production is behind main is work that is owed and not being done, and until
+  // 2026-12-20 it left the run plain green with the reason buried in a log line. The automatic path
+  // was off all afternoon and every run said success. So a hold that leaves a real gap carries a
+  // warning annotation, where the run list shows it, and a hold with nothing to do stays quiet.
+  const gapRemains = Boolean(served && main && served !== main);
+  if (gapRemains) {
+    console.log(`::warning title=Served-commit dispatch held::${decision.reason}`);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const summary = `### Served-commit dispatch: hold\n\n${decision.reason}\n`;
     const { appendFileSync } = await import("node:fs");
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+    const headline = gapRemains
+      ? `### Served-commit dispatch: HELD with production behind main\n\nProduction serves \`${served.slice(0, 8)}\`, main is \`${main.slice(0, 8)}\`. Nothing was dispatched.`
+      : "### Served-commit dispatch: hold";
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${headline}\n\n${decision.reason}\n`);
   }
   process.exit(0);
 }
