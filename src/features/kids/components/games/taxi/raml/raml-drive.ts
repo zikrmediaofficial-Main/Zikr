@@ -277,23 +277,124 @@ export type Footprint = {
   z0: number;
   z1: number;
   p: Array<[number, number]>;
+  /** Which building this shape came from, so coverage can be counted. */
+  from?: number;
 };
 
+/**
+ * The side of one clipping cell, in metres.
+ *
+ * A footprint a street runs through is cut into cells this big and the cells
+ * over the carriageway are dropped. One metre is finer than any gap the car can
+ * fit through (its radius is 1.5 m), so a cell that is kept is a piece of
+ * building the car can hit, and a cell that is dropped is a piece the car needs
+ * to drive on.
+ */
+const CLIP_CELL = 1;
+
 export function footprints(buildings: ChunkBuilding[], roads?: ChunkRoad[]): Footprint[] {
-  const all = buildings.map((building) => {
+  const all: Footprint[] = buildings.map((building, index) => {
     const xs = building.p.map((point) => point[0]);
     const zs = building.p.map((point) => point[1]);
-    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), p: building.p };
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), p: building.p, from: index };
   });
   if (!roads) return all;
-  // A footprint with a street through it is a map defect, and it makes the street
-  // impassable: measured against raml.json, 592 of 11,875 driveable centreline
-  // samples (5.0%) sit inside one, including two on the route to the passenger.
-  // No collision response can fix that, so the collision set refuses the
-  // footprint rather than the street. The geometry itself is the build's job:
-  // scripts/build-osm-chunk.mjs fails when it produces one.
+  // A footprint with a street through it used to be refused a collider entirely,
+  // because no collision response can make a building and a street occupy the
+  // same ground. Refusing it whole kept the street drivable and let the car drive
+  // through the building: measured on raml.json, 48 of 275 footprints are crossed
+  // by a driveable centreline, so 17.5% of the city was pass-through.
+  //
+  // So it is clipped instead of dropped: the part of the building outside the
+  // carriageway keeps its collider, the band the car needs does not. The street
+  // stays drivable and the building stays solid, which is the only answer that
+  // keeps both.
   const driveable = roads.filter((road) => road.p.length > 1 && road.w >= 5 && road.c !== "steps" && road.c !== "footway");
-  return all.filter((shape) => !containsStreet(shape, driveable));
+  const out: Footprint[] = [];
+  for (const shape of all) {
+    const crossing = driveable.filter((road) => containsStreet(shape, [road]));
+    if (!crossing.length) {
+      out.push(shape);
+      continue;
+    }
+    out.push(...clipFootprint(shape, crossing));
+  }
+  return out;
+}
+
+/** True when the cell comes within the carriageway's half-width of a centreline. */
+function cellMeetsCarriageway(cx: number, cz: number, roads: ChunkRoad[]): boolean {
+  // The cell's own half-diagonal is the margin: a cell is dropped if any part of
+  // it can reach the band, so the clip errs toward the street, never the wall.
+  const reach = (CLIP_CELL * Math.SQRT2) / 2;
+  for (const road of roads) {
+    const band = road.w / 2;
+    for (let index = 1; index < road.p.length; index += 1) {
+      const [ax, az] = road.p[index - 1];
+      const [bx, bz] = road.p[index];
+      if (distanceToSegment(cx, cz, ax, az, bx, bz) < band + reach) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The building, minus the carriageway.
+ *
+ * The footprint is laid over a one-metre grid; a cell is kept when its centre is
+ * inside the building and clear of every crossing road's band. Kept cells are
+ * merged into rectangles - a run along one row, then stacked down the rows that
+ * carry the same run - so a 15x19 m block costs a handful of shapes rather than
+ * three hundred.
+ */
+function clipFootprint(shape: Footprint, roads: ChunkRoad[]): Footprint[] {
+  const columns = Math.ceil((shape.x1 - shape.x0) / CLIP_CELL);
+  const rows = Math.ceil((shape.z1 - shape.z0) / CLIP_CELL);
+  const kept: boolean[][] = [];
+  for (let row = 0; row < rows; row += 1) {
+    const line: boolean[] = [];
+    for (let column = 0; column < columns; column += 1) {
+      const cx = shape.x0 + (column + 0.5) * CLIP_CELL;
+      const cz = shape.z0 + (row + 0.5) * CLIP_CELL;
+      line.push(pointInPolygon(cx, cz, shape.p) && !cellMeetsCarriageway(cx, cz, roads));
+    }
+    kept.push(line);
+  }
+
+  // A run that repeats down consecutive rows is one rectangle, so a block cut in
+  // two by a street costs a handful of shapes rather than three hundred cells.
+  const open = new Map<string, { column: number; end: number; from: number; to: number }>();
+  const out: Footprint[] = [];
+  const emit = (column: number, end: number, fromRow: number, toRow: number) => {
+    const x0 = shape.x0 + column * CLIP_CELL;
+    const x1 = Math.min(shape.x1, shape.x0 + end * CLIP_CELL);
+    const z0 = shape.z0 + fromRow * CLIP_CELL;
+    const z1 = Math.min(shape.z1, shape.z0 + toRow * CLIP_CELL);
+    if (x1 - x0 < 1e-6 || z1 - z0 < 1e-6) return;
+    out.push({ x0, x1, z0, z1, p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], from: shape.from });
+  };
+  for (let row = 0; row < rows; row += 1) {
+    const seen = new Set<string>();
+    let column = 0;
+    while (column < columns) {
+      if (!kept[row][column]) { column += 1; continue; }
+      const start = column;
+      while (column < columns && kept[row][column]) column += 1;
+      const key = start + ':' + column;
+      seen.add(key);
+      const running = open.get(key);
+      if (running && running.to === row - 1) running.to = row;
+      else {
+        if (running) emit(running.column, running.end, running.from, running.to + 1);
+        open.set(key, { column: start, end: column, from: row, to: row });
+      }
+    }
+    for (const [key, running] of Array.from(open.entries())) {
+      if (!seen.has(key)) { emit(running.column, running.end, running.from, running.to + 1); open.delete(key); }
+    }
+  }
+  for (const running of open.values()) emit(running.column, running.end, running.from, running.to + 1);
+  return out;
 }
 
 /** True when a driveable centreline runs through this footprint. */
