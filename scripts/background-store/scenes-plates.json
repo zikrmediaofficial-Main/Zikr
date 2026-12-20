@@ -35,7 +35,8 @@
         "meanSaturation": 0.439,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/adhkar-lane-paper-sway.mp4"
     },
     {
       "id": "adhkar-lane-paper-push",
@@ -69,7 +70,8 @@
         "meanSaturation": 0.432,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/adhkar-lane-paper-push.mp4"
     },
     {
       "id": "adhkar-room-niche-push",
@@ -239,7 +241,8 @@
         "meanSaturation": 0.536,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/quran-gate-dusk-pull.mp4"
     },
     {
       "id": "quran-gate-dusk-sway",
@@ -273,7 +276,8 @@
         "meanSaturation": 0.537,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/quran-gate-dusk-sway.mp4"
     },
     {
       "id": "hadith-trench-night-sway",
@@ -375,7 +379,8 @@
         "meanSaturation": 0.486,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-courtyard-painted-push.mp4"
     },
     {
       "id": "general-courtyard-painted-sway",
@@ -409,7 +414,8 @@
         "meanSaturation": 0.493,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-courtyard-painted-sway.mp4"
     },
     {
       "id": "general-room-painted-push",
@@ -443,7 +449,8 @@
         "meanSaturation": 0.384,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-room-painted-push.mp4"
     },
     {
       "id": "general-room-painted-sway",
@@ -477,7 +484,8 @@
         "meanSaturation": 0.398,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-room-painted-sway.mp4"
     },
     {
       "id": "general-shore-painted-push",
@@ -511,7 +519,8 @@
         "meanSaturation": 0.406,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-shore-painted-push.mp4"
     },
     {
       "id": "general-shore-painted-pan",
@@ -545,7 +554,8 @@
         "meanSaturation": 0.416,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-shore-painted-pan.mp4"
     },
     {
       "id": "general-rooftop-painted-push",
@@ -579,7 +589,8 @@
         "meanSaturation": 0.398,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-rooftop-painted-push.mp4"
     },
     {
       "id": "general-rooftop-painted-pan",
@@ -613,7 +624,8 @@
         "meanSaturation": 0.399,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/general-rooftop-painted-pan.mp4"
     },
     {
       "id": "kids-classroom-day-push",
@@ -647,7 +659,8 @@
         "meanSaturation": 0.292,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-classroom-day-push.mp4"
     },
     {
       "id": "kids-classroom-day-sway",
@@ -681,7 +694,8 @@
         "meanSaturation": 0.299,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-classroom-day-sway.mp4"
     },
     {
       "id": "kids-garden-day-push",
@@ -715,7 +729,8 @@
         "meanSaturation": 0.321,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-garden-day-push.mp4"
     },
     {
       "id": "kids-garden-day-pan",
@@ -749,7 +764,8 @@
         "meanSaturation": 0.339,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-garden-day-pan.mp4"
     },
     {
       "id": "kids-playground-day-push",
@@ -783,7 +799,8 @@
         "meanSaturation": 0.294,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-playground-day-push.mp4"
     },
     {
       "id": "kids-playground-day-sway",
@@ -817,7 +834,8 @@
         "meanSaturation": 0.304,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-playground-day-sway.mp4"
     },
     {
       "id": "kids-shore-morning-push",
@@ -885,7 +903,8 @@
         "meanSaturation": 0.166,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-shore-morning-pan.mp4"
     },
     {
       "id": "kids-bedroom-day-push",
@@ -919,7 +938,8 @@
         "meanSaturation": 0.254,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-bedroom-day-push.mp4"
     },
     {
       "id": "kids-bedroom-day-sway",
@@ -953,7 +973,8 @@
         "meanSaturation": 0.256,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-bedroom-day-sway.mp4"
     },
     {
       "id": "kids-forest-path-pan",
@@ -987,7 +1008,8 @@
         "meanSaturation": 0.386,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-path-pan.mp4"
     },
     {
       "id": "kids-kitchen-day-push",
@@ -1021,7 +1043,8 @@
         "meanSaturation": 0.359,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-kitchen-day-push.mp4"
     },
     {
       "id": "kids-kitchen-day-sway",
@@ -1055,7 +1078,8 @@
         "meanSaturation": 0.365,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-kitchen-day-sway.mp4"
     },
     {
       "id": "kids-mosque-courtyard-day-pan",
@@ -1089,7 +1113,8 @@
         "meanSaturation": 0.278,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-mosque-courtyard-day-pan.mp4"
     },
     {
       "id": "kids-mosque-courtyard-day-push",
@@ -1123,7 +1148,8 @@
         "meanSaturation": 0.266,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-mosque-courtyard-day-push.mp4"
     },
     {
       "id": "kids-reading-corner-day-push",
@@ -1157,7 +1183,8 @@
         "meanSaturation": 0.267,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-reading-corner-day-push.mp4"
     },
     {
       "id": "kids-reading-corner-day-sway",
@@ -1191,7 +1218,8 @@
         "meanSaturation": 0.271,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-reading-corner-day-sway.mp4"
     },
     {
       "id": "kids-space-moon-push",
@@ -1259,7 +1287,8 @@
         "meanSaturation": 0.392,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-space-moon-pan.mp4"
     },
     {
       "id": "kids-rainy-window-push",
@@ -1293,7 +1322,8 @@
         "meanSaturation": 0.165,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-rainy-window-push.mp4"
     },
     {
       "id": "kids-rainy-window-sway",
@@ -1327,7 +1357,8 @@
         "meanSaturation": 0.171,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-rainy-window-sway.mp4"
     },
     {
       "id": "kids-night-bedroom-pan",
@@ -1361,7 +1392,8 @@
         "meanSaturation": 0.502,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-night-bedroom-pan.mp4"
     },
     {
       "id": "kids-night-bedroom-sway",
@@ -1395,7 +1427,8 @@
         "meanSaturation": 0.497,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-night-bedroom-sway.mp4"
     },
     {
       "id": "painted-harbour-night-pan",
@@ -1429,7 +1462,8 @@
         "meanSaturation": 0.481,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-night-pan.mp4"
     },
     {
       "id": "painted-harbour-night-sway",
@@ -1463,7 +1497,8 @@
         "meanSaturation": 0.487,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-night-sway.mp4"
     },
     {
       "id": "painted-desert-campfire-night-pan",
@@ -1497,7 +1532,8 @@
         "meanSaturation": 0.512,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-desert-campfire-night-pan.mp4"
     },
     {
       "id": "painted-desert-campfire-night-sway",
@@ -1531,7 +1567,8 @@
         "meanSaturation": 0.509,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4"
     },
     {
       "id": "painted-arcade-night-pan",
@@ -1565,7 +1602,8 @@
         "meanSaturation": 0.353,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-arcade-night-pan.mp4"
     },
     {
       "id": "painted-arcade-night-sway",
@@ -1599,7 +1637,8 @@
         "meanSaturation": 0.348,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-arcade-night-sway.mp4"
     },
     {
       "id": "painted-cave-lantern-night-pan",
@@ -1633,7 +1672,8 @@
         "meanSaturation": 0.398,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-cave-lantern-night-pan.mp4"
     },
     {
       "id": "painted-cave-lantern-night-sway",
@@ -1667,7 +1707,8 @@
         "meanSaturation": 0.391,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4"
     },
     {
       "id": "painted-ruins-lantern-night-pan",
@@ -1701,7 +1742,8 @@
         "meanSaturation": 0.482,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-ruins-lantern-night-pan.mp4"
     },
     {
       "id": "painted-ruins-lantern-night-sway",
@@ -1735,7 +1777,8 @@
         "meanSaturation": 0.483,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-ruins-lantern-night-sway.mp4"
     },
     {
       "id": "painted-street-lantern-night-pan",
@@ -1769,7 +1812,8 @@
         "meanSaturation": 0.335,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-street-lantern-night-pan.mp4"
     },
     {
       "id": "painted-street-lantern-night-sway",
@@ -1803,7 +1847,8 @@
         "meanSaturation": 0.327,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-street-lantern-night-sway.mp4"
     },
     {
       "id": "painted-interior-lamp-night-pan",
@@ -1837,7 +1882,8 @@
         "meanSaturation": 0.39,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-lamp-night-pan.mp4"
     },
     {
       "id": "painted-interior-lamp-night-sway",
@@ -1871,7 +1917,8 @@
         "meanSaturation": 0.386,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-lamp-night-sway.mp4"
     },
     {
       "id": "painted-mountain-window-night-pan",
@@ -1905,7 +1952,8 @@
         "meanSaturation": 0.417,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-window-night-pan.mp4"
     },
     {
       "id": "painted-mountain-window-night-sway",
@@ -1939,7 +1987,8 @@
         "meanSaturation": 0.413,
         "floor": 0.08
       },
-      "refusal": null
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-window-night-sway.mp4"
     }
   ]
 }

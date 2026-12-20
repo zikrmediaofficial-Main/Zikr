@@ -17,6 +17,8 @@ export const BACKGROUND_MOTION_FLOOR = 0.5;
 
 export type BackgroundPlate = {
   id: string;
+  /** The style family this plate belongs to. A film draws every plate from one family. */
+  family?: string;
   /** The content topic this plate suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
   /** Where the site serves it from. */
@@ -32,6 +34,8 @@ export type BackgroundPlate = {
 export type BackgroundSequence = {
   id: string;
   topic: string;
+  /** The style family of the plates in it; absent on sequences written before families existed. */
+  family?: string;
   /** Three or four plates, crossfaded, which is what carries a 30-second film. */
   plateIds: readonly string[];
 };
@@ -78,4 +82,80 @@ export function pickSequence(store: BackgroundStore, topic: string, seed: string
 export function topicCoverage(store: BackgroundStore): Array<{ topic: string; sequences: number }> {
   const topics = [...new Set(store.sequences.map((sequence) => sequence.topic))].sort();
   return topics.map((topic) => ({ topic, sequences: usableSequencesForTopic(store, topic).length }));
+}
+
+/** The family a sequence belongs to: its own field, or the family of its first plate. */
+export function familyOfSequence(store: BackgroundStore, sequence: BackgroundSequence): string | null {
+  if (sequence.family) return sequence.family;
+  const first = store.plates.find((plate) => plate.id === sequence.plateIds[0]);
+  return first?.family ?? null;
+}
+
+export type FamilyChoice = {
+  sequence: BackgroundSequence | null;
+  family: string | null;
+  /** Every family that could have served this film, and why it did not. Recorded, not discarded. */
+  considered: Array<{ family: string; reason: string }>;
+};
+
+/**
+ * The sequence a film gets, chosen family first.
+ *
+ * The owner's requirement, in his words: every video takes every type - and the style must vary between
+ * films rather than inside one, so a film draws all its plates from a single family. A family is eligible
+ * only when it holds at least as many plates as this film needs, which is computed per film: a four-plate
+ * film can draw from a five-plate family and a seven-plate film cannot. Any fixed floor is wrong for one
+ * of those two cases.
+ *
+ * The family the previous film used is excluded while another eligible family remains, because two films
+ * in a row in one style is the complaint this exists to answer. Eligibility is the gate; depth is the
+ * quality - a family sitting exactly at the floor will repeat its plates sooner than a deep one, and the
+ * choice records both so that is visible rather than surprising.
+ */
+export function pickFilmSequence(
+  store: BackgroundStore,
+  topic: string,
+  seed: string,
+  options: { previousFamily?: string | null; platesNeeded?: number } = {},
+): FamilyChoice {
+  const needed = Math.max(2, options.platesNeeded ?? 2);
+  const considered: Array<{ family: string; reason: string }> = [];
+  const usable = usableSequencesForTopic(store, topic);
+  const byFamily = new Map<string, BackgroundSequence[]>();
+  for (const sequence of usable) {
+    const family = familyOfSequence(store, sequence);
+    if (!family) {
+      considered.push({ family: sequence.id, reason: "sequence names no family and its first plate names none either" });
+      continue;
+    }
+    const list = byFamily.get(family) ?? [];
+    list.push(sequence);
+    byFamily.set(family, list);
+  }
+
+  const eligible: string[] = [];
+  for (const [family, sequences] of [...byFamily.entries()].sort()) {
+    const distinct = new Set(sequences.flatMap((sequence) => sequence.plateIds));
+    if (distinct.size < needed) {
+      considered.push({ family, reason: `too shallow: ${distinct.size} plates for a film that needs ${needed}` });
+      continue;
+    }
+    eligible.push(family);
+    considered.push({ family, reason: `eligible: ${distinct.size} plates for a film that needs ${needed}` });
+  }
+
+  let pool = eligible;
+  if (options.previousFamily && eligible.length > 1) {
+    pool = eligible.filter((family) => family !== options.previousFamily);
+    considered.push({ family: options.previousFamily, reason: "excluded: the previous film used it" });
+  }
+
+  if (pool.length === 0) return { sequence: null, family: null, considered };
+
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_003;
+  const family = pool[hash % pool.length];
+  const sequences = byFamily.get(family) ?? [];
+  const sequence = sequences[hash % sequences.length] ?? null;
+  return { sequence, family, considered };
 }

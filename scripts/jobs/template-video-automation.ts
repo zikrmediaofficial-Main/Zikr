@@ -138,7 +138,7 @@ import {
   MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
   MOTION_STILL_RUN_LIMIT_SECONDS,
 } from "../../src/features/videos/services/film-motion";
-import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
+import { pickFilmSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
@@ -1290,6 +1290,8 @@ async function renderBackground(temp: string, scene: AiVideoPlan["scene"], width
  * the rule rather than by whoever happens to look.
  */
 let backgroundStoreCache: BackgroundStore | null = null;
+/** The family the previous film drew from, so two films in a row cannot repeat a style. */
+let lastBackgroundFamily: string | null = null;
 function loadBackgroundStore(): BackgroundStore {
   if (backgroundStoreCache) return backgroundStoreCache;
   const raw = readFileSync(path.join(process.cwd(), "src/features/videos/data/background-store.json"), "utf8");
@@ -5035,13 +5037,23 @@ const assPath = temp + "/captions.ass";
     // The full-frame look draws its picture from the background store. A topic with no usable sequence
     // keeps the existing background path rather than falling back to a flat plate: a film that looks like
     // today is better than a film that looks still.
-    const backgroundSequence: BackgroundSequence | null = fullFrameLook().enabled
-      ? pickSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id)
-      : null;
+    // One family per film, and never the family the previous film used while another can serve it. The
+    // choice records every family it passed over and why, so "why is it always clay" is a count later.
+    const backgroundChoice = fullFrameLook().enabled
+      ? pickFilmSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id, {
+          previousFamily: lastBackgroundFamily,
+          platesNeeded: 4,
+        })
+      : { sequence: null, family: null, considered: [] };
+    const backgroundSequence: BackgroundSequence | null = backgroundChoice.sequence;
     if (backgroundSequence) {
+      lastBackgroundFamily = backgroundChoice.family;
       console.log(
-        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
+        `[video-worker] background family ${backgroundChoice.family} sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
       );
+      for (const entry of backgroundChoice.considered) {
+        console.log(`[video-worker] background family ${entry.family}: ${entry.reason}`);
+      }
     }
     const backgroundPath = backgroundSequence
       ? await renderSequenceBackground(

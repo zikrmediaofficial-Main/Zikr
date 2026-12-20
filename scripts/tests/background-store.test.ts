@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 import {
   BACKGROUND_MOTION_FLOOR,
+  pickFilmSequence,
   pickSequence,
   plateIsUsable,
   sequenceIsUsable,
@@ -71,9 +72,29 @@ function main() {
   // rather than falling back to a flat plate. Both are asserted against the worker's own source, because
   // the wiring is the part that turns "the films use it" from a claim into a fact.
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-  assert.match(worker, /pickSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id\)/, "the render picks a sequence for the request's topic");
-  assert.match(worker, /background sequence \$\{backgroundSequence\.id\} for \$\{request\.id\}: \$\{backgroundSequence\.plateIds\.join\(", "\)\}/, "and logs which sequence and which plates it used");
+  assert.match(worker, /pickFilmSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id, \{/, "the render picks a family, then a sequence inside it");
+  assert.match(worker, /previousFamily: lastBackgroundFamily/, "and excludes the family the previous film used");
+  assert.match(worker, /background family \$\{backgroundChoice\.family\} sequence \$\{backgroundSequence\.id\}/, "and logs which family, which sequence and which plates it used");
+  assert.match(worker, /for \(const entry of backgroundChoice\.considered\)/, "and records every family it passed over with the reason");
   assert.match(worker, /: aiVideoPath \|\| \(\s*storyboard\s*\?/, "a topic with no sequence keeps the existing background path");
+
+
+  // The family rotation: one family per film, never the previous film's while another can serve it, and a
+  // family too shallow for the film's plate count is skipped with its reason recorded rather than silently.
+  const families = new Set(store.plates.map((plate) => plate.family).filter(Boolean));
+  if (families.size >= 2) {
+    const first = pickFilmSequence(store, "general", "film-1", { platesNeeded: 2 });
+    assert.ok(first.family, "a family is chosen when one can serve the film");
+    assert.ok(first.sequence, "and a sequence comes with it");
+    const second = pickFilmSequence(store, "general", "film-2", { platesNeeded: 2, previousFamily: first.family });
+    assert.notEqual(second.family, first.family, "two films in a row do not get the same family");
+    const shallow = pickFilmSequence(store, "general", "film-3", { platesNeeded: 999 });
+    assert.equal(shallow.sequence, null, "no family can carry a film that needs more plates than any has");
+    assert.ok(
+      shallow.considered.every((entry) => entry.reason.startsWith("too shallow") || entry.reason.includes("family")),
+      "every family that was passed over says why",
+    );
+  }
 
   console.log(`background-store: ${store.plates.length} plates, ${store.sequences.length} sequences, coverage ${coverage.map((entry) => `${entry.topic}:${entry.sequences}`).join(" ")}`);
 }

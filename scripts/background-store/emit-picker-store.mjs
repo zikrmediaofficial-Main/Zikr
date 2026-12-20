@@ -45,7 +45,11 @@ function motionFraction(clip) {
 const plates = [];
 const refusals = [];
 for (const clip of catalogue.clips) {
-  if (clip.category !== "clay" || !clip.pickerId) continue;
+  // A clip is admitted on its family, not on its category. This used to read
+  // `clip.category !== "clay"`, which admitted the eleven clay masters and skipped every other family
+  // before its motion, licence or path was looked at - the reason every film looked like clay.
+  const family = clip.family ?? (clip.category === "clay" ? "clay" : null);
+  if (!clip.pickerId || !family) continue;
   const score = motionFraction(clip);
   const repoPath = clip?.storage?.repo?.path ?? "";
   const licence = (clip.licenceLine ?? "").trim();
@@ -63,6 +67,7 @@ for (const clip of catalogue.clips) {
   }
   plates.push({
     id: clip.pickerId,
+    family,
     topic: clip.topic,
     path: repoPath,
     cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
