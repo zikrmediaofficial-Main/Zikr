@@ -542,6 +542,24 @@
       }
     },
     {
+      "id": "kids-forest-path-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-forest-path.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-garden-day-pan",
       "kind": "clip",
       "family": "kids",
@@ -1390,14 +1408,16 @@
         "kids-garden-day-pan",
         "kids-playground-day-sway",
         "kids-shore-morning-pan",
-        "kids-bedroom-day-push"
+        "kids-bedroom-day-push",
+        "kids-forest-path-pan"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
         4.9,
-        4.3
+        4.3,
+        4.7
       ]
     },
     {

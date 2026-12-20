@@ -96,6 +96,31 @@ Two rules the first two plates taught, both cheap to state and expensive to miss
 
 **Resolution ceiling: the plate must be generated larger than it will be shown.** The first painted plate is 756x1344 and delivery is 1080x1920, a 1.43x upscale. Soft brush edges survive that; fine detail would not. So the ceiling belongs to the family, not to this plate: if painted becomes a shelf, the generation asks for a larger frame, and nobody relies on the upscale. The generation prompt is chosen here, so the rule is written here.
 
+## Kids: the light grammar of a daylit family
+
+The kids family is daylight, and daylight turns out to have a grammar the prompt has to speak, the same
+way the clay family needs one lamp and no second warm source:
+
+- **Indoors passes first time.** Classroom and bedroom both cleared the sun test on the first attempt.
+  A room has walls, a window and a floor, and the light has somewhere to fall.
+- **Outdoors passes when the sun is low and to one side.** Garden v2, playground and shore v2 all passed
+  once the prompt named the hour - "late afternoon, strong low sun from the left, long soft shadows to
+  the right" - instead of "daylight".
+- **Outdoors fails when it is flat-bright.** Midday garden, midday shore and the first playground all
+  failed: a bright sky and pale ground fill every quadrant and the light stops reading as coming from
+  anywhere. The fix is the hour and the shadow, not a brighter frame.
+- **Name the light, never draw it.** Two plates came back with the sun drawn as an object in the sky and
+  with birds crossing it. The prompt now says "warm light coming from the upper right, no sun drawn in the
+  sky" and "the sky is empty except for soft clouds". Same lesson as the clay lamps: a light that lights a
+  surface reads as a place; a light drawn as a thing reads as a picture of a light.
+- **Flat bright plates need a pan, not a push.** The shore's push measured 41.7% frame change and was
+  refused by the motion floor; the pan cleared it. Smooth sky and sand do not change enough under a zoom.
+
+**Known blind spot: canopy light.** A forest path lit by beams through trees fails all three of the sun
+readings, and three attempts at a measurable beam property could not separate it from the plates the eye
+rejects. It is in the store on the owner's reading with the machine verdict recorded beside it. If this
+family grows woodland, the reading has to be built properly first.
+
 Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
 
 ## What the lane taught about clay

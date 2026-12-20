@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:16:52.491Z",
+  "renderedAt": "2026-12-20T02:19:03.697Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -951,6 +951,40 @@
       },
       "chroma": {
         "meanSaturation": 0.256,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-forest-path-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 214907,
+      "sha256": "a530079c7ba1e06361f3d72bc7f871ca474b425ba6eb64a06a11c21b326741fb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
         "floor": 0.08
       },
       "refusal": null
