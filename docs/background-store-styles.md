@@ -291,7 +291,19 @@ Then the next cells from the matrix, made after the owner read all three and sai
 - `ink-wash-cave-dusk` (cave / dusk) - a rock cave mouth opening onto bare paper dusk light, washes with hard
   dried edges on every ledge, one ochre stroke where the light catches the lip.
 
-Twelve cells remain for this family.
+- `ink-wash-desert-moon` (desert / moon) - dune ridges as broad washes with the pigment pooled along each crest
+  and indigo in every far-side shadow, a small moon left as untouched paper, wind-cut sand in dry brush, and one
+  ochre stroke along a broken thorn stem in the near corner. The first attempt came back with no warm accent at
+  all and was refused by the rule below, not by eye.
+- `ink-wash-shore-overcast` (shore / overcast) - flat sea in three long washes with the pigment pooled along each
+  edge, wet sand with a shallow pool, a low headland, overcast sky. **The family's one unaccented plate**, by the
+  owner's ruling: a family needs one cold plate and an overcast shore is the right place for it. The first
+  attempt had two cloud blooms of the same radial structure at the same size, which he caught by eye as a
+  stamped motif, and was re-made with two different cloud marks - a torn streak and a low ragged wash.
+  The absence of ochre is a decision recorded on this one plate: the checker carries it by name and any other
+  ink-wash plate measuring zero ochre fails `accentIsDeliberate` rather than passing as variation.
+
+Nine cells remain for this family.
 
 ## What the lane taught about clay
 

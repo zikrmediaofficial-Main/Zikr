@@ -34,6 +34,10 @@ const image = arg("--image", "");
 // An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
 // looks like a right one is the failure this file exists to prevent.
 const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"];
+// The one ink-wash plate allowed to carry no warm accent. The owner's ruling: a family needs one cold plate and
+// an overcast shore is the right place for it, but the absence has to be a decision on one named plate, not a
+// drift that starts wherever a prompt forgot the stroke. Any other ink-wash plate measuring 0 fails.
+const UNACCENTED_INK_PLATES = ["ink-wash-shore-overcast.jpg"];
 const explicitFamily = arg("--family", null);
 const base = image.split("/").pop().toLowerCase();
 const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
@@ -676,6 +680,8 @@ report.checks = family === "ink-wash"
         paperIsLight: ink.paperP98 >= 190,
         inkIsDark: ink.inkP2 <= 100,
         paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && ink.accentShare <= 0.05,
+        // One warm stroke, or the one plate named above and nothing else. See UNACCENTED_INK_PLATES.
+        accentIsDeliberate: ink.accentShare > 0 || UNACCENTED_INK_PLATES.includes(base),
       };
     })()
   : family === "kids"
