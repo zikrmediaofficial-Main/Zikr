@@ -146,6 +146,78 @@
       "refusal": null
     },
     {
+      "id": "clay-ablution-step-dusk-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ablution-step-dusk.jpg",
+        "plateSha256": "c4873aa28e4e14a257cf3d3afa0bfe5f8093aee3256f5b95ac8191b13b57a82d",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 343547,
+      "sha256": "01dfcafd3f878713b8ffbf213eea75f5940effbfa560b2bc54279860d217bda2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.76,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.399,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-push.mp4"
+    },
+    {
+      "id": "clay-ablution-step-dusk-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ablution-step-dusk.jpg",
+        "plateSha256": "c4873aa28e4e14a257cf3d3afa0bfe5f8093aee3256f5b95ac8191b13b57a82d",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 167210,
+      "sha256": "2277c6bc905746e6332ccac1bba857fac9b28a289b29af214e4d752c405f9bc5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.97,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.402,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "topic": "general",
       "family": "clay",

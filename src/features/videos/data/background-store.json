@@ -20,6 +20,15 @@
       "motionScore": 0.875
     },
     {
+      "id": "clay-ablution-step-dusk-push",
+      "family": "clay",
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-ablution-step-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-ablution-step-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "family": "clay",
       "topic": "general",
@@ -796,10 +805,10 @@
       "id": "fam-clay-dua-1",
       "topic": "dua",
       "plateIds": [
+        "clay-ablution-step-dusk-push",
         "clay-doorway-night-push",
         "clay-prayer-corner-dusk-sway",
-        "clay-well-dawn-push",
-        "clay-window-lamp-night-sway"
+        "clay-well-dawn-push"
       ]
     },
     {
