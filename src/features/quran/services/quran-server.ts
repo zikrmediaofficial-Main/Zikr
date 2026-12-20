@@ -4,6 +4,7 @@ import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import {
   supabaseServerAdminRequest,
   supabaseServerAnonRequest,
+  supabaseServerContentRequest,
 } from "@/lib/supabase/server";
 import type { Surah, Ayah, Reciter, QuranTafsirSource } from "@/features/quran/types/quran";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -23,6 +24,17 @@ import {
   type Locale,
 } from "./quran";
 import { isAllowedQuranAudioUrl, isValidQuranAudioDownloadRequest } from "./audio-download-policy";
+
+/**
+ * How long a stored reciter list stays fresh.
+ *
+ * An hour rather than a day, and the reason is the one thing that can go wrong here: the cache
+ * stores whatever the read returned, so an empty list read while the table was briefly empty would
+ * be served for as long as the entry lives. An hour bounds that mistake to an hour, and the list
+ * changes when the catalogue changes, which is not an hourly event. The cache rewrites a key at
+ * most once an hour anyway (its refresh floor), so this TTL and that floor agree.
+ */
+const RECITER_LIST_TTL_SECONDS = 3_600;
 
 /** Prefer server-only reads in Production; Preview/Development intentionally use the public read path. */
 const quranDbRequest = async <T>(
@@ -665,10 +677,23 @@ export async function getTafsirSourcesFromDb(): Promise<QuranTafsirSource[]> {
   }
 }
 
+/**
+ * The reciter list, read through the public-content wrapper so the D1 read cache can hold it.
+ *
+ * The list is public and session-independent, and three callers read it on a request path:
+ * /settings, /profile and /api/quran/reciters. It went through quranDbRequest, which reads with
+ * the admin key and then the anon key, and neither of those sets the contentCache marker, so the
+ * read cache never saw it: every render issued a 38 KB PostgREST read that the origin took ~300 ms
+ * to answer. supabaseServerContentRequest is the wrapper that opts a read in, and
+ * /rest/v1/quran_reciters is on the cache's allowlist, so the body is stored once and served from
+ * D1 after that. A read the cache cannot answer still falls through to the live read exactly as
+ * before (content-read-cache-d1.ts, rule 2), so this cannot take the list away from a page.
+ */
 export async function getRecitersFromDb(): Promise<Reciter[] | null> {
   try {
-    const dbReciters = await quranDbRequest<DbReciter[]>(
-      "/rest/v1/quran_reciters?select=id,code,name_ar,name_en,base_url_template&order=name_en.asc"
+    const dbReciters = await supabaseServerContentRequest<DbReciter[]>(
+      "/rest/v1/quran_reciters?select=id,code,name_ar,name_en,base_url_template&order=name_en.asc",
+      { cache: "force-cache", next: { revalidate: RECITER_LIST_TTL_SECONDS } },
     );
 
     if (!dbReciters?.length) return null;
