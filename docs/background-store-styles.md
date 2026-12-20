@@ -508,4 +508,25 @@ every question of composition. Those are eye checks.
   check under the rule already in the register - one material, one tone, depth from gaps - and is not dressed as
   a guard it cannot be.
 
+**A mark on the lit ground is a cut only if removing it would separate two pieces of card.** Owner's rule, set
+on 2026-12-20 after `interior/rain` passed every reading while leaning woodcut. If the mark is decoration drawn on
+one piece, it belongs to a different family. A cut-paper theatre does not have lines, it has edges: a thin dark line
+on the lit ground is legitimate only as a gap between two pieces of card.
+
+Applied to the plates already kept: `interior/rain` is the marginal one - its stone joints are gaps between stones,
+so they are cuts, but the wood grain on its bench is a drawn line, because nobody cuts a grain into card. It is
+kept as a good plate and recorded as leaning woodcut rather than wrong. `room/rain` is clean: every line in it
+separates a window pane, a shelf edge or a cushion from its neighbour. `market/lamp` v2 failed this rule as well as
+the rim rule - its rims traced each object's outline on a single piece, which is decoration by definition.
+
+The rule is sharper than "flat tone" and it is what the remaining eleven are made against, along with the market
+third attempt.
+
+**Why no number carries the tone fault.** The share of interior dark pixels in the 35-110 band, over all interior
+dark pixels, reads 0.068 on the refused market v1 against 0.137 on the approved street/dusk and 0.246 on the
+approved water/lamp. The approved plates score higher because their light lives in many small cut edges rather than
+one large filled region, so any aggregate statistic will read higher on the good plates than on this fault. It stays
+an eye check, recorded with its numbers so the next person does not spend an hour rediscovering that the statistic
+points the wrong way.
+
 Eleven cells remain for this family.
