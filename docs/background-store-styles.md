@@ -572,4 +572,20 @@ fails the rule however good it looks. Two cells were spent learning that and the
   the dim wet ground rather than by a rain curtain, because a curtain over this composition would have been the
   comb the mosque attempts already refused.
 
-Five cells remain for this family.
+**Two more.** Generated 2026-12-20, both looked at:
+
+- `shadow-field-haze` (field / haze) - **kept first time.** A bare tree, a cart, fences, two haystacks and sheaves
+  on rolling ground, with the haze as a broad soft bright area rather than any grey. Readings: ground p95 214,
+  warm-lit 0.503, cool 0.000, silhouette std 14.3, dark 0.479, bright 0.369.
+- `shadow-forest-dusk` (forest / dusk) - **kept on the third attempt.** The first was a dense thicket with the light
+  in small gaps: p95 148, warm-lit 0.177, failed `groundIsLit` and `groundIsWarm`. The second opened the ground but
+  stayed dusky: p95 161, failed `groundIsLit`. The third states that dusk means a deep amber hue and not a dark
+  frame, and that the lit ground is the brightest thing in the picture by a long way. Readings: ground p95 216,
+  warm-lit 0.387, cool 0.000, silhouette std 13.2, dark 0.550, bright 0.265.
+
+  The lesson, which cost two renders: **an hour word in the prompt is a brightness instruction whether you meant it
+  or not.** "Dusk", "overcast", "haze" and "night" all dimmed the ground past the floor, and each time the fix was
+  to say the hue is what the hour changes and the brightness is not. That applies to the three cells left, two of
+  which carry such a word.
+
+Three cells remain for this family.
