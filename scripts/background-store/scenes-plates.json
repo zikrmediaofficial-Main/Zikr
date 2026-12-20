@@ -946,15 +946,15 @@
       "timeOfDay": "night",
       "recipe": {
         "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
-        "plateSha256": "bc63e6aead268c60b40f752fd4a4c9c81e0e67a2127924411b7d4b7daa61c1ef",
+        "plateSha256": "f51c3983799adddfb0b381d15143fa7bb9bdb7eeefabe1aea4faaa8dae474689",
         "move": "push",
         "breath": 0.016,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 299695,
-      "sha256": "dbc86c94576394a0875c65d49ae11e47a449a14041116d467748d98aea2a10af",
+      "bytes": 266665,
+      "sha256": "3d27ed45096e81d2dd4b497d11f5fad940e792d3efb864e0bd508d9f82b8df95",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -962,15 +962,15 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 2.09,
-        "changingPairs": 66.7,
+        "medianDiff": 1.56,
+        "changingPairs": 33.3,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.621,
+        "meanSaturation": 0.571,
         "floor": 0.08
       },
-      "refusal": null,
+      "refusal": "motion 33.3% under the 50% floor",
       "repoPath": "media/background-store/scenes/clay-window-lamp-night-push.mp4"
     },
     {
@@ -982,15 +982,15 @@
       "timeOfDay": "night",
       "recipe": {
         "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
-        "plateSha256": "bc63e6aead268c60b40f752fd4a4c9c81e0e67a2127924411b7d4b7daa61c1ef",
+        "plateSha256": "f51c3983799adddfb0b381d15143fa7bb9bdb7eeefabe1aea4faaa8dae474689",
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 137265,
-      "sha256": "2a9bdd92547be94f698fb19d33347b8288dabbcd3c5f82c181672514d5b8fc9f",
+      "bytes": 141768,
+      "sha256": "98340f605f392dd04c53f5ab455e7f9b4c0174a095506d3feeee6e526dfb4d90",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -998,12 +998,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 4.05,
-        "changingPairs": 87.5,
+        "medianDiff": 3.04,
+        "changingPairs": 75,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.636,
+        "meanSaturation": 0.578,
         "floor": 0.08
       },
       "refusal": null,

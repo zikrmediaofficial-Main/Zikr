@@ -385,6 +385,24 @@ Then the next cells from the matrix, made after the owner read all three and sai
 garden/overcast) needed a second pass, and one (desert/moon) needed three - each re-make for a reason recorded
 above, and every one of them found by a reading rather than by a preference.
 
+## The sixth reading: a plate is judged at delivery size with the band on it
+
+The five checks measure the full frame at the plate's own size. The film never shows that: it shows 1080x1920
+with a caption band over the lower third and, on a phone, at about a third of the width it was drawn at. A
+picture can pass all five and still fail here, and one did on 20 Dec.
+
+`clay-window-lamp-night` passed everything - flat 0.148, bandStd 19.4, cornerVoid 0, warm 0.002 - and the rain
+beyond its glass was a hatch of same-shaped, same-angled pale dashes on a saturated blue. At full resolution it
+read as rain on a window at night. Rendered at 1080x1920 with the band in place, the window is a small part of
+the frame and the dashes read as scratches on a blue field: the same failure as the courtyard's grey needles, in
+a smaller place.
+
+So the reading is: scale the plate to 1080x1920, put the caption band on it, and look at THAT before admitting it.
+It is a person's reading, not a measurement - but it is the only reading that matches what the film shows, and it
+caught in one look what five numbers could not. The fix in this case was to remove the drawn water entirely: the
+night beyond the glass is one even dark blue with a wet sheen along the top of the pane, and the lamp does the
+work. `clay-doorway-night` already proved that a lit clay scene carries itself without drawn weather.
+
 ## What the lane taught about clay
 
 A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
