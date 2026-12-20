@@ -60,7 +60,9 @@ export function accessAppliesTo(pathname: string): boolean {
 function base64UrlToBytes(value: string): Uint8Array {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
   const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
+  // An explicit ArrayBuffer, not a view over a possibly-shared one: Web Crypto's BufferSource wants
+  // ArrayBuffer-backed views, and a SharedArrayBuffer is not one.
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
@@ -142,7 +144,7 @@ export async function verifyAccessJwt(token: string | null | undefined, options:
         false,
         ["verify"],
       );
-      const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, signed);
+      const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature as BufferSource, signed as BufferSource);
       if (valid) return { email, aud: audience, exp, iat: typeof payload.iat === "number" ? payload.iat : undefined };
     } catch {
       // A key that will not import is not the key that signed this token; try the next.
