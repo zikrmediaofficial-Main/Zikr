@@ -775,7 +775,11 @@ report.checks = family === "shadow" || family === "shadow-theatre"
         // margin; in a shadow-theatre plate the corners are the cut shapes themselves, so street/dusk reads 0.57 of
         // corner void for having dark buildings in every corner - the opposite of the fault. What the family needs
         // from the frame edge is that the shadow reaches it, which is `edgeIsContent` unchanged.
-        edgeIsContent: report.edgeRingStd >= 10,
+        // Restated again for this family, for the same reason holdsBehindCaption was: `edgeIsContent` asks whether
+        // the ring varies, and a plate whose dark cuts reach the frame's edge on every side has a ring that is
+        // uniformly *dark* - room/rain reads 3.7 of ring variation with the ring at 9.4 against a frame of 51.5.
+        // The fault the property names is a bare lit margin, so a ring far darker than the frame is content too.
+        edgeIsContent: report.edgeRingStd >= 10 || report.edgeRingMean <= report.frameMeanAll - 20,
         groundIsLit: sh.groundP95 >= 170,
         groundIsWarm: sh.warmLitShare >= 0.25 && sh.coolShare <= 0.005,
         silhouettesAreFlat: sh.silhouetteStd <= 20,

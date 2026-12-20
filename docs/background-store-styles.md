@@ -476,4 +476,36 @@ every question of composition. Those are eye checks.
   did. The fix was a rule in the register rather than a new number, because the property the rule names ("one
   material, one tone, depth from gaps") is not the property a standard deviation measures.
 
-Thirteen more cells remain for this family, and none is made until these three are on `main`.
+**Five more cells, and one made three times.** All generated 2026-12-20 and all looked at:
+
+- `shadow-room-rain` (room / rain) - a window with rain on it, a bed, a chair and a jar, cut black on a dim amber
+  ground. Readings: ground p95 191, warm-lit 0.272, cool 0.000, silhouette std 6.8, dark 0.700, bright 0.124. Its
+  dark share is the highest in the family so far, which makes it the easiest plate to put a caption on and the
+  thinnest on lit ground - 0.272 against a floor of 0.25. Passes.
+- `shadow-interior-rain` (interior / rain) - an arch onto the rain, hanging vessels, a niche, a bench with a
+  blanket, floor stones. **Made twice**: the first came back with the ground at p95 168, below the 170 floor, and
+  failed `groundIsLit` - the ground had been dimmed to make the darks read, which is the wrong trade in a family
+  whose whole image is a lit ground behind black card. Re-made brighter, with the dark held to two thirds of the
+  frame rather than more. Readings: ground p95 204, warm-lit 0.421, cool 0.000, silhouette std 10.1, dark 0.544,
+  bright 0.292. Passes.
+- `shadow-market-lamp` (market / lamp) - **not kept. Made twice, both refused by eye, and the second for the
+  opposite reason to the first.** The first was a good composition - awning, stall ranks, baskets, a bracket lamp -
+  but its rear canopies were filled with a lighter tone: a solid plateau at 49-51 luminance against 5-10 in the
+  near layers. That is the same fault as mountain/dawn's brown middle range, aerial perspective instead of cut
+  card. The re-make fixed the tone and broke the drawing: told to make depth from lit slivers, it put a thin
+  uniform light rim around every separate shape, so the plate read as a linocut outline rather than cut paper, and
+  the recession went with it. The third attempt is owed.
+
+  Recorded because it is the family's sharpest failure so far: **one instruction can be satisfied two ways and
+  only one of them is paper.** "Depth from the gaps" means a lit sliver along a long edge where one continuous
+  card crosses the card behind it, not a contour around each object. The next attempt states that the layers are
+  continuous cut cards with their shapes joined into a mass, and forbids any rim inside a shape.
+
+  On measuring it: no frame-level number separates the tone fault. Interior dark pixels in the 35-110 band, as a
+  share of all interior dark pixels, read 0.068 on the refused market plate against 0.137 on the approved
+  street/dusk and 0.246 on the approved water/lamp. The approved plates are noisier in aggregate than the refused
+  one, because their light sits in many small cut edges rather than one large filled region. So this stays an eye
+  check under the rule already in the register - one material, one tone, depth from gaps - and is not dressed as
+  a guard it cannot be.
+
+Eleven cells remain for this family.
