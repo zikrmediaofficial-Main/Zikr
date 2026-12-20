@@ -330,6 +330,7 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
   scheduledAt: string | null;
   status: string;
   reason: string;
+  approvalBlocked: boolean;
 }>> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -337,17 +338,22 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
     scheduled_at: string | null;
     status: string;
     error_message: string | null;
+    metadata: Record<string, unknown> | null;
   }>>(
     "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial)" +
       "&scheduled_at=lte." + encodeURIComponent(new Date(Date.now() - graceMinutes * 60_000).toISOString()) +
-      "&select=id,title,scheduled_at,status,error_message&order=scheduled_at.asc&limit=20",
+      "&select=id,title,scheduled_at,status,error_message,metadata&order=scheduled_at.asc&limit=20",
   );
   return (rows ?? []).map((row) => ({
     id: row.id,
     title: row.title,
     scheduledAt: row.scheduled_at,
     status: row.status,
-    reason: row.error_message?.trim() || "no reason recorded on the row",
+    // The reason is reported as the row carries it, empty when it carries none: whether a row has a
+    // reason of its own is what separates a stall from a row that is explained, so the caller must
+    // not receive a sentence this function invented.
+    reason: row.error_message?.trim() ?? "",
+    approvalBlocked: row.metadata?.approvalBlocked === true,
   }));
 }
 
