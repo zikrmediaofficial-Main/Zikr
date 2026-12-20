@@ -172,6 +172,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-water-channel-noon-push",
+      "family": "clay",
+      "register": null,
+      "topic": "hadith",
+      "path": "media/background-store/plates/clay-water-channel-noon.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-water-channel-noon.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-well-dawn-push",
       "family": "clay",
       "register": null,
@@ -1035,6 +1045,7 @@
       "id": "fam-clay-hadith-1",
       "topic": "hadith",
       "plateIds": [
+        "clay-stall-sacks-morning-push",
         "hadith-trench-night-pan",
         "set-03-town-gate",
         "set-11-trench-line"

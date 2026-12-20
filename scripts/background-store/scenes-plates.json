@@ -1226,6 +1226,78 @@
       "repoPath": "media/background-store/scenes/clay-wall-dawn-sway.mp4"
     },
     {
+      "id": "clay-water-channel-noon-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-water-channel-noon.jpg",
+        "plateSha256": "ec55bb6b9b9e5c80aa04038b4f46ebcf0ee615eac29e4951031c6326d044f862",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 471376,
+      "sha256": "298cd37272d5d659c2f02ce594c578342eae35b8f3f0a1a5337ca400a9db865f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.06,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.482,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-water-channel-noon-push.mp4"
+    },
+    {
+      "id": "clay-water-channel-noon-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-water-channel-noon.jpg",
+        "plateSha256": "ec55bb6b9b9e5c80aa04038b4f46ebcf0ee615eac29e4951031c6326d044f862",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 209003,
+      "sha256": "62b401fbb596eb0e9bfeda631b5b62d16331ce503d54fcc93b23137db03aee59",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.08,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.489,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-water-channel-noon-sway.mp4"
+    },
+    {
       "id": "clay-well-dawn-push",
       "topic": "dua",
       "family": "clay",
