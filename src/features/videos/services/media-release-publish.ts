@@ -32,6 +32,25 @@ function githubHeaders(token: string): Record<string, string> {
   };
 }
 
+/**
+ * What a film records on itself when the release upload fails and it goes to Cloudinary instead.
+ *
+ * The fallback is deliberate - a ready film must not be held because the release is briefly
+ * unreachable - but it must not be silent. A warning in a run log is how fifty films end up on the
+ * metered account with nobody able to say which of them were meant for the release, so the reason
+ * is written onto the catalog row beside the URL it explains.
+ */
+export type MediaFallbackRecord = { host: "cloudinary"; reason: string; at: string };
+
+export function mediaFallbackRecord(reason: unknown, at: string = new Date().toISOString()): MediaFallbackRecord {
+  const text = reason instanceof Error ? reason.message : String(reason ?? "");
+  return {
+    host: "cloudinary",
+    reason: text.trim().slice(0, 500) || "the release upload failed without a message",
+    at,
+  };
+}
+
 export function isMediaReleaseAssetUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());
