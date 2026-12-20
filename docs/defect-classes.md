@@ -21,10 +21,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 14 | An instrument reports a clean state because it looked too early, too little, or at the wrong thing (a 200 that renders an error boundary; a gate that reads green off a skipped job; a sweep that judges a skeleton page because a table had no pending image) | no | yes for the sweep side | `scripts/tests/contrast-gate-shrunk-page.test.mjs` and `contrast-content-readiness.test.mjs` — Quality Gate; the sweep records an unfinished page as unmeasured, never clean |
 | 15 | A mechanism that exists and is never called (a purge route with no caller, a watchdog with nothing to watch, a cache header nothing honours) | partly | no | review question: for every mechanism, name its caller |
 | 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
+| 18 | A reference nothing renders today, so its staleness costs nothing until the day a surface renders it | no | no | proposed: a count of Cloudinary references per table in the daily audit, and a refusal to render a table whose references have not been checked |
 
 ## Counts
 
-16 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+18 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -200,3 +201,27 @@ it is written and where it is read. If either answer is "a note", it is not a me
 
 The general form: **a claim about the system that has never been checked against the system.** The
 fix is not scepticism, it is one query - and the rule that a note is a lead, not a source.
+
+## Class 18, recorded 20 December: a table nothing renders
+
+`social_publish_queue` holds 174 Cloudinary references across 200 rows - 102 in `video_url` and
+72 in `image_url`. Nothing on the site renders them today, which is exactly why they survived the
+media migration: the sweep that moved the pages' assets counted what the pages served, and this
+table serves nothing yet.
+
+The moment the Facebook section renders from that table on a public page, all 174 become live
+delivery on the metered account, at whatever rate that page is viewed. It is the same mechanism as
+Class 15 read from the other end: a mechanism with no caller is dormant, not absent, and its state
+still has to be true on the day someone wires it up.
+
+The rule this class adds: a migration counts references per table, not per page. A table with no
+current caller is where stale references collect.
+
+### Two instances of Class 15 found the same night
+
+`public/videos/auto-friday-quran-2026-12-18-5005118bfc64b487.mp4` (22,555,638 B) and
+`public/videos/auto-prophets-yunus-episode-1-0a623a28.mp4` (16,086,187 B) ship in every deploy and
+no code references either. Neither is the same bytes as the film its row serves: the Yunus file is
+byte-identical to its Cloudinary master (same sha256), and the Friday file is a deliberate re-encode
+for the 25 MiB static-asset cap, half the bitrate of its 46,045,534-byte master. Anyone "fixing" a
+row by pointing it at these files must check which case they are in first.
