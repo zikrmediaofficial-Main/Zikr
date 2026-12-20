@@ -319,7 +319,13 @@ Then the next cells from the matrix, made after the owner read all three and sai
   one another, dry-brush bark and near roots, undergrowth in dry-brush marks, the dawn light laid between the
   trunks as pale shapes of bare paper, one ochre stroke down one trunk's lit side.
 
-Seven cells remain for this family.
+- `ink-wash-mountain-rain` (mountain / rain) - a steep slope in three dilutions with pooling inside every wash
+  and a dried edge under each ridge, rain as short fine strokes of darker ink laid diagonally, one thin dark
+  wash for a gully, a pale bare-paper break in the cloud, and one small ochre stroke where the light catches a
+  rock lip. **Made twice**: the first drew the rain as pale scratches over the dark rock, which read as damage
+  to the plate rather than weather, and was refused by eye.
+
+Six cells remain for this family.
 
 ## What the lane taught about clay
 
