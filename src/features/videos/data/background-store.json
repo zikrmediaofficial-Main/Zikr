@@ -4,6 +4,7 @@
     {
       "id": "adhkar-lane-paper-push",
       "family": "paper-cut",
+      "register": null,
       "topic": "adhkar",
       "path": "media/background-store/plates/adhkar-lane-paper-night.jpg",
       "cloudinary": null,
@@ -13,6 +14,7 @@
     {
       "id": "adhkar-room-niche-sway",
       "family": "clay",
+      "register": null,
       "topic": "adhkar",
       "path": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
       "cloudinary": null,
@@ -22,6 +24,7 @@
     {
       "id": "clay-ablution-step-dusk-push",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-ablution-step-dusk.jpg",
       "cloudinary": null,
@@ -31,6 +34,7 @@
     {
       "id": "clay-courtyard-dawn-rain-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-courtyard-dawn-rain.jpg",
       "cloudinary": null,
@@ -40,6 +44,7 @@
     {
       "id": "clay-courtyard-lamp-night-sway",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-courtyard-lamp-night.jpg",
       "cloudinary": null,
@@ -49,6 +54,7 @@
     {
       "id": "clay-desert-overcast-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-desert-overcast.jpg",
       "cloudinary": null,
@@ -58,6 +64,7 @@
     {
       "id": "clay-doorway-night-push",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-doorway-night.jpg",
       "cloudinary": null,
@@ -67,6 +74,7 @@
     {
       "id": "clay-mosque-dawn-sway",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-mosque-dawn.jpg",
       "cloudinary": null,
@@ -76,6 +84,7 @@
     {
       "id": "clay-mosque-night-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-mosque-night.jpg",
       "cloudinary": null,
@@ -85,6 +94,7 @@
     {
       "id": "clay-niche-dawn-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-niche-dawn.jpg",
       "cloudinary": null,
@@ -94,6 +104,7 @@
     {
       "id": "clay-prayer-corner-dusk-sway",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-prayer-corner-dusk.jpg",
       "cloudinary": null,
@@ -103,6 +114,7 @@
     {
       "id": "clay-rooftop-terrace-dusk-sway",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-rooftop-terrace-dusk.jpg",
       "cloudinary": null,
@@ -112,6 +124,7 @@
     {
       "id": "clay-room-day-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-room-day.jpg",
       "cloudinary": null,
@@ -121,6 +134,7 @@
     {
       "id": "clay-wall-dawn-push",
       "family": "clay",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/clay-wall-dawn.jpg",
       "cloudinary": null,
@@ -130,6 +144,7 @@
     {
       "id": "clay-well-dawn-push",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-well-dawn.jpg",
       "cloudinary": null,
@@ -139,6 +154,7 @@
     {
       "id": "clay-window-lamp-night-sway",
       "family": "clay",
+      "register": null,
       "topic": "dua",
       "path": "media/background-store/plates/clay-window-lamp-night.jpg",
       "cloudinary": null,
@@ -148,6 +164,7 @@
     {
       "id": "general-courtyard-painted-push",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-courtyard-night.jpg",
       "cloudinary": null,
@@ -157,6 +174,7 @@
     {
       "id": "general-rooftop-painted-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-rooftop-night.jpg",
       "cloudinary": null,
@@ -166,6 +184,7 @@
     {
       "id": "general-room-painted-push",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-room-niche-night.jpg",
       "cloudinary": null,
@@ -175,6 +194,7 @@
     {
       "id": "general-shore-painted-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-shore-moonlight.jpg",
       "cloudinary": null,
@@ -184,6 +204,7 @@
     {
       "id": "hadith-trench-night-pan",
       "family": "clay",
+      "register": null,
       "topic": "hadith",
       "path": "media/background-store/plates/hadith-trench-night.jpg",
       "cloudinary": null,
@@ -193,6 +214,7 @@
     {
       "id": "ink-wash-bridge-overcast-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-bridge-overcast.jpg",
       "cloudinary": null,
@@ -202,6 +224,7 @@
     {
       "id": "ink-wash-bridge-rain-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-bridge-rain.jpg",
       "cloudinary": null,
@@ -211,6 +234,7 @@
     {
       "id": "ink-wash-cave-dusk-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-cave-dusk.jpg",
       "cloudinary": null,
@@ -220,6 +244,7 @@
     {
       "id": "ink-wash-courtyard-dusk-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-courtyard-dusk.jpg",
       "cloudinary": null,
@@ -229,6 +254,7 @@
     {
       "id": "ink-wash-desert-moon-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-desert-moon.jpg",
       "cloudinary": null,
@@ -238,6 +264,7 @@
     {
       "id": "ink-wash-forest-dawn-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-forest-dawn.jpg",
       "cloudinary": null,
@@ -247,6 +274,7 @@
     {
       "id": "ink-wash-forest-haze-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-forest-haze.jpg",
       "cloudinary": null,
@@ -256,6 +284,7 @@
     {
       "id": "ink-wash-garden-overcast-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-garden-overcast.jpg",
       "cloudinary": null,
@@ -265,6 +294,7 @@
     {
       "id": "ink-wash-market-haze-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-market-haze.jpg",
       "cloudinary": null,
@@ -274,6 +304,7 @@
     {
       "id": "ink-wash-mosque-dusk-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-mosque-dusk.jpg",
       "cloudinary": null,
@@ -283,6 +314,7 @@
     {
       "id": "ink-wash-mountain-rain-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-mountain-rain.jpg",
       "cloudinary": null,
@@ -292,6 +324,7 @@
     {
       "id": "ink-wash-room-dawn-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-room-dawn.jpg",
       "cloudinary": null,
@@ -301,6 +334,7 @@
     {
       "id": "ink-wash-room-dusk-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-room-dusk.jpg",
       "cloudinary": null,
@@ -310,6 +344,7 @@
     {
       "id": "ink-wash-ruins-dawn-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-ruins-dawn.jpg",
       "cloudinary": null,
@@ -319,6 +354,7 @@
     {
       "id": "ink-wash-shore-overcast-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-shore-overcast.jpg",
       "cloudinary": null,
@@ -328,6 +364,7 @@
     {
       "id": "ink-wash-sky-day-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-sky-day.jpg",
       "cloudinary": null,
@@ -337,6 +374,7 @@
     {
       "id": "ink-wash-street-rain-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-street-rain.jpg",
       "cloudinary": null,
@@ -346,6 +384,7 @@
     {
       "id": "ink-wash-water-dawn-push",
       "family": "ink-wash",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-water-dawn.jpg",
       "cloudinary": null,
@@ -355,6 +394,7 @@
     {
       "id": "kids-bedroom-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-bedroom-day.jpg",
       "cloudinary": null,
@@ -364,6 +404,7 @@
     {
       "id": "kids-classroom-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-classroom-day.jpg",
       "cloudinary": null,
@@ -373,6 +414,7 @@
     {
       "id": "kids-forest-path-pan",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-forest-path.jpg",
       "cloudinary": null,
@@ -382,6 +424,7 @@
     {
       "id": "kids-garden-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-garden-day.jpg",
       "cloudinary": null,
@@ -391,6 +434,7 @@
     {
       "id": "kids-kitchen-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-kitchen-day.jpg",
       "cloudinary": null,
@@ -400,6 +444,7 @@
     {
       "id": "kids-mosque-courtyard-day-pan",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
       "cloudinary": null,
@@ -409,6 +454,7 @@
     {
       "id": "kids-night-bedroom-pan",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
       "cloudinary": null,
@@ -418,6 +464,7 @@
     {
       "id": "kids-orchard-path-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-orchard-path-day.jpg",
       "cloudinary": null,
@@ -427,6 +474,7 @@
     {
       "id": "kids-playground-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-playground-day.jpg",
       "cloudinary": null,
@@ -436,6 +484,7 @@
     {
       "id": "kids-rainy-window-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-rainy-window.jpg",
       "cloudinary": null,
@@ -445,6 +494,7 @@
     {
       "id": "kids-reading-corner-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-reading-corner-day.jpg",
       "cloudinary": null,
@@ -454,6 +504,7 @@
     {
       "id": "kids-reading-nook-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-reading-nook-day.jpg",
       "cloudinary": null,
@@ -463,6 +514,7 @@
     {
       "id": "kids-shore-morning-pan",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-shore-morning.jpg",
       "cloudinary": null,
@@ -472,6 +524,7 @@
     {
       "id": "kids-space-moon-pan",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-space-moon.jpg",
       "cloudinary": null,
@@ -481,6 +534,7 @@
     {
       "id": "kids-treehouse-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-treehouse-day.jpg",
       "cloudinary": null,
@@ -490,6 +544,7 @@
     {
       "id": "kids-wudu-courtyard-day-push",
       "family": "kids",
+      "register": null,
       "topic": "kids",
       "path": "media/background-store/plates/kids-wudu-courtyard-day.jpg",
       "cloudinary": null,
@@ -499,6 +554,7 @@
     {
       "id": "painted-arcade-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-arcade-night.jpg",
       "cloudinary": null,
@@ -508,6 +564,7 @@
     {
       "id": "painted-cave-lantern-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-cave-lantern-night.jpg",
       "cloudinary": null,
@@ -517,6 +574,7 @@
     {
       "id": "painted-courtyard-v1-push",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-courtyard-v1.jpg",
       "cloudinary": null,
@@ -526,6 +584,7 @@
     {
       "id": "painted-desert-campfire-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-desert-campfire-night.jpg",
       "cloudinary": null,
@@ -535,6 +594,7 @@
     {
       "id": "painted-harbour-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-harbour-night.jpg",
       "cloudinary": null,
@@ -544,6 +604,7 @@
     {
       "id": "painted-interior-lamp-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-interior-lamp-night.jpg",
       "cloudinary": null,
@@ -553,6 +614,7 @@
     {
       "id": "painted-mountain-window-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-mountain-window-night.jpg",
       "cloudinary": null,
@@ -562,6 +624,7 @@
     {
       "id": "painted-river-dusk-push",
       "family": "painted",
+      "register": "naturalistic",
       "topic": "quran",
       "path": "media/background-store/plates/painted-river-dusk.jpg",
       "cloudinary": null,
@@ -571,6 +634,7 @@
     {
       "id": "painted-ruins-lantern-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-ruins-lantern-night.jpg",
       "cloudinary": null,
@@ -580,6 +644,7 @@
     {
       "id": "painted-street-lantern-night-pan",
       "family": "painted",
+      "register": "poster",
       "topic": "general",
       "path": "media/background-store/plates/painted-street-lantern-night.jpg",
       "cloudinary": null,
@@ -589,6 +654,7 @@
     {
       "id": "quran-gate-dusk-pull",
       "family": "paper-cut",
+      "register": null,
       "topic": "quran",
       "path": "media/background-store/plates/quran-gate-dusk.jpg",
       "cloudinary": null,
@@ -598,6 +664,7 @@
     {
       "id": "set-01-night-sea",
       "family": "clay",
+      "register": null,
       "topic": "quran",
       "path": "media/clay-sets/set-01-night-sea-9deb30ef.png",
       "cloudinary": "clay-sets/set-01-night-sea-9deb30ef",
@@ -607,6 +674,7 @@
     {
       "id": "set-02-town-street",
       "family": "clay",
+      "register": null,
       "topic": "adhkar",
       "path": "media/clay-sets/set-02-town-street-f8fa3beb.png",
       "cloudinary": "clay-sets/set-02-town-street-f8fa3beb",
@@ -616,6 +684,7 @@
     {
       "id": "set-03-town-gate",
       "family": "clay",
+      "register": null,
       "topic": "hadith",
       "path": "media/clay-sets/set-03-town-gate-fe61aece.png",
       "cloudinary": "clay-sets/set-03-town-gate-fe61aece",
@@ -625,6 +694,7 @@
     {
       "id": "set-04-shore",
       "family": "clay",
+      "register": null,
       "topic": "quran",
       "path": "media/clay-sets/set-04-shore-11637a37.png",
       "cloudinary": "clay-sets/set-04-shore-11637a37",
@@ -634,6 +704,7 @@
     {
       "id": "set-05-desert-valley",
       "family": "clay",
+      "register": null,
       "topic": "quran",
       "path": "media/clay-sets/set-05-desert-valley-e7cbe495.png",
       "cloudinary": "clay-sets/set-05-desert-valley-e7cbe495",
@@ -643,6 +714,7 @@
     {
       "id": "set-08-interior-room",
       "family": "clay",
+      "register": null,
       "topic": "adhkar",
       "path": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
       "cloudinary": "clay-sets/set-08-interior-room-d4ae0b01",
@@ -652,6 +724,7 @@
     {
       "id": "set-09-night-camp",
       "family": "clay",
+      "register": null,
       "topic": "quran",
       "path": "media/clay-sets/set-09-night-camp-844a81d7.png",
       "cloudinary": "clay-sets/set-09-night-camp-844a81d7",
@@ -661,6 +734,7 @@
     {
       "id": "set-10-well-palms",
       "family": "clay",
+      "register": null,
       "topic": "adhkar",
       "path": "media/clay-sets/set-10-well-palms-e27cca58.png",
       "cloudinary": "clay-sets/set-10-well-palms-e27cca58",
@@ -670,6 +744,7 @@
     {
       "id": "set-11-trench-line",
       "family": "clay",
+      "register": null,
       "topic": "hadith",
       "path": "media/clay-sets/set-11-trench-line-88fed223.png",
       "cloudinary": "clay-sets/set-11-trench-line-88fed223",
@@ -679,6 +754,7 @@
     {
       "id": "shadow-bridge-dawn-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-bridge-dawn.jpg",
       "cloudinary": null,
@@ -688,6 +764,7 @@
     {
       "id": "shadow-cave-rain-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-cave-rain.jpg",
       "cloudinary": null,
@@ -697,6 +774,7 @@
     {
       "id": "shadow-field-haze-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-field-haze.jpg",
       "cloudinary": null,
@@ -706,6 +784,7 @@
     {
       "id": "shadow-forest-dusk-push",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-forest-dusk.jpg",
       "cloudinary": null,
@@ -715,6 +794,7 @@
     {
       "id": "shadow-interior-rain-push",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-interior-rain.jpg",
       "cloudinary": null,
@@ -724,6 +804,7 @@
     {
       "id": "shadow-market-lamp-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-market-lamp.jpg",
       "cloudinary": null,
@@ -733,6 +814,7 @@
     {
       "id": "shadow-mosque-rain-push",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-mosque-rain.jpg",
       "cloudinary": null,
@@ -742,6 +824,7 @@
     {
       "id": "shadow-mountain-dawn-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-mountain-dawn.jpg",
       "cloudinary": null,
@@ -751,6 +834,7 @@
     {
       "id": "shadow-room-rain-push",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-room-rain.jpg",
       "cloudinary": null,
@@ -760,6 +844,7 @@
     {
       "id": "shadow-ruins-overcast-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-ruins-overcast.jpg",
       "cloudinary": null,
@@ -769,6 +854,7 @@
     {
       "id": "shadow-shore-rain-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-shore-rain.jpg",
       "cloudinary": null,
@@ -778,6 +864,7 @@
     {
       "id": "shadow-sky-rain-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-sky-rain.jpg",
       "cloudinary": null,
@@ -787,6 +874,7 @@
     {
       "id": "shadow-street-dusk-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-street-dusk.jpg",
       "cloudinary": null,
@@ -796,6 +884,7 @@
     {
       "id": "shadow-tent-haze-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-tent-haze.jpg",
       "cloudinary": null,
@@ -805,6 +894,7 @@
     {
       "id": "shadow-water-lamp-sway",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-water-lamp.jpg",
       "cloudinary": null,
@@ -814,6 +904,7 @@
     {
       "id": "shadow-water-overcast-push",
       "family": "shadow",
+      "register": null,
       "topic": "general",
       "path": "media/background-store/plates/shadow-water-overcast.jpg",
       "cloudinary": null,
@@ -823,6 +914,7 @@
     {
       "id": "story-courtyard-night-pan",
       "family": "clay",
+      "register": null,
       "topic": "story",
       "path": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
       "cloudinary": null,

@@ -81,6 +81,13 @@ for (const clip of catalogue.clips) {
   plates.push({
     id: clip.pickerId,
     family,
+    // A family can hold more than one register of its own material. Painted has two: flat poster gouache,
+    // which the family started with, and a naturalistic register with a deeper value range. Both are paint
+    // and both are usable, but a dissolve between them is a cut between two worlds - the same fault as two
+    // families in one film, one level down. The register travels on the plate so the sequence builder and
+    // the emitter can both see it. Named by the plates that taught it: painted-river-dusk (naturalistic)
+    // against painted-arcade-night (poster).
+    register: clip?.storage?.recipe?.register ?? (family === "painted" ? "poster" : null),
     topic: clip.topic,
     path: repoPath,
     cloudinary: clip?.storage?.cloudinary?.publicId ?? null,
@@ -118,6 +125,14 @@ for (const sequence of catalogue.sequences ?? []) {
   const missing = sequence.plateIds.filter((id) => !byId.has(id));
   if (missing.length) {
     refusals.push({ id: sequence.id, reason: `sequence names plates that are not admitted: ${missing.join(", ")}` });
+    continue;
+  }
+  const registers = new Set(sequence.plateIds.map((id) => byId.get(id)?.register).filter(Boolean));
+  if (registers.size > 1) {
+    refusals.push({
+      id: sequence.id,
+      reason: `a sequence cannot crossfade two registers of one family: ${[...registers].sort().join(" and ")}`,
+    });
     continue;
   }
   if (sequence.plateIds.length < 2) {

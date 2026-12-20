@@ -30,13 +30,14 @@ const admitted = (store.plates ?? []).map((plate) => ({
   id: plate.id,
   family: plate.family,
   topic: plate.topic,
+  register: plate.register ?? null,
   storage: { repo: { path: plate.path } },
 }));
 
 const groups = new Map();
 for (const clip of admitted) {
   const family = clip.family ?? "clay";
-  const key = `${family}\u0000${clip.topic}`;
+  const key = `${family}\u0000${clip.topic}\u0000${clip.register ?? ""}`;
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push({ id: clip.id, plate: clip.storage?.repo?.path ?? clip.id });
 }
