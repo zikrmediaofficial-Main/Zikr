@@ -869,7 +869,7 @@
       "id": "clay-prayer-corner-dusk-push",
       "topic": "dua",
       "family": "clay",
-      "subject": "prayer-corner",
+      "subject": "interior",
       "mood": "calm",
       "timeOfDay": "night",
       "recipe": {
@@ -905,7 +905,7 @@
       "id": "clay-prayer-corner-dusk-sway",
       "topic": "dua",
       "family": "clay",
-      "subject": "prayer-corner",
+      "subject": "interior",
       "mood": "reflective",
       "timeOfDay": "night",
       "recipe": {
