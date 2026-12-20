@@ -221,14 +221,35 @@ ON CONFLICT (slug) DO NOTHING;
 -- mistake, so the generate action refuses an incomplete cast by name.
 ALTER TABLE public.studio_episodes ADD COLUMN IF NOT EXISTS character_ids uuid[] NOT NULL DEFAULT '{}';
 
-CREATE OR REPLACE VIEW public.studio_type_counts AS
+-- A type needs to say where its episodes come from, because not every type generates.
+--   generated  a generator produces the episode from its scenario (quran, khatmah, adhkar, dua, hadith, story, promo)
+--   assembled  the episode is cut out of a finished film - نصائح is the advice beat of every film,
+--              cut out as its own short clip that points at the film. No second pipeline, and it
+--              feeds the requirement that every film over a minute also ships as clips.
+--   manual     a person supplies the file
+-- The counts view reports available_count only for generated types: for an assembled type the
+-- inventory of cuttable beats has no table yet, so it reports null rather than a number nobody read.
+ALTER TABLE public.studio_types ADD COLUMN IF NOT EXISTS source_kind text NOT NULL DEFAULT 'generated'
+  CHECK (source_kind IN ('generated', 'assembled', 'manual'));
+
+UPDATE public.studio_types SET source_kind = 'assembled' WHERE slug = 'advice';
+
+-- The per-type counts the library reads instead of assembling numbers by hand. available_count is
+-- reported only for generated types: an assembled type's cuttable inventory has no table yet, and
+-- null is the truth where a number nobody read would not be.
+DROP VIEW IF EXISTS public.studio_type_counts;
+CREATE VIEW public.studio_type_counts AS
 SELECT
   t.slug AS type_slug,
   t.name_ar,
+  t.source_kind,
   (SELECT count(*) FROM public.studio_series s WHERE s.type_slug = t.slug) AS series_count,
   (SELECT count(*) FROM public.studio_scenarios sc WHERE sc.type_slug = t.slug) AS scenario_count,
   (SELECT count(*) FROM public.studio_episodes e JOIN public.studio_series s2 ON s2.id = e.series_id WHERE s2.type_slug = t.slug) AS episode_count,
-  (SELECT count(*) FROM public.studio_episodes e JOIN public.studio_series s3 ON s3.id = e.series_id WHERE s3.type_slug = t.slug AND e.status IN ('ready', 'published')) AS ready_count
+  (SELECT count(*) FROM public.studio_episodes e JOIN public.studio_series s3 ON s3.id = e.series_id WHERE s3.type_slug = t.slug AND e.status IN ('ready', 'published')) AS ready_count,
+  CASE WHEN t.source_kind = 'generated'
+       THEN (SELECT count(*) FROM public.studio_scenarios sc2 WHERE sc2.type_slug = t.slug AND sc2.status = 'approved')
+       ELSE NULL END AS available_count
 FROM public.studio_types t
 ORDER BY t.sort_order;
 
@@ -248,15 +269,3 @@ LEFT JOIN public.studio_characters c ON c.id = cid
 LEFT JOIN public.studio_character_readiness r ON r.character_id = cid
 GROUP BY e.id, e.series_id, e.part_number, e.episode_number, e.character_ids;
 
--- A type needs to say where its episodes come from, because not every type generates.
---   generated  a generator produces the episode from its scenario (quran, khatmah, adhkar, dua, hadith, story, promo)
---   assembled  the episode is cut out of a finished film - نصائح is the advice beat of every film,
---              cut out as its own short clip that points at the film. No second pipeline, and it
---              feeds the requirement that every film over a minute also ships as clips.
---   manual     a person supplies the file
--- The counts view reports available_count only for generated types: for an assembled type the
--- inventory of cuttable beats has no table yet, so it reports null rather than a number nobody read.
-ALTER TABLE public.studio_types ADD COLUMN IF NOT EXISTS source_kind text NOT NULL DEFAULT 'generated'
-  CHECK (source_kind IN ('generated', 'assembled', 'manual'));
-
-UPDATE public.studio_types SET source_kind = 'assembled' WHERE slug = 'advice';
