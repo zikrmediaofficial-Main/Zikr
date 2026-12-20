@@ -36,7 +36,7 @@ const TABLES = [
   "quran_surahs",
 ];
 
-const PAGE = 1000;
+const PAGE = 500;
 
 function q(value) {
   if (value === null || value === undefined) return "NULL";
@@ -56,16 +56,14 @@ function columnType(values) {
 
 async function fetchAll(table) {
   const rows = [];
-  for (let from = 0; ; from += PAGE) {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*`, {
-      headers: {
-        apikey: KEY,
-        Authorization: `Bearer ${KEY}`,
-        Range: `${from}-${from + PAGE - 1}`,
-        "Range-Unit": "items",
-        Prefer: "count=exact",
-      },
-    });
+  // Keyset-free paging with an explicit order: `select=*` with no order let Postgres scan the whole
+  // table for the first page, and hadiths answered 57014 (statement timeout) in the first run. An
+  // ordered limit/offset walks an index instead, and each page is a query the database can finish.
+  for (let offset = 0; ; offset += PAGE) {
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.asc&limit=${PAGE}&offset=${offset}`,
+      { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } },
+    );
     if (!response.ok) {
       const body = await response.text().catch(() => "");
       throw new Error(`${table}: http ${response.status} ${body.slice(0, 200)}`);
