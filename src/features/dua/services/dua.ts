@@ -292,7 +292,9 @@ export async function getPublishedDuaSlugs(): Promise<{ slug: string }[]> {
   }
   const rows = await supabaseServerAnonRequest<Array<{ slug: string }>>(
     `/rest/v1/duas?select=slug&published=eq.true&order=created_at.desc`,
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    // The same budget as the slug read above: anon carries a 3s statement timeout, so a longer
+    // app-side timeout would only outlive the sentence that says what went wrong.
+    { timeoutMs: 3500, retries: 0, cache: "no-store" },
   ).catch(error => {
     console.error("[dua] Failed to list published dua slugs:", error);
     return [];
