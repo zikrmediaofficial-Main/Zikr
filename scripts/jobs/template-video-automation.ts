@@ -134,7 +134,7 @@ import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../sr
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
 import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
-import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
+import { assertQueueCaption, generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import {
   AI_VISUAL_POLICY_VERSION,
@@ -6469,7 +6469,11 @@ export async function queueSocialItems(
   // repair is right, but it must not be the first place a retired host is noticed. This runs on the caption
   // as it is queued, so a writer that still emits one is corrected before the row exists, and the log names
   // it rather than leaving the next day's repair to discover it.
+  // The last thing that happens to a caption before it becomes a row: the retired-host repair, and
+  // then the ad-block refusal. Both live here, at the funnel, so every queued caption goes through
+  // them by construction rather than by each call site remembering to.
   const enqueueCaption = (caption: string): string => {
+    let repaired = caption;
     try {
       const repair = repairPublishedDescription({ description: caption, canonicalOrigin: canonicalPublicOrigin() });
       if (repair.changed) {
@@ -6477,11 +6481,13 @@ export async function queueSocialItems(
           `[template-video] ${request.id} caption was repaired before queueing: ${repair.hostReplacements} retired host link(s), ${repair.duplicateLinksRemoved} duplicate link line(s).`,
         );
       }
-      return repair.description;
+      repaired = repair.description;
     } catch (error) {
       console.warn(`[template-video] ${request.id} caption link check did not run: ${error instanceof Error ? error.message : String(error)}`);
-      return caption;
     }
+    // Outside the try: a caption carrying an affiliate host or the ad-block tag must stop the
+    // queue, and a refusal swallowed into "the link check did not run" would let it through.
+    return assertQueueCaption(repaired);
   };
   const buildQueuePayload = (queueTargets: string[], queueAutomationKey: string, scheduledAt: string) => ({
     content_type: `${request.category || "content"}_video`,
