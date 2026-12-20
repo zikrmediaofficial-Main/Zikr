@@ -330,6 +330,16 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
   scheduledAt: string | null;
   status: string;
   reason: string;
+  /**
+   * The row is waiting for a decision, not stalled. `approvalBlocked` is what the approval hold
+   * writes, and a row carrying it is held on purpose: it must be counted and reported, and it must
+   * not be reported as a stall. On 2026-12-20 a deliberate recitation hold looked identical to a
+   * dead row, so the drain failed every pass for three and a half hours while nothing was wrong
+   * with the queue itself.
+   */
+  held: boolean;
+  /** The row says why it is waiting. A row that does not is an unexplained stall. */
+  reasonRecorded: boolean;
 }>> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -337,10 +347,11 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
     scheduled_at: string | null;
     status: string;
     error_message: string | null;
+    metadata: Record<string, unknown> | null;
   }>>(
     "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial)" +
       "&scheduled_at=lte." + encodeURIComponent(new Date(Date.now() - graceMinutes * 60_000).toISOString()) +
-      "&select=id,title,scheduled_at,status,error_message&order=scheduled_at.asc&limit=20",
+      "&select=id,title,scheduled_at,status,error_message,metadata&order=scheduled_at.asc&limit=20",
   );
   return (rows ?? []).map((row) => ({
     id: row.id,
@@ -348,7 +359,40 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
     scheduledAt: row.scheduled_at,
     status: row.status,
     reason: row.error_message?.trim() || "no reason recorded on the row",
+    held: Boolean(row.metadata && (row.metadata as Record<string, unknown>).approvalBlocked),
+    reasonRecorded: Boolean(row.error_message?.trim()),
   }));
+}
+
+/**
+ * The three states a past-due queue row can be in, told apart.
+ *
+ * On 2026-12-20 a deliberate recitation hold and a dead row were the same thing to the drain, so
+ * the pass failed for three and a half hours while nothing was wrong with the queue. A hold is not
+ * a stall: it is a row waiting for a decision, and it must be counted and reported rather than
+ * either failing the pass or disappearing from it. Silencing it would be worse than the failure,
+ * because a hold nobody can see is a hold that never gets released.
+ */
+export type OverdueRowState = "stall" | "explained" | "held";
+
+export function overdueRowState(row: { held?: boolean; reasonRecorded?: boolean }): OverdueRowState {
+  if (row.held) return "held";
+  return row.reasonRecorded ? "explained" : "stall";
+}
+
+export function partitionOverdueQueueRows<T extends { held?: boolean; reasonRecorded?: boolean }>(
+  rows: readonly T[],
+): { stalls: T[]; explained: T[]; held: T[] } {
+  const stalls: T[] = [];
+  const explained: T[] = [];
+  const held: T[] = [];
+  for (const row of rows) {
+    const state = overdueRowState(row);
+    if (state === "held") held.push(row);
+    else if (state === "explained") explained.push(row);
+    else stalls.push(row);
+  }
+  return { stalls, explained, held };
 }
 
 /**

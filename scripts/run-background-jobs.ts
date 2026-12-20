@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/template-video-automation";
 import { processScheduledContent } from "./jobs/content-publishing";
-import { listOverdueVideoQueueRows, processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
+import { listOverdueVideoQueueRows, partitionOverdueQueueRows, processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
 import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
@@ -397,16 +397,38 @@ async function processSocial(settings: VideoAutomationSettings) {
   // the queue and is allowed to read it.
   const overdue = await listOverdueVideoQueueRows();
   if (overdue.length) {
-    for (const row of overdue) {
+    // Three states, told apart, because they are three different facts:
+    //   held      - waiting for a decision (an approval hold). Counted and reported; it must not
+    //               fail the pass, and it must not vanish from the report either. On 2026-12-20 a
+    //               deliberate recitation hold was indistinguishable from a dead row, so the pass
+    //               failed for three and a half hours while the queue was healthy.
+    //   explained - past due and carrying its own reason. Reported; does not fail.
+    //   stall     - past due with no reason at all. That is the case this guard exists for.
+    const { stalls, explained, held } = partitionOverdueQueueRows(overdue);
+    for (const row of held) {
+      console.log(
+        "[background-jobs] social row past due and held for a decision: " + row.id +
+          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      );
+    }
+    for (const row of explained) {
+      console.log(
+        "[background-jobs] social row past due with a recorded reason: " + row.id +
+          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      );
+    }
+    for (const row of stalls) {
       console.error(
         "::error::[background-jobs] social row past due and still " + row.status + ": " + row.id +
           " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
       );
     }
-    throw new Error(
-      "The social pass left " + overdue.length + " row(s) past due by more than 90 minutes and still queued; " +
-        "each one is named above with its own reason.",
-    );
+    if (stalls.length) {
+      throw new Error(
+        "The social pass left " + stalls.length + " row(s) past due by more than 90 minutes and still queued " +
+          "with no reason recorded; each one is named above.",
+      );
+    }
   }
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }
