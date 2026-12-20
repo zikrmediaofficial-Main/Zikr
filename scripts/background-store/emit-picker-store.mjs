@@ -120,13 +120,35 @@ plates.length = 0;
 plates.push(...dedupedPlates);
 
 const byId = new Map(plates.map((p) => [p.id, p]));
+// A sequence names a plate by the id of one of its moves, and which move wins the dedupe above depends on
+// the measurement. A plate re-rendered so its other move scores higher changes the winner and the sequence
+// that named the loser is dropped whole - a family lost to a naming detail, not to a picture. The picture
+// is what the picker serves, so a name that points at the losing move is resolved to the admitted plate
+// with the same file; only a name with no admitted picture at all is refused.
+const clipById = new Map((catalogue.clips ?? []).map((clip) => [clip.id, clip]));
+const admittedByPath = new Map(plates.map((plate) => [plate.path, plate]));
 const sequences = [];
 for (const sequence of catalogue.sequences ?? []) {
-  const missing = sequence.plateIds.filter((id) => !byId.has(id));
+  const resolved = [];
+  const missing = [];
+  for (const id of sequence.plateIds) {
+    if (byId.has(id)) {
+      resolved.push(id);
+      continue;
+    }
+    const path = clipById.get(id)?.storage?.repo?.path;
+    const winner = path ? admittedByPath.get(path) : null;
+    if (winner) {
+      if (!resolved.includes(winner.id)) resolved.push(winner.id);
+      continue;
+    }
+    missing.push(id);
+  }
   if (missing.length) {
     refusals.push({ id: sequence.id, reason: `sequence names plates that are not admitted: ${missing.join(", ")}` });
     continue;
   }
+  sequence.plateIds = resolved;
   const registers = new Set(sequence.plateIds.map((id) => byId.get(id)?.register).filter(Boolean));
   if (registers.size > 1) {
     refusals.push({

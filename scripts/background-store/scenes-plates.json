@@ -506,6 +506,78 @@
       "repoPath": "media/background-store/scenes/clay-doorway-night-sway.mp4"
     },
     {
+      "id": "clay-jug-alcove-night-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-jug-alcove-night.jpg",
+        "plateSha256": "79768dadb297125f30a61dd249f3a03660c7d9db22882ae6a6750563ab023d0a",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 339391,
+      "sha256": "ebf69e1f149c6b57d0ef1e7d162cd2d35db49b3154ae44a87fcd7170792b6e17",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.6,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.514,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-jug-alcove-night-push.mp4"
+    },
+    {
+      "id": "clay-jug-alcove-night-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-jug-alcove-night.jpg",
+        "plateSha256": "79768dadb297125f30a61dd249f3a03660c7d9db22882ae6a6750563ab023d0a",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 160369,
+      "sha256": "2c8b17f4b92135f3d09a3d5b39180b34af60ee5b23fa4300e073c571dd1f906b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.21,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.527,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-jug-alcove-night-sway.mp4"
+    },
+    {
       "id": "clay-mosque-dawn-push",
       "topic": "general",
       "family": "clay",
@@ -1152,6 +1224,42 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-well-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-window-lamp-night-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
+        "plateSha256": "f51c3983799adddfb0b381d15143fa7bb9bdb7eeefabe1aea4faaa8dae474689",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 266665,
+      "sha256": "3d27ed45096e81d2dd4b497d11f5fad940e792d3efb864e0bd508d9f82b8df95",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.56,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.571,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/clay-window-lamp-night-push.mp4"
     },
     {
       "id": "clay-window-lamp-night-sway",

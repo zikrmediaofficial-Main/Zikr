@@ -72,6 +72,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-jug-alcove-night-push",
+      "family": "clay",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-jug-alcove-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-jug-alcove-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-mosque-dawn-sway",
       "family": "clay",
       "register": null,
@@ -982,9 +992,14 @@
       "plateIds": [
         "clay-ablution-step-dusk-push",
         "clay-doorway-night-push",
-        "clay-prayer-corner-dusk-sway",
-        "clay-rooftop-terrace-dusk-sway"
+        "clay-jug-alcove-night-push",
+        "clay-prayer-corner-dusk-sway"
       ]
+    },
+    {
+      "id": "fam-clay-dua-2",
+      "topic": "dua",
+      "plateIds": ["clay-rooftop-terrace-dusk-sway", "clay-well-dawn-push"]
     },
     {
       "id": "fam-clay-general-1",
