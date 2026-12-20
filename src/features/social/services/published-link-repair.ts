@@ -52,31 +52,27 @@ export function repairPublishedDescription(input: {
     repaired = repaired.replace(pattern, canonicalOrigin);
   }
 
-  // Keep exactly one link line of OUR OWN per description: drop a line that is only a URL on the
-  // canonical origin when one has already appeared above it.
+  // Drop a bare link line only when that exact URL already appeared above it. Every distinct URL
+  // keeps one line.
   //
-  // It used to require the identical URL, so a caption ending in two different paths on the same
-  // host kept both. Then it dropped any second bare URL line on ANY origin, which is how a prophets
-  // episode citing three passages lost two of its three quran.com links: the citation block puts one
-  // bare link under each «سورة … a:b» line, and they share an origin without being duplicates of
-  // each other. On 2026-12-20 a rehearsal over the whole channel showed 643 of 643 candidates would
-  // have lost at least one URL that way. A rule about our own caption convention has no business
-  // deleting somebody else's citation.
-  const canonicalHost = canonicalOrigin.toLowerCase();
+  // The rule has been wrong twice, both times by keying on the origin instead of the destination.
+  // First it required an identical URL, so a caption ending in two different paths on the same host
+  // kept both. Then it dropped any second bare line on the same origin, which took two of three
+  // quran.com citations from a prophets episode and, on the channel rehearsal of 2026-12-20, would
+  // have removed /videos, /stories and /quran links from films where they were the only pointer to
+  // that page. A link to /quran and a link to / are different promises to the reader.
   const kept: string[] = [];
-  const seenOrigins = new Set<string>();
+  const seenUrls = new Set<string>();
   let duplicateLinksRemoved = 0;
   for (const line of repaired.split("\n")) {
     const trimmed = line.trim();
-    const lineOrigin = originOf(trimmed);
-    if (BARE_URL_LINE.test(trimmed) && lineOrigin === canonicalHost && seenOrigins.has(lineOrigin)) {
+    const urls = trimmed.match(/https?:\/\/[^\s]+/gu) ?? [];
+    if (BARE_URL_LINE.test(trimmed) && urls.length === 1 && seenUrls.has(urls[0])) {
       duplicateLinksRemoved += 1;
       continue;
     }
     kept.push(line);
-    for (const candidate of trimmed.match(/https?:\/\/[^\s/]+/gu) ?? []) {
-      seenOrigins.add(candidate.toLowerCase());
-    }
+    for (const url of urls) seenUrls.add(url);
   }
 
   const description = kept.join("\n").replace(/\n{3,}/gu, "\n\n").trim();
