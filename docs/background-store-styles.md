@@ -315,7 +315,11 @@ Then the next cells from the matrix, made after the owner read all three and sai
   The absence of ochre is a decision recorded on this one plate: the checker carries it by name and any other
   ink-wash plate measuring zero ochre fails `accentIsDeliberate` rather than passing as variation.
 
-Nine cells remain for this family.
+- `ink-wash-forest-dawn` (forest / dawn) - tall trunks as vertical washes of different dilutions bleeding into
+  one another, dry-brush bark and near roots, undergrowth in dry-brush marks, the dawn light laid between the
+  trunks as pale shapes of bare paper, one ochre stroke down one trunk's lit side.
+
+Seven cells remain for this family.
 
 ## What the lane taught about clay
 
