@@ -29,6 +29,9 @@ jobs:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       CONTENT_PUBLISH_BATCH_SIZE: "20"
+      # The purge key the Worker's /api/internal/cache/purge route compares against; see the note in
+      # publish-social.yml. Without it a publish cannot retire its page.
+      CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
