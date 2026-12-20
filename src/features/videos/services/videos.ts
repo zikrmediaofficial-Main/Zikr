@@ -24,6 +24,29 @@ function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
   return Boolean(resolveVideoMediaUrl(row));
 }
 
+/**
+ * The one question both public reads ask: may this row be listed and rendered?
+ *
+ * The list and the detail read used to ask different questions of the same table. The list filtered
+ * published and siteHidden; the detail also applied the audience check and the media check. A row that was
+ * published without media therefore appeared in /videos and answered 404 at its own URL, and the two reads
+ * could never be reconciled because neither was wrong on its own terms.
+ *
+ * Seven rows were in that state on 20 December: adhkar-after-prayer, adhkar-morning-evidence,
+ * general-digital-worship, general-verify-before-sharing, quran-reflection-al-asr, story-musa-courage and
+ * story-yusuf-patience - published, every media field null, no youtube_id. The list offered them and the
+ * detail refused them. This predicate is the fix at the predicate: a slug that cannot render cannot be
+ * listed, and the detail page reaches the same answer by calling the same function.
+ *
+ * Do not add a filter beside it. A second condition in either read is how the two drifted apart.
+ */
+export function isPubliclyServedVideo(row: Record<string, unknown>): boolean {
+  if (row.published !== true) return false;
+  if (isSiteHiddenVideoMetadata(row.metadata)) return false;
+  if (!isGeneralAudienceVideoMetadata(row.metadata)) return false;
+  return isPubliclyRenderableVideo(row);
+}
+
 // Videos
 export async function getVideoCategories(): Promise<VideoCategory[]> {
   // No fallback categories: the six that used to sit here were a second dataset - faith, quran,
@@ -118,11 +141,7 @@ async function readVideos(
     }
   }
 
-  const renderableRows = rows.filter((row) =>
-    !isSiteHiddenVideoMetadata(row.metadata) &&
-    isGeneralAudienceVideoMetadata(row.metadata) &&
-    isPubliclyRenderableVideo(row),
-  );
+  const renderableRows = rows.filter(isPubliclyServedVideo);
   const generalVideos: Video[] = renderableRows.map(r => ({
     id: r.id as string,
     title: r.title as string,
@@ -221,8 +240,8 @@ export async function getInternalGeneratedVideosListing(
  */
 export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
   if (!isSupabaseConfigured()) return [];
-  const rows = await supabaseServerContentRequest<Array<{ slug: string; metadata: Record<string, unknown> | null }>>(
-    `/rest/v1/videos?select=slug,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
+    `/rest/v1/videos?select=slug,published,youtube_id,video_url,thumbnail_url,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
     { timeoutMs: 8000, retries: 1, cache: "no-store" },
   ).catch(error => {
     console.error("[content] Failed to list published video slugs:", error);
@@ -230,8 +249,12 @@ export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
   });
   return rows
     .filter((row) => typeof row.slug === "string" && row.slug.trim())
-    .filter((row) => !isSiteHiddenVideoMetadata(row.metadata))
-    .map((row) => ({ slug: row.slug.trim() }));
+    // The list asks the same question the detail page asks, from the same predicate. It used to ask a
+    // narrower one - published and siteHidden only - so a row published without media was listed by /videos
+    // and refused by /videos/<slug>. Seven rows were in exactly that state on 20 December: listed, and a 404
+    // to every reader and crawler that followed the link.
+    .filter(isPubliclyServedVideo)
+    .map((row) => ({ slug: (row.slug as string).trim() }));
 }
 
 
@@ -348,9 +371,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
       // that is not there - not the unavailable card, which is only for a read that could not be made.
       if (mirrored.row === null) return null;
       const row = mirrored.row;
-      if (isSiteHiddenVideoMetadata(row.metadata)) return null;
-      if (!isGeneralAudienceVideoMetadata(row.metadata)) return null;
-      if (!isPubliclyRenderableVideo(row)) return null;
+      if (!isPubliclyServedVideo(row)) return null;
       console.warn(`[videos] served /videos/${slug} from the D1 videos table mirror: the database did not answer`);
       return mapVideoRow(row);
     }
@@ -370,12 +391,11 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
     });
     return kidsSuitableVideo;
   }
-  if (!isGeneralAudienceVideoMetadata(rows[0].metadata)) return null;
-  if (!isPubliclyRenderableVideo(rows[0])) {
-    // The row exists but carries nothing playable. Answering with a hand-written film of the same
-    // slug would be a different video under the same address.
-    return null;
-  }
+  // The same predicate the list asks (isPubliclyServedVideo): a slug that cannot render cannot be
+  // listed, and a listed slug must render. The row exists but carries nothing playable, so it is
+  // refused here too - answering with a hand-written film of the same slug would be a different
+  // video under the same address.
+  if (!isPubliclyServedVideo(rows[0])) return null;
   const r = rows[0];
 
   return {
