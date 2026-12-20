@@ -7,9 +7,17 @@ import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
 import { BookOpen, Scroll, Star } from "lucide-react";
 import packageJson from "../../../package.json";
+import {
+  OFFICIAL_FACEBOOK_URL,
+  OFFICIAL_TIKTOK_URL,
+  OFFICIAL_YOUTUBE_URL,
+} from "@/features/social/services/official-channels";
 
-const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
-const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
+// The three channels the site publishes to come from one module: the contact page
+// and this footer had already drifted on the capitalisation of the YouTube handle,
+// and a URL copied per surface drifts again the moment one of them changes.
+const FACEBOOK_PAGE_URL = OFFICIAL_FACEBOOK_URL;
+const YOUTUBE_CHANNEL_URL = OFFICIAL_YOUTUBE_URL;
 // Read from package.json rather than repeated here: a version badge that stops
 // tracking releases is worse than no badge, and this one had already been copied
 // into the README, RELEASE_STATUS and the release notes by hand.
@@ -21,6 +29,8 @@ type FooterSocialLinks = {
   instagramUrl?: string | null;
   twitterUrl?: string | null;
   xUrl?: string | null;
+  /** Optional until the admin SEO form has a TikTok field; the official URL is the fallback. */
+  tiktokUrl?: string | null;
 };
 
 type FooterLink = { href: string; ar: string; en: string };
@@ -110,6 +120,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   const youtubeUrl = safeExternalUrl(socialLinks?.youtubeChannelUrl) ?? YOUTUBE_CHANNEL_URL;
   const instagramUrl = safeExternalUrl(socialLinks?.instagramUrl);
   const xUrl = safeExternalUrl(socialLinks?.xUrl ?? socialLinks?.twitterUrl);
+  const tiktokUrl = safeExternalUrl(socialLinks?.tiktokUrl) ?? OFFICIAL_TIKTOK_URL;
 
   const copy = isEnglish
     ? {
@@ -170,6 +181,9 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             </a>
             <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">
               YouTube
+            </a>
+            <a href={tiktokUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">
+              TikTok
             </a>
             {instagramUrl ? <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">Instagram</a> : null}
             {xUrl ? <a href={xUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">X</a> : null}

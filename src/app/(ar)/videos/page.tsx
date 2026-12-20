@@ -18,6 +18,7 @@ import { getServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { getChromeSettings } from "@/features/site-content/services/site-content";
+import { OFFICIAL_TIKTOK_URL } from "@/features/social/services/official-channels";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -107,7 +108,12 @@ export default async function VideosPage() {
   const youtubeChannelUrl = youtubeFeed.channel?.pageUrl
     ?? resolveOfficialSocialUrl(socialSettings?.youtubeChannelUrl, ["youtube.com", "youtu.be"])
     ?? (youtubeFeed.channelId ? "https://www.youtube.com/channel/" + encodeURIComponent(youtubeFeed.channelId) : null);
-  const hasSocialChannels = Boolean(youtubeChannelUrl || facebookPageUrl || instagramUrl || xUrl);
+  // TikTok is the third publishing platform, so its card sits beside the other two.
+  // It has no admin setting yet, which is why it reads the one official URL from
+  // the shared module instead of a settings row: the card must not wait for a
+  // settings field to exist before it can show the account the site publishes to.
+  const tiktokUrl = resolveOfficialSocialUrl(OFFICIAL_TIKTOK_URL, ["tiktok.com"]);
+  const hasSocialChannels = Boolean(youtubeChannelUrl || facebookPageUrl || instagramUrl || xUrl || tiktokUrl);
 
   return (
     <Container className="space-y-10 py-10">
@@ -207,6 +213,20 @@ export default async function VideosPage() {
                 </div>
                 <a href={facebookPageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">
                   {t(locale, "videos.page.follow-like-facebook-page")}
+                </a>
+              </Card>
+            ) : null}
+            {tiktokUrl ? (
+              <Card className="flex min-h-40 flex-col justify-between space-y-3 p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-cyan-400/15 text-2xl font-bold text-cyan-300" aria-hidden="true">♪</span>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-brand-cream">{t(locale, "videos.page.zikr-on-tiktok")}</h2>
+                    <p className="text-xs text-brand-cream/50">{t(locale, "videos.page.official-short-video-account")}</p>
+                  </div>
+                </div>
+                <a href={tiktokUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit rounded-lg border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">
+                  {t(locale, "videos.page.open-tiktok")}
                 </a>
               </Card>
             ) : null}

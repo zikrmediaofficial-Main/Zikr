@@ -5,7 +5,12 @@ import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/layout/language-provider';
-import { Mail, Video, Globe, Send, CheckCircle } from 'lucide-react';
+import { Mail, Video, Globe, Send, CheckCircle, Music2 } from 'lucide-react';
+import {
+  OFFICIAL_FACEBOOK_URL,
+  OFFICIAL_TIKTOK_URL,
+  OFFICIAL_YOUTUBE_URL,
+} from '@/features/social/services/official-channels';
 
 /**
  * The page is our own copy, so it follows the language of the tree it is rendered in.
@@ -20,6 +25,7 @@ const copy = {
     email: 'البريد الإلكتروني',
     youtube: 'قناة يوتيوب',
     facebook: 'فيسبوك',
+    tiktok: 'تيك توك',
     whenTitle: 'متى نردّ؟',
     when: [
       'الاستفسارات التقنية: تُراجع تباعًا عبر البريد',
@@ -59,6 +65,7 @@ const copy = {
     email: 'Email',
     youtube: 'YouTube channel',
     facebook: 'Facebook',
+    tiktok: 'TikTok',
     whenTitle: 'When do we reply?',
     when: [
       'Technical questions: reviewed in the order they arrive, by email',
@@ -101,10 +108,14 @@ export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [error, setError] = useState('');
 
+  // The three publishing platforms sit together, in the same shape: YouTube,
+  // Facebook and TikTok. Their URLs live in one module so a handle is corrected
+  // in one place rather than in every page that shows it.
   const contactChannels = [
     { icon: Mail, label: text.email, value: 'zikrmediaofficial@gmail.com', href: 'mailto:zikrmediaofficial@gmail.com', color: 'text-sky-400' },
-    { icon: Video, label: text.youtube, value: 'ZIKR | ذِكرٌ', href: 'https://www.youtube.com/@ZikrMediaOfficial', color: 'text-red-400' },
-    { icon: Globe, label: text.facebook, value: 'Zikr Media Official', href: 'https://www.facebook.com/zikrmediaofficial1', color: 'text-blue-400' },
+    { icon: Video, label: text.youtube, value: 'ZIKR | ذِكرٌ', href: OFFICIAL_YOUTUBE_URL, color: 'text-red-400' },
+    { icon: Globe, label: text.facebook, value: 'Zikr Media Official', href: OFFICIAL_FACEBOOK_URL, color: 'text-blue-400' },
+    { icon: Music2, label: text.tiktok, value: 'Zikr | ذكر', href: OFFICIAL_TIKTOK_URL, color: 'text-cyan-300' },
   ];
 
   async function handleSubmit(e: React.FormEvent) {
@@ -149,7 +160,7 @@ export default function ContactPage() {
         {/* Contact channels */}
         <section>
           <h2 className="text-xl font-bold text-brand-gold mb-6">{text.channelsTitle}</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {contactChannels.map((ch) => (
               <a
                 key={ch.label}
