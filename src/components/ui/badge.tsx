@@ -8,10 +8,10 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 function Badge({ className, variant = "default", ...props }: BadgeProps) {
   const variants = {
     default: "border-transparent bg-brand-gold text-brand-emeraldDeep",
-    // `on-dark` keeps the cream text cream: the fill is deep green in both trees, and
-    // without it the paper theme turned the label to ink on that fill (1.68:1, measured
-    // on the story category pill at 12px).
-    secondary: "border-transparent bg-brand-emerald text-brand-cream on-dark",
+    // Literal colours, for the same reason as the button: `bg-brand-emerald` resolved to
+    // nothing on the paper tree, so a pill carrying it painted cream on near-white. #0E4B45
+    // on #F6F0E5 measures 8.8:1.
+    secondary: "border-transparent bg-[#0E4B45] text-[#F6F0E5]",
     destructive: "border-transparent bg-red-500 text-white",
     outline: "border-brand-gold/40 bg-brand-gold/10 text-brand-goldSoft",
   }

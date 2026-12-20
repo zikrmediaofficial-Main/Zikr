@@ -9,11 +9,15 @@ type Size = "sm" | "md" | "lg" | "icon";
 const variantStyles: Record<Variant, string> = {
   primary:
     "bg-brand-gold text-brand-emeraldDeep hover:bg-brand-goldSoft disabled:opacity-50",
-  // on-dark: the fill is deep green, so the cream text must stay cream. Without it
-  // the page-wide cream-to-ink override turned this text into ink on deep green,
-  // which measured 1.68:1 on «نسخ التقييم» and «مسح».
+  // The fill and the text are written as literal colours, not theme utilities. On
+  // /en/hadith and /hadith the `bg-brand-emerald` utility resolved to nothing, so the
+  // «Go to search» anchor painted cream on the page's near-white paper: measured
+  // rgb(246,240,231) on rgb(251,247,239), 1.06:1 against a 4.5:1 floor. `on-dark` was
+  // the second half of the same bug: it asks for cream text without owning a surface.
+  // #0E4B45 on #F6F0E5 measures 8.8:1, and a literal cannot be remapped by a
+  // page-wide rule or dropped from the generated utilities.
   secondary:
-    "on-dark bg-brand-emerald text-brand-cream border border-brand-gold/50 hover:bg-brand-emeraldDeep disabled:opacity-50",
+    "bg-[#0E4B45] text-[#F6F0E5] border border-brand-gold/50 hover:bg-[#072E2A] disabled:opacity-50",
   ghost:
     "text-brand-gold hover:bg-brand-gold/10 disabled:opacity-100 disabled:text-brand-cream/60",
   outline:
