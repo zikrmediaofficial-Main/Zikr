@@ -46,3 +46,36 @@ assert.throws(
   "an unvendored family is refused by name",
 );
 console.log("video-caption-fonts: ok");
+
+// The Quran style asks for Noto Naskh Arabic at Bold 1. With only the Regular vendored, libass
+// fakes the weight and thickens the harakat with the strokes: on 2026-12-20 the same verse card
+// was drawn both ways and the synthetic frame is the one where the marks sit on the shoulders of
+// the letters as blobs. A real Bold is vendored beside the Regular so the style gets the weight
+// it asks for, and the file is only useful if libass can match it as the same family - so the
+// name table must still say "Noto Naskh Arabic" and only the weight may differ.
+const boldFile = path.join(fontDir, "NotoNaskhArabic-Bold.ttf");
+assert.ok(statSync(boldFile).size > 50_000, "the real Noto Naskh Arabic Bold is vendored, not a stub");
+assert.ok(
+  readFileSync(boldFile).subarray(0, 4).toString("latin1").startsWith("\u0000\u0001"),
+  "NotoNaskhArabic-Bold.ttf is a real TrueType file",
+);
+const boldProvenance = path.join(fontDir, "NotoNaskhArabic-Bold.PROVENANCE.txt");
+assert.ok(
+  statSync(boldProvenance).size > 500,
+  "the Bold's provenance ships beside it: source, hash, the instancing command and the fontTools version",
+);
+const provenanceText = readFileSync(boldProvenance, "utf8");
+assert.match(provenanceText, /fontTools \d+\.\d+\.\d+/, "the provenance names the fontTools version it was made with");
+assert.match(provenanceText, /67b5a525a661b607971fbd3f96a81b89d3a768e74534fca84f18ac97e6fab72f/, "and the source file's hash");
+
+// The file is only reached if the Quran path still asks for the bold weight. If that flag is
+// changed, this test says so here rather than leaving an unused font in the directory.
+const composition = readFileSync(
+  path.join(process.cwd(), "src", "features", "videos", "services", "video-composition.ts"),
+  "utf8",
+);
+assert.match(
+  composition,
+  /captionBold:\s*0 \| 1 = quranFace && fontFamily === "Noto Naskh Arabic" \? 1 : 0/,
+  "the Quran path asks libass for Bold 1, which is what selects NotoNaskhArabic-Bold.ttf",
+);
