@@ -602,6 +602,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "kids-rooftop-night-sway",
+      "family": "kids",
+      "register": null,
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-rooftop-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-rooftop-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "kids-shore-morning-pan",
       "family": "kids",
       "register": null,
@@ -1372,14 +1382,18 @@
       "plateIds": [
         "kids-reading-corner-day-push",
         "kids-reading-nook-day-push",
-        "kids-shore-morning-pan",
-        "kids-space-moon-pan"
+        "kids-rooftop-night-sway",
+        "kids-shore-morning-pan"
       ]
     },
     {
       "id": "fam-kids-kids-5",
       "topic": "kids",
-      "plateIds": ["kids-treehouse-day-push", "kids-wudu-courtyard-day-push"]
+      "plateIds": [
+        "kids-space-moon-pan",
+        "kids-treehouse-day-push",
+        "kids-wudu-courtyard-day-push"
+      ]
     },
     {
       "id": "fam-painted-general-1",

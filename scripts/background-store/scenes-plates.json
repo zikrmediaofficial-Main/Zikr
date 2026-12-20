@@ -4500,6 +4500,78 @@
       "repoPath": "media/background-store/scenes/kids-reading-nook-day-sway.mp4"
     },
     {
+      "id": "kids-rooftop-night-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rooftop-night.jpg",
+        "plateSha256": "4c9f69079d7202f67ad02a30921fe65ba8649e49121cac3dc5cdb3613df4914e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 297015,
+      "sha256": "810140f51b2656a93aff0ee5af41fe124be4a1258ac2bdb1a9a58824c596e14d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2,
+        "changingPairs": 50,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.42,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-rooftop-night-push.mp4"
+    },
+    {
+      "id": "kids-rooftop-night-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rooftop-night.jpg",
+        "plateSha256": "4c9f69079d7202f67ad02a30921fe65ba8649e49121cac3dc5cdb3613df4914e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 162027,
+      "sha256": "d2a658668a9d2c03b72aa7c9b5fc0f8b6b4d2bee3e9c0330e6ef2134e5821d43",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.08,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.416,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-rooftop-night-sway.mp4"
+    },
+    {
       "id": "kids-shore-morning-pan",
       "topic": "kids",
       "family": "kids",
