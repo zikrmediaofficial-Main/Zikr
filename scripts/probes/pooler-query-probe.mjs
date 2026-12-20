@@ -1,4 +1,4 @@
-import postgres from "postgres";
+import pg from "pg";
 
 /**
  * The second probe: a Worker that authenticates to the pooler and runs real queries.
@@ -9,10 +9,18 @@ import postgres from "postgres";
  * two shapes the admin actually makes - a count, and a filtered, ordered, limited row read - and
  * returns the rows.
  *
- * postgres.js over cloudflare:sockets, not Hyperdrive: a throwaway probe wants the fewest moving
+ * node-postgres over cloudflare:sockets, not Hyperdrive: a throwaway probe wants the fewest moving
  * parts, and Hyperdrive needs a config pointing at the database before anything can be tested. The
  * production decision is the other way round - Hyperdrive is the supported pooling path for a Worker
  * and it is what the admin should use if this answers.
+ *
+ * The first version of this file imported `postgres`, which was not a dependency, so the run died at
+ * "Could not resolve postgres" and measured nothing. pg is a dependency now (8.13.1), and it is the
+ * driver the queue lane already uses, so the probe asks the question with the same client the
+ * production path would use.
+ *
+ * The pooler is in transaction mode, so every statement here is a simple text query with no
+ * parameters: no named prepared statements, nothing that needs a session to survive between queries.
  */
 export default {
   async fetch(request, env) {
@@ -22,38 +30,40 @@ export default {
     if (!connection) return Response.json({ ok: false, error: "SUPABASE_DB_URL is not set on the Worker" }, { status: 500 });
 
     const started = Date.now();
-    let sql;
+    let client;
     try {
-      sql = postgres(connection, {
-        max: 1,
-        idle_timeout: 5,
-        connect_timeout: 10,
-        prepare: false,
-        ssl: "require",
+      client = new pg.Client({
+        connectionString: connection,
+        ssl: { rejectUnauthorized: false },
+        connectionTimeoutMillis: 15000,
+        statement_timeout: 15000,
+        query_timeout: 15000,
       });
-      const countRows = await sql`select count(*)::int as n from public.video_generation_requests`;
-      const recent = await sql`
-        select id, title, status
-        from public.video_generation_requests
-        order by created_at desc
-        limit 3
-      `;
-      const hashed = await sql`select count(*)::int as n from public.video_generation_requests where film_hash is not null`;
+      await client.connect();
+      const connectedMs = Date.now() - started;
+      const count = await client.query("select count(*)::int as n from public.video_generation_requests");
+      const hashed = await client.query("select count(*)::int as n from public.video_generation_requests where film_hash is not null");
+      const recent = await client.query(
+        "select id, title, status from public.video_generation_requests order by created_at desc limit 3",
+      );
       return Response.json({
         ok: true,
+        connectedMs,
         ms: Date.now() - started,
-        count: countRows[0]?.n ?? null,
-        hashed: hashed[0]?.n ?? null,
-        rows: recent.map(row => ({ id: row.id, title: row.title, status: row.status })),
+        count: count.rows[0]?.n ?? null,
+        hashed: hashed.rows[0]?.n ?? null,
+        rows: recent.rows.map((row) => ({ id: row.id, title: row.title, status: row.status })),
       });
     } catch (error) {
+      const code = error && (error.code || error.errno) ? String(error.code || error.errno) : null;
       return Response.json({
         ok: false,
         ms: Date.now() - started,
+        code,
         error: String(error && error.message ? error.message : error).slice(0, 400),
       }, { status: 500 });
     } finally {
-      try { await sql?.end({ timeout: 1 }); } catch { /* the probe is over either way */ }
+      try { await client?.end(); } catch { /* the probe is over either way */ }
     }
   },
 };
