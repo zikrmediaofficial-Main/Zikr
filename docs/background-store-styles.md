@@ -390,3 +390,90 @@ above, and every one of them found by a reading rather than by a preference.
 A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
 
 So: clay holds at close walls, interiors and trenches. A lane that recedes to a vanishing point drifts to stone. The idea is dropped, not pending - if a town street is needed it comes from the paper-cut family, which already has one (`adhkar-lane-paper-night`).
+
+## Style six: shadow-theatre
+
+**What it is.** A cut silhouette held in front of a lit surface. The plate is not a picture of a place lit by a
+lamp; it is the *shadow* of a place, thrown onto a bright ground. So the dark shapes are the subject, the light is
+the material they are cut from, and the frame's job is to read as one flat lit surface with black shapes laid on
+it, not as a photograph of a lamp.
+
+**Material rules - the words that produce a shadow rather than a night scene:**
+
+- works: a flat lit ground of one warm colour (amber, ochre, honey) with visible fibre or paper grain, cut
+  silhouettes of trees, walls, figures, rooftops, archways laid on it, crisp edges to every silhouette, one
+  slightly softer edge where a nearer cut sits closer to the light, a second darker tone only where two cuts
+  overlap, fine dust motes in the beam, the light brightest at one point and falling off smoothly to the frame's
+  corners;
+- the silhouette is drawn by what it blocks: a shape is a hole in the light, so its edge is the drawing;
+- **every layer is the same near-black cut card.** Depth comes from the thin slivers of lit ground showing between
+  one cut edge and the next, never from lightening a farther layer. A three-layer theatre lit from one side still
+  uses one material; a middle range filled with brown is a painted landscape's tonal recession wearing a
+  silhouette's outline, and it is the fault this family makes when it wants depth quickly;
+- fails: a photographic night scene, a lantern in a dark room, three-dimensional modelling on the dark shapes,
+  glow or bloom, a silhouette that is grey rather than black, an evenly lit ground with no falloff, anything with
+  visible paint texture inside the dark shapes.
+
+**The failure sentence, which is the rule the style is held to:** *if the dark shapes are lit - if you can see
+what the shadow is made of - it is not shadow-theatre, it is a night picture.* The silhouettes carry no modelling,
+no highlight, no material; only their outline is information.
+
+**The constraint this family has that the others do not, and it is a reading constraint, not a taste one.** The
+light is the subject, so a plate can easily be mostly bright ground. A film background with a large bright field
+fights text laid over it. The family's reading therefore has to hold two things at once: a genuinely lit ground
+(the style's whole point) and enough dark area that a caption survives - which is the same `holdsBehindCaption`
+property every family carries, but here it is in tension with the style rather than aligned with it. The three
+calibration plates are where that tension gets a number.
+
+**Palette.** One warm ground - amber, ochre or honey - and black to near-black cuts. No second light, no cool
+colour anywhere: this family is the one place in the store with no indigo, because the ground is the light and a
+cool ground is not a lit surface.
+
+**Composition.** Camera inside the place at eye height, the shadow filling the frame edge to edge. The brightest
+point sits off-centre, never in the middle where the caption goes.
+
+**What the checker measures, and what it does not.** `check-plate.mjs` reads the family from a `shadow-` filename
+prefix, and adds five readings to the one every family gets, each calibrated on the three plates below:
+
+| reading | what it asks | plates | floor / ceiling |
+| --- | --- | --- | --- |
+| `groundIsLit` | 95th luminance percentile is the lit ground | 214 / 203 / 184 | >= 170 |
+| `groundIsWarm` | share of pixels warm and lit (red 25+ above blue, luminance > 90), and no cool cast | 0.462 / 0.494 / 0.480, cool 0.0000 | >= 0.25, cool <= 0.005 |
+| `silhouettesAreFlat` | luminance standard deviation inside the dark shapes (below 60) | 13.6 / 9.4 / 10.1 | <= 20 |
+| `carriesTheCaption` | dark share, and bright share above 150 | 0.527/0.441/0.515 dark, 0.292/0.281/0.237 bright | dark >= 0.30, bright <= 0.45 |
+| `edgeIsContent` | the shadow reaches the frame edge (every family gets this) | ring std 34 / 30 / 28 | >= 10 |
+
+The third reading is the family's failure sentence as a number: modelling inside a silhouette is exactly luminance
+varying within it. The fourth is the constraint from the top of this section made executable - an ink-wash plate
+measured against it reads 0.59 bright and fails, which is the plate the constraint exists to keep out of this
+family.
+
+`holdsBehindCaption` is not reused here. It asks whether a painting left bare paper as a margin, and in this family
+the corners are the cut shapes themselves: street/dusk reads 0.57 of corner void for having dark buildings in every
+corner, which is the opposite of the fault. The property the family needs from the edge is that the shadow reaches
+it, so `edgeIsContent` carries it instead.
+
+What the reading does not catch: a silhouette with a crisp edge but the wrong subject; a ground that is warm but
+uneven in a way that reads as a stain; overlapping cuts whose second tone is too close to the first to read; and
+every question of composition. Those are eye checks.
+
+**Kept-generation record.** The three calibration plates, all generated on 2026-12-20 and all looked at:
+
+- `shadow-street-dusk` (street / dusk) - rooftops and eaves on both sides of a narrow street, an arch spanning
+  between them, a hanging sign, a doorway and a water jar on a step, cut black on a flat amber ground with visible
+  paper fibre. The plate the family was set from: the first one where the dark shapes carried no modelling at all.
+- `shadow-water-lamp` (water / lamp) - a jetty running out over the water, a moored boat with a raised oar, reeds
+  and a lamp bracket, cut black on a honey ground. Its dark mass sits in the lower half, which is what makes it the
+  easiest of the three to put text on.
+- `shadow-mountain-dawn` (mountain / dawn) - four layers of peaks and a near ridge with bare trees, every layer the
+  same near-black cut card and the depth carried by the lit slivers between the cuts, on an ochre ground. Its near
+  ridge is the largest single dark area of the three. **Made twice**: the first gave the middle range a brown tone
+  for recession, which read as a painted landscape rather than a shadow theatre, and the owner caught it by eye
+  next to street/dusk - two techniques in one family. Re-made with a fourth layer instead of a lighter one.
+
+  Worth recording about the reading: `silhouettesAreFlat` measures the standard deviation of luminance inside pixels
+  below 60, so a second tone that sits partly above that line can escape it - which is what the brown middle range
+  did. The fix was a rule in the register rather than a new number, because the property the rule names ("one
+  material, one tone, depth from gaps") is not the property a standard deviation measures.
+
+Thirteen more cells remain for this family, and none is made until these three are on `main`.
