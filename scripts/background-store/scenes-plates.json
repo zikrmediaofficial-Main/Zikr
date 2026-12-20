@@ -3168,6 +3168,78 @@
       "repoPath": "media/background-store/scenes/ink-wash-water-dawn-sway.mp4"
     },
     {
+      "id": "kids-bakery-morning-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-bakery-morning.jpg",
+        "plateSha256": "1a2ef4729660441cef9daa220fab9e5b027b56b9551ff785b791ad35d9838fa1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 378023,
+      "sha256": "9f5070b8b2e2db5a878ba690a3002b48228212556c4f97fc62121546d98c302f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.48,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.273,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-bakery-morning-push.mp4"
+    },
+    {
+      "id": "kids-bakery-morning-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-bakery-morning.jpg",
+        "plateSha256": "1a2ef4729660441cef9daa220fab9e5b027b56b9551ff785b791ad35d9838fa1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 164011,
+      "sha256": "49712c509e254493c0ecd79a5793a20794940a32be6a8ccd1f623c4c7d794816",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.6,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.285,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-bakery-morning-sway.mp4"
+    },
+    {
       "id": "kids-bedroom-day-push",
       "topic": "kids",
       "family": "kids",
