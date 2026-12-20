@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   citesScripture,
   isRecitationAudioUrl,
+  recitationSourceFromAudioUrls,
 } from "../../src/features/videos/services/recitation-approval";
 import { hasApprovedAudioSource } from "../../src/features/social/services/social-publishing";
 
@@ -132,3 +133,29 @@ console.log("recitation is judged by what the film carries, not by its category:
   });
   assert.equal(wrongField.ok, false, "a chapter taken from a field that disagrees with the file is refused");
 }
+
+// The register's licence is the provider's, and a reciter is a path under it. On 2026-12-20 the gate
+// keyed on the one path in the register's source_url and refused 29 live films playing Alafasy audio:
+// it was reading how the provider addresses a file as if it were a statement about whose recitation
+// may be used. These assertions hold both halves of the fix - a recorded reciter is admitted, an
+// unrecorded one is refused, and a host the register never named is still refused.
+assert.equal(
+  recitationSourceFromAudioUrls(["https://verses.quran.com/Alafasy/mp3/002013.mp3"]),
+  "quran-foundation-abdulbaset-murattal",
+  "a reciter the register records resolves to the provider that licenses it",
+);
+assert.equal(
+  recitationSourceFromAudioUrls(["https://verses.quran.com/AbdulBaset/Murattal/mp3/002013.mp3"]),
+  "quran-foundation-abdulbaset-murattal",
+  "the reciter the register recorded first still resolves",
+);
+assert.equal(
+  recitationSourceFromAudioUrls(["https://verses.quran.com/Ghamdi/mp3/002013.mp3"]),
+  null,
+  "a reciter no entry records is still refused: the path is the secondary assertion, not decoration",
+);
+assert.equal(
+  recitationSourceFromAudioUrls(["https://example.invalid/Alafasy/mp3/002013.mp3"]),
+  null,
+  "a host the register never named is refused, whatever path it serves",
+);
