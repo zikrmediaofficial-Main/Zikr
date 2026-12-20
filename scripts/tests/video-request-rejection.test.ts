@@ -54,10 +54,10 @@ assert.match(migration, /check \(status in \([^)]*'needs_source'\)\)/, "the stat
 const route = readFileSync("src/app/api/admin/videos/route.ts", "utf8");
 assert.match(route, /value: 'needs_source'/, "the API counts it");
 assert.match(route, /failed: failedCount \+ cancelledCount \+ needsSourceCount/, "it counts with needs review, not with open work");
-assert.match(route, /open: Math\.max\(0, total - completedCount - failedCount - cancelledCount - needsSourceCount\)/, "and it is excluded from in-progress");
+assert.match(route, /open: Math\.max\(0, total - completedCount - failedCount - cancelledCount - needsSourceCount - needsReplacementCount\)/, "and it is excluded from in-progress");
 const panel = readFileSync("src/features/admin/video-studio/components/saved-videos-panel.tsx", "utf8");
 assert.match(panel, /needs_source: \{ label: "بحاجة إلى مصدر"/, "the panel has words for it");
-assert.match(panel, /statuses: \["failed", "cancelled", "needs_source"\]/, "and the needs-review filter includes it");
+assert.match(panel, /statuses: \["failed", "cancelled", "needs_source", "needs_replacement"\]/, "and the needs-review filter includes it");
 
 console.log("Video request rejection contracts passed.");
 
@@ -67,7 +67,7 @@ console.log("Video request rejection contracts passed.");
 const sharedType = readFileSync("src/lib/types/video.ts", "utf8");
 assert.match(
   sharedType,
-  /status: 'pending' \| 'processing' \| 'completed' \| 'failed' \| 'retry_wait' \| 'cancelled' \| 'needs_source';/,
+  /status: 'pending' \| 'processing' \| 'completed' \| 'failed' \| 'retry_wait' \| 'cancelled' \| 'needs_source' \| 'needs_replacement';/,
   "the shared status union must include needs_source, or the column can be written but not read",
 );
 
