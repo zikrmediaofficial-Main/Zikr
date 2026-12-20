@@ -74,6 +74,8 @@ const TOPICS = {
     { id: "kids-playground-day-sway", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "day" },
     { id: "kids-shore-morning-push", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "water", mood: "hope", timeOfDay: "day" },
     { id: "kids-shore-morning-pan", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "water", mood: "calm", timeOfDay: "day" },
+    { id: "kids-bedroom-day-push", plate: "media/background-store/plates/kids-bedroom-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-bedroom-day-sway", plate: "media/background-store/plates/kids-bedroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
   ],
 };
 

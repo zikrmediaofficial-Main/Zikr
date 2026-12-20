@@ -470,6 +470,42 @@
       }
     },
     {
+      "id": "kids-bedroom-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-bedroom-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-classroom-day-push",
       "kind": "clip",
       "family": "kids",
@@ -1353,13 +1389,15 @@
         "kids-classroom-day-push",
         "kids-garden-day-pan",
         "kids-playground-day-sway",
-        "kids-shore-morning-pan"
+        "kids-shore-morning-pan",
+        "kids-bedroom-day-push"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
-        4.9
+        4.9,
+        4.3
       ]
     },
     {
