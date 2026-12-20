@@ -733,9 +733,17 @@ The cause is the composition, not the plate. A push zooms into the centre of the
 centre is the flat lit ground while the cut shapes sit at the edges; the camera moves and nothing in the picture
 does. A sway travels across the frame and crosses the cuts, so the cuts move against the ground.
 
-So shadow-theatre is a **sway family**: its plates are moved across the frame, not into it. This is a constraint on
-use, not a fault in the plates, and it is why the picker's store holds 25 shadow plates from 16 plates' worth of
-scenes rather than 32.
+So shadow-theatre is a **sway family** in practice: those plates are moved across the frame, not into it. This is a
+constraint on use, not a fault in the plates, and it is why the picker's store holds 25 shadow plates from 16
+plates' worth of scenes rather than 32.
+
+**Amendment, 20 Dec, from `shadow-courtyard-dusk`.** The sentence above was written from plates whose cuts sit at
+the frame edges and leave the middle as open ground. A shadow plate whose cuts reach the edges - the arch at the
+left, the trees at the right, the wall running wall to wall - pushes at **100 per cent** with a sway at 95.8, so
+"shadow is a sway family" is a statement about that first set of compositions, not about the style. The rule to
+draw by is the compositional one: a shadow plate whose centre is open ground will only sway, and a shadow plate
+with cuts reaching the edges carries both moves. Neither is refused; the second is worth drawing when the cell
+allows it, because it can be used twice.
 
 ## Style seven: clay (the store's share of an existing style)
 
