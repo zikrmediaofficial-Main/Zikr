@@ -21,10 +21,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 14 | An instrument reports a clean state because it looked too early, too little, or at the wrong thing (a 200 that renders an error boundary; a gate that reads green off a skipped job; a sweep that judges a skeleton page because a table had no pending image) | no | yes for the sweep side | `scripts/tests/contrast-gate-shrunk-page.test.mjs` and `contrast-content-readiness.test.mjs` — Quality Gate; the sweep records an unfinished page as unmeasured, never clean |
 | 15 | A mechanism that exists and is never called (a purge route with no caller, a watchdog with nothing to watch, a cache header nothing honours) | partly | no | review question: for every mechanism, name its caller |
 | 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
+| 18 | An instrument cannot tell its own incomplete run from its subject's failure (a proof whose child was cut short reads as a defect in the guard; a killed sweep reads as "nothing measured"; a run's colour read as the site's state) | partly | partial | proposed: the proof checks `result.error`, verifies its own scaffolding, and runs the bare case twice — see below |
 
 ## Counts
 
-16 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+17 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -200,3 +201,60 @@ it is written and where it is read. If either answer is "a note", it is not a me
 
 The general form: **a claim about the system that has never been checked against the system.** The
 fix is not scepticism, it is one query - and the rule that a note is a lead, not a source.
+
+
+## Class 18, recorded 20 December: an instrument that cannot tell its own incomplete run from its subject's failure
+
+Three instances in one night, and the mechanism is shared: each reported a result about the thing it
+was measuring when what had actually happened was that the instrument itself stopped, skipped or
+misfired.
+
+1. **A contrast sweep killed at its deadline read as "nothing measured".** The sweep was run under a
+   wall-clock timeout and was killed at 482 s against a 480 s limit, so it wrote no artifact. The
+   step that consumed it saw no artifact and treated that as no measurements, and the rollback step
+   that followed reverted a good build. The build was fine; the instrument ran out of time.
+2. **A publisher step asked "was the last run green" when it meant "is production serving main".**
+   A red run froze publishing while the site was serving the right commit, and a green run would
+   have published from a stale commit. The colour of a run is not the state of the site.
+3. **The workflow path guard-proof failed its own case 2** (Quality Gate run `50558432269`, job
+   `156003185180`, step 16, 00:19:02Z): `case 2 (every path present) did not behave. it still
+   refused a tree where every referenced path exists`, naming 33 missing paths - 120 ms after the
+   real guard passed on the real tree, and on a commit where the same proof passes locally.
+
+**What is ruled out for instance 3.** The synthetic tree is not shared: `verify-workflow-script-paths-proof.mjs`
+builds it with `mkdtempSync(join(tmpdir(), "workflow-path-guard-"))`, unique per run, so two jobs
+running at once cannot collide on it. The obvious explanation - a fixed temp path - is not the cause.
+
+**What the numbers say.** Locally the proof's case 1 emits 215 `MISSING` lines for 165 distinct
+paths, and case 2 then reports zero missing. In CI, case 2 reported 33 missing and those 33 are the
+tail of the workflow-ordered list (`sync-social-insights` through `zikr-weekly-read`) - consistent
+with case 1's parsed list having been short by exactly those 33, that is, with the child's output
+having been cut at the end rather than the tree being wrong.
+
+**The mechanism in the proof.** `guard()` reads `result.status` and the combined output, and never
+reads `result.error`. A child that is killed, or whose output exceeds `maxBuffer`, returns a
+non-zero status with truncated output. Case 1 accepts that as "the guard refused" and records only
+the paths it happened to hear about; case 2 then fails on the paths it never heard. The proof cannot
+distinguish "the guard refused" from "the guard did not finish speaking".
+
+**The fix, as its own change (not folded into a feature PR):**
+
+- fail with a distinct message when `result.error` is set, so a child that did not run to completion
+  is never read as a refusal;
+- give the child an explicit, generous `maxBuffer` instead of relying on the default;
+- after building the tree, assert every created path exists, so "the tree was not built" and "the
+  guard refused the tree" are different failures with different names;
+- run the bare case twice and require the two missing sets to be identical, so a non-deterministic
+  extraction is named as such instead of surfacing as a mysterious case-2 red.
+
+**This is a habit, not three coincidences.** All three happened in one week, all three point the
+same way, and each read its own failure as the world's answer: the sweep could not measure and said
+nothing was measured, the publisher asked about the run instead of the site, the proof could not hear
+its child and called the guard broken. That is the shape to watch for. An instrument that fails
+loudly is a nuisance; an instrument that fails into a verdict is a source of wrong decisions, and it
+is hardest to see exactly when it agrees with what someone already suspected. When a check reports a
+result, the first question is not "is it right" but "did it run".
+
+The general form: **a verdict from an instrument is only about its subject if the instrument can
+prove it ran.** Every one of these three was believable because it produced a number or a colour,
+and a number looks like a measurement until you ask what it counted.
