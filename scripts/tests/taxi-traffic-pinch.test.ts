@@ -43,8 +43,17 @@ test("walking pace is about five kilometres an hour", () => {
 test("a car pinned at walking pace with the throttle down is shoved out", () => {
   assert.equal(shouldShovePinned(1.2, 1, 5000), true, "a second pinned with the throttle down is a shove");
   assert.equal(shouldShovePinned(0.4, 1, 5000), false, "half a second is not yet");
-  assert.equal(shouldShovePinned(3, 0, 5000), false, "no throttle, no shove: a parked car is allowed to sit");
+  assert.equal(shouldShovePinned(3, 0, 5000), false, "no demand, no shove: a parked car is allowed to sit");
   assert.equal(shouldShovePinned(3, 1, SHOVE_INTERVAL_MS - 100), false, "and never twice in less than the interval");
+});
+
+test("a car pinned while the player holds reverse is shoved too", () => {
+  // Measured on production 91d6038d: the car came to rest nose-first against a
+  // wall on the pavement, and twenty seconds of held reverse moved it by nothing.
+  // The shove required the throttle, so the one input a stuck player actually
+  // holds was the one that never freed them.
+  assert.equal(shouldShovePinned(2, 1, 5000), true, "reverse counts as asking the car to move");
+  assert.equal(shouldShovePinned(0.5, 1, 5000), false, "reverse still has to be held for the second");
 });
 
 test("the two contact rates are ordered the way the comment says", () => {

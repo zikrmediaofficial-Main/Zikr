@@ -617,10 +617,16 @@ export const SHOVE_INTERVAL_MS = 800;
  * production the car sat at 0 km/h five metres off the road with free directions
  * and no speed, because what was taking its speed was a pedestrian, not a wall.
  * The question that matters is "am I moving?", so this uses the pinch rule's own
- * signal: walking pace for a second with the throttle held.
+ * signal: walking pace for a second while the player is asking it to move.
+ *
+ * "Asking it to move" is the throttle OR reverse. It used to be the throttle
+ * only, which meant the one case a player is most likely to be in - stopped
+ * nose-first against something, holding reverse - was the one case that never got
+ * a shove. Measured on production 91d6038d: twenty seconds of held reverse at
+ * (-26.45, -98.13) moved the car by nothing at all.
  */
-export function shouldShovePinned(pinnedSeconds: number, throttle: number, sinceLastShoveMs: number): boolean {
-  return pinnedSeconds >= PINCH_SECONDS && throttle > 0 && sinceLastShoveMs >= SHOVE_INTERVAL_MS;
+export function shouldShovePinned(pinnedSeconds: number, demand: number, sinceLastShoveMs: number): boolean {
+  return pinnedSeconds >= PINCH_SECONDS && demand > 0 && sinceLastShoveMs >= SHOVE_INTERVAL_MS;
 }
 
 /** Whether a contact still takes the player's speed, given how long they have been pinned. */
