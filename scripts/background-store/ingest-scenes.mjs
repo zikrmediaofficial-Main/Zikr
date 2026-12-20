@@ -71,7 +71,7 @@ for (const row of table.scenes) {
     subject: row.subject,
     mood: row.mood,
     timeOfDay: row.timeOfDay,
-    topic: table.topic,
+    topic: row.topic ?? table.topic,
     pickerId: row.id,
     orientation: "vertical",
     aspect: "9:16",

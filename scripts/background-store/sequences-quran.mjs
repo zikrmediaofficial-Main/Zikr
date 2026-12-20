@@ -134,9 +134,39 @@ const LIGHT = [
   },
 ];
 
+/**
+ * The plate sequences: one per new family-topic pair, so the plates wired from batch 1 are not
+ * catalogue rows nothing can draw. A sequence draws from one family only; that is the rule the store
+ * enforces, and it is why the paper-cut adhkar sequence can borrow the paper-cut quran gate while the
+ * painted sequence cannot borrow anything at all yet - it has two scenes and no relatives.
+ */
+const PLATES = [
+  {
+    id: "adhkar-paper-lane",
+    topic: "adhkar",
+    family: "paper-cut",
+    sceneIds: ["adhkar-lane-paper-sway", "quran-gate-dusk-pull", "adhkar-lane-paper-push", "quran-gate-dusk-sway", "adhkar-lane-paper-sway", "quran-gate-dusk-pull"],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.9, 4.3, 4.5],
+  },
+  {
+    id: "story-courtyard-night",
+    topic: "story",
+    family: "clay",
+    sceneIds: ["story-courtyard-night-push", "story-courtyard-night-pan", "hadith-trench-night-sway", "adhkar-room-niche-push", "hadith-trench-night-pan", "adhkar-room-niche-sway"],
+    sceneSeconds: [4.7, 4.3, 4.6, 4.4, 4.8, 4.5],
+  },
+  {
+    id: "general-painted-courtyard",
+    topic: "general",
+    family: "painted",
+    sceneIds: ["general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push"],
+    sceneSeconds: [4.9, 4.3, 4.6, 4.4, 4.7],
+  },
+];
+
 const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
 const admitted = new Set(catalogue.clips.filter((c) => c.pickerId).map((c) => c.pickerId));
-for (const sequence of [...SEQUENCES, ...ADHKAR, ...LIGHT]) {
+for (const sequence of [...SEQUENCES, ...ADHKAR, ...LIGHT, ...PLATES]) {
   const missing = sequence.sceneIds.filter((id) => !admitted.has(id));
   if (missing.length) throw new Error(`${sequence.id} names scenes that are not in the catalogue: ${missing.join(", ")}`);
   const over = sequence.sceneSeconds.filter((s) => s > 5);
@@ -148,9 +178,10 @@ for (const sequence of [...SEQUENCES, ...ADHKAR, ...LIGHT]) {
 
 if (write) {
   catalogue.sequences = [
-    ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR, ...LIGHT].some((n) => n.id === s.id)),
+    ...catalogue.sequences.filter((s) => ![...SEQUENCES, ...ADHKAR, ...LIGHT, ...PLATES].some((n) => n.id === s.id)),
     ...[...SEQUENCES, ...ADHKAR].map((s) => ({ id: s.id, topic: s.topic, family: "clay", sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
     ...LIGHT.map((s) => ({ id: s.id, topic: s.topic, family: "light", sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
+    ...PLATES.map((s) => ({ id: s.id, topic: s.topic, family: s.family, sceneIds: s.sceneIds, sceneSeconds: s.sceneSeconds })),
   ];
   writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
   console.log(`catalogue: ${catalogue.sequences.length} sequences written`);

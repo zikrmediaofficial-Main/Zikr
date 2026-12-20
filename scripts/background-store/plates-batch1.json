@@ -1,0 +1,124 @@
+{
+  "batch": 1,
+  "generatedAt": "2026-12-20",
+  "route": "cloud browser config-b, gemini.google.com, free tier, 756x1344",
+  "plates": [
+    {
+      "id": "adhkar-lane-paper-night",
+      "style": "paper-cut",
+      "topic": "adhkar",
+      "file": "paper.jpg",
+      "check": {
+        "verdict": "pass",
+        "flat": 0.091,
+        "bandStd": 47,
+        "cornerVoid": 0.003,
+        "warmShare": 0.254,
+        "lampLuminance": 167,
+        "frameMean": 93
+      },
+      "recipe": "Night: deep indigo paper sky, paper crescent and stars, one warm amber paper lantern as the ONLY light; layered cut paper, deckled edges, layer shadows, paper fibre; camera inside the lane at eye height, frame edge to edge; no green/violet/purple/white sky, no photographic texture, no 3D, no tabletop, no void; no people, no text.",
+      "verdict": "accepted",
+      "why": "paper-cut lane at night: layered cut paper, deckled edges, one paper lantern as the only light, camera inside the lane"
+    },
+    {
+      "id": "adhkar-room-lamp-niche",
+      "style": "clay",
+      "topic": "adhkar",
+      "file": "room.jpg",
+      "check": {
+        "verdict": "pass",
+        "flat": 0.172,
+        "bandStd": 28.6,
+        "cornerVoid": 0,
+        "warmShare": 0.043,
+        "lampLuminance": 149,
+        "frameMean": 52
+      },
+      "recipe": "Night: camera inside a small clay room at eye height, room edge to edge; cream and ochre clay walls with thumbprints and tool marks, shallow arched niche with one oil lamp as the ONLY light, warm amber and cream, deep indigo shadow, two clay jars, woven mat, low bench; matte clay, no gloss; not photorealistic, no stone/sand texture, no tabletop, no void; no green/violet/purple/white sky; no people, no text.",
+      "verdict": "accepted",
+      "why": "clay room with a lamp niche: one lamp in the niche lights the near wall, indigo shadow elsewhere"
+    },
+    {
+      "id": "adhkar-well-dawn",
+      "style": "clay",
+      "topic": "adhkar",
+      "file": "well.jpg",
+      "check": {
+        "verdict": "pass",
+        "flat": 0.108,
+        "bandStd": 30.5,
+        "cornerVoid": 0,
+        "warmShare": 0.094,
+        "lampLuminance": 172,
+        "frameMean": 76
+      },
+      "recipe": "Dawn: camera at eye height inside a small clay courtyard with a well, courtyard edge to edge; clay well with stacked rim and twisted clay rope, trough, three date palms in clay, block wall with thumbprints, cracked clay ground; a low warm sun behind the palms as the ONLY light, warm amber and cream, long shadows, indigo in the shade; matte clay; not photorealistic, no tabletop, no void; no green/violet/purple/blue sky; no people, no text.",
+      "note": "Passes the checks but the weakest of the three: the sun is a visible disc rather than light falling on things, and the palms read as dried. Second attempt should say the sun is behind the palms and not visible.",
+      "verdict": "dropped",
+      "why": "two attempts at a dawn well both came back as one warm wash: the first put a sun disc in the frame, the second failed the one-light test because the warm wash covered the frame. Dropped with the idea of a dawn well."
+    },
+    {
+      "id": "hadith-trench-night",
+      "style": "clay",
+      "topic": "hadith",
+      "verdict": "accepted",
+      "why": "clay trench at night: camera inside a trench cut through clay ground, thumb-pressed blocks, stakes, one oil lamp on the lip",
+      "check": "PASS  ok holdsBehindCaption  ok readsAsPlace  ok oneLightSource  ok paletteClean"
+    },
+    {
+      "id": "lane-town-night",
+      "style": "clay",
+      "topic": "general",
+      "file": "lane-town-night.jpg",
+      "verdict": "dropped",
+      "why": "first town-lane attempt: smooth 3D miniature drift plus a string of lit lanterns, so more than one light",
+      "check": "FAIL  FAIL holdsBehindCaption  FAIL readsAsPlace  ok oneLightSource  ok paletteClean"
+    },
+    {
+      "id": "lane-town-night-v2",
+      "style": "clay",
+      "topic": "general",
+      "file": "lane-town-night-v2.jpg",
+      "verdict": "dropped",
+      "why": "second and last lane attempt: one light now, near wall is thumb-pressed clay, but the receding buildings are smooth stone masonry, so two materials in one frame. Clay holds at close walls, interiors and trenches; a deep lane drifts to stone. Idea dropped.",
+      "check": "PASS  ok holdsBehindCaption  ok readsAsPlace  ok oneLightSource  ok paletteClean"
+    },
+    {
+      "id": "painted-courtyard-night",
+      "style": "painted",
+      "topic": "general",
+      "file": "painted-courtyard-night.jpg",
+      "verdict": "accepted",
+      "why": "second painted attempt: paint reaches all four edges, palm is bare trunk with dried ochre fronds, one hanging lantern, opaque gouache with dry-brush edges. First plate of the painted family.",
+      "check": "PASS  ok holdsBehindCaption  ok readsAsPlace  ok oneLightSource  ok paletteClean"
+    },
+    {
+      "id": "painted-courtyard-v1",
+      "style": "painted",
+      "topic": "general",
+      "file": "painted-courtyard-v1.jpg",
+      "verdict": "dropped",
+      "why": "first painted plate: convincing gouache, but bare toned paper at all four frame edges and a green palm in a no-green palette",
+      "check": "PASS  ok holdsBehindCaption  ok readsAsPlace  ok oneLightSource  ok paletteClean"
+    },
+    {
+      "id": "seerah-mosque-courtyard-night",
+      "style": "clay",
+      "topic": "seerah",
+      "file": "plate3.jpg",
+      "check": {
+        "verdict": "pass",
+        "flat": 0.171,
+        "bandStd": 33.1,
+        "cornerVoid": 0,
+        "warmShare": 0.024,
+        "lampLuminance": 112,
+        "frameMean": 45
+      },
+      "recipe": "Night: camera inside a clay mosque courtyard at eye height, courtyard edge to edge; hand-pressed clay blocks with thumbprints and tool marks, arcade of rounded arches, clay well with twisted rope, minaret of stacked clay drums; deep indigo clay sky with pressed stars and a crescent, one warm amber hanging lamp in the arcade as the ONLY light, indigo shadow in the arches, cream and bone on lit clay; not photorealistic, no dressed stone, no tabletop, no void; no green/violet/purple/white sky; no people, no text.",
+      "verdict": "accepted",
+      "why": "clay mosque courtyard at night: arcade, single lamp, indigo sky, clay blocks with thumbprints"
+    }
+  ]
+}

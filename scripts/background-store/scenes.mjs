@@ -43,6 +43,22 @@ const TOPICS = {
     { id: "adhkar-sea-night", plate: "set-01-night-sea", move: "sway-gentle", breath: 0.014, subject: "water", mood: "awe", timeOfDay: "night" },
     { id: "adhkar-trench-dusk", plate: "set-11-trench-line", move: "pan-rl", breath: 0.010, subject: "ruins", mood: "solemn", timeOfDay: "dusk" },
   ],
+  // The plates of batch 1, wired: two moves each, so a plate becomes scenes a film can draw.
+  // The family travels with the row; a film never mixes two.
+  plates: [
+    { id: "adhkar-lane-paper-sway", plate: "media/background-store/plates/adhkar-lane-paper-night.jpg", family: "paper-cut", topic: "adhkar", move: "sway-gentle", breath: 0.016, subject: "city", mood: "calm", timeOfDay: "night" },
+    { id: "adhkar-lane-paper-push", plate: "media/background-store/plates/adhkar-lane-paper-night.jpg", family: "paper-cut", topic: "adhkar", move: "push", breath: 0.014, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "adhkar-room-niche-push", plate: "media/background-store/plates/adhkar-room-lamp-niche.jpg", family: "clay", topic: "adhkar", move: "push", breath: 0.022, subject: "interior", mood: "warmth", timeOfDay: "night" },
+    { id: "adhkar-room-niche-sway", plate: "media/background-store/plates/adhkar-room-lamp-niche.jpg", family: "clay", topic: "adhkar", move: "sway-gentle", breath: 0.024, subject: "interior", mood: "calm", timeOfDay: "night" },
+    { id: "story-courtyard-night-push", plate: "media/background-store/plates/seerah-mosque-courtyard-night.jpg", family: "clay", topic: "story", move: "push", breath: 0.020, subject: "city", mood: "solemn", timeOfDay: "night" },
+    { id: "story-courtyard-night-pan", plate: "media/background-store/plates/seerah-mosque-courtyard-night.jpg", family: "clay", topic: "story", move: "pan-lr", breath: 0.012, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "quran-gate-dusk-pull", plate: "media/background-store/plates/quran-gate-dusk.jpg", family: "paper-cut", topic: "quran", move: "pull", breath: 0.012, subject: "city", mood: "hope", timeOfDay: "dusk" },
+    { id: "quran-gate-dusk-sway", plate: "media/background-store/plates/quran-gate-dusk.jpg", family: "paper-cut", topic: "quran", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "dusk" },
+    { id: "hadith-trench-night-sway", plate: "media/background-store/plates/hadith-trench-night.jpg", family: "clay", topic: "hadith", move: "sway-gentle", breath: 0.020, subject: "ruins", mood: "solemn", timeOfDay: "night" },
+    { id: "hadith-trench-night-pan", plate: "media/background-store/plates/hadith-trench-night.jpg", family: "clay", topic: "hadith", move: "pan-lr", breath: 0.014, subject: "ruins", mood: "solemn", timeOfDay: "night" },
+    { id: "general-courtyard-painted-push", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.018, subject: "city", mood: "calm", timeOfDay: "night" },
+    { id: "general-courtyard-painted-sway", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
+  ],
 };
 
 const args = process.argv.slice(2);
@@ -102,6 +118,12 @@ function chroma(file) {
 }
 
 const platePath = (name) => {
+  // A plate given as a repo path is used as it stands. The plates made for the store live outside
+  // media/clay-sets because they belong to their own family, and a family is a directory, not a note.
+  if (name.includes("/")) {
+    if (!existsSync(path.join(ROOT, name))) throw new Error("no plate file at " + name);
+    return name;
+  }
   const file = execFileSync("bash", ["-lc", `ls ${ROOT}/media/clay-sets | grep '${name}' | head -1`], { encoding: "utf8" }).trim();
   if (!file) throw new Error("no plate file for " + name);
   return path.join("media/clay-sets", file);
@@ -124,7 +146,7 @@ for (const scene of scenes) {
   const c = chroma(output);
   const refused = m.changingPairs < FLOOR ? `motion ${m.changingPairs}% under the ${FLOOR}% floor` : c < CHROMA_FLOOR ? `chroma ${c} under the ${CHROMA_FLOOR} floor` : null;
   rows.push({
-    id: scene.id, topic, subject: scene.subject, mood: scene.mood, timeOfDay: scene.timeOfDay,
+    id: scene.id, topic: scene.topic ?? topic, family: scene.family, subject: scene.subject, mood: scene.mood, timeOfDay: scene.timeOfDay,
     recipe, fileSeconds: Math.round(info.duration * 100) / 100, bytes: statSync(output).size,
     sha256: createHash("sha256").update(readFileSync(output)).digest("hex"),
     delivery: { width: info.width, height: info.height, fps: info.fps },

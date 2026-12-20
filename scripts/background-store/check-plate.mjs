@@ -182,6 +182,28 @@ const warmBlobLuminance = largest > 0 ? largestSum / largest : 0;
 report.warmBlobLuminance = Math.round(warmBlobLuminance);
 report.frameMeanLuminance = Math.round(frameMean);
 report.highlightThreshold = Math.round(highlightThreshold);
+
+// The frame edge: a painted plate can come back as a picture on a page, with bare paper left as a
+// margin. That is unusable as a video background, so the outer 1.5% ring has to carry content - its
+// luminance has to vary, not sit at one flat tone. Measured on five plates: the one with a bare paper
+// margin sits at 3.0, every plate that fills the frame at 19.9 or above.
+const ring = Math.max(2, Math.round(W * 0.015));
+let ringSum = 0;
+let ringSumSq = 0;
+let ringCount = 0;
+for (let y = 0; y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const onRing = x < ring || y < ring || x >= W - ring || y >= H - ring;
+    if (!onRing) continue;
+    const l = lum[y * W + x];
+    ringSum += l;
+    ringSumSq += l * l;
+    ringCount += 1;
+  }
+}
+const ringMean = ringSum / Math.max(1, ringCount);
+const ringStd = Math.sqrt(Math.max(0, ringSumSq / Math.max(1, ringCount) - ringMean * ringMean));
+report.edgeRingStd = Math.round(ringStd * 10) / 10;
 report.checks = {
   holdsBehindCaption: report.flatShare < 0.35 && report.bandStd >= 12 && report.cornerVoid < 0.08,
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
@@ -190,6 +212,8 @@ report.checks = {
   // in one highlight blob; the two the eye rejected - a daylight courtyard and a warm-wash dawn - sit at
   // 17.8% and 26.0%.
   oneLightSource: report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05,
+  // A flat margin at the frame edge is a picture on a page, not a place. Any family.
+  edgeIsContent: report.edgeRingStd >= 10,
   paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
 };
 report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
