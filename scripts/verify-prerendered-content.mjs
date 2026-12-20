@@ -188,7 +188,7 @@ const lines = [
 ];
 for (const shell of errorShells) {
   lines.push(
-    `  FAIL ${shell.route}: this document is an error shell (${ERROR_SHELL_MARKER}), so the route answers with the status of whatever threw - 200 for a page. Source: ${shell.source}`,
+    `  FAIL ${shell.route}: this document is the shell Next writes when a render does not produce the page, so it carries no page content. The route refused this path at build and this file would serve that refusal until the next deploy. The status it answers is whatever threw - 200 for a page that rendered its error boundary, 404 for a notFound() - so the status is not evidence either way. Source: ${shell.source}`,
   );
 }
 for (const failure of failures) {
