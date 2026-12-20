@@ -30,6 +30,15 @@ export type CacheRetirementDeps = {
   /** The published row's slug, so its own two pages are warmed as well as the listing. */
   readSlug: (contentId: string) => Promise<string | null>;
   fetchImpl: (url: string) => Promise<{ status: number }>;
+  /**
+   * Delete the cached entries for these paths at the edge.
+   *
+   * The version token in the key retires everything on a bump - while the token can be read. When
+   * the version read fails the Worker falls back to a static token and the key stops changing, so
+   * a bump becomes invisible and the TTL is the only invalidation left. The purge is the one thing
+   * that still retires a page in that state, because it deletes by path rather than by version.
+   */
+  purgePaths: (paths: readonly string[]) => Promise<{ purged: number; requested: number }>;
   siteUrl: string;
   now: () => number;
 };
@@ -61,6 +70,24 @@ export function defaultCacheRetirementDeps(): CacheRetirementDeps {
       );
       const slug = Array.isArray(rows) && rows[0] ? rows[0].slug : null;
       return typeof slug === "string" && slug.trim() ? slug.trim() : null;
+    },
+    purgePaths: async paths => {
+      const secret = (process.env.CACHE_PURGE_SECRET ?? "").trim();
+      const site = (process.env.SITE_URL || PRODUCTION_URL || "").replace(/\/$/, "");
+      // No secret means no purge, and that is said out loud rather than swallowed: the bump below
+      // will still retire the cache while the version read works, and will not while it does not.
+      if (!secret) throw new Error("CACHE_PURGE_SECRET is not set, so a bumped cache cannot be purged");
+      const response = await fetch(`${site}/api/internal/cache/purge`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-zikr-cache-purge": secret },
+        body: JSON.stringify({ paths: [...paths] }),
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`cache purge failed: HTTP ${response.status} ${detail.slice(0, 200)}`);
+      }
+      const body = (await response.json().catch(() => null)) as { purged?: unknown; requested?: unknown } | null;
+      return { purged: Number(body?.purged ?? 0), requested: Number(body?.requested ?? paths.length) };
     },
     fetchImpl: (url: string) => fetch(url, { headers: { "cache-control": "no-cache" } }),
     siteUrl: (process.env.SITE_URL || PRODUCTION_URL || "").replace(/\/$/, ""),
@@ -111,9 +138,13 @@ export async function retirePublicCacheForVideo(
   deps: CacheRetirementDeps,
 ): Promise<CacheRetirementResult> {
   const slug = await deps.readSlug(input.contentId).catch(() => null);
+  const paths = videoPublishPaths(slug);
   const version = await bumpPublicCacheVersion(deps);
+  // Purge before warming: the warm render is what the first reader then gets, and warming a page
+  // that is still cached under the old key would measure the old bytes.
+  await deps.purgePaths(paths);
   const warm = deps.siteUrl
-    ? await warmPublicPaths(deps, videoPublishPaths(slug))
+    ? await warmPublicPaths(deps, paths)
     : { warmed: 0, failed: [] as string[] };
   return { ok: true, version, warmed: warm.warmed, failed: warm.failed };
 }
