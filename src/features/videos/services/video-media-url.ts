@@ -109,6 +109,25 @@ export function isHookFramePosterEnabled(env: Record<string, string | undefined>
 export const POSTER_CARD_CROP = "c_fill,ar_16:9,g_north";
 
 /**
+ * YouTube's own poster for a film that is also published there.
+ *
+ * Every published film carries a youtube_id, and i.ytimg.com serves that poster from YouTube's
+ * own cache at no cost to anyone. The card used to ask Cloudinary for a frame of the master
+ * instead: one image transformation, one delivery, on a metered free plan whose delivery credits
+ * are nearly spent, for an image YouTube already has. A row with no id keeps its stored poster,
+ * which is the only case where asking Cloudinary for a frame is still the right answer.
+ *
+ * hqdefault rather than maxresdefault: hqdefault always exists, and maxresdefault is missing on
+ * older uploads, where the browser draws a broken image instead of a poster. hqdefault is 4:3 and
+ * letterboxed; the card crops to 16:9 with object-cover, so the bars fall outside the box.
+ */
+export function youtubeThumbnailFor(youtubeId: string | null | undefined): string | null {
+  const id = typeof youtubeId === 'string' ? youtubeId.trim() : '';
+  if (!id || !/^[A-Za-z0-9_-]{6,32}$/.test(id)) return null;
+  return 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg';
+}
+
+/**
  * Move a stored Cloudinary first-frame poster to the hook frame.
  *
  * Every generated video fades in from black, so the frame Cloudinary serves for
