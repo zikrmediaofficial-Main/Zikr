@@ -556,7 +556,8 @@
     },
     {
       "id": "quran-foundation-abdulbaset-murattal",
-      "name": "AbdulBaset AbdulSamad (murattal), Quran Foundation per-ayah",
+      "id_note": "The id is historical: it names the first reciter recorded under this entry, and the entry is the provider. It covers Quran Foundation, verses.quran.com, and every reciter listed in `reciters` beneath it. It is not renamed because Badr's manifest and the 27 whole-surah records reference this key; read the entry, not the name.",
+      "name": "Quran Foundation, verses.quran.com (provider; first reciter AbdulBaset murattal)",
       "work_title": "Qur'an recitation, murattal Hafs an Asim, by AbdulBaset AbdulSamad (عبد الباسط عبد الصمد)",
       "licence": "Quran Foundation Developer Terms of Service, last updated 2026-11-20",
       "licence_url": "https://api-docs.quran.foundation/legal/developer-terms/",
@@ -807,7 +808,33 @@
           "The one route to keeping such a film on a device beyond a week is the offline recitation download conditions in 3.1: requested by the end user or enabled in settings, private storage, not offered for export, credit shown, deleted when the recitation leaves Content Sync or on request or on termination.",
           "An app library that serves these films from our own domain is not available on these terms. Linking to or embedding the platform player stores nothing here; a library we host must be built from audio whose licence has no such limit, which is the CC0 source."
         ]
-      }
+      },
+      "provider": true,
+      "terms_quoted": {
+        "read_at": "2026-12-20",
+        "url": "https://api-docs.quran.foundation/legal/developer-terms/",
+        "2.2": "Social-media videos are not redistribution and may remain published indefinitely, with credit to the reciter and Quran Foundation.",
+        "3.1(b)": "Recording files stored on a developer's servers may be cached or stored for no longer than one week.",
+        "3.1(c)": "Direct audio URLs may be fetched and the files kept no longer than one week unless the offline-download conditions are met, and may not be rehosted.",
+        "note": "A rendered master sits between 2.2 and 3.1(b) and the terms do not say which one it is. Recorded here, not resolved here."
+      },
+      "reciters": [
+        {
+          "id": "abdulbaset-murattal",
+          "name": "عبد الباسط عبد الصمد (murattal)",
+          "path_prefix": "/AbdulBaset/Murattal/mp3/",
+          "verified_at": "2026-12-19",
+          "evidence": "per-ayah files, chapters 1-114, hashed and matched against the chapter files"
+        },
+        {
+          "id": "alafasy",
+          "name": "مشاري راشد العفاسي",
+          "path_prefix": "/Alafasy/mp3/",
+          "verified_at": "2026-12-20",
+          "evidence": "read from the live rows: 29 films play this path, every one live, and the chapter named by the URL agrees with the film's chapter 33 of 33. No file was downloaded."
+        }
+      ],
+      "reciters_note": "The licence is the provider's. A reciter listed here is a record of what was verified and when, not a separate licence: the terms cover the provider's content, and the next reciter served from the same place needs a line here, not a decision."
     }
   ]
 }

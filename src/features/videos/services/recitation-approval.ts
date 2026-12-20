@@ -86,21 +86,36 @@ function sourcePathPrefixOf(entry: ApprovedSourceRecord): string | null {
   }
 }
 
-export const APPROVED_RECITATION_PATH_PREFIXES: ReadonlyMap<string, string> = new Map(
+/**
+ * Every path prefix a source's recordings are addressed by, per reciter where the register names them.
+ *
+ * On 2026-12-20 the gate keyed on the single path in the register's source_url, and refused 29 live
+ * films playing verses.quran.com/Alafasy/ because the entry's path was /AbdulBaset/Murattal/mp3/.
+ * That was the gate measuring how the provider addresses a file and calling it a rights statement.
+ * The licence is the provider's; a reciter is a path under it. So the register lists reciters under
+ * the provider, and the gate accepts any recorded path - and still refuses one it has never seen,
+ * which is the property the path check was there for.
+ */
+function sourcePathPrefixesOf(entry: ApprovedSourceRecord): string[] {
+  const reciters = (entry as { reciters?: unknown }).reciters;
+  const prefixes: string[] = [];
+  if (Array.isArray(reciters)) {
+    for (const reciter of reciters) {
+      const prefix = (reciter as { path_prefix?: unknown } | null)?.path_prefix;
+      if (typeof prefix === "string" && prefix.trim().startsWith("/")) prefixes.push(prefix.trim());
+    }
+  }
+  if (prefixes.length > 0) return prefixes;
+  const single = sourcePathPrefixOf(entry);
+  return single ? [single] : [];
+}
+
+export const APPROVED_RECITATION_PATH_PREFIXES: ReadonlyMap<string, readonly string[]> = new Map(
   approvedSourcesFromFile(approvedSourcesFile)
-    .map((entry) => [String(entry.id).trim(), sourcePathPrefixOf(entry)] as const)
-    .filter((pair): pair is readonly [string, string] => Boolean(pair[1])),
+    .map((entry) => [String(entry.id).trim(), sourcePathPrefixesOf(entry)] as const)
+    .filter((pair) => pair[1].length > 0),
 );
 
-/**
- * The host whose path the register records, per source.
- *
- * The path is evidence only on the host it was read from. A source may list several hosts - the
- * Quran Foundation entry names both verses.quran.com and download.quranicaudio.com - and the same
- * recording lives at a different path on each. Applying verses.quran.com's path to a quranicaudio
- * URL would refuse a film the register covers, which is the failure mode this whole day is about in
- * the other direction.
- */
 function sourcePathHostOf(entry: ApprovedSourceRecord): string | null {
   const raw = typeof entry.source_url === "string" ? entry.source_url.trim() : "";
   if (!raw) return null;
@@ -234,9 +249,12 @@ export function recitationSourceFromAudioUrls(urls: readonly string[]): string |
       if (!hosts.some((allowed) => host === allowed || host.endsWith("." + allowed))) continue;
       // The host matches; the path decides whether this is the source's own recording or another
       // reciter's file served from the same CDN. A source that records a path is only satisfied by it.
-      const prefix = APPROVED_RECITATION_PATH_PREFIXES.get(sourceId);
+      const prefixes = APPROVED_RECITATION_PATH_PREFIXES.get(sourceId);
       const prefixHost = APPROVED_RECITATION_PATH_HOSTS.get(sourceId);
-      if (prefix && prefixHost && host === prefixHost && !path.startsWith(prefix)) continue;
+      // The provider check is the host. The path is the secondary assertion: on the host the register
+      // read, a path no reciter entry records is still refused, so a wrong host fails at the host and
+      // an unknown reciter fails at the path.
+      if (prefixes && prefixHost && host === prefixHost && !prefixes.some((prefix) => path.startsWith(prefix))) continue;
       if (matched && matched !== sourceId) return null;
       matched = sourceId;
     }
