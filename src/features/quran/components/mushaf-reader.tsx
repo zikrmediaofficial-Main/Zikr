@@ -95,33 +95,29 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [repeatVerse, setRepeatVerse] = useState(false);
   const [favorite, setFavorite] = useState<"unknown" | "saved" | "not-saved">("unknown");
   const [offline, setOffline] = useState<"unknown" | "saved" | "not-saved">("unknown");
-  // ?layout=lines draws the page as fixed rows instead of flowing text. It is
-  // only honoured at widths where a row's words fit on one line: measured on
-  // pages 3 and 100, rows still wrap at 570px and none wrap from 600px. Below
-  // that the reader stays flowing, because a wrapped row is not a fixed line.
-  const [lineMode, setLineMode] = useState(false);
+  // The leaf draws as the mushaf's own lines: the rows come from the printed
+  // line map, so a line breaks where it breaks on paper instead of wherever the
+  // viewport happens to end. ?layout=flow keeps the old flowing block for
+  // anyone who needs one continuous run of text.
+  const [lineMode, setLineMode] = useState(true);
   const [saving, setSaving] = useState<number | null>(null);
 
   useEffect(() => {
-    // Known limit, left as is: the أ+ control enlarges the text, and above
-    // this width a larger size can make a row wrap again. Rows were measured
-    // clean at 600px and above with the default size only.
-    const LINE_LAYOUT_MIN_WIDTH = 600;
     const update = () => {
       try {
-        const asked = new URLSearchParams(window.location.search).get("layout") === "lines";
-        setLineMode(asked && window.innerWidth >= LINE_LAYOUT_MIN_WIDTH);
+        setLineMode(new URLSearchParams(window.location.search).get("layout") !== "flow");
       } catch {
-        setLineMode(false);
+        setLineMode(true);
       }
     };
     update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
   }, []);
   const [prefs, setPrefs] = useState<ReaderPrefs>({ scale: 1, night: false });
   const [bookmark, setBookmark] = useState<number | null>(null);
   const cache = useRef(new Map<number, MushafPage>());
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const ayahAudio = useRef<HTMLAudioElement | null>(null);
@@ -129,6 +125,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [repeatTarget, setRepeatTarget] = useState<number>(3);
   const [repeatLeft, setRepeatLeft] = useState(0);
   const pageSurah = page.ayahs[0]?.s ?? 1;
+  // The page files carry the quarter (1-240); a hizb is four of them.
+  const hizbNumber = page.hizb ? Math.ceil(page.hizb / 4) : null;
   const pageSurahMeta = surahsIndex.find((row) => row.id === pageSurah);
   const surahForAudio = selected?.s ?? pageSurah;
 
@@ -484,6 +482,10 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+    // A leaf wider than the column (the أ+ control) pans sideways; that drag is
+    // the reader moving across the page, not a page turn.
+    const stage = stageRef.current;
+    if (stage && stage.scrollWidth > stage.clientWidth + 2) return;
     if (dx < 0) void goTo(page.page + 1, "next");
     else void goTo(page.page - 1, "prev");
   };
@@ -498,8 +500,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           {isEnglish
             ? `${page.surahs
                 .map((row) => englishName(surahsIndex.find((item) => item.id === row.id)))
-                .join(" · ")} — Juz ${page.juz ?? 0} · Page ${page.page} / ${totalPages}`
-            : `${page.surahs.map((row) => row.name).join(" · ")} — جزء ${toArabicNumber(page.juz ?? 0)} · صفحة ${toArabicNumber(page.page)} / ${toArabicNumber(totalPages)}`}
+                .join(" · ")} — Juz ${page.juz ?? 0}${hizbNumber ? ` · Hizb ${hizbNumber}` : ""} · Page ${page.page} / ${totalPages}`
+            : `${page.surahs.map((row) => row.name).join(" · ")} — جزء ${toArabicNumber(page.juz ?? 0)}${hizbNumber ? ` · حزب ${toArabicNumber(hizbNumber)}` : ""} · صفحة ${toArabicNumber(page.page)} / ${toArabicNumber(totalPages)}`}
         </span>
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
@@ -557,7 +559,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
       </div>
 
       <div
-        className={`mushaf-stage${prefs.night ? " mushaf-night" : ""}`}
+        ref={stageRef}
+        className={`mushaf-stage${lineMode ? " mushaf-stage-lines" : ""}${prefs.night ? " mushaf-night" : ""}`}
         style={{ "--mushaf-scale": prefs.scale } as CSSProperties}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
@@ -887,33 +890,102 @@ function buildLeafRows(page: MushafPage, lengths: number[], isEnglish: boolean, 
   return rows;
 }
 
-function MushafLeaf({
+/** The foot of the leaf: the page number, as a printed page carries it. */
+function MushafFooter({ page }: { page: number }) {
+  return (
+    <div className="mushaf-footer">
+      <span className="mushaf-page-number">{toArabicNumber(page)}</span>
+    </div>
+  );
+}
+
+/**
+ * The leaf as the printed page draws it: one row per printed line. The type is
+ * set from the leaf's own width (see .mushaf-lines), and the guard below only
+ * shrinks a row that would otherwise wrap, because a wrapped row is no longer a
+ * printed line.
+ */
+function MushafLineLeaf({
   page,
-  totalPages,
   onAyah,
   isEnglish,
   surahsIndex,
   lines,
-  activeSurah,
-  activeAyah,
 }: {
   page: MushafPage;
-  totalPages: number;
   onAyah: (surah: number, ayah: number, text: string) => void;
   isEnglish: boolean;
   surahsIndex: SurahMeta[];
-  lines?: number[];
-  activeSurah?: number;
-  activeAyah?: number | null;
+  lines: number[];
 }) {
-  let previousSurah = 0;
-  if (lines) {
-    const rows = buildLeafRows(page, lines, isEnglish, surahsIndex);
-    return (
-      <div className="mushaf-paper">
-        <div className="mushaf-frame">
-          <div className="mushaf-lines">
-            {rows.map((row, index) => {
+  const linesRef = useRef<HTMLDivElement | null>(null);
+  const rows = useMemo(() => buildLeafRows(page, lines, isEnglish, surahsIndex), [page, lines, isEnglish, surahsIndex]);
+
+  useEffect(() => {
+    const element = linesRef.current;
+    if (!element) return;
+    let frame = 0;
+    let lastWidth = 0;
+    const fit = () => {
+      frame = 0;
+      const available = element.clientWidth;
+      if (available <= 0) return;
+      element.style.setProperty("--mushaf-fit", "1");
+      // Rows are justified, so their boxes always span the leaf: measure them
+      // un-justified, where a row's width is the width of its own words.
+      element.classList.add("mushaf-lines-measuring");
+      const widths: { row: HTMLElement; width: number }[] = [];
+      let widest = 0;
+      for (const row of Array.from(element.querySelectorAll<HTMLElement>(".mushaf-line"))) {
+        if (row.classList.contains("mushaf-line-band") || row.classList.contains("mushaf-line-basmala")) continue;
+        let left = Number.POSITIVE_INFINITY;
+        let right = Number.NEGATIVE_INFINITY;
+        for (const item of Array.from(row.children)) {
+          const box = item.getBoundingClientRect();
+          if (box.left < left) left = box.left;
+          if (box.right > right) right = box.right;
+        }
+        if (!(right > left)) continue;
+        widths.push({ row, width: right - left });
+        if (right - left > widest) widest = right - left;
+      }
+      element.classList.remove("mushaf-lines-measuring");
+      if (widest <= 0) return;
+      // The page fills its own width. The bounds keep a page of unusually long
+      // or short lines within reach of the rest of the book's type, and a few
+      // pixels of slack stop a row that measures exactly the leaf from wrapping.
+      const fit = Math.min(1.5, Math.max(0.72, (available - 6) / widest));
+      element.style.setProperty("--mushaf-fit", String(fit));
+      // A line shorter than the leaf is centred, not stretched: on a short page
+      // like Al-Fatiha, spacing a handful of words across the whole width tears
+      // the line apart.
+      for (const { row, width } of widths) {
+        row.classList.toggle("mushaf-line-short", width * fit < available * 0.9);
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(fit);
+    };
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (Math.abs(width - lastWidth) < 0.5) return;
+      lastWidth = width;
+      schedule();
+    });
+    schedule();
+    observer.observe(element);
+    void document.fonts?.ready.then(schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [page.page, lines]);
+
+  return (
+    <div className="mushaf-paper">
+      <div className="mushaf-frame">
+        <div className="mushaf-lines" ref={linesRef}>
+          {rows.map((row, index) => {
               if (row.kind === "band") {
                 return (
                   <div className="mushaf-line mushaf-line-band" key={`b-${index}`}>
@@ -954,17 +1026,39 @@ function MushafLeaf({
                 </div>
               );
             })}
-          </div>
-          <div className="mushaf-footer">
-            <span>{toArabicNumber(page.page)}</span>
-            <span className="text-[10px] tracking-[0.3em] text-[#8a7443]">ذِكرٌ</span>
-            <span>{toArabicNumber(totalPages)}</span>
-          </div>
         </div>
-        <p className="mt-2 text-center text-[11px] leading-5 text-[#8a7443]">
-          {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.page-line-layout-quran-foundation")}
-        </p>
+        <MushafFooter page={page.page} />
       </div>
+      <p className="mt-2 text-center text-[11px] leading-5 text-[#8a7443]">
+        {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.page-line-layout-quran-foundation")}
+      </p>
+    </div>
+  );
+}
+
+function MushafLeaf({
+  page,
+  totalPages,
+  onAyah,
+  isEnglish,
+  surahsIndex,
+  lines,
+  activeSurah,
+  activeAyah,
+}: {
+  page: MushafPage;
+  totalPages: number;
+  onAyah: (surah: number, ayah: number, text: string) => void;
+  isEnglish: boolean;
+  surahsIndex: SurahMeta[];
+  lines?: number[];
+  activeSurah?: number;
+  activeAyah?: number | null;
+}) {
+  let previousSurah = 0;
+  if (lines) {
+    return (
+      <MushafLineLeaf page={page} onAyah={onAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lines} />
     );
   }
   return (
@@ -1014,11 +1108,7 @@ function MushafLeaf({
             );
           })}
         </div>
-        <div className="mushaf-footer">
-          <span>{toArabicNumber(page.page)}</span>
-          <span className="text-[10px] tracking-[0.3em] text-[#8a7443]">ذِكرٌ</span>
-          <span>{toArabicNumber(totalPages)}</span>
-        </div>
+        <MushafFooter page={page.page} />
       </div>
     </div>
   );
