@@ -1,8 +1,475 @@
 {
-  "version": 1,
-  "plates": [
+  "version": 2,
+  "scenes": [
+    {
+      "id": "adhkar-camp-fire",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-camp-fire",
+      "licence": "Rendered by ZIKR from the clay plate set-09-night-camp-844a81d7.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+        "move": "push",
+        "breath": 0.026,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-camp-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-camp-sway",
+      "licence": "Rendered by ZIKR from the clay plate set-09-night-camp-844a81d7.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+        "move": "sway-gentle",
+        "breath": 0.028,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-gate-dusk",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-gate-dusk",
+      "licence": "Rendered by ZIKR from the clay plate set-03-town-gate-fe61aece.png with the move pull (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+        "move": "pull",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-gate-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-gate-sway",
+      "licence": "Rendered by ZIKR from the clay plate set-03-town-gate-fe61aece.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-room-lamp",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-room-lamp",
+      "licence": "Rendered by ZIKR from the clay plate set-08-interior-room-d4ae0b01.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+        "move": "push",
+        "breath": 0.022,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-room-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-room-sway",
+      "licence": "Rendered by ZIKR from the clay plate set-08-interior-room-d4ae0b01.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+        "move": "sway-gentle",
+        "breath": 0.024,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-sea-night",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-sea-night",
+      "licence": "Rendered by ZIKR from the clay plate set-01-night-sea-9deb30ef.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-street-lamps",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-street-lamps",
+      "licence": "Rendered by ZIKR from the clay plate set-02-town-street-f8fa3beb.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-street-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-street-push",
+      "licence": "Rendered by ZIKR from the clay plate set-02-town-street-f8fa3beb.png with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-trench-dusk",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-trench-dusk",
+      "licence": "Rendered by ZIKR from the clay plate set-11-trench-line-88fed223.png with the move pan-rl (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-11-trench-line-88fed223.png",
+        "move": "pan-rl",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-well-morning",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-well-morning",
+      "licence": "Rendered by ZIKR from the clay plate set-10-well-palms-e27cca58.png with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "adhkar-well-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "",
+      "cloudinary": "background-store/adhkar/adhkar-well-sway",
+      "licence": "Rendered by ZIKR from the clay plate set-10-well-palms-e27cca58.png with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "quran-desert-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-desert-push.mp4",
+      "cloudinary": "background-store/quran/quran-desert-push",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-desert-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-desert-sway.mp4",
+      "cloudinary": "background-store/quran/quran-desert-sway",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-05-desert-valley-e7cbe495.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-interior-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-interior-push.mp4",
+      "cloudinary": "background-store/quran/quran-interior-push",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-08-interior-room-d4ae0b01.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-night-camp-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-night-camp-push.mp4",
+      "cloudinary": "background-store/quran/quran-night-camp-push",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-night-camp-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-night-camp-sway.mp4",
+      "cloudinary": "background-store/quran/quran-night-camp-sway",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-09-night-camp-844a81d7.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-night-sea-push",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-night-sea-push.mp4",
+      "cloudinary": "background-store/quran/quran-night-sea-push",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-night-sea-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-night-sea-sway.mp4",
+      "cloudinary": "background-store/quran/quran-night-sea-sway",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-01-night-sea-9deb30ef.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-rock-interior-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-rock-interior-pan.mp4",
+      "cloudinary": "background-store/quran/quran-rock-interior-pan",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-06-rock-interior-73bcd2c0.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-shore-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-shore-pan.mp4",
+      "cloudinary": "background-store/quran/quran-shore-pan",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-shore-pull",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-shore-pull.mp4",
+      "cloudinary": "background-store/quran/quran-shore-pull",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-04-shore-11637a37.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-town-gate-pull",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-town-gate-pull.mp4",
+      "cloudinary": "background-store/quran/quran-town-gate-pull",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-03-town-gate-fe61aece.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-town-street-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-town-street-pan.mp4",
+      "cloudinary": "background-store/quran/quran-town-street-pan",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-02-town-street-f8fa3beb.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-trench-sway",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-trench-sway.mp4",
+      "cloudinary": "background-store/quran/quran-trench-sway",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-11-trench-line-88fed223.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-well-palms-pan",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-well-palms-pan.mp4",
+      "cloudinary": "background-store/quran/quran-well-palms-pan",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "quran-well-palms-pull",
+      "kind": "clip",
+      "family": "clay",
+      "topic": "quran",
+      "path": "media/background-store/quran/quran-well-palms-pull.mp4",
+      "cloudinary": "background-store/quran/quran-well-palms-pull",
+      "licence": "Rendered by ZIKR on 20 Dec 2026 from the clay plate set-10-well-palms-e27cca58.png with the move in scripts/background-store/scenes-quran.mjs; owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5
+    },
+    {
+      "id": "scene-001-night-deep-drift-slow",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.724,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-001-night-deep-drift-slow.mp4"
+      }
+    },
+    {
+      "id": "scene-028-day-cyan-drift-wide",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.655,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-028-day-cyan-drift-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-055-emerald-night-sheen-horizontal",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.586,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-055-emerald-night-sheen-horizontal.mp4"
+      }
+    },
+    {
+      "id": "scene-091-dawn-rose-high-noon",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.724,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-091-dawn-rose-high-noon.mp4"
+      }
+    },
+    {
+      "id": "scene-135-desert-sand-sweep-wide",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.897,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-135-desert-sand-sweep-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-170-emerald-night-pool-low",
+      "kind": "clip",
+      "family": "light",
+      "topic": "quran",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+      "motionScore": 0.69,
+      "fileSeconds": 6,
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-170-emerald-night-pool-low.mp4"
+      }
+    },
     {
       "id": "set-01-night-sea",
+      "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-01-night-sea-9deb30ef.png",
       "cloudinary": "clay-sets/set-01-night-sea-9deb30ef",
@@ -11,6 +478,8 @@
     },
     {
       "id": "set-02-town-street",
+      "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-02-town-street-f8fa3beb.png",
       "cloudinary": "clay-sets/set-02-town-street-f8fa3beb",
@@ -19,6 +488,8 @@
     },
     {
       "id": "set-03-town-gate",
+      "kind": "plate",
+      "family": "clay",
       "topic": "hadith",
       "path": "media/clay-sets/set-03-town-gate-fe61aece.png",
       "cloudinary": "clay-sets/set-03-town-gate-fe61aece",
@@ -27,6 +498,8 @@
     },
     {
       "id": "set-04-shore",
+      "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-04-shore-11637a37.png",
       "cloudinary": "clay-sets/set-04-shore-11637a37",
@@ -35,6 +508,8 @@
     },
     {
       "id": "set-05-desert-valley",
+      "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-05-desert-valley-e7cbe495.png",
       "cloudinary": "clay-sets/set-05-desert-valley-e7cbe495",
@@ -43,6 +518,8 @@
     },
     {
       "id": "set-08-interior-room",
+      "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
       "cloudinary": "clay-sets/set-08-interior-room-d4ae0b01",
@@ -51,6 +528,8 @@
     },
     {
       "id": "set-09-night-camp",
+      "kind": "plate",
+      "family": "clay",
       "topic": "quran",
       "path": "media/clay-sets/set-09-night-camp-844a81d7.png",
       "cloudinary": "clay-sets/set-09-night-camp-844a81d7",
@@ -59,6 +538,8 @@
     },
     {
       "id": "set-10-well-palms",
+      "kind": "plate",
+      "family": "clay",
       "topic": "adhkar",
       "path": "media/clay-sets/set-10-well-palms-e27cca58.png",
       "cloudinary": "clay-sets/set-10-well-palms-e27cca58",
@@ -67,6 +548,8 @@
     },
     {
       "id": "set-11-trench-line",
+      "kind": "plate",
+      "family": "clay",
       "topic": "hadith",
       "path": "media/clay-sets/set-11-trench-line-88fed223.png",
       "cloudinary": "clay-sets/set-11-trench-line-88fed223",
@@ -78,30 +561,122 @@
     {
       "id": "adhkar-dusk",
       "topic": "adhkar",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
         "set-10-well-palms"
       ]
     },
     {
+      "id": "adhkar-evening-town",
+      "topic": "adhkar",
+      "family": "clay",
+      "sceneIds": [
+        "adhkar-gate-dusk",
+        "adhkar-street-lamps",
+        "adhkar-room-lamp",
+        "adhkar-gate-sway",
+        "adhkar-street-push",
+        "adhkar-room-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.5,
+        4.7,
+        4.3
+      ]
+    },
+    {
+      "id": "adhkar-morning-water",
+      "topic": "adhkar",
+      "family": "clay",
+      "sceneIds": [
+        "adhkar-well-morning",
+        "adhkar-well-sway",
+        "adhkar-gate-dusk",
+        "adhkar-room-sway",
+        "adhkar-street-push",
+        "adhkar-trench-dusk"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.8,
+        4.4,
+        4.7,
+        4.3,
+        4.5
+      ]
+    },
+    {
+      "id": "adhkar-night-water",
+      "topic": "adhkar",
+      "family": "clay",
+      "sceneIds": [
+        "adhkar-sea-night",
+        "adhkar-camp-sway",
+        "adhkar-well-sway",
+        "adhkar-camp-fire",
+        "adhkar-sea-night",
+        "adhkar-trench-dusk"
+      ],
+      "sceneSeconds": [
+        4.9,
+        4.5,
+        4.3,
+        4.6,
+        4.4,
+        4.8
+      ]
+    },
+    {
       "id": "adhkar-warm",
       "topic": "adhkar",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-02-town-street",
         "set-08-interior-room",
         "set-10-well-palms"
       ]
     },
     {
+      "id": "adhkar-warm-room",
+      "topic": "adhkar",
+      "family": "clay",
+      "sceneIds": [
+        "adhkar-room-lamp",
+        "adhkar-room-sway",
+        "adhkar-camp-fire",
+        "adhkar-well-sway",
+        "adhkar-camp-sway",
+        "adhkar-street-lamps"
+      ],
+      "sceneSeconds": [
+        4.7,
+        4.3,
+        4.9,
+        4.4,
+        4.6,
+        4.5
+      ]
+    },
+    {
       "id": "dua-well",
       "topic": "dua",
-      "plateIds": ["set-10-well-palms", "set-04-shore", "set-05-desert-valley"]
+      "family": "clay",
+      "sceneIds": [
+        "set-10-well-palms",
+        "set-04-shore",
+        "set-05-desert-valley"
+      ]
     },
     {
       "id": "general-desert-day",
       "topic": "general",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
         "set-11-trench-line"
@@ -110,7 +685,8 @@
     {
       "id": "general-town",
       "topic": "general",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
         "set-08-interior-room"
@@ -119,7 +695,8 @@
     {
       "id": "hadith-street",
       "topic": "hadith",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
         "set-11-trench-line"
@@ -128,7 +705,8 @@
     {
       "id": "hadith-valley",
       "topic": "hadith",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
         "set-11-trench-line"
@@ -137,26 +715,170 @@
     {
       "id": "kids-garden",
       "topic": "kids",
-      "plateIds": ["set-04-shore", "set-10-well-palms", "set-05-desert-valley"]
+      "family": "clay",
+      "sceneIds": [
+        "set-04-shore",
+        "set-10-well-palms",
+        "set-05-desert-valley"
+      ]
     },
     {
       "id": "kids-town",
       "topic": "kids",
-      "plateIds": [
+      "family": "clay",
+      "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
         "set-08-interior-room"
       ]
     },
     {
+      "id": "light-quiet-night",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-001-night-deep-drift-slow",
+        "scene-028-day-cyan-drift-wide",
+        "scene-055-emerald-night-sheen-horizontal",
+        "scene-170-emerald-night-pool-low",
+        "scene-001-night-deep-drift-slow",
+        "scene-055-emerald-night-sheen-horizontal"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.4,
+        4.8,
+        4.5,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "light-warm-dawn",
+      "topic": "quran",
+      "family": "light",
+      "sceneIds": [
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-028-day-cyan-drift-wide",
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
+        "scene-170-emerald-night-pool-low"
+      ],
+      "sceneSeconds": [
+        4.5,
+        4.7,
+        4.3,
+        4.6,
+        4.4,
+        4.8
+      ]
+    },
+    {
+      "id": "quran-clay-and-clip",
+      "topic": "quran",
+      "family": "clay",
+      "sceneIds": [
+        "set-09-night-camp",
+        "quran-night-sea-push",
+        "set-04-shore",
+        "quran-shore-pan",
+        "quran-rock-interior-pan",
+        "set-01-night-sea"
+      ],
+      "sceneSeconds": [
+        4.6,
+        4.4,
+        4.8,
+        4.3,
+        4.7,
+        4.5
+      ]
+    },
+    {
       "id": "quran-dawn",
       "topic": "quran",
-      "plateIds": ["set-04-shore", "set-10-well-palms", "set-05-desert-valley"]
+      "family": "clay",
+      "sceneIds": [
+        "set-04-shore",
+        "set-10-well-palms",
+        "set-05-desert-valley"
+      ]
+    },
+    {
+      "id": "quran-dawn-coast",
+      "topic": "quran",
+      "family": "clay",
+      "sceneIds": [
+        "quran-shore-pull",
+        "quran-shore-pan",
+        "quran-well-palms-pan",
+        "quran-desert-push",
+        "quran-well-palms-pull",
+        "quran-desert-sway"
+      ],
+      "sceneSeconds": [
+        4.9,
+        4.3,
+        4.6,
+        4.4,
+        4.8,
+        4.2
+      ]
     },
     {
       "id": "quran-night",
       "topic": "quran",
-      "plateIds": ["set-09-night-camp", "set-01-night-sea", "set-03-town-gate"]
+      "family": "clay",
+      "sceneIds": [
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "set-03-town-gate"
+      ]
+    },
+    {
+      "id": "quran-night-passage",
+      "topic": "quran",
+      "family": "clay",
+      "sceneIds": [
+        "quran-night-sea-push",
+        "quran-night-camp-push",
+        "quran-town-street-pan",
+        "quran-night-sea-sway",
+        "quran-night-camp-sway",
+        "quran-rock-interior-pan",
+        "quran-town-gate-pull"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7,
+        4.5
+      ]
+    },
+    {
+      "id": "quran-quiet-places",
+      "topic": "quran",
+      "family": "clay",
+      "sceneIds": [
+        "quran-interior-push",
+        "quran-rock-interior-pan",
+        "quran-well-palms-pull",
+        "quran-trench-sway",
+        "quran-town-gate-pull",
+        "quran-desert-sway"
+      ],
+      "sceneSeconds": [
+        4.5,
+        4.8,
+        4.3,
+        4.7,
+        4.4,
+        4.6
+      ]
     }
   ]
 }

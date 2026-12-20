@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+/**
+ * Ingest a scene table into the catalogue. Idempotent: run it twice, get the same catalogue.
+ *
+ * One script for every shelf. A scene table is `scripts/background-store/scenes-<topic>.json`, produced
+ * by `scenes.mjs`; each row is a recipe plus its measurement. This script turns rows into catalogue
+ * entries - and it does not care whether there are fifteen of them or a hundred and twenty-three,
+ * whether the clip sits in the repo or is reproducible from its recipe, or whether a row was ingested
+ * last night. Rows are matched by id and merged, so a re-run updates the measurement and keeps the
+ * Cloudinary record instead of resetting it.
+ *
+ * Two shapes of scene, both admitted by the picker:
+ *   - `repoPath` set and the file present  -> the renderer opens the file (the quran shelf).
+ *   - `recipe` set                          -> the renderer builds the clip from plate + recipe
+ *                                              (the adhkar shelf, and any shelf too big to commit).
+ *
+ * Usage:
+ *   node scripts/background-store/ingest-scenes.mjs --table scripts/background-store/scenes-adhkar.json
+ *   node scripts/background-store/ingest-scenes.mjs --table ... --dry-run
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const CATALOGUE = path.join(ROOT, "src/features/videos/data/background-catalogue.json");
+const args = process.argv.slice(2);
+const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const tablePath = arg("--table", "");
+const dryRun = args.includes("--dry-run");
+if (!tablePath) {
+  console.error("ingest-scenes: --table <path> is required");
+  process.exit(2);
+}
+
+const table = JSON.parse(readFileSync(path.join(ROOT, tablePath), "utf8"));
+const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
+const prior = new Map(catalogue.clips.map((clip) => [clip.id, clip]));
+
+let added = 0;
+let updated = 0;
+let refused = 0;
+for (const row of table.scenes) {
+  if (row.refusal) {
+    // A refused scene keeps its record in the table and stays out of the catalogue: a refusal is a
+    // measurement, not a deletion, and the next person should see what was tried.
+    refused += 1;
+    continue;
+  }
+  const existing = prior.get(row.id);
+  const cloudinary = existing?.storage?.cloudinary?.publicId
+    ? existing.storage.cloudinary
+    : { publicId: null, delivery: "upload", url: null };
+  const repoPath = row.repoPath ?? "";
+  const hasFile = repoPath.length > 0 && existsSync(path.join(ROOT, repoPath));
+  const storage = { cloudinary };
+  if (hasFile) storage.repo = { path: repoPath, sha256: row.sha256, bytes: row.bytes };
+  // A scene with no committed file carries its recipe instead, which is what makes the clip
+  // reproducible at render time. The file's own length is kept apart from the scene's on-screen time.
+  if (row.recipe) storage.recipe = row.recipe;
+  // A clip that lives in a release asset is neither committed nor rebuildable: the job extracts the
+  // asset before the build and the scene resolves from there.
+  if (row.release) storage.release = row.release;
+
+  const entry = {
+    id: row.id,
+    kind: "video",
+    category: "procedural",
+    // A scene built from a clay plate is clay; a recovered file with no recipe belongs to the light
+    // family unless its table says otherwise. The family is what keeps a film from mixing two worlds.
+    family: row.family ?? (row.recipe ? "clay" : "light"),
+    subject: row.subject,
+    mood: row.mood,
+    timeOfDay: row.timeOfDay,
+    topic: table.topic,
+    pickerId: row.id,
+    orientation: "vertical",
+    aspect: "9:16",
+    // The file's real duration, never rewritten. The scene's on-screen time is the sequence's job.
+    durationSeconds: row.fileSeconds,
+    loops: true,
+    native: { width: row.delivery.width, height: row.delivery.height, fps: row.delivery.fps, aspect: "9:16" },
+    delivery: {
+      width: row.delivery.width, height: row.delivery.height, fps: row.delivery.fps,
+      cropStrategy: "none", upscaleFactor: 1, subjectPreservedInCrop: true,
+      cropNote: "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped.",
+    },
+    // A recovered clip has no recipe: its motion was measured on the file, and the file is what survives.
+    motion: {
+      frames: row.motion.frames,
+      medianDiff: row.motion.medianDiff,
+      changingPairs: row.motion.changingPairs,
+      recipe: row.recipe ? `${row.recipe.move} on ${path.basename(row.recipe.plate)}` : "measured on the recovered file",
+    },
+    motionBand: row.motion.changingPairs >= 60 ? "high" : row.motion.changingPairs >= 25 ? "medium" : "low",
+    motionFloor: "pass",
+    source: {
+      site: "own render", pageUrl: row.recipe ? "scripts/background-store/render-scene.mjs" : "scripts/background-store",
+      fileUrl: hasFile ? repoPath : null, title: row.id, fetchedAt: new Date().toISOString(),
+    },
+    licence: {
+      name: "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+      url: "scripts/background-store/render-scene.mjs", readOn: "2026-12-20",
+      commercialUse: true, attributionRequired: false, redistribution: "allowed",
+      restrictions: ["Objects, places and light only: no human figure of any kind in any frame."],
+      whyItMatters: "No third-party right: the plate is ours and the move is a filter in this repo.",
+    },
+    licenceLine: row.recipe
+      ? `Rendered by ZIKR from the clay plate ${path.basename(row.recipe.plate)} with the move ${row.recipe.move} (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.`
+      : "Rendered by ZIKR procedurally on 18 Dec 2026 for the background store (scripts/background-store); owned outright, no third-party rights.",
+    destinations: ["film", "public"],
+    storage,
+    usage: existing?.usage ?? { filmsUsed: 0, lastUsedFilmId: null, lastUsedAt: null },
+    screenedAt: "2026-12-20",
+  };
+  if (existing) {
+    catalogue.clips = catalogue.clips.map((clip) => (clip.id === row.id ? entry : clip));
+    updated += 1;
+  } else {
+    catalogue.clips.push(entry);
+    added += 1;
+  }
+}
+
+if (!dryRun) writeFileSync(CATALOGUE, JSON.stringify(catalogue, null, 2) + "\n");
+console.log(`ingest-scenes: ${table.topic} - ${added} added, ${updated} updated, ${refused} refused, ${catalogue.clips.length} clips in the catalogue${dryRun ? " (dry run)" : ""}`);

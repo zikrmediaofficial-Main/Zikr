@@ -103,7 +103,13 @@ import {
   MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
   MOTION_STILL_RUN_LIMIT_SECONDS,
 } from "../../src/features/videos/services/film-motion";
-import { pickSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
+import {
+  pickSequence,
+  sequenceSceneIds,
+  type BackgroundSequence,
+  type BackgroundStore,
+} from "../../src/features/videos/services/background-store";
+import { renderSequenceBackground, writeSequenceRecipe } from "../background-store/sequence-background";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
@@ -1193,37 +1199,6 @@ function backgroundTopicFor(request: GeneratedRequest): string {
  * The plates are joined with a one-second crossfade each and the result is looped by the caller's own
  * `-stream_loop -1`, so the film's length does not have to match the sequence's.
  */
-async function renderSequenceBackground(
-  temp: string,
-  platePaths: readonly string[],
-  width: number,
-  height: number,
-  signal?: AbortSignal,
-): Promise<string> {
-  if (platePaths.length < 2) throw new Error("A background sequence needs at least two plates.");
-  const perPlate = 8;
-  const fade = 1;
-  const args: string[] = ["-y", "-loglevel", "error"];
-  for (const platePath of platePaths) {
-    args.push("-loop", "1", "-t", String(perPlate), "-i", platePath);
-  }
-  const chain: string[] = [];
-  platePaths.forEach((_, index) => {
-    chain.push(`[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30[v${index}]`);
-  });
-  let last = "v0";
-  for (let index = 1; index < platePaths.length; index += 1) {
-    const offset = index * (perPlate - fade);
-    chain.push(`[${last}][v${index}]xfade=transition=fade:duration=${fade}:offset=${offset}[x${index}]`);
-    last = `x${index}`;
-  }
-  chain.push(`[${last}]format=yuv420p[out]`);
-  const output = path.join(temp, "sequence-background.mp4");
-  args.push("-filter_complex", chain.join(";"), "-map", "[out]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30", output);
-  await execFileAsync("ffmpeg", args, { maxBuffer: 32 * 1024 * 1024, signal });
-  return output;
-}
-
 async function renderStoryboardBackground(
   temp: string,
   storyboard: VideoStoryboard,
@@ -4829,21 +4804,27 @@ const assPath = temp + "/captions.ass";
       : null;
     if (backgroundSequence) {
       console.log(
-        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${backgroundSequence.plateIds.join(", ")}`,
+        `[video-worker] background sequence ${backgroundSequence.id} for ${request.id}: ${sequenceSceneIds(backgroundSequence).join(", ")}`,
       );
     }
-    const backgroundPath = backgroundSequence
-      ? await renderSequenceBackground(
+    const backgroundRender = backgroundSequence
+      ? await renderSequenceBackground({
           temp,
-          backgroundSequence.plateIds.map((id) => {
-            const plate = loadBackgroundStore().plates.find((candidate) => candidate.id === id);
-            if (!plate) throw new Error("Background sequence names a plate the store does not hold: " + id);
-            return path.join(process.cwd(), plate.path);
-          }),
+          store: loadBackgroundStore(),
+          sequence: backgroundSequence,
           width,
           height,
           signal,
-        )
+        })
+      : null;
+    if (backgroundRender) {
+      // The recipe is the record of what the film's picture was made of: which scene, which kind, and for
+      // how long. It is logged and written beside the master, so "which scene is this film" is answered by
+      // the film itself rather than reconstructed later from a log line.
+      console.log(`[video-worker] background recipe ${JSON.stringify(backgroundRender.recipe)}`);
+    }
+    const backgroundPath = backgroundRender
+      ? backgroundRender.path
       : aiVideoPath || (
           storyboard
             ? await renderStoryboardBackground(temp, storyboard, width, height, signal)
@@ -5156,6 +5137,7 @@ const assPath = temp + "/captions.ass";
     ];
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
+    if (backgroundRender) await writeSequenceRecipe(outputPath, backgroundRender.recipe);
     // The look promises motion, so the delivered film is measured for it - across its whole length, and
     // on its lowest sampled second rather than its average. The first long film made under the look moved
     // for two seconds and sat still for 283; a mean would have called that acceptable.
@@ -5279,6 +5261,28 @@ const assPath = temp + "/captions.ass";
         renderDurationMs,
         composition: composition.key,
         cameraPath: composition.cameraPath,
+        // What the film's picture was made from, on the film's own row: the sequence, its family and every
+        // scene with its kind and its on-screen seconds. A film whose scenes are not recorded cannot be
+        // attributed to them later, and the store is going to be steered by how films perform.
+        ...(backgroundRender ? {
+          background: {
+            sequenceId: backgroundRender.recipe.sequenceId,
+            family: backgroundSequence?.family ?? null,
+            totalSeconds: backgroundRender.recipe.totalSeconds,
+            scenes: backgroundRender.recipe.scenes.map((entry) => ({
+              id: entry.id,
+              kind: entry.kind,
+              seconds: entry.seconds,
+              startSeconds: entry.startSeconds,
+              // How this scene was drawn, recorded with the film rather than derived later: a scene that
+              // gains a committed file after the fact would otherwise make every older film read as
+              // file-backed, retroactively and wrongly.
+              builtFromRecipe: entry.builtFromRecipe === true,
+              fromRelease: entry.fromRelease === true,
+              sourcePlate: entry.sourcePlate ?? null,
+            })),
+          },
+        } : {}),
         captionTiming: "approved-text-audio-duration-verified",
         // The exact string this render handed the card. The verse gate reads this before it reads
         // `textAr`, so a row edited between the seed and the render cannot be approved on the strength

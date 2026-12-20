@@ -25,7 +25,10 @@ const checkAt = job.indexOf("Source-locked religious content cannot render a gen
 // The branch wrapped the background in a sequence case: `backgroundSequence ? renderSequenceBackground(...)
 // : aiVideoPath || (...)`. The draw now starts at the sequence expression, and main's provider-video
 // expression is still the non-sequence branch, which is asserted below so wrapping it cannot drop it.
-const backgroundAt = job.indexOf("const backgroundPath = backgroundSequence");
+// The draw now starts one step earlier: `const backgroundRender = backgroundSequence ? renderSequenceBackground(...)`.
+// The anchor follows the code, and the invariant it protects is unchanged - the guard is above whatever
+// expression first draws a frame.
+const backgroundAt = job.indexOf("const backgroundRender = backgroundSequence");
 assert.ok(
   job.includes(": aiVideoPath || ("),
   "main's provider-video background is still the case a sequence does not replace",
