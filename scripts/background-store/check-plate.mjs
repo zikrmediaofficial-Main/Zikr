@@ -89,14 +89,19 @@ for (let y = Math.floor(H * 0.92); y < H; y += 1) {
   }
 }
 
-// Warm light: bright, warm pixels, and how much of the frame they occupy in one connected blob.
+// The light: the brightest pixels in the frame, as a share and as one connected blob. A light source is a
+// highlight - small and much brighter than the frame - while a warm *material* (an ochre wall at dusk)
+// covers the frame without being a light. The warm-hue test this replaced failed a dusk wall that had a
+// real lamp on it, which is the kind of quiet wrongness a check must not have.
+const frameMeanLum = lum.reduce((a, b) => a + b, 0) / lum.length;
+const highlightThreshold = Math.max(170, frameMeanLum + 70);
 let warm = 0;
 let total = 0;
 const warmMask = new Uint8Array(W * H);
 for (let y = 0; y < H; y += 1) {
   for (let x = 0; x < W; x += 1) {
     const { r, g, b } = px(x, y);
-    const isWarm = r > 150 && r - b > 40 && g > 80;
+    const isWarm = 0.2126 * r + 0.7152 * g + 0.0722 * b >= highlightThreshold;
     if (isWarm) {
       warmMask[y * W + x] = 1;
       warm += 1;
@@ -171,19 +176,20 @@ const report = {
   greenShare: Math.round((green / total) * 1000) / 1000,
   purpleShare: Math.round((purple / total) * 1000) / 1000,
 };
-// A lamp is a highlight, not a warm wash: the brightest warm region has to sit above the frame mean.
-const frameMean = lum.reduce((a, b) => a + b, 0) / lum.length;
+// A light is a highlight, not a wash: its blob is small relative to the frame.
+const frameMean = frameMeanLum;
 const warmBlobLuminance = largest > 0 ? largestSum / largest : 0;
 report.warmBlobLuminance = Math.round(warmBlobLuminance);
 report.frameMeanLuminance = Math.round(frameMean);
+report.highlightThreshold = Math.round(highlightThreshold);
 report.checks = {
   holdsBehindCaption: report.flatShare < 0.35 && report.bandStd >= 12 && report.cornerVoid < 0.08,
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
-  oneLightSource:
-    report.warmShare >= 0.01 &&
-    report.warmLargestBlob <= 0.25 &&
-    report.warmLargestBlob >= 0.004 &&
-    report.warmBlobLuminance >= report.frameMeanLuminance + 25,
+  // A light is present (some pixels are much brighter than the frame) and bounded (it does not cover the
+  // frame like a wash). Calibrated on eight plates: every plate the eye accepted sits at or under 3.4%
+  // in one highlight blob; the two the eye rejected - a daylight courtyard and a warm-wash dawn - sit at
+  // 17.8% and 26.0%.
+  oneLightSource: report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05,
   paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
 };
 report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
