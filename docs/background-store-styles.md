@@ -215,6 +215,37 @@ still the promo renderer composites a capture onto; the store's clips are for fi
 `media/background-store/plates/promo-*.jpg`, pass the family's check, and are not wired as scenes until the
 store has a kind for a still ground.
 
+## Style five: ink-wash
+
+**What it is.** Transparent ink on damp paper. Washes that pool, bloom and dry with a hard edge; the paper
+left bare where the light is; one warm light laid in as a single opaque stroke rather than as a wash. The
+camera is inside the place, and the place is described by what the wash leaves out as much as by what it
+covers.
+
+**Material rules - the words that produced ink rather than a grey picture:**
+
+- works: transparent ink wash, wet-in-wet blooms, pooled pigment, a hard dried edge where a wash stopped,
+  bare paper left as light, a few dry-brush strokes for a path or a wall edge, one opaque warm stroke for the
+  light, soft granulation;
+- every value is a wash, not a fill: the frame is built from two or three dilutions of the same ink, not from
+  flat areas of grey;
+- fails: airbrush, soft gradient fog, flat vector greys, pencil line-work, a photographic haze, digital blur.
+
+**The failure sentence, which is the rule the style is held to:** *if the frame is grey fog with no dry edge
+anywhere, it is not ink.* A wash that never stopped has no edge, and a frame with no edge has nothing for the
+eye to hold; that is the failure this family will make most often, and it is the one the prompt has to name.
+
+**Palette.** Ink greys from warm bone to near-black, with one warm light - amber or ochre - laid in as a
+single stroke. Cool indigo may enter the deepest shadow. No green, no violet, no second warm source.
+
+**Composition.** Camera inside the place at eye height, the place filling the frame. Bare paper is allowed
+where the light is, but the frame still has to reach all four edges: bare paper as a margin is a print on a
+page, and that is refused by the same edge reading every family uses.
+
+**Kept-generation record.** Empty. The first three plates are calibration plates - interior at dawn, courtyard
+at dusk, water at dawn - and the family's numbers get set from them, the same way the kids reading and the
+promo reading were, before the other eleven are made.
+
 ## What the lane taught about clay
 
 A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
