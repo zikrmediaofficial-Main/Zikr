@@ -122,6 +122,16 @@ export type AttributionCoverage = {
   tooYoungFilms: number;
   /** The insight row exists but records that the video was not publicly playable. */
   unavailableFilms: number;
+  /**
+   * Where the published films' pictures came from, by source. This is the coverage number: a store film
+   * counts under `store-sequence`, and a film that fell back counts under the thing it fell back to,
+   * which is the fact that used to be invisible.
+   */
+  pictureSources: Record<string, number>;
+  /** Published films whose row carries no picture record at all: rendered before it existed. */
+  unrecordedPictureFilms: number;
+  /** Films where the store was asked and had no usable sequence, so the film fell back. */
+  storeMisses: number;
 };
 
 export type GroupStats = {
@@ -207,6 +217,35 @@ type StoreIndex = {
  * flag, but the persisted attribution records the kind and not the origin, so the store is the source that
  * actually holds it.
  */
+/**
+ * Where a film's picture came from, read from `content.render.picture`.
+ *
+ * The worker has three picture sources and used to fall back between them silently, so a film that drew
+ * a template plate because its topic had no usable sequence looked exactly like one that drew the store.
+ * A row rendered before this record existed returns null, which the coverage line prints as unrecorded
+ * rather than as a store film.
+ */
+export type FilmPicture = {
+  source: string;
+  storeConsulted: boolean;
+  storeTopic: string | null;
+  storeSequenceId: string | null;
+  storeReason: string | null;
+};
+
+export function readRenderPicture(content: unknown): FilmPicture | null {
+  const picture = record(record(record(content)?.render)?.picture);
+  if (!picture) return null;
+  const store = record(picture.store);
+  return {
+    source: text(picture.source) ?? "unrecorded",
+    storeConsulted: store?.consulted === true,
+    storeTopic: text(store?.topic),
+    storeSequenceId: text(store?.sequenceId),
+    storeReason: text(store?.reason),
+  };
+}
+
 export function indexStore(store: AttributionStore | null): StoreIndex {
   const index: StoreIndex = { sequenceById: new Map(), sceneById: new Map(), families: [] };
   if (!store) return index;
@@ -369,6 +408,9 @@ export function buildFilmAttribution(input: BuildAttributionInput): {
     publishedFilms: 0,
     attributedFilms: 0,
     unattributedFilms: 0,
+    pictureSources: {},
+    unrecordedPictureFilms: 0,
+    storeMisses: 0,
     measuredFilms: 0,
     unmeasuredFilms: 0,
     tooYoungFilms: 0,
@@ -394,6 +436,12 @@ export function buildFilmAttribution(input: BuildAttributionInput): {
 
     if (background) coverage.attributedFilms += 1;
     else coverage.unattributedFilms += 1;
+    const picture = readRenderPicture(request?.content);
+    if (!picture) coverage.unrecordedPictureFilms += 1;
+    else {
+      coverage.pictureSources[picture.source] = (coverage.pictureSources[picture.source] ?? 0) + 1;
+      if (picture.storeConsulted && !picture.storeSequenceId) coverage.storeMisses += 1;
+    }
     if (measured.unavailable) coverage.unavailableFilms += 1;
     if (ageDays < minAgeDays) coverage.tooYoungFilms += 1;
     else if (measured.views !== null) coverage.measuredFilms += 1;
