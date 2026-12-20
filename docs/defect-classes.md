@@ -255,6 +255,21 @@ loudly is a nuisance; an instrument that fails into a verdict is a source of wro
 is hardest to see exactly when it agrees with what someone already suspected. When a check reports a
 result, the first question is not "is it right" but "did it run".
 
+**A fourth instance, the same night, and this one was mine.** Running the after-deploy proof, I polled
+the site with cache-busted requests in tight loops. The zone's bot protection started answering, and
+its block page arrives as `503` with a 17-byte body reading `error code: 1102` - the same status a
+Worker out of CPU returns. I reported "English routes are answering 503, error 1102, visitor-visible"
+to main before reading the body. The body was Cloudflare's block page, and it named my own egress IP.
+
+What should have given it away, and did not until I looked: `/en/videos` answered `200` from cache and
+`503` on a cache miss. A firewall does that; a Worker does not. And a 17-byte body in 90 milliseconds
+is not a site whose render exceeded its CPU limit, it is a site answering with a door.
+
+The lesson is the class's own: read the body of the failing response before naming its cause, and ask
+whether the instrument or the subject produced it. A block aimed at the prober looks exactly like an
+outage to the prober. The correction was sent within two minutes; the alarm should never have been
+sent at all.
+
 The general form: **a verdict from an instrument is only about its subject if the instrument can
 prove it ran.** Every one of these three was believable because it produced a number or a colour,
 and a number looks like a measurement until you ask what it counted.
