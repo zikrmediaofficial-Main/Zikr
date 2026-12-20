@@ -382,6 +382,16 @@
       "motionScore": 1
     },
     {
+      "id": "ink-wash-orchard-morning-push",
+      "family": "ink-wash",
+      "register": null,
+      "topic": "quran",
+      "path": "media/background-store/plates/ink-wash-orchard-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate ink-wash-orchard-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "ink-wash-room-dawn-push",
       "family": "ink-wash",
       "register": null,
