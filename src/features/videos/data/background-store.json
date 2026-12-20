@@ -470,6 +470,42 @@
       }
     },
     {
+      "id": "kids-bedroom-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-bedroom-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-bedroom-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-classroom-day-push",
       "kind": "clip",
       "family": "kids",
@@ -502,6 +538,24 @@
         "plate": "media/background-store/plates/kids-classroom-day.jpg",
         "move": "sway-gentle",
         "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-forest-path-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-forest-path.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
         "grain": 4
       }
     },
@@ -542,6 +596,78 @@
       }
     },
     {
+      "id": "kids-kitchen-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-kitchen-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-mosque-courtyard-day-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-mosque-courtyard-day.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-mosque-courtyard-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-mosque-courtyard-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-playground-day-push",
       "kind": "clip",
       "family": "kids",
@@ -572,6 +698,42 @@
       "fileSeconds": 5,
       "source": {
         "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-reading-corner-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-reading-corner-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-reading-corner-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-reading-corner-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4
@@ -1353,13 +1515,17 @@
         "kids-classroom-day-push",
         "kids-garden-day-pan",
         "kids-playground-day-sway",
-        "kids-shore-morning-pan"
+        "kids-shore-morning-pan",
+        "kids-bedroom-day-push",
+        "kids-forest-path-pan"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
-        4.9
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {

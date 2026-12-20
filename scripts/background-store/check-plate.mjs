@@ -229,6 +229,93 @@ const det = n * (sxx * syy - sxy * sxy) - sx * (sx * syy - sxy * sy) + sy * (sx 
 const gx = det === 0 ? 0 : (n * (sxl * syy - sxy * syl) - sx * (sl * syy - syl * sy) + sy * (sl * sxy - sxl * sy)) / det;
 const gy = det === 0 ? 0 : (n * (sxx * syl - sxl * sxy) - sx * (sx * syl - sl * sxy) + sy * (sx * sxl - sxx * sl)) / det;
 const groundSlope = Math.round(Math.hypot(gx, gy) * 1000) / 1000;
+// A third reading, for light that arrives as beams rather than as a gradient: canopy light through
+// trees, light through a high window, light past a wall. Defined by a property of the picture and not by
+// any one plate - a contiguous bright run that stands out from its local surround, concentrated along one
+// line, at an angle that is not the horizon. The first two readings stay exactly as they were; this is
+// added beside them, because a test loosened until a particular image passes is not a test.
+const SURROUND = 9;
+let beamPixels = 0;
+const beamMask = new Uint8Array(W * H);
+for (let y = 0; y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    let sum = 0;
+    let n = 0;
+    for (let dy = -SURROUND; dy <= SURROUND; dy += 3) {
+      for (let dx = -SURROUND; dx <= SURROUND; dx += 3) {
+        const yy = y + dy;
+        const xx = x + dx;
+        if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue;
+        sum += lum[yy * W + xx];
+        n += 1;
+      }
+    }
+    const local = n > 0 ? sum / n : 0;
+    // A beam is much brighter than the surface it falls on, not merely bright in absolute terms.
+    if (lum[y * W + x] - local >= 26) {
+      beamMask[y * W + x] = 1;
+      beamPixels += 1;
+    }
+  }
+}
+// The shape of the largest bright run: a beam is elongated along one direction and spans a good part of
+// the frame, where a bright patch (a lamp glow, a lit wall) is round or fills an area.
+const beamSeen = new Uint8Array(W * H);
+let beamShape = { area: 0, elongation: 0, span: 0, angle: 0 };
+for (let i = 0; i < beamMask.length; i += 1) {
+  if (!beamMask[i] || beamSeen[i]) continue;
+  const stack = [i];
+  beamSeen[i] = 1;
+  const pts = [];
+  while (stack.length) {
+    const j = stack.pop();
+    pts.push(j);
+    const jx = j % W;
+    for (const k of [j - 1, j + 1, j - W, j + W]) {
+      if (k < 0 || k >= beamMask.length || beamSeen[k] || !beamMask[k]) continue;
+      if (Math.abs((k % W) - jx) > 1) continue;
+      beamSeen[k] = 1;
+      stack.push(k);
+    }
+  }
+  if (pts.length < W * H * 0.002) continue;
+  let mx = 0;
+  let my = 0;
+  for (const p of pts) {
+    mx += p % W;
+    my += Math.floor(p / W);
+  }
+  mx /= pts.length;
+  my /= pts.length;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (const p of pts) {
+    const dx = (p % W) - mx;
+    const dy = Math.floor(p / W) - my;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+  sxx /= pts.length;
+  syy /= pts.length;
+  sxy /= pts.length;
+  const tr = sxx + syy;
+  const det = sxx * syy - sxy * sxy;
+  const disc = Math.max(0, (tr * tr) / 4 - det);
+  const l1 = tr / 2 + Math.sqrt(disc);
+  const l2 = Math.max(1e-6, tr / 2 - Math.sqrt(disc));
+  const elongation = Math.sqrt(l1 / l2);
+  const span = Math.sqrt(l1) / H;
+  const angle = (Math.atan2(2 * sxy, sxx - syy) * 180) / Math.PI / 2;
+  if (pts.length > beamShape.area) beamShape = { area: pts.length, elongation: Math.round(elongation * 10) / 10, span: Math.round(span * 100) / 100, angle: Math.round(Math.abs(angle)) };
+}
+const beamShare = Math.round((beamPixels / (W * H)) * 1000) / 1000;
+const beams = { share: beamShare, ...beamShape };
+// Beams present: a bright run that is long, thin and not the horizon. The horizon is excluded because a
+// bright sky over dark ground is a long bright run too, and it is not light arriving at an angle.
+const offHorizon = beams.angle >= 20 && beams.angle <= 70;
+const beamLit = beamShare >= 0.004 && beams.elongation >= 2.5 && beams.span >= 0.25 && offHorizon;
 const brightestQuadrant = Math.max(qTL, qTR, qBL, qBR);
 const opposite = brightestQuadrant === qTL ? qBR : brightestQuadrant === qTR ? qBL : brightestQuadrant === qBL ? qTR : qTL;
 const sunRatio = opposite > 0 ? brightestQuadrant / opposite : 0;
@@ -249,6 +336,8 @@ const report = {
   frameMean: Math.round(frameMeanAll),
   sunRatio: Math.round(sunRatio * 100) / 100,
   groundSlope,
+  beams,
+  beamLit,
 };
 // A light is a highlight, not a wash: its blob is small relative to the frame.
 const frameMean = frameMeanLum;
@@ -348,10 +437,24 @@ report.checks = family === "kids"
       // is bright overall because it is washed out rather than because the sun is out. Those are eye
       // checks, and this test exists to catch the cheap failures so the eye is spent on the expensive
       // ones.
+      //
+      // Known blind spot, measured rather than guessed: canopy light. `kids-forest-path` is lit by broad
+      // beams through trees and fails all three readings - quadrant ratio 1.02, ground slope 0.22, beam
+      // run 0.086 of the frame with elongation 1.3. Three attempts at a measurable beam property were
+      // made and none separated it from the plates the eye rejects: a local-brightness run (8.6% of the
+      // frame, not concentrated), the elongation of the largest bright blob (1.3, and the beam fan is a
+      // gradient rather than a streak), and the R-squared of a directional 1-D model (0.29, against 0.23
+      // for the flat midday plate that should fail). The plate is in the store on the owner's reading,
+      // recorded in the register as such, and the checker still says no - which is the honest state: the
+      // machine cannot see this kind of light, and nobody should read its pass as the only proof.
       // One sun: bright, and either a clear quadrant ratio or a steady slope across the ground - the
       // slope is what a real shadow shows and it survives a bright sky and pale sand filling the top
       // quadrants, which is what the ratio alone kept failing.
-      oneSunDirection: report.frameMean >= 95 && (report.sunRatio >= 1.15 || report.groundSlope >= 0.35),
+      // Three readings of one sun: a quadrant ratio, a slope across the ground, or light arriving as
+      // beams. Each measures a different way daylight shows itself; none of them replaces another.
+      oneSunDirection:
+        report.frameMean >= 95 &&
+        (report.sunRatio >= 1.15 || report.groundSlope >= 0.35 || report.beamLit === true),
       // Kids content may show foliage; purple and neon stay out.
       paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.35,
     }

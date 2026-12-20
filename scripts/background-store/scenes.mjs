@@ -74,6 +74,17 @@ const TOPICS = {
     { id: "kids-playground-day-sway", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "day" },
     { id: "kids-shore-morning-push", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "water", mood: "hope", timeOfDay: "day" },
     { id: "kids-shore-morning-pan", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "water", mood: "calm", timeOfDay: "day" },
+    { id: "kids-bedroom-day-push", plate: "media/background-store/plates/kids-bedroom-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-bedroom-day-sway", plate: "media/background-store/plates/kids-bedroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
+    // Kept on the owner's reading: the checker cannot see canopy light, and the record says so rather than
+    // pretending the plate passed. The pan is what moves it; the push came back under the motion floor.
+    { id: "kids-forest-path-pan", plate: "media/background-store/plates/kids-forest-path.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "forest", mood: "hope", timeOfDay: "day" },
+    { id: "kids-kitchen-day-push", plate: "media/background-store/plates/kids-kitchen-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-kitchen-day-sway", plate: "media/background-store/plates/kids-kitchen-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "kids-mosque-courtyard-day-pan", plate: "media/background-store/plates/kids-mosque-courtyard-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "mosque", mood: "calm", timeOfDay: "day" },
+    { id: "kids-mosque-courtyard-day-push", plate: "media/background-store/plates/kids-mosque-courtyard-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "mosque", mood: "hope", timeOfDay: "day" },
+    { id: "kids-reading-corner-day-push", plate: "media/background-store/plates/kids-reading-corner-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "kids-reading-corner-day-sway", plate: "media/background-store/plates/kids-reading-corner-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "warmth", timeOfDay: "day" },
   ],
 };
 
