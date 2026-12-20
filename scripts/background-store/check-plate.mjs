@@ -33,7 +33,7 @@ const image = arg("--image", "");
 // plate's own filename prefix (kids-…, painted-…, clay-…, paper-…, promo-…) and --family overrides it.
 // An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
 // looks like a right one is the failure this file exists to prevent.
-const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo"];
+const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"];
 const explicitFamily = arg("--family", null);
 const base = image.split("/").pop().toLowerCase();
 const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
@@ -101,7 +101,7 @@ if (args.includes("--calibrate")) {
 }
 
 if (!image) {
-  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo] [--json]");
+  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo|ink-wash] [--json]");
   process.exit(2);
 }
 if (!family) {
@@ -611,7 +611,55 @@ if (family === "promo") {
   process.exit(report.verdict === "pass" ? 0 : 1);
 }
 
-report.checks = family === "kids"
+/**
+ * The ink-wash family's own reading, made executable, so its failure sentence is a measurement and not a
+ * preference: *if the frame is grey fog with no dry edge anywhere, it is not ink.*
+ *
+ * Three properties, all taken from the register's material rules, each calibrated on the three calibration
+ * plates and on two controls built from the failure sentence itself:
+ *
+ * - `dryEdgeIsContent`: the share of neighbouring pixel pairs that step by 8 levels or more. The dried edge
+ *   is the thing the family is named for, and this is what "there is an edge somewhere" means as a number.
+ *   Calibration plates 0.252, 0.270, 0.190. A pure vertical gradient (the fog control) measures 0.000, and
+ *   the same calibration plate blurred at 18px - grey fog *made from a good plate*, so it has the right
+ *   values and no edges - measures 0.008. The floor is 0.06, three times under the lowest plate and seven
+ *   times over the blur.
+ * - `paperIsLight` and `inkIsDark`: the 98th and 2nd luminance percentiles. Bare paper is the light in this
+ *   family, so the top of the range has to be paper, and the ink has to actually be dark. Plates 224-239
+ *   against a floor of 190, and 39, 43, 88 against a ceiling of 100. The fog control sits at 211 and 124:
+ *   it has paper light and no ink, which is exactly what a grey field is.
+ * - `paletteClean`: neutral ink, one warm accent, nothing else. The accent is read as the largest warm blob
+ *   rather than as a share of the frame, because the register says one stroke and a stroke is small: the
+ *   room's ochre stroke is 0.054 of the frame while its warm *share* is 0.116, so a share ceiling would
+ *   have refused the plate for having the accent the register asks for.
+ *
+ * What it does not catch, written down so the next person knows its shape: a multi-colour watercolour whose
+ * colours happen to be neutral; a wash with one hard edge and soft fog everywhere else; bloom structure that
+ * is absent while edges are present; and every question of composition. Those are eye checks. This exists to
+ * catch the cheap failure - a grey field - so the eye is spent on the expensive ones.
+ */
+function inkWashStats() {
+  const sorted = Array.from(lum).sort((a, b) => a - b);
+  const at = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * q)))];
+  let steps = 0, pairs = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W - 1; x += 1) { if (Math.abs(lum[y * W + x + 1] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
+  for (let y = 0; y < H - 1; y += 1) for (let x = 0; x < W; x += 1) { if (Math.abs(lum[(y + 1) * W + x] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
+  return { inkP2: at(0.02), paperP98: at(0.98), dryEdge: Math.round((steps / pairs) * 1000) / 1000 };
+}
+
+report.checks = family === "ink-wash"
+  ? (() => {
+      const ink = inkWashStats();
+      report.ink = ink;
+      return {
+        ...commonChecks,
+        dryEdgeIsContent: ink.dryEdge >= 0.06,
+        paperIsLight: ink.paperP98 >= 190,
+        inkIsDark: ink.inkP2 <= 100,
+        paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && report.warmLargestBlob <= 0.1,
+      };
+    })()
+  : family === "kids"
   ? {
       ...commonChecks,
       // One sun: a bright frame with one quadrant clearly brighter than the one opposite it, which is a
@@ -682,5 +730,6 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
+  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  warm blob ${report.warmLargestBlob}`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

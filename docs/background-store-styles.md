@@ -242,9 +242,41 @@ single stroke. Cool indigo may enter the deepest shadow. No green, no violet, no
 where the light is, but the frame still has to reach all four edges: bare paper as a margin is a print on a
 page, and that is refused by the same edge reading every family uses.
 
-**Kept-generation record.** Empty. The first three plates are calibration plates - interior at dawn, courtyard
-at dusk, water at dawn - and the family's numbers get set from them, the same way the kids reading and the
-promo reading were, before the other eleven are made.
+**What the checker measures, and what it does not.** `check-plate.mjs --family ink-wash` (the family is also
+read from an `ink-wash-` filename prefix) adds three readings to the four every family gets, each calibrated on
+the three plates below and on two controls built from the failure sentence itself:
+
+| reading | what it asks | plates | control: pure gradient | control: the room blurred 18px | floor |
+| --- | --- | --- | --- | --- | --- |
+| `dryEdgeIsContent` | share of neighbouring pixel pairs stepping 8+ levels | 0.190 / 0.252 / 0.270 | 0.000 | 0.008 | >= 0.06 |
+| `paperIsLight` | 98th luminance percentile is paper | 240 / 225 / 239 | 214 | 228 | >= 190 |
+| `inkIsDark` | 2nd luminance percentile is ink | 88 / 39 / 43 | 124 | 66 | <= 100 |
+| `paletteClean` | no green, no violet, warm accent is a stroke | warm blob 0 / 0 / 0.054 | - | - | blob <= 0.10 |
+
+The second control is the one worth keeping: the room plate blurred until it has no edge, which is grey fog
+made *out of* a good plate - the right values, the right palette, no dried edge. It fails `dryEdgeIsContent`
+at 0.008, so the reading is not merely measuring "this looks like a painting". The pure gradient fails both
+edge and ink, which is what a grey field is.
+
+The warm accent is read as the largest warm blob and not as a warm *share*, because the room's ochre stroke is
+0.054 of the frame while its warm share is 0.116 - a share ceiling would have refused the plate for having the
+accent the register asks for.
+
+What the reading does not catch, so nobody reads its pass as the only proof: a multi-colour watercolour whose
+colours happen to be neutral; a plate with one hard edge and soft fog everywhere else; bloom structure absent
+while edges are present; and every question of composition. Those are eye checks.
+
+**Kept-generation record.** The three calibration plates, all generated on 2026-12-20 and all looked at:
+
+- `ink-wash-room-dawn` (interior / dawn) - a bare paper window as the only light, three dilutions of ink for
+  the walls, one ochre stroke along the sill, hard dried edges where every wash stopped. The plate the family
+  was set from: it is the one that showed the register's rules producing ink rather than a grey picture.
+- `ink-wash-courtyard-dusk` (courtyard / dusk) - wet-in-wet blooms in the sky, a dry-brush tree, a well and a
+  jar, the dusk light left as bare warm paper.
+- `ink-wash-water-dawn` (water / dawn) - long horizontal washes with the pigment pooled along each edge, a boat
+  in two dry-brush lines with one ochre stroke, reeds in the near corner, the dawn band as bare paper.
+
+Eleven more cells remain in the matrix for this family, and none is made until these three are on `main`.
 
 ## What the lane taught about clay
 
