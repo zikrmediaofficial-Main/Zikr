@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T01:05:11.026Z",
+  "renderedAt": "2026-12-20T01:13:12.595Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -543,6 +543,74 @@
       },
       "chroma": {
         "meanSaturation": 0.416,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 435428,
+      "sha256": "fac0e61bdcfb07a1e628f0cb7b1c7c4d956105519e99d0a96001a4b11c543353",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.62,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 236075,
+      "sha256": "3fd715b4510726d6e5c132317bb5cf1bec0310e5159a2cb28e34c857fa46f667",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.89,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.399,
         "floor": 0.08
       },
       "refusal": null

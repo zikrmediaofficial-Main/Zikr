@@ -326,6 +326,42 @@
       }
     },
     {
+      "id": "general-rooftop-painted-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "general-rooftop-painted-push",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917,
+      "timeOfDay": "night",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4
+      }
+    },
+    {
       "id": "general-room-painted-push",
       "kind": "clip",
       "family": "painted",
@@ -1080,18 +1116,14 @@
       "sceneIds": [
         "general-courtyard-painted-push",
         "general-room-painted-sway",
-        "general-courtyard-painted-sway",
-        "general-room-painted-push",
-        "general-courtyard-painted-push",
-        "general-room-painted-sway"
+        "general-shore-painted-push",
+        "general-rooftop-painted-push"
       ],
       "sceneSeconds": [
-        4.9,
-        4.3,
-        4.6,
+        4.8,
         4.4,
-        4.7,
-        4.5
+        4.6,
+        4.9
       ]
     },
     {
@@ -1207,13 +1239,17 @@
         "scene-001-night-deep-drift-slow",
         "scene-028-day-cyan-drift-wide",
         "scene-055-emerald-night-sheen-horizontal",
-        "scene-170-emerald-night-pool-low"
+        "scene-170-emerald-night-pool-low",
+        "scene-001-night-deep-drift-slow",
+        "scene-055-emerald-night-sheen-horizontal"
       ],
       "sceneSeconds": [
-        4.8,
-        4.4,
         4.6,
-        4.9
+        4.4,
+        4.8,
+        4.5,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1224,13 +1260,17 @@
         "scene-091-dawn-rose-high-noon",
         "scene-135-desert-sand-sweep-wide",
         "scene-028-day-cyan-drift-wide",
+        "scene-091-dawn-rose-high-noon",
+        "scene-135-desert-sand-sweep-wide",
         "scene-170-emerald-night-pool-low"
       ],
       "sceneSeconds": [
-        4.8,
-        4.4,
+        4.5,
+        4.7,
+        4.3,
         4.6,
-        4.9
+        4.4,
+        4.8
       ]
     },
     {

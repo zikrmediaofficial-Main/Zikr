@@ -100,7 +100,21 @@ for (const sequence of catalogue.sequences) {
   }
   // Varied scene seconds, the same shape the hand-written sequences had: nothing over the 5s ceiling.
   const seconds = keep.map((_, i) => [4.8, 4.4, 4.6, 4.9, 4.3, 4.7, 4.5][i % 7]);
-  const check = largestShare(keep, seconds);
+  // If topping up could not get the share under the ceiling, drop scenes from the plate carrying most
+  // of the film until it does. A sequence that cannot satisfy the rule is shorter, not exempt.
+  let check = largestShare(keep, seconds);
+  let guard = 0;
+  while (check.largest > MAX_SHARE + 0.001 && keep.length > MIN_PLATES && guard < 12) {
+    guard += 1;
+    const per = new Map();
+    keep.forEach((id, i) => per.set(plateOf(id), (per.get(plateOf(id)) ?? 0) + seconds[i]));
+    const worst = [...per.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const dropAt = keep.map((id) => plateOf(id)).lastIndexOf(worst);
+    if (dropAt < 0) break;
+    keep.splice(dropAt, 1);
+    seconds.splice(dropAt, 1);
+    check = largestShare(keep, seconds);
+  }
   if (check.largest > MAX_SHARE + 0.001) {
     console.log(`leave  ${sequence.id}: still ${Math.round(check.largest * 100)}% on one plate`);
     continue;
