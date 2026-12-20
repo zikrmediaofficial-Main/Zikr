@@ -28,13 +28,21 @@ for (const clip of admitted) {
   const family = clip.family ?? "clay";
   const key = `${family}\u0000${clip.topic}`;
   if (!groups.has(key)) groups.set(key, []);
-  groups.get(key).push(clip.pickerId);
+  groups.get(key).push({ id: clip.pickerId, plate: clip.storage?.repo?.path ?? clip.pickerId });
 }
 
 const generated = [];
 for (const [key, ids] of [...groups.entries()].sort()) {
   const [family, topic] = key.split("\u0000");
-  const unique = [...new Set(ids)].sort();
+  // One scene per PLATE, not per move: a sequence of "room push, room sway" is the same picture twice, and
+  // the crossfade shows it. Keep the first scene of each plate.
+  const seen = new Set();
+  const unique = [];
+  for (const entry of [...ids].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (seen.has(entry.plate)) continue;
+    seen.add(entry.plate);
+    unique.push(entry.id);
+  }
   if (unique.length < 2) continue;
   for (let i = 0, n = 1; i < unique.length; i += MAX_PLATES, n += 1) {
     const plateIds = unique.slice(i, i + MAX_PLATES);

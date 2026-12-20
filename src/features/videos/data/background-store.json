@@ -5,7 +5,7 @@
       "id": "adhkar-lane-paper-push",
       "family": "paper-cut",
       "topic": "adhkar",
-      "path": "media/background-store/scenes/adhkar-lane-paper-push.mp4",
+      "path": "media/background-store/plates/adhkar-lane-paper-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -14,16 +14,34 @@
       "id": "adhkar-lane-paper-sway",
       "family": "paper-cut",
       "topic": "adhkar",
-      "path": "media/background-store/scenes/adhkar-lane-paper-sway.mp4",
+      "path": "media/background-store/plates/adhkar-lane-paper-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate adhkar-lane-paper-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
     },
     {
+      "id": "adhkar-room-niche-push",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.542
+    },
+    {
+      "id": "adhkar-room-niche-sway",
+      "family": "clay",
+      "topic": "adhkar",
+      "path": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate adhkar-room-lamp-niche.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
       "id": "general-courtyard-painted-push",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-courtyard-painted-push.mp4",
+      "path": "media/background-store/plates/painted-courtyard-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -32,7 +50,7 @@
       "id": "general-courtyard-painted-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-courtyard-painted-sway.mp4",
+      "path": "media/background-store/plates/painted-courtyard-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-courtyard-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -41,7 +59,7 @@
       "id": "general-rooftop-painted-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-rooftop-painted-pan.mp4",
+      "path": "media/background-store/plates/painted-rooftop-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -50,7 +68,7 @@
       "id": "general-rooftop-painted-push",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-rooftop-painted-push.mp4",
+      "path": "media/background-store/plates/painted-rooftop-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -59,7 +77,7 @@
       "id": "general-room-painted-push",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-room-painted-push.mp4",
+      "path": "media/background-store/plates/painted-room-niche-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -68,7 +86,7 @@
       "id": "general-room-painted-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-room-painted-sway.mp4",
+      "path": "media/background-store/plates/painted-room-niche-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -77,7 +95,7 @@
       "id": "general-shore-painted-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-shore-painted-pan.mp4",
+      "path": "media/background-store/plates/painted-shore-moonlight.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -86,16 +104,34 @@
       "id": "general-shore-painted-push",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/general-shore-painted-push.mp4",
+      "path": "media/background-store/plates/painted-shore-moonlight.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
+      "id": "hadith-trench-night-pan",
+      "family": "clay",
+      "topic": "hadith",
+      "path": "media/background-store/plates/hadith-trench-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "hadith-trench-night-sway",
+      "family": "clay",
+      "topic": "hadith",
+      "path": "media/background-store/plates/hadith-trench-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate hadith-trench-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.833
     },
     {
       "id": "ink-wash-bridge-overcast-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-bridge-overcast-push.mp4",
+      "path": "media/background-store/plates/ink-wash-bridge-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-bridge-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -104,7 +140,7 @@
       "id": "ink-wash-bridge-overcast-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-bridge-overcast-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-bridge-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-bridge-overcast.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -113,7 +149,7 @@
       "id": "ink-wash-bridge-rain-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-bridge-rain-push.mp4",
+      "path": "media/background-store/plates/ink-wash-bridge-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-bridge-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -122,7 +158,7 @@
       "id": "ink-wash-bridge-rain-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-bridge-rain-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-bridge-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-bridge-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -131,7 +167,7 @@
       "id": "ink-wash-cave-dusk-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-cave-dusk-push.mp4",
+      "path": "media/background-store/plates/ink-wash-cave-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-cave-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -140,7 +176,7 @@
       "id": "ink-wash-cave-dusk-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-cave-dusk-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-cave-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-cave-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -149,7 +185,7 @@
       "id": "ink-wash-courtyard-dusk-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-courtyard-dusk-push.mp4",
+      "path": "media/background-store/plates/ink-wash-courtyard-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-courtyard-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -158,7 +194,7 @@
       "id": "ink-wash-courtyard-dusk-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-courtyard-dusk-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-courtyard-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-courtyard-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -167,7 +203,7 @@
       "id": "ink-wash-desert-moon-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-desert-moon-push.mp4",
+      "path": "media/background-store/plates/ink-wash-desert-moon.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-desert-moon.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -176,7 +212,7 @@
       "id": "ink-wash-desert-moon-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-desert-moon-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-desert-moon.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-desert-moon.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -185,7 +221,7 @@
       "id": "ink-wash-forest-dawn-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-forest-dawn-push.mp4",
+      "path": "media/background-store/plates/ink-wash-forest-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-forest-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -194,7 +230,7 @@
       "id": "ink-wash-forest-dawn-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-forest-dawn-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-forest-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-forest-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -203,7 +239,7 @@
       "id": "ink-wash-forest-haze-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-forest-haze-push.mp4",
+      "path": "media/background-store/plates/ink-wash-forest-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-forest-haze.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -212,7 +248,7 @@
       "id": "ink-wash-forest-haze-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-forest-haze-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-forest-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-forest-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -221,7 +257,7 @@
       "id": "ink-wash-garden-overcast-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-garden-overcast-push.mp4",
+      "path": "media/background-store/plates/ink-wash-garden-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-garden-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -230,7 +266,7 @@
       "id": "ink-wash-garden-overcast-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-garden-overcast-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-garden-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-garden-overcast.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -239,7 +275,7 @@
       "id": "ink-wash-market-haze-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-market-haze-push.mp4",
+      "path": "media/background-store/plates/ink-wash-market-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-market-haze.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -248,7 +284,7 @@
       "id": "ink-wash-market-haze-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-market-haze-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-market-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-market-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -257,7 +293,7 @@
       "id": "ink-wash-mosque-dusk-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-mosque-dusk-push.mp4",
+      "path": "media/background-store/plates/ink-wash-mosque-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-mosque-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -266,7 +302,7 @@
       "id": "ink-wash-mosque-dusk-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-mosque-dusk-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-mosque-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-mosque-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -275,7 +311,7 @@
       "id": "ink-wash-mountain-rain-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-mountain-rain-push.mp4",
+      "path": "media/background-store/plates/ink-wash-mountain-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-mountain-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -284,7 +320,7 @@
       "id": "ink-wash-mountain-rain-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-mountain-rain-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-mountain-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-mountain-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -293,7 +329,7 @@
       "id": "ink-wash-room-dawn-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-room-dawn-push.mp4",
+      "path": "media/background-store/plates/ink-wash-room-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-room-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -302,7 +338,7 @@
       "id": "ink-wash-room-dawn-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-room-dawn-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-room-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-room-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -311,7 +347,7 @@
       "id": "ink-wash-room-dusk-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-room-dusk-push.mp4",
+      "path": "media/background-store/plates/ink-wash-room-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-room-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -320,7 +356,7 @@
       "id": "ink-wash-room-dusk-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-room-dusk-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-room-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-room-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -329,7 +365,7 @@
       "id": "ink-wash-ruins-dawn-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-ruins-dawn-push.mp4",
+      "path": "media/background-store/plates/ink-wash-ruins-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-ruins-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -338,7 +374,7 @@
       "id": "ink-wash-ruins-dawn-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-ruins-dawn-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-ruins-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-ruins-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -347,7 +383,7 @@
       "id": "ink-wash-shore-overcast-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-shore-overcast-push.mp4",
+      "path": "media/background-store/plates/ink-wash-shore-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-shore-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -356,7 +392,7 @@
       "id": "ink-wash-shore-overcast-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-shore-overcast-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-shore-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-shore-overcast.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -365,7 +401,7 @@
       "id": "ink-wash-sky-day-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-sky-day-push.mp4",
+      "path": "media/background-store/plates/ink-wash-sky-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-sky-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -374,7 +410,7 @@
       "id": "ink-wash-sky-day-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-sky-day-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-sky-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-sky-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -383,7 +419,7 @@
       "id": "ink-wash-street-rain-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-street-rain-push.mp4",
+      "path": "media/background-store/plates/ink-wash-street-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-street-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -392,7 +428,7 @@
       "id": "ink-wash-street-rain-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-street-rain-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-street-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-street-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -401,7 +437,7 @@
       "id": "ink-wash-water-dawn-push",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-water-dawn-push.mp4",
+      "path": "media/background-store/plates/ink-wash-water-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-water-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -410,7 +446,7 @@
       "id": "ink-wash-water-dawn-sway",
       "family": "ink-wash",
       "topic": "general",
-      "path": "media/background-store/scenes/ink-wash-water-dawn-sway.mp4",
+      "path": "media/background-store/plates/ink-wash-water-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-water-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -419,7 +455,7 @@
       "id": "kids-bedroom-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-bedroom-day-push.mp4",
+      "path": "media/background-store/plates/kids-bedroom-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -428,7 +464,7 @@
       "id": "kids-bedroom-day-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-bedroom-day-sway.mp4",
+      "path": "media/background-store/plates/kids-bedroom-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-bedroom-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -437,7 +473,7 @@
       "id": "kids-classroom-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-classroom-day-push.mp4",
+      "path": "media/background-store/plates/kids-classroom-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-classroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -446,7 +482,7 @@
       "id": "kids-classroom-day-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-classroom-day-sway.mp4",
+      "path": "media/background-store/plates/kids-classroom-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-classroom-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -455,7 +491,7 @@
       "id": "kids-forest-path-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-forest-path-pan.mp4",
+      "path": "media/background-store/plates/kids-forest-path.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-forest-path.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -464,7 +500,7 @@
       "id": "kids-garden-day-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-garden-day-pan.mp4",
+      "path": "media/background-store/plates/kids-garden-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-garden-day.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -473,7 +509,7 @@
       "id": "kids-garden-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-garden-day-push.mp4",
+      "path": "media/background-store/plates/kids-garden-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-garden-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -482,7 +518,7 @@
       "id": "kids-kitchen-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-kitchen-day-push.mp4",
+      "path": "media/background-store/plates/kids-kitchen-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -491,7 +527,7 @@
       "id": "kids-kitchen-day-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-kitchen-day-sway.mp4",
+      "path": "media/background-store/plates/kids-kitchen-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -500,7 +536,7 @@
       "id": "kids-mosque-courtyard-day-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-mosque-courtyard-day-pan.mp4",
+      "path": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-mosque-courtyard-day.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -509,7 +545,7 @@
       "id": "kids-mosque-courtyard-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-mosque-courtyard-day-push.mp4",
+      "path": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-mosque-courtyard-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -518,7 +554,7 @@
       "id": "kids-night-bedroom-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-night-bedroom-pan.mp4",
+      "path": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-night-bedroom-lamp.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -527,7 +563,7 @@
       "id": "kids-night-bedroom-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-night-bedroom-sway.mp4",
+      "path": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-night-bedroom-lamp.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.708
@@ -536,7 +572,7 @@
       "id": "kids-playground-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-playground-day-push.mp4",
+      "path": "media/background-store/plates/kids-playground-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -545,7 +581,7 @@
       "id": "kids-playground-day-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-playground-day-sway.mp4",
+      "path": "media/background-store/plates/kids-playground-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -554,7 +590,7 @@
       "id": "kids-rainy-window-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-rainy-window-push.mp4",
+      "path": "media/background-store/plates/kids-rainy-window.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-rainy-window.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -563,7 +599,7 @@
       "id": "kids-rainy-window-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-rainy-window-sway.mp4",
+      "path": "media/background-store/plates/kids-rainy-window.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-rainy-window.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -572,7 +608,7 @@
       "id": "kids-reading-corner-day-push",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-reading-corner-day-push.mp4",
+      "path": "media/background-store/plates/kids-reading-corner-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-reading-corner-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -581,7 +617,7 @@
       "id": "kids-reading-corner-day-sway",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-reading-corner-day-sway.mp4",
+      "path": "media/background-store/plates/kids-reading-corner-day.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-reading-corner-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -590,7 +626,7 @@
       "id": "kids-shore-morning-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-shore-morning-pan.mp4",
+      "path": "media/background-store/plates/kids-shore-morning.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-shore-morning.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -599,7 +635,7 @@
       "id": "kids-space-moon-pan",
       "family": "kids",
       "topic": "kids",
-      "path": "media/background-store/scenes/kids-space-moon-pan.mp4",
+      "path": "media/background-store/plates/kids-space-moon.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-space-moon.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -608,7 +644,7 @@
       "id": "painted-arcade-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-arcade-night-pan.mp4",
+      "path": "media/background-store/plates/painted-arcade-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-arcade-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -617,7 +653,7 @@
       "id": "painted-arcade-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-arcade-night-sway.mp4",
+      "path": "media/background-store/plates/painted-arcade-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-arcade-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -626,7 +662,7 @@
       "id": "painted-cave-lantern-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-cave-lantern-night-pan.mp4",
+      "path": "media/background-store/plates/painted-cave-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-cave-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -635,7 +671,7 @@
       "id": "painted-cave-lantern-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4",
+      "path": "media/background-store/plates/painted-cave-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-cave-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -644,7 +680,7 @@
       "id": "painted-desert-campfire-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-desert-campfire-night-pan.mp4",
+      "path": "media/background-store/plates/painted-desert-campfire-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-desert-campfire-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -653,7 +689,7 @@
       "id": "painted-desert-campfire-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4",
+      "path": "media/background-store/plates/painted-desert-campfire-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-desert-campfire-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -662,7 +698,7 @@
       "id": "painted-harbour-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-harbour-night-pan.mp4",
+      "path": "media/background-store/plates/painted-harbour-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-harbour-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -671,7 +707,7 @@
       "id": "painted-harbour-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-harbour-night-sway.mp4",
+      "path": "media/background-store/plates/painted-harbour-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-harbour-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -680,7 +716,7 @@
       "id": "painted-interior-lamp-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-interior-lamp-night-pan.mp4",
+      "path": "media/background-store/plates/painted-interior-lamp-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-interior-lamp-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -689,7 +725,7 @@
       "id": "painted-interior-lamp-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-interior-lamp-night-sway.mp4",
+      "path": "media/background-store/plates/painted-interior-lamp-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-interior-lamp-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -698,7 +734,7 @@
       "id": "painted-mountain-window-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-mountain-window-night-pan.mp4",
+      "path": "media/background-store/plates/painted-mountain-window-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-mountain-window-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -707,7 +743,7 @@
       "id": "painted-mountain-window-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-mountain-window-night-sway.mp4",
+      "path": "media/background-store/plates/painted-mountain-window-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-mountain-window-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -716,7 +752,7 @@
       "id": "painted-ruins-lantern-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-ruins-lantern-night-pan.mp4",
+      "path": "media/background-store/plates/painted-ruins-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-ruins-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -725,7 +761,7 @@
       "id": "painted-ruins-lantern-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-ruins-lantern-night-sway.mp4",
+      "path": "media/background-store/plates/painted-ruins-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-ruins-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -734,7 +770,7 @@
       "id": "painted-street-lantern-night-pan",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-street-lantern-night-pan.mp4",
+      "path": "media/background-store/plates/painted-street-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-street-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -743,7 +779,7 @@
       "id": "painted-street-lantern-night-sway",
       "family": "painted",
       "topic": "general",
-      "path": "media/background-store/scenes/painted-street-lantern-night-sway.mp4",
+      "path": "media/background-store/plates/painted-street-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-street-lantern-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -752,7 +788,7 @@
       "id": "quran-gate-dusk-pull",
       "family": "paper-cut",
       "topic": "quran",
-      "path": "media/background-store/scenes/quran-gate-dusk-pull.mp4",
+      "path": "media/background-store/plates/quran-gate-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move pull (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -761,7 +797,7 @@
       "id": "quran-gate-dusk-sway",
       "family": "paper-cut",
       "topic": "quran",
-      "path": "media/background-store/scenes/quran-gate-dusk-sway.mp4",
+      "path": "media/background-store/plates/quran-gate-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate quran-gate-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -851,7 +887,7 @@
       "id": "shadow-bridge-dawn-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-bridge-dawn-sway.mp4",
+      "path": "media/background-store/plates/shadow-bridge-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-bridge-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.833
@@ -860,7 +896,7 @@
       "id": "shadow-cave-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-cave-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-cave-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-cave-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -869,7 +905,7 @@
       "id": "shadow-field-haze-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-field-haze-push.mp4",
+      "path": "media/background-store/plates/shadow-field-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-field-haze.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -878,7 +914,7 @@
       "id": "shadow-field-haze-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-field-haze-sway.mp4",
+      "path": "media/background-store/plates/shadow-field-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-field-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -887,7 +923,7 @@
       "id": "shadow-forest-dusk-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-forest-dusk-push.mp4",
+      "path": "media/background-store/plates/shadow-forest-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-forest-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -896,7 +932,7 @@
       "id": "shadow-forest-dusk-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-forest-dusk-sway.mp4",
+      "path": "media/background-store/plates/shadow-forest-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-forest-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -905,7 +941,7 @@
       "id": "shadow-interior-rain-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-interior-rain-push.mp4",
+      "path": "media/background-store/plates/shadow-interior-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-interior-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -914,7 +950,7 @@
       "id": "shadow-interior-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-interior-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-interior-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-interior-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -923,7 +959,7 @@
       "id": "shadow-market-lamp-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-market-lamp-push.mp4",
+      "path": "media/background-store/plates/shadow-market-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-market-lamp.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.833
@@ -932,7 +968,7 @@
       "id": "shadow-market-lamp-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-market-lamp-sway.mp4",
+      "path": "media/background-store/plates/shadow-market-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-market-lamp.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -941,7 +977,7 @@
       "id": "shadow-mosque-rain-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-mosque-rain-push.mp4",
+      "path": "media/background-store/plates/shadow-mosque-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-mosque-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -950,7 +986,7 @@
       "id": "shadow-mosque-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-mosque-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-mosque-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-mosque-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -959,7 +995,7 @@
       "id": "shadow-mountain-dawn-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-mountain-dawn-sway.mp4",
+      "path": "media/background-store/plates/shadow-mountain-dawn.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-mountain-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.708
@@ -968,7 +1004,7 @@
       "id": "shadow-room-rain-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-room-rain-push.mp4",
+      "path": "media/background-store/plates/shadow-room-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-room-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -977,7 +1013,7 @@
       "id": "shadow-room-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-room-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-room-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-room-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -986,7 +1022,7 @@
       "id": "shadow-ruins-overcast-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-ruins-overcast-sway.mp4",
+      "path": "media/background-store/plates/shadow-ruins-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-ruins-overcast.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.833
@@ -995,7 +1031,7 @@
       "id": "shadow-shore-rain-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-shore-rain-push.mp4",
+      "path": "media/background-store/plates/shadow-shore-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-shore-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
@@ -1004,7 +1040,7 @@
       "id": "shadow-shore-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-shore-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-shore-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-shore-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -1013,7 +1049,7 @@
       "id": "shadow-sky-rain-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-sky-rain-sway.mp4",
+      "path": "media/background-store/plates/shadow-sky-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-sky-rain.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
@@ -1022,7 +1058,7 @@
       "id": "shadow-street-dusk-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-street-dusk-sway.mp4",
+      "path": "media/background-store/plates/shadow-street-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-street-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.833
@@ -1031,7 +1067,7 @@
       "id": "shadow-tent-haze-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-tent-haze-sway.mp4",
+      "path": "media/background-store/plates/shadow-tent-haze.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-tent-haze.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.75
@@ -1040,7 +1076,7 @@
       "id": "shadow-water-lamp-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-water-lamp-push.mp4",
+      "path": "media/background-store/plates/shadow-water-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-water-lamp.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.542
@@ -1049,7 +1085,7 @@
       "id": "shadow-water-lamp-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-water-lamp-sway.mp4",
+      "path": "media/background-store/plates/shadow-water-lamp.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-water-lamp.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
@@ -1058,7 +1094,7 @@
       "id": "shadow-water-overcast-push",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-water-overcast-push.mp4",
+      "path": "media/background-store/plates/shadow-water-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-water-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
@@ -1067,10 +1103,28 @@
       "id": "shadow-water-overcast-sway",
       "family": "shadow",
       "topic": "general",
-      "path": "media/background-store/scenes/shadow-water-overcast-sway.mp4",
+      "path": "media/background-store/plates/shadow-water-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-water-overcast.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
+    },
+    {
+      "id": "story-courtyard-night-pan",
+      "family": "clay",
+      "topic": "story",
+      "path": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "story-courtyard-night-push",
+      "family": "clay",
+      "topic": "story",
+      "path": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate seerah-mosque-courtyard-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.583
     }
   ],
   "sequences": [
@@ -1098,6 +1152,25 @@
       "plateIds": ["set-10-well-palms", "set-04-shore", "set-05-desert-valley"]
     },
     {
+      "id": "fam-clay-adhkar-1",
+      "topic": "adhkar",
+      "plateIds": [
+        "adhkar-room-niche-push",
+        "set-02-town-street",
+        "set-08-interior-room",
+        "set-10-well-palms"
+      ]
+    },
+    {
+      "id": "fam-clay-hadith-1",
+      "topic": "hadith",
+      "plateIds": [
+        "hadith-trench-night-pan",
+        "set-03-town-gate",
+        "set-11-trench-line"
+      ]
+    },
+    {
       "id": "fam-clay-quran-1",
       "topic": "quran",
       "plateIds": [
@@ -1112,139 +1185,74 @@
       "topic": "general",
       "plateIds": [
         "ink-wash-bridge-overcast-push",
-        "ink-wash-bridge-overcast-sway",
         "ink-wash-bridge-rain-push",
-        "ink-wash-bridge-rain-sway"
+        "ink-wash-cave-dusk-push",
+        "ink-wash-courtyard-dusk-push"
       ]
     },
     {
       "id": "fam-ink-wash-general-2",
       "topic": "general",
       "plateIds": [
-        "ink-wash-cave-dusk-push",
-        "ink-wash-cave-dusk-sway",
-        "ink-wash-courtyard-dusk-push",
-        "ink-wash-courtyard-dusk-sway"
+        "ink-wash-desert-moon-push",
+        "ink-wash-forest-dawn-push",
+        "ink-wash-forest-haze-push",
+        "ink-wash-garden-overcast-push"
       ]
     },
     {
       "id": "fam-ink-wash-general-3",
       "topic": "general",
       "plateIds": [
-        "ink-wash-desert-moon-push",
-        "ink-wash-desert-moon-sway",
-        "ink-wash-forest-dawn-push",
-        "ink-wash-forest-dawn-sway"
+        "ink-wash-market-haze-push",
+        "ink-wash-mosque-dusk-push",
+        "ink-wash-mountain-rain-push",
+        "ink-wash-room-dawn-push"
       ]
     },
     {
       "id": "fam-ink-wash-general-4",
       "topic": "general",
       "plateIds": [
-        "ink-wash-forest-haze-push",
-        "ink-wash-forest-haze-sway",
-        "ink-wash-garden-overcast-push",
-        "ink-wash-garden-overcast-sway"
+        "ink-wash-room-dusk-push",
+        "ink-wash-ruins-dawn-push",
+        "ink-wash-shore-overcast-push",
+        "ink-wash-sky-day-push"
       ]
     },
     {
       "id": "fam-ink-wash-general-5",
       "topic": "general",
-      "plateIds": [
-        "ink-wash-market-haze-push",
-        "ink-wash-market-haze-sway",
-        "ink-wash-mosque-dusk-push",
-        "ink-wash-mosque-dusk-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-6",
-      "topic": "general",
-      "plateIds": [
-        "ink-wash-mountain-rain-push",
-        "ink-wash-mountain-rain-sway",
-        "ink-wash-room-dawn-push",
-        "ink-wash-room-dawn-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-7",
-      "topic": "general",
-      "plateIds": [
-        "ink-wash-room-dusk-push",
-        "ink-wash-room-dusk-sway",
-        "ink-wash-ruins-dawn-push",
-        "ink-wash-ruins-dawn-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-8",
-      "topic": "general",
-      "plateIds": [
-        "ink-wash-shore-overcast-push",
-        "ink-wash-shore-overcast-sway",
-        "ink-wash-sky-day-push",
-        "ink-wash-sky-day-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-9",
-      "topic": "general",
-      "plateIds": [
-        "ink-wash-street-rain-push",
-        "ink-wash-street-rain-sway",
-        "ink-wash-water-dawn-push",
-        "ink-wash-water-dawn-sway"
-      ]
+      "plateIds": ["ink-wash-street-rain-push", "ink-wash-water-dawn-push"]
     },
     {
       "id": "fam-kids-kids-1",
       "topic": "kids",
       "plateIds": [
         "kids-bedroom-day-push",
-        "kids-bedroom-day-sway",
         "kids-classroom-day-push",
-        "kids-classroom-day-sway"
+        "kids-forest-path-pan",
+        "kids-garden-day-pan"
       ]
     },
     {
       "id": "fam-kids-kids-2",
       "topic": "kids",
       "plateIds": [
-        "kids-forest-path-pan",
-        "kids-garden-day-pan",
-        "kids-garden-day-push",
-        "kids-kitchen-day-push"
+        "kids-kitchen-day-push",
+        "kids-mosque-courtyard-day-pan",
+        "kids-night-bedroom-pan",
+        "kids-playground-day-push"
       ]
     },
     {
       "id": "fam-kids-kids-3",
       "topic": "kids",
       "plateIds": [
-        "kids-kitchen-day-sway",
-        "kids-mosque-courtyard-day-pan",
-        "kids-mosque-courtyard-day-push",
-        "kids-night-bedroom-pan"
-      ]
-    },
-    {
-      "id": "fam-kids-kids-4",
-      "topic": "kids",
-      "plateIds": [
-        "kids-night-bedroom-sway",
-        "kids-playground-day-push",
-        "kids-playground-day-sway",
-        "kids-rainy-window-push"
-      ]
-    },
-    {
-      "id": "fam-kids-kids-5",
-      "topic": "kids",
-      "plateIds": [
-        "kids-rainy-window-sway",
+        "kids-rainy-window-push",
         "kids-reading-corner-day-push",
-        "kids-reading-corner-day-sway",
-        "kids-shore-morning-pan"
+        "kids-shore-morning-pan",
+        "kids-space-moon-pan"
       ]
     },
     {
@@ -1252,70 +1260,30 @@
       "topic": "general",
       "plateIds": [
         "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
         "general-rooftop-painted-pan",
-        "general-rooftop-painted-push"
+        "general-room-painted-push",
+        "general-shore-painted-pan"
       ]
     },
     {
       "id": "fam-painted-general-2",
       "topic": "general",
       "plateIds": [
-        "general-room-painted-push",
-        "general-room-painted-sway",
-        "general-shore-painted-pan",
-        "general-shore-painted-push"
+        "painted-arcade-night-pan",
+        "painted-cave-lantern-night-pan",
+        "painted-desert-campfire-night-pan",
+        "painted-harbour-night-pan"
       ]
     },
     {
       "id": "fam-painted-general-3",
       "topic": "general",
       "plateIds": [
-        "painted-arcade-night-pan",
-        "painted-arcade-night-sway",
-        "painted-cave-lantern-night-pan",
-        "painted-cave-lantern-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-4",
-      "topic": "general",
-      "plateIds": [
-        "painted-desert-campfire-night-pan",
-        "painted-desert-campfire-night-sway",
-        "painted-harbour-night-pan",
-        "painted-harbour-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-5",
-      "topic": "general",
-      "plateIds": [
         "painted-interior-lamp-night-pan",
-        "painted-interior-lamp-night-sway",
         "painted-mountain-window-night-pan",
-        "painted-mountain-window-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-6",
-      "topic": "general",
-      "plateIds": [
         "painted-ruins-lantern-night-pan",
-        "painted-ruins-lantern-night-sway",
-        "painted-street-lantern-night-pan",
-        "painted-street-lantern-night-sway"
+        "painted-street-lantern-night-pan"
       ]
-    },
-    {
-      "id": "fam-paper-cut-adhkar-1",
-      "topic": "adhkar",
-      "plateIds": ["adhkar-lane-paper-push", "adhkar-lane-paper-sway"]
-    },
-    {
-      "id": "fam-paper-cut-quran-1",
-      "topic": "quran",
-      "plateIds": ["quran-gate-dusk-pull", "quran-gate-dusk-sway"]
     },
     {
       "id": "fam-shadow-general-1",
@@ -1324,56 +1292,36 @@
         "shadow-bridge-dawn-sway",
         "shadow-cave-rain-sway",
         "shadow-field-haze-push",
-        "shadow-field-haze-sway"
+        "shadow-forest-dusk-push"
       ]
     },
     {
       "id": "fam-shadow-general-2",
       "topic": "general",
       "plateIds": [
-        "shadow-forest-dusk-push",
-        "shadow-forest-dusk-sway",
         "shadow-interior-rain-push",
-        "shadow-interior-rain-sway"
+        "shadow-market-lamp-push",
+        "shadow-mosque-rain-push",
+        "shadow-mountain-dawn-sway"
       ]
     },
     {
       "id": "fam-shadow-general-3",
       "topic": "general",
       "plateIds": [
-        "shadow-market-lamp-push",
-        "shadow-market-lamp-sway",
-        "shadow-mosque-rain-push",
-        "shadow-mosque-rain-sway"
+        "shadow-room-rain-push",
+        "shadow-ruins-overcast-sway",
+        "shadow-shore-rain-push",
+        "shadow-sky-rain-sway"
       ]
     },
     {
       "id": "fam-shadow-general-4",
       "topic": "general",
       "plateIds": [
-        "shadow-mountain-dawn-sway",
-        "shadow-room-rain-push",
-        "shadow-room-rain-sway",
-        "shadow-ruins-overcast-sway"
-      ]
-    },
-    {
-      "id": "fam-shadow-general-5",
-      "topic": "general",
-      "plateIds": [
-        "shadow-shore-rain-push",
-        "shadow-shore-rain-sway",
-        "shadow-sky-rain-sway",
-        "shadow-street-dusk-sway"
-      ]
-    },
-    {
-      "id": "fam-shadow-general-6",
-      "topic": "general",
-      "plateIds": [
+        "shadow-street-dusk-sway",
         "shadow-tent-haze-sway",
         "shadow-water-lamp-push",
-        "shadow-water-lamp-sway",
         "shadow-water-overcast-push"
       ]
     },

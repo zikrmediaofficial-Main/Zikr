@@ -18363,9 +18363,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/adhkar-lane-paper-sway.mp4",
+        "fileUrl": "media/background-store/plates/adhkar-lane-paper-night.jpg",
         "title": "adhkar-lane-paper-sway",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18391,6 +18391,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/adhkar-lane-paper-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/adhkar-lane-paper-sway.mp4",
           "sha256": "99d062b70542f69a531f9aa8abd3382ba323a36dc5d6df8aaab43b3a83e8fc9c",
           "bytes": 215696
@@ -18450,9 +18453,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/adhkar-lane-paper-push.mp4",
+        "fileUrl": "media/background-store/plates/adhkar-lane-paper-night.jpg",
         "title": "adhkar-lane-paper-push",
-        "fetchedAt": "2026-12-20T15:56:23.308Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18478,6 +18481,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/adhkar-lane-paper-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/adhkar-lane-paper-push.mp4",
           "sha256": "90ab5ef4a566ead00befcadca1290f5e53a6d4705053f212747997c1467e4022",
           "bytes": 516700
@@ -18537,9 +18543,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
         "title": "adhkar-room-niche-push",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18563,6 +18569,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/adhkar-room-lamp-niche.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
@@ -18619,9 +18628,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
         "title": "adhkar-room-niche-sway",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18645,6 +18654,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/adhkar-room-lamp-niche.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/adhkar-room-lamp-niche.jpg",
@@ -18701,9 +18713,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
         "title": "story-courtyard-night-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18727,6 +18739,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/seerah-mosque-courtyard-night.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
@@ -18783,9 +18798,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
         "title": "story-courtyard-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18809,6 +18824,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/seerah-mosque-courtyard-night.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/seerah-mosque-courtyard-night.jpg",
@@ -18865,9 +18883,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/quran-gate-dusk-pull.mp4",
+        "fileUrl": "media/background-store/plates/quran-gate-dusk.jpg",
         "title": "quran-gate-dusk-pull",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18893,6 +18911,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/quran-gate-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/quran-gate-dusk-pull.mp4",
           "sha256": "de566b5cded8f8d7215ca9fe949ae4decbf929a3632eebb21c04b1f48c892fa9",
           "bytes": 475123
@@ -18952,9 +18973,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/quran-gate-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/quran-gate-dusk.jpg",
         "title": "quran-gate-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -18980,6 +19001,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/quran-gate-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/quran-gate-dusk-sway.mp4",
           "sha256": "d23e54004d698c2cd7e1a6173150abd578e4156eef9adfcff3ccc744bb1843bd",
           "bytes": 221153
@@ -19039,9 +19063,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/hadith-trench-night.jpg",
         "title": "hadith-trench-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19065,6 +19089,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/hadith-trench-night.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/hadith-trench-night.jpg",
@@ -19121,9 +19148,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": null,
+        "fileUrl": "media/background-store/plates/hadith-trench-night.jpg",
         "title": "hadith-trench-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19147,6 +19174,9 @@
           "publicId": null,
           "delivery": "upload",
           "url": null
+        },
+        "repo": {
+          "path": "media/background-store/plates/hadith-trench-night.jpg"
         },
         "recipe": {
           "plate": "media/background-store/plates/hadith-trench-night.jpg",
@@ -19203,9 +19233,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-courtyard-painted-push.mp4",
+        "fileUrl": "media/background-store/plates/painted-courtyard-night.jpg",
         "title": "general-courtyard-painted-push",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19231,6 +19261,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-courtyard-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-courtyard-painted-push.mp4",
           "sha256": "54d0cabdcf6a2004e99ec6e26d560ab51a68c54dc6733f284ded230f607588fe",
           "bytes": 460174
@@ -19290,9 +19323,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-courtyard-painted-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-courtyard-night.jpg",
         "title": "general-courtyard-painted-sway",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19318,6 +19351,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-courtyard-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-courtyard-painted-sway.mp4",
           "sha256": "dffd8d1644edcc9b9b14bfe6062596d1534211da8dfc8e83be82e87ceb961f91",
           "bytes": 219844
@@ -19377,9 +19413,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-room-painted-push.mp4",
+        "fileUrl": "media/background-store/plates/painted-room-niche-night.jpg",
         "title": "general-room-painted-push",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19405,6 +19441,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-room-niche-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-room-painted-push.mp4",
           "sha256": "2570c6318dc629a0cba3c0391e032fbb75daa43f637ee3e7986f7afd270e7836",
           "bytes": 464131
@@ -19464,9 +19503,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-room-painted-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-room-niche-night.jpg",
         "title": "general-room-painted-sway",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19492,6 +19531,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-room-niche-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-room-painted-sway.mp4",
           "sha256": "dbbb65dd177ffdac5da3870a5fded69e9c933718b4a7d5340847d5a8dbedb7a5",
           "bytes": 228919
@@ -19551,9 +19593,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-shore-painted-push.mp4",
+        "fileUrl": "media/background-store/plates/painted-shore-moonlight.jpg",
         "title": "general-shore-painted-push",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19579,6 +19621,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-shore-moonlight.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-shore-painted-push.mp4",
           "sha256": "887252476c8e07c0349e400f9edfce9a4334a0c2f7a61d74065ee14c96115d8f",
           "bytes": 436019
@@ -19638,9 +19683,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-shore-painted-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-shore-moonlight.jpg",
         "title": "general-shore-painted-pan",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19666,6 +19711,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-shore-moonlight.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-shore-painted-pan.mp4",
           "sha256": "20f0eff1b59c4e3eae4a0537d25a2606a6e7173c8d5a7540462473eff285e93d",
           "bytes": 235309
@@ -19725,9 +19773,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-rooftop-painted-push.mp4",
+        "fileUrl": "media/background-store/plates/painted-rooftop-night.jpg",
         "title": "general-rooftop-painted-push",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19753,6 +19801,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-rooftop-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-rooftop-painted-push.mp4",
           "sha256": "fac0e61bdcfb07a1e628f0cb7b1c7c4d956105519e99d0a96001a4b11c543353",
           "bytes": 435428
@@ -19812,9 +19863,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/general-rooftop-painted-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-rooftop-night.jpg",
         "title": "general-rooftop-painted-pan",
-        "fetchedAt": "2026-12-20T15:56:23.309Z"
+        "fetchedAt": "2026-12-20T15:59:24.508Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19840,6 +19891,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-rooftop-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/general-rooftop-painted-pan.mp4",
           "sha256": "3fd715b4510726d6e5c132317bb5cf1bec0310e5159a2cb28e34c857fa46f667",
           "bytes": 236075
@@ -19899,9 +19953,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-classroom-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-classroom-day.jpg",
         "title": "kids-classroom-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -19927,6 +19981,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-classroom-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-classroom-day-push.mp4",
           "sha256": "62623cdcd522b611c1e6521fb57f8a05c57d8ae1109d9551c1685898dfd581dc",
           "bytes": 453114
@@ -19986,9 +20043,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-classroom-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-classroom-day.jpg",
         "title": "kids-classroom-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20014,6 +20071,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-classroom-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-classroom-day-sway.mp4",
           "sha256": "842ddbed32bb442f1ca4eb4bf7cee07cb53c94d60bd2cea9b76e74a09442d46d",
           "bytes": 179634
@@ -20073,9 +20133,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-garden-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-garden-day.jpg",
         "title": "kids-garden-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20101,6 +20161,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-garden-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-garden-day-push.mp4",
           "sha256": "87d4df4c8adc6035c35e981df90e64e88cfe4b7d3a2a8410d7dcdb43e3dd6585",
           "bytes": 604805
@@ -20160,9 +20223,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-garden-day-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-garden-day.jpg",
         "title": "kids-garden-day-pan",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20188,6 +20251,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-garden-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-garden-day-pan.mp4",
           "sha256": "d143ac6f728fa378c82620e005d2e3c57d7306831ca54279486f178150c92665",
           "bytes": 273171
@@ -20247,9 +20313,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-playground-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-playground-day.jpg",
         "title": "kids-playground-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20275,6 +20341,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-playground-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-playground-day-push.mp4",
           "sha256": "72d713708513b6549c6151535f52e85cdcbc21dba5e8147caf60693de0e3fb99",
           "bytes": 459561
@@ -20334,9 +20403,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-playground-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-playground-day.jpg",
         "title": "kids-playground-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20362,6 +20431,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-playground-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-playground-day-sway.mp4",
           "sha256": "7bf11a3213a52db8053442186ad37b6db5e9ca03b60aef4db02b135ff8feacad",
           "bytes": 187400
@@ -20421,9 +20493,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-shore-morning-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-shore-morning.jpg",
         "title": "kids-shore-morning-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20449,6 +20521,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-shore-morning.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-shore-morning-pan.mp4",
           "sha256": "b2c9b6a56d9becf6912c0cb22cbbe33f69f7ac443b2bf379d62e316aae15ecb4",
           "bytes": 180065
@@ -20508,9 +20583,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-bedroom-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-bedroom-day.jpg",
         "title": "kids-bedroom-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20536,6 +20611,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-bedroom-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-bedroom-day-push.mp4",
           "sha256": "dc90c0fe94f908bb9e4ee1f3676a08c3d40c3d2969a857d3ccd04987c872288b",
           "bytes": 433488
@@ -20595,9 +20673,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-bedroom-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-bedroom-day.jpg",
         "title": "kids-bedroom-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20623,6 +20701,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-bedroom-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-bedroom-day-sway.mp4",
           "sha256": "a91efec98bd401d9dc736fb58329a9097f32a4cd906098eb81a947b42f3d3e7b",
           "bytes": 178643
@@ -20682,9 +20763,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-forest-path-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-forest-path.jpg",
         "title": "kids-forest-path-pan",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20710,6 +20791,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-forest-path.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-forest-path-pan.mp4",
           "sha256": "a530079c7ba1e06361f3d72bc7f871ca474b425ba6eb64a06a11c21b326741fb",
           "bytes": 214907
@@ -20769,9 +20853,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-kitchen-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-kitchen-day.jpg",
         "title": "kids-kitchen-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20797,6 +20881,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-kitchen-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-kitchen-day-push.mp4",
           "sha256": "7477d89fa70e6c4c10f95536ebb46c18a8e805193e68325fe75f6498909d8661",
           "bytes": 522762
@@ -20856,9 +20943,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-kitchen-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-kitchen-day.jpg",
         "title": "kids-kitchen-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20884,6 +20971,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-kitchen-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-kitchen-day-sway.mp4",
           "sha256": "7cc26719beb4a44113c22cdebf2f3b4dce3e5f43d8d47ad5feecebcd0064379d",
           "bytes": 198576
@@ -20943,9 +21033,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-mosque-courtyard-day-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
         "title": "kids-mosque-courtyard-day-pan",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20971,6 +21061,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-mosque-courtyard-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-mosque-courtyard-day-pan.mp4",
           "sha256": "1526ddef399374ed304edaa54823cfb20b65e0f7a686c23f1c3a19feec617cea",
           "bytes": 222949
@@ -21030,9 +21123,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-mosque-courtyard-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
         "title": "kids-mosque-courtyard-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21058,6 +21151,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-mosque-courtyard-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-mosque-courtyard-day-push.mp4",
           "sha256": "df0fa6ff8d5d02894103ff3670f21f0530040e5e1851443ef0f28d083891b4ab",
           "bytes": 442002
@@ -21117,9 +21213,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-reading-corner-day-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-reading-corner-day.jpg",
         "title": "kids-reading-corner-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21145,6 +21241,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-reading-corner-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-reading-corner-day-push.mp4",
           "sha256": "3fa57e38c55dc0ee1ad373cc9fa75655ca1c2c1386904e48dfc2b0a2b3bf60d2",
           "bytes": 449348
@@ -21204,9 +21303,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-reading-corner-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-reading-corner-day.jpg",
         "title": "kids-reading-corner-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21232,6 +21331,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-reading-corner-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-reading-corner-day-sway.mp4",
           "sha256": "0995d3861a97fc0e07b590c5956d5497e50714d42420757d9f857606af46b389",
           "bytes": 173364
@@ -21291,9 +21393,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-space-moon-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-space-moon.jpg",
         "title": "kids-space-moon-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21319,6 +21421,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-space-moon.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-space-moon-pan.mp4",
           "sha256": "189e6ddf6b228c21d8d7e9bdf7e227e304e5bc917b7831e29c472986b90daa16",
           "bytes": 173408
@@ -21378,9 +21483,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-rainy-window-push.mp4",
+        "fileUrl": "media/background-store/plates/kids-rainy-window.jpg",
         "title": "kids-rainy-window-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21406,6 +21511,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-rainy-window.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-rainy-window-push.mp4",
           "sha256": "8317a0e7e1527743b6acdc009233dec679cf6a6db461ea1fc6028bcca4c08cc8",
           "bytes": 468314
@@ -21465,9 +21573,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-rainy-window-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-rainy-window.jpg",
         "title": "kids-rainy-window-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21493,6 +21601,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-rainy-window.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-rainy-window-sway.mp4",
           "sha256": "c7bf85996bf8038425292a5fc954c61c019626729b799cd29460308ec69f959a",
           "bytes": 168947
@@ -21552,9 +21663,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-night-bedroom-pan.mp4",
+        "fileUrl": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
         "title": "kids-night-bedroom-pan",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21580,6 +21691,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-night-bedroom-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-night-bedroom-pan.mp4",
           "sha256": "13886612989620dd45414fc575d0ae39f5fe1d1cbb4c8aca6c4bc7cb1d23f7d7",
           "bytes": 196700
@@ -21639,9 +21753,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/kids-night-bedroom-sway.mp4",
+        "fileUrl": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
         "title": "kids-night-bedroom-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21667,6 +21781,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/kids-night-bedroom-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/kids-night-bedroom-sway.mp4",
           "sha256": "9cb79faab6958d4109ca9b4461685c9b12331694f660f79b96f52cfc34dff16a",
           "bytes": 202305
@@ -21726,9 +21843,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-harbour-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-harbour-night.jpg",
         "title": "painted-harbour-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21754,6 +21871,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-harbour-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-harbour-night-pan.mp4",
           "sha256": "62aedb5d2d3d657bb78da5511e6a3e37ee6ab6f0b9ef1aee148360ac80af4e12",
           "bytes": 197455
@@ -21813,9 +21933,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-harbour-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-harbour-night.jpg",
         "title": "painted-harbour-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21841,6 +21961,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-harbour-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-harbour-night-sway.mp4",
           "sha256": "678cb82280e527a7e824afac2f34eeddca90a224c4dc9f78b0ef95c9ffd3fbcb",
           "bytes": 199490
@@ -21900,9 +22023,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-desert-campfire-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-desert-campfire-night.jpg",
         "title": "painted-desert-campfire-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21928,6 +22051,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-desert-campfire-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-desert-campfire-night-pan.mp4",
           "sha256": "3350833a421d2e52c1bef5151c2747069a93cc67fbd82239b04ea04ecce9176b",
           "bytes": 208611
@@ -21987,9 +22113,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-desert-campfire-night.jpg",
         "title": "painted-desert-campfire-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22015,6 +22141,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-desert-campfire-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4",
           "sha256": "2b58de814ca3b1d09bcdb489c00c1fd400e60e1ad56aa1d81f640ee7a4fdc217",
           "bytes": 210645
@@ -22074,9 +22203,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-arcade-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-arcade-night.jpg",
         "title": "painted-arcade-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22102,6 +22231,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-arcade-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-arcade-night-pan.mp4",
           "sha256": "312c3a626c4da5a35e6f93b0f0fdce12b01c28aa98044bb85cbfb1093ff3f0ff",
           "bytes": 208200
@@ -22161,9 +22293,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-arcade-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-arcade-night.jpg",
         "title": "painted-arcade-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22189,6 +22321,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-arcade-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-arcade-night-sway.mp4",
           "sha256": "aaf6622699c06f4ea63bb0e8a09d4fb975ff8b3ee2751a806ad5e4f3b273b5c4",
           "bytes": 221765
@@ -22248,9 +22383,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-cave-lantern-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-cave-lantern-night.jpg",
         "title": "painted-cave-lantern-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22276,6 +22411,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-cave-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-cave-lantern-night-pan.mp4",
           "sha256": "64eda498b76ef70d360416956349a7398f31ff53a6751a52f56631f09b417d2c",
           "bytes": 229228
@@ -22335,9 +22473,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-cave-lantern-night.jpg",
         "title": "painted-cave-lantern-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22363,6 +22501,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-cave-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4",
           "sha256": "dbe2d02c2bf953bedde928a4835f352d85f59c7ebebd6fd149e16349ed8aabeb",
           "bytes": 212213
@@ -22422,9 +22563,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-ruins-lantern-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-ruins-lantern-night.jpg",
         "title": "painted-ruins-lantern-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22450,6 +22591,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-ruins-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-ruins-lantern-night-pan.mp4",
           "sha256": "f9cf0cd45063040d9062552ada5e36c9bbc94484ee93b8163f5bf3955ec3c2e7",
           "bytes": 252269
@@ -22509,9 +22653,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-ruins-lantern-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-ruins-lantern-night.jpg",
         "title": "painted-ruins-lantern-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22537,6 +22681,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-ruins-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-ruins-lantern-night-sway.mp4",
           "sha256": "7447e8f7936615d89db905e2077abcefb337868b8802450d95784494305467d9",
           "bytes": 240120
@@ -22596,9 +22743,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-street-lantern-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-street-lantern-night.jpg",
         "title": "painted-street-lantern-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22624,6 +22771,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-street-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-street-lantern-night-pan.mp4",
           "sha256": "156ee242f4e183801dbb6ff83be8f511f5abb6570d616c3b6e05be36ef2abd82",
           "bytes": 242735
@@ -22683,9 +22833,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-street-lantern-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-street-lantern-night.jpg",
         "title": "painted-street-lantern-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22711,6 +22861,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-street-lantern-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-street-lantern-night-sway.mp4",
           "sha256": "c94ce5d41adf84c237a71f880b5d78975aef0caddb168a7a83c7ff2b35929540",
           "bytes": 241387
@@ -22770,9 +22923,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-interior-lamp-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-interior-lamp-night.jpg",
         "title": "painted-interior-lamp-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22798,6 +22951,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-interior-lamp-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-interior-lamp-night-pan.mp4",
           "sha256": "5b2815daea19b563c65ab92cfbe1d64f7ec55e1f6ca72054d83ec7865518f163",
           "bytes": 233747
@@ -22857,9 +23013,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-interior-lamp-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-interior-lamp-night.jpg",
         "title": "painted-interior-lamp-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22885,6 +23041,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-interior-lamp-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-interior-lamp-night-sway.mp4",
           "sha256": "a754f2ae7137b5c52c86e29856639cc0a4e6498f2a0c662f36f45c1ec56cdcc8",
           "bytes": 215984
@@ -22944,9 +23103,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-mountain-window-night-pan.mp4",
+        "fileUrl": "media/background-store/plates/painted-mountain-window-night.jpg",
         "title": "painted-mountain-window-night-pan",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -22972,6 +23131,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-mountain-window-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-mountain-window-night-pan.mp4",
           "sha256": "93ebf7f8805c9b2e19157624697b02035689d79c064eaf6f813347c9c595d257",
           "bytes": 232797
@@ -23031,9 +23193,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/painted-mountain-window-night-sway.mp4",
+        "fileUrl": "media/background-store/plates/painted-mountain-window-night.jpg",
         "title": "painted-mountain-window-night-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23059,6 +23221,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/painted-mountain-window-night.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/painted-mountain-window-night-sway.mp4",
           "sha256": "199966725c7a401393075816511d69f1c2ba8fff9ec13108d875ca4a0de0bc52",
           "bytes": 231603
@@ -23118,9 +23283,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-bridge-overcast-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-bridge-overcast.jpg",
         "title": "ink-wash-bridge-overcast-push",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23146,6 +23311,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-bridge-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-bridge-overcast-push.mp4",
           "sha256": "1986057e8fcfebb776abed6bc5f91cba07eb1f1de6e3c6c3f957c3ae47055748",
           "bytes": 521652
@@ -23205,9 +23373,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-bridge-overcast-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-bridge-overcast.jpg",
         "title": "ink-wash-bridge-overcast-sway",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23233,6 +23401,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-bridge-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-bridge-overcast-sway.mp4",
           "sha256": "66376fea3bd7f85c49d022bb17e5c9dcb9e4f8d1fa36563c38537f2e79c60b7f",
           "bytes": 243475
@@ -23292,9 +23463,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-bridge-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-bridge-rain.jpg",
         "title": "ink-wash-bridge-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23320,6 +23491,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-bridge-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-bridge-rain-push.mp4",
           "sha256": "663a1dd98c036a98ac2149caae01cdb39dab0c7ccb1ef53f8a6d7728b165a1a3",
           "bytes": 609000
@@ -23379,9 +23553,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-bridge-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-bridge-rain.jpg",
         "title": "ink-wash-bridge-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23407,6 +23581,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-bridge-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-bridge-rain-sway.mp4",
           "sha256": "78ebaacbb109b1dfe6916a6db90da2ff2019854770e75eb57ad5812b175e7bc2",
           "bytes": 284898
@@ -23466,9 +23643,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-cave-dusk-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-cave-dusk.jpg",
         "title": "ink-wash-cave-dusk-push",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23494,6 +23671,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-cave-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-cave-dusk-push.mp4",
           "sha256": "1e6334968969688d0f1b412c9d278d2b4fae9388738baa2f60784a484c5755d5",
           "bytes": 606222
@@ -23553,9 +23733,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-cave-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-cave-dusk.jpg",
         "title": "ink-wash-cave-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.311Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23581,6 +23761,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-cave-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-cave-dusk-sway.mp4",
           "sha256": "ec03a4ec58ecace2950b0ca708368c03f707ac7127a82eed908553408d7cba44",
           "bytes": 287941
@@ -23640,9 +23823,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-courtyard-dusk-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-courtyard-dusk.jpg",
         "title": "ink-wash-courtyard-dusk-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23668,6 +23851,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-courtyard-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-courtyard-dusk-push.mp4",
           "sha256": "2f7b1b581f9f6581cf6db41c1f8a5f3ea86f261fff7b888c9e6154165237b4cc",
           "bytes": 497032
@@ -23727,9 +23913,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-courtyard-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-courtyard-dusk.jpg",
         "title": "ink-wash-courtyard-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23755,6 +23941,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-courtyard-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-courtyard-dusk-sway.mp4",
           "sha256": "753b975586878e166629b26725b51520e4dabdeadb2fbd2a9f48697309aff909",
           "bytes": 249325
@@ -23814,9 +24003,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-desert-moon-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-desert-moon.jpg",
         "title": "ink-wash-desert-moon-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23842,6 +24031,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-desert-moon.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-desert-moon-push.mp4",
           "sha256": "5572ba31aa28e7086f0ab29675bb0caee18ec6bc132bf0f5c4b5a84e8b7509e7",
           "bytes": 537850
@@ -23901,9 +24093,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-desert-moon-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-desert-moon.jpg",
         "title": "ink-wash-desert-moon-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -23929,6 +24121,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-desert-moon.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-desert-moon-sway.mp4",
           "sha256": "03011dfe1aef56a01ec799c3240d2c61cc5c6358e8887bea7c0e8bff31580285",
           "bytes": 267872
@@ -23988,9 +24183,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-forest-dawn-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-forest-dawn.jpg",
         "title": "ink-wash-forest-dawn-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24016,6 +24211,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-forest-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-forest-dawn-push.mp4",
           "sha256": "7b40077d643d37d94ce90e940674d7b2bef788a729067825aaa6abb0af9af247",
           "bytes": 678082
@@ -24075,9 +24273,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-forest-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-forest-dawn.jpg",
         "title": "ink-wash-forest-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24103,6 +24301,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-forest-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-forest-dawn-sway.mp4",
           "sha256": "bd40b1a38e8b10f9e4c7e83f43a011363ee9feb2643b59c23d74ced70fc42361",
           "bytes": 312172
@@ -24162,9 +24363,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-forest-haze-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-forest-haze.jpg",
         "title": "ink-wash-forest-haze-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24190,6 +24391,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-forest-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-forest-haze-push.mp4",
           "sha256": "dfb0a2296014a50481b7606373b831c9c2640a93a4311d940b117d68560757c8",
           "bytes": 681443
@@ -24249,9 +24453,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-forest-haze-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-forest-haze.jpg",
         "title": "ink-wash-forest-haze-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24277,6 +24481,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-forest-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-forest-haze-sway.mp4",
           "sha256": "ca58ed1a95a3d5132e8615f7dfbdfcb174871141ad56f1731bbe4f668e59ca7f",
           "bytes": 319508
@@ -24336,9 +24543,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-garden-overcast-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-garden-overcast.jpg",
         "title": "ink-wash-garden-overcast-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24364,6 +24571,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-garden-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-garden-overcast-push.mp4",
           "sha256": "7f091e6b23873f2c27c97852dc6d825eb8c2af198404ee5aa2c039bdffebe881",
           "bytes": 696067
@@ -24423,9 +24633,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-garden-overcast-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-garden-overcast.jpg",
         "title": "ink-wash-garden-overcast-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24451,6 +24661,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-garden-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-garden-overcast-sway.mp4",
           "sha256": "e730ee24a61926421863c93b946d7757133f711c421070d9381815a6c513eb6e",
           "bytes": 305410
@@ -24510,9 +24723,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-market-haze-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-market-haze.jpg",
         "title": "ink-wash-market-haze-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24538,6 +24751,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-market-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-market-haze-push.mp4",
           "sha256": "479b0b7a765bab5195ad75141adccf00d47a252afc4903cc8531b982a513a7e5",
           "bytes": 752606
@@ -24597,9 +24813,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-market-haze-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-market-haze.jpg",
         "title": "ink-wash-market-haze-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24625,6 +24841,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-market-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-market-haze-sway.mp4",
           "sha256": "5cf5df24c4bc4310b3b5ed42adb0385fc23bd7bd81c8ff0c01be6f14ce328492",
           "bytes": 309601
@@ -24684,9 +24903,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-mosque-dusk-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-mosque-dusk.jpg",
         "title": "ink-wash-mosque-dusk-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24712,6 +24931,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-mosque-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-mosque-dusk-push.mp4",
           "sha256": "5fef7740bb18130430ae0aaa2129f7e974b241ea526eff771bc21b25b8127f67",
           "bytes": 652204
@@ -24771,9 +24993,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-mosque-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-mosque-dusk.jpg",
         "title": "ink-wash-mosque-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24799,6 +25021,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-mosque-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-mosque-dusk-sway.mp4",
           "sha256": "4e96ac7617c43bc86a0c2a940530ea69f8787ec743ec4b951916fda7c6ccd1bf",
           "bytes": 304570
@@ -24858,9 +25083,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-mountain-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-mountain-rain.jpg",
         "title": "ink-wash-mountain-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24886,6 +25111,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-mountain-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-mountain-rain-push.mp4",
           "sha256": "495c347bd81d0062aba5002914b7dee2ce4ec97edddacb9a678068bdde01ef47",
           "bytes": 563432
@@ -24945,9 +25173,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-mountain-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-mountain-rain.jpg",
         "title": "ink-wash-mountain-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.312Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -24973,6 +25201,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-mountain-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-mountain-rain-sway.mp4",
           "sha256": "cd486f9a63026dd5ec4e684ff7dfdb51ed7e25584f3104d99671f306a0b1d445",
           "bytes": 266887
@@ -25032,9 +25263,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-room-dawn-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-room-dawn.jpg",
         "title": "ink-wash-room-dawn-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.510Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25060,6 +25291,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-room-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-room-dawn-push.mp4",
           "sha256": "ac4220f3188184cbdb840f76f060a85256088eec4da3335e492a300b48c8a883",
           "bytes": 489853
@@ -25119,9 +25353,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-room-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-room-dawn.jpg",
         "title": "ink-wash-room-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25147,6 +25381,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-room-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-room-dawn-sway.mp4",
           "sha256": "4f95f5db57b5c4630e08725a888e1d4ed79f2204675211c80faea72da346f6bd",
           "bytes": 244038
@@ -25206,9 +25443,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-room-dusk-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-room-dusk.jpg",
         "title": "ink-wash-room-dusk-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25234,6 +25471,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-room-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-room-dusk-push.mp4",
           "sha256": "c5a46ba631e01dfff884d0a41bf9518cb425459e9d34888609c009b3e4d6555d",
           "bytes": 507124
@@ -25293,9 +25533,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-room-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-room-dusk.jpg",
         "title": "ink-wash-room-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25321,6 +25561,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-room-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-room-dusk-sway.mp4",
           "sha256": "a399bad4c232fcd9b6d83485eb83b95ddb40a794bade94c5d6e172db0b3de08f",
           "bytes": 258349
@@ -25380,9 +25623,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-ruins-dawn-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-ruins-dawn.jpg",
         "title": "ink-wash-ruins-dawn-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25408,6 +25651,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-ruins-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-ruins-dawn-push.mp4",
           "sha256": "f7c8a5bafefe4e1a9443e02530479cd39117e3fc280406012df58abfcfe20aea",
           "bytes": 665571
@@ -25467,9 +25713,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-ruins-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-ruins-dawn.jpg",
         "title": "ink-wash-ruins-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25495,6 +25741,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-ruins-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-ruins-dawn-sway.mp4",
           "sha256": "2fb9b5135eb5b3e7e2bec855c48b646234b0f4ad24afeb3e42ea60cfb0a0b4d8",
           "bytes": 314479
@@ -25554,9 +25803,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-shore-overcast-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-shore-overcast.jpg",
         "title": "ink-wash-shore-overcast-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25582,6 +25831,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-shore-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-shore-overcast-push.mp4",
           "sha256": "5e4ad8d4fa10b974f79fe51a5378d424c641828a7b9d96d812e678bdf46979b7",
           "bytes": 419892
@@ -25641,9 +25893,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-shore-overcast-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-shore-overcast.jpg",
         "title": "ink-wash-shore-overcast-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25669,6 +25921,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-shore-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-shore-overcast-sway.mp4",
           "sha256": "5b668cacc25cb6764b47eb95376427de85e7d4c88e3d62972ededd5280978e2f",
           "bytes": 210072
@@ -25728,9 +25983,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-sky-day-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-sky-day.jpg",
         "title": "ink-wash-sky-day-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25756,6 +26011,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-sky-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-sky-day-push.mp4",
           "sha256": "d4314439c54e7d81011b914c21c09019ebe4a0fda5096fe6e4a23c0deb4e4335",
           "bytes": 494773
@@ -25815,9 +26073,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-sky-day-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-sky-day.jpg",
         "title": "ink-wash-sky-day-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25843,6 +26101,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-sky-day.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-sky-day-sway.mp4",
           "sha256": "850f33d080facc31da5bc6e0137c56a280408a7b06d4200003058894832b9fb9",
           "bytes": 249688
@@ -25902,9 +26163,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-street-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-street-rain.jpg",
         "title": "ink-wash-street-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -25930,6 +26191,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-street-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-street-rain-push.mp4",
           "sha256": "dccd7aa5c9e0d6f278ffdbd1b39b86e376915ebf4556f9ddf1f78aad20bf17fb",
           "bytes": 618277
@@ -25989,9 +26253,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-street-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-street-rain.jpg",
         "title": "ink-wash-street-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26017,6 +26281,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-street-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-street-rain-sway.mp4",
           "sha256": "067c53b49d35df1de59d0707f95e9684947acb7221b891778b8a7cdd0df8382f",
           "bytes": 278775
@@ -26076,9 +26343,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-water-dawn-push.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-water-dawn.jpg",
         "title": "ink-wash-water-dawn-push",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.511Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26104,6 +26371,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-water-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-water-dawn-push.mp4",
           "sha256": "af5d5f3f3c1843d1d837f06c7f92ad1619e3dc533b42139c0ea584b0b872e095",
           "bytes": 429169
@@ -26163,9 +26433,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/ink-wash-water-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/ink-wash-water-dawn.jpg",
         "title": "ink-wash-water-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.313Z"
+        "fetchedAt": "2026-12-20T15:59:24.512Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26191,6 +26461,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/ink-wash-water-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/ink-wash-water-dawn-sway.mp4",
           "sha256": "d10ec226b3ebc8be5d3e106a7735c0ad40146291529fdd5a2c8f8b5a46090d56",
           "bytes": 210619
@@ -26250,9 +26523,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-bridge-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-bridge-dawn.jpg",
         "title": "shadow-bridge-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26278,6 +26551,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-bridge-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-bridge-dawn-sway.mp4",
           "sha256": "699cbad06a3a3e772ec7bd226a547a46aa3ccb30778c82f5e56a99cb8a045a75",
           "bytes": 147169
@@ -26337,9 +26613,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-cave-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-cave-rain.jpg",
         "title": "shadow-cave-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26365,6 +26641,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-cave-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-cave-rain-sway.mp4",
           "sha256": "a63a2f624bafd35abff542f06054e66c623c315924a99c76a85ac7436f48ea43",
           "bytes": 175038
@@ -26424,9 +26703,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-field-haze-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-field-haze.jpg",
         "title": "shadow-field-haze-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26452,6 +26731,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-field-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-field-haze-push.mp4",
           "sha256": "48c5ed4edf5b0607c718006826b56e5f4698f929d523e89cf61e01784384ea00",
           "bytes": 427399
@@ -26511,9 +26793,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-field-haze-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-field-haze.jpg",
         "title": "shadow-field-haze-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26539,6 +26821,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-field-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-field-haze-sway.mp4",
           "sha256": "43e5749157b18f7c57209e09dcbcbbffd17218f97e1057949959a2808174d336",
           "bytes": 202555
@@ -26598,9 +26883,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-forest-dusk-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-forest-dusk.jpg",
         "title": "shadow-forest-dusk-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26626,6 +26911,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-forest-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-forest-dusk-push.mp4",
           "sha256": "d63ee32edebc7a5647718cea69724b161d73e8a952d1406695756109e7e6a395",
           "bytes": 457040
@@ -26685,9 +26973,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-forest-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-forest-dusk.jpg",
         "title": "shadow-forest-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26713,6 +27001,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-forest-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-forest-dusk-sway.mp4",
           "sha256": "d5049baa528ba9bd1ada1108e15b0a54fbb999b9a41687e92c2f2d64f2fb8834",
           "bytes": 191394
@@ -26772,9 +27063,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-interior-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-interior-rain.jpg",
         "title": "shadow-interior-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26800,6 +27091,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-interior-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-interior-rain-push.mp4",
           "sha256": "1cb3cf5e220a5157fb63551fde6bb691def4f0ac8732d5609fa253e814042ee2",
           "bytes": 670712
@@ -26859,9 +27153,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-interior-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-interior-rain.jpg",
         "title": "shadow-interior-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26887,6 +27181,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-interior-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-interior-rain-sway.mp4",
           "sha256": "8f989dcd41fe3208160aca8a1b65d0dfa9ce69866947f7c7121173ad78289983",
           "bytes": 266053
@@ -26946,9 +27243,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-market-lamp-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-market-lamp.jpg",
         "title": "shadow-market-lamp-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -26974,6 +27271,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-market-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-market-lamp-push.mp4",
           "sha256": "2d95ad95c9488a7ac4590f13a2fd53fcf0cf75768bbe58f786aebb570263d788",
           "bytes": 420002
@@ -27033,9 +27333,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-market-lamp-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-market-lamp.jpg",
         "title": "shadow-market-lamp-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27061,6 +27361,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-market-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-market-lamp-sway.mp4",
           "sha256": "7aed05efbf87a03108c0c918b2697a63bc7a5ba1b76fd1ec9810a5b110bc49ad",
           "bytes": 206589
@@ -27120,9 +27423,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-mosque-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-mosque-rain.jpg",
         "title": "shadow-mosque-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27148,6 +27451,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-mosque-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-mosque-rain-push.mp4",
           "sha256": "825dfb7fc548d07cd0a3454d0f80b2b061df517709a808ff3b8dd0841796bcfc",
           "bytes": 394427
@@ -27207,9 +27513,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-mosque-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-mosque-rain.jpg",
         "title": "shadow-mosque-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27235,6 +27541,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-mosque-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-mosque-rain-sway.mp4",
           "sha256": "2051ebd3f3fc1e67d66609b1de6baeeccdfe207e4a0fbfa630b8875001e0b1b7",
           "bytes": 168563
@@ -27294,9 +27603,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-mountain-dawn-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-mountain-dawn.jpg",
         "title": "shadow-mountain-dawn-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27322,6 +27631,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-mountain-dawn.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-mountain-dawn-sway.mp4",
           "sha256": "fe5391b6c1139157d444b8efef02147832cafec28dff232358bd025c0d6b3ea9",
           "bytes": 157073
@@ -27381,9 +27693,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-room-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-room-rain.jpg",
         "title": "shadow-room-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27409,6 +27721,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-room-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-room-rain-push.mp4",
           "sha256": "6202466afeac6f1d2f47419eddb1ab4056c42b7613e4f35f550d219b620e61d9",
           "bytes": 376576
@@ -27468,9 +27783,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-room-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-room-rain.jpg",
         "title": "shadow-room-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27496,6 +27811,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-room-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-room-rain-sway.mp4",
           "sha256": "e4dc6f48af2a477309836d02d07d403e9a0fefc378798dd786a3eb9e7167e74b",
           "bytes": 181166
@@ -27555,9 +27873,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-ruins-overcast-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-ruins-overcast.jpg",
         "title": "shadow-ruins-overcast-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27583,6 +27901,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-ruins-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-ruins-overcast-sway.mp4",
           "sha256": "3e3aa232f0a2afd12211644108ec01806e538d650417e53ca3f2b6c87bcfd257",
           "bytes": 172064
@@ -27642,9 +27963,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-shore-rain-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-shore-rain.jpg",
         "title": "shadow-shore-rain-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27670,6 +27991,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-shore-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-shore-rain-push.mp4",
           "sha256": "1c27d1fcca765186677186766940504b8e83fdeb610c757443c6c6eb1f134af7",
           "bytes": 336673
@@ -27729,9 +28053,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-shore-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-shore-rain.jpg",
         "title": "shadow-shore-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27757,6 +28081,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-shore-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-shore-rain-sway.mp4",
           "sha256": "da834468df91f0725443422081709875e67a602e27342ec6bfed4d00ba5a81ac",
           "bytes": 163801
@@ -27816,9 +28143,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-sky-rain-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-sky-rain.jpg",
         "title": "shadow-sky-rain-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27844,6 +28171,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-sky-rain.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-sky-rain-sway.mp4",
           "sha256": "2cfeedba379bb26c29c6e83a584d44bb344caa33a33892268da298987a7608a2",
           "bytes": 190806
@@ -27903,9 +28233,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-street-dusk-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-street-dusk.jpg",
         "title": "shadow-street-dusk-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -27931,6 +28261,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-street-dusk.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-street-dusk-sway.mp4",
           "sha256": "b86f56e3a9b7d054e560703d4755fe6f583bd5cb35c242f235bba8c11f811cf9",
           "bytes": 169916
@@ -27990,9 +28323,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-tent-haze-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-tent-haze.jpg",
         "title": "shadow-tent-haze-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -28018,6 +28351,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-tent-haze.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-tent-haze-sway.mp4",
           "sha256": "81d9b76acfea701355b27efe50de05ea8df5f209a37a89944afb5efa39c5b731",
           "bytes": 140853
@@ -28077,9 +28413,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-water-lamp-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-water-lamp.jpg",
         "title": "shadow-water-lamp-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -28105,6 +28441,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-water-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-water-lamp-push.mp4",
           "sha256": "b6ae8c27cc90eb6d3f335b39091a5cccfb472a838dc143ad117827fadf56d584",
           "bytes": 360245
@@ -28164,9 +28503,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-water-lamp-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-water-lamp.jpg",
         "title": "shadow-water-lamp-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -28192,6 +28531,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-water-lamp.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-water-lamp-sway.mp4",
           "sha256": "97ec71704bd40e88a9451015b4e4b66a8c0df13af0af0803000847999395b90b",
           "bytes": 191305
@@ -28251,9 +28593,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-water-overcast-push.mp4",
+        "fileUrl": "media/background-store/plates/shadow-water-overcast.jpg",
         "title": "shadow-water-overcast-push",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -28279,6 +28621,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-water-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-water-overcast-push.mp4",
           "sha256": "64caf4f711dba15d7198009f5e290a031851cf6ef84c8830e90d032400fc6c95",
           "bytes": 407489
@@ -28338,9 +28683,9 @@
       "source": {
         "site": "own render",
         "pageUrl": "scripts/background-store/render-scene.mjs",
-        "fileUrl": "media/background-store/scenes/shadow-water-overcast-sway.mp4",
+        "fileUrl": "media/background-store/plates/shadow-water-overcast.jpg",
         "title": "shadow-water-overcast-sway",
-        "fetchedAt": "2026-12-20T15:56:23.314Z"
+        "fetchedAt": "2026-12-20T15:59:24.513Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -28366,6 +28711,9 @@
           "url": null
         },
         "repo": {
+          "path": "media/background-store/plates/shadow-water-overcast.jpg"
+        },
+        "clip": {
           "path": "media/background-store/scenes/shadow-water-overcast-sway.mp4",
           "sha256": "4f223f0015e8d3cec1623b9193354829db0b74fda1fb90ab4b49e4234ecfa697",
           "bytes": 200287
@@ -28500,9 +28848,9 @@
       "family": "clay",
       "plateIds": [
         "adhkar-room-niche-push",
-        "adhkar-room-niche-sway",
         "set-02-town-street",
-        "set-08-interior-room"
+        "set-08-interior-room",
+        "set-10-well-palms"
       ]
     },
     {
@@ -28511,7 +28859,6 @@
       "family": "clay",
       "plateIds": [
         "hadith-trench-night-pan",
-        "hadith-trench-night-sway",
         "set-03-town-gate",
         "set-11-trench-line"
       ]
@@ -28528,23 +28875,14 @@
       ]
     },
     {
-      "id": "fam-clay-story-1",
-      "topic": "story",
-      "family": "clay",
-      "plateIds": [
-        "story-courtyard-night-pan",
-        "story-courtyard-night-push"
-      ]
-    },
-    {
       "id": "fam-ink-wash-general-1",
       "topic": "general",
       "family": "ink-wash",
       "plateIds": [
         "ink-wash-bridge-overcast-push",
-        "ink-wash-bridge-overcast-sway",
         "ink-wash-bridge-rain-push",
-        "ink-wash-bridge-rain-sway"
+        "ink-wash-cave-dusk-push",
+        "ink-wash-courtyard-dusk-push"
       ]
     },
     {
@@ -28552,10 +28890,10 @@
       "topic": "general",
       "family": "ink-wash",
       "plateIds": [
-        "ink-wash-cave-dusk-push",
-        "ink-wash-cave-dusk-sway",
-        "ink-wash-courtyard-dusk-push",
-        "ink-wash-courtyard-dusk-sway"
+        "ink-wash-desert-moon-push",
+        "ink-wash-forest-dawn-push",
+        "ink-wash-forest-haze-push",
+        "ink-wash-garden-overcast-push"
       ]
     },
     {
@@ -28563,10 +28901,10 @@
       "topic": "general",
       "family": "ink-wash",
       "plateIds": [
-        "ink-wash-desert-moon-push",
-        "ink-wash-desert-moon-sway",
-        "ink-wash-forest-dawn-push",
-        "ink-wash-forest-dawn-sway"
+        "ink-wash-market-haze-push",
+        "ink-wash-mosque-dusk-push",
+        "ink-wash-mountain-rain-push",
+        "ink-wash-room-dawn-push"
       ]
     },
     {
@@ -28574,10 +28912,10 @@
       "topic": "general",
       "family": "ink-wash",
       "plateIds": [
-        "ink-wash-forest-haze-push",
-        "ink-wash-forest-haze-sway",
-        "ink-wash-garden-overcast-push",
-        "ink-wash-garden-overcast-sway"
+        "ink-wash-room-dusk-push",
+        "ink-wash-ruins-dawn-push",
+        "ink-wash-shore-overcast-push",
+        "ink-wash-sky-day-push"
       ]
     },
     {
@@ -28585,54 +28923,8 @@
       "topic": "general",
       "family": "ink-wash",
       "plateIds": [
-        "ink-wash-market-haze-push",
-        "ink-wash-market-haze-sway",
-        "ink-wash-mosque-dusk-push",
-        "ink-wash-mosque-dusk-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-6",
-      "topic": "general",
-      "family": "ink-wash",
-      "plateIds": [
-        "ink-wash-mountain-rain-push",
-        "ink-wash-mountain-rain-sway",
-        "ink-wash-room-dawn-push",
-        "ink-wash-room-dawn-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-7",
-      "topic": "general",
-      "family": "ink-wash",
-      "plateIds": [
-        "ink-wash-room-dusk-push",
-        "ink-wash-room-dusk-sway",
-        "ink-wash-ruins-dawn-push",
-        "ink-wash-ruins-dawn-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-8",
-      "topic": "general",
-      "family": "ink-wash",
-      "plateIds": [
-        "ink-wash-shore-overcast-push",
-        "ink-wash-shore-overcast-sway",
-        "ink-wash-sky-day-push",
-        "ink-wash-sky-day-sway"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-9",
-      "topic": "general",
-      "family": "ink-wash",
-      "plateIds": [
         "ink-wash-street-rain-push",
-        "ink-wash-street-rain-sway",
-        "ink-wash-water-dawn-push",
-        "ink-wash-water-dawn-sway"
+        "ink-wash-water-dawn-push"
       ]
     },
     {
@@ -28641,9 +28933,9 @@
       "family": "kids",
       "plateIds": [
         "kids-bedroom-day-push",
-        "kids-bedroom-day-sway",
         "kids-classroom-day-push",
-        "kids-classroom-day-sway"
+        "kids-forest-path-pan",
+        "kids-garden-day-pan"
       ]
     },
     {
@@ -28651,10 +28943,10 @@
       "topic": "kids",
       "family": "kids",
       "plateIds": [
-        "kids-forest-path-pan",
-        "kids-garden-day-pan",
-        "kids-garden-day-push",
-        "kids-kitchen-day-push"
+        "kids-kitchen-day-push",
+        "kids-mosque-courtyard-day-pan",
+        "kids-night-bedroom-pan",
+        "kids-playground-day-push"
       ]
     },
     {
@@ -28662,32 +28954,10 @@
       "topic": "kids",
       "family": "kids",
       "plateIds": [
-        "kids-kitchen-day-sway",
-        "kids-mosque-courtyard-day-pan",
-        "kids-mosque-courtyard-day-push",
-        "kids-night-bedroom-pan"
-      ]
-    },
-    {
-      "id": "fam-kids-kids-4",
-      "topic": "kids",
-      "family": "kids",
-      "plateIds": [
-        "kids-night-bedroom-sway",
-        "kids-playground-day-push",
-        "kids-playground-day-sway",
-        "kids-rainy-window-push"
-      ]
-    },
-    {
-      "id": "fam-kids-kids-5",
-      "topic": "kids",
-      "family": "kids",
-      "plateIds": [
-        "kids-rainy-window-sway",
+        "kids-rainy-window-push",
         "kids-reading-corner-day-push",
-        "kids-reading-corner-day-sway",
-        "kids-shore-morning-pan"
+        "kids-shore-morning-pan",
+        "kids-space-moon-pan"
       ]
     },
     {
@@ -28696,9 +28966,9 @@
       "family": "painted",
       "plateIds": [
         "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
         "general-rooftop-painted-pan",
-        "general-rooftop-painted-push"
+        "general-room-painted-push",
+        "general-shore-painted-pan"
       ]
     },
     {
@@ -28706,10 +28976,10 @@
       "topic": "general",
       "family": "painted",
       "plateIds": [
-        "general-room-painted-push",
-        "general-room-painted-sway",
-        "general-shore-painted-pan",
-        "general-shore-painted-push"
+        "painted-arcade-night-pan",
+        "painted-cave-lantern-night-pan",
+        "painted-desert-campfire-night-pan",
+        "painted-harbour-night-pan"
       ]
     },
     {
@@ -28717,61 +28987,10 @@
       "topic": "general",
       "family": "painted",
       "plateIds": [
-        "painted-arcade-night-pan",
-        "painted-arcade-night-sway",
-        "painted-cave-lantern-night-pan",
-        "painted-cave-lantern-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-4",
-      "topic": "general",
-      "family": "painted",
-      "plateIds": [
-        "painted-desert-campfire-night-pan",
-        "painted-desert-campfire-night-sway",
-        "painted-harbour-night-pan",
-        "painted-harbour-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-5",
-      "topic": "general",
-      "family": "painted",
-      "plateIds": [
         "painted-interior-lamp-night-pan",
-        "painted-interior-lamp-night-sway",
         "painted-mountain-window-night-pan",
-        "painted-mountain-window-night-sway"
-      ]
-    },
-    {
-      "id": "fam-painted-general-6",
-      "topic": "general",
-      "family": "painted",
-      "plateIds": [
         "painted-ruins-lantern-night-pan",
-        "painted-ruins-lantern-night-sway",
-        "painted-street-lantern-night-pan",
-        "painted-street-lantern-night-sway"
-      ]
-    },
-    {
-      "id": "fam-paper-cut-adhkar-1",
-      "topic": "adhkar",
-      "family": "paper-cut",
-      "plateIds": [
-        "adhkar-lane-paper-push",
-        "adhkar-lane-paper-sway"
-      ]
-    },
-    {
-      "id": "fam-paper-cut-quran-1",
-      "topic": "quran",
-      "family": "paper-cut",
-      "plateIds": [
-        "quran-gate-dusk-pull",
-        "quran-gate-dusk-sway"
+        "painted-street-lantern-night-pan"
       ]
     },
     {
@@ -28782,7 +29001,7 @@
         "shadow-bridge-dawn-sway",
         "shadow-cave-rain-sway",
         "shadow-field-haze-push",
-        "shadow-field-haze-sway"
+        "shadow-forest-dusk-push"
       ]
     },
     {
@@ -28790,10 +29009,10 @@
       "topic": "general",
       "family": "shadow",
       "plateIds": [
-        "shadow-forest-dusk-push",
-        "shadow-forest-dusk-sway",
         "shadow-interior-rain-push",
-        "shadow-interior-rain-sway"
+        "shadow-market-lamp-push",
+        "shadow-mosque-rain-push",
+        "shadow-mountain-dawn-sway"
       ]
     },
     {
@@ -28801,10 +29020,10 @@
       "topic": "general",
       "family": "shadow",
       "plateIds": [
-        "shadow-market-lamp-push",
-        "shadow-market-lamp-sway",
-        "shadow-mosque-rain-push",
-        "shadow-mosque-rain-sway"
+        "shadow-room-rain-push",
+        "shadow-ruins-overcast-sway",
+        "shadow-shore-rain-push",
+        "shadow-sky-rain-sway"
       ]
     },
     {
@@ -28812,31 +29031,9 @@
       "topic": "general",
       "family": "shadow",
       "plateIds": [
-        "shadow-mountain-dawn-sway",
-        "shadow-room-rain-push",
-        "shadow-room-rain-sway",
-        "shadow-ruins-overcast-sway"
-      ]
-    },
-    {
-      "id": "fam-shadow-general-5",
-      "topic": "general",
-      "family": "shadow",
-      "plateIds": [
-        "shadow-shore-rain-push",
-        "shadow-shore-rain-sway",
-        "shadow-sky-rain-sway",
-        "shadow-street-dusk-sway"
-      ]
-    },
-    {
-      "id": "fam-shadow-general-6",
-      "topic": "general",
-      "family": "shadow",
-      "plateIds": [
+        "shadow-street-dusk-sway",
         "shadow-tent-haze-sway",
         "shadow-water-lamp-push",
-        "shadow-water-lamp-sway",
         "shadow-water-overcast-push"
       ]
     }

@@ -50,10 +50,16 @@ for (const row of table.scenes) {
   const cloudinary = existing?.storage?.cloudinary?.publicId
     ? existing.storage.cloudinary
     : { publicId: null, delivery: "upload", url: null };
-  const repoPath = row.repoPath ?? "";
+  // A scene with no committed clip still has a file the picker can open: the plate it was measured on.
+  // The picker's plate is a STILL that the renderer crossfades and moves; the clip exists to measure motion,
+  // not to be served. Pointing the store at clips made the worker fail on `-loop 1` for a video input, and
+  // it would have put 125 MB of derived video in the repository.
+  const repoPath = row.recipe?.plate ?? row.repoPath ?? "";
   const hasFile = repoPath.length > 0 && existsSync(path.join(ROOT, repoPath));
   const storage = { cloudinary };
-  if (hasFile) storage.repo = { path: repoPath, sha256: row.sha256, bytes: row.bytes };
+  if (hasFile) storage.repo = { path: repoPath };
+  // The rendered clip is provenance for the measurement, not the file the picker serves.
+  if (row.repoPath) storage.clip = { path: row.repoPath, sha256: row.sha256, bytes: row.bytes };
   // A scene with no committed file carries its recipe instead, which is what makes the clip
   // reproducible at render time. The file's own length is kept apart from the scene's on-screen time.
   if (row.recipe) storage.recipe = row.recipe;
