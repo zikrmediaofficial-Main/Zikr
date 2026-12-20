@@ -31,7 +31,7 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { reserveForUploads, type QueuedUploadRow } from "../../src/features/social/services/upload-quota-reserve";
-import { describeChange, repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
+import { classifyDescriptionLinks, describeChange, repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
 
 const CHANNEL_ID = "UCIq_kU6XE1WuEmQXKaGF6ow";
 const UPDATE_QUOTA_UNITS = 50;
@@ -290,9 +290,22 @@ async function main(): Promise<Summary> {
   summary.candidates = candidates.length;
   summary.remaining = candidates.length;
   const retiredCandidates = candidates.filter((video) => (video.snippet?.description ?? "").includes(retired)).length;
+  // The shape of the LIST, not only of the repairable part. A total has twice been unreadable here - 635
+  // became 820 with fifteen new uploads and nobody could say what the other 183 were - so the rehearsal
+  // counts every description it listed into the classes the rules have actually used. `appLinkOnly` is the
+  // class the rejected per-origin rule called a candidate: more than one line carries our own origin and
+  // nothing repeats, which is not a defect. A rehearsal that prints only a total is a number, not a finding.
+  const classCounts = { listed: videos.length, flagged: 0, retiredHost: 0, exactDuplicate: 0, appLinkOnly: 0 };
+  for (const video of videos) {
+    const shape = classifyDescriptionLinks(video.snippet?.description ?? "", canonicalOrigin);
+    if (shape.retiredHost) classCounts.retiredHost += 1;
+    if (shape.exactDuplicate) classCounts.exactDuplicate += 1;
+    if (!shape.retiredHost && !shape.exactDuplicate && shape.canonicalLines > 1) classCounts.appLinkOnly += 1;
+    if (shape.retiredHost || shape.exactDuplicate || shape.canonicalLines > 1) classCounts.flagged += 1;
+  }
   console.log(
     "[repair-channel-links] candidates by class: " +
-      JSON.stringify({ repairable: candidates.length, retiredHost: retiredCandidates, other: candidates.length - retiredCandidates }),
+      JSON.stringify({ ...classCounts, repairable: candidates.length, retiredHostRepairable: retiredCandidates, otherRepairable: candidates.length - retiredCandidates }),
   );
 
   for (const video of candidates) {
