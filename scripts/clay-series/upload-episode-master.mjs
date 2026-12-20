@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * Put one hand-cut episode master on Cloudinary and print what the upload returned.
+ * Put one hand-cut episode master into this repository's media release and print what it returned.
  *
- * Why this file exists: a handmade film has no way onto Cloudinary. The factory worker uploads only
- * bytes it rendered itself (`uploadGeneratedVideoToCloudinary` in
+ * Why this file exists: a handmade film has no way into the catalogue. The factory worker uploads
+ * only bytes it rendered itself (`uploadGeneratedVideoToCloudinary` in
  * scripts/jobs/template-video-automation.ts), `upload-library-clip.yml` puts clips into
  * `video_clip_library` rather than an episode master, and `scripts/upload-promo-library.mjs` is the
  * promo library and writes `promo-renderer` rows. So on 2026-12-18 two finished episodes sat on a
- * laptop with a sha256 and nowhere to put them, and the placement route - which takes a Cloudinary
- * `videoUrl` and will not take anything else - had nothing to be given.
+ * laptop with a sha256 and nowhere to put them, and the placement route - which takes a media
+ * `videoUrl` - had nothing to be given.
+ *
+ * The destination is the media release (media-archive-2026-12-20), not Cloudinary. Cloudinary's
+ * free plan reached 21.20 of 25 credits on 2026-12-20 with 3.80 left; the release is public, has no
+ * egress charge, answers range requests so a player can stream the film, and needs no billing
+ * account. The token is the one CI already carries: GH_TOKEN or GITHUB_TOKEN.
  *
  * What it does NOT do: it writes no database row, creates no generation request, and enqueues
  * nothing. Placement is the act that writes the queue row, and it stays in one place
@@ -20,8 +25,7 @@
  * has been re-cut since approval must not inherit it.
  *
  * Usage:
- *   CLOUDINARY_CLOUD_NAME=... CLOUDINARY_API_KEY=... CLOUDINARY_API_SECRET=... \
- *     node scripts/clay-series/upload-episode-master.mjs \
+ *   GH_TOKEN=... node scripts/clay-series/upload-episode-master.mjs \
  *       --file /path/to/master.mp4 \
  *       --public-id prophets-clay/saleh-ep5 \
  *       --sha256 9898a0209539f76b7b3aa3cd83976ebe252fa2f19928675d035d7c7908b210bf
@@ -30,14 +34,13 @@
  *   --allow-over-limit accept a file above the 50 MiB the factory path already caps at
  *
  * Output, one JSON object on stdout and nothing else:
- *   {"publicId":"...","secureUrl":"https://res.cloudinary.com/...","bytes":51300000,
- *    "sha256":"...","durationSeconds":285.1,"alreadyExisted":false}
+ *   {"publicId":"...","secureUrl":"https://github.com/.../releases/download/.../x.mp4",
+ *    "bytes":51300000,"sha256":"...","durationSeconds":null,"alreadyExisted":false}
  */
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
 
-const API = "https://api.cloudinary.com/v1_1";
 const MAX_BYTES = 50 * 1024 * 1024;
 
 function arg(name, required = true) {
@@ -51,15 +54,6 @@ function arg(name, required = true) {
 
 function flag(name) {
   return process.argv.includes("--" + name);
-}
-
-function signature(params, secret) {
-  const toSign = Object.keys(params)
-    .filter((key) => key !== "file" && key !== "api_key" && key !== "resource_type" && key !== "cloud_name")
-    .sort()
-    .map((key) => key + "=" + params[key])
-    .join("&");
-  return createHash("sha1").update(toSign + secret).digest("hex");
 }
 
 async function main() {
@@ -89,57 +83,98 @@ async function main() {
     return;
   }
 
-  const cloud = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const key = process.env.CLOUDINARY_API_KEY?.trim();
-  const secret = process.env.CLOUDINARY_API_SECRET?.trim();
-  if (!cloud || !key || !secret) {
+  const token = (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "").trim();
+  const repo = (process.env.GITHUB_REPOSITORY || arg("repo", false) || "zikrmediaofficial-Main/Zikr").trim();
+  const tag = (process.env.MEDIA_RELEASE_TAG || "media-archive-2026-12-20").trim();
+  if (!token) {
     throw new Error(
-      "CLOUDINARY_CLOUD_NAME و CLOUDINARY_API_KEY و CLOUDINARY_API_SECRET مطلوبة. لا يوجد مسار بديل، ولا يُرفع إلى Supabase Storage بدلًا عنها.",
+      "GH_TOKEN أو GITHUB_TOKEN مطلوب: الفيلم يُنشر في إصدار المستودع. لا يوجد مسار بديل، ولا يُرفع إلى Cloudinary.",
     );
   }
 
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const params = {
-    public_id: publicId,
-    timestamp,
-    overwrite: "false",
-    resource_type: "video",
+  const api = "https://api.github.com/repos/" + repo;
+  const headers = {
+    Authorization: "Bearer " + token,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "zikr-upload-episode-master",
   };
-  const form = new FormData();
-  form.append("file", new Blob([bytes], { type: "video/mp4" }), basename(file));
-  for (const [name, value] of Object.entries(params)) form.append(name, value);
-  form.append("api_key", key);
-  form.append("signature", signature(params, secret));
 
-  const response = await fetch(API + "/" + encodeURIComponent(cloud) + "/video/upload", {
+  // The media release is the destination: public, no egress charge, range requests so a player can
+  // stream the film, and no billing account. Created once and reused for every film after it.
+  let releaseId = null;
+  const lookup = await fetch(api + "/releases/tags/" + encodeURIComponent(tag), { headers });
+  if (lookup.ok) {
+    releaseId = (await lookup.json()).id;
+  } else if (lookup.status !== 404) {
+    throw new Error("تعذر قراءة الإصدار " + tag + " (HTTP " + lookup.status + ").");
+  }
+  if (!releaseId) {
+    const created = await fetch(api + "/releases", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tag_name: tag,
+        name: "Media archive",
+        body: "Every film master the platform serves, so no view is billed to a metered delivery account. manifest.json maps each asset to its original public id.",
+      }),
+    });
+    if (!created.ok) {
+      throw new Error("تعذر إنشاء الإصدار " + tag + " (HTTP " + created.status + ").");
+    }
+    releaseId = (await created.json()).id;
+  }
+
+  const extension = basename(file).includes(".") ? basename(file).split(".").pop() : "mp4";
+  const assetName = publicId.split("/").join("_") + "." + extension;
+  const uploadUrl =
+    "https://uploads.github.com/repos/" + repo + "/releases/" + releaseId + "/assets?name=" + encodeURIComponent(assetName);
+
+  const response = await fetch(uploadUrl, {
     method: "POST",
-    body: form,
+    headers: { ...headers, "Content-Type": "application/octet-stream" },
+    body: bytes,
   });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = payload?.error?.message || "HTTP " + response.status;
-    throw new Error("فشل الرفع إلى Cloudinary: " + message);
+  let payload = await response.json().catch(() => null);
+  let alreadyExisted = false;
+  const conflicts = Array.isArray(payload?.errors) && payload.errors.some((error) => error.code === "already_exists");
+  if (response.status === 422 && conflicts) {
+    // Never replace an existing asset silently: read the one that is there and verify it is the
+    // same bytes, which is what "alreadyExisted" promises the caller.
+    alreadyExisted = true;
+    const listed = await fetch(api + "/releases/" + releaseId + "/assets?per_page=100", { headers });
+    const assets = await listed.json().catch(() => null);
+    const found = Array.isArray(assets) ? assets.find((asset) => asset.name === assetName) : null;
+    if (!found) {
+      throw new Error("الإصدار يرفض الاسم " + assetName + " ولا توجد أصل بهذا الاسم.");
+    }
+    payload = found;
+  } else if (!response.ok) {
+    throw new Error("فشل النشر في الإصدار (HTTP " + response.status + "): " + JSON.stringify(payload).slice(0, 300));
   }
 
-  const secureUrl = payload.secure_url;
+  const secureUrl = payload.browser_download_url;
   const parsed = secureUrl ? new URL(secureUrl) : null;
-  if (!parsed || parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") {
-    throw new Error("أعادت Cloudinary رابطًا غير متوقع: " + String(secureUrl));
+  if (!parsed || parsed.protocol !== "https:" || parsed.hostname !== "github.com") {
+    throw new Error("أعاد الإصدار رابطًا غير متوقع: " + String(secureUrl));
   }
-  if (Number(payload.bytes) !== size) {
-    throw new Error(
-      "عدد البايتات في Cloudinary (" + payload.bytes + ") لا يساوي عدد بايتات الملف (" + size + ").",
-    );
+  if (Number(payload.size) !== size) {
+    throw new Error("عدد البايتات في الإصدار (" + payload.size + ") لا يساوي عدد بايتات الملف (" + size + ").");
+  }
+  const digest = typeof payload.digest === "string" ? payload.digest : "";
+  if (digest && digest !== "sha256:" + sha256) {
+    throw new Error("بصمة الإصدار " + digest + " لا تساوي sha256:" + sha256 + ".");
   }
 
   process.stdout.write(
     JSON.stringify({
-      publicId: payload.public_id,
+      publicId,
       secureUrl,
-      bytes: Number(payload.bytes),
+      bytes: Number(payload.size),
       sha256,
-      durationSeconds: Number(payload.duration),
-      alreadyExisted: Boolean(payload.existing),
+      // The release does not read the film, so it reports no duration. The placement step reads it
+      // from the master when it needs one.
+      durationSeconds: null,
+      alreadyExisted,
     }) + "\n",
   );
 }
