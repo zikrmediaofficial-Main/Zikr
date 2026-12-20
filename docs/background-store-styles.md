@@ -768,3 +768,19 @@ drawn: **room/day** (close interior in daylight - the light grammar the register
 material), **mosque/night** (close architecture at night with one lamp - clay at its strongest), and
 **desert/overcast** (the wide vista, which is the drift case the counter-instruction exists for). Their images go to
 the owner before a fourth plate, as every family's have.
+
+### Water in a clay plate is clay-coloured, not cyan
+
+Written after `clay-water-channel-noon` (20 Dec) was admitted on all five checks and the owner's eye still sent
+it back as a note: the water in the channel and the spout is a saturated cyan with bright specular ridges, so it
+reads as glossy resin poured over clay instead of water standing in a clay world. It passes the checks because
+none of them measures hue against the material; the eye does.
+
+So: water is drawn in the family's own palette - a duller teal-grey with clay-coloured reflections and no
+highlights brighter than the lit clay beside it - or it is not drawn as a surface at all and the wet-stone
+approach carries it instead (darkened clay, a matte sheen, drips at the lip), which is what worked on
+`clay-courtyard-dawn-rain`. The same rule applies to any drawn liquid, glass or metal: if the material is clay,
+the reflectivity has to be clay's, or the object looks like a different substance sitting on the model.
+
+`clay-neighbours-door-dusk` (same session) is the reference for a clay plate with a light source inside it: the
+open doorway is the only deep dark, the lamp inside is a small glow, and nothing in the picture is glossy.

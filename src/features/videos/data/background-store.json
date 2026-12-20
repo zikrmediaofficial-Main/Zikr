@@ -492,6 +492,16 @@
       "motionScore": 1
     },
     {
+      "id": "kids-kite-field-dusk-push",
+      "family": "kids",
+      "register": null,
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-kite-field-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-kite-field-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
+    },
+    {
       "id": "kids-mosque-courtyard-day-pan",
       "family": "kids",
       "register": null,
@@ -1136,29 +1146,29 @@
       "topic": "kids",
       "plateIds": [
         "kids-kitchen-day-push",
+        "kids-kite-field-dusk-push",
         "kids-mosque-courtyard-day-pan",
-        "kids-night-bedroom-pan",
-        "kids-orchard-path-day-push"
+        "kids-night-bedroom-pan"
       ]
     },
     {
       "id": "fam-kids-kids-3",
       "topic": "kids",
       "plateIds": [
+        "kids-orchard-path-day-push",
         "kids-playground-day-push",
         "kids-rainy-window-push",
-        "kids-reading-corner-day-push",
-        "kids-reading-nook-day-push"
+        "kids-reading-corner-day-push"
       ]
     },
     {
       "id": "fam-kids-kids-4",
       "topic": "kids",
       "plateIds": [
+        "kids-reading-nook-day-push",
         "kids-shore-morning-pan",
         "kids-space-moon-pan",
-        "kids-treehouse-day-push",
-        "kids-wudu-courtyard-day-push"
+        "kids-treehouse-day-push"
       ]
     },
     {

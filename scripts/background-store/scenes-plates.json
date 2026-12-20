@@ -3600,6 +3600,78 @@
       "repoPath": "media/background-store/scenes/kids-kitchen-day-sway.mp4"
     },
     {
+      "id": "kids-kite-field-dusk-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kite-field-dusk.jpg",
+        "plateSha256": "891a783b15723b7d09306da1641117e65497ea45b9ce7e8a0f6d18077fa41411",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 409107,
+      "sha256": "d1284c63c0d99c57f4a78e69374a462571febd0d0962d2dee91bb23131a5b750",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.227,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-kite-field-dusk-push.mp4"
+    },
+    {
+      "id": "kids-kite-field-dusk-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kite-field-dusk.jpg",
+        "plateSha256": "891a783b15723b7d09306da1641117e65497ea45b9ce7e8a0f6d18077fa41411",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 213076,
+      "sha256": "c333aca1601507958078aaa2703f625c91f462b223f0ffa05b67c6514ae2fbbb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.79,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.232,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-kite-field-dusk-sway.mp4"
+    },
+    {
       "id": "kids-mosque-courtyard-day-pan",
       "topic": "kids",
       "family": "kids",
