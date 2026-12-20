@@ -38,6 +38,12 @@ const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"
 // an overcast shore is the right place for it, but the absence has to be a decision on one named plate, not a
 // drift that starts wherever a prompt forgot the stroke. Any other ink-wash plate measuring 0 fails.
 const UNACCENTED_INK_PLATES = ["ink-wash-shore-overcast.jpg"];
+// The accent's floor. "One warm accent" is a rule about something visible, and a check that only asked for a
+// share above zero passed a plate whose ochre measured 0.0002 and could not be found by eye - presence where the
+// rule is about effect. The floor is set from the family, not picked: the accented plates read 0.0006 (water/
+// dawn, a thin stroke along the boat), 0.0012, 0.0018, 0.0020, 0.0036, 0.0037, 0.0047, 0.0049, 0.0079, 0.0092.
+// The lowest genuine accent is 0.0006, so the floor sits just under it at 0.0005; the plate that prompted the
+// floor read 0.0002.
 const explicitFamily = arg("--family", null);
 const base = image.split("/").pop().toLowerCase();
 const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
@@ -704,7 +710,7 @@ report.checks = family === "ink-wash"
         inkIsDark: ink.inkP2 <= 100,
         paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && ink.accentShare <= 0.05,
         // One warm stroke, or the one plate named above and nothing else. See UNACCENTED_INK_PLATES.
-        accentIsDeliberate: ink.accentShare > 0 || UNACCENTED_INK_PLATES.includes(base),
+        accentIsDeliberate: ink.accentShare >= 0.0005 || UNACCENTED_INK_PLATES.includes(base),
         inkIsNeutral: ink.blueShare <= 0.005,
       };
     })()

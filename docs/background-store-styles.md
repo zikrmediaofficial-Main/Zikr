@@ -252,7 +252,7 @@ the three plates below and on two controls built from the failure sentence itsel
 | `paperIsLight` | 98th luminance percentile is paper | 240 / 225 / 239 | 214 | 228 | >= 190 |
 | `inkIsDark` | 2nd luminance percentile is ink | 88 / 39 / 43 | 124 | 66 | <= 100 |
 | `paletteClean` | no green, no violet, and the ochre accent is a stroke | accent 0.0018 / 0.0079 / 0.0006 | - | - | <= 0.05 |
-| `accentIsDeliberate` | one warm stroke, except the one named cold plate | 0.0006-0.0092, shore 0 | - | - | > 0 |
+| `accentIsDeliberate` | one warm stroke, except the one named cold plate | 0.0006-0.0092, shore 0 | - | - | 0.0005 to 0.05 |
 | `inkIsNeutral` | no cool cast: share of non-accent pixels with Lab b* below -3 | 0.0000 on all nine | - | - | <= 0.005 |
 
 The second control is the one worth keeping: the room plate blurred until it has no edge, which is grey fog
@@ -266,6 +266,10 @@ the room at dusk has its doorway and the light it throws on the floor joined int
 the frame, which is the composition the register asks for. A brightness ceiling refused that plate, and the
 fix was to measure the hue the rule is actually about. A solid ochre field, the control for "the accent became
 the picture", measures 1.000 against a ceiling of 0.05.
+
+The accent has a floor as well as a ceiling, and the floor came the same way: the accented plates read 0.0006,
+0.0012, 0.0018, 0.0020, 0.0036, 0.0037, 0.0047, 0.0049, 0.0079 and 0.0092, so the floor sits just under the lowest
+genuine accent at 0.0005. A plate measuring 0.0002 has no visible accent and fails.
 
 What the reading does not catch, so nobody reads its pass as the only proof: a plate with one hard edge and soft
 fog everywhere else; bloom structure absent while edges are present; a repeated motif stamped at the same size
@@ -322,8 +326,9 @@ Then the next cells from the matrix, made after the owner read all three and sai
 - `ink-wash-mountain-rain` (mountain / rain) - a steep slope in three dilutions with pooling inside every wash
   and a dried edge under each ridge, rain as short fine strokes of darker ink laid diagonally, one thin dark
   wash for a gully, a pale bare-paper break in the cloud, and one small ochre stroke where the light catches a
-  rock lip. **Made twice**: the first drew the rain as pale scratches over the dark rock, which read as damage
-  to the plate rather than weather, and was refused by eye.
+  rock lip. **Made three times**: the first drew the rain as pale scratches over the dark rock, which read as
+  damage to the plate rather than weather, and was refused by eye; the second passed every check with an ochre
+  share of 0.0002 that nobody could see, which is what put the floor on the accent.
 
 Six cells remain for this family.
 
