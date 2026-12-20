@@ -4,6 +4,12 @@ import { shouldSuppressOfflineFallback } from "../../src/lib/data/publication-vi
 
 assert.equal(shouldSuppressOfflineFallback("unpublished"), true);
 assert.equal(shouldSuppressOfflineFallback("unknown"), true);
+// A lookup that FAILED is not the database deciding anything. Suppressing on silence turned one
+// failed read into a dark section: measured 2026-12-20 with SUPABASE_URL at 127.0.0.1:9, every
+// companion slug resolved "unknown", every candidate was dropped, and /companions answered
+// {"companions":[],"unavailable":true} while videos, prophets, battles and hadith all served
+// their bundled content from the same dead database.
+assert.equal(shouldSuppressOfflineFallback("unreachable"), false);
 assert.equal(shouldSuppressOfflineFallback("published"), false);
 assert.equal(shouldSuppressOfflineFallback("missing"), false);
 
@@ -11,7 +17,9 @@ const helper = readFileSync("src/lib/data/publication-visibility.ts", "utf8");
 assert.match(helper, /supabaseServerAdminRequest/);
 assert.match(helper, /select=published&slug=eq/);
 assert.match(helper, /cache: "no-store"/);
-assert.match(helper, /return "unknown"/);
+assert.match(helper, /return "unreachable"/);
+// "unknown" still means what it always meant for a lookup that answered; only the failed one moved.
+assert.doesNotMatch(helper, /return "unknown"/);
 assert.match(helper, /CACHE_TTL_MS/);
 assert.match(helper, /UNKNOWN_CACHE_TTL_MS/);
 // The Worker leaks a module-scope in-flight promise across requests (500
