@@ -239,11 +239,11 @@ async function openTab() {
 // how long it took. A challenge that never clears stays a challenge and fails the run.
 async function documentState(tab) {
   try {
-    const result = await tab.cdp.send("Runtime.evaluate", {
+    const result = await withTimeout(tab.cdp.send("Runtime.evaluate", {
       expression:
         '({ title: document.title, readyState: document.readyState, body: (document.body && document.body.innerText || "").slice(0, 400) })',
       returnByValue: true,
-    });
+    }), CDP_TIMEOUT_MS, "Runtime.evaluate");
     const value = result?.result?.value ?? {};
     return {
       title: String(value.title ?? ""),
@@ -256,6 +256,27 @@ async function documentState(tab) {
 }
 
 const CHALLENGE_SETTLE_MS = 25_000;
+
+/**
+ * A DevTools command that never answers must not hold the whole check.
+ *
+ * The settle loop below is bounded by CHALLENGE_SETTLE_MS, and the fetch path has carried
+ * REQUEST_TIMEOUT_MS for a while - but every CDP command was awaited bare. On 2026-12-20 the
+ * post-deploy load check sat for over two hours on one route: no error, no measurement, no exit.
+ * A probe that can wait forever cannot tell its own failure from the world's answer, and it holds
+ * the deploy queue while it does it, because the deploy workflow is serialised.
+ *
+ * This is the instrument's own ceiling, not the site's: it fails in seconds and names the route.
+ */
+const CDP_TIMEOUT_MS = Number(process.env.LOAD_CHECK_CDP_TIMEOUT_MS || 20_000);
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const ceiling = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} did not answer within ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, ceiling]).finally(() => clearTimeout(timer));
+}
 
 async function loadPage(tab, url) {
   const started = Date.now();
@@ -272,7 +293,14 @@ async function loadPage(tab, url) {
     }
   });
 
-  await tab.cdp.send("Page.navigate", { url }).catch(() => {});
+  // Bounded, and its failure is recorded rather than swallowed: a navigation that never answers is
+  // the route's result (status null, reported as a timeout by name), not a reason to wait for ever.
+  const navigation = await withTimeout(tab.cdp.send("Page.navigate", { url }), CDP_TIMEOUT_MS, `Page.navigate ${url}`)
+    .then(() => null)
+    .catch((error) => (error instanceof Error ? error : new Error(String(error))));
+  if (navigation) {
+    console.error(`load check: ${url} - ${navigation.message}`);
+  }
 
   let state = { title: "", readyState: "", body: "" };
   const challenged = () => {
