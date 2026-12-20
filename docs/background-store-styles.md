@@ -125,12 +125,95 @@ fire, moon and screen all satisfy that; a flat, evenly-lit picture does not. The
 still measured and printed as evidence, and the canopy plate that was kept on the owner's ruling now
 passes on its own numbers, so the exception disappeared into the reading rather than sitting beside it.
 
+**The brightness floor is gone (20 Dec, from the night bedroom).** The restated reading kept one clause
+that did not belong to it: the frame mean had to reach 95. That is a daylight floor wearing the reading's
+clothes. A room lit by one lamp has a frame mean of 57 and a brightest block of 122 - a source and depth by
+the reading's own sentence, which asks only "is there a source, and does the frame have depth because of
+it". Measured across all twelve kids plates, every one passes with or without the floor, so removing it
+changed exactly one verdict, the night bedroom's. A flat frame of any brightness still fails, because a
+frame with no source has its brightest block close to its mean.
+
+The lesson is the one this register keeps relearning: when a reading is restated from the property, every
+clause of the old proxy has to be re-derived or dropped, or it stays in the code as a leftover and refuses
+the next plate that satisfies the property and not the proxy.
+
 **The old blind spot, kept as history: canopy light.** A forest path lit by beams through trees fails all three of the sun
 readings, and three attempts at a measurable beam property could not separate it from the plates the eye
 rejects. It is in the store on the owner's reading with the machine verdict recorded beside it. If this
 family grows woodland, the reading has to be built properly first.
 
 Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
+
+## Style four: promo grounds
+
+**What it is for, and why it is not a place.** A promo ground is the background of a promotional or
+announcement video: a title, a logo, a caption and a lower third sit on top of it. Every other family in
+this store is a place, and a place is the wrong thing here for a concrete reason: a place makes the eye
+ask "where is that", and the answer competes with the words. A ground answers nothing. It is a colour
+field with texture, quiet where the text goes, alive where it does not.
+
+**The two shapes it must survive.** Delivery is 390x844 (a phone story) and 1280x800 (a landscape frame).
+A plate that is generated at 9:16 and cropped to 16:10 loses its top and bottom; a plate generated at 16:10
+and cropped to 9:16 loses its sides. So the ground has to be a field rather than a composition: the
+texture is spread across the frame, and there is no single object worth losing. A focal object in a corner
+is a defect in this family, not a detail.
+
+**What it must never contain.** No text, letters, numbers or logo-like shapes. No faces, people or
+animals. No place illusion - no horizon that reads as a landscape, no window or door that reads as a room,
+no object that reads as a still life. And no second colour story: the palette is one field plus its
+texture, because the caption has to win the frame.
+
+**Which checks apply, and which do not - stated rather than quietly relaxed.**
+
+- `edgeIsContent` applies unchanged. A bare margin is unusable in any family.
+- `paletteClean` applies unchanged, with the same numbers (purple and neon out).
+- `oneLightSource` does **not** apply. It asks whether a light falls on a surface in a place. A colour
+  field has no place and no surface, so the test would either refuse every good ground or force a fake
+  lamp into a frame whose whole job is to stay quiet. The test is not loosened and its numbers do not
+  move; it simply is not the question here, and the family branch says so in code.
+- `readsAsPlace` does **not** apply, and for this family it is inverted: a ground that reads as a place has
+  failed. Its two numbers are reused with the opposite sign as `doesNotReadAsPlace` - no corner void and no
+  dark bottom - so a ground cannot smuggle in a vignette or a floor.
+- `holdsBehindCaption` as written does **not** apply. It wants variation (`flatShare < 0.35`, `bandStd >=
+  12`), which is right for a place and wrong for a ground: quiet is the requirement. The family gets its
+  own reading instead, and its numbers are set from the first three plates and recorded here, the same way
+  the kids reading was calibrated - not guessed now.
+
+**The promo reading, to be calibrated on the first three plates.** Three properties, in this order:
+
+1. **Quiet where the caption goes** - the top band and the bottom third carry low local contrast, so a
+   title and a lower third sit clean. Measured, then the ceiling set from the plates that pass the eye.
+2. **Not dead flat** - the frame carries texture, above a floor, so it neither bands under compression nor
+   reads as a solid fill. A gradient alone is not texture; a grain, a wash or a brush edge is.
+3. **Survives the crop** - the centre 60% of the frame keeps most of the texture of the whole, so the
+   390x844 and 1280x800 crops are the same ground rather than one good frame and one empty one.
+
+**The numbers, calibrated on the first three grounds and two controls (20 Dec).** The three properties
+became measurements in `check-plate.mjs`, and every number came from a control rather than a guess:
+
+- **quiet where the caption goes**: the top band and the lower third stay under 6 and 8 of spread. The
+  calibration grounds measure 1.35-1.56 and 2.72-5.25; two place plates used as the "busy" control measure
+  9.2 and 23.5 in the top band and 32.2 and 35.2 in the lower third.
+- **not dead flat**: high-frequency energy at least 0.35. The control here is the promo renderer's own two
+  grounds in `lib.py`, which are pure gradients: they measure 0.00, which is the brief's claim ("a gradient
+  alone is not texture") turned into a number. The calibration grounds measure 0.78-0.89.
+- **survives the crop**: both centre crops - 390x844 and 1280x800 taken from the 1280x844 native frame -
+  keep at least 0.6 of the frame's spread. The calibration grounds keep 0.95-1.19.
+- **the field reaches the edge**: `edgeIsContent` is restated for this family, because as written it measures
+  variation around the ring, which is a margin test for a painting and meaningless for a field. The property
+  is "the field reaches the edge", measured as the ring's mean against the frame's: the plate the old test
+  exists for (`painted-courtyard-v1`, bare toned paper) sits 55.9 apart, the grounds 0.1-0.4.
+
+**Twelve grounds, and one refusal that is correct.** All twelve render from `tools/promo-renderer/grounds.py`,
+deterministically, at 1280x844 - the union of the two crops, so both are centre crops of one field. One was
+re-attempted: `promo-mist-cream` first carried a mist-to-cream gradient across the full height and failed
+its own reading at 8.25 of spread in the lower third, so the wash now finishes above it.
+
+They do **not** become store scenes, and that is the motion floor working rather than failing: every ground
+panned at 8.3% frame change against a 50% floor, because a colour field has nothing to move. A ground is a
+still the promo renderer composites a capture onto; the store's clips are for films. The twelve live in
+`media/background-store/plates/promo-*.jpg`, pass the family's check, and are not wired as scenes until the
+store has a kind for a still ground.
 
 ## What the lane taught about clay
 

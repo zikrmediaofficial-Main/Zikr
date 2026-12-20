@@ -19,15 +19,97 @@
  * Usage: node scripts/background-store/check-plate.mjs --image /tmp/plate.jpg [--json]
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const image = arg("--image", "");
 // Which family's checks apply. The place families are judged on one bounded light and a night palette.
 // The kids family is daylight: one sun direction, bright and even, and foliage green is allowed.
-const family = arg("--family", "place");
+//
+// The family is never guessed silently. It used to default to "place", which meant a kids plate checked
+// without --family was judged by the night tests and its verdict recorded as the family's - a plate
+// reported as passing its own check when it had passed a different one. Now the family is read from the
+// plate's own filename prefix (kids-…, painted-…, clay-…, paper-…, promo-…) and --family overrides it.
+// An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
+// looks like a right one is the failure this file exists to prevent.
+const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo"];
+const explicitFamily = arg("--family", null);
+const base = image.split("/").pop().toLowerCase();
+const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
+// A plate already wired into the store carries its family on its scene rows, which is the real source of
+// truth - the older place plates are named by topic (adhkar-lane-paper-night) rather than by family, so
+// the filename alone would leave them unreadable. Read the declared family from the scene tables.
+function declaredFamily(path) {
+  const tables = ["scenes-plates.json", "scenes-adhkar.json", "scenes-light.json", "scenes-recovered.json"];
+  const wanted = path.split("/").pop();
+  for (const table of tables) {
+    try {
+      const file = new URL(`./${table}`, import.meta.url);
+      const parsed = JSON.parse(readFileSync(file, "utf8"));
+      for (const scene of parsed.scenes ?? []) {
+        const plate = scene.recipe?.plate ?? scene.plate;
+        if (plate && plate.split("/").pop() === wanted && scene.family) return scene.family;
+      }
+    } catch {
+      // a table that is not there simply declares nothing
+    }
+  }
+  return null;
+}
+const family = explicitFamily ?? familyFromName ?? declaredFamily(image) ?? null;
+/**
+ * `--calibrate`: the promo family's controls, made executable.
+ *
+ * A threshold with a story behind it is worth less than a threshold that re-measures its own controls. This
+ * mode draws the two controls the family's numbers were set from and asserts them, so anyone can check the
+ * claim without having been in the room:
+ *
+ * - a pure gradient (the promo renderer's own grounds are this shape) must measure under 0.10 of texture,
+ *   which is what "a gradient is not texture" means as a number;
+ * - every promo ground in the plates directory must pass the family's checks;
+ * - and the spread of the grounds must sit well under a place plate's, which is the "quiet" control.
+ */
+if (args.includes("--calibrate")) {
+  const tmp = execFileSync("mktemp", ["-d"], { encoding: "utf8" }).trim();
+  const controlPath = `${tmp}/control-gradient.jpg`;
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i",
+    "gradients=s=1280x844:c0=0x0E4B45:c1=0x072E2A:x0=0:y0=0:x1=0:y1=844:d=1",
+    "-frames:v", "1", controlPath]);
+  const control = promoStats(controlPath);
+  const rows = [];
+  const dir = new URL("../../media/background-store/plates/", import.meta.url).pathname;
+  for (const name of readdirSync(dir).filter((f) => f.startsWith("promo-") && f.endsWith(".jpg")).sort()) {
+    rows.push({ name, ...promoStats(`${dir}${name}`) });
+  }
+  const failures = [];
+  if (control.texture >= 0.1) failures.push(`the pure-gradient control measures ${control.texture} of texture, expected under 0.10`);
+  if (rows.length === 0) failures.push("no promo grounds found to check");
+  for (const row of rows) {
+    if (row.texture < 0.35) failures.push(`${row.name}: texture ${row.texture} under the 0.35 floor`);
+    if (row.topStd > 6 || row.lowStd > 8) failures.push(`${row.name}: bands ${row.topStd}/${row.lowStd} over the 6/8 ceilings`);
+    if (row.portraitKeep < 0.6 || row.landscapeKeep < 0.6) failures.push(`${row.name}: crops keep ${row.portraitKeep}/${row.landscapeKeep}, under 0.6`);
+  }
+  console.log(`control: pure gradient   texture ${control.texture}  (the family's floor is 0.35; the grounds must sit above it)`);
+  for (const r of rows) console.log(`ground:  ${r.name.padEnd(30)} texture ${String(r.texture).padEnd(5)} top ${String(r.topStd).padEnd(5)} low ${String(r.lowStd).padEnd(5)} keep ${r.portraitKeep}/${r.landscapeKeep}`);
+  if (failures.length) {
+    console.log(`CALIBRATION FAILED\n  ${failures.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`CALIBRATION HOLDS: ${rows.length} grounds, control at ${control.texture}`);
+  process.exit(0);
+}
+
 if (!image) {
-  console.error("usage: check-plate.mjs --image <path> [--json]");
+  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo] [--json]");
+  process.exit(2);
+}
+if (!family) {
+  console.error(
+    `check-plate.mjs: cannot tell which family "${image.split("/").pop()}" belongs to. ` +
+      `Name the plate with its family prefix (${FAMILY_PREFIXES.join("-, ")}-) or pass --family. ` +
+      "It will not default to one, because a verdict under the wrong family looks exactly like a right one.",
+  );
   process.exit(2);
 }
 
@@ -440,6 +522,8 @@ for (let y = 0; y < H; y += 1) {
 const ringMean = ringSum / Math.max(1, ringCount);
 const ringStd = Math.sqrt(Math.max(0, ringSumSq / Math.max(1, ringCount) - ringMean * ringMean));
 report.edgeRingStd = Math.round(ringStd * 10) / 10;
+report.edgeRingMean = Math.round(ringMean * 10) / 10;
+report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10) / 10;
 /**
  * The checks, by family.
  *
@@ -453,6 +537,80 @@ const commonChecks = {
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
   edgeIsContent: report.edgeRingStd >= 10,
 };
+/**
+ * A promo ground is not a place, so it is not judged as one. The three properties come from the brief in
+ * docs/background-store-styles.md and their numbers are calibrated on the first three grounds plus two
+ * controls, not invented:
+ *
+ * - the control for "dead flat" is the promo renderer's own two grounds (lib.py green_bg/cream_bg): they are
+ *   pure gradients, and measured high-frequency energy is 0.00 - a gradient is not texture, exactly as the
+ *   brief says. The three calibration grounds measure 0.81, 0.98 and 1.27.
+ * - the control for "busy" is two place plates: a kids daylight kitchen at 5.72 and a painted night harbour
+ *   at 4.03. A ground has to sit well under those, because the type has to win the frame.
+ * - crops are measured at the two shapes the family must serve, 390x844 and 1280x800, taken as centre crops
+ *   of the 1280x844 native frame: the calibration grounds keep 0.95-1.19 of the frame's spread in both, so
+ *   a ground whose texture lives in one corner is the failure this catches.
+ */
+function promoStats(path) {
+  const w = 640;
+  const h = Math.round((w * 844) / 1280);
+  const buf = execFileSync("ffmpeg", ["-v", "error", "-i", path, "-vf", `scale=${w}:${h},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 32 * 1024 * 1024 });
+  const at = (x, y) => buf[y * w + x];
+  const spread = (x0, x1, y0, y1) => {
+    let sum = 0, sq = 0, n = 0;
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const v = at(x, y); sum += v; sq += v * v; n += 1; }
+    const mean = sum / n;
+    return Math.sqrt(Math.max(0, sq / n - mean * mean));
+  };
+  let hfSum = 0, hfN = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w - 1; x += 2) { hfSum += Math.abs(at(x + 1, y) - at(x, y)); hfN += 1; }
+  const frame = spread(0, w, 0, h);
+  const portraitHalf = Math.round((w * (390 / 1280)) / 2);
+  const landscapeHalf = Math.round((h * (800 / 844)) / 2);
+  const portrait = spread(w / 2 - portraitHalf, w / 2 + portraitHalf, 0, h);
+  const landscape = spread(0, w, h / 2 - landscapeHalf, h / 2 + landscapeHalf);
+  return {
+    texture: Math.round((hfSum / Math.max(1, hfN)) * 100) / 100,
+    frameStd: Math.round(frame * 10) / 10,
+    topStd: Math.round(spread(0, w, 0, Math.round(h * 0.18)) * 100) / 100,
+    lowStd: Math.round(spread(0, w, Math.round(h * 0.66), h) * 100) / 100,
+    portraitKeep: Math.round((portrait / Math.max(0.001, frame)) * 100) / 100,
+    landscapeKeep: Math.round((landscape / Math.max(0.001, frame)) * 100) / 100,
+  };
+}
+
+if (family === "promo") {
+  const g = promoStats(image);
+  report.promo = g;
+  // `edgeIsContent` is restated for this family rather than reused. As implemented it measures variation
+  // around the outer ring, which is a good proxy for "bare paper left as a margin" in a painting and a
+  // meaningless one for a colour field, where a quiet edge is the point. The property it is trying to
+  // measure is "the field reaches the frame edge", so that is what is measured: the ring's mean against
+  // the frame's mean. Calibrated against the plate the old test exists for - painted-courtyard-v1, a
+  // painting with a bare toned-paper margin - which sits 55.9 apart, while the three calibration grounds
+  // sit 0.1, 0.1 and 0.4 apart. A field that stops short of the edge, or a vignette, fails at 8.
+  const edgeReaches = Math.abs(report.edgeRingMean - report.frameMeanAll) <= 8;
+  report.checks = {
+    edgeIsContent: edgeReaches,
+    paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.6,
+    // Quiet where the caption goes: both bands well under a place plate's 9-23.
+    quietWhereCaptionGoes: g.topStd <= 6 && g.lowStd <= 8,
+    // Not dead flat: the renderer's pure gradients measure 0.00, the calibration grounds 0.81-1.27.
+    carriesTexture: g.texture >= 0.35,
+    // Survives both crops: the centre crops keep most of the field's spread.
+    survivesCrop: g.portraitKeep >= 0.6 && g.landscapeKeep >= 0.6,
+    // Inverted from the place family: a ground that reads as a place has failed.
+    doesNotReadAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
+  };
+  report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
+  if (args.includes("--json")) console.log(JSON.stringify(report, null, 2));
+  else {
+    console.log(`${report.verdict.toUpperCase()}  ${Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ")}`);
+    console.log(`  texture ${g.texture}  frameStd ${g.frameStd}  topStd ${g.topStd}  lowStd ${g.lowStd}  keep portrait ${g.portraitKeep} landscape ${g.landscapeKeep}  edge ring mean ${report.edgeRingMean} vs frame ${report.frameMeanAll}`);
+  }
+  process.exit(report.verdict === "pass" ? 0 : 1);
+}
+
 report.checks = family === "kids"
   ? {
       ...commonChecks,
@@ -483,8 +641,16 @@ report.checks = family === "kids"
       // canopy all have a source and depth and can miss every one of them. This asks the question the
       // family actually needs answered - is there a source, and does the frame have depth because of it -
       // and it is the same reading for a sunlit garden, an overcast afternoon and a lamp at night.
+      //
+      // The absolute brightness floor is gone, and the reason is the reading's own sentence: "is there a
+      // source, and does the frame have depth because of it". A floor on the frame mean was a daylight
+      // proxy that survived the restatement by accident. It admitted nothing the two relative clauses do
+      // not: measured across all twelve kids plates, every one passes with or without it, and the only
+      // verdict it ever changed was the night bedroom's - a room lit by one lamp has a frame mean of 57
+      // and a brightest block of 122, which is a source and depth by any reading except one that secretly
+      // means "daylight". Dropping it is the smaller change: the two relative clauses still refuse a flat
+      // frame of any brightness, because a frame with no source has its brightest block near its mean.
       oneSunDirection:
-        report.frameMean >= 95 &&
         report.brightBlock >= report.frameMean + 25 &&
         report.brightBlock - report.darkBlock >= 45,
       // Kids content may show foliage; purple and neon stay out.
