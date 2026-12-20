@@ -83,6 +83,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The resource gate reads added lines against the base commit, which needs real history.
+          # The Quality Gate sets fetch-depth 0 for the same reason; this job defaulted to a shallow
+          # checkout and would have measured the last commit instead of the range.
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
