@@ -1,0 +1,47 @@
+name: Verify a deployed commit (no deploy)
+
+# Proves what production is serving without deploying anything.
+#
+# The release's own final job does this as part of a run that also deploys, so the only way to find
+# out whether a fix to the check works was to ship another Worker and read the result. On the night
+# of 20 December that cost two deploys and two red runs to learn one thing about a hostname.
+#
+# Dispatch-only, read-only, no secrets beyond the two the check already needs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Full 40-character commit the serving Worker must report
+        required: true
+        type: string
+      site_url:
+        description: Canonical site to read /api/health from
+        required: false
+        default: https://zikrmediaofficial.dpdns.org
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Same command the release runs, so this proves the release's own check and not a copy of it.
+      - name: Verify the deployed commit is what production serves
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.commit_sha }}
+          EXPECTED_SITE_URL: ${{ inputs.site_url }}
+          EXPECTED_SCRIPT_NAME: zikr
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: node --import ./scripts/ci-fetch-header.mjs scripts/verify-cloudflare-deployment-ready.mjs

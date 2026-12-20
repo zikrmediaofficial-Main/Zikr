@@ -640,7 +640,11 @@ jobs:
           # guarantee and made none. One name, in the job, read here - a wrong name fails the release at
           # the Cloudflare lookup, naming the script it looked for.
           EXPECTED_SCRIPT_NAME: zikr
-        run: node scripts/verify-cloudflare-deployment-ready.mjs
+          # The proof is read from the canonical host, which is behind the zone's scripted-client rule.
+          # Without the smoke header a runner is challenged with 403 and a good deploy reads as a bad
+          # one; without the --import below the header is never sent.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: node --import ./scripts/ci-fetch-header.mjs scripts/verify-cloudflare-deployment-ready.mjs
 
       - name: Verify deployed Supabase health Edge Function
         env:
