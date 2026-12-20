@@ -132,6 +132,7 @@ import {
   factsFromRenderContent,
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
+import { assertCreditInkHeights, endCardCreditAnchors } from "../../src/features/videos/services/end-card-credit";
 import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
@@ -1924,13 +1925,12 @@ export function makeAss(
     const endCardCredit = assEscape(
       "Quran data provided by Quran Foundation",
     );
-    // The credits are licence terms, so a clip keeps them on the frame - but not where the film draws them.
-    // 0.975 and 0.944 of the height are the two rows the platform's caption bar sits on; in clip mode they move
-    // to the top of the safe band, which is clear picture and still inside the band the gate measures.
-    const clipBand = clipSafeBand(height);
+    // The credits are licence terms, so a feed film keeps them on the frame - but not where the platform's
+    // caption bar sits. In clip mode the block moves to the bottom of the safe band, which is clear picture
+    // and still inside the band the gate measures; see creditY for the two anchors.
     events.push(
-      "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
-      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + (clipMode ? clipBand.top + Math.round(height * 0.045) : Math.round(height * 0.975)) + ")}" + endCardCredit,
+      "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - END_CARD_SECONDS)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + creditY(height, clipMode, 0) + ")}" + endCardCredit,
     );
     // The credit above names the audio host. The text on the card is Tanzil's, under CC BY 3.0, which
     // asks for the source and a link wherever the text travels - and a frame travels without its
@@ -1943,8 +1943,8 @@ export function makeAss(
       "Tanzil Quran Text (Uthmani) 1.1 — tanzil.net — CC BY 3.0",
     );
     events.push(
-      "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
-      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + (clipMode ? clipBand.top + Math.round(height * 0.02) : Math.round(height * 0.944)) + ")}" + textCredit,
+      "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - END_CARD_SECONDS)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + creditY(height, clipMode, 1) + ")}" + textCredit,
     );
   }
   return [
@@ -1968,9 +1968,14 @@ export function makeAss(
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
     "Style: CTA," + baseFont + "," + (composition.isVertical ? 27 : 22) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7A07110E,1,0,0,0,100,100,0,0,1,2,1,2,70,70,95,1",
-    // Small, quiet, and legible on a phone: the attribution is an obligation, not a design
-    // element, so it sits at the very bottom edge in the source style's warm grey.
-    "Style: EndCard," + baseFont + "," + (composition.isVertical ? 20 : 18) + ",&H00FFFFFF,&H00000000,&H00101513,&H96000000,0,0,0,0,100,100,0,0,3,2,0,2,50,50,44,1",
+    // Legible on a phone, which it was not: 10 px of ink on a 1920-tall frame is 0.52% of the height,
+    // 0.76 mm of letter on a 6.1" screen, and the dark BorderStyle 3 box it sat in was the only thing
+    // a viewer could see. The floor is 1.25% of the frame - 24 px at 1080x1920, 14 px at 1920x1080 -
+    // and libass draws ink at 0.44 of the ASS font size, so the sizes are 54 and 32. No plate:
+    // BorderStyle 1 with a single outline pixel in the film's own dark tone, warm sand lettering at
+    // 10.2:1 measured on the published master. A film whose last frames measure under 4.5:1 gets the
+    // soft radial scrim instead, never a box.
+    "Style: EndCard," + baseFont + "," + (composition.isVertical ? END_CARD_FONT_SIZE_VERTICAL : END_CARD_FONT_SIZE_LANDSCAPE) + ",&H00A6C8D8,&H00000000,&H00101513,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,50,50,44,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -1979,6 +1984,23 @@ export function makeAss(
   ].join("\n");
 }
 
+
+/**
+ * The end card's two anchors, and why they are where they are.
+ *
+ * The credits are a licence obligation, so they have to be readable rather than merely present. On a
+ * watch page the two lines sit at the very bottom of the frame - 0.985 for the lower line, 0.955 for
+ * the one above it, both measured as the bottom of the text. In the feed the platform's own caption
+ * covers the bottom 35% of the frame, so the block moves up to the bottom of the band that interface
+ * leaves clear; a credit placed there and left at the bottom edge is not small, it is hidden.
+ */
+const END_CARD_SECONDS = 3;
+const END_CARD_FONT_SIZE_VERTICAL = 54;
+const END_CARD_FONT_SIZE_LANDSCAPE = 32;
+function creditY(height: number, clipMode: boolean, line: 0 | 1): number {
+  if (clipMode) return clipSafeBand(height).bottom - Math.round(height * 0.03) * line;
+  return Math.round(height * (line === 0 ? 0.985 : 0.955));
+}
 
 function resolveSeriesDayIndex(now: Date, fallback: number): number {
   const start = process.env.QURAN_SERIES_START_DATE?.trim();
@@ -4243,7 +4265,14 @@ async function assertEndCardReadable(
   if (bytes.length < expected) {
     throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
   }
-  assertEndCardHasText({ width, height, gray: bytes.subarray(0, expected) }, at);
+  const frame = { width, height, gray: bytes.subarray(0, expected) };
+  assertEndCardHasText(frame, at);
+  // Present is not the same as readable. The published master of 2026-12-20 carried both credits at
+  // 10 px of ink on a 1920-tall frame, and every check that asked whether they were there said yes.
+  const anchors = endCardCreditAnchors(ass);
+  if (anchors.length > 0) {
+    assertCreditInkHeights({ ...frame, anchors, atSeconds: at });
+  }
 }
 
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
