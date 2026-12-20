@@ -26,6 +26,10 @@ const ALLOWED = new Map([
     "same Node renderer path as the Hugging Face provider",
   ],
   [
+    "src/features/social/services/social-publishing.ts",
+    "the publish path stages one copy of the master so the glyph gate and the platform upload read the same bytes; this module already imports the gate, which spawns ffmpeg and cannot run in the Worker, and nothing under src/app imports it except a type-only import in the admin client",
+  ],
+  [
     "src/features/videos/services/caption-font-availability.ts",
     "checks that the caption family a render asks for exists in the fonts directory before ffmpeg runs; only scripts/jobs/template-video-automation.ts imports it, nothing in src/app or any route does, and the fonts live on the Node runner's disk",
   ],
