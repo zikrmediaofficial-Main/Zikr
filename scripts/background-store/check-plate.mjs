@@ -303,6 +303,13 @@ report.checks = family === "kids"
       ...commonChecks,
       // One sun: a bright frame with one quadrant clearly brighter than the one opposite it, which is a
       // directional sun rather than a flat fill. Calibrated on the first kids plates.
+      //
+      // What it does NOT catch, written down so the next person knows its shape: two suns in adjacent
+      // quadrants whose light happens to sum the same on each side of the frame; light drawn from a
+      // window that lights nothing; a shadow running the wrong way for the bright side; and a frame that
+      // is bright overall because it is washed out rather than because the sun is out. Those are eye
+      // checks, and this test exists to catch the cheap failures so the eye is spent on the expensive
+      // ones.
       oneSunDirection: report.frameMean >= 95 && report.sunRatio >= 1.15,
       // Kids content may show foliage; purple and neon stay out.
       paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.35,
