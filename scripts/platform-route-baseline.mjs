@@ -33,7 +33,10 @@
 // /en/lessons/[track]/[slug]) became rules too, because a page whose whole body is a redirect
 // still costs a Worker invocation and is served as static HTML carrying a NEXT_REDIRECT payload.
 // A rule answers before any page can, so the manifest and this count drop by the same seven.
-export const EXPECTED_PLATFORM_PAGES = 246;
+// The newest one is /en/auth/register: the English sign-up page. /auth/register answered 200 while
+// its English address answered 404, so a reader who had chosen English could not create an account
+// at all. It joins the hand-written English auth set beside /en/auth/login.
+export const EXPECTED_PLATFORM_PAGES = 247;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
