@@ -1,0 +1,78 @@
+name: Backfill film hash
+
+# Dry run by default. A live backfill needs mode=apply and a typed confirmation, because it writes
+# film_hash onto rows people have already published from.
+#
+# The script recomputes with the writer's own reader and hash, so a row it agrees with is a row it
+# leaves alone, and a row whose stored hash is not the one its fields produce is counted and listed
+# rather than corrected - a disagreement is a finding, not an error to paper over.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run prints would-change / agree / disagree and writes nothing; apply writes the null rows in batches"
+        required: true
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      confirmation:
+        description: "Type APPLY_FILM_HASH_BACKFILL to authorize writing film_hash"
+        required: false
+        type: string
+        default: ""
+      batch:
+        description: "Rows per batch when applying"
+        required: false
+        type: string
+        default: "50"
+  # workflow_dispatch resolves only on the default branch, so this branch proves itself by pushing.
+  push:
+    branches: ["ops/backfill-film-hash"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backfill-film-hash
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'push' || inputs.mode == 'dry_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Require typed confirmation before writing
+        if: inputs.mode == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirmation }}" != "APPLY_FILM_HASH_BACKFILL" ]; then
+            echo "::error::mode=apply needs confirmation=APPLY_FILM_HASH_BACKFILL; nothing was written."
+            exit 1
+          fi
+
+      - name: Backfill
+        env:
+          # The canonical URL is public and the factory's workflow sets it the same way; only the key
+          # is a secret, and it is read under both names the repository has used.
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          MODE: ${{ github.event_name == 'push' && 'dry_run' || inputs.mode }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::no service key in secrets; this run measured nothing"; exit 1; }
+          if [ "${MODE:-dry_run}" = "apply" ]; then
+            npx --yes tsx scripts/backfill-film-hash.ts --apply --batch="${BATCH:-50}"
+          else
+            npx --yes tsx scripts/backfill-film-hash.ts
+          fi
