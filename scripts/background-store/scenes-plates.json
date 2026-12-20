@@ -3492,6 +3492,78 @@
       "repoPath": "media/background-store/scenes/kids-night-bedroom-sway.mp4"
     },
     {
+      "id": "kids-orchard-path-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-orchard-path-day.jpg",
+        "plateSha256": "8a9f8e683e3b7cf347ae3b13f63a1a3d1c8430abceb4700e3b27ecba27350a2c",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 466086,
+      "sha256": "8f251b315f74a69607a3d00e67f956dba07c60c74689e36fc5eb84b61ebaff1c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.18,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.28,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-orchard-path-day-push.mp4"
+    },
+    {
+      "id": "kids-orchard-path-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-orchard-path-day.jpg",
+        "plateSha256": "8a9f8e683e3b7cf347ae3b13f63a1a3d1c8430abceb4700e3b27ecba27350a2c",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 211003,
+      "sha256": "15c6e23536edd9cbf464306394bd11d7cee9063358494986493c04803d57a76f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.79,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.287,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-orchard-path-day-sway.mp4"
+    },
+    {
       "id": "kids-playground-day-push",
       "topic": "kids",
       "family": "kids",

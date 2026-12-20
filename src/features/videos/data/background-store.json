@@ -416,6 +416,15 @@
       "motionScore": 1
     },
     {
+      "id": "kids-orchard-path-day-push",
+      "family": "kids",
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-orchard-path-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-orchard-path-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-playground-day-push",
       "family": "kids",
       "topic": "kids",
@@ -935,18 +944,23 @@
         "kids-kitchen-day-push",
         "kids-mosque-courtyard-day-pan",
         "kids-night-bedroom-pan",
-        "kids-playground-day-push"
+        "kids-orchard-path-day-push"
       ]
     },
     {
       "id": "fam-kids-kids-3",
       "topic": "kids",
       "plateIds": [
+        "kids-playground-day-push",
         "kids-rainy-window-push",
         "kids-reading-corner-day-push",
-        "kids-reading-nook-day-push",
-        "kids-shore-morning-pan"
+        "kids-reading-nook-day-push"
       ]
+    },
+    {
+      "id": "fam-kids-kids-4",
+      "topic": "kids",
+      "plateIds": ["kids-shore-morning-pan", "kids-space-moon-pan"]
     },
     {
       "id": "fam-painted-general-1",
