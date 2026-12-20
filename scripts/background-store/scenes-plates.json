@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:25:27.702Z",
+  "renderedAt": "2026-12-20T02:30:46.456Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1121,6 +1121,74 @@
       },
       "chroma": {
         "meanSaturation": 0.266,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-reading-corner-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 449348,
+      "sha256": "3fa57e38c55dc0ee1ad373cc9fa75655ca1c2c1386904e48dfc2b0a2b3bf60d2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.46,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.267,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-reading-corner-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-corner-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173364,
+      "sha256": "0995d3861a97fc0e07b590c5956d5497e50714d42420757d9f857606af46b389",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.85,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.271,
         "floor": 0.08
       },
       "refusal": null
