@@ -19,15 +19,55 @@
  * Usage: node scripts/background-store/check-plate.mjs --image /tmp/plate.jpg [--json]
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const image = arg("--image", "");
 // Which family's checks apply. The place families are judged on one bounded light and a night palette.
 // The kids family is daylight: one sun direction, bright and even, and foliage green is allowed.
-const family = arg("--family", "place");
+//
+// The family is never guessed silently. It used to default to "place", which meant a kids plate checked
+// without --family was judged by the night tests and its verdict recorded as the family's - a plate
+// reported as passing its own check when it had passed a different one. Now the family is read from the
+// plate's own filename prefix (kids-…, painted-…, clay-…, paper-…, promo-…) and --family overrides it.
+// An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
+// looks like a right one is the failure this file exists to prevent.
+const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo"];
+const explicitFamily = arg("--family", null);
+const base = image.split("/").pop().toLowerCase();
+const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
+// A plate already wired into the store carries its family on its scene rows, which is the real source of
+// truth - the older place plates are named by topic (adhkar-lane-paper-night) rather than by family, so
+// the filename alone would leave them unreadable. Read the declared family from the scene tables.
+function declaredFamily(path) {
+  const tables = ["scenes-plates.json", "scenes-adhkar.json", "scenes-light.json", "scenes-recovered.json"];
+  const wanted = path.split("/").pop();
+  for (const table of tables) {
+    try {
+      const file = new URL(`./${table}`, import.meta.url);
+      const parsed = JSON.parse(readFileSync(file, "utf8"));
+      for (const scene of parsed.scenes ?? []) {
+        const plate = scene.recipe?.plate ?? scene.plate;
+        if (plate && plate.split("/").pop() === wanted && scene.family) return scene.family;
+      }
+    } catch {
+      // a table that is not there simply declares nothing
+    }
+  }
+  return null;
+}
+const family = explicitFamily ?? familyFromName ?? declaredFamily(image) ?? null;
 if (!image) {
-  console.error("usage: check-plate.mjs --image <path> [--json]");
+  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo] [--json]");
+  process.exit(2);
+}
+if (!family) {
+  console.error(
+    `check-plate.mjs: cannot tell which family "${image.split("/").pop()}" belongs to. ` +
+      `Name the plate with its family prefix (${FAMILY_PREFIXES.join("-, ")}-) or pass --family. ` +
+      "It will not default to one, because a verdict under the wrong family looks exactly like a right one.",
+  );
   process.exit(2);
 }
 
