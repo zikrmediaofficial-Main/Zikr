@@ -628,3 +628,35 @@ renders were spent on the sixteen plates. The seven refusals were, in the order 
 7. a ground under the `groundIsLit` floor, five times over (water/overcast, forest/dusk twice, sky/rain twice).
 
 No cell remains for this family.
+
+## Style seven: clay (the store's share of an existing style)
+
+Clay is not a new style and this section does not restate it. The production style lives in
+`docs/clay-set-library.md` with its own lock (`docs/clay-set-library-style-lock.md`), eleven masters and the
+series that use them. What this section adds is only the part the **store** needs: which clay cells the matrix
+assigns, and what a clay plate must show to be usable as a film background rather than as a set master.
+
+The lock's rules apply unchanged to every plate here, and they are the reason clay can be a store style at all:
+
+- **Objects, places and light only.** No figure of any kind at any distance - not a face, a body, a shadow, a
+  silhouette, a hand or a crowd.
+- **Visible making.** Every wall and ground shows sculpting-tool marks and pressed thumbprints; the edge of the
+  ground plate is visible where it meets the backdrop, so the frame reads as a built model and not a photograph.
+- **Dust, smoke and fire are torn clay**, thrown scraps and cut shapes, never particles and never a smooth haze.
+- **The wide-vista counter-instruction goes in every prompt**: far hills stay crisp clay lumps with no
+  atmospheric fade, no photographic bokeh, no realistic rock or sand texture anywhere. The lock records that this
+  rule was tested and works.
+- **Clay holds at close walls, interiors and trenches.** A deep lane that recedes to a vanishing point was tried
+  twice and drifted to smooth stone masonry with bevelled edges - a fraction of one frame in one material and the
+  rest in another. That idea is dropped, not pending, and a receding subject is drawn as close masses with a
+  shallow recession or it is not drawn in clay.
+
+The store's clay cells, from `docs/background-store-matrix.md`: room/day, room/night, room/lamp, interior/night,
+courtyard/night, street/lamp, market/night, mosque/night, water/night, desert/overcast, mountain/moon, field/night,
+forest/night, tent/day, tent/night, garden/night, garden/rain, bridge/haze.
+
+Three calibration cells come first, and their readings set the family's store-side checks before any other cell is
+drawn: **room/day** (close interior in daylight - the light grammar the register warns about for daylight on this
+material), **mosque/night** (close architecture at night with one lamp - clay at its strongest), and
+**desert/overcast** (the wide vista, which is the drift case the counter-instruction exists for). Their images go to
+the owner before a fourth plate, as every family's have.
