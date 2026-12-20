@@ -194,6 +194,7 @@ import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVi
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import { checkNarrationText } from "../../src/features/videos/services/narration-source";
+import { checkNarrationSpeaksVerse } from "../../src/features/videos/services/narration-verse-gate";
 import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
 import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/features/videos/services/video-publish-approval";
 import { planNextStoryEpisode, type PublishedState, type StoryVerse } from "../../src/features/videos/services/story-series";
@@ -2674,6 +2675,8 @@ export async function seedAutomatedVideoRequests(
   // Rows refused because the text is a note about the video rather than content for it. Counted and
   // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
   let refusedAsBrief = 0;
+  /** Films refused because the narration would have spoken the verse. Counted and said once, like the brief refusals. */
+  let refusedAsVerseSpeech = 0;
   // A slot whose Cairo-day automation key already exists is skipped on purpose: the key is what stops
   // two windows from making the same film twice. It used to be skipped silently, which made a window
   // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
@@ -3444,6 +3447,30 @@ export async function seedAutomatedVideoRequests(
       });
       continue;
     }
+    // A verse on the card is right; a synthetic voice reciting it is not. The row that shipped that
+    // defect on 2026-12-19 said category "other" and played no recitation at all, so both gates that
+    // existed were keyed on something the row did not carry: one only runs when a film plays a
+    // recitation file, the other only when the row calls itself quran. This one reads the string the
+    // voice is actually given and the verse fields the row does carry, so neither a label nor a
+    // missing audio source can keep a film out of it. It sits here, before the row exists, because a
+    // narration that speaks the verse will speak it again on the third attempt.
+    const verseSpeech = checkNarrationSpeaksVerse({
+      text: contentText({ content } as GeneratedRequest),
+      content,
+      corpus: mushafCorpus(),
+    });
+    if (verseSpeech.state === "mismatch") {
+      refusedAsVerseSpeech += 1;
+      await recordSkip({
+        branch: "verse-speech",
+        automationKey: key,
+        reasonAr: verseSpeech.reasonAr,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.warn(`[video-worker] ${key}: refusing a film whose narration speaks the verse - ${verseSpeech.detail}`);
+      continue;
+    }
     // Both limits the render enforces, checked where the row is made rather than where it is refused.
     // On 2026-12-18 the queue carried two rows that could not pass: one whose narration needed 30.6
     // seconds against a 30.0-second ceiling, and one whose storyboard duration fell outside its class
@@ -3575,6 +3602,11 @@ export async function seedAutomatedVideoRequests(
     }
   }
 
+  if (refusedAsVerseSpeech > 0) {
+    console.warn(
+      `[template-video] ${refusedAsVerseSpeech} film(s) refused because the narration spoke the verse. The verse belongs on the card; the narration refers to the passage. Those slots were left empty on purpose: a synthetic voice reciting scripture on this channel is worse than a quiet slot.`,
+    );
+  }
   if (refusedAsBrief > 0) {
     console.warn(
       `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
