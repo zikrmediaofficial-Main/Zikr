@@ -502,8 +502,17 @@ footer {
   perspective: 1800px;
   /* The stage used to reserve 70vh, which left a dead black band under short
      pages (Al-Fatiha). The leaf in flow defines the height; the flipping
-     overlay is absolute and stretches to it. */
+     overlay is stacked in the same cell and stretches to it. */
   min-height: 0;
+  display: grid;
+  /* A leaf wider than the column (the أ+ control) pans sideways instead of
+     breaking a line, so the type can grow on a page that is already full. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.mushaf-stage > .mushaf-leaf {
+  grid-area: 1 / 1;
 }
 
 .mushaf-leaf {
@@ -511,9 +520,20 @@ footer {
   backface-visibility: hidden;
 }
 
+/* The leaf is a page, not a panel: on a wide screen it keeps a book's measure
+   instead of stretching to the column, and أ+ widens it. */
+.mushaf-stage-lines > .mushaf-leaf {
+  /* Wide enough to read, and no taller than the screen: a page of the book
+     should sit in front of the reader whole, as a page does in the hand. */
+  width: calc(min(100%, 620px, (100dvh - 266px) * 0.7) * var(--mushaf-scale, 1));
+  margin-inline: auto;
+}
+
+.mushaf-stage-lines .mushaf-frame {
+  min-height: 0;
+}
+
 .mushaf-leaf-overlay {
-  position: absolute;
-  inset: 0;
   z-index: 2;
 }
 
@@ -568,18 +588,20 @@ footer {
   background:
     radial-gradient(circle at 20% 10%, rgba(199, 168, 107, 0.12), transparent 45%),
     linear-gradient(#f8efd9, #f2e4c6);
-  border-radius: 10px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(120, 92, 40, 0.25);
-  padding: 10px;
+  border-radius: 8px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(120, 92, 40, 0.25);
+  padding: 7px;
 }
 
 .mushaf-frame {
   border: 2px solid #c7a86b;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 4px #f8efd9, inset 0 0 0 5px rgba(199, 168, 107, 0.55);
-  padding: 22px 20px 12px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px #f8efd9, inset 0 0 0 4px rgba(199, 168, 107, 0.55);
+  padding: 12px 12px 6px;
   display: flex;
   flex-direction: column;
+  /* The leaf's own width is the measure the type is set from. */
+  container-type: inline-size;
   /* Short pages (Al-Fatiha) used to leave a big empty block under the text;
      hugging the content keeps the leaf looking like a page, not a panel. */
   min-height: 46vh;
@@ -596,6 +618,8 @@ footer {
   word-spacing: 0.06em;
 }
 
+/* The verse end is the printed rosette, drawn as a background so the number
+   sits inside it exactly as it does on the page. */
 .mushaf-ayah-number {
   display: inline-flex;
   align-items: center;
@@ -604,9 +628,11 @@ footer {
   height: 1.55em;
   margin: 0 0.18em;
   padding: 0 0.12em;
-  border: 1px solid #c7a86b;
-  border-radius: 999px;
-  background: rgba(199, 168, 107, 0.16);
+  border: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Cpath d=%27M20.00 1.60 L15.79 9.84 L6.99 6.99 L9.84 15.79 L1.60 20.00 L9.84 24.21 L6.99 33.01 L15.79 30.16 L20.00 38.40 L24.21 30.16 L33.01 33.01 L30.16 24.21 L38.40 20.00 L30.16 15.79 L33.01 6.99 L24.21 9.84 Z%27 fill=%27none%27 stroke=%27%23b08a3e%27 stroke-width=%272%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   color: #7a5f22;
   font-size: 0.62em;
   line-height: 1;
@@ -643,15 +669,26 @@ footer {
   margin-bottom: 0.2em;
 }
 
+/* The foot of a printed page carries the page number, in its own little box,
+   and nothing else. */
 .mushaf-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(199, 168, 107, 0.5);
-  font-size: 12px;
+  justify-content: center;
+  margin-top: 4px;
+  font-size: 11px;
   color: #7a5f22;
+}
+
+.mushaf-page-number {
+  min-width: 2.6em;
+  padding: 1px 0.55em;
+  border: 1px solid rgba(168, 129, 58, 0.45);
+  border-radius: 999px;
+  background: rgba(199, 168, 107, 0.1);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -1015,8 +1052,6 @@ footer {
 }
 
 .mushaf-night .mushaf-ayah-number {
-  border-color: rgba(199, 168, 107, 0.65);
-  background: rgba(199, 168, 107, 0.16);
   color: #dcc08a;
 }
 
@@ -1340,9 +1375,32 @@ footer {
   flex-direction: column;
   gap: 0.1em;
   font-family: var(--font-amiri-loaded), "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif;
-  font-size: calc(clamp(13px, 3.5vw, 18px) * var(--mushaf-scale, 1));
+  /* Fallback for a browser without container units; the reader measures the
+     leaf and corrects the size in --mushaf-fit either way. */
+  font-size: calc(17px * var(--mushaf-fit, 1));
   line-height: 1.95;
   color: #2b2013;
+}
+
+/* A page of a printed mushaf holds fifteen lines: at 1.95 leading that is the
+   size at which the page comes out at the book's own proportions. The reader
+   then measures each page and fits its widest line to the leaf. */
+@supports (font-size: 1cqw) {
+  .mushaf-lines {
+    font-size: calc(5.263cqw * var(--mushaf-fit, 1));
+  }
+}
+
+/* A row that would wrap is measured as one unbroken line, so the fit below can
+   see how wide the printed line really is. */
+.mushaf-lines-measuring .mushaf-line {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+/* A line that does not reach the far margin is centred rather than stretched. */
+.mushaf-line-short {
+  justify-content: center;
 }
 
 .mushaf-line {
