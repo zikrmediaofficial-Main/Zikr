@@ -75,10 +75,10 @@ export async function readCachedContentRead(
   if (!binding || typeof binding.prepare !== "function") return null;
   try {
     const statement = binding.prepare(SELECT_SQL);
-    if (!statement || typeof statement.bind !== "function" || typeof statement.first !== "function") {
-      return null;
-    }
-    const row = await statement.bind(key).first<{ body?: unknown; fresh_until?: unknown; stale_until?: unknown }>();
+    if (!statement || typeof statement.bind !== "function") return null;
+    const bound = statement.bind(key);
+    if (!bound || typeof bound.first !== "function") return null;
+    const row = await bound.first<{ body?: unknown; fresh_until?: unknown; stale_until?: unknown }>();
     if (!row || typeof row.body !== "string") return null;
     const freshUntil = Number(row.fresh_until);
     const staleUntil = Number(row.stale_until);
@@ -111,10 +111,10 @@ export async function writeCachedContentRead(
   const staleUntil = freshUntil + CONTENT_READ_CACHE_STALE_MS;
   try {
     const statement = binding.prepare(UPSERT_SQL);
-    if (!statement || typeof statement.bind !== "function" || typeof statement.run !== "function") {
-      return false;
-    }
-    await statement.bind(key, body, freshUntil, staleUntil, now).run();
+    if (!statement || typeof statement.bind !== "function") return false;
+    const bound = statement.bind(key, body, freshUntil, staleUntil, now);
+    if (!bound || typeof bound.run !== "function") return false;
+    await bound.run();
     await pruneExpired(binding, now, log);
     return true;
   } catch (error) {
@@ -137,8 +137,10 @@ async function pruneExpired(
 ): Promise<void> {
   try {
     const statement = binding.prepare?.(PRUNE_SQL);
-    if (!statement || typeof statement.bind !== "function" || typeof statement.run !== "function") return;
-    await statement.bind(now).run();
+    if (!statement || typeof statement.bind !== "function") return;
+    const bound = statement.bind(now);
+    if (!bound || typeof bound.run !== "function") return;
+    await bound.run();
   } catch (error) {
     log(`[content-read-cache] prune failed: ${describe(error)}`);
   }
