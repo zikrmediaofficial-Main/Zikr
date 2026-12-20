@@ -479,6 +479,15 @@
       "motionScore": 1
     },
     {
+      "id": "kids-treehouse-day-push",
+      "family": "kids",
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-treehouse-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-treehouse-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-arcade-night-pan",
       "family": "painted",
       "topic": "general",
@@ -960,7 +969,11 @@
     {
       "id": "fam-kids-kids-4",
       "topic": "kids",
-      "plateIds": ["kids-shore-morning-pan", "kids-space-moon-pan"]
+      "plateIds": [
+        "kids-shore-morning-pan",
+        "kids-space-moon-pan",
+        "kids-treehouse-day-push"
+      ]
     },
     {
       "id": "fam-painted-general-1",

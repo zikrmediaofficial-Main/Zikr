@@ -4068,6 +4068,78 @@
       "repoPath": "media/background-store/scenes/kids-space-moon-sway.mp4"
     },
     {
+      "id": "kids-treehouse-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-treehouse-day.jpg",
+        "plateSha256": "51ebedf32338258874e27f916855a24c901a95b8217d305bfe3f0c737fbc0238",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 436511,
+      "sha256": "281fb122ffae72ec1b4a9e76e660627c9325bae004e34f4153d14420bcc0ccaf",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.78,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-treehouse-day-push.mp4"
+    },
+    {
+      "id": "kids-treehouse-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-treehouse-day.jpg",
+        "plateSha256": "51ebedf32338258874e27f916855a24c901a95b8217d305bfe3f0c737fbc0238",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187742,
+      "sha256": "e9785e9ff54cb337fddbfaf6024e7254b194f6da861efc5c37d0ef448c605ac9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.58,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.312,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-treehouse-day-sway.mp4"
+    },
+    {
       "id": "painted-arcade-night-pan",
       "topic": "general",
       "family": "painted",
