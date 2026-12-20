@@ -157,13 +157,25 @@ const nextConfig: NextConfig = {
         {
           key: 'Cache-Control',
           // The edge is a second cache with its own clock, and it does not read the Worker's
-          // content_cache_version key: a six-hour s-maxage here meant a publish or a row edit
-          // stayed invisible for six hours while the Worker's own cache had already retired the
-          // entry. Measured on 20 December, the same URL served two different copies inside ten
-          // minutes. Two minutes is the floor: the edge still absorbs every repeat view inside the
-          // window, and a publish lands within one. stale-while-revalidate is shortened with it -
-          // a day of stale-serving would have kept the old page in front of readers anyway.
-          value: 'public, s-maxage=120, max-age=60, stale-while-revalidate=60',
+          // content_cache_version key. On 20 December that meant a publish stayed invisible for six
+          // hours while the Worker had already retired its copy, so this was shortened to two
+          // minutes and stayed there for one night.
+          //
+          // HELD LONG ON PURPOSE, 2026-12-20, until 6 January: the Supabase organisation is over its
+          // free-plan quota and from 21 December its APIs answer 402 to every request. Every edge
+          // revalidation is an origin render, and every origin render that touches the database is a
+          // read the restriction refuses. Six hours instead of two minutes is up to 180x fewer
+          // origin renders. New content taking hours to appear is the price, and it is the right
+          // price for sixteen days.
+          //
+          // What made this safe to do: deploy-cloudflare now bumps content_cache_version after every
+          // deploy (the "Retire the Worker page cache" step), so a code change still reaches readers
+          // immediately even with a long edge TTL. The old six hours was only indefensible because
+          // nothing retired the edge on a publish; a deploy does that now.
+          //
+          // GOES BACK to s-maxage=120, stale-while-revalidate=60 after 6 January, and
+          // scripts/tests/content-edge-ttl.test.ts is where that is enforced.
+          value: 'public, s-maxage=21600, max-age=60, stale-while-revalidate=86400',
         },
       ],
     })),
