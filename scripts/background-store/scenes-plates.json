@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T01:18:16.193Z",
+  "renderedAt": "2026-12-20T01:26:02.568Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -679,6 +679,74 @@
       },
       "chroma": {
         "meanSaturation": 0.299,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "nature",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 604805,
+      "sha256": "87d4df4c8adc6035c35e981df90e64e88cfe4b7d3a2a8410d7dcdb43e3dd6585",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.321,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "nature",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 273171,
+      "sha256": "d143ac6f728fa378c82620e005d2e3c57d7306831ca54279486f178150c92665",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.58,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.339,
         "floor": 0.08
       },
       "refusal": null
