@@ -36,7 +36,8 @@ export const STORY_AUTO_VIDEO_SECONDS = 90;
  * 300.0 s is decided by the envelope rather than by this constant. The next person to move either
  * number should move them together, and the envelope is the one that binds first.
  *
- * This is NOT the auto ceiling. AUTO_FILM_MAX_SECONDS_DEFAULT stays at 30 for the short-format films,
+ * This is NOT the auto ceiling. AUTO_FILM_MAX_SECONDS_DEFAULT is the short-format ceiling for auto
+ * films, raised from 30 to 60 on 2026-12-20 (see that constant for why),
  * and the Friday hadith ceiling stays where it is: those films are meant to be short, and a ceiling
  * that moves to fit its content is not a ceiling. A recitation film is different content and this is a
  * different number for a different reason.
@@ -60,8 +61,16 @@ export const QURAN_MAX_VIDEO_SECONDS = 300;
  * The cap refuses rather than truncates: resolveRenderDuration throws when the narration does
  * not fit, with the numbers in the message. A film cut short mid-ayah would be worse than a film
  * that failed at build where somebody can see it.
+ *
+ * It was 30 until 2026-12-20. The 30 came from a twenty-film views sample on 2026-12-17, and it
+ * was being read as a ceiling on the content rather than on the sample. Five prophets episodes
+ * carrying 42 to 46 seconds of narration were refused three times each on 2026-12-20 and landed
+ * as failures, and the product owner's answer was that 30 is an old number, not a deliberate
+ * limit: 60 is what the short-form platforms accept and nothing has to be re-cut for length.
+ * 60 is also MAX_AUTO_VIDEO_SECONDS, so the auto cap now sits at the standard ceiling rather
+ * than below it, and the clamp in autoFilmMaxSeconds refuses anything longer.
  */
-export const AUTO_FILM_MAX_SECONDS_DEFAULT = 30;
+export const AUTO_FILM_MAX_SECONDS_DEFAULT = 60;
 
 /**
  * The ceiling the render reads, from AUTO_VIDEO_MAX_SECONDS so it can move without a deploy of
