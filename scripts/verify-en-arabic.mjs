@@ -26,6 +26,9 @@
  */
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
+import { buildArabicStepSummary } from "./lib/live-chrome-summary.mjs";
+import { appendStepSummary } from "./lib/guard-step-summary.mjs";
+
 import { existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,20 +77,24 @@ function arabicStrings(html) {
 
 async function countFor(route) {
   const url = `${BASE}/en${route ? "/" + route : ""}`;
-  const response = await fetch(url, {
-    headers: {
-      "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-      ...(TOKEN ? { "x-zikr-ci-smoke": TOKEN } : {}),
-    },
-    redirect: "manual",
-  });
-  if (response.status >= 300 && response.status < 400) return { status: response.status, strings: [], redirected: true };
-  if (response.status !== 200) return { status: response.status, strings: [], failed: true };
-  const html = await response.text();
-  if (/Just a moment|Access denied|Worker exceeded resource limits/i.test(html.slice(0, 4000))) {
-    return { status: response.status, strings: [], challenged: true };
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        ...(TOKEN ? { "x-zikr-ci-smoke": TOKEN } : {}),
+      },
+      redirect: "manual",
+    });
+    if (response.status >= 300 && response.status < 400) return { status: response.status, strings: [], redirected: true };
+    const html = await response.text();
+    if (/Just a moment|Access denied|Worker exceeded resource limits/i.test(html.slice(0, 4000))) {
+      return { status: response.status, strings: [], challenged: true };
+    }
+    if (response.status !== 200) return { status: response.status, strings: [], failed: true };
+    return { status: response.status, strings: arabicStrings(html) };
+  } catch (error) {
+    return { status: null, strings: [], failed: true, measurementError: error?.name ?? "request error" };
   }
-  return { status: response.status, strings: arabicStrings(html) };
 }
 
 
@@ -151,7 +158,9 @@ for (const result of results) {
     continue;
   }
   if (result.failed) {
-    problems.push(`${result.path}: answered ${result.status}, so nothing was measured`);
+    problems.push(result.measurementError
+      ? `${result.path}: request failed (${result.measurementError}), so nothing was measured`
+      : `${result.path}: answered ${result.status}, so nothing was measured`);
     continue;
   }
   if (result.redirected) {
@@ -165,6 +174,7 @@ for (const result of results) {
     problems.push(`${result.path}: ${result.count} Arabic strings, budget ${budget}. New: ${extra}`);
   } else if (result.count < budget && databaseBacked(result.path)) {
     // Nothing to read, so nothing measured. Not a pass, not slack.
+    result.unmeasured = true;
     unmeasured.push(`${result.path}: ${result.count} read, budget ${budget}. Its copy is rendered from the database, so this run could not see the page.`);
   } else if (result.count < budget) {
     canLower.push(`${result.path}: ${result.count} now, budget ${budget}`);
@@ -192,6 +202,11 @@ if (!TOKEN && !BASE.includes("localhost")) {
 }
 
 console.log(rows.join("\n"));
+appendStepSummary(
+  buildArabicStepSummary(results, baseline, {
+    configurationFailure: !TOKEN && !BASE.includes("localhost") ? "ZIKR_CI_SMOKE_TOKEN is not set" : null,
+  }),
+);
 if (unmeasured.length) {
   console.log(
     `\n${unmeasured.length} route(s) not measured here: neither passed nor failed, because this run could not see what they serve:`,

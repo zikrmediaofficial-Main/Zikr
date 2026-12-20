@@ -38,6 +38,9 @@ const OWN_AGENT = /^zikr-warm\//i;
 // The live classification pass lives in its own module: this file queries the analytics at
 // import time, so nothing can load it in a test.
 import { classifyLive } from "./lib/edge-resource-kill.mjs";
+import { buildErrorRateSummary, summarizeRequestSources } from "./lib/error-rate-summary.mjs";
+import { appendStepSummary } from "./lib/guard-step-summary.mjs";
+import { fetchRunnerCidrs, inCidr, makeRunnerMatcher } from "./lib/runner-egress.mjs";
 
 const since = new Date(Date.now() - HOURS * 3600_000).toISOString();
 const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [String!]!) {
@@ -48,25 +51,78 @@ const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [Str
     }
   } }
 }`;
+const SOURCE_GROUP_LIMIT = 10000;
+const buildSourceQuery = `query($zone: String!, $since: Time!) {
+  viewer { zones(filter: { zoneTag: $zone }) {
+    httpRequestsAdaptiveGroups(limit: ${SOURCE_GROUP_LIMIT}, filter: { datetime_geq: $since }, orderBy: [count_DESC]) {
+      count
+      dimensions { clientRequestPath edgeResponseStatus userAgent requestSource clientIP: clientIp }
+    }
+  } }
+}`;
 
 async function fetchGroups(ownOnly) {
+  try {
+    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: buildQuery(ownOnly), variables: { zone: ZONE, since, own: OWN_ADDRESSES } }),
+    });
+    const payload = await response.json();
+    if (payload.errors) throw new Error("Cloudflare GraphQL returned errors");
+    return payload.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups ?? [];
+  } catch (error) {
+    const queryName = ownOnly ? "configured own-address" : "all-source guard";
+    const reason = `${queryName} Analytics query failed (${error?.name ?? "request error"})`;
+    appendStepSummary(buildErrorRateSummary({ hours: HOURS, threshold: MAX_RATE, minRequests: MIN_REQUESTS, analyticsFailure: reason }));
+    console.error(`[error-rate] ${reason}`);
+    process.exit(2);
+  }
+}
+
+async function fetchSourceGroups() {
   const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: buildQuery(ownOnly), variables: { zone: ZONE, since, own: OWN_ADDRESSES } }),
+    body: JSON.stringify({ query: buildSourceQuery, variables: { zone: ZONE, since } }),
   });
   const payload = await response.json();
-  if (payload.errors) {
-    console.error("[error-rate] analytics query failed:", JSON.stringify(payload.errors).slice(0, 300));
-    process.exit(2);
-  }
-  return payload.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups ?? [];
+  if (payload.errors) throw new Error("Cloudflare GraphQL returned errors");
+  const rows = payload.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
+  if (!Array.isArray(rows)) throw new Error("no Analytics groups in response");
+  return { rows, truncated: rows.length === SOURCE_GROUP_LIMIT };
 }
 
 // Our traffic is subtracted rather than filtered out, because a request we made is still a
 // request the zone counted; what we want is what a visitor experienced.
 const ours = await fetchGroups(true);
 const groups = await fetchGroups(false);
+let sourceRows = null;
+let sourceFailure = null;
+let sourceTruncated = false;
+try {
+  ({ rows: sourceRows, truncated: sourceTruncated } = await fetchSourceGroups());
+} catch (error) {
+  sourceFailure = `Cloudflare Analytics breakdown query failed (${error?.name ?? "request error"})`;
+  console.error(`[error-rate] ${sourceFailure}`);
+}
+
+let isRunnerAddress = () => false;
+let runnerCoverage = "unknown (GitHub Actions IP ranges could not be retrieved)";
+try {
+  const runnerCidrs = await fetchRunnerCidrs({ token: process.env.GITHUB_TOKEN ?? "" });
+  if (!runnerCidrs.length) throw new Error("no GitHub Actions runner ranges were returned");
+  isRunnerAddress = makeRunnerMatcher(runnerCidrs);
+  runnerCoverage = `available (${runnerCidrs.length} ranges from api.github.com/meta)`;
+} catch (error) {
+  runnerCoverage = `unknown (${error?.message ?? "GitHub Actions IP ranges unavailable"})`;
+}
+const sourceBreakdown = sourceRows
+  ? summarizeRequestSources(sourceRows, {
+      isRunnerAddress,
+      isExcludedProbe: (dimensions) => OWN_ADDRESSES.some((address) => inCidr(dimensions.clientIP ?? "", `${address}/${address.includes(":") ? 128 : 32}`)) || OWN_AGENT.test(dimensions.userAgent ?? ""),
+    })
+  : null;
 
 const byPath = new Map();
 for (const group of groups) {
@@ -125,6 +181,17 @@ if (resourceKills.length > 0) {
 }
 
 const breaches = rows.filter((row) => row.rate > MAX_RATE);
+appendStepSummary(buildErrorRateSummary({
+  hours: HOURS,
+  threshold: MAX_RATE,
+  minRequests: MIN_REQUESTS,
+  breakdown: sourceBreakdown,
+  guardRows: rows,
+  sourceFailure,
+  sourceTruncated,
+  runnerCoverage,
+  resourceKills,
+}));
 if (MAX_RATE > 0 && breaches.length > 0) {
   console.error(`[error-rate] FAILED: ${breaches.length} route(s) above ${(MAX_RATE * 100).toFixed(2)}% failures`);
   for (const row of breaches.slice(0, 20)) console.error(`  ${(row.rate * 100).toFixed(2)}%  ${row.path}`);
