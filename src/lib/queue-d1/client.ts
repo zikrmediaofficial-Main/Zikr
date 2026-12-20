@@ -43,6 +43,41 @@ export type QueueStore = 'postgres' | 'd1' | 'supabase';
  *   supabase  the old path, which is what 6 January's comparison needs
  * With no flag: D1 when a gateway is configured, Supabase otherwise.
  */
+/**
+ * The Postgres backend is installed by whoever runs it, not imported here.
+ *
+ * This module is inside the Next server bundle, and that bundle is what OpenNext compiles for
+ * Cloudflare. A dynamic `import('../queue-pg/client')` survived that compilation as a literal
+ * relative specifier inside a chunk, and esbuild then failed the build with "Could not resolve
+ * ../queue-pg/client" - the chunk's directory is not this file's directory. Making the import
+ * static would have bundled `pg` into the Worker instead, which is the worse failure: it deploys
+ * and then cannot run.
+ *
+ * So the dependency points the other way. The runner (scripts/run-background-jobs.ts) imports the
+ * driver, where Node is the only runtime, and registers it here before the first queue call. A
+ * bundle that somehow reaches this branch without registering fails loudly instead of shipping a
+ * driver it cannot load.
+ */
+export type QueueBackendAdapter = {
+  request: <T>(path: string, init?: { method?: string; headers?: Record<string, string>; body?: string | null }) => Promise<T>;
+  exactCount: (table: string) => Promise<number>;
+};
+
+let postgresBackend: QueueBackendAdapter | null = null;
+
+export function registerQueueBackend(adapter: QueueBackendAdapter): void {
+  postgresBackend = adapter;
+}
+
+function requirePostgresBackend(): QueueBackendAdapter {
+  if (!postgresBackend) {
+    throw new Error(
+      'QUEUE_BACKEND=postgres is set but no Postgres backend is registered. The runner registers it at startup (registerQueueBackend); a Worker bundle must never reach this branch.',
+    );
+  }
+  return postgresBackend;
+}
+
 export function queueStoreMode(): QueueStore {
   const mode = (process.env.QUEUE_BACKEND ?? process.env.QUEUE_STORE ?? '').trim().toLowerCase();
   if (mode === 'supabase') return 'supabase';
@@ -123,10 +158,7 @@ export async function queueRequest<T>(path: string, init?: QueueInit): Promise<T
   const method = (init?.method ?? 'GET').toUpperCase();
 
   if (queueStoreMode() === 'postgres') {
-    // Imported dynamically so the Node driver never enters a Worker bundle: the Worker path is D1,
-    // and only the runner ever takes this branch.
-    const mod = await import(/* webpackIgnore: true */ '../queue-pg/client');
-    return mod.pgRequest<T>(path, { method, headers: init?.headers, body: init?.body });
+    return requirePostgresBackend().request<T>(path, { method, headers: init?.headers, body: init?.body });
   }
 
   const payload = await callGateway(path, method, body, prefer, init);
@@ -137,8 +169,7 @@ export async function queueRequest<T>(path: string, init?: QueueInit): Promise<T
 /** The equivalent of Prefer: count=exact - an exact count, never a 0/1 guess. */
 export async function queueExactCount(table: string): Promise<number> {
   if (queueStoreMode() === 'postgres') {
-    const mod = await import(/* webpackIgnore: true */ '../queue-pg/client');
-    return mod.pgExactCount(table);
+    return requirePostgresBackend().exactCount(table);
   }
   const payload = await callGateway(`/rest/v1/${table}?select=*&limit=1`, 'GET', undefined, { count: 'exact' });
   return Number(payload.count ?? 0);
