@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:19:03.697Z",
+  "renderedAt": "2026-12-20T02:23:03.125Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -985,6 +985,74 @@
       },
       "chroma": {
         "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-kitchen-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 522762,
+      "sha256": "7477d89fa70e6c4c10f95536ebb46c18a8e805193e68325fe75f6498909d8661",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.5,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.359,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-kitchen-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198576,
+      "sha256": "7cc26719beb4a44113c22cdebf2f3b4dce3e5f43d8d47ad5feecebcd0064379d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.78,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.365,
         "floor": 0.08
       },
       "refusal": null

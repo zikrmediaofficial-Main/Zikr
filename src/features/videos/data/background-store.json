@@ -596,6 +596,42 @@
       }
     },
     {
+      "id": "kids-kitchen-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-kitchen-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-kitchen-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-kitchen-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "kids-playground-day-push",
       "kind": "clip",
       "family": "kids",
