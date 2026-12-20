@@ -147,20 +147,35 @@ export async function warmPublicPaths(
   return { warmed, failed };
 }
 
+/**
+ * Retire the cache for a set of paths, whoever changed the content.
+ *
+ * This is the same three steps a publish takes - bump, purge, warm - with the paths handed in. It
+ * exists because a publish was the only writer that took them: on 2026-12-20 a row was changed and
+ * the version bumped, and the page did not change for the reader, because the edge answered from
+ * its own copy (cf-cache-status HIT, no x-zikr-cache, both fetches) and the Worker never ran. The
+ * token retires the Worker's cache; only a purge reaches the edge, and the edge holds a page for
+ * six hours.
+ *
+ * Purge before warming, for the same reason the publish path does: the warm render is what the
+ * first reader then gets, and warming a page still cached under the old key measures the old bytes.
+ */
+export async function retirePublicPaths(
+  paths: readonly string[],
+  deps: CacheRetirementDeps,
+): Promise<CacheRetirementResult> {
+  const version = await bumpPublicCacheVersion(deps);
+  await deps.purgePaths(paths);
+  const warm = deps.siteUrl ? await warmPublicPaths(deps, paths) : { warmed: 0, failed: [] as string[] };
+  return { ok: true, version, warmed: warm.warmed, failed: warm.failed };
+}
+
 export async function retirePublicCacheForVideo(
   input: { contentId: string },
   deps: CacheRetirementDeps,
 ): Promise<CacheRetirementResult> {
   const slug = await deps.readSlug(input.contentId).catch(() => null);
-  const paths = videoPublishPaths(slug);
-  const version = await bumpPublicCacheVersion(deps);
-  // Purge before warming: the warm render is what the first reader then gets, and warming a page
-  // that is still cached under the old key would measure the old bytes.
-  await deps.purgePaths(paths);
-  const warm = deps.siteUrl
-    ? await warmPublicPaths(deps, paths)
-    : { warmed: 0, failed: [] as string[] };
-  return { ok: true, version, warmed: warm.warmed, failed: warm.failed };
+  return retirePublicPaths(videoPublishPaths(slug), deps);
 }
 
 /**
