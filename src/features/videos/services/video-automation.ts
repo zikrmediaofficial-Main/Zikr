@@ -628,15 +628,16 @@ export async function publishToYoutube(
   void videoId;
   const accessToken = await getYoutubeAccessToken();
   const source = assertRemoteVideoUrl(videoUrl, 'YouTube');
-  const videoBuffer = options.videoBytes
-    ? options.videoBytes
-    : new Uint8Array(await (async () => {
+  const suppliedBytes = options.videoBytes;
+  const videoBuffer: ArrayBuffer = suppliedBytes
+    ? (suppliedBytes.buffer.slice(suppliedBytes.byteOffset, suppliedBytes.byteOffset + suppliedBytes.byteLength) as ArrayBuffer)
+    : await (async () => {
         const videoResponse = await fetch(source, { signal: AbortSignal.timeout(60_000) });
         if (!videoResponse.ok) {
           throw new Error(`Could not download generated video (HTTP ${videoResponse.status})`);
         }
         return videoResponse.arrayBuffer();
-      })());
+      })();
   if (videoBuffer.byteLength < 1024) {
     throw new Error('Generated video download was empty or invalid');
   }
