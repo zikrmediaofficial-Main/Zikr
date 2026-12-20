@@ -21853,6 +21853,67 @@
         4.4,
         4.8
       ]
+    },
+    {
+      "id": "adhkar-paper-lane",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "sceneIds": [
+        "adhkar-lane-paper-sway",
+        "quran-gate-dusk-pull",
+        "adhkar-lane-paper-push",
+        "quran-gate-dusk-sway",
+        "adhkar-lane-paper-sway",
+        "quran-gate-dusk-pull"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.5
+      ]
+    },
+    {
+      "id": "story-courtyard-night",
+      "topic": "story",
+      "family": "clay",
+      "sceneIds": [
+        "story-courtyard-night-push",
+        "story-courtyard-night-pan",
+        "hadith-trench-night-sway",
+        "adhkar-room-niche-push",
+        "hadith-trench-night-pan",
+        "adhkar-room-niche-sway"
+      ],
+      "sceneSeconds": [
+        4.7,
+        4.3,
+        4.6,
+        4.4,
+        4.8,
+        4.5
+      ]
+    },
+    {
+      "id": "general-painted-courtyard",
+      "topic": "general",
+      "family": "painted",
+      "sceneIds": [
+        "general-courtyard-painted-push",
+        "general-courtyard-painted-sway",
+        "general-courtyard-painted-push",
+        "general-courtyard-painted-sway",
+        "general-courtyard-painted-push"
+      ],
+      "sceneSeconds": [
+        4.9,
+        4.3,
+        4.6,
+        4.4,
+        4.7
+      ]
     }
   ],
   "catalogueNote": "This is the catalogue: every plate the store has measured, with its licence, its source and its motion. The picker's store (background-store.json) is EMITTED from this file by scripts/background-store/emit-picker-store.mjs - never edited by hand, because the two files share a name and used to share a path, and the picker's schema is not this one."

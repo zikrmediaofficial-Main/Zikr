@@ -836,6 +836,27 @@
       ]
     },
     {
+      "id": "adhkar-paper-lane",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "sceneIds": [
+        "adhkar-lane-paper-sway",
+        "quran-gate-dusk-pull",
+        "adhkar-lane-paper-push",
+        "quran-gate-dusk-sway",
+        "adhkar-lane-paper-sway",
+        "quran-gate-dusk-pull"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.5
+      ]
+    },
+    {
       "id": "adhkar-warm",
       "topic": "adhkar",
       "family": "clay",
@@ -884,6 +905,25 @@
         "set-05-desert-valley",
         "set-10-well-palms",
         "set-11-trench-line"
+      ]
+    },
+    {
+      "id": "general-painted-courtyard",
+      "topic": "general",
+      "family": "painted",
+      "sceneIds": [
+        "general-courtyard-painted-push",
+        "general-courtyard-painted-sway",
+        "general-courtyard-painted-push",
+        "general-courtyard-painted-sway",
+        "general-courtyard-painted-push"
+      ],
+      "sceneSeconds": [
+        4.9,
+        4.3,
+        4.6,
+        4.4,
+        4.7
       ]
     },
     {
@@ -1082,6 +1122,27 @@
         4.7,
         4.4,
         4.6
+      ]
+    },
+    {
+      "id": "story-courtyard-night",
+      "topic": "story",
+      "family": "clay",
+      "sceneIds": [
+        "story-courtyard-night-push",
+        "story-courtyard-night-pan",
+        "hadith-trench-night-sway",
+        "adhkar-room-niche-push",
+        "hadith-trench-night-pan",
+        "adhkar-room-niche-sway"
+      ],
+      "sceneSeconds": [
+        4.7,
+        4.3,
+        4.6,
+        4.4,
+        4.8,
+        4.5
       ]
     }
   ]
