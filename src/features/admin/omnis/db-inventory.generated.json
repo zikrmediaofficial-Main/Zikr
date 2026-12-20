@@ -1,6 +1,6 @@
 {
- "migrationCount": 609,
- "latestMigration": "20261217220000_content_cache_version",
+ "migrationCount": 626,
+ "latestMigration": "20270107120000_retire_duplicate_kafirun_catalog_row",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -780,6 +780,13 @@
    "dropped": false
   },
   {
+   "table": "video_free_gpu_budget",
+   "createdIn": "20261216170000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
    "table": "video_generation_requests",
    "createdIn": "20260630000017",
    "rls": true,
@@ -963,6 +970,12 @@
    ]
   },
   {
+   "path": "/api/admin/social/queue/[id]/text",
+   "methods": [
+    "PATCH"
+   ]
+  },
+  {
    "path": "/api/admin/social",
    "methods": [
     "GET",
@@ -1013,6 +1026,13 @@
    "methods": [
     "GET",
     "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/manual-episode",
+   "methods": [
+    "POST",
+    "GET"
    ]
   },
   {
@@ -1110,6 +1130,12 @@
   },
   {
    "path": "/api/admin/videos/create",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/videos/promo-render",
    "methods": [
     "POST"
    ]

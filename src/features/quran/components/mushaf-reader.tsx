@@ -566,11 +566,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         onTouchEnd={onTouchEnd}
       >
         <article key={page.page} className={`mushaf-leaf mushaf-paper ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
-          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(page.page) : undefined} activeSurah={surahForAudio} activeAyah={activeAyah} />
+          <MushafLeaf page={page} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(page.page) : undefined} activeSurah={surahForAudio} activeAyah={activeAyah} />
         </article>
         {pending ? (
           <article className={`mushaf-leaf mushaf-paper mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
-            <MushafLeaf page={pending.page} totalPages={totalPages} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(pending.page.page) : undefined} />
+            <MushafLeaf page={pending.page} onAyah={() => {}} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(pending.page.page) : undefined} />
           </article>
         ) : null}
       </div>
@@ -1038,7 +1038,6 @@ function MushafLineLeaf({
 
 function MushafLeaf({
   page,
-  totalPages,
   onAyah,
   isEnglish,
   surahsIndex,
@@ -1047,7 +1046,6 @@ function MushafLeaf({
   activeAyah,
 }: {
   page: MushafPage;
-  totalPages: number;
   onAyah: (surah: number, ayah: number, text: string) => void;
   isEnglish: boolean;
   surahsIndex: SurahMeta[];
