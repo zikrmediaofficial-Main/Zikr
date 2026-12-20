@@ -4875,6 +4875,43 @@ const assPath = temp + "/captions.ass";
     // With the picture filling the frame there is nowhere to hide a flat background, so the look renders
     // the scene plate through the same storyboard path the programmes use instead of a plain fill.
     const animatedBackground = Boolean(backgroundSequence) || (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
+    /**
+     * Where this film's picture actually came from, recorded on the film's own row.
+     *
+     * The worker has three picture sources - a store sequence, a provider clip, or a template plate and
+     * storyboard - and until now the fallback between them was silent: a film whose topic had no usable
+     * sequence looked fine and said nothing, so a store that two paths ignore read as covered. The
+     * store block records whether the store was consulted, which topic was asked for, and why it
+     * answered nothing, so coverage is a number rather than an impression.
+     */
+    const storeTopic = backgroundTopicFor(request);
+    const picture = {
+      source: backgroundRender
+        ? "store-sequence"
+        : aiVideoPath
+          ? "provider-clip"
+          : storyboard
+            ? "storyboard-template"
+            : "template-plate",
+      store: {
+        consulted: fullFrameLook().enabled,
+        topic: storeTopic,
+        sequenceId: backgroundSequence?.id ?? null,
+        reason: backgroundRender
+          ? null
+          : fullFrameLook().enabled
+            ? "no usable sequence for this topic"
+            : "full-frame look disabled",
+      },
+      ...(aiVideoPath ? { provider: String(request.content?.aiProvider ?? "unknown") } : {}),
+      ...(renderedBackgroundKey ? { assetKey: renderedBackgroundKey } : {}),
+      ...(storyboard ? { assetKeys: [...new Set(storyboard.scenes.map((entry) => entry.assetKey))] } : {}),
+    };
+    if (picture.source !== "store-sequence") {
+      console.warn(
+        `[video-worker] picture for ${request.id} did not come from the store: ${picture.source} (topic ${storeTopic}, ${picture.store.reason ?? "no reason recorded"})`,
+      );
+    }
     throwIfVideoLeaseAborted(signal);
     // The studio can send a per-video look without pinning a template version, so the
     // override is read from the request itself and wins over the template's own block.
@@ -5277,6 +5314,9 @@ const assPath = temp + "/captions.ass";
         renderDurationMs,
         composition: composition.key,
         cameraPath: composition.cameraPath,
+        // Where the picture came from, always present: a film that fell back to a template plate says so
+        // here instead of looking identical to one that drew the store.
+        picture,
         // What the film's picture was made from, on the film's own row: the sequence, its family and every
         // scene with its kind and its on-screen seconds. A film whose scenes are not recorded cannot be
         // attributed to them later, and the store is going to be steered by how films perform.

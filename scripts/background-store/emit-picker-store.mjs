@@ -62,8 +62,12 @@ for (const clip of catalogue.clips) {
     recipe?.plate && recipe?.move ? "recipe" :
     release?.tag && release?.file ? "release" :
     null;
+  // A recipe that names a plate which is not in the repo is a missing reference, which is a different
+  // fault from a scene with no name at all: one is a broken pointer, the other was never measured.
+  const recipePlateMissing = recipe?.plate && !existsSync(path.join(ROOT, recipe.plate));
   const reason =
     !drawable ? (repoPath ? `file missing: ${repoPath}` : "no repo path, no recipe and no release asset") :
+    recipePlateMissing ? `recipe names a plate that does not exist: ${recipe.plate}` :
     score === null ? "no motion measurement" :
     score < FLOOR ? `under the floor: ${score}` :
     !licence ? "no one-line licence" :
@@ -85,6 +89,9 @@ for (const clip of catalogue.clips) {
     licence,
     motionScore: score,
   };
+  if (clip.timeOfDay) scene.timeOfDay = clip.timeOfDay;
+  // A plate scene is its own plate: its identity is its set id, which is what a sequence names.
+  if (kind === "plate") scene.plateIdentity = clip.pickerId;
   if (kind === "clip") {
     // The file's own length, which is not the scene's on-screen time: the sequence decides that.
     const seconds = Number(clip.durationSeconds);
@@ -93,6 +100,12 @@ for (const clip of catalogue.clips) {
       scene.source = { plate: recipe.plate, move: recipe.move, breath: recipe.breath ?? 0, grain: recipe.grain ?? 0 };
     }
     if (drawable === "release") scene.release = { tag: release.tag, assetId: release.assetId, file: release.file };
+    // A clip that is not built from a repo plate still has an identity: the release asset file, or its
+    // own committed file. Without it the plate rule cannot see the scene at all.
+    if (!scene.source?.plate) {
+      if (drawable === "release") scene.plateIdentity = `release:${release.file}`;
+      else if (repoPath) scene.plateIdentity = repoPath;
+    }
   }
   scenes.push(scene);
 }

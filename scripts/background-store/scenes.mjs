@@ -58,6 +58,22 @@ const TOPICS = {
     { id: "hadith-trench-night-pan", plate: "media/background-store/plates/hadith-trench-night.jpg", family: "clay", topic: "hadith", move: "pan-lr", breath: 0.014, subject: "ruins", mood: "solemn", timeOfDay: "night" },
     { id: "general-courtyard-painted-push", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.018, subject: "city", mood: "calm", timeOfDay: "night" },
     { id: "general-courtyard-painted-sway", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "general-room-painted-push", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.020, subject: "interior", mood: "warmth", timeOfDay: "night" },
+    { id: "general-room-painted-sway", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.022, subject: "interior", mood: "calm", timeOfDay: "night" },
+    { id: "general-shore-painted-push", plate: "media/background-store/plates/painted-shore-moonlight.jpg", family: "painted", topic: "general", move: "push", breath: 0.014, subject: "water", mood: "calm", timeOfDay: "night" },
+    { id: "general-shore-painted-pan", plate: "media/background-store/plates/painted-shore-moonlight.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.012, subject: "water", mood: "reflective", timeOfDay: "night" },
+    { id: "general-rooftop-painted-push", plate: "media/background-store/plates/painted-rooftop-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
+    { id: "general-rooftop-painted-pan", plate: "media/background-store/plates/painted-rooftop-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.012, subject: "city", mood: "calm", timeOfDay: "night" },
+    // The kids family: daylight, one sun, a place a child can name. Judged by the kids variant of the
+    // checker, not the night tests - see check-plate.mjs --family kids.
+    { id: "kids-classroom-day-push", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
+    { id: "kids-classroom-day-sway", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
+    { id: "kids-garden-day-push", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "field", mood: "hope", timeOfDay: "day" },
+    { id: "kids-garden-day-pan", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "field", mood: "calm", timeOfDay: "day" },
+    { id: "kids-playground-day-push", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "city", mood: "hope", timeOfDay: "day" },
+    { id: "kids-playground-day-sway", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "day" },
+    { id: "kids-shore-morning-push", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "water", mood: "hope", timeOfDay: "day" },
+    { id: "kids-shore-morning-pan", plate: "media/background-store/plates/kids-shore-morning.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "water", mood: "calm", timeOfDay: "day" },
   ],
 };
 

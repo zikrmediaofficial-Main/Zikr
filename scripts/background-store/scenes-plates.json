@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T00:26:54.875Z",
+  "renderedAt": "2026-12-20T01:52:36.891Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -407,6 +407,482 @@
       },
       "chroma": {
         "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "push",
+        "breath": 0.02,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 464131,
+      "sha256": "2570c6318dc629a0cba3c0391e032fbb75daa43f637ee3e7986f7afd270e7836",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.12,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-room-painted-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 228919,
+      "sha256": "dbbb65dd177ffdac5da3870a5fded69e9c933718b4a7d5340847d5a8dbedb7a5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 436019,
+      "sha256": "887252476c8e07c0349e400f9edfce9a4334a0c2f7a61d74065ee14c96115d8f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.406,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 235309,
+      "sha256": "20f0eff1b59c4e3eae4a0537d25a2606a6e7173c8d5a7540462473eff285e93d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.54,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.416,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 435428,
+      "sha256": "fac0e61bdcfb07a1e628f0cb7b1c7c4d956105519e99d0a96001a4b11c543353",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.62,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-rooftop-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 236075,
+      "sha256": "3fd715b4510726d6e5c132317bb5cf1bec0310e5159a2cb28e34c857fa46f667",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.89,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.399,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-classroom-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-classroom-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 453114,
+      "sha256": "62623cdcd522b611c1e6521fb57f8a05c57d8ae1109d9551c1685898dfd581dc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.58,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.292,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-classroom-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-classroom-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 179634,
+      "sha256": "842ddbed32bb442f1ca4eb4bf7cee07cb53c94d60bd2cea9b76e74a09442d46d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.03,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.299,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "field",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 604805,
+      "sha256": "87d4df4c8adc6035c35e981df90e64e88cfe4b7d3a2a8410d7dcdb43e3dd6585",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.321,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-garden-day-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 273171,
+      "sha256": "d143ac6f728fa378c82620e005d2e3c57d7306831ca54279486f178150c92665",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.58,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.339,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 459561,
+      "sha256": "72d713708513b6549c6151535f52e85cdcbc21dba5e8147caf60693de0e3fb99",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.38,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.294,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187400,
+      "sha256": "7bf11a3213a52db8053442186ad37b6db5e9ca03b60aef4db02b135ff8feacad",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.91,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-shore-morning-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 342958,
+      "sha256": "3f0e32c54fd50a7dfc5b9bf79528f9c44a526ac022037fe3ba760a7de5c228d4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.65,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.168,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor"
+    },
+    {
+      "id": "kids-shore-morning-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180065,
+      "sha256": "b2c9b6a56d9becf6912c0cb22cbbe33f69f7ac443b2bf379d62e316aae15ecb4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.73,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.166,
         "floor": 0.08
       },
       "refusal": null

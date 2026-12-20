@@ -37,7 +37,7 @@ export const BACKGROUND_CROSSFADE_SECONDS = 1;
 export type BackgroundSceneKind = "plate" | "clip";
 
 /** The two visual worlds the store holds. A film draws from one of them, never from both. */
-export type BackgroundFamily = "clay" | "paper-cut" | "painted" | "light";
+export type BackgroundFamily = "clay" | "paper-cut" | "painted" | "kids" | "light";
 
 /**
  * How to build a clip that is not committed as a file: the plate it starts from and the move that
@@ -62,8 +62,14 @@ export type BackgroundScene = {
   /** The content topic this scene suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
   /**
+   * The light the scene is in: night, dusk, dawn, day. A film holds one time of day, so the sequence
+   * rule needs this on the scene and not only on the catalogue row it came from.
+   */
+  timeOfDay?: string;
+  /**
    * The visual family the scene belongs to: `clay` (the narrative world), `paper-cut` (layered cut
-   * paper), `painted` (opaque gouache and tempera) or `light` (abstract light
+   * paper), `painted` (opaque gouache and tempera), `kids` (daylight, a place a child can name) or
+   * `light` (abstract light
    * plates for the short contemplative pieces). Two families in one film is the failure; two in the
    * store is a range, so the family travels with the scene and the sequence rather than being implied.
    */
@@ -84,6 +90,13 @@ export type BackgroundScene = {
   fileSeconds?: number;
   /** How to build the clip when it is not committed. Present on a clip with no path. */
   source?: BackgroundSceneSource;
+  /**
+   * What this scene was made from, when it was not made from a plate in the repo: a clip in the release
+   * asset names the asset file, a committed clip names its own file. The plate rule counts distinct
+   * identities, so a scene without one is not "its own plate" - it is a scene the rule cannot see, and
+   * that is an error rather than a refusal.
+   */
+  plateIdentity?: string;
   /**
    * Where the file lives when it is neither committed nor reproducible: an asset in a GitHub release.
    * The render job fetches and extracts it before the build, and BGSTORE_RELEASE_DIR names the directory.
@@ -171,6 +184,114 @@ export function sequenceDurationSeconds(sequence: BackgroundSequence): number {
 }
 
 /**
+ * A film's picture has to come from at least this many distinct plates.
+ *
+ * Four, not three. With scenes near the five-second ceiling and one-second crossfades, three plates
+ * spread evenly converge on about 43% of the runtime each and can never get under the third-of-runtime
+ * ceiling beside this constant - a floor that every failing film passes is not a floor. Four converge
+ * on about 32%, which is the first number that agrees with the ceiling.
+ */
+export const BACKGROUND_FILM_MIN_PLATES = 4;
+/** No single plate may carry more than this share of a film's runtime. */
+export const BACKGROUND_FILM_MAX_PLATE_SHARE = 1 / 3;
+
+/**
+ * Which plates a sequence draws on, and how much of the film each one carries.
+ *
+ * A scene names the plate it was made from, so a sequence of five scenes can still be one picture -
+ * and that is the defect this measures. The per-scene ceiling says no scene holds the frame more than
+ * five seconds; it says nothing about a film whose every scene came from the same still. The owner
+ * watched a 19-second film and asked why it was one scene rather than several: the rule was per scene
+ * and the experience is per film, so the rule now lives at the level he was looking at.
+ */
+export function sequencePlateSpread(
+  store: BackgroundStore,
+  sequence: BackgroundSequence,
+): { plates: string[]; shareByPlate: Map<string, number>; totalSeconds: number; largestShare: number } {
+  const ids = sequenceSceneIds(sequence);
+  const totalSeconds = sequenceDurationSeconds(sequence);
+  const shareByPlate = new Map<string, number>();
+  for (const [index, id] of ids.entries()) {
+    const scene = sceneById(store, id);
+    const plate = scene?.source?.plate ?? scene?.plateIdentity;
+    // A scene the rule cannot identify is not counted as a plate of its own: that would make every
+    // unidentified clip look like a distinct picture and pass a rule it was never measured against.
+    const key = plate ?? `unidentified:${id}`;
+    shareByPlate.set(key, (shareByPlate.get(key) ?? 0) + sceneRenderSecondsFor(sequence, index));
+  }
+  const drawn = totalSeconds > 0 ? totalSeconds : 1;
+  let largestShare = 0;
+  for (const [plate, seconds] of shareByPlate) {
+    // The crossfades mean the parts overlap the total; a share over 1 would be meaningless, so it is capped.
+    const share = Math.min(1, seconds / drawn);
+    shareByPlate.set(plate, Math.round(share * 1000) / 1000);
+    if (share > largestShare) largestShare = share;
+  }
+  return { plates: [...shareByPlate.keys()], shareByPlate, totalSeconds, largestShare: Math.round(largestShare * 1000) / 1000 };
+}
+
+/** A film holds one time of day: this share of its runtime has to sit in the same light. */
+export const BACKGROUND_FILM_MIN_TIME_SHARE = 0.6;
+
+/**
+ * How much of a film sits in its prevailing time of day.
+ *
+ * The same failure as mixing families, one level up: a night courtyard beside a sunset street is two
+ * worlds in one film, and the first mechanical rebalance of this store made exactly that film. The
+ * plate-spread rule could not see it, because every plate was distinct and every plate was in-family.
+ */
+export function sequenceTimeOfDaySpread(
+  store: BackgroundStore,
+  sequence: BackgroundSequence,
+): { prevailing: string | null; share: number } {
+  const ids = sequenceSceneIds(sequence);
+  const byTime = new Map<string, number>();
+  for (const [index, id] of ids.entries()) {
+    const time = sceneById(store, id)?.timeOfDay ?? "unknown";
+    byTime.set(time, (byTime.get(time) ?? 0) + sceneRenderSecondsFor(sequence, index));
+  }
+  let prevailing: string | null = null;
+  let best = 0;
+  let total = 0;
+  for (const [time, seconds] of byTime) {
+    total += seconds;
+    if (seconds > best) {
+      best = seconds;
+      prevailing = time;
+    }
+  }
+  return { prevailing, share: total > 0 ? Math.round((best / total) * 1000) / 1000 : 0 };
+}
+
+/** Why a sequence cannot make a film, in words a report can carry. Null means it can. */
+export function sequenceFilmRefusal(store: BackgroundStore, sequence: BackgroundSequence): string | null {
+  // First, the scenes the rule cannot see. A scene with no plate identity is an error, not a refusal:
+  // "this clip was not measured" and "this clip was measured and rejected" are different states, and
+  // folding them together is how a store fills with things nobody can account for.
+  const unidentified = sequenceSceneIds(sequence).filter((id) => {
+    const scene = sceneById(store, id);
+    return !scene?.source?.plate && !scene?.plateIdentity;
+  });
+  if (unidentified.length > 0) {
+    return `the rule cannot see ${unidentified.length} scene${unidentified.length === 1 ? "" : "s"} with no plate identity: ${unidentified.slice(0, 3).join(", ")}`;
+  }
+  const spread = sequencePlateSpread(store, sequence);
+  if (spread.plates.length < BACKGROUND_FILM_MIN_PLATES) {
+    return `${spread.plates.length} plate${spread.plates.length === 1 ? "" : "s"} for a film that needs ${BACKGROUND_FILM_MIN_PLATES}`;
+  }
+  const light = sequenceTimeOfDaySpread(store, sequence);
+  if (light.prevailing && light.prevailing !== "unknown" && light.share < BACKGROUND_FILM_MIN_TIME_SHARE - 0.001) {
+    return `its scenes split across times of day: only ${Math.round(light.share * 100)}% in ${light.prevailing}`;
+  }
+  if (spread.largestShare > BACKGROUND_FILM_MAX_PLATE_SHARE + 0.001) {
+    return `one plate carries ${Math.round(spread.largestShare * 100)}% of the film, over the ${Math.round(
+      BACKGROUND_FILM_MAX_PLATE_SHARE * 100,
+    )}% ceiling`;
+  }
+  return null;
+}
+
+/**
  * A sequence is usable when every scene in it is, it has enough of them to cover a film, and no scene
  * holds the frame longer than the ceiling - which is the rule that keeps one plate from carrying a
  * film's picture while the rest of the store sits unused.
@@ -186,6 +307,8 @@ export function sequenceIsUsable(store: BackgroundStore, sequence: BackgroundSeq
     // One film, one world: a sequence that mixes families is refused rather than rendered.
     if (family && scene.family && scene.family !== family) return false;
   }
+  // One film, several plates: the per-scene ceiling alone let a five-scene film be one picture.
+  if (sequenceFilmRefusal(store, sequence)) return false;
   return true;
 }
 

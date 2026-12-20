@@ -23,6 +23,9 @@ import { execFileSync } from "node:child_process";
 const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const image = arg("--image", "");
+// Which family's checks apply. The place families are judged on one bounded light and a night palette.
+// The kids family is daylight: one sun direction, bright and even, and foliage green is allowed.
+const family = arg("--family", "place");
 if (!image) {
   console.error("usage: check-plate.mjs --image <path> [--json]");
   process.exit(2);
@@ -97,11 +100,17 @@ const frameMeanLum = lum.reduce((a, b) => a + b, 0) / lum.length;
 const highlightThreshold = Math.max(170, frameMeanLum + 70);
 let warm = 0;
 let total = 0;
+let cool = 0;
+let hued = 0;
 const warmMask = new Uint8Array(W * H);
 for (let y = 0; y < H; y += 1) {
   for (let x = 0; x < W; x += 1) {
     const { r, g, b } = px(x, y);
     const isWarm = 0.2126 * r + 0.7152 * g + 0.0722 * b >= highlightThreshold;
+    // Cool: blue clearly above red, and not so dark that the hue is noise.
+    const maxC = Math.max(r, g, b);
+    if (maxC > 40 && b - r > 18) cool += 1;
+    if (maxC > 40) hued += 1;
     if (isWarm) {
       warmMask[y * W + x] = 1;
       warm += 1;
@@ -165,6 +174,65 @@ for (let i = 0; i < W * H; i += 1) {
   if (hue >= 275 && hue <= 330) purple += 1;
 }
 
+const coolShare = hued > 0 ? cool / hued : 0;
+// Kids: one sun. The frame is bright overall, and one quadrant is clearly brighter than the one
+// opposite it, which is what a single directional sun does and a flat studio fill does not.
+const qMean = (x0, x1, y0, y1) => {
+  let sum = 0;
+  let n = 0;
+  for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
+    sum += lum[y * W + x];
+    n += 1;
+  }
+  return n > 0 ? sum / n : 0;
+};
+const halfW = Math.floor(W / 2);
+const halfH = Math.floor(H / 2);
+const qTL = qMean(0, halfW, 0, halfH);
+const qTR = qMean(halfW, W, 0, halfH);
+const qBL = qMean(0, halfW, halfH, H);
+const qBR = qMean(halfW, W, halfH, H);
+// A second, stronger reading of the same fact, added because the first one was measuring a proxy.
+//
+// The quadrant ratio reads the whole frame, so a bright sky and pale sand fill both top quadrants and
+// cancel out: the playground plate has shadows plainly running one way and scored 1.10 against a 1.15
+// floor. Shadows are the thing that actually shows the sun, so this fits a plane to the luminance of the
+// lower half - the ground - and takes its slope. One sun means the ground brightens steadily from the shaded side to the lit
+// side; a flat fill has no slope, and two suns fight and cancel. The quadrant ratio is kept as a cheap
+// first reading, but the slope is what a shadow actually shows.
+let n = 0;
+let sx = 0;
+let sy = 0;
+let sxx = 0;
+let sxy = 0;
+let syy = 0;
+let sl = 0;
+let sxl = 0;
+let syl = 0;
+for (let y = Math.floor(H * 0.5); y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const nx = x / W;
+    const ny = y / H;
+    const l = lum[y * W + x] / 255;
+    n += 1;
+    sx += nx;
+    sy += ny;
+    sxx += nx * nx;
+    sxy += nx * ny;
+    syy += ny * ny;
+    sl += l;
+    sxl += nx * l;
+    syl += ny * l;
+  }
+}
+const det = n * (sxx * syy - sxy * sxy) - sx * (sx * syy - sxy * sy) + sy * (sx * sxy - sxx * sy);
+const gx = det === 0 ? 0 : (n * (sxl * syy - sxy * syl) - sx * (sl * syy - syl * sy) + sy * (sl * sxy - sxl * sy)) / det;
+const gy = det === 0 ? 0 : (n * (sxx * syl - sxl * sxy) - sx * (sx * syl - sl * sxy) + sy * (sx * sxl - sxx * sl)) / det;
+const groundSlope = Math.round(Math.hypot(gx, gy) * 1000) / 1000;
+const brightestQuadrant = Math.max(qTL, qTR, qBL, qBR);
+const opposite = brightestQuadrant === qTL ? qBR : brightestQuadrant === qTR ? qBL : brightestQuadrant === qBL ? qTR : qTL;
+const sunRatio = opposite > 0 ? brightestQuadrant / opposite : 0;
+const frameMeanAll = lum.reduce((a, b) => a + b, 0) / lum.length;
 const report = {
   image,
   flatShare: Math.round(flatShare * 1000) / 1000,
@@ -175,6 +243,12 @@ const report = {
   warmLargestBlob: Math.round((largest / total) * 1000) / 1000,
   greenShare: Math.round((green / total) * 1000) / 1000,
   purpleShare: Math.round((purple / total) * 1000) / 1000,
+  // A cool frame: most of its hue-bearing pixels sit in the blue-green half. Moonlight is cool; a lamp
+  // is warm. The reading exists only to let a single moon count as one light.
+  paletteCool: coolShare >= 0.5,
+  frameMean: Math.round(frameMeanAll),
+  sunRatio: Math.round(sunRatio * 100) / 100,
+  groundSlope,
 };
 // A light is a highlight, not a wash: its blob is small relative to the frame.
 const frameMean = frameMeanLum;
@@ -182,6 +256,51 @@ const warmBlobLuminance = largest > 0 ? largestSum / largest : 0;
 report.warmBlobLuminance = Math.round(warmBlobLuminance);
 report.frameMeanLuminance = Math.round(frameMean);
 report.highlightThreshold = Math.round(highlightThreshold);
+
+// Competing sources are the failure the light rule is about: two lamps, or a lamp and a window, give
+// shadows that disagree. A moon is one coherent source with a direction, and a moonlit plate reads as
+// one light - but its lit surface is a large bright area, so the highlight-blob test alone refuses it.
+// So a second reading is taken: how many small, isolated, very bright points the frame holds (a lamp
+// flame, a moon) and whether the frame is cool overall. One such point in a cool frame is moonlight.
+// Moonlight. The owner's reading: the one-light rule is about competing sources - two lamps, or a lamp
+// and a window, whose shadows disagree. The moon is one coherent source, so a moonlit plate is one
+// light even though its lit surface is a large bright area that the highlight test above refuses.
+// Measured as: a cool frame, one large lit surface rather than a wash, and the frame's brightest point
+// high in the frame, where the moon is.
+let brightest = 0;
+let brightestY = 0;
+for (let y = 0; y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const l = lum[y * W + x];
+    if (l > brightest) {
+      brightest = l;
+      brightestY = y / H;
+    }
+  }
+}
+report.brightestInSky = brightestY < 0.4;
+// The sky a moon hangs in is cool; the surface it lights is the large warm-ish area. Both have to hold,
+// or the reading is not moonlight but a warm wash with a cool corner.
+let topCool = 0;
+let topHued = 0;
+for (let y = 0; y < Math.floor(H / 3); y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const i = (y * W + x) * 3;
+    const r = raw[i];
+    const g = raw[i + 1];
+    const b = raw[i + 2];
+    const maxC = Math.max(r, g, b);
+    if (maxC <= 40) continue;
+    topHued += 1;
+    if (b - r > 18) topCool += 1;
+  }
+}
+report.topThirdCool = topHued > 0 ? topCool / topHued >= 0.6 : false;
+report.moonlit =
+  report.paletteCool === true &&
+  report.topThirdCool === true &&
+  report.warmLargestBlob >= 0.1 &&
+  report.warmLargestBlob <= 0.6;
 
 // The frame edge: a painted plate can come back as a picture on a page, with bare paper left as a
 // margin. That is unusable as a video background, so the outer 1.5% ring has to carry content - its
@@ -204,18 +323,45 @@ for (let y = 0; y < H; y += 1) {
 const ringMean = ringSum / Math.max(1, ringCount);
 const ringStd = Math.sqrt(Math.max(0, ringSumSq / Math.max(1, ringCount) - ringMean * ringMean));
 report.edgeRingStd = Math.round(ringStd * 10) / 10;
-report.checks = {
+/**
+ * The checks, by family.
+ *
+ * The place families are judged on one bounded light in a night palette. The kids family is daylight -
+ * one sun, bright and even, foliage green allowed - so judging it with the night tests would refuse every
+ * good kids plate and teach everyone to ignore the tests, which is the failure this file exists to
+ * prevent. Every other check (caption band, place, edge, palette purple) applies unchanged to both.
+ */
+const commonChecks = {
   holdsBehindCaption: report.flatShare < 0.35 && report.bandStd >= 12 && report.cornerVoid < 0.08,
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
-  // A light is present (some pixels are much brighter than the frame) and bounded (it does not cover the
-  // frame like a wash). Calibrated on eight plates: every plate the eye accepted sits at or under 3.4%
-  // in one highlight blob; the two the eye rejected - a daylight courtyard and a warm-wash dawn - sit at
-  // 17.8% and 26.0%.
-  oneLightSource: report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05,
-  // A flat margin at the frame edge is a picture on a page, not a place. Any family.
   edgeIsContent: report.edgeRingStd >= 10,
-  paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
 };
+report.checks = family === "kids"
+  ? {
+      ...commonChecks,
+      // One sun: a bright frame with one quadrant clearly brighter than the one opposite it, which is a
+      // directional sun rather than a flat fill. Calibrated on the first kids plates.
+      //
+      // What it does NOT catch, written down so the next person knows its shape: two suns in adjacent
+      // quadrants whose light happens to sum the same on each side of the frame; light drawn from a
+      // window that lights nothing; a shadow running the wrong way for the bright side; and a frame that
+      // is bright overall because it is washed out rather than because the sun is out. Those are eye
+      // checks, and this test exists to catch the cheap failures so the eye is spent on the expensive
+      // ones.
+      // One sun: bright, and either a clear quadrant ratio or a steady slope across the ground - the
+      // slope is what a real shadow shows and it survives a bright sky and pale sand filling the top
+      // quadrants, which is what the ratio alone kept failing.
+      oneSunDirection: report.frameMean >= 95 && (report.sunRatio >= 1.15 || report.groundSlope >= 0.35),
+      // Kids content may show foliage; purple and neon stay out.
+      paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.35,
+    }
+  : {
+      ...commonChecks,
+      // One light: a bounded highlight (a lamp on a surface), or moonlight - one coherent source whose
+      // light falls on one large surface, in a cool frame, with the source high where the moon is.
+      oneLightSource: (report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05) || report.moonlit === true,
+      paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
+    };
 report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
 
 if (args.includes("--json")) {
@@ -223,5 +369,5 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
-  console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}`);
+  console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

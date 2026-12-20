@@ -75,6 +75,20 @@ sequence whose scenes are not all in its family, and the render records the fami
 row (`content.render.background.family`) with every scene it drew - which is what lets a published film
 be attributed to the scenes that made it when the store is steered by how films perform.
 
+## The controlled vocabularies
+
+A scene's fields are checked against fixed lists, and a value outside one fails the build loudly rather
+than being accepted quietly. Two of them will catch you while adding a plate:
+
+- **subject** - `desert`, `water`, `sky`, `mountain`, `mosque`, `city`, `interior`, `forest`, `cave`,
+  `ruins`, `street`, `field`, `abstract`, `landscape`. A garden is `field`. There is no `nature`: the
+  list names places, and `nature` is a category of places, which is exactly the kind of value that makes
+  a field impossible to query later.
+- **mood**, **timeOfDay** and the family names are the same shape: a closed list, printed in the failure
+  message when a value is wrong. If a plate genuinely needs a new value, add it to the list in the same
+  commit and say why in the message - a value that is accepted without being added is a value nobody can
+  find afterwards.
+
 ## The motion floor
 
 **50% frame change.** A clip below it does not go in the pool at all.

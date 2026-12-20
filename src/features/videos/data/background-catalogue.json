@@ -18318,7 +18318,7 @@
       "family": "clay",
       "subject": "city",
       "mood": "calm",
-      "timeOfDay": "night",
+      "timeOfDay": "dusk",
       "topic": "adhkar",
       "pickerId": "adhkar-street-lamps",
       "orientation": "vertical",
@@ -18402,7 +18402,7 @@
       "family": "clay",
       "subject": "city",
       "mood": "reflective",
-      "timeOfDay": "night",
+      "timeOfDay": "dusk",
       "topic": "adhkar",
       "pickerId": "adhkar-street-push",
       "orientation": "vertical",
@@ -20591,7 +20591,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-lane-paper-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20673,7 +20673,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-lane-paper-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20755,7 +20755,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-niche-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20837,7 +20837,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "adhkar-room-niche-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -20919,7 +20919,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "story-courtyard-night-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21001,7 +21001,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "story-courtyard-night-pan",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21083,7 +21083,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "quran-gate-dusk-pull",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21165,7 +21165,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "quran-gate-dusk-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21247,7 +21247,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "hadith-trench-night-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21329,7 +21329,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "hadith-trench-night-pan",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21411,7 +21411,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "general-courtyard-painted-push",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21493,7 +21493,7 @@
         "pageUrl": "scripts/background-store/render-scene.mjs",
         "fileUrl": null,
         "title": "general-courtyard-painted-sway",
-        "fetchedAt": "2026-12-20T00:27:00.474Z"
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
       },
       "licence": {
         "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
@@ -21532,6 +21532,1072 @@
         "lastUsedAt": null
       },
       "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-room-painted-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-room-painted-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.12,
+        "changingPairs": 100,
+        "recipe": "push on painted-room-niche-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-room-painted-push",
+        "fetchedAt": "2026-12-20T01:52:36.920Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+          "move": "push",
+          "breath": 0.02,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-room-painted-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-room-painted-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on painted-room-niche-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-room-painted-sway",
+        "fetchedAt": "2026-12-20T01:52:36.921Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-room-niche-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-room-niche-night.jpg",
+          "move": "sway-gentle",
+          "breath": 0.022,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-shore-painted-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-shore-painted-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "changingPairs": 83.3,
+        "recipe": "push on painted-shore-moonlight.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-shore-painted-push",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+          "move": "push",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-shore-painted-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-shore-painted-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.54,
+        "changingPairs": 100,
+        "recipe": "pan-lr on painted-shore-moonlight.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-shore-painted-pan",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+          "move": "pan-lr",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-rooftop-painted-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-rooftop-painted-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.62,
+        "changingPairs": 91.7,
+        "recipe": "push on painted-rooftop-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-rooftop-painted-push",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+          "move": "push",
+          "breath": 0.016,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "general-rooftop-painted-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "painted",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "topic": "general",
+      "pickerId": "general-rooftop-painted-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.89,
+        "changingPairs": 100,
+        "recipe": "pan-lr on painted-rooftop-night.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "general-rooftop-painted-pan",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate painted-rooftop-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/painted-rooftop-night.jpg",
+          "move": "pan-lr",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-classroom-day-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-classroom-day-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.58,
+        "changingPairs": 95.8,
+        "recipe": "push on kids-classroom-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-classroom-day-push",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-classroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-classroom-day.jpg",
+          "move": "push",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-classroom-day-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-classroom-day-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.03,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on kids-classroom-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-classroom-day-sway",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-classroom-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-classroom-day.jpg",
+          "move": "sway-gentle",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-garden-day-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "field",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-garden-day-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.68,
+        "changingPairs": 100,
+        "recipe": "push on kids-garden-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-garden-day-push",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-garden-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-garden-day.jpg",
+          "move": "push",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-garden-day-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-garden-day-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.58,
+        "changingPairs": 100,
+        "recipe": "pan-lr on kids-garden-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-garden-day-pan",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-garden-day.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-garden-day.jpg",
+          "move": "pan-lr",
+          "breath": 0.01,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-playground-day-push",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-playground-day-push",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.38,
+        "changingPairs": 95.8,
+        "recipe": "push on kids-playground-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-playground-day-push",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-playground-day.jpg",
+          "move": "push",
+          "breath": 0.012,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-playground-day-sway",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-playground-day-sway",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.91,
+        "changingPairs": 95.8,
+        "recipe": "sway-gentle on kids-playground-day.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-playground-day-sway",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-playground-day.jpg",
+          "move": "sway-gentle",
+          "breath": 0.014,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
+    },
+    {
+      "id": "kids-shore-morning-pan",
+      "kind": "video",
+      "category": "procedural",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "topic": "kids",
+      "pickerId": "kids-shore-morning-pan",
+      "orientation": "vertical",
+      "aspect": "9:16",
+      "durationSeconds": 5,
+      "loops": true,
+      "native": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "aspect": "9:16"
+      },
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "cropStrategy": "none",
+        "upscaleFactor": 1,
+        "subjectPreservedInCrop": true,
+        "cropNote": "Rendered at delivery size from a clay plate by scripts/background-store/render-scene.mjs; nothing is cropped."
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.73,
+        "changingPairs": 100,
+        "recipe": "pan-lr on kids-shore-morning.jpg"
+      },
+      "motionBand": "high",
+      "motionFloor": "pass",
+      "source": {
+        "site": "own render",
+        "pageUrl": "scripts/background-store/render-scene.mjs",
+        "fileUrl": null,
+        "title": "kids-shore-morning-pan",
+        "fetchedAt": "2026-12-20T01:52:36.922Z"
+      },
+      "licence": {
+        "name": "Own work - rendered from a recipe in this repo over an own-generated clay plate",
+        "url": "scripts/background-store/render-scene.mjs",
+        "readOn": "2026-12-20",
+        "commercialUse": true,
+        "attributionRequired": false,
+        "redistribution": "allowed",
+        "restrictions": [
+          "Objects, places and light only: no human figure of any kind in any frame."
+        ],
+        "whyItMatters": "No third-party right: the plate is ours and the move is a filter in this repo."
+      },
+      "licenceLine": "Rendered by ZIKR from the clay plate kids-shore-morning.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "destinations": [
+        "film",
+        "public"
+      ],
+      "storage": {
+        "cloudinary": {
+          "publicId": null,
+          "delivery": "upload",
+          "url": null
+        },
+        "recipe": {
+          "plate": "media/background-store/plates/kids-shore-morning.jpg",
+          "move": "pan-lr",
+          "breath": 0.01,
+          "grain": 4,
+          "seconds": 5
+        }
+      },
+      "usage": {
+        "filmsUsed": 0,
+        "lastUsedFilmId": null,
+        "lastUsedAt": null
+      },
+      "screenedAt": "2026-12-20"
     }
   ],
   "screened": {
@@ -21547,9 +22613,20 @@
       "id": "adhkar-warm",
       "topic": "adhkar",
       "plateIds": [
-        "set-02-town-street",
         "set-08-interior-room",
-        "set-10-well-palms"
+        "set-10-well-palms",
+        "set-11-trench-line",
+        "set-05-desert-valley",
+        "set-04-shore",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21558,7 +22635,18 @@
       "plateIds": [
         "set-03-town-gate",
         "set-02-town-street",
-        "set-10-well-palms"
+        "adhkar-camp-fire",
+        "adhkar-sea-night",
+        "adhkar-room-niche-push",
+        "quran-night-sea-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21567,7 +22655,18 @@
       "plateIds": [
         "set-04-shore",
         "set-10-well-palms",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "quran-desert-push",
+        "quran-desert-sway",
+        "quran-well-palms-pan"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21576,7 +22675,18 @@
       "plateIds": [
         "set-09-night-camp",
         "set-01-night-sea",
-        "set-03-town-gate"
+        "set-03-town-gate",
+        "quran-night-sea-push",
+        "quran-night-sea-sway",
+        "quran-night-camp-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21585,7 +22695,18 @@
       "plateIds": [
         "set-02-town-street",
         "set-03-town-gate",
-        "set-11-trench-line"
+        "hadith-trench-night-sway",
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "quran-night-sea-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21594,7 +22715,18 @@
       "plateIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
-        "set-11-trench-line"
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "set-04-shore",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21603,7 +22735,18 @@
       "plateIds": [
         "set-10-well-palms",
         "set-04-shore",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21612,7 +22755,18 @@
       "plateIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
-        "set-11-trench-line"
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "set-04-shore",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21621,7 +22775,18 @@
       "plateIds": [
         "set-02-town-street",
         "set-03-town-gate",
-        "set-08-interior-room"
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "quran-night-sea-push",
+        "quran-night-sea-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21630,7 +22795,18 @@
       "plateIds": [
         "set-04-shore",
         "set-10-well-palms",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21639,7 +22815,18 @@
       "plateIds": [
         "set-03-town-gate",
         "set-02-town-street",
-        "set-08-interior-room"
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "quran-night-sea-push",
+        "quran-night-sea-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21652,8 +22839,7 @@
         "quran-town-street-pan",
         "quran-night-sea-sway",
         "quran-night-camp-sway",
-        "quran-rock-interior-pan",
-        "quran-town-gate-pull"
+        "quran-rock-interior-pan"
       ],
       "sceneSeconds": [
         4.8,
@@ -21661,8 +22847,7 @@
         4.6,
         4.9,
         4.3,
-        4.7,
-        4.5
+        4.7
       ]
     },
     {
@@ -21670,20 +22855,20 @@
       "topic": "quran",
       "family": "clay",
       "sceneIds": [
-        "quran-shore-pull",
-        "quran-shore-pan",
         "quran-well-palms-pan",
         "quran-desert-push",
-        "quran-well-palms-pull",
-        "quran-desert-sway"
+        "quran-desert-sway",
+        "set-05-desert-valley",
+        "set-04-shore",
+        "quran-trench-sway"
       ],
       "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
         4.9,
         4.3,
-        4.6,
-        4.4,
-        4.8,
-        4.2
+        4.7
       ]
     },
     {
@@ -21693,18 +22878,18 @@
       "sceneIds": [
         "set-09-night-camp",
         "quran-night-sea-push",
-        "set-04-shore",
-        "quran-shore-pan",
         "quran-rock-interior-pan",
-        "set-01-night-sea"
+        "set-01-night-sea",
+        "quran-night-sea-sway",
+        "quran-night-camp-push"
       ],
       "sceneSeconds": [
-        4.6,
-        4.4,
         4.8,
+        4.4,
+        4.6,
+        4.9,
         4.3,
-        4.7,
-        4.5
+        4.7
       ]
     },
     {
@@ -21713,19 +22898,19 @@
       "family": "clay",
       "sceneIds": [
         "quran-interior-push",
-        "quran-rock-interior-pan",
-        "quran-well-palms-pull",
         "quran-trench-sway",
-        "quran-town-gate-pull",
-        "quran-desert-sway"
+        "quran-desert-sway",
+        "set-05-desert-valley",
+        "set-04-shore",
+        "quran-desert-push"
       ],
       "sceneSeconds": [
-        4.5,
         4.8,
-        4.3,
-        4.7,
         4.4,
-        4.6
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21735,17 +22920,15 @@
       "sceneIds": [
         "adhkar-gate-dusk",
         "adhkar-street-lamps",
-        "adhkar-room-lamp",
-        "adhkar-gate-sway",
-        "adhkar-street-push",
-        "adhkar-room-sway"
+        "adhkar-trench-dusk",
+        "quran-well-palms-pull",
+        "quran-town-gate-pull"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
-        4.5,
-        4.7,
+        4.9,
         4.3
       ]
     },
@@ -21755,19 +22938,19 @@
       "family": "clay",
       "sceneIds": [
         "adhkar-room-lamp",
-        "adhkar-room-sway",
-        "adhkar-camp-fire",
         "adhkar-well-sway",
-        "adhkar-camp-sway",
-        "adhkar-street-lamps"
+        "set-11-trench-line",
+        "set-05-desert-valley",
+        "set-04-shore",
+        "quran-desert-push"
       ],
       "sceneSeconds": [
-        4.7,
-        4.3,
-        4.9,
+        4.8,
         4.4,
         4.6,
-        4.5
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21777,18 +22960,18 @@
       "sceneIds": [
         "adhkar-sea-night",
         "adhkar-camp-sway",
-        "adhkar-well-sway",
-        "adhkar-camp-fire",
-        "adhkar-sea-night",
-        "adhkar-trench-dusk"
+        "set-02-town-street",
+        "adhkar-room-niche-push",
+        "set-03-town-gate",
+        "quran-night-sea-push"
       ],
       "sceneSeconds": [
-        4.9,
-        4.5,
-        4.3,
-        4.6,
+        4.8,
         4.4,
-        4.8
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -21796,20 +22979,18 @@
       "topic": "adhkar",
       "family": "clay",
       "sceneIds": [
-        "adhkar-well-morning",
-        "adhkar-well-sway",
         "adhkar-gate-dusk",
-        "adhkar-room-sway",
         "adhkar-street-push",
-        "adhkar-trench-dusk"
+        "adhkar-trench-dusk",
+        "quran-well-palms-pull",
+        "quran-town-gate-pull"
       ],
       "sceneSeconds": [
-        4.6,
         4.8,
         4.4,
-        4.7,
-        4.3,
-        4.5
+        4.6,
+        4.9,
+        4.3
       ]
     },
     {
@@ -21881,19 +23062,57 @@
       "family": "clay",
       "sceneIds": [
         "story-courtyard-night-push",
-        "story-courtyard-night-pan",
         "hadith-trench-night-sway",
         "adhkar-room-niche-push",
-        "hadith-trench-night-pan",
-        "adhkar-room-niche-sway"
+        "set-02-town-street",
+        "set-03-town-gate",
+        "set-09-night-camp"
       ],
       "sceneSeconds": [
-        4.7,
-        4.3,
-        4.6,
-        4.4,
         4.8,
-        4.5
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "story-night-six-plates",
+      "topic": "story",
+      "family": "clay",
+      "sceneIds": [
+        "story-courtyard-night-pan",
+        "hadith-trench-night-pan",
+        "adhkar-room-niche-sway",
+        "quran-night-sea-push",
+        "quran-rock-interior-pan",
+        "quran-night-camp-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "kids-day-places",
+      "topic": "kids",
+      "family": "kids",
+      "sceneIds": [
+        "kids-classroom-day-push",
+        "kids-garden-day-pan",
+        "kids-playground-day-sway",
+        "kids-shore-morning-pan"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9
       ]
     },
     {
@@ -21902,17 +23121,15 @@
       "family": "painted",
       "sceneIds": [
         "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
-        "general-courtyard-painted-push",
-        "general-courtyard-painted-sway",
-        "general-courtyard-painted-push"
+        "general-room-painted-sway",
+        "general-shore-painted-push",
+        "general-rooftop-painted-push"
       ],
       "sceneSeconds": [
-        4.9,
-        4.3,
-        4.6,
+        4.8,
         4.4,
-        4.7
+        4.6,
+        4.9
       ]
     }
   ],

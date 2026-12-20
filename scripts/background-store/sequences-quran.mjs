@@ -156,11 +156,36 @@ const PLATES = [
     sceneSeconds: [4.7, 4.3, 4.6, 4.4, 4.8, 4.5],
   },
   {
+    // Six plates, six moves, one night. Built to answer the owner's question directly: a film that is
+    // several pictures rather than one picture with several moves. Every plate is one he has seen.
+    id: "story-night-six-plates",
+    topic: "story",
+    family: "clay",
+    sceneIds: [
+      "story-courtyard-night-pan",
+      "hadith-trench-night-pan",
+      "adhkar-room-niche-sway",
+      "quran-night-sea-push",
+      "quran-rock-interior-pan",
+      "quran-night-camp-sway",
+    ],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.9, 4.3, 4.7],
+  },
+  {
+    // The kids family, daylit: four plates, four moves, four places a child names. Four is the floor, so
+    // this film is four scenes and its largest plate carries about a third of it.
+    id: "kids-day-places",
+    topic: "kids",
+    family: "kids",
+    sceneIds: ["kids-classroom-day-push", "kids-garden-day-pan", "kids-playground-day-sway", "kids-shore-morning-pan"],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.9],
+  },
+  {
     id: "general-painted-courtyard",
     topic: "general",
     family: "painted",
-    sceneIds: ["general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push", "general-courtyard-painted-sway", "general-courtyard-painted-push"],
-    sceneSeconds: [4.9, 4.3, 4.6, 4.4, 4.7],
+    sceneIds: ["general-courtyard-painted-push", "general-room-painted-sway", "general-courtyard-painted-sway", "general-room-painted-push", "general-courtyard-painted-push", "general-room-painted-sway"],
+    sceneSeconds: [4.9, 4.3, 4.6, 4.4, 4.7, 4.5],
   },
 ];
 
