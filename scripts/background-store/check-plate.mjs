@@ -657,16 +657,39 @@ function inkWashStats() {
   // warm source. The accent is a hue, so it is read as a hue: red 55+ above blue, and not so dark that the
   // measurement is noise. Calibration plates 0.0005 / 0.0018 / 0.0048 / 0.0082; a solid ochre field, the
   // control for "the accent became the picture", measures 1.000. The ceiling is 0.05.
+  // Neutrality: the ink must be neutral, not merely free of green and violet. The greenShare and purpleShare
+  // readings cannot see a *blue* cast, so a plate whose shadows drifted to indigo passed every number the
+  // family had while sitting in a different palette from its siblings - one hue too many, which the owner
+  // caught by eye. This measures it: the share of non-accent pixels whose Lab b* is below -3, i.e. actually
+  // blue rather than warm-neutral paper. Measured across the ten plates: nine read 0.0000, the indigo one
+  // 0.0262. Ceiling 0.005. The 5th percentile of b* is printed beside it as the evidence, because a share can
+  // hide a small very-blue region that a percentile will not.
   let accent = 0;
+  let blue = 0;
+  let kept = 0;
+  const bStars = [];
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     const { r, g, b } = px(x, y);
-    if (r - b >= 55 && r >= 110) accent += 1;
+    if (r - b >= 55 && r >= 110) { accent += 1; continue; }
+    kept += 1;
+    const lin = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const R = lin(r), G = lin(g), B = lin(b);
+    const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047;
+    const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    const Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const bStar = 200 * (f(Y) - f(Z));
+    if (bStar < -3) blue += 1;
+    bStars.push(bStar);
   }
+  bStars.sort((a, b) => a - b);
   return {
     inkP2: at(0.02),
     paperP98: at(0.98),
     dryEdge: Math.round((steps / pairs) * 1000) / 1000,
     accentShare: Math.round((accent / (W * H)) * 10000) / 10000,
+    blueShare: Math.round((blue / Math.max(1, kept)) * 10000) / 10000,
+    bStarP05: Math.round(bStars[Math.round((bStars.length - 1) * 0.05)] * 100) / 100,
   };
 }
 
@@ -682,6 +705,7 @@ report.checks = family === "ink-wash"
         paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && ink.accentShare <= 0.05,
         // One warm stroke, or the one plate named above and nothing else. See UNACCENTED_INK_PLATES.
         accentIsDeliberate: ink.accentShare > 0 || UNACCENTED_INK_PLATES.includes(base),
+        inkIsNeutral: ink.blueShare <= 0.005,
       };
     })()
   : family === "kids"
@@ -755,6 +779,6 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
-  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.accentShare}`);
+  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.accentShare}  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

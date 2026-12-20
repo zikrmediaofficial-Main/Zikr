@@ -252,6 +252,8 @@ the three plates below and on two controls built from the failure sentence itsel
 | `paperIsLight` | 98th luminance percentile is paper | 240 / 225 / 239 | 214 | 228 | >= 190 |
 | `inkIsDark` | 2nd luminance percentile is ink | 88 / 39 / 43 | 124 | 66 | <= 100 |
 | `paletteClean` | no green, no violet, and the ochre accent is a stroke | accent 0.0018 / 0.0079 / 0.0006 | - | - | <= 0.05 |
+| `accentIsDeliberate` | one warm stroke, except the one named cold plate | 0.0006-0.0092, shore 0 | - | - | > 0 |
+| `inkIsNeutral` | no cool cast: share of non-accent pixels with Lab b* below -3 | 0.0000 on all nine | - | - | <= 0.005 |
 
 The second control is the one worth keeping: the room plate blurred until it has no edge, which is grey fog
 made *out of* a good plate - the right values, the right palette, no dried edge. It fails `dryEdgeIsContent`
@@ -265,9 +267,15 @@ the frame, which is the composition the register asks for. A brightness ceiling 
 fix was to measure the hue the rule is actually about. A solid ochre field, the control for "the accent became
 the picture", measures 1.000 against a ceiling of 0.05.
 
-What the reading does not catch, so nobody reads its pass as the only proof: a multi-colour watercolour whose
-colours happen to be neutral; a plate with one hard edge and soft fog everywhere else; bloom structure absent
-while edges are present; and every question of composition. Those are eye checks.
+What the reading does not catch, so nobody reads its pass as the only proof: a plate with one hard edge and soft
+fog everywhere else; bloom structure absent while edges are present; a repeated motif stamped at the same size
+in two places (the shore's first cloud pair passed every number); and every question of composition. Those are
+eye checks.
+
+Two of these checks were built *after* a plate passed everything and was still wrong - the palette ceiling that
+would have refused the family's own light, and the neutrality reading that a blue cast walked straight past. The
+lesson both times was the same: a number that measures one property can be satisfied by a plate that breaks the
+rule the property stands for, so each new failure gets a measurement, and the eye keeps the last word.
 
 **Kept-generation record.** The three calibration plates, all generated on 2026-12-20 and all looked at:
 
@@ -291,10 +299,14 @@ Then the next cells from the matrix, made after the owner read all three and sai
 - `ink-wash-cave-dusk` (cave / dusk) - a rock cave mouth opening onto bare paper dusk light, washes with hard
   dried edges on every ledge, one ochre stroke where the light catches the lip.
 
-- `ink-wash-desert-moon` (desert / moon) - dune ridges as broad washes with the pigment pooled along each crest
-  and indigo in every far-side shadow, a small moon left as untouched paper, wind-cut sand in dry brush, and one
-  ochre stroke along a broken thorn stem in the near corner. The first attempt came back with no warm accent at
-  all and was refused by the rule below, not by eye.
+- `ink-wash-desert-moon` (desert / moon) - dune ridges as broad washes with the pigment pooled along each crest,
+  a small moon left as untouched paper, wind-cut sand in dry brush, and one thin ochre stroke where the moon
+  catches the lip of a dune. **Made three times.** The first had no warm accent at all and was refused by
+  `accentIsDeliberate`. The second carried indigo in the far-side shadows and passed every number the family
+  had - the green and purple shares cannot see blue - while sitting in a different palette from its siblings;
+  the owner caught it by eye and the fix was `inkIsNeutral`, which measures the Lab b* of every non-accent pixel
+  and refuses a cool cast. The third is neutral ink throughout, with the accent as a thin line rather than the
+  loudest stroke in the frame.
 - `ink-wash-shore-overcast` (shore / overcast) - flat sea in three long washes with the pigment pooled along each
   edge, wet sand with a shallow pool, a low headland, overcast sky. **The family's one unaccented plate**, by the
   owner's ruling: a family needs one cold plate and an overcast shore is the right place for it. The first
