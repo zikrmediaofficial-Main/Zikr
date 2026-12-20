@@ -480,6 +480,61 @@ function cardBodyFor(
  * the row carries the body the film will draw. Anything that claims Quran or
  * hadith is measured against the repository's mushaf or the library row.
  */
+/**
+ * The window a Quran row declares, read the three ways a row states it: `surahId` with
+ * `fromAyah`/`toAyah`, a `quranWindow` object, or the `quran:107:1-7` source id. Null when
+ * the row names no surah at all, which the card check refuses as `not_measured`.
+ */
+export function quranWindowOf(content: Record<string, unknown>): {
+  surahId: number | null;
+  fromAyah: number | null;
+  toAyah: number | null;
+} {
+  const window = objectField(content.quranWindow);
+  const fromSourceId = windowFromSourceId(content.sourceId);
+  return {
+    surahId:
+      positiveInteger(content.surahId) ??
+      fromSourceId.surahId ??
+      positiveInteger(window.surahId),
+    fromAyah:
+      positiveInteger(window.fromAyah) ??
+      positiveInteger(content.fromAyah) ??
+      fromSourceId.fromAyah,
+    toAyah:
+      positiveInteger(window.toAyah) ??
+      positiveInteger(content.toAyah) ??
+      fromSourceId.toAyah,
+  };
+}
+
+/**
+ * The text the card SHOULD draw for the window a Quran row declares, taken from the
+ * repository's mushaf. This is what the proof's negative control starts from: the right
+ * text, then one letter of it changed. It returns null for a row that is not a Quran film
+ * or that names no window, so a caller can tell "nothing to control" from "control passed".
+ */
+export function quranCardTextFromMushaf(
+  content: Record<string, unknown>,
+  corpus: MushafCorpus
+): string | null {
+  const type = String(content.type ?? content.sourceType ?? "").trim();
+  if (type !== "quran") return null;
+  const window = quranWindowOf(content ?? {});
+  if (!window.surahId) return null;
+  const ayahCount = corpus.ayahCount(window.surahId);
+  if (!ayahCount) return null;
+  const from = window.fromAyah ?? 1;
+  const to = window.toAyah ?? ayahCount;
+  const parts: string[] = [];
+  for (let ayahNumber = from; ayahNumber <= to; ayahNumber += 1) {
+    const raw = corpus.ayah(window.surahId, ayahNumber);
+    if (raw === null) return null;
+    parts.push(displayedAyahText(window.surahId, ayahNumber, raw));
+  }
+  return parts.length ? parts.join(" ") : null;
+}
+
 export async function measureVerseCheck(
   input: MeasureVerseCheckInput
 ): Promise<VerseGateCheck> {
@@ -488,12 +543,7 @@ export async function measureVerseCheck(
   const cardText = cardBodyFor(content, input.cardText);
 
   if (type === "quran") {
-    const window = objectField(content.quranWindow);
-    const fromSourceId = windowFromSourceId(content.sourceId);
-    const surahId =
-      positiveInteger(content.surahId) ??
-      fromSourceId.surahId ??
-      positiveInteger(window.surahId);
+    const window = quranWindowOf(content);
     const quranAyahs = Array.isArray(content.quranAyahs)
       ? (content.quranAyahs as Array<Record<string, unknown>>).map(ayah => ({
           ayahNumber: Number(ayah?.ayahNumber) || 0,
@@ -501,15 +551,9 @@ export async function measureVerseCheck(
         }))
       : [];
     return checkQuranCard({
-      surahId: surahId ?? Number.NaN,
-      fromAyah:
-        positiveInteger(window.fromAyah) ??
-        positiveInteger(content.fromAyah) ??
-        fromSourceId.fromAyah,
-      toAyah:
-        positiveInteger(window.toAyah) ??
-        positiveInteger(content.toAyah) ??
-        fromSourceId.toAyah,
+      surahId: window.surahId ?? Number.NaN,
+      fromAyah: window.fromAyah,
+      toAyah: window.toAyah,
       cardText,
       quranAyahs,
       corpus: input.corpus,

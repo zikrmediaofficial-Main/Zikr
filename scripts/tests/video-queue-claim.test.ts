@@ -688,7 +688,7 @@ test("video social queue expansion preserves active publisher leases and compare
   )?.[1] ?? "";
   assert.match(processingBranch, /newlyEnabledTargets\.length\s*>\s*0/);
   assert.match(processingBranch, /queueSupplementalTargets\(newlyEnabledTargets\)/);
-  assert.match(processingBranch, /return\s+["']queued["']/);
+  assert.match(processingBranch, /return\s+\{\s*status:\s*["']queued["']\s*\}/);
   assert.match(videoWorkerSource, /buildVideoSocialQueueUpdateFilter\s*\(\s*existing\.id,\s*existing\.status,\s*existing\.updated_at\s*\)/);
   assert.match(videoWorkerSource, /const\s+latest\s*=\s*await\s+findSocialQueueByAutomationKey\(socialKey,\s*signal\)/);
   assert.match(videoWorkerSource, /queueSupplementalTargets\(latestNewTargets\)/);
