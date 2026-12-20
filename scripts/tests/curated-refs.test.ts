@@ -76,7 +76,10 @@ console.log("curated refs: eight verified, three refused on purpose, briefs kept
 // whose caption is true and whose claim is not. Each span was read against the surah at both ends.
 const storyById = new Map(CURATED_STORY_SOURCES.map((entry) => [entry.id, entry]));
 const spans: Record<string, [number, number, number]> = {
-  "curated-story-yusuf": [12, 4, 100],
+  // 4-18, not 4-100: the entry told one film what it would need ninety-seven verses for, so it now
+  // names the episode it narrates (the dream, the well, the false blood, «فصبر جميل») and carries
+  // prose read against that span. The pin follows the entry, which is the point of pinning it.
+  "curated-story-yusuf": [12, 4, 18],
   "curated-story-musa": [28, 3, 46],
   "curated-story-nuh": [11, 25, 48],
   "curated-story-ayyub": [21, 83, 84],
