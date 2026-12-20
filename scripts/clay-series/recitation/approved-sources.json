@@ -836,5 +836,15 @@
       ],
       "reciters_note": "The licence is the provider's. A reciter listed here is a record of what was verified and when, not a separate licence: the terms cover the provider's content, and the next reciter served from the same place needs a line here, not a decision."
     }
+  ],
+  "policy_changes": [
+    {
+      "date": "2026-12-20",
+      "change": "The renderer may fetch a per-ayah file directly from an approved provider when the chapter has no bundled recording.",
+      "basis": "Terms 3.1(c): direct audio URLs may be fetched and the files kept no longer than one week unless the offline-download conditions are met, and may not be rehosted. A per-ayah fetch at render time is that fetch.",
+      "why": "Until today the only filmable verses were the short surahs, because the bundled set is chapter-level and needs measured boundaries. Every long surah was refused with 'no saved recitation', which read like a missing verse and was really a missing policy decision. Decided by main on 2026-12-20; recorded here so the next person reading that refusal knows the audio path is per-ayah by decision, not by accident.",
+      "unchanged": "A bundled recording still wins where one exists. The provider check is this register, not a second list: a host it never named is refused, and so is a reciter no entry records.",
+      "code": "perAyahAudioDecision / resolveQuranPerAyahSource in src/features/videos/services/video-sources.ts"
+    }
   ]
 }
