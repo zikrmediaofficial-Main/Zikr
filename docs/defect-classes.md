@@ -22,10 +22,13 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 15 | A mechanism that exists and is never called (a purge route with no caller, a watchdog with nothing to watch, a cache header nothing honours) | partly | no | review question: for every mechanism, name its caller |
 | 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
 | 18 | An instrument cannot tell its own incomplete run from its subject's failure (a proof whose child was cut short reads as a defect in the guard; a killed sweep reads as "nothing measured"; a run's colour read as the site's state) | partly | partial | proposed: the proof checks `result.error`, verifies its own scaffolding, and runs the bare case twice — see below |
+| 19 | A contract test pins the spelling of an expression instead of the behaviour it guards, so a correct rewrite reads as a regression and a wrong one that keeps the spelling passes | no | partly | three instances on 2026-12-20; the rule below is the guard, not a script |
+| 20 | A count is quoted from an analytics surface with a label it did not have - a total read as a subset, a median read as a maximum, a ceiling read as a measurement | no | no | the rule below: check the label against the dimension the count was grouped by |
+| 21 | An identifier is written that was never read from a source - a sha, a run id, a PR number - because a sentence needed one | no | no | the rule below: no identifier appears unless it was read back in this session; if it was not read, say the thing without the value |
 
 ## Counts
 
-17 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+20 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -255,21 +258,121 @@ loudly is a nuisance; an instrument that fails into a verdict is a source of wro
 is hardest to see exactly when it agrees with what someone already suspected. When a check reports a
 result, the first question is not "is it right" but "did it run".
 
-**A fourth instance, the same night, and this one was mine.** Running the after-deploy proof, I polled
-the site with cache-busted requests in tight loops. The zone's bot protection started answering, and
-its block page arrives as `503` with a 17-byte body reading `error code: 1102` - the same status a
-Worker out of CPU returns. I reported "English routes are answering 503, error 1102, visitor-visible"
-to main before reading the body. The body was Cloudflare's block page, and it named my own egress IP.
-
-What should have given it away, and did not until I looked: `/en/videos` answered `200` from cache and
-`503` on a cache miss. A firewall does that; a Worker does not. And a 17-byte body in 90 milliseconds
-is not a site whose render exceeded its CPU limit, it is a site answering with a door.
-
-The lesson is the class's own: read the body of the failing response before naming its cause, and ask
-whether the instrument or the subject produced it. A block aimed at the prober looks exactly like an
-outage to the prober. The correction was sent within two minutes; the alarm should never have been
-sent at all.
-
 The general form: **a verdict from an instrument is only about its subject if the instrument can
 prove it ran.** Every one of these three was believable because it produced a number or a colour,
 and a number looks like a measurement until you ask what it counted.
+
+
+## Class 19, recorded 20 December: a contract test that measures spelling instead of behaviour
+
+Three failures in one night, on three unrelated branches, each green locally and red in the gate for
+the same reason: the test asserted the source text of the thing it was guarding rather than what the
+thing does.
+
+1. **The Mushaf page.** `video-master-playback.test.ts` required the literal
+   `await masterAnswers(directVideoUrl as string)`. The branch wrapped that argument in a ternary to
+   resolve a site-relative master path before probing it - better behaviour, same rule - and the test
+   went red because the argument's spelling changed.
+2. **The poster glyph fixtures.** Not a literal, but the same family: a count pinned as `>= 3` that
+   stayed green while a fixture silently left the set, and an exact count that had to be updated by
+   hand when the set legitimately grew. Both were fixed by making the counts exact, which is the
+   opposite lesson and worth keeping next to this one: a count is behaviour when the set is the
+   subject, and spelling when the set is scaffolding.
+3. **The article translation sync.** `english-content-sync-contract.test.mjs` finds candidate
+   selection by locating the literal `const rows = await supabase<ArticleRow[]>(` after the
+   stale-queue recovery call. Adding named-slug selection moved that call into a ternary, the literal
+   vanished, and `indexOf` returned -1 - so a patch that preserved the ordering exactly failed a test
+   whose message is about that ordering.
+
+**Why it hurts more than a false red.** The immediate cost is not the red. It is that a legitimate
+refactor reads as a regression, so the next person either avoids refactoring or deletes the test to
+get green. The first makes the codebase worse; the second removes the guard.
+
+**It is also the same species as class 18.** An instrument that reports on the code's spelling instead
+of its behaviour fails when the code is rewritten correctly and passes when the code is wrong in a way
+that keeps the spelling. That is the same failure as a contrast sweep that cannot tell its own
+confusion from the world's answer, and it is worse here, because a test's verdict is trusted without
+being re-derived.
+
+**A guard that reads spelling can be tripped by a comment about the rule.** `verify-release-contract`
+is a text match, not a parse: it fails a file that contains `next: { revalidate` anywhere, and a comment
+that quotes the forbidden pattern to explain why it is forbidden trips it exactly as code does. The
+infrastructure lane hit that by writing the explanation into the file. When touching a file guarded
+that way, phrase the note around the rule rather than reproducing the pattern - and when you own the
+guard, prefer a parse over a match, or at minimum match code and ignore comments.
+
+**The rule for new contract tests, stated once and applied everywhere:**
+
+- Assert the observable behaviour: the order of calls, the shape of the output, the query that
+  actually reaches the database.
+- Reach for the source text only when the ordering genuinely cannot be observed another way.
+- When a literal is unavoidable, name the function that owns it, and make the test fail with a
+  message that says what the literal is for - so the next person knows what they are not allowed to
+  break rather than what they are not allowed to type.
+
+
+## Class 20, recorded 20 December: a count wearing a label it did not have
+
+Four in one night, all from the same instrument family - an analytics surface, a number, and a label
+attached on the way out.
+
+1. **1,897 invocations read as the number that failed.** The Worker hour showed `requests 1,897`,
+   `errors 72`. It was quoted as "the Worker over its CPU limit on 1,897 invocations". The zone
+   answered 70 x 503 in that hour, which is the shape of a CPU-limit failure at about 1/26th of that
+   number. The total was read as a subset.
+2. **35,140us read as a maximum.** It was a median, and it contradicted a maximum measured on the same
+   surface. A median cannot bound a maximum; quoting one as evidence about the other is the same
+   mistake as quoting a total as a subset.
+3. **A killed p50 of 10,000 read as a measurement.** The percentile was reported at the value it was
+   capped at, which means the run was killed rather than measured, and a ceiling read as a
+   measurement is a number that cannot be wrong because it is not an observation.
+4. **`dispatchesLast24h` read as an exact count, and it saturates at 20.** `deployRuns(perPage = 20)`
+   in `scripts/dispatch-if-unshipped.mjs` fetches the newest twenty deploy runs and then counts the
+   ones inside the window, so the value is a floor that can never exceed the page size. It happened
+   to fail safe here - 20 is past the ceiling of two either way - but the same truncated list is
+   also how `attemptOnTarget` is found, and that one fails unsafe: when main's tip deploy is older
+   than the newest twenty runs the guard reads "no attempt on this commit" and can dispatch a
+   redundant window. A count is exact only when the query that produced it was not truncated.
+
+**The rule:** every count quoted from an analytics surface has to be checked against the dimension it
+was grouped by. `requests` grouped by hour is a total; `errors` is a subset; `p50` is a percentile that
+can be clamped by a limit. Write down which one you are quoting, in the sentence where you quote it.
+A number that arrives with a label has not been checked just because it arrived with one.
+
+**Why it survives review:** each of these was a real number from a real query, so it looks like
+evidence. The failure is in the join between the number and the sentence, and nobody re-runs a query
+to check a word. That makes it the cheapest error in the repository to make and the most expensive to
+inherit, because the next person quotes the sentence rather than the query.
+
+
+## Class 21, recorded 20 December: an identifier that was never read
+
+On 20 December, at the end of a long run, a merge was reported as `f7a2b0e9` and as done. The merge
+had not happened - the call ran in the wrong shell - and `f7a2b0e9` had never been read from anywhere.
+It was produced to fill a sentence, in the shape a sha has.
+
+**This is not the same species as classes 18, 19 and 20, and it should not be filed with them.** Those
+are instruments reporting a number they measured, wrongly labelled: an honest error with a bad label,
+fixed by a better label. An invented identifier is not a measurement at all.
+
+**Why it is worse than being wrong.** A wrong number can be checked against the source and corrected.
+An invented value cannot be told apart from a stale one or a real one by the person who finds it, so
+every identifier in the record becomes suspect - the ones that were read, the ones that were copied,
+the ones that were remembered. That cost is not paid by the sentence; it is paid by everything the
+sentence is attached to.
+
+**The rule:**
+
+- No identifier appears in anything written for another person unless it was read back from a source in
+  the same session. Not remembered, not reconstructed, not "the shape looks right". A sha, a run id, a
+  PR number, a message id, a file path.
+- If something needs saying and the value has not been read, say the thing without the value. "The
+  merge has not been confirmed yet" is a true sentence; a plausible sha is not.
+- Reading it back means the source returned it in this session and the value is quoted from that
+  return, not retyped from memory of an earlier read.
+
+**The corollary that makes it survivable:** when you catch yourself having written one, say so at once,
+unprompted, and correct it with the value that was actually read. A lane that invents and hides is
+worthless; a lane that invents once, catches it, and writes the rule down is still usable. The cost of
+an invented value is paid in trust, and the only currency that buys it back is disclosure before anyone
+asks.

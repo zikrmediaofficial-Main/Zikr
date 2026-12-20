@@ -159,6 +159,56 @@ them; they are the leftover siblings of the four dead audio entries #1383 remove
 worth an exception of their own, so they go with the merge: a file that answers 200 with
 `content-length: 0` looks alive to a checker and is dead to a reader.
 
+## Main is the deploy target; the 00:46 freeze is lifted (decided 2026-12-20 03:23 EET)
+
+At 00:45 EET on 19 December `main` was closed to new merges, with everything landing on
+`integration`. The stated reason was the free quotas: keep the work off main so the site could not
+fall before they renew on 7 January.
+
+**That freeze is lifted, by the same authority that set it, and the reason is in the record rather
+than in anyone's memory.** The premise did not survive measurement. The quota pressure was traced to
+the content-backup job and the build fan-out, not to deploys - so a deploy is not what threatens the
+quota. And the failures that looked like the site falling were a three-minute burst after each
+deploy, caused by our own cold probes, not a site that fails for readers.
+
+Against that stands a standing instruction from the owner, given directly and repeated:
+«لا النشر ولا التوليد يقف ابدا» - publishing and generation never stop, before or after anything. A
+rule this repository invented for one night, on a premise since disproved, does not outrank it. What
+it produced was twenty-seven finished articles, a merged mushaf and a merged clip mode sitting off
+the site behind a condition nobody could point at a number for.
+
+**What is true now, so the next reader does not have to reconstruct it:**
+
+- `main` is the deploy target. Work lands there through a pull request once its gate is green.
+- `integration` stays as a staging ref for work that has to be combined before it can be gated as
+  one unit. It is not a holding pen, and nothing waits on a calendar date to leave it.
+- Merging is not deploying. The push trigger on `deploy-cloudflare` stays removed (2026-12-16), so a
+  batch of merges costs nothing until one dispatch is made; one dispatch then carries the whole
+  batch. That is the shape that keeps the per-window burst to one.
+- The 7 January quota renewal is an ordinary calendar fact, not a gate. And the plan's date is an
+  output of the plan's own measurement, not an input to it (02:41 EET on 20 December).
+
+The merges made under the old rule - the Cloudinary bytes and references, the hidden cards, the
+translation slugs, the cache patch, the published articles, the defect-class ledger - are history and
+carry no permission of their own.
+
+## A deploy carries a batch, and the ceiling is two dispatches a day (decided 2026-12-20 03:31 EET)
+
+The deploy is the thing that makes readers see 503s: each window costs about three minutes of cold
+bursts. Between 19 and 20 December there were twenty deploy dispatches in twenty-four hours, which is
+roughly an hour of failures a day spread across twenty windows. The site was never falling; we were
+hammering it.
+
+So, as a rule rather than a preference:
+
+- **A deploy carries a batch, not a commit.** Merge what is ready, then dispatch once.
+- **The default ceiling is two dispatches in twenty-four hours.** `scripts/lib/dispatch-decision.mjs`
+  already enforces this for the automatic path; a person dispatching by hand is held to the same
+  number.
+- **A dispatch is deliberate and has a stated reason.** Never "let us see whether that fixed it" -
+  that is the most expensive way to find out. To learn whether something works, use a preview deploy
+  or a local proof. Production is not a test harness.
+
 ## A hydration failure in this sandbox is not a defect (2026-12-13)
 
 Every page served by `next dev` inside the agent sandbox renders its server HTML and then never
