@@ -47,7 +47,11 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # Write, not read: a rendered film is uploaded to this repository's media release, and GitHub
+  # refuses a release asset upload to a read-only token. Measured on 2026-12-20 - the first run with
+  # the release upload path logged "No GH_TOKEN or GITHUB_TOKEN for the media release" and every
+  # film fell back to Cloudinary.
+  contents: write
   # The queue-failure alert's issue channel opens an issue with this token, so a
   # failed video reaches a person instead of ending as a log line.
   issues: write
@@ -299,6 +303,10 @@ jobs:
 
       - name: Run autonomous queue
         env:
+          # The worker uploads each film's master and poster to the media release, so the job's
+          # token has to reach this step. Scoped here rather than job-level for the same reason the
+          # other secrets are: the CI gate rejects a job-level secret.
+          GH_TOKEN: ${{ github.token }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
