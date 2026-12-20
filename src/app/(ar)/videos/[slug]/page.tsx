@@ -19,6 +19,9 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 
 const loadVideo = cache((slug: string) => getVideoBySlug(slug));
 
+// A film we host: /videos/<file>.mp4, named by an entry in local-films.json.
+const SITE_FILM_PATH = /^\/videos\/[A-Za-z0-9._-]+\.mp4$/;
+
 type VideoDetailPageProps = {
   params: Promise<{ slug: string }>;
 };
@@ -97,17 +100,25 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
             : null;
   let directVideoUrl: string | null = null;
   if (directVideoCandidate) {
-    try {
-      const parsed = new URL(directVideoCandidate);
-      const internalGenerated = video.metadata?.generator === "zikr_internal_video_factory";
-      if (
-        parsed.protocol === "https:" &&
-        (!internalGenerated || parsed.hostname === "res.cloudinary.com")
-      ) {
-        directVideoUrl = parsed.toString();
+    const candidate = directVideoCandidate.trim();
+    const internalGenerated = video.metadata?.generator === "zikr_internal_video_factory";
+    if (SITE_FILM_PATH.test(candidate)) {
+      // Our own copy, deployed with the site. A generated film may point here: its master used
+      // to have to be Cloudinary, which kept every view on a metered delivery account. The
+      // allowlist is a committed manifest, so a row cannot name a file the build does not carry.
+      directVideoUrl = candidate;
+    } else {
+      try {
+        const parsed = new URL(candidate);
+        if (
+          parsed.protocol === "https:" &&
+          (!internalGenerated || parsed.hostname === "res.cloudinary.com")
+        ) {
+          directVideoUrl = parsed.toString();
+        }
+      } catch {
+        directVideoUrl = null;
       }
-    } catch {
-      directVideoUrl = null;
     }
   }
   // A film whose platform copy will not play is served from our own master instead, while the
@@ -118,7 +129,11 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const prefersMasterPlayback =
     video.metadata?.playbackSource === "master" &&
     Boolean(directVideoUrl) &&
-    (await masterAnswers(directVideoUrl as string));
+    (await masterAnswers(
+      (directVideoUrl as string).startsWith("/")
+        ? new URL(directVideoUrl as string, process.env.NEXT_PUBLIC_SITE_URL ?? "https://zikrmediaofficial.dpdns.org").toString()
+        : (directVideoUrl as string),
+    ));
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
 
   const facts = [
