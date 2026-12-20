@@ -237,7 +237,9 @@ UPDATE public.studio_types SET source_kind = 'assembled' WHERE slug = 'advice';
 -- The per-type counts the library reads instead of assembling numbers by hand. available_count is
 -- reported only for generated types: an assembled type's cuttable inventory has no table yet, and
 -- null is the truth where a number nobody read would not be.
-DROP VIEW IF EXISTS public.studio_type_counts;
+-- Created, not dropped-and-recreated: a view that does not exist for a few minutes reads as zero to
+-- every reader, and none of them can tell zero from broken. On a fresh replay this file is the only
+-- definition; changing an existing view in place needs CREATE OR REPLACE and appended columns only.
 CREATE VIEW public.studio_type_counts AS
 SELECT
   t.slug AS type_slug,
