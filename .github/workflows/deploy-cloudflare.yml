@@ -1037,6 +1037,108 @@ jobs:
           # without deploying is exactly the shape it exists to catch.
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
+      # The queue gateway moves the factory's queue and the publishing ledger onto D1, and from
+      # 2026-12-21 the Supabase API answers 402 on every request, so this Worker is the write path
+      # for the two things that must never stop. It was merged and nothing deployed it: no workflow
+      # named workers/queue-gateway at all, so the source could change and never reach production.
+      #
+      # It is secret-gated. Without QUEUE_GATEWAY_SECRET the route answers 404 "queue gateway is
+      # not configured", which is worse than not deploying it at all: the queue writes stop and
+      # every caller gets a plain 404 that reads like a wrong URL. So the deploy is not done until
+      # the secret is on the Worker and the route has been asked.
+      - name: Deploy the queue gateway
+        id: queue_gateway
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare secrets are not set, so the queue gateway was not deployed."
+            exit 1
+          fi
+          set -o pipefail
+          npx wrangler deploy -c workers/queue-gateway/wrangler.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-queue-gateway.log
+          if ! grep -q "zikr-queue-gateway" /tmp/wrangler-queue-gateway.log; then
+            echo "::error::wrangler did not report a deploy of zikr-queue-gateway; see the log above"
+            exit 1
+          fi
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/wrangler-queue-gateway.log | head -1)
+          echo "queue gateway url: ${url:-<not printed by wrangler>}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Provision the queue gateway's secret
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
+        run: |
+          # No invented value and no committed one. If the repository secret does not exist this
+          # step names exactly what has to be created and fails, because a gateway that ships with
+          # an empty secret answers 404 to every write and says nothing about why.
+          if [ -z "${QUEUE_GATEWAY_SECRET:-}" ]; then
+            echo "::error::QUEUE_GATEWAY_SECRET is not set in the repository secrets, so the queue gateway would answer 404 \"queue gateway is not configured\" to every write. Create a repository secret named QUEUE_GATEWAY_SECRET (Settings -> Secrets and variables -> Actions) with a long random value, then re-run this deploy. Nothing was provisioned."
+            exit 1
+          fi
+          # Both Workers verify the same header: the gateway itself, and the site Worker, which
+          # mounts the same route at /api/internal/queue so the factory can point at either.
+          for script in zikr-queue-gateway zikr; do
+            jq -n --arg name QUEUE_GATEWAY_SECRET --arg v "$QUEUE_GATEWAY_SECRET" \
+              '{name:$name,text:$v,type:"secret_text"}' > /tmp/queue-gateway-secret.json
+            status=$(curl -sS -o /tmp/queue-gateway-secret-out.json -w '%{http_code}' -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$script/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @/tmp/queue-gateway-secret.json)
+            if [ "$status" != "200" ] || ! jq -e '.success == true' /tmp/queue-gateway-secret-out.json > /dev/null; then
+              echo "::error::provisioning QUEUE_GATEWAY_SECRET on $script failed with http $status: $(head -c 300 /tmp/queue-gateway-secret-out.json)"
+              exit 1
+            fi
+            echo "QUEUE_GATEWAY_SECRET provisioned on $script"
+          done
+          # The value itself is never printed, and the API response is not echoed: it carries the
+          # secret's name and nothing else, but a habit of echoing auth responses is how secrets
+          # end up in a log.
+          rm -f /tmp/queue-gateway-secret.json /tmp/queue-gateway-secret-out.json
+
+      # A 404 is the gateway saying it has no secret. Asked, not assumed: /health proves the Worker
+      # is there, and a POST with a deliberately wrong header must come back 403 - which it can
+      # only do if a secret exists to compare against. Nothing is written: the request is refused
+      # before any translation happens.
+      - name: The queue gateway answers as a configured gateway
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          GATEWAY_URL: ${{ steps.queue_gateway.outputs.url }}
+        run: |
+          set -euo pipefail
+          gateway="${GATEWAY_URL:-https://zikr-queue-gateway.mediaofficial.workers.dev}"
+          echo "asking $gateway" | tee -a "$GITHUB_STEP_SUMMARY"
+          fail=0
+          health=$(curl -sS -m 20 -o /tmp/qg-health.json -w '%{http_code}' "$gateway/health" || echo 000)
+          echo "GET /health -> http $health $(cat /tmp/qg-health.json 2>/dev/null | head -c 200)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$health" != "200" ] || ! grep -q "zikr-queue-gateway" /tmp/qg-health.json; then
+            echo "::error::the queue gateway did not answer /health as itself (http $health). The write path for the queue and the ledger is not there."
+            fail=1
+          fi
+          for base in "$gateway" "https://zikrmediaofficial.dpdns.org"; do
+            code=$(curl -sS -m 20 -o /tmp/qg-post.json -w '%{http_code}' -X POST \
+              -H "content-type: application/json" -H "x-zikr-queue: not-the-secret" \
+              --data '{"method":"GET","path":"/rest/v1/video_generation_requests?select=id&limit=1"}' \
+              "$base/api/internal/queue" || echo 000)
+            body=$(head -c 200 /tmp/qg-post.json 2>/dev/null || true)
+            echo "POST ${base}/api/internal/queue with a wrong header -> http $code $body" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" = "404" ] && printf '%s' "$body" | grep -q "not configured"; then
+              echo "::error::${base} answers \"queue gateway is not configured\". The route shipped without its secret, so every queue write stops and each caller reads a plain 404 as a wrong URL."
+              fail=1
+            elif [ "$code" != "403" ]; then
+              echo "::error::${base}/api/internal/queue answered $code to a wrong header, and a configured gateway answers 403. A 200 here would mean the secret matched a value it cannot match."
+              fail=1
+            fi
+          done
+          exit "$fail"
+
       # The step above can skip itself when the Cloudflare secrets are absent, and a skipped
       # deploy of a Worker whose source changed is the failure this whole step exists to catch.
       # So: if this commit touched the Worker, the deploy step must have succeeded.
