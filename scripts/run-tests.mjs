@@ -145,6 +145,25 @@ export function plan({ dir = TESTS_DIR } = {}) {
   return entries;
 }
 
+/**
+ * The annotation grammar CI reads: a line starting with one of these prefixes becomes an error,
+ * warning, notice or fold in the run's UI, whatever the exit code says.
+ *
+ * A test that prints one of them turns a PASSING check into a red-looking one. On 2026-12-20 a
+ * fixture string in cache-purge-failure-visible.test.ts ("cache purge failed: HTTP 403 forbidden",
+ * printed through the guard's own ::error:: line) was read as a live production failure twice, by
+ * two different lanes, and both times sent the investigation to production instead of the test.
+ * The suite therefore refuses to let any test write one: it captures each test's output, passes it
+ * through unchanged, and fails on the file and the line that produced an annotation.
+ */
+const ANNOTATION_PREFIX = /^\s*::(error|warning|notice|group|endgroup|debug|add-mask|stop-commands)::/;
+
+function annotationLines(output) {
+  return String(output ?? "")
+    .split("\n")
+    .filter((line) => ANNOTATION_PREFIX.test(line));
+}
+
 function main() {
   const only = process.argv.find((arg) => arg.startsWith("--filter="))?.slice("--filter=".length);
   const entries = plan().filter((entry) => !only || entry.label.includes(only));
@@ -154,9 +173,20 @@ function main() {
   for (const entry of entries) {
     ran += 1;
     process.stdout.write(`\n▶ [${ran}/${entries.length}] ${entry.label}\n`);
-    const result = spawnSync(entry.command, entry.args, { stdio: "inherit" });
+    const result = spawnSync(entry.command, entry.args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    process.stdout.write(result.stdout ?? "");
+    process.stderr.write(result.stderr ?? "");
     if (result.error) {
       console.error(`\n✗ could not start: ${entry.label}\n  ${result.error.message}`);
+      process.exit(1);
+    }
+    const leaked = [...annotationLines(result.stdout), ...annotationLines(result.stderr)];
+    if (leaked.length > 0) {
+      console.error(`\n✗ printed a CI annotation: ${entry.label}`);
+      console.error("  A test must not write ::error::, ::warning::, ::notice:: or ::group:: — CI turns the line into a red annotation on a passing check.");
+      console.error("  Capture the stream and assert on what was written instead. Lines:");
+      for (const line of leaked.slice(0, 5)) console.error(`    ${line.trim().slice(0, 200)}`);
+      console.error(`  ${ran - 1} of ${entries.length} passed before it`);
       process.exit(1);
     }
     if (result.status !== 0) {
