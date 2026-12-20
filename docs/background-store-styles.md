@@ -1,0 +1,222 @@
+# Background store styles
+
+The store holds **styles**, not one house look. A style is a first-class thing: a name, the material
+rules that produce it, its palette, its composition rules, and its own kept-generation record. A film
+uses one style and never mixes two; a style is only added when its plate holds up at film size behind a
+caption.
+
+The owner's rule, in his words: «مش لازم طين ولد حاجات تانية اكتر» - it does not have to be clay, generate
+more other things. So there is no default style. What a film uses is decided by what the content needs
+today and by the watch-rate report later, which gains style as a dimension so the choice eventually
+rests on numbers rather than on anyone's taste.
+
+| # | style | state | lock |
+| --- | --- | --- | --- |
+| 1 | `clay` | in use, 11 plates | `docs/clay-set-library.md` + `docs/clay-set-library-style-lock.md` |
+| 2 | `paper-cut` | in use, 1 plate | this file, below |
+| 3 | painted / drawn | to try | - |
+
+A style that does not hold at 1080x1920 behind a caption is **dropped**, and dropped means the plate is
+not kept and the style is not added - not kept as an option. A store with four half-good styles is worse
+than a store with two good ones.
+
+## What a light has to do (learned across four plates)
+
+Two rules, both found by looking at plates the checker and the eye agreed on:
+
+1. **A light that lights a surface reads as a place; a light that is an object in the frame reads as a
+   picture of a light.** The accepted night mosque, the clay room with a lamp niche and the paper-cut
+   lane all have a source whose fall-off does work on a wall or a floor. The rejected dawn well had the
+   sun as a bright disc in the sky and read as a picture of a sun.
+2. **Observed, not a law: on this route and this material, three dawn or day prompts came back as a
+   single warm wash** - no second colour, no shadow side, nothing for the caption to sit against - while
+   every night plate held indigo plus amber without being asked twice. The count is three failures out of
+   three attempts, all on clay or paper-cut, all through the same free image route. That is evidence
+   about a route, not a rule about daylight, and a different model or a different material could falsify
+   it in one attempt. What it justifies is a habit: try a place at night or dusk first, and if a day
+   version is wanted, name the shadow side explicitly ("deep indigo and teal only in the shadowed side of
+   the wall") and budget one failed attempt.
+
+## Style two: paper-cut
+
+**What it is.** A place built from layered cut paper: flat overlapping sheets, deckled cut edges, paper
+fibre, each layer casting a soft shadow on the layer behind it. One warm light source; everything else
+in shadow. The camera is inside the place, at eye height, and the place fills the frame.
+
+**Material rules - the words that produced paper rather than a drawing or a 3D render:**
+
+- works: layered cut paper, flat overlapping sheets, visible deckled cut edges, paper fibre, matte
+  paper, a soft shadow under each layer, simple naive hand-cut shapes, nothing glossy, nothing plastic;
+- every element is **one flat layer of paper**: no thickness, no extruded edges, no bevels. The first
+  plate failed exactly here - its arch stones and roof tiles had depth, so the illusion held in the
+  walls and broke in the architecture;
+- fails: photographic texture, 3D render, realistic stone or sand, tabletop, diorama, model base.
+
+**Palette.** Deep indigo and teal paper in the shadows, warm amber and cream paper where the light
+falls. As with clay, two colours do the work and a third means the frame is off-style. No green, no
+violet, no purple, no white sky.
+
+**Composition.** Camera inside the place at eye height, walls close, the place filling the frame edge
+to edge. No table, no plate edge, no void. The light source sits above the caption band, never behind
+it, and the lane or room recedes so the frame reads as a place.
+
+**Prompt order (the same order that worked for clay, and it matters):** what must be present first and
+concretely (the indigo paper sky, the one amber lantern as the ONLY light, the indigo shadow, the cream
+on lit paper), then the composition, then the absences phrased as colours. Never "no other bright
+colour" - that sentence took the lamp away once.
+
+**Kept-generation record.**
+
+| generation | what | outcome |
+| --- | --- | --- |
+| 1 | night lane, paper lantern, bench and jars | **kept** - passed all three tests on the first attempt: holds at 1080x1920 behind a caption, reads as a place rather than a model, one light source doing real work |
+| 2 | - | not yet |
+
+The first plate passing on the first attempt is evidence about the style's tolerance: paper-cut is more
+forgiving than clay, which needed three redos on its first landscape pass. That is worth knowing before
+spending generations on it.
+
+**Known weakness.** Architecture built from cut pieces wants to grow thickness; the fix belongs in the
+material rules above, not in one prompt.
+
+## Painted (gouache and tempera)
+
+The third family. Opaque matte paint on paper: flat poster-like colour areas with soft blended edges, visible brush strokes and dry-brush edges, no line art, no cel shading, no glow effects. Same night discipline as the other two families: deep indigo and prussian blue first, one warm amber light as the only light, cream and bone on the lit surfaces, cool indigo and teal in shadow.
+
+Two rules the first two plates taught, both cheap to state and expensive to miss:
+
+- **Paint has to reach all four frame edges.** The first painted plate came back with bare toned paper left around the image, which reads as a print on a page, not a place. A video background cannot carry an unpainted margin, so the prompt now says the painting fills the frame edge to edge, no painted border, no vignette.
+- **No green, stated as a colour and not as an absence.** The first plate put a green palm in a courtyard whose palette has no green. Naming the alternative in the prompt - a bare trunk with dried ochre fronds - is what worked; naming only the absence did not.
+
+**Palette drift is this family's material drift.** In clay the failure is a surface that stops reading as clay; in paint it is a colour that belongs to another palette - the first plate put a green palm in a courtyard whose palette has no green, and the checker's palette test does not see it, so it has to be caught by the eye and prevented in the prompt. State the colour you want in place of the forbidden one.
+
+**The frame edge is a checker condition, not a preference.** `check-plate.mjs` now measures the outer 1.5% ring of the frame: if its luminance barely varies (under 10), the plate is a picture on a page with bare paper left as a margin, and it is refused. The first painted plate sits at 3.0 and is refused by it; every plate that fills its frame sits at 19.9 or above. This test runs on every family, because a flat margin is unusable in any of them.
+
+**What a painted plate does under a move.** The first painted film (`general-painted-courtyard`, five scenes, 18.9s) settled this by being watched: the brushwork holds through a push and a sway - the strokes stay strokes, no smearing, no bleed, no sheen - but the motion reads as a painting being looked at, a hand moving closer to a picture, where a clay plate under the same push reads as a camera moving into a place. That is the family's character, not a defect, and it is how to choose between them: painted for a film that is contemplative and still, clay for a film that has to feel like standing somewhere.
+
+**Resolution ceiling: the plate must be generated larger than it will be shown.** The first painted plate is 756x1344 and delivery is 1080x1920, a 1.43x upscale. Soft brush edges survive that; fine detail would not. So the ceiling belongs to the family, not to this plate: if painted becomes a shelf, the generation asks for a larger frame, and nobody relies on the upscale. The generation prompt is chosen here, so the rule is written here.
+
+## Kids: the light grammar of a daylit family
+
+The kids family is daylight, and daylight turns out to have a grammar the prompt has to speak, the same
+way the clay family needs one lamp and no second warm source:
+
+- **Indoors passes first time.** Classroom and bedroom both cleared the sun test on the first attempt.
+  A room has walls, a window and a floor, and the light has somewhere to fall.
+- **Outdoors passes when the sun is low and to one side.** Garden v2, playground and shore v2 all passed
+  once the prompt named the hour - "late afternoon, strong low sun from the left, long soft shadows to
+  the right" - instead of "daylight".
+- **Outdoors fails when it is flat-bright.** Midday garden, midday shore and the first playground all
+  failed: a bright sky and pale ground fill every quadrant and the light stops reading as coming from
+  anywhere. The fix is the hour and the shadow, not a brighter frame.
+- **Name the light, never draw it.** Two plates came back with the sun drawn as an object in the sky and
+  with birds crossing it. The prompt now says "warm light coming from the upper right, no sun drawn in the
+  sky" and "the sky is empty except for soft clouds". Same lesson as the clay lamps: a light that lights a
+  surface reads as a place; a light drawn as a thing reads as a picture of a light.
+- **Flat bright plates need a pan, not a push.** The shore's push measured 41.7% frame change and was
+  refused by the motion floor; the pan cleared it. Smooth sky and sand do not change enough under a zoom.
+
+**The light reading, restated (20 Dec, from the rainy window).** The sun readings were proxies. What the
+check is for is a frame with a light source and depth, not a frame with a visible sun: a rainy window has
+a source (the window), a gradient from it and a shadow side, and it failed every sun reading while passing
+the property. The gate is now the property - the frame is bright overall, its brightest block is at least
+25 above the frame mean, and its darkest block is at least 45 below its brightest. Overcast, sun, lamp,
+fire, moon and screen all satisfy that; a flat, evenly-lit picture does not. The three sun readings are
+still measured and printed as evidence, and the canopy plate that was kept on the owner's ruling now
+passes on its own numbers, so the exception disappeared into the reading rather than sitting beside it.
+
+**The brightness floor is gone (20 Dec, from the night bedroom).** The restated reading kept one clause
+that did not belong to it: the frame mean had to reach 95. That is a daylight floor wearing the reading's
+clothes. A room lit by one lamp has a frame mean of 57 and a brightest block of 122 - a source and depth by
+the reading's own sentence, which asks only "is there a source, and does the frame have depth because of
+it". Measured across all twelve kids plates, every one passes with or without the floor, so removing it
+changed exactly one verdict, the night bedroom's. A flat frame of any brightness still fails, because a
+frame with no source has its brightest block close to its mean.
+
+The lesson is the one this register keeps relearning: when a reading is restated from the property, every
+clause of the old proxy has to be re-derived or dropped, or it stays in the code as a leftover and refuses
+the next plate that satisfies the property and not the proxy.
+
+**The old blind spot, kept as history: canopy light.** A forest path lit by beams through trees fails all three of the sun
+readings, and three attempts at a measurable beam property could not separate it from the plates the eye
+rejects. It is in the store on the owner's reading with the machine verdict recorded beside it. If this
+family grows woodland, the reading has to be built properly first.
+
+Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
+
+## Style four: promo grounds
+
+**What it is for, and why it is not a place.** A promo ground is the background of a promotional or
+announcement video: a title, a logo, a caption and a lower third sit on top of it. Every other family in
+this store is a place, and a place is the wrong thing here for a concrete reason: a place makes the eye
+ask "where is that", and the answer competes with the words. A ground answers nothing. It is a colour
+field with texture, quiet where the text goes, alive where it does not.
+
+**The two shapes it must survive.** Delivery is 390x844 (a phone story) and 1280x800 (a landscape frame).
+A plate that is generated at 9:16 and cropped to 16:10 loses its top and bottom; a plate generated at 16:10
+and cropped to 9:16 loses its sides. So the ground has to be a field rather than a composition: the
+texture is spread across the frame, and there is no single object worth losing. A focal object in a corner
+is a defect in this family, not a detail.
+
+**What it must never contain.** No text, letters, numbers or logo-like shapes. No faces, people or
+animals. No place illusion - no horizon that reads as a landscape, no window or door that reads as a room,
+no object that reads as a still life. And no second colour story: the palette is one field plus its
+texture, because the caption has to win the frame.
+
+**Which checks apply, and which do not - stated rather than quietly relaxed.**
+
+- `edgeIsContent` applies unchanged. A bare margin is unusable in any family.
+- `paletteClean` applies unchanged, with the same numbers (purple and neon out).
+- `oneLightSource` does **not** apply. It asks whether a light falls on a surface in a place. A colour
+  field has no place and no surface, so the test would either refuse every good ground or force a fake
+  lamp into a frame whose whole job is to stay quiet. The test is not loosened and its numbers do not
+  move; it simply is not the question here, and the family branch says so in code.
+- `readsAsPlace` does **not** apply, and for this family it is inverted: a ground that reads as a place has
+  failed. Its two numbers are reused with the opposite sign as `doesNotReadAsPlace` - no corner void and no
+  dark bottom - so a ground cannot smuggle in a vignette or a floor.
+- `holdsBehindCaption` as written does **not** apply. It wants variation (`flatShare < 0.35`, `bandStd >=
+  12`), which is right for a place and wrong for a ground: quiet is the requirement. The family gets its
+  own reading instead, and its numbers are set from the first three plates and recorded here, the same way
+  the kids reading was calibrated - not guessed now.
+
+**The promo reading, to be calibrated on the first three plates.** Three properties, in this order:
+
+1. **Quiet where the caption goes** - the top band and the bottom third carry low local contrast, so a
+   title and a lower third sit clean. Measured, then the ceiling set from the plates that pass the eye.
+2. **Not dead flat** - the frame carries texture, above a floor, so it neither bands under compression nor
+   reads as a solid fill. A gradient alone is not texture; a grain, a wash or a brush edge is.
+3. **Survives the crop** - the centre 60% of the frame keeps most of the texture of the whole, so the
+   390x844 and 1280x800 crops are the same ground rather than one good frame and one empty one.
+
+**The numbers, calibrated on the first three grounds and two controls (20 Dec).** The three properties
+became measurements in `check-plate.mjs`, and every number came from a control rather than a guess:
+
+- **quiet where the caption goes**: the top band and the lower third stay under 6 and 8 of spread. The
+  calibration grounds measure 1.35-1.56 and 2.72-5.25; two place plates used as the "busy" control measure
+  9.2 and 23.5 in the top band and 32.2 and 35.2 in the lower third.
+- **not dead flat**: high-frequency energy at least 0.35. The control here is the promo renderer's own two
+  grounds in `lib.py`, which are pure gradients: they measure 0.00, which is the brief's claim ("a gradient
+  alone is not texture") turned into a number. The calibration grounds measure 0.78-0.89.
+- **survives the crop**: both centre crops - 390x844 and 1280x800 taken from the 1280x844 native frame -
+  keep at least 0.6 of the frame's spread. The calibration grounds keep 0.95-1.19.
+- **the field reaches the edge**: `edgeIsContent` is restated for this family, because as written it measures
+  variation around the ring, which is a margin test for a painting and meaningless for a field. The property
+  is "the field reaches the edge", measured as the ring's mean against the frame's: the plate the old test
+  exists for (`painted-courtyard-v1`, bare toned paper) sits 55.9 apart, the grounds 0.1-0.4.
+
+**Twelve grounds, and one refusal that is correct.** All twelve render from `tools/promo-renderer/grounds.py`,
+deterministically, at 1280x844 - the union of the two crops, so both are centre crops of one field. One was
+re-attempted: `promo-mist-cream` first carried a mist-to-cream gradient across the full height and failed
+its own reading at 8.25 of spread in the lower third, so the wash now finishes above it.
+
+They do **not** become store scenes, and that is the motion floor working rather than failing: every ground
+panned at 8.3% frame change against a 50% floor, because a colour field has nothing to move. A ground is a
+still the promo renderer composites a capture onto; the store's clips are for films. The twelve live in
+`media/background-store/plates/promo-*.jpg`, pass the family's check, and are not wired as scenes until the
+store has a kind for a still ground.
+
+## What the lane taught about clay
+
+A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
+
+So: clay holds at close walls, interiors and trenches. A lane that recedes to a vanishing point drifts to stone. The idea is dropped, not pending - if a town street is needed it comes from the paper-cut family, which already has one (`adhkar-lane-paper-night`).
