@@ -617,16 +617,26 @@ export async function publishToYoutube(
      * while the dhikr appeared nowhere. A real track cannot drift from the card, because it is the card.
      */
     captionTrack?: { text: string; sourceLine?: string | null; durationSeconds: number } | null;
+    /**
+     * The master's bytes, when the caller already read them. The publish path stages one copy for
+     * the glyph gate and hands it here, so a publish reads the film once instead of twice from a
+     * metered delivery account. Without it the URL is fetched as before.
+     */
+    videoBytes?: Uint8Array;
   } = {},
 ): Promise<string | { remoteId: string; thumbnail: YouTubeThumbnailOutcome | null; caption?: CaptionTrackOutcome }> {
   void videoId;
   const accessToken = await getYoutubeAccessToken();
   const source = assertRemoteVideoUrl(videoUrl, 'YouTube');
-  const videoResponse = await fetch(source, { signal: AbortSignal.timeout(60_000) });
-  if (!videoResponse.ok) {
-    throw new Error(`Could not download generated video (HTTP ${videoResponse.status})`);
-  }
-  const videoBuffer = await videoResponse.arrayBuffer();
+  const videoBuffer = options.videoBytes
+    ? options.videoBytes
+    : new Uint8Array(await (async () => {
+        const videoResponse = await fetch(source, { signal: AbortSignal.timeout(60_000) });
+        if (!videoResponse.ok) {
+          throw new Error(`Could not download generated video (HTTP ${videoResponse.status})`);
+        }
+        return videoResponse.arrayBuffer();
+      })());
   if (videoBuffer.byteLength < 1024) {
     throw new Error('Generated video download was empty or invalid');
   }

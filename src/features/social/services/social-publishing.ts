@@ -27,7 +27,14 @@ import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
-import { guardPublishedVideoGlyphs } from "@/features/social/services/published-glyph-gate";
+import {
+  extractVideoFrameGray,
+  guardPublishedVideoGlyphs,
+  readVideoDurationSeconds,
+} from "@/features/social/services/published-glyph-gate";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -507,6 +514,31 @@ async function checkWrittenPostSourceApproval(
  *
  * The verifier is injectable so the refusal paths can be tested without a network fetch.
  */
+/**
+ * One download per publish.
+ *
+ * The glyph gate reads the master with ffmpeg, and the platform upload then read it again with
+ * fetch, so one publish pulled the same film twice from a metered delivery account. On 2026-12-20
+ * that account held 21.20 of 25 free-plan credits with 3.80 left, and 81 publish runs on the 19th
+ * is the shape of what was draining it. Staging the master once makes the file that was checked
+ * the file that was uploaded, which is the only version of "we gated what we published" that is
+ * literally true, and it halves the reads.
+ *
+ * The file is not deleted: this runs in a job container that is discarded, and a stable path per
+ * video is easier to inspect when a publish fails than a directory that vanished.
+ */
+async function stagePublishMaster(mediaUrl: string, videoId: string): Promise<{ path: string; bytes: Uint8Array }> {
+  const path = join(tmpdir(), "zikr-publish-" + videoId.replace(/[^A-Za-z0-9_-]/g, "") + ".mp4");
+  const response = await fetch(mediaUrl, { signal: AbortSignal.timeout(180_000) });
+  if (!response.ok) {
+    throw new Error("could not read the video master (HTTP " + response.status + ")");
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error("the video master was empty");
+  await writeFile(path, bytes);
+  return { path, bytes };
+}
+
 export async function approveManualEpisodeQueueItems(
   items: readonly SocialPublishQueueItem[],
   verify: (metadata: Record<string, unknown> | null, videoUrl: string | null) => Promise<{ ok: boolean; reason?: string }> = verifyManualEpisodeApproval,
@@ -1097,7 +1129,13 @@ async function publishFacebookVideoItem(
     throw new Error(asReel ? "Facebook Reels publishing requires video_url" : "Facebook video publishing requires video_url");
   }
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "facebook");
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const preflight = preflightSlot({
     contentType: item.content_type,
@@ -1236,8 +1274,15 @@ async function publishYoutubeItem(
   if (!item.video_url) throw new Error("YouTube publishing requires video_url");
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "youtube");
   // The render-time gates only cover rows queued after they landed, and they score one
-  // frame. This reads the video that is about to go public, at start, middle and end.
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  // frame. This reads the video that is about to go public, at start, middle and end - from one
+  // staged copy, which the upload below then reuses instead of fetching the master again.
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const env = getServerEnv();
   const refreshToken = await getYouTubeUploadRefreshToken();
@@ -1322,6 +1367,8 @@ async function publishYoutubeItem(
       ...disclosure,
       thumbnailUrl: cover,
       privacyStatus: requestedPrivacy,
+      // The bytes the gate just read, so YouTube does not fetch the master a second time.
+      videoBytes: staged.bytes,
       captionTrack: captionText
         ? {
             text: captionText,
@@ -1377,13 +1424,17 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
 
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
   // The same gate Facebook and YouTube go through. A master that draws boxes must not
-  // reach a third channel through the door nobody was watching.
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  // reach a third channel through the door nobody was watching. The staged copy is the file the
+  // gate read, so TikTok receives exactly the bytes that were checked.
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
-  const media = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) });
-  if (!media.ok) throw new Error(`TikTok could not read the video file (HTTP ${media.status}).`);
-  const bytes = new Uint8Array(await media.arrayBuffer());
-  if (bytes.byteLength === 0) throw new Error("TikTok upload got an empty video file.");
+  const bytes = staged.bytes;
 
   const creator = await queryCreatorInfo(refreshed.accessToken);
   const privacy = pickPrivacy(creator.privacy_level_options ?? []);
