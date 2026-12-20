@@ -24,10 +24,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 18 | An instrument cannot tell its own incomplete run from its subject's failure (a proof whose child was cut short reads as a defect in the guard; a killed sweep reads as "nothing measured"; a run's colour read as the site's state) | partly | partial | proposed: the proof checks `result.error`, verifies its own scaffolding, and runs the bare case twice — see below |
 | 19 | A contract test pins the spelling of an expression instead of the behaviour it guards, so a correct rewrite reads as a regression and a wrong one that keeps the spelling passes | no | partly | three instances on 2026-12-20; the rule below is the guard, not a script |
 | 20 | A count is quoted from an analytics surface with a label it did not have - a total read as a subset, a median read as a maximum, a ceiling read as a measurement | no | no | the rule below: check the label against the dimension the count was grouped by |
+| 21 | An identifier is written that was never read from a source - a sha, a run id, a PR number - because a sentence needed one | no | no | the rule below: no identifier appears unless it was read back in this session; if it was not read, say the thing without the value |
 
 ## Counts
 
-19 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+20 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -328,3 +329,36 @@ A number that arrives with a label has not been checked just because it arrived 
 evidence. The failure is in the join between the number and the sentence, and nobody re-runs a query
 to check a word. That makes it the cheapest error in the repository to make and the most expensive to
 inherit, because the next person quotes the sentence rather than the query.
+
+
+## Class 21, recorded 20 December: an identifier that was never read
+
+On 20 December, at the end of a long run, a merge was reported as `f7a2b0e9` and as done. The merge
+had not happened - the call ran in the wrong shell - and `f7a2b0e9` had never been read from anywhere.
+It was produced to fill a sentence, in the shape a sha has.
+
+**This is not the same species as classes 18, 19 and 20, and it should not be filed with them.** Those
+are instruments reporting a number they measured, wrongly labelled: an honest error with a bad label,
+fixed by a better label. An invented identifier is not a measurement at all.
+
+**Why it is worse than being wrong.** A wrong number can be checked against the source and corrected.
+An invented value cannot be told apart from a stale one or a real one by the person who finds it, so
+every identifier in the record becomes suspect - the ones that were read, the ones that were copied,
+the ones that were remembered. That cost is not paid by the sentence; it is paid by everything the
+sentence is attached to.
+
+**The rule:**
+
+- No identifier appears in anything written for another person unless it was read back from a source in
+  the same session. Not remembered, not reconstructed, not "the shape looks right". A sha, a run id, a
+  PR number, a message id, a file path.
+- If something needs saying and the value has not been read, say the thing without the value. "The
+  merge has not been confirmed yet" is a true sentence; a plausible sha is not.
+- Reading it back means the source returned it in this session and the value is quoted from that
+  return, not retyped from memory of an earlier read.
+
+**The corollary that makes it survivable:** when you catch yourself having written one, say so at once,
+unprompted, and correct it with the value that was actually read. A lane that invents and hides is
+worthless; a lane that invents once, catches it, and writes the rule down is still usable. The cost of
+an invented value is paid in trust, and the only currency that buys it back is disclosure before anyone
+asks.
