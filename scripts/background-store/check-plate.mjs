@@ -483,8 +483,16 @@ report.checks = family === "kids"
       // canopy all have a source and depth and can miss every one of them. This asks the question the
       // family actually needs answered - is there a source, and does the frame have depth because of it -
       // and it is the same reading for a sunlit garden, an overcast afternoon and a lamp at night.
+      //
+      // The absolute brightness floor is gone, and the reason is the reading's own sentence: "is there a
+      // source, and does the frame have depth because of it". A floor on the frame mean was a daylight
+      // proxy that survived the restatement by accident. It admitted nothing the two relative clauses do
+      // not: measured across all twelve kids plates, every one passes with or without it, and the only
+      // verdict it ever changed was the night bedroom's - a room lit by one lamp has a frame mean of 57
+      // and a brightest block of 122, which is a source and depth by any reading except one that secretly
+      // means "daylight". Dropping it is the smaller change: the two relative clauses still refuse a flat
+      // frame of any brightness, because a frame with no source has its brightest block near its mean.
       oneSunDirection:
-        report.frameMean >= 95 &&
         report.brightBlock >= report.frameMean + 25 &&
         report.brightBlock - report.darkBlock >= 45,
       // Kids content may show foliage; purple and neon stay out.
