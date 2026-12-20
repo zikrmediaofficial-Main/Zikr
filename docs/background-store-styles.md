@@ -397,6 +397,24 @@ read as rain on a window at night. Rendered at 1080x1920 with the band in place,
 the frame and the dashes read as scratches on a blue field: the same failure as the courtyard's grey needles, in
 a smaller place.
 
+**The band's numbers, taken from the renderer rather than estimated.** `src/features/videos/services/full-frame-look.ts`
+carries `scrimHeightFraction: 0.3` - the scrim behind the caption covers the bottom 30% of the frame, which on a
+1080x1920 film is y 1344 to 1920. The caption text itself sits `captionBottomFraction: 0.085` above the bottom edge
+(163 px) at `captionHeightFraction: 0.018` of the height (about 35 px, floor 18). The older panel composition has
+its own band - the quran preset centres its panel at `bodyY 0.515` with three lines at 64 px, which resolves to
+y 830 to 1147, the middle of the frame - and that band is what the render's own caption QA asserts against. The two
+are different questions: the QA band asks "are our captions sitting on the footage", the scrim asks "what part of
+the picture does the film cover". For judging a plate it is the scrim, so the numbers to use are 1344-1920.
+
+The first delivery-size check here drew its band from 1250, which is the bottom 34.9% rather than the scrim's 30%:
+a slightly larger dark area than the film actually covers, so the reading was conservative rather than wrong, and
+the window it condemned sits in the upper half of the frame and was never under the band at all.
+
+**And the limit of the reading, stated so it is not mistaken for the checks.** This is a person looking at a frame.
+It can say "this reads as rain" and "this reads as hatching". It cannot say "this plate is better", it produces no
+number, and it cannot be re-run by a machine. The five checks stay the measurement and the sixth is the eye; neither
+stands in for the other, and a plate has to pass both.
+
 So the reading is: scale the plate to 1080x1920, put the caption band on it, and look at THAT before admitting it.
 It is a person's reading, not a measurement - but it is the only reading that matches what the film shows, and it
 caught in one look what five numbers could not. The fix in this case was to remove the drawn water entirely: the
