@@ -50,7 +50,13 @@ jobs:
           for file in /tmp/snapshot/*.sql; do
             table=$(basename "$file" .sql)
             echo "loading $table"
-            npx --yes wrangler@4 d1 execute zikr-queue --remote --file "$file" --yes 2>&1 | tail -3
+            # No `tail -3`: the first run truncated wrangler's output to three lines and the error
+            # that failed the step was inside the part it threw away. A check that hides its own
+            # evidence is the defect, not the noise.
+            if ! npx --yes wrangler@4 d1 execute zikr-queue --remote --file "$file" --yes 2>&1 | tee /tmp/load-$table.log; then
+              echo "::error::loading $table into D1 failed; see the wrangler output above"
+              exit 1
+            fi
           done
 
       - name: Count both sides and fail on any difference
