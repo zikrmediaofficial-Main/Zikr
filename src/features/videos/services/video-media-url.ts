@@ -1,3 +1,5 @@
+import { isTrustedGeneratedMediaUrl } from "./video-media-contract";
+
 const CLOUDINARY_VIDEO_HOST = "res.cloudinary.com";
 
 /**
@@ -20,6 +22,12 @@ export function assertCloudinaryVideoUrl(
 
   if (parsed.protocol !== "https:") {
     throw new Error(target + " publishing requires HTTPS media URLs");
+  }
+  // A master copied to our own GitHub release is as trusted as Cloudinary's, and it is the copy
+  // that survives the metered account. The path is pinned to our media release by the shared
+  // predicate, so this does not open the guard to arbitrary GitHub URLs.
+  if (isTrustedGeneratedMediaUrl(parsed)) {
+    return parsed.toString();
   }
   if (
     parsed.hostname.toLowerCase() !== CLOUDINARY_VIDEO_HOST ||
@@ -54,6 +62,14 @@ export function isGeneratedCloudinaryVideoUrl(value: unknown, cloudName: string)
   if (typeof value !== "string" || !value.trim() || !cloudName.trim()) return false;
   try {
     const parsed = new URL(value.trim());
+    // A master copied to our own media release keeps the same "auto-" identity in its asset name,
+    // so a queue row that points at the copy is still recognised as a generated film.
+    if (isTrustedGeneratedMediaUrl(parsed)) {
+      const fileName = (parsed.pathname.split("/").pop() ?? "").toLowerCase();
+      const extensionIndex = fileName.lastIndexOf(".");
+      if (extensionIndex <= 0) return false;
+      return fileName.slice(extensionIndex + 1) === "mp4" && fileName.slice(0, extensionIndex).startsWith("auto-");
+    }
     if (
       parsed.protocol !== "https:" ||
       parsed.hostname.toLowerCase() !== CLOUDINARY_VIDEO_HOST ||

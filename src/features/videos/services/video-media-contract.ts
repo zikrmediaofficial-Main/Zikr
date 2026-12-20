@@ -382,6 +382,23 @@ export function shouldKeepPublishedVideoAfterMediaPurge(
     getConfirmedYoutubeFallbackId(row) !== null;
 }
 
+/**
+ * Where a generated film's master may live.
+ *
+ * res.cloudinary.com was the only accepted host, which kept every view of a generated film on a
+ * metered delivery account. That account reached its free-plan credit ceiling on 20 December 2026,
+ * so the masters are copied to this repository's own GitHub release and the row names that URL
+ * instead. The release path is pinned: a row may point at an asset of our own media release, not
+ * at an arbitrary GitHub file, so the host alone never widens what can be played.
+ */
+export const MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/";
+
+export function isTrustedGeneratedMediaUrl(parsed: URL): boolean {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+  if (parsed.hostname === "res.cloudinary.com") return true;
+  return parsed.hostname === "github.com" && parsed.pathname.startsWith(MEDIA_RELEASE_PATH_PREFIX);
+}
+
 export function resolveVideoMediaUrl(row: Record<string, unknown>): string | null {
   const metadata = metadataFor(row);
   if (isUnlinkedInternalVideoMedia(row)) return null;
@@ -419,7 +436,7 @@ export function resolveVideoMediaUrl(row: Record<string, unknown>): string | nul
     try {
       const parsed = new URL(value.trim());
       if (metadata.generator === "zikr_internal_video_factory") {
-        if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") continue;
+        if (!isTrustedGeneratedMediaUrl(parsed)) continue;
       } else if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
         continue;
       }

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
+import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
@@ -108,7 +109,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
         const parsed = new URL(candidate);
         if (
           parsed.protocol === "https:" &&
-          (!internalGenerated || parsed.hostname === "res.cloudinary.com")
+          (!internalGenerated || isTrustedGeneratedMediaUrl(parsed))
         ) {
           directVideoUrl = parsed.toString();
         }
