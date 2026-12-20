@@ -74,6 +74,45 @@ export function autoFilmMaxSeconds(raw: string | number | null | undefined = pro
   return value;
 }
 
+/**
+ * The speed the narration is read at, measured rather than assumed: 11 characters a second is the
+ * arithmetic the factory's own budget uses, and it is the same number the renderer's audio lands on.
+ */
+export const NARRATION_CHARS_PER_SECOND = 11;
+
+/** How many seconds of audio a script of this length will need, by the measured rate. */
+export function estimatedNarrationSeconds(text: string): number {
+  return Math.max(0, (text ?? "").trim().length) / NARRATION_CHARS_PER_SECOND;
+}
+
+/** The longest script that still fits the ceiling, in characters. */
+export function narrationCharacterBudget(ceilingSeconds: number = autoFilmMaxSeconds()): number {
+  // The renderer adds 0.8s of tail to the audio before comparing, so the budget is the ceiling
+  // minus that tail, at the measured rate.
+  return Math.floor(Math.max(0, ceilingSeconds - 0.8) * NARRATION_CHARS_PER_SECOND);
+}
+
+/**
+ * Refuse at enqueue what the renderer would refuse at build.
+ *
+ * On 2026-12-20 six requests failed at render with "the narration is longer than the automated
+ * video limit", five of them written by hand: the writer accepted a script needing 44 seconds of
+ * audio and the refusal arrived hours later, in a row nobody reads. The ceiling is right - it is a
+ * measurement, 25 seconds or less earned a median 28.5 views against 3.0 above it - so the defect
+ * is that it is enforced in the wrong place.
+ *
+ * This calls resolveRenderDuration with the estimate, so the message a person reads in the form is
+ * the message the render would have given, and the two cannot drift: there is one comparison.
+ */
+export function assertNarrationFitsAutoCeiling(
+  text: string,
+  options: { ceilingSeconds?: number; targetSeconds?: number } = {},
+): void {
+  const ceiling = options.ceilingSeconds ?? autoFilmMaxSeconds();
+  // It throws, with the operator's Arabic message naming both numbers, when the narration does not fit.
+  resolveRenderDuration(estimatedNarrationSeconds(text), options.targetSeconds ?? 18, ceiling);
+}
+
 export function resolveRenderDuration(
   audioDuration: number,
   targetVideoSeconds: number = 18,
