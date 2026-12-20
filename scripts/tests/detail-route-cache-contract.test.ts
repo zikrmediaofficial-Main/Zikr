@@ -17,6 +17,7 @@ import {
   CACHEABLE_DETAIL_ROOTS,
   CACHEABLE_HUBS,
   KIDS_CONTENT_SLUG_PREFIXES,
+  cacheTtlSeconds,
   cacheablePublicPath,
   carriesReaderIdentity,
 } from "../../src/lib/worker-cache-policy";
@@ -30,12 +31,28 @@ const source = readFileSync("worker.ts", "utf8");
 assert.deepEqual(
   [...CACHEABLE_HUBS].sort(),
   [
-    "/companions", "/dua", "/en/companions", "/en/dua",
-    "/en/hadith", "/en/library", "/en/prophets", "/en/quran", "/en/videos",
-    "/hadith", "/library", "/prophets", "/quran", "/videos",
+    "/companions", "/competitions", "/dua", "/en/companions", "/en/competitions",
+    "/en/dua", "/en/hadith", "/en/library", "/en/occasions", "/en/prophets",
+    "/en/quran", "/en/search", "/en/videos", "/hadith", "/library", "/occasions",
+    "/prophets", "/quran", "/search", "/videos",
   ],
-  "the hub set must be exactly these fourteen, in both trees",
+  "the hub set must be exactly these twenty, in both trees",
 );
+
+// ── How long a stored entry lives ───────────────────────────────────────────
+// A day is the default because a publish retires every entry through the version token, so
+// the TTL is the backstop. Two hubs are stored for minutes instead, each for a reason that is
+// about the page: /occasions counts down at render time, and /search renders a 200 "unavailable"
+// page when the index cannot be read, which must not sit in the cache for a day.
+
+assert.equal(cacheTtlSeconds("/occasions"), 900, "/occasions counts down, so it lives minutes");
+assert.equal(cacheTtlSeconds("/en/occasions"), 900, "the English occasions hub counts down too");
+assert.equal(cacheTtlSeconds("/occasions/"), 900, "a trailing slash is the same page");
+assert.equal(cacheTtlSeconds("/search"), 900, "a search render depends on index state, so it lives minutes");
+assert.equal(cacheTtlSeconds("/en/search"), 900, "the English search hub too");
+assert.equal(cacheTtlSeconds("/competitions"), 86_400, "competitions render fixed dates and only change on publish");
+assert.equal(cacheTtlSeconds("/hadith/bukhari/1"), 86_400, "a detail page keeps the day");
+assert.equal(cacheTtlSeconds("/occasions/ramadan"), 86_400, "a single occasion is a fixed date, not a countdown page");
 
 assert.deepEqual(
   CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),

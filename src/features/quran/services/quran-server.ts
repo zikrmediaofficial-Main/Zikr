@@ -391,7 +391,11 @@ export async function searchLocalQuran(
       const plainRows = await quranDbRequest<DbAyah[]>(
         `/rest/v1/quran_ayahs?searchable_normalized=plfts.${encodeURIComponent(cleanQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
       );
-      if (Array.isArray(plainRows) && plainRows.length > 0) {
+      // The database answered. An empty answer is an answer: falling through to the bundled
+      // corpus after it made "no results" the most expensive outcome this route can have,
+      // which is backwards - a miss is the cheapest thing a search should return. Only a read
+      // that threw (the catch above) or one that came back null reaches the corpus below.
+      if (Array.isArray(plainRows)) {
         return plainRows.map((row) => mapDbAyah(row, "ar"));
       }
     }

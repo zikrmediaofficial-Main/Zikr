@@ -74,7 +74,39 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // visitor, and /quran is its index. Neither carries a reader's own data - the reader's position
   // is a cookie, and a request carrying one is refused before this list is consulted.
   "/quran", "/en/quran",
+  // The three hubs that render on the Worker for every visit: measured 2026-12-20 at 99 ms
+  // (/search), 523 ms (/occasions) and 99 ms (/competitions) of wall time and 90 to 156 KB of
+  // HTML, against /qibla at 75 ms, which is cached. They carry nothing that ties them to one
+  // reader: two fetches of each signed out came back byte-identical, and a request carrying a
+  // reader cookie is refused before this list is consulted.
+  "/search", "/en/search",
+  "/competitions", "/en/competitions",
+  // /occasions counts down to each date ("In 3 days") at render time and /search answers from
+  // the index, so both are stored for minutes rather than the day the rest of the cache uses.
+  // See cacheTtlSeconds.
+  "/occasions", "/en/occasions",
 ];
+
+/**
+ * How long one path may be stored.
+ *
+ * The default is the Worker's day, which is right for content that only changes when something
+ * publishes: a publish bumps the version token and retires every entry anyway, so the TTL is the
+ * backstop and not the mechanism. It is wrong for a page whose render is a function of state that
+ * moves without a publish.
+ *
+ * Two cases, both measured on 2026-12-20. /occasions counts down to each date at render time, so a
+ * day-old copy says "In 3 days" on the day it is 2. /search answers from the index, and when the
+ * index cannot be read it renders its "unavailable" state with a 200 - storing that for a day
+ * would turn one transient failure into a day of degraded search in that colo. Minutes bound both.
+ * /competitions keeps the day: it renders fixed dates and currently the bundled list.
+ */
+export function cacheTtlSeconds(pathname: string): number {
+  const path = normalisePath(pathname);
+  if (path === "/search" || path === "/en/search") return 900;
+  if (path === "/occasions" || path === "/en/occasions") return 900;
+  return 86_400;
+}
 
 export function normalisePath(pathname: string): string {
   const trimmed = pathname.replace(/\/+$/, "");

@@ -15,7 +15,7 @@
 // @ts-ignore -- .open-next/worker.js is build output and is absent when types are checked
 import openNextWorker from "./.open-next/worker.js";
 import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
-import { cacheablePublicPath, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
+import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
 
 const NOT_FOUND = () =>
   new Response("Not found", {
@@ -39,8 +39,11 @@ const NOT_FOUND = () =>
  * reads again on every request, because the incremental cache below Next is read-only
  * static assets and cannot store anything at runtime. See the egress measurement in
  * docs/RESOURCE_RULES.md.
+ *
+ * How long an entry lives is a property of the path, not of the Worker: see cacheTtlSeconds in
+ * src/lib/worker-cache-policy.ts, where the default day and the shorter TTLs live together with
+ * the allowlist that decides what may be stored at all.
  */
-const CACHE_TTL_SECONDS = 86400;
 
 /**
  * The cache key carries a version token, so every entry can be retired at once by changing
@@ -150,11 +153,11 @@ function storable(response: Response): boolean {
   return true;
 }
 
-function forStorage(response: Response): Response {
+function forStorage(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers);
   headers.delete("set-cookie");
   headers.delete("age");
-  headers.set("cache-control", `public, max-age=${CACHE_TTL_SECONDS}`);
+  headers.set("cache-control", `public, max-age=${cacheTtlSeconds(pathname)}`);
   headers.set("x-zikr-cache", "miss");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -186,7 +189,7 @@ async function servePublicWithCache(
   const copy = response.clone();
   ctx.waitUntil(
     cache
-      .put(key, forStorage(copy))
+      .put(key, forStorage(copy, url.pathname))
       .catch(() => {
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
