@@ -32,6 +32,31 @@ import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
+import { filmContentHash } from "../../src/features/videos/providers/film-content-hash";
+import { resolveFilmIdentity } from "../../src/features/videos/services/film-identity";
+
+/**
+ * The film hash for a row this worker is about to write.
+ *
+ * #1425 put film_hash on the studio writer's path only, so every row the factory seeded came out
+ * with it null - and those are exactly the rows the duplicate guard has to work on. The guard fell
+ * back to its null-hash read for them, which is the hole this closes.
+ *
+ * It is computed from the payload the row is built from, through resolveFilmIdentity - the same
+ * reader the writer, the guard and the backfill use - so the value stored here is the one a
+ * recompute from the row produces. Reading `script` directly would hash a different film: the words
+ * are taken from the first non-empty of textAr, text, script, prompt, narration.
+ */
+function filmHashFor(payload: Record<string, unknown>): string {
+  const content = payload.content && typeof payload.content === "object" && !Array.isArray(payload.content)
+    ? payload.content as Record<string, unknown>
+    : {};
+  return filmContentHash(resolveFilmIdentity({
+    category: String(payload.category ?? ""),
+    content,
+    description: typeof payload.description === "string" ? payload.description : null,
+  }));
+}
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
@@ -2316,6 +2341,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
         ...publishSlotStamp(),
         content_hash: contentHash,
         source_hash: sourceHashValue,
+        film_hash: filmHashFor(payload),
         provider: "template",
         template_version: VIDEO_TEMPLATE_VERSION,
       }),
@@ -2451,6 +2477,11 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
         description: episode.descriptionAr,
         category: "other",
         content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+        film_hash: filmHashFor({
+          category: "other",
+          description: episode.descriptionAr,
+          content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+        }),
         ...publishSlotStamp(),
         duration: 120,
         status: "pending",
@@ -3425,6 +3456,7 @@ export async function seedAutomatedVideoRequests(
           ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,
+          film_hash: filmHashFor(payload),
           provider: "template",
           template_version: VIDEO_TEMPLATE_VERSION,
         }),
