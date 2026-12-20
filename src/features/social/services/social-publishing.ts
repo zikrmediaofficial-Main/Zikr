@@ -44,7 +44,7 @@ import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve"
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
-import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
+import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -252,8 +252,21 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
     ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     : [];
+  // A film that cites a verse and says nothing about recitation is indistinguishable from a row that
+  // forgot to declare one. On 20 December row 57c0230e carried a verse source, TTS narration and no
+  // declaration at all, and nothing here asked it to say which it was. The declaration is what turns
+  // the silence into a fact; a film with no recitation is accepted the moment it says so.
+  const declaresNothing =
+    !recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0;
+  if (declaresNothing && citesScripture(row) && row.hasRecitation !== false) {
+    console.warn(
+      `[social-publishing] holding film ${item.id}: the row cites a verse and declares nothing about ` +
+        `recitation; a film that carries no recitation must declare hasRecitation: false`,
+    );
+    return false;
+  }
   // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
-  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0) return true;
+  if (declaresNothing) return true;
   const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
   if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
   return verdict.ok;
