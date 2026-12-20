@@ -329,9 +329,26 @@ export async function GET() {
     ).catch(() => []);
     const autoPublishValue = autoPublishSettings?.[0]?.value;
     const socialPublishingEnabled = autoPublishValue === true || autoPublishValue === "true";
-    const [facebookHealth, facebookAudience, youtubeHealth, trafficSnapshot] = await Promise.all([
-      getFacebookPageConnectionHealth(), getFacebookPageAudienceSnapshot(), getYouTubePublishingConnectionHealth(), getTrafficRevenueSnapshot(),
-    ]);
+    // Four independent reads of four independent providers, and until now they were one Promise.all:
+    // whichever one threw took the whole publishing centre down with it. That is how a degraded
+    // dependency becomes a broken page - on 2026-12-20 this route answered 500 "تعذر تحميل مركز
+    // النشر." while /api/admin/videos and /api/health on the same host answered 200, and nothing in
+    // the response said which provider had failed. Each read now settles on its own and a failure is
+    // reported as that provider's status, so the page renders with one section named unavailable
+    // instead of vanishing.
+    const [facebookHealthResult, facebookAudienceResult, youtubeHealthResult, trafficSnapshotResult] =
+      await Promise.allSettled([
+        getFacebookPageConnectionHealth(), getFacebookPageAudienceSnapshot(), getYouTubePublishingConnectionHealth(), getTrafficRevenueSnapshot(),
+      ]);
+    const settled = <T,>(label: string, result: PromiseSettledResult<T>, fallback: T): T => {
+      if (result.status === "fulfilled") return result.value;
+      console.error("[api/admin/social] dependency unavailable: " + label, result.reason);
+      return fallback;
+    };
+    const facebookHealth = settled("facebook-health", facebookHealthResult, { status: "unavailable" } as Awaited<ReturnType<typeof getFacebookPageConnectionHealth>>);
+    const facebookAudience = settled("facebook-audience", facebookAudienceResult, { status: "unavailable" } as Awaited<ReturnType<typeof getFacebookPageAudienceSnapshot>>);
+    const youtubeHealth = settled("youtube-health", youtubeHealthResult, { status: "unavailable" } as Awaited<ReturnType<typeof getYouTubePublishingConnectionHealth>>);
+    const trafficSnapshot = settled("traffic-revenue", trafficSnapshotResult, { youtubeAnalytics: {} } as Awaited<ReturnType<typeof getTrafficRevenueSnapshot>>);
     const youtubeUploadRefreshToken = await getYouTubeUploadRefreshToken().catch(() => null);
     const youtubeUploadReady = isYouTubeUploadReady({
       uploadRefreshToken: youtubeUploadRefreshToken,
