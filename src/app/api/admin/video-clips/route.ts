@@ -36,8 +36,51 @@ function responseError(message: string, status = 400) {
   });
 }
 
+// A PostgREST error names what it could not find, and three different failures used to arrive here as one.
+// The old predicate tested the message against `/video_clip_library|PGRST205|42P01|does not exist/i`, so the
+// table's OWN NAME was one of the alternatives: a missing column on a table that exists (PGRST204, "Could not
+// find the 'created_by' column of 'video_clip_library' in the schema cache") matched, and the owner was told
+// "the table is not enabled, nothing was changed" while the table was serving rows to the same route's GET.
+// Classify by what the error says is missing, not by whether it mentions the table.
+const CLIP_TABLE = 'video_clip_library';
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '';
+}
+
 function isMissingClipTable(error: unknown): boolean {
-  return error instanceof Error && /video_clip_library|PGRST205|42P01|does not exist/i.test(error.message);
+  const message = errorMessage(error);
+  if (!message) return false;
+  // PostgREST's own "not in the schema cache" for the relation.
+  if (/PGRST205/i.test(message)) return true;
+  // 42P01 is undefined_table, and it must be about THIS table rather than any relation in the request.
+  if (/42P01/i.test(message)) {
+    return new RegExp(`(relation|table)\\s+"?[\\w.]*${CLIP_TABLE}"?\\s+does not exist`, 'i').test(message) ||
+      new RegExp(`\\b${CLIP_TABLE}\\b.*\\bdoes not exist\\b`, 'i').test(message);
+  }
+  return new RegExp(`(relation|table)\\s+"?[\\w.]*${CLIP_TABLE}"?\\s+does not exist`, 'i').test(message);
+}
+
+// A column the write names but the live table does not have. Returned so the caller can say WHICH column is
+// missing instead of reporting the whole table absent - the difference between "apply the migration" and
+// "the migration was applied before that column existed".
+function missingClipColumn(error: unknown): string | null {
+  const message = errorMessage(error);
+  if (!message) return null;
+  const postgrest = message.match(/Could not find the '([^']+)' column/i);
+  if (postgrest) return postgrest[1];
+  const postgres = message.match(new RegExp(`column "?([\\w.]+)"? of relation "?${CLIP_TABLE}"? does not exist`, 'i'));
+  if (postgres) return postgres[1].split('.').pop() ?? postgres[1];
+  if (/PGRST204/i.test(message)) return 'unknown';
+  return null;
+}
+
+function missingColumnResponse(column: string) {
+  console.error(`[api/admin/video-clips] the live ${CLIP_TABLE} table is missing the column "${column}"`);
+  return responseError(
+    `جدول مكتبة المقاطع موجود، لكن العمود «${column}» غير موجود في قاعدة الإنتاج؛ لم يتم تنفيذ أي تغيير. ملف الـ migration الخاص بهذا العمود محضّر ولم يُطبّق.`,
+    500,
+  );
 }
 
 async function recordClipAudit(action: string, id: string, metadata?: JsonRecord) {
@@ -91,6 +134,8 @@ export async function GET(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
+    const column = missingClipColumn(error);
+    if (column) return missingColumnResponse(column);
     if (isMissingClipTable(error)) {
       return responseError('جدول مكتبة المقاطع غير مفعّل بعد؛ ملف الـ migration محضّر ولم يُطبّق على قاعدة الإنتاج.', 503);
     }
@@ -220,6 +265,8 @@ export async function POST(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
+    const missingColumn = missingClipColumn(error);
+    if (missingColumn) return missingColumnResponse(missingColumn);
     if (isMissingClipTable(error)) {
       return responseError('جدول مكتبة المقاطع غير مفعّل بعد؛ لم يتم تنفيذ أي تغيير.', 503);
     }
@@ -302,6 +349,8 @@ export async function PATCH(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
+    const missingColumn = missingClipColumn(error);
+    if (missingColumn) return missingColumnResponse(missingColumn);
     if (isMissingClipTable(error)) {
       return responseError('جدول مكتبة المقاطع غير مفعّل بعد؛ لم يتم تنفيذ أي تغيير.', 503);
     }
