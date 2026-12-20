@@ -59,10 +59,11 @@ const ARABIC_ONLY_PREFIXES = ["/auth", "/admin", "/api"];
  * /auth rule made every English page's Sign in link lose its prefix on the way to the DOM:
  * LocaleLink asks hasEnglishMirror before it keeps the /en, got false, and stripped it, so
  * an English reader was handed /auth/login, which is the Arabic page. The rule is now the
- * truth about the tree rather than a guess from the prefix: /auth/register still has no
- * English route and still resolves to Arabic.
+ * truth about the tree rather than a guess from the prefix. /auth/register was the second
+ * such path: it answered 404 in English while the Arabic page answered 200, so it now has a
+ * mirror of its own and is named here.
  */
-const ENGLISH_MIRROR_EXCEPTIONS = ["/auth/login"];
+const ENGLISH_MIRROR_EXCEPTIONS = ["/auth/login", "/auth/register"];
 
 export function hasEnglishMirror(pathname: string | null | undefined): boolean {
   // Compare without the query or hash: the exception list names paths, and a link like
