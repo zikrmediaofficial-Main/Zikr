@@ -81,6 +81,7 @@ import {
   settleApprovalAfterQueue,
   type SocialQueueOutcome,
 } from "../../src/features/videos/services/approval-publication";
+import { planAutoApprovalRetry } from "../../src/features/videos/services/auto-approval-retry";
 import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
@@ -7681,6 +7682,43 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             }),
           )
         : null;
+      // A refusal regenerates, but not forever: the same gate gets three attempts and the third stops
+      // the row with the gate and the number that refused it. Per gate, because a film that failed
+      // copy twice and verses once has not failed the same thing three times - and a film that failed
+      // verses three times has, which is the row that stops instead of spending the day's quota on
+      // one render. A refusal here never reaches the site or the queue: it is not an approval.
+      if (autoApproval && !autoApproval.approved) {
+        const refusedAt = new Date().toISOString();
+        const retry = planAutoApprovalRetry(request.content, autoApproval, refusedAt);
+        try {
+          await patchProcessingRequestWithLease({
+            content: retry.content,
+            status: retry.exhausted ? "failed" : "retry_wait",
+            generation_attempts: (request.generation_attempts ?? 0) + 1,
+            render_duration_ms: rendered.renderDurationMs,
+            next_retry_at: retry.exhausted
+              ? null
+              : retryAtNextWorkerWindow(
+                  new Date(Date.now() + videoRetryDelayMinutes(retry.attempt, request.id) * 60_000),
+                ).toISOString(),
+            last_attempt_at: refusedAt,
+            error_message: retry.message,
+            error_details: retry.detail.slice(0, 2000),
+          });
+        } catch (refusalError) {
+          if (refusalError instanceof VideoRequestLeaseLostError) {
+            skipped += 1;
+            console.warn(`[template-video] Did not overwrite a newer queue owner after an auto-approval refusal for ${request.id}.`);
+            continue;
+          }
+          await releaseClaimedRowAfterUnrecoverableThrow(request, leaseUpdatedAt, leaseVideoUrl, refusalError);
+          throw refusalError;
+        }
+        failed += 1;
+        failedItems.push({ id: request.id, reason: retry.message.slice(0, 200) });
+        console.error(`[template-video] ${request.id} ${retry.message}`);
+        continue;
+      }
       const qaApproval = autoApproval && !autoApproval.approved ? null : createAutomatedVideoQaApproval({
         snapshot: {
           category: request.category,
