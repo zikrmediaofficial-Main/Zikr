@@ -1082,6 +1082,78 @@
       "repoPath": "media/background-store/scenes/clay-shelf-beads-morning-sway.mp4"
     },
     {
+      "id": "clay-stall-sacks-morning-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-stall-sacks-morning.jpg",
+        "plateSha256": "8e9714f039368222dd2f0702d90a455f5e57c80b5543ed4f52794c19b54955db",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 431039,
+      "sha256": "78f006dda7963f2ca726ddf290fa1bbb036c6c27f4b759d5cffbcafbf64b4053",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.92,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.433,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-push.mp4"
+    },
+    {
+      "id": "clay-stall-sacks-morning-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-stall-sacks-morning.jpg",
+        "plateSha256": "8e9714f039368222dd2f0702d90a455f5e57c80b5543ed4f52794c19b54955db",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187905,
+      "sha256": "0040fa129099ac8001e1d5c5f716b701b859d0c6a52ab526efda77ae6445440f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.57,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.449,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-sway.mp4"
+    },
+    {
       "id": "clay-wall-dawn-push",
       "topic": "general",
       "family": "clay",
