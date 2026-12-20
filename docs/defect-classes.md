@@ -25,10 +25,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 19 | A contract test pins the spelling of an expression instead of the behaviour it guards, so a correct rewrite reads as a regression and a wrong one that keeps the spelling passes | no | partly | three instances on 2026-12-20; the rule below is the guard, not a script |
 | 20 | A count is quoted from an analytics surface with a label it did not have - a total read as a subset, a median read as a maximum, a ceiling read as a measurement | no | no | the rule below: check the label against the dimension the count was grouped by |
 | 21 | An identifier is written that was never read from a source - a sha, a run id, a PR number - because a sentence needed one | no | no | the rule below: no identifier appears unless it was read back in this session; if it was not read, say the thing without the value |
+| 22 | A value read back at lower precision than it was stored, then used as a key - the compare-and-set matches nothing, and a zero-row match is indistinguishable from a legitimate lost race | yes | yes | `scripts/tests/queue-pg-values.test.ts` - Quality Gate, discovered from the directory; pinned to the values from the run that found it |
 
 ## Counts
 
-20 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+22 classes. 8 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -376,3 +377,32 @@ unprompted, and correct it with the value that was actually read. A lane that in
 worthless; a lane that invents once, catches it, and writes the rule down is still usable. The cost of
 an invented value is paid in trust, and the only currency that buys it back is disclosure before anyone
 asks.
+
+## Class 22, recorded 20 December: a value read back at lower precision than it was stored
+
+The generation queue moved off the Supabase API onto a direct Postgres connection. Postgres
+`timestamptz` keeps microseconds; a JavaScript `Date` keeps milliseconds. The client parsed the
+column into a `Date`, so the value it handed back was `2026-12-20T03:27:18.564Z` for a row holding
+`03:27:18.564372`. Every write on that path is a compare-and-set on that value - the claim, the
+lease fence, the verdict store - so each one matched zero rows. 132 of 132 rows in the table carried
+digits the truncated value could never match.
+
+**Why it survived two production runs.** A zero-row `PATCH` is a legitimate outcome: the row really
+might have moved under the write, and the code reports exactly that. The write path could not tell
+"someone else got there first" from "my value is wrong by 372 microseconds", and it reported the
+wrong one, in the language of the right one. Nothing threw.
+
+**Why the first proof missed it.** The claim-race probe seeded its own rows with
+`date_trunc('milliseconds', now())` and read the version back in milliseconds. It built its fixtures
+in the shape of the bug, so it agreed with the bug, and it passed. That is the close relative of this
+class and the reason it lasted two runs: **a probe that constructs its own fixtures can share a
+defect with the code under test and still read green.** The replacement test does not construct
+fixtures at all - it reads the real values out of the run that found the defect, including the
+truncated form, and asserts that the truncated value matches nothing.
+
+**The guard:** `scripts/tests/queue-pg-values.test.ts`, Quality Gate, discovered from the directory
+like every other test there. Break the parser and it fails.
+
+**The shape to look for elsewhere:** any value that is read, held in a type narrower than the store,
+and then written back as a key. Timestamps are the obvious one; also numeric precision on money, and
+`text` truncated at a fixed length used in a `WHERE`.
