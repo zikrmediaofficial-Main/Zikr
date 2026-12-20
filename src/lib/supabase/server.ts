@@ -5,6 +5,7 @@ import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
 import {
   contentCacheScope,
+  isCacheableContentPath,
   isWorkerRuntime,
   readThroughContentCache,
 } from "@/lib/content-read-cache-d1";
@@ -279,9 +280,12 @@ async function workerBindings(): Promise<Record<string, unknown> | null> {
  * same service key as public ones, so a key-based rule would have mixed them.
  */
 function cacheableReadScope(
+  path: string,
   init: RestRequestInit | undefined,
   apiKey: string | undefined,
 ): "public-service" | "public-anon" | null {
+  // The allowlist first: only the shapes that repeat across visitors are worth a row in D1.
+  if (!isCacheableContentPath(path)) return null;
   const { serviceKey } = getSupabaseConfig();
   const { anonKey } = getClientEnv();
   return contentCacheScope(init, apiKey, { serviceKey, anonKey });
@@ -328,7 +332,7 @@ async function restRequest<T>(
     return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
   }
   if (method === "GET") {
-    const scope = cacheableReadScope(init, apiKey);
+    const scope = cacheableReadScope(path, init, apiKey);
     if (scope) return cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope);
   }
   return restRequestUncached<T>(path, init, apiKey);

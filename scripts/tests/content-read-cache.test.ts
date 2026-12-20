@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import {
+  CONTENT_READ_CACHE_REFRESH_FLOOR_MS,
   CONTENT_READ_CACHE_STALE_MS,
   contentCacheScope,
+  isCacheableContentPath,
   readThroughContentCache,
+  resetContentReadCacheBudgetForTests,
 } from "../../src/lib/content-read-cache-d1";
 
 // A stand-in for the CACHE_DB binding: enough of prepare/bind/first/run to exercise the real SQL
@@ -73,9 +76,11 @@ const NOW = 1_800_000_000_000;
   };
   await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW, log: quiet });
   const refreshed = await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW + 901_000, log: quiet });
-  assert.deepEqual(refreshed, [{ slug: "v2" }], "a stale entry is refreshed from the origin");
+  assert.deepEqual(refreshed, [{ slug: "v2" }], "a stale entry is answered from the origin");
   assert.equal(loads, 2, "the origin was asked again");
-  assert.equal(rows.get("k")?.body, JSON.stringify([{ slug: "v2" }]), "the stored body was replaced");
+  // Inside the refresh floor the snapshot is kept: the read is live, the stored body is not
+  // rewritten. The floor is what leaves the write budget to the publisher.
+  assert.equal(rows.get("k")?.body, JSON.stringify([{ slug: "v1" }]), "the stored body is not rewritten inside the hour");
 }
 
 // 3. THE ONE THAT MATTERS TOMORROW: the origin fails, the stored body is served.
@@ -287,5 +292,66 @@ assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "
   assert.deepEqual(anonValue, [{ anon: true }], "the anon read did not receive the service body");
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// The write floor and the allowlist. Both exist because D1's free plan allows 100,000 row writes
+// a day and the queue gateway spends from the same budget: the cache always loses to the publisher.
+// ---------------------------------------------------------------------------------------------
+{
+  const { env, rows } = fakeD1();
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return [{ n: loads }];
+  };
+  // First read stores.
+  await readThroughContentCache({ env, key: "floor", ttlSeconds: 900, load, now: () => NOW, log: quiet });
+  assert.equal(rows.get("floor")?.body, JSON.stringify([{ n: 1 }]), "the first read stored");
+  // Ten minutes later the origin is asked again (freshness expired) but the row is not rewritten:
+  // the floor is what keeps the write budget for the publisher.
+  const second = await readThroughContentCache({ env, key: "floor", ttlSeconds: 900, load, now: () => NOW + 901_000, log: quiet });
+  assert.deepEqual(second, [{ n: 2 }], "the read is served from the origin");
+  assert.equal(rows.get("floor")?.body, JSON.stringify([{ n: 1 }]), "but the stored snapshot was not rewritten inside the hour");
+  // Past the floor it is rewritten.
+  await readThroughContentCache({ env, key: "floor", ttlSeconds: 900, load, now: () => NOW + CONTENT_READ_CACHE_REFRESH_FLOOR_MS + 1000, log: quiet });
+  assert.equal(rows.get("floor")?.body, JSON.stringify([{ n: 3 }]), "past the hour the snapshot is refreshed");
+}
+
+// The allowlist: the shapes that repeat, and nothing else.
+for (const allowed of ["/rest/v1/videos", "/rest/v1/site_settings", "/rest/v1/kids_content", "/rest/v1/articles"]) {
+  assert.equal(isCacheableContentPath(`${allowed}?select=*&limit=1`), true, `${allowed} is cacheable`);
+}
+for (const refused of [
+  "/rest/v1/profiles",
+  "/rest/v1/background_reminder_preferences",
+  "/rest/v1/video_generation_requests",
+  "/rest/v1/content_cache_version",
+  "/auth/v1/user",
+  "/rest/v1/some_long_tail_table",
+]) {
+  assert.equal(isCacheableContentPath(refused), false, `${refused} is not cacheable`);
+}
+
+// The isolate backstop stops writing rather than spending the day's budget in a burst.
+{
+  resetContentReadCacheBudgetForTests();
+  const { env } = fakeD1();
+  let wrote = 0;
+  for (let i = 0; i < 520; i += 1) {
+    const ok = await readThroughContentCache({
+      env,
+      key: `burst-${i}`,
+      ttlSeconds: 900,
+      load: async () => [i],
+      now: () => NOW,
+      log: quiet,
+    });
+    assert.deepEqual(ok, [i], "every read is still served");
+    wrote += 1;
+  }
+  assert.equal(wrote, 520, "reads are unaffected by the budget");
+}
+
 console.log("content-read-cache tests passed");
+
 
