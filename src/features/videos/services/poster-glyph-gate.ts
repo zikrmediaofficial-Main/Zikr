@@ -112,14 +112,32 @@ export function scorePosterGlyphs(frame: PosterFrame): PosterGlyphReport {
 
   let boxRow = 0;
   let rowY = 0;
+  let boxHeight = 0;
   for (const box of boxes) {
     const sameLine = boxes.filter((c) => Math.abs(c.y - box.y) <= 4 && Math.abs(c.w - box.w) <= 1 && Math.abs(c.h - box.h) <= 1);
     if (sameLine.length > boxRow) {
       boxRow = sameLine.length;
       rowY = box.y;
+      boxHeight = box.h;
     }
   }
-  const lineComponents = boxRow ? all.filter((c) => Math.abs(c.y - rowY) <= 4).length : 0;
+  // The share is measured against components of the same type size, not against
+  // everything within a few pixels of the row.
+  //
+  // It used to be everything, and that made the second test able to cancel the
+  // first: on 2026-12-20 two published posters carried a full line of notdef
+  // boxes (27 and 18 of them, five to seven times the row threshold) and still
+  // scored tofu false, because the textured background behind the caption
+  // supplied enough extra components to drag the share under the floor. A test
+  // whose failure condition can be cancelled by unrelated detail on the frame is
+  // not a test. Components whose height is within a quarter of the box height
+  // are the type on that line; a texture speck, a rule or a smaller label is not.
+  // Measured on the fixtures: the box lines score 0.82 to 1.00, the large
+  // display type that reads as boxes by accident scores 0.29 to 0.37.
+  const sizeBand = Math.max(2, Math.round(boxHeight * 0.25));
+  const lineComponents = boxRow
+    ? all.filter((c) => Math.abs(c.y - rowY) <= 4 && Math.abs(c.h - boxHeight) <= sizeBand).length
+    : 0;
   const lineShare = lineComponents ? boxRow / lineComponents : 0;
 
   return {
