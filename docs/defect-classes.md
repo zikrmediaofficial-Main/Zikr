@@ -23,10 +23,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
 | 18 | An instrument cannot tell its own incomplete run from its subject's failure (a proof whose child was cut short reads as a defect in the guard; a killed sweep reads as "nothing measured"; a run's colour read as the site's state) | partly | partial | proposed: the proof checks `result.error`, verifies its own scaffolding, and runs the bare case twice — see below |
 | 19 | A contract test pins the spelling of an expression instead of the behaviour it guards, so a correct rewrite reads as a regression and a wrong one that keeps the spelling passes | no | partly | three instances on 2026-12-20; the rule below is the guard, not a script |
+| 20 | A count is quoted from an analytics surface with a label it did not have - a total read as a subset, a median read as a maximum, a ceiling read as a measurement | no | no | the rule below: check the label against the dimension the count was grouped by |
 
 ## Counts
 
-18 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+19 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -300,3 +301,30 @@ being re-derived.
 - When a literal is unavoidable, name the function that owns it, and make the test fail with a
   message that says what the literal is for - so the next person knows what they are not allowed to
   break rather than what they are not allowed to type.
+
+
+## Class 20, recorded 20 December: a count wearing a label it did not have
+
+Three in one night, all from the same instrument family - an analytics surface, a number, and a label
+attached on the way out.
+
+1. **1,897 invocations read as the number that failed.** The Worker hour showed `requests 1,897`,
+   `errors 72`. It was quoted as "the Worker over its CPU limit on 1,897 invocations". The zone
+   answered 70 x 503 in that hour, which is the shape of a CPU-limit failure at about 1/26th of that
+   number. The total was read as a subset.
+2. **35,140us read as a maximum.** It was a median, and it contradicted a maximum measured on the same
+   surface. A median cannot bound a maximum; quoting one as evidence about the other is the same
+   mistake as quoting a total as a subset.
+3. **A killed p50 of 10,000 read as a measurement.** The percentile was reported at the value it was
+   capped at, which means the run was killed rather than measured, and a ceiling read as a
+   measurement is a number that cannot be wrong because it is not an observation.
+
+**The rule:** every count quoted from an analytics surface has to be checked against the dimension it
+was grouped by. `requests` grouped by hour is a total; `errors` is a subset; `p50` is a percentile that
+can be clamped by a limit. Write down which one you are quoting, in the sentence where you quote it.
+A number that arrives with a label has not been checked just because it arrived with one.
+
+**Why it survives review:** each of these was a real number from a real query, so it looks like
+evidence. The failure is in the join between the number and the sentence, and nobody re-runs a query
+to check a word. That makes it the cheapest error in the repository to make and the most expensive to
+inherit, because the next person quotes the sentence rather than the query.
