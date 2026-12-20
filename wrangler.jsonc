@@ -53,6 +53,16 @@
     // mechanism and the TTL is the backstop.
     "CACHE_VERSION": "1"
   },
+  // The generation queue and the publishing ledger. Supabase's API returns 402 from 2026-12-21
+  // until 6 January, so these live here. See supabase/d1/0001_queue_schema.sql for the schema and
+  // src/lib/queue-gateway/ for the route that reads it.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    }
+  ],
   "observability": {
     "enabled": true
   }
