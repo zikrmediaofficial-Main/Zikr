@@ -279,6 +279,29 @@ function resolveDuaLocale(dua: Dua | null, requestedLocale: Locale): Dua | null 
   return null;
 }
 
+/**
+ * Every slug the public dua route may render. Same reason as the video list: without
+ * generateStaticParams the route is purely dynamic, and a dynamic route inside a segment with a
+ * loading.tsx flushes a 200 shell before generateMetadata resolves, so a dua that does not exist
+ * answered 200 instead of 404.
+ */
+export async function getPublishedDuaSlugs(): Promise<{ slug: string }[]> {
+  if (!isSupabaseConfigured()) {
+    const local = await getOfflineOrFallbackDuas();
+    return local.filter((dua) => dua.slug?.trim()).map((dua) => ({ slug: dua.slug.trim() }));
+  }
+  const rows = await supabaseServerAnonRequest<Array<{ slug: string }>>(
+    `/rest/v1/duas?select=slug&published=eq.true&order=created_at.desc`,
+    // The same budget as the slug read above: anon carries a 3s statement timeout, so a longer
+    // app-side timeout would only outlive the sentence that says what went wrong.
+    { timeoutMs: 3500, retries: 0, cache: "no-store" },
+  ).catch(error => {
+    console.error("[dua] Failed to list published dua slugs:", error);
+    return [];
+  });
+  return rows.filter((row) => typeof row.slug === "string" && row.slug.trim()).map((row) => ({ slug: row.slug.trim() }));
+}
+
 export async function getDuaBySlug(slug: string, locale?: Locale): Promise<Dua | null> {
   const activeLocale = locale ?? await getRequestLocale();
   const cleanSlug = slug?.trim() ?? "";
