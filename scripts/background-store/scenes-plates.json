@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T02:30:46.456Z",
+  "renderedAt": "2026-12-20T03:13:15.888Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1189,6 +1189,482 @@
       },
       "chroma": {
         "meanSaturation": 0.271,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-space-moon-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "push",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 244635,
+      "sha256": "6d64b71163a69fad273ed040d42187ea3b65b7cf32af20867478713797a2d2b5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.26,
+        "changingPairs": 8.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.384,
+        "floor": 0.08
+      },
+      "refusal": "motion 8.3% under the 50% floor"
+    },
+    {
+      "id": "kids-space-moon-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "sky",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173408,
+      "sha256": "189e6ddf6b228c21d8d7e9bdf7e227e304e5bc917b7831e29c472986b90daa16",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.29,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.392,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 468314,
+      "sha256": "8317a0e7e1527743b6acdc009233dec679cf6a6db461ea1fc6028bcca4c08cc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.165,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-rainy-window-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rainy-window.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168947,
+      "sha256": "c7bf85996bf8038425292a5fc954c61c019626729b799cd29460308ec69f959a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.55,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.171,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-night-bedroom-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 196700,
+      "sha256": "13886612989620dd45414fc575d0ae39f5fe1d1cbb4c8aca6c4bc7cb1d23f7d7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.11,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.502,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-night-bedroom-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202305,
+      "sha256": "9cb79faab6958d4109ca9b4461685c9b12331694f660f79b96f52cfc34dff16a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.86,
+        "changingPairs": 70.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.497,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-harbour-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 197455,
+      "sha256": "62aedb5d2d3d657bb78da5511e6a3e37ee6ab6f0b9ef1aee148360ac80af4e12",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.43,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.481,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-harbour-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 199490,
+      "sha256": "678cb82280e527a7e824afac2f34eeddca90a224c4dc9f78b0ef95c9ffd3fbcb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.66,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.487,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-desert-campfire-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208611,
+      "sha256": "3350833a421d2e52c1bef5151c2747069a93cc67fbd82239b04ea04ecce9176b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.1,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.512,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-desert-campfire-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-campfire-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 210645,
+      "sha256": "2b58de814ca3b1d09bcdb489c00c1fd400e60e1ad56aa1d81f640ee7a4fdc217",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.73,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.509,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208200,
+      "sha256": "312c3a626c4da5a35e6f93b0f0fdce12b01c28aa98044bb85cbfb1093ff3f0ff",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.35,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.353,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-arcade-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-arcade-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221765,
+      "sha256": "aaf6622699c06f4ea63bb0e8a09d4fb975ff8b3ee2751a806ad5e4f3b273b5c4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.4,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.348,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 229228,
+      "sha256": "64eda498b76ef70d360416956349a7398f31ff53a6751a52f56631f09b417d2c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-cave-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212213,
+      "sha256": "dbe2d02c2bf953bedde928a4835f352d85f59c7ebebd6fd149e16349ed8aabeb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.09,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.391,
         "floor": 0.08
       },
       "refusal": null

@@ -116,7 +116,16 @@ way the clay family needs one lamp and no second warm source:
 - **Flat bright plates need a pan, not a push.** The shore's push measured 41.7% frame change and was
   refused by the motion floor; the pan cleared it. Smooth sky and sand do not change enough under a zoom.
 
-**Known blind spot: canopy light.** A forest path lit by beams through trees fails all three of the sun
+**The light reading, restated (20 Dec, from the rainy window).** The sun readings were proxies. What the
+check is for is a frame with a light source and depth, not a frame with a visible sun: a rainy window has
+a source (the window), a gradient from it and a shadow side, and it failed every sun reading while passing
+the property. The gate is now the property - the frame is bright overall, its brightest block is at least
+25 above the frame mean, and its darkest block is at least 45 below its brightest. Overcast, sun, lamp,
+fire, moon and screen all satisfy that; a flat, evenly-lit picture does not. The three sun readings are
+still measured and printed as evidence, and the canopy plate that was kept on the owner's ruling now
+passes on its own numbers, so the exception disappeared into the reading rather than sitting beside it.
+
+**The old blind spot, kept as history: canopy light.** A forest path lit by beams through trees fails all three of the sun
 readings, and three attempts at a measurable beam property could not separate it from the plates the eye
 rejects. It is in the store on the owner's reading with the machine verdict recorded beside it. If this
 family grows woodland, the reading has to be built properly first.
