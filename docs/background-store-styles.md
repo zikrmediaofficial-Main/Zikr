@@ -251,16 +251,19 @@ the three plates below and on two controls built from the failure sentence itsel
 | `dryEdgeIsContent` | share of neighbouring pixel pairs stepping 8+ levels | 0.190 / 0.252 / 0.270 | 0.000 | 0.008 | >= 0.06 |
 | `paperIsLight` | 98th luminance percentile is paper | 240 / 225 / 239 | 214 | 228 | >= 190 |
 | `inkIsDark` | 2nd luminance percentile is ink | 88 / 39 / 43 | 124 | 66 | <= 100 |
-| `paletteClean` | no green, no violet, warm accent is a stroke | warm blob 0 / 0 / 0.054 | - | - | blob <= 0.10 |
+| `paletteClean` | no green, no violet, and the ochre accent is a stroke | accent 0.0018 / 0.0079 / 0.0006 | - | - | <= 0.05 |
 
 The second control is the one worth keeping: the room plate blurred until it has no edge, which is grey fog
 made *out of* a good plate - the right values, the right palette, no dried edge. It fails `dryEdgeIsContent`
 at 0.008, so the reading is not merely measuring "this looks like a painting". The pure gradient fails both
 edge and ink, which is what a grey field is.
 
-The warm accent is read as the largest warm blob and not as a warm *share*, because the room's ochre stroke is
-0.054 of the frame while its warm share is 0.116 - a share ceiling would have refused the plate for having the
-accent the register asks for.
+The warm accent is read as the share of strongly ochre pixels (red 55+ above blue), and not as `warmShare` or as
+the largest bright blob. Both of those are brightness readings, and in this family bare paper *is* the light:
+the room at dusk has its doorway and the light it throws on the floor joined into one bright region of 0.127 of
+the frame, which is the composition the register asks for. A brightness ceiling refused that plate, and the
+fix was to measure the hue the rule is actually about. A solid ochre field, the control for "the accent became
+the picture", measures 1.000 against a ceiling of 0.05.
 
 What the reading does not catch, so nobody reads its pass as the only proof: a multi-colour watercolour whose
 colours happen to be neutral; a plate with one hard edge and soft fog everywhere else; bloom structure absent
@@ -276,7 +279,19 @@ while edges are present; and every question of composition. Those are eye checks
 - `ink-wash-water-dawn` (water / dawn) - long horizontal washes with the pigment pooled along each edge, a boat
   in two dry-brush lines with one ochre stroke, reeds in the near corner, the dawn band as bare paper.
 
-Eleven more cells remain in the matrix for this family, and none is made until these three are on `main`.
+Then the next cells from the matrix, made after the owner read all three and said the family is ink:
+
+- `ink-wash-room-dusk` (room / dusk) - a bare paper doorway as the last light, its light laid along the floor,
+  walls from three dilutions with pooling inside each wash, a shelf, a jar and a folded mat in dry brush, one
+  ochre stroke on the jamb. This is the plate that caught the palette reading: its doorway and floor light
+  measured 0.127 as one bright blob and failed a brightness ceiling, which is why the accent is now a hue.
+- `ink-wash-ruins-dawn` (ruins / dawn) - broken walls and two surviving arches, a fallen column across the
+  foreground with one ochre stroke on its lit edge, rubble in dry-brush stipple, the dawn sky as bare paper.
+  The strongest dry-edge reading of the family so far at 0.470.
+- `ink-wash-cave-dusk` (cave / dusk) - a rock cave mouth opening onto bare paper dusk light, washes with hard
+  dried edges on every ledge, one ochre stroke where the light catches the lip.
+
+Twelve cells remain for this family.
 
 ## What the lane taught about clay
 

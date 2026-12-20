@@ -628,10 +628,12 @@ if (family === "promo") {
  *   family, so the top of the range has to be paper, and the ink has to actually be dark. Plates 224-239
  *   against a floor of 190, and 39, 43, 88 against a ceiling of 100. The fog control sits at 211 and 124:
  *   it has paper light and no ink, which is exactly what a grey field is.
- * - `paletteClean`: neutral ink, one warm accent, nothing else. The accent is read as the largest warm blob
- *   rather than as a share of the frame, because the register says one stroke and a stroke is small: the
- *   room's ochre stroke is 0.054 of the frame while its warm *share* is 0.116, so a share ceiling would
- *   have refused the plate for having the accent the register asks for.
+ * - `paletteClean`: neutral ink, one warm accent, nothing else. The accent is read as the share of strongly
+ *   ochre pixels, not as `warmShare` and not as the largest bright blob. Both of those are brightness
+ *   readings, and in this family bare paper is the light: the room at dusk has its doorway and the light on
+ *   the floor joined into one bright region of 0.127 of the frame - the register's own composition - so a
+ *   brightness ceiling would refuse the family for doing what it is told. The plates measure 0.0005 to
+ *   0.0082 of ochre; a solid ochre field measures 1.000.
  *
  * What it does not catch, written down so the next person knows its shape: a multi-colour watercolour whose
  * colours happen to be neutral; a wash with one hard edge and soft fog everywhere else; bloom structure that
@@ -644,7 +646,24 @@ function inkWashStats() {
   let steps = 0, pairs = 0;
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W - 1; x += 1) { if (Math.abs(lum[y * W + x + 1] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
   for (let y = 0; y < H - 1; y += 1) for (let x = 0; x < W; x += 1) { if (Math.abs(lum[(y + 1) * W + x] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
-  return { inkP2: at(0.02), paperP98: at(0.98), dryEdge: Math.round((steps / pairs) * 1000) / 1000 };
+  // The warm accent, as a share of strongly ochre pixels. This is measured here rather than reused from
+  // `warmShare`, because `warmShare` is a *brightness* reading (pixels above the highlight threshold) and in
+  // this family bare paper is the light: the room at dusk has a doorway and the light it throws on the floor
+  // joined into one bright blob of 0.127 of the frame, which is the register's own composition, not a second
+  // warm source. The accent is a hue, so it is read as a hue: red 55+ above blue, and not so dark that the
+  // measurement is noise. Calibration plates 0.0005 / 0.0018 / 0.0048 / 0.0082; a solid ochre field, the
+  // control for "the accent became the picture", measures 1.000. The ceiling is 0.05.
+  let accent = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const { r, g, b } = px(x, y);
+    if (r - b >= 55 && r >= 110) accent += 1;
+  }
+  return {
+    inkP2: at(0.02),
+    paperP98: at(0.98),
+    dryEdge: Math.round((steps / pairs) * 1000) / 1000,
+    accentShare: Math.round((accent / (W * H)) * 10000) / 10000,
+  };
 }
 
 report.checks = family === "ink-wash"
@@ -656,7 +675,7 @@ report.checks = family === "ink-wash"
         dryEdgeIsContent: ink.dryEdge >= 0.06,
         paperIsLight: ink.paperP98 >= 190,
         inkIsDark: ink.inkP2 <= 100,
-        paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && report.warmLargestBlob <= 0.1,
+        paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03 && ink.accentShare <= 0.05,
       };
     })()
   : family === "kids"
@@ -730,6 +749,6 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
-  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  warm blob ${report.warmLargestBlob}`);
+  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.accentShare}`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }
