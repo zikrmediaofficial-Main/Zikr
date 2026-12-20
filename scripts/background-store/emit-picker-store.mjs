@@ -24,6 +24,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -42,6 +43,11 @@ function motionFraction(clip) {
   return Math.round((pct / 100) * 1000) / 1000;
 }
 
+/** The hash of the file on disk, so a measurement can be tied to the picture it measured. */
+function fileSha256(filePath) {
+  return createHash("sha256").update(readFileSync(filePath)).digest("hex");
+}
+
 const plates = [];
 const refusals = [];
 for (const clip of catalogue.clips) {
@@ -52,11 +58,18 @@ for (const clip of catalogue.clips) {
   if (!clip.pickerId || !family) continue;
   const score = motionFraction(clip);
   const repoPath = clip?.storage?.repo?.path ?? "";
+  const measuredPlateHash = () => clip?.storage?.plateSha256 ?? null;
   const licence = (clip.licenceLine ?? "").trim();
   const reason =
     !repoPath ? "no repo path" :
     !existsSync(path.join(ROOT, repoPath)) ? `file missing: ${repoPath}` :
     score === null ? "no motion measurement" :
+    // The guard: a measurement names the picture it was taken from. A plate re-drawn in place used to
+    // inherit the motion numbers of the file it replaced - same path, same scene ids, a measurement of a
+    // picture that no longer exists - and nothing said so. The refusal names the plate and both hashes,
+    // because "hash mismatch" on nine plates is the same silence one layer down.
+    measuredPlateHash() === null ? `no recorded plate hash: ${repoPath} has a measurement but nothing says which picture it measured` :
+    measuredPlateHash() !== fileSha256(path.join(ROOT, repoPath)) ? `the picture changed since it was measured: ${repoPath} is ${fileSha256(path.join(ROOT, repoPath)).slice(0, 16)} but the measurement recorded ${String(measuredPlateHash()).slice(0, 16)} (${clip?.storage?.plateHashSource === "recipe" ? "hash from the recipe it was rendered from" : "hash from the file, recorded at ingest"})` :
     score < FLOOR ? `under the floor: ${score}` :
     !licence ? "no one-line licence" :
     !clip.topic ? "no topic" :

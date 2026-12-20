@@ -397,17 +397,28 @@ replaced. Nothing failed: the paths resolved, the store emitted, the tests passe
 picture that no longer existed. It was found by accident while swapping the courtyard/rain plate, and only
 because the re-render printed a different percentage.
 
-The fix is a hash, and it is half-built on purpose. `scenes-from-plates.mjs` now records `recipe.plateSha256`,
-the hash of the plate it rendered from, and `ingest-scenes.mjs` records `storage.plateSha256` for every entry -
-from the recipe where there is one, and from the file itself where the clip was measured on its own - written
-once and never refreshed, so a re-drawn plate cannot quietly re-bind an old measurement to a new picture.
+The fix is a hash, and the hash carries its own provenance.
 
-The emitting guard that refuses a plate whose file hash is not the hash its measurement recorded was written and
-then withdrawn in the same session, because it refused nine of the store's own plates: 190 of the catalogue's
-323 clips are older entries with no recipe, so there is no hash to compare them against. A guard that empties
-part of the store to prove a point is not a guard. It goes back in when those clips have either a recipe or a
-recorded hash of their own - the same one-time pass that backfilled 143 scenes here - and until then this
-paragraph is the record that the hole is known.
+`scenes-from-plates.mjs` records `recipe.plateSha256` - the hash of the plate it actually rendered from - and
+`ingest-scenes.mjs` records `storage.plateSha256` plus `storage.plateHashSource` for every entry. The source is
+the part that stops the weaker claim being read as the stronger one: **hash from recipe** means the measurement
+was taken from that exact picture, while **hash from file** only means the file has not changed since the entry
+was written - it does not prove the measurement was ever taken from that file. 133 clips carry a recipe hash and
+9 of the older hand-built place plates carry a file hash; both say which they are.
+
+`emit-picker-store.mjs` refuses a plate whose file no longer matches the hash its measurement recorded, and the
+refusal names the plate and both hashes. Measured on a real change: appending one byte to
+`clay-wall-dawn.jpg` dropped the store from 81 plates to 80 and printed
+
+  `not admitted: clay-wall-dawn-push - the picture changed since it was measured: media/background-store/plates/clay-wall-dawn.jpg is 19335f5879102d4e but the measurement recorded f4063dae7e4dd167 (hash from the recipe it was rendered from)`
+
+and restoring the file put it back to 81. A re-drawn plate now has to be re-measured before it can be served,
+which is the whole point: the number and the picture travel together.
+
+The guard was briefly withdrawn the same session, before the backfill existed, because it refused nine of the
+store's own plates - the older clips had no hash to compare. That is recorded here rather than deleted, because
+the shape of the mistake matters: a guard that empties part of the store to prove a point is not a guard, and a
+half-applied one is worse than none.
 
 **Third attempt, 20 Dec, and it is the same failure a third time.** The 200-grid asked for a clay street at dawn, so it was drawn: a lane between two rows of clay houses running back to an arch. It passed all five store checks - flat 0.094, bandStd 27.1, cornerVoid 0.003, warm 0.168 - and was refused by eye and by this paragraph. The far houses read as plastered model buildings with cut wooden doors and a wooden bench; only the paving and the pots stayed plasticine. A checker that measures light, band, corner and palette cannot see two materials in one frame, which is why the clay lock lives in prose. The plate was deleted, its prompt was not kept, and the grid's clay cells were re-cut to close subjects only.
 
