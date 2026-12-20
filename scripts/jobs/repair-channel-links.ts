@@ -35,6 +35,16 @@ import { describeChange, repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from
 
 const CHANNEL_ID = "UCIq_kU6XE1WuEmQXKaGF6ow";
 const UPDATE_QUOTA_UNITS = 50;
+/**
+ * How many descriptions one run may edit, whatever the quota allows.
+ *
+ * Not a quota number: 172 edits is 172 API writes, and a run that dies at edit 100 leaves a hundred
+ * changed videos behind a summary that says "failed". Forty a run is a bound a person can check, a
+ * failure costs forty and the log names them, and the next tick resumes where this one stopped. At
+ * forty a tick a backlog of hundreds clears in days of ticks rather than one heroic run - which is the
+ * shape that can be watched while it happens.
+ */
+const REPAIR_EDITS_PER_RUN = 40;
 const LIST_BATCH_SIZE = 50;
 
 type Video = {
@@ -55,6 +65,8 @@ type Summary = {
   remaining: number;
   quotaSpent: number;
   quotaBudget: number;
+  /** The per-run edit ceiling, so the summary says which bound stopped the run. */
+  editCap: number;
   reservedForUploads: number;
   /** Every queued YouTube row the queue returned, reserved or not. */
   pendingUploads: number;
@@ -208,7 +220,9 @@ async function main(): Promise<Summary> {
   const reserve = reserveForUploads(pendingUploads, new Date());
   const reservedForUploads = reserve.reservedForUploads;
   const spendable = Math.max(0, quotaBudget - reservedForUploads);
-  const maxUpdates = Math.floor(spendable / UPDATE_QUOTA_UNITS);
+  // Two independent bounds: what the quota allows, and what one run may touch. Whichever is smaller
+  // stops the run, and the summary reports both so a short run can be read without guessing which.
+  const maxUpdates = Math.min(Math.floor(spendable / UPDATE_QUOTA_UNITS), REPAIR_EDITS_PER_RUN);
 
   const summary: Summary = {
     dryRun,
@@ -222,6 +236,7 @@ async function main(): Promise<Summary> {
     remaining: 0,
     quotaSpent: 0,
     quotaBudget,
+    editCap: REPAIR_EDITS_PER_RUN,
     reservedForUploads,
     pendingUploads: reserve.seen,
     uploadsReservingQuota: reserve.reserving,
@@ -284,6 +299,10 @@ async function main(): Promise<Summary> {
     // A rehearsal spends no update quota, so it reads every candidate and reports what a real run
     // would do. Only a live run is bounded by the budget it computed.
     if (!dryRun && summary.repaired >= maxUpdates) break;
+    // The listing calls above spend units too, and they are not free: stop before the next edit would
+    // take the run past its own budget, so the guard bounds what is actually spent rather than only
+    // what is repaired. A rehearsal is exempt for the same reason as the line above.
+    if (!dryRun && summary.quotaSpent + UPDATE_QUOTA_UNITS > quotaBudget) break;
     const current = video.snippet?.description ?? "";
     const repair = repairPublishedDescription({ description: current, canonicalOrigin });
     if (!repair.changed) continue;
