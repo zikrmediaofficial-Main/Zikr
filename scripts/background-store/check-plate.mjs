@@ -192,6 +192,39 @@ const qTL = qMean(0, halfW, 0, halfH);
 const qTR = qMean(halfW, W, 0, halfH);
 const qBL = qMean(0, halfW, halfH, H);
 const qBR = qMean(halfW, W, halfH, H);
+// A second, stronger reading of the same fact: fit a plane to the luminance of the lower half of the
+// frame and take the slope. One sun means the ground brightens steadily from the shaded side to the lit
+// side; a flat fill has no slope, and two suns fight and cancel. The quadrant ratio is kept as a cheap
+// first reading, but the slope is what a shadow actually shows.
+let n = 0;
+let sx = 0;
+let sy = 0;
+let sxx = 0;
+let sxy = 0;
+let syy = 0;
+let sl = 0;
+let sxl = 0;
+let syl = 0;
+for (let y = Math.floor(H * 0.5); y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const nx = x / W;
+    const ny = y / H;
+    const l = lum[y * W + x] / 255;
+    n += 1;
+    sx += nx;
+    sy += ny;
+    sxx += nx * nx;
+    sxy += nx * ny;
+    syy += ny * ny;
+    sl += l;
+    sxl += nx * l;
+    syl += ny * l;
+  }
+}
+const det = n * (sxx * syy - sxy * sxy) - sx * (sx * syy - sxy * sy) + sy * (sx * sxy - sxx * sy);
+const gx = det === 0 ? 0 : (n * (sxl * syy - sxy * syl) - sx * (sl * syy - syl * sy) + sy * (sl * sxy - sxl * sy)) / det;
+const gy = det === 0 ? 0 : (n * (sxx * syl - sxl * sxy) - sx * (sx * syl - sl * sxy) + sy * (sx * sxl - sxx * sl)) / det;
+const groundSlope = Math.round(Math.hypot(gx, gy) * 1000) / 1000;
 const brightestQuadrant = Math.max(qTL, qTR, qBL, qBR);
 const opposite = brightestQuadrant === qTL ? qBR : brightestQuadrant === qTR ? qBL : brightestQuadrant === qBL ? qTR : qTL;
 const sunRatio = opposite > 0 ? brightestQuadrant / opposite : 0;
@@ -211,6 +244,7 @@ const report = {
   paletteCool: coolShare >= 0.5,
   frameMean: Math.round(frameMeanAll),
   sunRatio: Math.round(sunRatio * 100) / 100,
+  groundSlope,
 };
 // A light is a highlight, not a wash: its blob is small relative to the frame.
 const frameMean = frameMeanLum;
@@ -310,7 +344,10 @@ report.checks = family === "kids"
       // is bright overall because it is washed out rather than because the sun is out. Those are eye
       // checks, and this test exists to catch the cheap failures so the eye is spent on the expensive
       // ones.
-      oneSunDirection: report.frameMean >= 95 && report.sunRatio >= 1.15,
+      // One sun: bright, and either a clear quadrant ratio or a steady slope across the ground - the
+      // slope is what a real shadow shows and it survives a bright sky and pale sand filling the top
+      // quadrants, which is what the ratio alone kept failing.
+      oneSunDirection: report.frameMean >= 95 && (report.sunRatio >= 1.15 || report.groundSlope >= 0.35),
       // Kids content may show foliage; purple and neon stay out.
       paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.35,
     }

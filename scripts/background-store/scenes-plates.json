@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T01:29:33.446Z",
+  "renderedAt": "2026-12-20T01:45:28.853Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -747,6 +747,74 @@
       },
       "chroma": {
         "meanSaturation": 0.339,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 459561,
+      "sha256": "72d713708513b6549c6151535f52e85cdcbc21dba5e8147caf60693de0e3fb99",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.38,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.294,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-playground-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187400,
+      "sha256": "7bf11a3213a52db8053442186ad37b6db5e9ca03b60aef4db02b135ff8feacad",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.91,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
         "floor": 0.08
       },
       "refusal": null

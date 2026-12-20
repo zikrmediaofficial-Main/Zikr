@@ -542,6 +542,42 @@
       }
     },
     {
+      "id": "kids-playground-day-push",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "kids-playground-day-sway",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-playground-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-playground-day.jpg",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",

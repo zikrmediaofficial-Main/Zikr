@@ -70,6 +70,8 @@ const TOPICS = {
     { id: "kids-classroom-day-sway", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
     { id: "kids-garden-day-push", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "field", mood: "hope", timeOfDay: "day" },
     { id: "kids-garden-day-pan", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "field", mood: "calm", timeOfDay: "day" },
+    { id: "kids-playground-day-push", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "city", mood: "hope", timeOfDay: "day" },
+    { id: "kids-playground-day-sway", plate: "media/background-store/plates/kids-playground-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "city", mood: "calm", timeOfDay: "day" },
   ],
 };
 
