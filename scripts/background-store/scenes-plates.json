@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T03:29:46.111Z",
+  "renderedAt": "2026-12-20T03:47:47.261Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1801,6 +1801,142 @@
       },
       "chroma": {
         "meanSaturation": 0.327,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-interior-lamp-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 233747,
+      "sha256": "5b2815daea19b563c65ab92cfbe1d64f7ec55e1f6ca72054d83ec7865518f163",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.39,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-interior-lamp-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-lamp-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 215984,
+      "sha256": "a754f2ae7137b5c52c86e29856639cc0a4e6498f2a0c662f36f45c1ec56cdcc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.88,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-mountain-window-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 232797,
+      "sha256": "93ebf7f8805c9b2e19157624697b02035689d79c064eaf6f813347c9c595d257",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.31,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.417,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-mountain-window-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-window-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 231603,
+      "sha256": "199966725c7a401393075816511d69f1c2ba8fff9ec13108d875ca4a0de0bc52",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.15,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.413,
         "floor": 0.08
       },
       "refusal": null

@@ -103,6 +103,10 @@ const TOPICS = {
     { id: "painted-ruins-lantern-night-sway", plate: "media/background-store/plates/painted-ruins-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "ruins", mood: "awe", timeOfDay: "night" },
     { id: "painted-street-lantern-night-pan", plate: "media/background-store/plates/painted-street-lantern-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "street", mood: "calm", timeOfDay: "night" },
     { id: "painted-street-lantern-night-sway", plate: "media/background-store/plates/painted-street-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "street", mood: "warmth", timeOfDay: "night" },
+    { id: "painted-interior-lamp-night-pan", plate: "media/background-store/plates/painted-interior-lamp-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "interior", mood: "calm", timeOfDay: "night" },
+    { id: "painted-interior-lamp-night-sway", plate: "media/background-store/plates/painted-interior-lamp-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "night" },
+    { id: "painted-mountain-window-night-pan", plate: "media/background-store/plates/painted-mountain-window-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "mountain", mood: "awe", timeOfDay: "night" },
+    { id: "painted-mountain-window-night-sway", plate: "media/background-store/plates/painted-mountain-window-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "mountain", mood: "reflective", timeOfDay: "night" },
   ],
 };
 
