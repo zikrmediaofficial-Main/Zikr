@@ -2,7 +2,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
-import { createOccasionAction, toggleOccasionPublishedAction } from "./actions";
+import { announceOccasionDateAction, createOccasionAction, toggleOccasionPublishedAction } from "./actions";
 import { createOccasionReminderAction, enableAllOccasionRemindersAction, toggleOccasionReminderAction } from "./reminder-actions";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 
@@ -244,6 +244,45 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
             <div className="sm:col-span-2">
               <button type="submit" className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm text-brand-gold">
                 إنشاء تذكير
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+
+      <section className="mt-6 rounded-3xl border border-brand-gold/10 bg-black/15 p-5">
+        <h2 className="text-lg font-bold text-brand-gold">إعلان تاريخ مناسبة</h2>
+        <p className="mt-1 text-xs text-brand-cream/40">
+          التاريخ الهجري محسوب على أم القرى لحد ما جهة تعلنه. سجّل الإعلان هنا بتاريخه وسنته الهجرية ومصدره، والصفحة هتقرأ الإعلان بدل الحساب، والعدّاد هيتحسب عليه. سيب التاريخ فاضي عشان تلغي إعلان قديم وترجع للحساب.
+        </p>
+        {rows.length === 0 ? null : (
+          <form action={announceOccasionDateAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs text-brand-cream/60">
+              المناسبة
+              <select name="slug" required className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream">
+                {rows.map((row) => (
+                  <option key={row.id} value={row.slug}>
+                    {row.title_ar}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-brand-cream/60">
+              التاريخ المُعلن (YYYY-MM-DD)
+              <input name="announced_date" placeholder="2027-02-09" className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <label className="text-xs text-brand-cream/60">
+              السنة الهجرية
+              <input name="announced_hijri_year" inputMode="numeric" placeholder="1448" className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <label className="text-xs text-brand-cream/60">
+              مين أعلنه وامتى
+              <input name="announced_source_ar" placeholder="دار الإفتاء المصرية، مساء 7 فبراير 2027" className="mt-1 w-full rounded-xl border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream" />
+            </label>
+            <div className="sm:col-span-2">
+              <button type="submit" className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm text-brand-gold">
+                سجّل الإعلان
               </button>
             </div>
           </form>

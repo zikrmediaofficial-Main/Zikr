@@ -24,7 +24,7 @@ import { BAKED_OCCASIONS_PATH, type BakedOccasions } from "../src/features/occas
 
 const OUT = path.join("public", BAKED_OCCASIONS_PATH);
 const ROW_COLUMNS =
-  "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,sort_order,occasion_reminders(days_before,title_ar,is_enabled)";
+  "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,coptic_offset,date_confidence,announced_date,announced_hijri_year,sort_order,occasion_reminders(days_before,title_ar,is_enabled)";
 
 function readExisting(): BakedOccasions | null {
   if (!existsSync(OUT)) return null;

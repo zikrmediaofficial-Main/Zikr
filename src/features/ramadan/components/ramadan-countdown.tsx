@@ -18,6 +18,8 @@ interface RamadanCountdownProps {
   dayIndex: number | null;
   totalDays: number;
   daysToStart: number;
+  /** How sure the start date is: a calculated Hijri date can move by a day. */
+  startConfidence?: string | null;
   today: RamadanDayTimings | null;
   tomorrow: RamadanDayTimings | null;
   loading: boolean;
@@ -47,6 +49,7 @@ export function RamadanCountdown({
   dayIndex,
   totalDays,
   daysToStart,
+  startConfidence,
   today,
   tomorrow,
   loading,
@@ -99,6 +102,11 @@ export function RamadanCountdown({
         <div>
           <p className="text-xs uppercase tracking-wide text-ink-faint">{isEnglish ? "Ramadan countdown" : "عدّاد رمضان"}</p>
           <h2 className="text-2xl font-bold text-ink">{headline}</h2>
+          {phase === "before" && startConfidence === "calculated" ? (
+            <p className="text-[11px] text-ink-faint">
+              {isEnglish ? "Calculated date, may move by a day." : "التاريخ محسوب فلكيًا، ممكن يتغيّر يوم."}
+            </p>
+          ) : null}
           <p className="text-sm text-ink-soft">{governorateName}</p>
         </div>
         {phase === "during" ? (
