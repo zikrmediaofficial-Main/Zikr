@@ -128,34 +128,47 @@ Work is either ready to review or it is not opened. A pull request is opened whe
 
 All 24 drafts open on 13 December had their work already committed and no commit after creation. The flag cost the queue 24 slots and told a reader nothing about the work: #214 through #251 were one census batch of finished fixes, each waiting for someone to press a button.
 
-## Main is closed until 7 January, with two named exceptions (decided 2026-12-19 00:45 EET)
+## Main is closed until the publish window opens (decided 2026-12-19 00:45 EET, premise changed 2026-12-20 02:41 EET)
 
-From 00:45 EET on 19 December 2026 until the free quotas renew on 7 January 2027, `main` takes no
-new merges. Everything else lands on `integration`, cut from main at `91d6038d`. This is the one
-place that decision is written down, so that nobody has to reconstruct the reasoning later.
+Since 00:45 EET on 19 December 2026, `main` takes no new merges. Everything else lands on
+`integration`, cut from main at `91d6038d`. This is the one place that decision is written down, so
+that nobody has to reconstruct the reasoning later.
 
-**The exception is exactly two commits, both about the 25 December Cloudinary credit deadline, and
-nothing else is inside it:**
+**The date is not what orders this.** On 20 December at 02:41 EET the owner changed the premise: the
+plan takes its time and reaches the final level - ready for publishing, for people to use daily, with
+no problems or errors - so let everything take its time. 7 January 2027 was a date the free quotas
+renew on; it is no longer a deadline the work is squeezed into. The window opens when the readiness
+bar is met, not on a calendar day, and the date becomes an output of the work rather than an input to
+it. Nothing gets dropped to hit a date and nothing gets rushed to beat one.
+
+That is not "no date at all". The plan tracker produces a measured projection, and the readiness bar
+is written so a stranger can check it. The work still has a shape; it no longer has a guillotine.
+
+**What may enter main while it is closed: a commit that fixes something a visitor can see.** Each one
+is recorded here as it lands, with its reason, because this list is the record of what reached main
+during the closed period and why - not a quota, and not a precedent that admits a fourth for
+tidiness:
 
 - **#1370**, merged as `a29cf98a` on 19 December at 23:08Z - the 72 assets the public pages serve,
-  moved off Cloudinary and onto the deployment. The bytes.
-- **#1383** - the pages and the code that point at those local paths instead of Cloudinary. The
-  references. Without it the deadline is not met: on 25 December every page still asking Cloudinary
-  breaks while the moved files sit unused. Bytes without references is half a move.
+  moved off Cloudinary and onto the deployment. The bytes, and the 25 December Cloudinary credit
+  deadline is what made it visible.
+- **#1383**, merged as `4360c9ec` on 20 December at 00:22Z - the pages and the code that point at
+  those local paths instead of Cloudinary. The references. Bytes without references is half a move:
+  on 25 December every page still asking Cloudinary would have broken while the moved files sat
+  unused.
+- **#1387**, authorized on 20 December at 02:25 EET and in flight at the time of writing - it takes
+  ten visible cards off the site by metadata and plays our own master. Recorded here when it lands.
 
-The exception is closed. A third commit on main before 7 January is a new decision, not a
-continuation of this one.
-
-**What happens on 7 January:** `plan/2027-01-07` merges into `integration` first, as one unit; its
+**When the window opens:** `plan/2027-01-07` merges into `integration` first, as one unit; its
 stacked children follow once their parent has landed; then `integration` merges to `main` in one
 sequence, one deploy, verified live with every main check green; then every branch except `main` is
-deleted from GitHub.
+deleted from GitHub. The order is the plan; the day is whatever day the readiness bar is met.
 
-**One cleanup owed after that merge:** #1370 added four zero-byte `.jpg` files under
+**One cleanup owed with that merge:** #1370 added four zero-byte `.jpg` files under
 `public/audio/library/` - `zikr_audio_dhikr_astaghfirullah-variant.jpg`,
 `zikr_audio_dhikr_tasbih-spotless-variant.jpg`, `zikr_audio_dhikr_tasbih-zinou-variant.jpg`,
 `zikr_audio_salawat_ba-salawat-variant.jpg`. All four are git's empty blob and nothing references
-them; they are the leftover siblings of the four dead audio entries #1383 removes. They are not
+them; they are the leftover siblings of the four dead audio entries #1383 removed. They are not
 worth an exception of their own, so they go with the merge: a file that answers 200 with
 `content-length: 0` looks alive to a checker and is dead to a reader.
 
