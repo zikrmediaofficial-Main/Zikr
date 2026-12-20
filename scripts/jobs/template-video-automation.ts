@@ -132,7 +132,7 @@ import {
   factsFromRenderContent,
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
-import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
+import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
   MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
@@ -1772,7 +1772,16 @@ export function makeAss(
   const titleSize = composition.titleFontSize;
   // The look the films that got watched actually have: a small caption at the bottom instead of a big
   // block in the middle of a card. Switched off, this is the size the template has always drawn.
-  const look = lookOverride ?? (request?.content?.clip ? clipFrameLook() : fullFrameLook());
+  // The look follows the film's own shape: a vertical film at or under a minute is watched in the Shorts
+  // feed, so its caption is drawn in the band that feed leaves clear. A clip is always the clip band.
+  const look =
+    lookOverride ??
+    lookForFilmShape({
+      width,
+      height,
+      durationSeconds: duration,
+      clip: Boolean(request?.content?.clip),
+    });
   // A category may name its own caption size; the quran verse does, because the look's 1.8% of the
   // height is about half what a phone wants for a verse that is the whole point of the film.
   const verseSize = look.enabled
@@ -5225,9 +5234,15 @@ const assPath = temp + "/captions.ass";
         : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
     // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
     // read as frozen. The full-frame look steps the zoom per frame so consecutive frames differ.
-    // A clip renders with the clip look, so the scrim and the caption agree about the band. The row says
-    // which one it is; nothing else in the worker has to know.
-    const look = request.content?.clip ? clipFrameLook() : fullFrameLook();
+    // The picture draws the same look the caption does: the clip band for a clip and for a vertical film at
+    // or under a minute, the film band for everything else. The two resolve it from the same function, so the
+    // scrim and the words cannot disagree about which band they are in.
+    const look = lookForFilmShape({
+      width,
+      height,
+      durationSeconds: duration,
+      clip: Boolean(request.content?.clip),
+    });
     const zoomStep = look.enabled ? look.zoomStepPerFrame : composition.zoomIncrement;
     const zoomCeiling = look.enabled ? look.zoomMax : 1.06;
     // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
