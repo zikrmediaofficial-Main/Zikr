@@ -48,10 +48,36 @@ export type CachedRead = {
   body: string;
   freshUntil: number;
   staleUntil: number;
+  /** When the row was written, which is what the refresh floor measures against. */
+  createdAt: number;
 };
 
+/**
+ * The refresh floor: a key is rewritten at most once an hour.
+ *
+ * D1's free plan allows 100,000 row writes a day, and the queue gateway - the publish ledger -
+ * spends from the same budget. A cache that rewrote every key on every 900 second revalidate
+ * would multiply its writes by 96 a day and compete with the thing that must never stop. One
+ * write an hour per key keeps the stored body useful as a last-known-good snapshot, which is what
+ * the stale path needs, at a quarter of the writes.
+ *
+ * THE RULE THIS ENCODES: the cache always loses to the publisher. If a choice has to be made
+ * between a page having a stored body and a publish being able to write its ledger row, the page
+ * loses. The floor is the mechanism; the in-isolate budget below is the backstop.
+ */
+export const CONTENT_READ_CACHE_REFRESH_FLOOR_MS = 60 * 60 * 1000;
+
+/**
+ * A backstop on writes from one isolate, so a pathological traffic shape cannot spend the day's
+ * budget before the floor has anything to measure against. Cheap and in memory: an isolate is
+ * short-lived, so this bounds a burst rather than the day.
+ */
+const WRITES_PER_ISOLATE_PER_HOUR = 500;
+let isolateWrites = 0;
+let isolateWindowStart = 0;
+
 const SELECT_SQL =
-  `select body, fresh_until, stale_until from ${CONTENT_READ_CACHE_TABLE} where key = ?1`;
+  `select body, fresh_until, stale_until, created_at from ${CONTENT_READ_CACHE_TABLE} where key = ?1`;
 const UPSERT_SQL =
   `insert into ${CONTENT_READ_CACHE_TABLE} (key, body, fresh_until, stale_until, created_at) values (?1, ?2, ?3, ?4, ?5) ` +
   `on conflict(key) do update set body = excluded.body, fresh_until = excluded.fresh_until, ` +
@@ -78,12 +104,13 @@ export async function readCachedContentRead(
     if (!statement || typeof statement.bind !== "function") return null;
     const bound = statement.bind(key);
     if (!bound || typeof bound.first !== "function") return null;
-    const row = await bound.first<{ body?: unknown; fresh_until?: unknown; stale_until?: unknown }>();
+    const row = await bound.first<{ body?: unknown; fresh_until?: unknown; stale_until?: unknown; created_at?: unknown }>();
     if (!row || typeof row.body !== "string") return null;
     const freshUntil = Number(row.fresh_until);
     const staleUntil = Number(row.stale_until);
+    const createdAt = Number(row.created_at);
     if (!Number.isFinite(freshUntil) || !Number.isFinite(staleUntil)) return null;
-    return { body: row.body, freshUntil, staleUntil };
+    return { body: row.body, freshUntil, staleUntil, createdAt: Number.isFinite(createdAt) ? createdAt : 0 };
   } catch (error) {
     log(`[content-read-cache] read failed; falling through to the live read: ${describe(error)}`);
     return null;
@@ -103,9 +130,24 @@ export async function writeCachedContentRead(
   ttlSeconds: number,
   now: number = Date.now(),
   log: (message: string) => void = message => console.warn(message),
+  existing?: CachedRead | null,
 ): Promise<boolean> {
   const binding = env?.CACHE_DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return false;
+  // The refresh floor: a row written less than an hour ago is not rewritten. The stored body is
+  // still there for the stale path; only the snapshot is older.
+  if (existing && existing.createdAt > 0 && now - existing.createdAt < CONTENT_READ_CACHE_REFRESH_FLOOR_MS) {
+    return false;
+  }
+  // The backstop, so one isolate cannot spend the day's writes in a burst.
+  if (now - isolateWindowStart > 60 * 60 * 1000) {
+    isolateWindowStart = now;
+    isolateWrites = 0;
+  }
+  if (isolateWrites >= WRITES_PER_ISOLATE_PER_HOUR) {
+    log("[content-read-cache] isolate write budget spent; the cache stops writing, the publisher does not");
+    return false;
+  }
   const ttlMs = Math.max(1, Math.trunc(ttlSeconds)) * 1000;
   const freshUntil = now + ttlMs;
   const staleUntil = freshUntil + CONTENT_READ_CACHE_STALE_MS;
@@ -115,6 +157,7 @@ export async function writeCachedContentRead(
     const bound = statement.bind(key, body, freshUntil, staleUntil, now);
     if (!bound || typeof bound.run !== "function") return false;
     await bound.run();
+    isolateWrites += 1;
     await pruneExpired(binding, now, log);
     return true;
   } catch (error) {
@@ -195,7 +238,7 @@ export async function readThroughContentCache<T>(options: {
 
   try {
     const value = await load();
-    await writeCachedContentRead(env, key, JSON.stringify(value), ttlSeconds, at, log);
+    await writeCachedContentRead(env, key, JSON.stringify(value), ttlSeconds, at, log, stored);
     return value;
   } catch (error) {
     if (stored && at < stored.staleUntil) {
@@ -257,4 +300,44 @@ export function contentCacheScope(
   if (keys.serviceKey && apiKey === keys.serviceKey) return "public-service";
   if (keys.anonKey && apiKey === keys.anonKey) return "public-anon";
   return null;
+}
+
+
+/**
+ * The shapes the cache is allowed to hold. Not every approved read - only the ones that repeat.
+ *
+ * Measured on 20 December 2026 from the edge logs, restricted to the Worker's own traffic (client
+ * network Cloudflare), the reads it makes over a day are: /auth/v1/user 15,011, /rest/v1/videos
+ * 4,327, /rest/v1/site_settings 4,066, /rest/v1/profiles 3,217, /rest/v1/kids_content 2,279,
+ * /rest/v1/content_cache_version 1,991, /rest/v1/video_generation_requests 1,951, /rest/v1/articles
+ * 1,884, /rest/v1/background_reminder_preferences 1,799, then a long tail.
+ *
+ * Four of those are public content a visitor's page reads and that repeats across visitors:
+ * videos, site_settings, kids_content and articles. The rest are excluded on purpose:
+ *   - /auth/v1/user and /rest/v1/profiles are per-user answers, so a body keyed by URL would be
+ *     one person's data served to the next.
+ *   - /rest/v1/video_generation_requests is the queue, which the publisher writes.
+ *   - /rest/v1/content_cache_version is one row and cheaper to read than to cache.
+ *   - /rest/v1/background_reminder_preferences is per-user.
+ * Everything outside this list falls through to the live read exactly as before. A cache that
+ * tried to cover the long tail of 7,850 distinct URLs would spend the write budget on one-hit
+ * pages and buy nothing.
+ */
+export const CACHEABLE_CONTENT_PATHS = [
+  "/rest/v1/videos",
+  "/rest/v1/site_settings",
+  "/rest/v1/kids_content",
+  "/rest/v1/articles",
+] as const;
+
+/** Test seam only: forget the isolate's write budget. */
+export function resetContentReadCacheBudgetForTests(): void {
+  isolateWrites = 0;
+  isolateWindowStart = 0;
+}
+
+/** True when this path is one of the shapes the cache is allowed to hold. */
+export function isCacheableContentPath(path: string): boolean {
+  const bare = path.split("?")[0] ?? "";
+  return CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed);
 }

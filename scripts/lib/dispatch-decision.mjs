@@ -9,6 +9,15 @@
  *
  * Every input is a fact somebody else established; this function decides nothing on its own.
  */
+/**
+ * How many deploy windows this alarm may open in a day.
+ *
+ * It counts **automatic** dispatches only - the ones a workflow made, including this one. Until
+ * 2026-12-20 it counted every `workflow_dispatch` deploy run, so twenty-four dispatches made by
+ * lanes and people through the afternoon exhausted a ceiling meant to restrain the alarm, and the
+ * alarm then reported green while production stayed behind main. A guard that counts other
+ * people's manual work against its own budget is not a guard, it is a queue.
+ */
 export const MAX_DISPATCHES_PER_DAY = 2;
 /** Quiet hours measured 0.2-1.0% on 2026-12-18; a deploy window measured 10.9%. */
 export const ELEVATED_ERROR_RATE_PCT = 2;
@@ -22,7 +31,10 @@ export const ELEVATED_ERROR_RATE_PCT = 2;
  * @param {"unknown"|"shipped"|"not-shipped"} [input.deployOutcome]  whether that attempt's deploy steps themselves
  *   succeeded, when the attempt's run conclusion is failure. The run's conclusion is a summary of every step
  *   in it; a post-deploy smoke assertion at 390px is not a deploy that failed to ship.
- * @param {number} input.dispatchesLast24h  deploy dispatches in the last 24 hours
+ * @param {number} input.dispatchesLast24h  automatic deploy dispatches in the last 24 hours: the ones a
+ *   workflow made. Manual dispatches by lanes and people are not counted against this ceiling.
+ * @param {number} [input.manualDispatchesLast24h]  manual dispatches in the same window, reported in the
+ *   reason so a hold says what it saw and whose it was.
  * @param {number|null} input.errorRatePct  zone error rate for the last completed hour, null if unreadable
  * @returns {{dispatch: boolean, reason: string}}
  */
@@ -33,6 +45,7 @@ export function decideDispatch({
   lastAttemptOnTarget,
   deployOutcome = "unknown",
   dispatchesLast24h,
+  manualDispatchesLast24h = 0,
   errorRatePct,
 }) {
   // 1. An unreadable answer is not a gap. A quota page or a 5xx says nothing about what shipped.
@@ -60,7 +73,10 @@ export function decideDispatch({
   // 4. A hard ceiling, because the fifth deploy window on a bad afternoon is worse for readers than
   //    the gap it would close.
   if (dispatchesLast24h >= MAX_DISPATCHES_PER_DAY) {
-    return { dispatch: false, reason: `already ${dispatchesLast24h} deploy dispatches in the last 24 hours (ceiling ${MAX_DISPATCHES_PER_DAY}); reporting the gap rather than opening another window` };
+    const manual = manualDispatchesLast24h > 0
+      ? `; ${manualDispatchesLast24h} manual ${manualDispatchesLast24h === 1 ? "dispatch" : "dispatches"} in the same window are not counted against it`
+      : "";
+    return { dispatch: false, reason: `already ${dispatchesLast24h} automatic deploy ${dispatchesLast24h === 1 ? "dispatch" : "dispatches"} in the last 24 hours (ceiling ${MAX_DISPATCHES_PER_DAY})${manual}; reporting the gap rather than opening another window` };
   }
   // 5. Never deploy into an elevated window: the deploy is what pushes the Worker over its limit.
   if (errorRatePct === null || errorRatePct === undefined) {

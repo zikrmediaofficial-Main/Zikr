@@ -63,6 +63,55 @@ export function youtubeUploadsRemaining(input: {
 }
 
 /**
+ * How much of the day's upload budget is already spoken for by slots that have not arrived yet.
+ *
+ * The cap used to be spent first-come: a catch-up pass in the afternoon uploaded whatever was due, and
+ * by the evening the budget was gone, so the slot the schedule had named - the one the owner is waiting
+ * for - was deferred to the next quota day. On 2026-12-19 that turned a five-upload cap into eight
+ * uploads in one window and still left the last slot of the day short.
+ *
+ * A slot that is still ahead is a promise; a row with no time, or one already past its time, is a
+ * backlog. The budget is therefore split: slots first, backlog with what is left. The cap itself does
+ * not move - four daily slots inside a cap of five leaves one upload for the backlog, which is the whole
+ * of the slack there is.
+ *
+ * `slotsStillAhead` counts YouTube legs due inside this quota window after now. When they already
+ * outnumber what is left, the backlog budget is zero and the backlog is deferred rather than the slots.
+ */
+export function uploadQuotaPlan(input: {
+  used: number;
+  slotsStillAhead: number;
+  cap?: number;
+}): { remaining: number; reservedForSlots: number; backlogBudget: number } {
+  const remaining = youtubeUploadsRemaining({ used: input.used, cap: input.cap });
+  const slots = Number.isFinite(input.slotsStillAhead) ? Math.max(0, Math.floor(input.slotsStillAhead)) : 0;
+  const reservedForSlots = Math.min(remaining, slots);
+  return { remaining, reservedForSlots, backlogBudget: Math.max(0, remaining - slots) };
+}
+
+/**
+ * Split the rows a deferral is considering into the backlog and the slots still to come.
+ *
+ * Pure, so the split can be asserted without a database: a row whose scheduled time is ahead of `now`
+ * and inside the quota window is a slot and must never be deferred for quota; everything else - no
+ * time at all, or a time already past - is backlog and may be.
+ */
+export function partitionYoutubeDeferralCandidates<T extends { scheduled_at: string | null }>(
+  rows: readonly T[],
+  now: Date,
+  quotaDayEndsAt: Date,
+): { backlog: T[]; slots: T[] } {
+  const backlog: T[] = [];
+  const slots: T[] = [];
+  for (const row of rows) {
+    const due = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
+    if (Number.isFinite(due) && due > now.getTime() && due < quotaDayEndsAt.getTime()) slots.push(row);
+    else backlog.push(row);
+  }
+  return { backlog, slots };
+}
+
+/**
  * Uploads this quota day has already spent, counted by the RECEIPT time of each upload.
  *
  * The receipt is the fact; the queue row's published_at is when we recorded success, and the row's
@@ -138,7 +187,13 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
   nextDayStart: Date;
   reason: string;
   now?: Date;
-}): Promise<number> {
+  /**
+   * How many backlog rows may stay undeferred. Omitted means zero, which is the old behaviour: when the
+   * cap is spent, every backlog row is deferred. The publisher passes the backlog budget so the rows the
+   * cap can still pay for are left alone and the rest wait for the next quota day.
+   */
+  keepBacklogAtMost?: number;
+}): Promise<{ moved: number; keptForSlots: number }> {
   const now = input.now ?? new Date();
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -158,8 +213,16 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
       "&scheduled_at=lt." + encodeURIComponent(input.nextDayStart.toISOString()) +
       "&limit=100",
   );
+  // A row whose slot is still ahead is a promise the cap does not get to cancel; only the backlog is
+  // deferred, and only as far as the backlog budget allows.
+  const partition = partitionYoutubeDeferralCandidates(rows ?? [], now, input.nextDayStart);
+  const keep = Number.isFinite(input.keepBacklogAtMost)
+    ? Math.max(0, Math.floor(Number(input.keepBacklogAtMost)))
+    : 0;
+  // Everything past the rows the budget can still pay for is deferred; the budgeted ones stay.
+  const candidates = partition.backlog.slice(Math.min(keep, partition.backlog.length));
   let moved = 0;
-  for (const row of rows ?? []) {
+  for (const row of candidates) {
     const { remainingTargets: targets, youtubeOnly } = planYoutubeLegSplit(row);
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown>
@@ -209,5 +272,5 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
     });
     moved += 1;
   }
-  return moved;
+  return { moved, keptForSlots: partition.slots.length };
 }

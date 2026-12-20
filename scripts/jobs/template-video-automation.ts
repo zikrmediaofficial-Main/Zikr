@@ -222,7 +222,8 @@ import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolve
 import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
-import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
+import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
+import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
 import { approveHadyEpisodeForRender, measureHadySeason, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
@@ -4352,6 +4353,32 @@ async function applyHookExperiment(request: GeneratedRequest): Promise<void> {
   }
 }
 
+/**
+ * The reviewed duration ceiling for one film, decided in one place.
+ *
+ * The QA gate and the QA's own block message each computed this separately and they disagreed: the
+ * gate honoured the layl programme's 120 seconds while the message fell back to the 60-second default,
+ * so a 90.5-second layl film was refused with a sentence naming a ceiling the gate never used. Two
+ * call sites, one function, so they cannot disagree about what the ceiling is.
+ *
+ * The layl ceiling follows the **declared format** - the workflow and programId the row carries - and
+ * not the verification result. A film of a two-minute series is a two-minute film whether or not its
+ * source verification passed; `sourceVerified` stays its own gate and still blocks on its own terms.
+ * The hady ceiling keeps its existing behaviour (verified hady editorial only) until someone makes the
+ * same argument for it with the same evidence.
+ */
+export function reviewedDurationCeilingSeconds(input: {
+  category: string | null | undefined;
+  content: Record<string, unknown> | null | undefined;
+  verifiedHadyEditorial: boolean;
+}): number {
+  const content = input.content ?? {};
+  if (content.workflow === "layl-program" && content.programId === LAYL_PROGRAM_ID) return LAYL_MAX_DURATION_SECONDS;
+  if (input.verifiedHadyEditorial) return 135;
+  if (input.category === "quran") return QURAN_MAX_VIDEO_SECONDS;
+  return 60;
+}
+
 async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   throwIfVideoLeaseAborted(signal);
   const renderStartedAt = Date.now();
@@ -5529,9 +5556,12 @@ export function buildAutomatedVideoQaChecklist(
     Number(content.seasonNumber) === 1
     ? LAYL_EPISODES.find((episode) =>
         episode.number === Number(content.episodeNumber) &&
-        episode.referenceLabel === sourceLabel &&
-        episode.referenceUrl === sourceUrl &&
-        episode.editorialNote === content.editorialNote &&
+        // Compared through the shared fold plus digit normalisation, not with ===: a row written with
+        // Latin digits and a catalogue entry written with Arabic-Indic ones are the same reference, and
+        // an exact compare made the film silently stop being a layl film. See foldForCatalogueComparison.
+        sameCatalogueValue(episode.referenceLabel, sourceLabel) &&
+        sameCatalogueValue(episode.referenceUrl, sourceUrl) &&
+        sameCatalogueValue(episode.editorialNote, typeof content.editorialNote === "string" ? content.editorialNote : null) &&
         episode.visualBackground === content.visualBackground)
     : undefined;
   const isVerifiedLaylEditorial = category === "other" &&
@@ -5658,13 +5688,11 @@ export function buildAutomatedVideoQaChecklist(
   // with visualsReviewed false and the publish held, with the reason reading as a visual problem rather
   // than a length one. This is the same defect as the 135 ceiling in the storyboard: a limit left behind
   // when the class ceiling moved.
-  const maximumReviewedDuration = isLaylProgram
-    ? 120
-    : isVerifiedHadyEditorial
-      ? 135
-      : request.category === "quran"
-        ? QURAN_MAX_VIDEO_SECONDS
-        : 60;
+  const maximumReviewedDuration = reviewedDurationCeilingSeconds({
+    category: request.category,
+    content,
+    verifiedHadyEditorial: isVerifiedHadyEditorial,
+  });
   const resolutionValid = render.resolution === "1080x1920" || render.resolution === "1920x1080";
   const visualTheme = typeof content.visualTheme === "string" ? content.visualTheme : "";
   const visualThemeReviewed = visualTheme
@@ -7743,14 +7771,25 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       const renderedDurationSeconds = Number(
         (request.content.render as Record<string, unknown> | undefined)?.durationSeconds ?? Number.NaN,
       );
-      const reviewedCeilingSeconds = request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds();
+      const reviewedCeilingSeconds = reviewedDurationCeilingSeconds({
+        category: request.category,
+        content: request.content as Record<string, unknown> | null | undefined,
+        // The hady ceiling is not resolved here: this site reports a reason, and it must not invent a
+        // ceiling it did not check. Hady keeps its existing behaviour at this call site.
+        verifiedHadyEditorial: false,
+      });
       const durationOverReviewedCeiling =
         !qaChecks.visualsReviewed &&
         Number.isFinite(renderedDurationSeconds) &&
         renderedDurationSeconds > reviewedCeilingSeconds;
       const qaBlockReason = durationOverReviewedCeiling
         ? `مدة الفيلم ${renderedDurationSeconds.toFixed(1)} ثانية، والحد الأقصى المراجع لهذا النوع ${reviewedCeilingSeconds} ثانية. رُفض الفيلم لطوله لا لصورته.`
-        : null;
+        : missingQaChecks.length > 0
+          // Never a length number the gate never used: when the block is not duration, name the checks
+          // that are actually missing. On 2026-12-20 a layl film was reported as "too long" when the
+          // real failure was a source label that did not match its episode on the digit form.
+          ? `لم تكتمل فحوص الجودة: ${missingQaChecks.join(", ")}. الفيلم لم يُنشر لأن هذه الفحوص ناقصة، لا لأن مدته تجاوزت السقف.`
+          : null;
       const engagement = {
         openingHook: resolveDeterministicVideoHook({
           id: request.id,

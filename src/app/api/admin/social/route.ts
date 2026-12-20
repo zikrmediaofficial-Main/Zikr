@@ -13,15 +13,16 @@ import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "@/fea
 import {
   adoptServerConfiguredFacebookPageToken,
   getFacebookPageConnectionHealth,
+  unavailableFacebookConnectionHealth,
   unblockFacebookAuthBlockedQueue,
 } from "@/features/social/services/facebook-credentials";
-import { getYouTubePublishingConnectionHealth } from "@/features/social/services/youtube-publishing-health";
+import { getYouTubePublishingConnectionHealth, unavailableYouTubePublishingHealth } from "@/features/social/services/youtube-publishing-health";
 import { getYouTubeUploadRefreshToken, readStoredYouTubeDeleteScope } from "@/features/social/services/youtube-oauth-credentials";
 import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
 import { emptyCounters, publishablePlatformAnalytics } from "@/features/social/services/social-analytics-buckets";
-import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
-import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
+import { getFacebookPageAudienceSnapshot, unavailableFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
+import { getTrafficRevenueSnapshot, unavailableTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { inspectVideoQueueItemExternalApproval, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { buildKidsCatalogDeletionSyncPatch } from "@/features/social/services/kids-social-catalog-reconciliation";
 import { deleteSocialPlatformPost, type SocialDeletionPlatform } from "@/features/social/services/social-deletion";
@@ -329,9 +330,37 @@ export async function GET() {
     ).catch(() => []);
     const autoPublishValue = autoPublishSettings?.[0]?.value;
     const socialPublishingEnabled = autoPublishValue === true || autoPublishValue === "true";
-    const [facebookHealth, facebookAudience, youtubeHealth, trafficSnapshot] = await Promise.all([
+    // A degraded dependency must not take the panel down. This GET is the only surface that shows the
+    // queue, so a health check that throws used to leave an admin with a 500 and nothing to act on.
+    // Each read is settled on its own, a failure is named in the payload, and the panel renders the
+    // queue with that section marked unavailable.
+    const [facebookHealthResult, facebookAudienceResult, youtubeHealthResult, trafficResult] = await Promise.allSettled([
       getFacebookPageConnectionHealth(), getFacebookPageAudienceSnapshot(), getYouTubePublishingConnectionHealth(), getTrafficRevenueSnapshot(),
     ]);
+    const analyticsUnavailable: Array<{ source: string; error: string }> = [];
+    for (const [source, settled] of [
+      ["facebook connection", facebookHealthResult],
+      ["facebook audience", facebookAudienceResult],
+      ["youtube connection", youtubeHealthResult],
+      ["traffic and revenue", trafficResult],
+    ] as const) {
+      if (settled.status === "fulfilled") continue;
+      const error = settled.reason instanceof Error ? settled.reason.message : String(settled.reason);
+      console.error("[api/admin/social] " + source + " failed; the panel renders without it:", settled.reason);
+      analyticsUnavailable.push({ source, error });
+    }
+    const facebookHealth = facebookHealthResult.status === "fulfilled"
+      ? facebookHealthResult.value
+      : unavailableFacebookConnectionHealth("تعذر قراءة حالة فيسبوك الآن؛ هذا ليس حالة الصفحة.");
+    const facebookAudience = facebookAudienceResult.status === "fulfilled"
+      ? facebookAudienceResult.value
+      : unavailableFacebookPageAudienceSnapshot();
+    const youtubeHealth = youtubeHealthResult.status === "fulfilled"
+      ? youtubeHealthResult.value
+      : unavailableYouTubePublishingHealth("تعذر قراءة حالة YouTube الآن؛ هذا ليس حالة القناة.");
+    const trafficSnapshot = trafficResult.status === "fulfilled"
+      ? trafficResult.value
+      : unavailableTrafficRevenueSnapshot("تعذر قراءة تحليلات الزيارات الآن.");
     const youtubeUploadRefreshToken = await getYouTubeUploadRefreshToken().catch(() => null);
     const youtubeUploadReady = isYouTubeUploadReady({
       uploadRefreshToken: youtubeUploadRefreshToken,
@@ -429,6 +458,7 @@ export async function GET() {
         readiness: { approvalPending, approvalPendingWithFile, approvalPendingNoFile, queuedEligible },
         platformStats,
         socialAnalytics,
+        analyticsUnavailable,
         oldestQueuedAt,
         health: {
           youtubeConfigured: Boolean(

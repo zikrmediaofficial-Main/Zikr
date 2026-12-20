@@ -565,3 +565,8 @@ export async function getFacebookPageAudienceSnapshot(): Promise<FacebookPageAud
     return { status: "unavailable", pageName: credential.page_name, followers: null, likes: null, capturedAt: null };
   }
 }
+
+/** The audience snapshot to render when reading it threw. */
+export function unavailableFacebookPageAudienceSnapshot(): FacebookPageAudienceSnapshot {
+  return { status: "unavailable", pageName: null, followers: null, likes: null, capturedAt: null };
+}

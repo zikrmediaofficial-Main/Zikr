@@ -109,6 +109,22 @@ export function fareFor(mission: Mission, seconds: number, family: MissionFamily
   return { base, tip, total: base + tip };
 }
 
+/**
+ * What the meter reads while the passenger is aboard.
+ *
+ * The fare is still priced on the trip the passenger asked for, so the meter
+ * counts up to exactly that base and stops: the flag fall when the door shuts,
+ * the distance the trip is priced on as the car covers it. Before this the
+ * meter read base plus the whole tip from the moment of boarding and did not
+ * move again, which looks like a broken meter even though the number was right.
+ * The tip is still settled at the end, not counted here.
+ */
+export function meterFor(mission: Mission, metresDriven: number, family: MissionFamily): number {
+  const multiplier = MISSION_FAMILIES.find((entry) => entry.id === family)?.pays ?? 1;
+  const driven = Math.max(0, Math.min(metresDriven, mission.distance));
+  return Math.round((driven * PRICES.perMetre + PRICES.flagFall) * multiplier);
+}
+
 export function startOfDay(target: number): Economy {
   return { cash: 0, fuel: 100, damage: 0, car: 0, delivered: 0, target, taken: 0, spent: 0, accidents: 0 };
 }

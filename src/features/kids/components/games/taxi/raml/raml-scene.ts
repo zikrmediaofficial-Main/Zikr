@@ -27,6 +27,7 @@ import {
 import shopData from "./shops.json";
 import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
 import { CAR_BUDGET, carsForRoad } from "./raml-traffic-density";
+import { holdShortDistance, kerbTurnOffset } from "./raml-traffic-rules";
 import { createDamageMarks, type DamageMarks } from "./raml-damage";
 import buildingData from "./buildings.json";
 import {
@@ -2027,7 +2028,10 @@ export class RamlScene {
         return Math.cos(theirs - heading) > 0;
       });
       if (busy) {
-        actor.distance = atEnd === 1 ? actor.length : 0;
+        // A car that cannot enter the junction holds short of it rather than
+        // stopping across the mouth of the street it is turning into, which read
+        // as a car parked in the middle of the junction.
+        actor.distance = holdShortDistance(atEnd, actor.length);
         return false;
       }
       actor.road = best.road;
@@ -2037,9 +2041,10 @@ export class RamlScene {
       actor.offset = (actor.direction === 1 ? -1 : 1) * lane;
       return true;
     }
-    // A dead end: turn round in the street rather than teleport across the map.
+    // A dead end: turn round in the street rather than teleport across the map,
+    // and turn at the kerb rather than across the middle of the road.
     actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
-    actor.offset = -actor.offset;
+    actor.offset = kerbTurnOffset(actor.direction, actor.road.w);
     actor.distance = atEnd === 1 ? actor.length : 0;
     return false;
   }
@@ -2506,6 +2511,14 @@ export class RamlScene {
       // A frame that cannot be caught up (a backgrounded tab, a stall) drops its
       // time instead of banking it and then lurching to catch up.
       if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
+      // Drawn once per frame, not once per step. The render used to live inside
+      // tick(), so a frame that ran the full eight catch-up steps drew the whole
+      // city eight times: on a slow device the cost of one frame grew with the
+      // number of steps it was catching up, which is a spiral - the slower the
+      // frame, the more it had to draw. Measured on the deployed build at 0.54
+      // fps, a frame was 1.85 s, and the physics in those eight steps is 0.1 ms
+      // each; the rest was the same city drawn eight times.
+      this.draw();
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
@@ -2663,10 +2676,6 @@ export class RamlScene {
     this.moveStreet(dt);
     this.buildStreetDetail();
     this.resolveActors(dt);
-    this.applyCamera();
-    this.renderer.render(this.scene, this.camera);
-    this.drawCalls = this.renderer.info.render.calls;
-    this.triangles = this.renderer.info.render.triangles;
 
     this.hudClock += dt;
     if (this.hudClock > 0.1) {
@@ -2687,6 +2696,14 @@ export class RamlScene {
       speed: Math.round(this.state.speed * 10) / 10,
       });
     }
+  }
+
+  /** The camera and the one draw this frame gets, after every step has landed. */
+  private draw() {
+    this.applyCamera();
+    this.renderer.render(this.scene, this.camera);
+    this.drawCalls = this.renderer.info.render.calls;
+    this.triangles = this.renderer.info.render.triangles;
   }
 
   private applyCamera() {
