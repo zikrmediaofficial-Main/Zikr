@@ -92,6 +92,10 @@ Two rules the first two plates taught, both cheap to state and expensive to miss
 
 **The frame edge is a checker condition, not a preference.** `check-plate.mjs` now measures the outer 1.5% ring of the frame: if its luminance barely varies (under 10), the plate is a picture on a page with bare paper left as a margin, and it is refused. The first painted plate sits at 3.0 and is refused by it; every plate that fills its frame sits at 19.9 or above. This test runs on every family, because a flat margin is unusable in any of them.
 
+**What a painted plate does under a move.** The first painted film (`general-painted-courtyard`, five scenes, 18.9s) settled this by being watched: the brushwork holds through a push and a sway - the strokes stay strokes, no smearing, no bleed, no sheen - but the motion reads as a painting being looked at, a hand moving closer to a picture, where a clay plate under the same push reads as a camera moving into a place. That is the family's character, not a defect, and it is how to choose between them: painted for a film that is contemplative and still, clay for a film that has to feel like standing somewhere.
+
+**Resolution ceiling: the plate must be generated larger than it will be shown.** The first painted plate is 756x1344 and delivery is 1080x1920, a 1.43x upscale. Soft brush edges survive that; fine detail would not. So the ceiling belongs to the family, not to this plate: if painted becomes a shelf, the generation asks for a larger frame, and nobody relies on the upscale. The generation prompt is chosen here, so the rule is written here.
+
 Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
 
 ## What the lane taught about clay
