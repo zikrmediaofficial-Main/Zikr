@@ -33,10 +33,17 @@ const sources = (register.sources ?? []).map((source) => ({
   aliases: source.aliases ?? [],
   workTitle: source.work_title ?? null,
   usableChapters: Array.isArray(source.usable_chapters) ? source.usable_chapters : null,
+  // The hosts the source's recordings are served from, as the register records them. This used to be
+  // derived from source_url alone, on the belief that the register had no host list of its own - it
+  // does, and the QF entry names four hosts while its source_url names one. A row playing everyayah.com
+  // was approved by the publish-side judge and refused at dispatch, on the same row, on 2026-12-20.
+  audioHosts: Array.isArray(source.audio_hosts?.hosts)
+    ? source.audio_hosts.hosts.filter((host) => typeof host === "string" && host.trim())
+    : [],
 }));
 
-// The register has no host list of its own: a source's own `source_url` is the host its audio may come
-// from, which is what "any URL not under an approved source's own path" means in practice.
+// A source's own `source_url` host is kept as the fallback for an entry that records no audio_hosts.
+// Where the register records hosts, those are the list and this is only the second opinion.
 const sourceHosts = sources
   .map((source) => {
     try { return source.sourceUrl ? new URL(source.sourceUrl).hostname : null; } catch { return null; }
@@ -47,6 +54,7 @@ const fieldDigests = {
   version: digest(register.version),
   sources: digest(register.sources ?? []),
   sourceHosts: digest(sourceHosts),
+  audioHosts: digest(sources.map((source) => source.audioHosts)),
 };
 
 const moduleSource = `/**

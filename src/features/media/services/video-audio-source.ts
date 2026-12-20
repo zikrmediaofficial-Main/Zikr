@@ -204,12 +204,19 @@ export function assertApprovedAudioSource(input: {
   if (urls.length === 0) {
     return { ok: false, reason: `the film names ${sourceId} but plays no audio, so there is nothing to check against the register` };
   }
-  let allowedHost: string | null = null;
+  // The register's own host list first, and only then the host of source_url. The QF entry names four
+  // hosts and its source_url names one, so deriving the list from source_url refused a row playing
+  // everyayah.com at dispatch while the publish-side judge approved it - the same row, on 2026-12-20.
+  const recordedHosts: string[] = ((source as { audioHosts?: readonly string[] }).audioHosts ?? [])
+    .map((host) => String(host).trim().toLowerCase())
+    .filter((host) => host.length > 0);
+  let fallbackHost: string | null = null;
   try {
-    allowedHost = source.sourceUrl ? new URL(source.sourceUrl).hostname : null;
+    fallbackHost = source.sourceUrl ? new URL(source.sourceUrl).hostname.toLowerCase() : null;
   } catch {
-    allowedHost = null;
+    fallbackHost = null;
   }
+  const allowedHosts = recordedHosts.length > 0 ? recordedHosts : fallbackHost ? [fallbackHost] : [];
   for (const url of urls) {
     if (url.startsWith(BUNDLED_QURAN_URL_SCHEME + "://")) continue; // our own bundled copy of an approved source
     let parsed: URL;
@@ -221,12 +228,16 @@ export function assertApprovedAudioSource(input: {
     if (parsed.protocol !== "https:") {
       return { ok: false, reason: `the film plays ${parsed.protocol}//${parsed.host}, which is not https` };
     }
-    if (!allowedHost || parsed.hostname !== allowedHost) {
+    const host = parsed.hostname.toLowerCase();
+    const onRecordedHost = allowedHosts.some((allowed) => host === allowed || host.endsWith("." + allowed));
+    if (!onRecordedHost) {
       return {
         ok: false,
         reason:
           `the film plays ${parsed.hostname}, which is not the host of the approved source ${sourceId}` +
-          (allowedHost ? ` (${allowedHost})` : " (the source records no URL to compare against)"),
+          (allowedHosts.length > 0
+            ? ` (hosts the register records: ${allowedHosts.join(", ")})`
+            : " (the source records no hosts at all)"),
       };
     }
   }

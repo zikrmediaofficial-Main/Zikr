@@ -22,10 +22,38 @@ import {
   type AutoApprovalDecision,
   type AutoApprovalInput,
 } from "./video-auto-approval";
+import { APPROVED_RECITATION_SOURCES } from "@/features/videos/data/approved-sources.generated";
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
 /** Whether the predicate, rather than a person, decides that a film may publish. */
+/**
+ * The register's source id for whatever the row declared, resolving a host through audio_hosts.
+ *
+ * Two spellings reach this function and only one of them is a source id: content.audioSourceId is the
+ * id, and content.reciterSource is a host the register may record for an entry. The alias path in
+ * assertApprovedAudioSource covers the older ids; this covers the hosts.
+ */
+export function resolveDeclaredAudioSourceId(content: Record<string, unknown>): unknown {
+  const declared = typeof content.audioSourceId === "string" && content.audioSourceId.trim()
+    ? content.audioSourceId.trim()
+    : null;
+  if (declared) return declared;
+  const reciterSource = typeof content.reciterSource === "string" ? content.reciterSource.trim().toLowerCase() : "";
+  if (!reciterSource) return undefined;
+  const byId = APPROVED_RECITATION_SOURCES.find((candidate) => candidate.id === reciterSource);
+  if (byId) return byId.id;
+  const byAlias = APPROVED_RECITATION_SOURCES.find((candidate) =>
+    ((candidate as { aliases?: readonly string[] }).aliases ?? []).includes(reciterSource));
+  if (byAlias) return byAlias.id;
+  const byHost = APPROVED_RECITATION_SOURCES.find((candidate) =>
+    ((candidate as { audioHosts?: readonly string[] }).audioHosts ?? [])
+      .some((host) => reciterSource === String(host).toLowerCase()));
+  if (byHost) return byHost.id;
+  // Unresolved: return the host unchanged so the refusal names what the row actually said.
+  return content.reciterSource;
+}
+
 export function videoAutoApprovalEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const raw = env.VIDEO_AUTO_APPROVAL;
   if (raw === undefined) return false;
@@ -133,7 +161,12 @@ export function factsFromRenderContent(input: {
           : "no verse check is recorded on this request",
     },
     audio: {
-      sourceId: typeof content.reciterSource === "string" ? content.reciterSource : content.audioSourceId,
+      // A source id, never a host. reciterSource is typed as a host - verses.quran.com,
+      // mirrors.quranicaudio.com, wikimedia-commons-bundled - and passing it here refused a CDN row as
+      // "not in the rights register" for naming a host, on 2026-12-20. A row that carries only a host
+      // is resolved to the entry that records that host, and a host no entry records stays unresolved
+      // so the check refuses it by name rather than by accident.
+      sourceId: resolveDeclaredAudioSourceId(content),
       urls: [content.audioUrl],
     },
     copy: {

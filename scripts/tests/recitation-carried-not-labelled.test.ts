@@ -159,3 +159,52 @@ assert.equal(
   null,
   "a host the register never named is refused, whatever path it serves",
 );
+
+// 7. The dispatch check reads the register's own host list. On 20 December the publish-side judge
+// approved a row playing everyayah.com while assertApprovedAudioSource refused the same row, because
+// it derived one allowed host from source_url and the QF entry names four hosts and one source_url.
+{
+  const { assertApprovedAudioSource } = await import("../../src/features/media/services/video-audio-source");
+  const qf = "quran-foundation-abdulbaset-murattal";
+  for (const host of ["verses.quran.com", "everyayah.com", "download.quranicaudio.com"]) {
+    assert.equal(
+      assertApprovedAudioSource({ sourceId: qf, urls: ["https://" + host + "/Abdul_Basit_Murattal_192kbps/008007.mp3"] }).ok,
+      true,
+      "a host the register records for the source is accepted: " + host,
+    );
+  }
+  const unknown = assertApprovedAudioSource({ sourceId: qf, urls: ["https://example.invalid/008007.mp3"] });
+  assert.equal(unknown.ok, false, "a host the register does not record is refused");
+  assert.ok(
+    !unknown.ok && unknown.reason.includes("example.invalid") && unknown.reason.includes("hosts the register records:"),
+    "and the refusal names the host and the hosts that were recorded: " + (unknown.ok ? "" : unknown.reason),
+  );
+  const bundled = assertApprovedAudioSource({ sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/62"] });
+  assert.equal(bundled.ok, true, "our own bundled copy is still accepted without a host check");
+}
+
+// 8. The auto-approval wiring passes a source id, not a host. reciterSource is typed as a host, and a
+// host passed as a source id was refused as "not in the rights register" for its spelling.
+{
+  const { resolveDeclaredAudioSourceId } = await import("../../src/features/videos/services/video-auto-approval-wiring");
+  assert.equal(
+    resolveDeclaredAudioSourceId({ reciterSource: "verses.quran.com" }),
+    "quran-foundation-abdulbaset-murattal",
+    "a host resolves to the entry that records it",
+  );
+  assert.equal(
+    resolveDeclaredAudioSourceId({ reciterSource: "wikimedia-commons-bundled" }),
+    "aqib-azeez-cc0",
+    "an older spelling resolves through the aliases",
+  );
+  assert.equal(
+    resolveDeclaredAudioSourceId({ audioSourceId: "quran-foundation-abdulbaset-murattal", reciterSource: "verses.quran.com" }),
+    "quran-foundation-abdulbaset-murattal",
+    "the id wins when the row carries one",
+  );
+  assert.equal(
+    resolveDeclaredAudioSourceId({ reciterSource: "example.invalid" }),
+    "example.invalid",
+    "a host no entry records is passed through unchanged so the refusal names it",
+  );
+}
