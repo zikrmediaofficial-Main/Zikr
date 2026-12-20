@@ -100,9 +100,6 @@ export function assertQueueMediaUrl(value: string, field = "video_url"): string 
 const AFFILIATE_CAPTION_MARKERS: Array<{ pattern: RegExp; why: string }> = [
   { pattern: /uplcm\.com/i, why: "an affiliate host" },
   { pattern: /#رابط_إعلاني/, why: "the affiliate hashtag" },
-  // A raw media URL in prose is a click that bills metered delivery for a file the page already
-  // plays. The film's description carried one on 20 December; nothing stopped the next one.
-  { pattern: /res\.cloudinary\.com/i, why: "a metered media URL" },
 ];
 
 export function assertQueueCaption(body: string): string {
