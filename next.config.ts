@@ -156,7 +156,14 @@ const nextConfig: NextConfig = {
       headers: [
         {
           key: 'Cache-Control',
-          value: 'public, s-maxage=21600, max-age=60, stale-while-revalidate=86400',
+          // The edge is a second cache with its own clock, and it does not read the Worker's
+          // content_cache_version key: a six-hour s-maxage here meant a publish or a row edit
+          // stayed invisible for six hours while the Worker's own cache had already retired the
+          // entry. Measured on 20 December, the same URL served two different copies inside ten
+          // minutes. Two minutes is the floor: the edge still absorbs every repeat view inside the
+          // window, and a publish lands within one. stale-while-revalidate is shortened with it -
+          // a day of stale-serving would have kept the old page in front of readers anyway.
+          value: 'public, s-maxage=120, max-age=60, stale-while-revalidate=60',
         },
       ],
     })),
