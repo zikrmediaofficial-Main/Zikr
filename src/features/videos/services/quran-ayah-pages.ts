@@ -220,3 +220,57 @@ export function wrapPageLines(page: string, lineChars: number): string {
 export function quranFilmBodyText(ayahs: readonly QuranFilmAyah[]): string {
   return quranFilmAyahTexts(ayahs).join(" ");
 }
+
+/**
+ * The window of a film a clip covers, named by ayah rather than by seconds.
+ *
+ * Seconds are what a cut is made of, but ayahs are what a clip IS: the unit is one verse, and the two ends
+ * of the clip are decided by where that verse starts and ends. Naming the window this way is also what lets
+ * the caption track be planned for the clip instead of for the film - the plan reads the same list the film
+ * was rendered from, and keeps the part the clip covers.
+ */
+export type VideoClipSpec = {
+  /** The first ayah in the clip, inclusive. */
+  fromAyah: number;
+  /** The last ayah in the clip, inclusive. A long ayah stays one clip, so this is normally equal to the first. */
+  toAyah: number;
+};
+
+/** The clip a row describes, or null when the row is a film. Never guesses a window from a malformed block. */
+export function parseVideoClipSpec(value: unknown): VideoClipSpec | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const from = Number(record.fromAyah);
+  const to = Number(record.toAyah);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  if (from < 1 || to < from) return null;
+  return { fromAyah: from, toAyah: to };
+}
+
+/**
+ * The page plan for a clip: the clip's own ayahs, laid out at the film's own wrap.
+ *
+ * This is the whole of the card re-timing. A clip that carries the film's ayah list and is timed against
+ * the clip's own fifteen seconds compresses thirteen cards into fifteen seconds, and the card either side
+ * of the cut survives for a fraction of a second at the clip's edge. Planning from the clip's ayahs means
+ * the neighbouring card is not in the plan at all, so it cannot be drawn - the defect is removed by
+ * construction rather than by moving the cut to wherever the neighbour happens to stop.
+ *
+ * `text` is the clip's caption text: the same words the film draws for those ayahs, token for token, which
+ * is what the approval inheritance compares against the parent.
+ */
+export function planClipAyahPages(
+  ayahs: readonly QuranFilmAyah[],
+  spec: VideoClipSpec,
+  options: { lineChars: number; linesPerPage: number },
+): AyahPagePlan & { text: string } {
+  const inClip = ayahs.filter((ayah) => ayah.ayahNumber >= spec.fromAyah && ayah.ayahNumber <= spec.toAyah);
+  if (!inClip.length) {
+    throw new Error(
+      "Clip covers ayahs " + spec.fromAyah + "-" + spec.toAyah + " and the row carries none of them: " +
+        "a clip is a window of this film, so its window has to be inside it.",
+    );
+  }
+  const plan = planAyahPages(inClip, options);
+  return { ...plan, text: quranFilmAyahTexts(inClip).join(" ") };
+}
