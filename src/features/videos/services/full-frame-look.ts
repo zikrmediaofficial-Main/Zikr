@@ -20,6 +20,16 @@
  */
 export type FullFrameLook = {
   enabled: boolean;
+  /**
+   * Clip mode: the same plate, the same ASS, the same line breaks and the same font size, with the
+   * caption anchored above the bottom of the frame that Reels and the Shorts player cover.
+   *
+   * It is a look rather than a layout on purpose. A clip is a window of a film that is already
+   * 1080x1920 and already approved, so a second composition would be a second thing to keep in step
+   * with the first: the one number that changes is where the block is anchored, and that number is
+   * `captionBottomFraction` below.
+   */
+  clip: boolean;
   /** Zoom added per frame: about a pixel of movement at the frame edge, which is what registers. */
   zoomStepPerFrame: number;
   /** Where the zoom stops, so a 30-second film does not end up inside the picture. */
@@ -41,6 +51,7 @@ export type FullFrameLook = {
 
 const DEFAULTS: FullFrameLook = {
   enabled: true,
+  clip: false,
   zoomStepPerFrame: 0.006,
   zoomMax: 1.3,
   captionHeightFraction: 0.018,
@@ -113,4 +124,93 @@ export function fullFrameCaptionSize(height: number, look: FullFrameLook = DEFAU
 /** Where the caption block sits, in pixels from the bottom edge. */
 export function fullFrameCaptionMargin(height: number, look: FullFrameLook = DEFAULTS): number {
   return Math.round(height * look.captionBottomFraction);
+}
+
+/**
+ * Where the caption's bottom edge lands in clip mode: on the safe line, not near it.
+ *
+ * Reels keeps the bottom 35% of the frame clear and the Shorts player covers roughly the bottom fifth, so
+ * the band the words may occupy ends at 1248 of 1920. `round(1920 * 0.35)` is 672, which is exactly the
+ * margin that puts the block's bottom edge on 1248 - the measurement and the constant agree, which is why
+ * the fix is a constant and not a layout.
+ */
+export const CLIP_CAPTION_BOTTOM_FRACTION = 0.35;
+
+/** The top of the band, at 14% of the height: 269 on a 1920 frame. */
+export const CLIP_SAFE_TOP_FRACTION = 0.14;
+
+/**
+ * The rows a clip's text may occupy, in pixels, for a frame of this height.
+ *
+ * The bottom is the frame height less the caption margin, which is the same number the ASS anchors the block to:
+ * `fullFrameCaptionMargin` and this band cannot disagree about where the safe line is, because they are the same
+ * arithmetic read in two directions.
+ */
+export function clipSafeBand(height: number): { top: number; bottom: number } {
+  return {
+    top: Math.round(height * CLIP_SAFE_TOP_FRACTION),
+    bottom: height - Math.round(height * CLIP_CAPTION_BOTTOM_FRACTION),
+  };
+}
+
+/** The film's look with the caption moved into the clip band, and the scrim following it. */
+export function clipFrameLook(base: FullFrameLook = DEFAULTS): FullFrameLook {
+  return { ...base, clip: true, captionBottomFraction: CLIP_CAPTION_BOTTOM_FRACTION };
+}
+
+/** Thirty-two slices, so the alpha is interpolated rather than stepped. */
+const SCRIM_SLICES = 32;
+
+/** One ramp of drawboxes from `fromY` to `toY`, its alpha easing between two values. */
+function scrimRamp(width: number, fromY: number, toY: number, alphaFrom: number, alphaTo: number): string[] {
+  const boxes: string[] = [];
+  const span = toY - fromY;
+  if (span <= 0) return boxes;
+  for (let slice = 0; slice < SCRIM_SLICES; slice += 1) {
+    const from = fromY + Math.round((span * slice) / SCRIM_SLICES);
+    const to = fromY + Math.round((span * (slice + 1)) / SCRIM_SLICES);
+    if (to <= from) continue;
+    const progress = (slice + 1) / SCRIM_SLICES;
+    const alpha = (alphaFrom + (alphaTo - alphaFrom) * progress).toFixed(3);
+    boxes.push(`drawbox=x=0:y=${from}:w=${width}:h=${to - from}:color=black@${alpha}:t=fill`);
+  }
+  return boxes;
+}
+
+/**
+ * The scrim under the caption, as drawboxes.
+ *
+ * The film look anchors the scrim to the FRAME: it starts at 70% of the height, ramps in over 6%, and runs
+ * solid to the bottom edge. That is right for a film, where the caption's own bottom edge sits 163 px above
+ * the frame and the band under the words is the same darkness as the band behind them.
+ *
+ * Clip mode breaks both halves of that geometry, because the caption's bottom edge is now at 1248. Leave the
+ * scrim where it is and the words sit on bare picture with a dark band below them; move it up and end it on
+ * 1248 and there is a straight horizontal line across the photograph - the same defect the thirty-two-slice
+ * ramp was introduced to remove at the top of the band. So in clip mode the band is anchored to the caption's
+ * own bottom edge and it falls away BELOW that edge as well as rising above it: the alpha reaches zero before
+ * the bottom of the frame, and there is no step anywhere on the picture for a bright plate to show.
+ */
+export function fullFrameScrimBoxes(input: { width: number; height: number; look: FullFrameLook }): string[] {
+  const { width, height, look } = input;
+  const feather = Math.round(height * 0.06);
+  if (!look.clip) {
+    const scrimTop = Math.round(height * (1 - look.scrimHeightFraction));
+    const featherTop = Math.max(0, scrimTop - feather);
+    return [
+      ...scrimRamp(width, featherTop, scrimTop, look.scrimOpacity * 0.25, look.scrimOpacity),
+      `drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`,
+    ];
+  }
+  const band = clipSafeBand(height);
+  const scrimTop = Math.max(0, band.bottom - Math.round(height * look.scrimHeightFraction));
+  const featherTop = Math.max(0, scrimTop - feather);
+  // The falloff below the safe line is longer than the rise above it: it has to disappear into a bright
+  // picture, and a short tail on a bright plate reads as a soft band with an edge of its own.
+  const falloffBottom = Math.min(height, band.bottom + Math.round(height * 0.1));
+  return [
+    ...scrimRamp(width, featherTop, scrimTop, 0, look.scrimOpacity),
+    `drawbox=x=0:y=${scrimTop}:w=${width}:h=${Math.max(0, band.bottom - scrimTop)}:color=black@${look.scrimOpacity}:t=fill`,
+    ...scrimRamp(width, band.bottom, falloffBottom, look.scrimOpacity, 0),
+  ];
 }

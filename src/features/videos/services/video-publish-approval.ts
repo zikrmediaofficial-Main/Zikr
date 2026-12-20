@@ -3,6 +3,7 @@ import { isKidsVideoContentMarker, normalizeVideoAudience, normalizeVideoMarker 
 import { inspectVideoAssetUse } from "./video-asset-registry";
 import { resolveVideoAssetTopic } from "./video-asset-topic";
 import { isVideoMediaFactsValid, mediaDurationLimitFor, verifyQaSnapshot, type QaSnapshot } from "./video-frame-diversity";
+import { describeMissingQuranCredit } from "@/features/social/services/quran-credit";
 
 export const REQUIRED_VIDEO_APPROVAL_CHECKS = ["sourceVerified", "audioReviewed", "visualsReviewed", "captionsReviewed", "rightsReviewed"] as const;
 export type VideoApprovalCheck = (typeof REQUIRED_VIDEO_APPROVAL_CHECKS)[number];
@@ -44,6 +45,24 @@ function record(value: unknown): Record<string, unknown> | null {
 export function isVideoContentType(contentType: string): boolean {
   const normalized = contentType.trim().toLowerCase();
   return normalized === "video" || normalized.endsWith("_video") || normalized === "video_generation";
+}
+
+/**
+ * A clip: a window of an approved film, published as its own row.
+ *
+ * It is deliberately NOT folded into `isVideoContentType`. A clip has no quality review of its own and never
+ * will - the words are the film's words - so the approval it needs is a different question with a different
+ * answer, and it is answered in `inspectVideoClipApproval` below. What it must not do is fall through the
+ * `not_required` branch, which is what a content type nobody taught the gate about does: before this,
+ * `video_clip` was not a video type at all and every clip would have published unapproved.
+ */
+export function isClipContentType(contentType: string): boolean {
+  return contentType.trim().toLowerCase() === "video_clip";
+}
+
+/** The words of a clip, compared the way the caption draws them: one space between tokens, no drawn breaks. */
+function normalizeClipWords(value: string): string {
+  return value.replace(/\\N/gu, " ").replace(/\s+/gu, " ").trim();
 }
 export function hasCompleteKidsVideoSeriesMetadata(value: unknown): boolean {
   const content = record(value);
@@ -572,12 +591,137 @@ export function buildMasterReplacementPatch(input: {
   };
 }
 
+/**
+ * A clip inherits its film's approval, and only where the two are the same words.
+ *
+ * A clip is a subset of a film that a person already reviewed and approved: the plate, the recitation, the
+ * text, the line breaks and the font are the film's, and the only thing that changed is where the block is
+ * anchored. Making a human re-approve the same eleven verses one clip at a time is a queue of work that
+ * teaches the reviewer to click approve, which is worse than no second review at all.
+ *
+ * So the clip carries its parent's approval snapshot and this gate answers three questions instead:
+ *
+ *   1. Is the film still approved, at the fingerprint the clip was cut from? A re-render invalidates the
+ *      review of the file it replaced, so a clip cut from the old master cannot inherit the new approval.
+ *   2. Are these the same words? The clip's text has to be the film's text for the ayahs the clip covers,
+ *      token for token. An approval covers words; a clip whose words drifted is a different thing and is
+ *      refused rather than inheriting anything.
+ *   3. Does the caption still carry what the licence and the pointer require? The credits live in the
+ *      caption, so a clip that lost them is not covered by an approval of a film that had them.
+ *
+ * A refusal here is a refusal of the clip alone. The film is untouched, and re-cutting from the current
+ * master with the same words is the whole fix.
+ */
+export function inspectVideoClipApproval(input: {
+  contentId: string | null;
+  queuedVideoUrl: string | null;
+  request: VideoPublishRequestSnapshot | null;
+  parentRequest: VideoPublishRequestSnapshot | null;
+}): VideoPublishApprovalDiagnostics {
+  const refuse = (reason: string): VideoPublishApprovalDiagnostics => ({
+    approved: false,
+    reason,
+    missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS],
+    approvalStatus: null,
+  });
+  if (!input.contentId || !input.queuedVideoUrl || !input.request) {
+    return refuse("\u0628\u064a\u0627\u0646\u0627\u062a \u0637\u0644\u0628 \u0627\u0644\u0645\u0642\u0637\u0639 \u0623\u0648 \u0645\u0644\u0641\u0647 \u063a\u064a\u0631 \u0645\u0643\u062a\u0645\u0644\u0629.");
+  }
+  if (input.request.status !== "completed" || !input.request.video_url) {
+    return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0645 \u064a\u0643\u062a\u0645\u0644 \u062a\u0648\u0644\u064a\u062f\u0647 \u0623\u0648 \u0644\u0645 \u064a\u0639\u062f \u0645\u0644\u0641\u0647 \u0645\u062a\u0627\u062d\u064b\u0627.");
+  }
+  if (input.request.video_url.trim() !== input.queuedVideoUrl.trim()) {
+    return refuse("\u0645\u0644\u0641 \u0627\u0644\u0645\u0642\u0637\u0639 \u0641\u064a \u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u0645\u062e\u062a\u0644\u0641 \u0639\u0646 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0630\u064a \u062a\u0645 \u062a\u0648\u0644\u064a\u062f\u0647.");
+  }
+  const content = record(input.request.content);
+  const clip = record(content?.clip);
+  if (!content || !clip) {
+    return refuse("\u0637\u0644\u0628 \u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0642\u0637\u0639 (\u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u0648\u0646\u0637\u0627\u0642 \u0627\u0644\u0622\u064a\u0627\u062a).");
+  }
+  const parentRequestId = typeof clip.parentRequestId === "string" ? clip.parentRequestId.trim() : "";
+  const parentSnapshotHash = typeof clip.parentApprovalSnapshotHash === "string" ? clip.parentApprovalSnapshotHash.trim() : "";
+  if (!parentRequestId || !parentSnapshotHash) {
+    return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u0623\u0648 \u0628\u0635\u0645\u062a\u0647\u060c \u0641\u0644\u0627 \u064a\u0645\u0643\u0646\u0647 \u0623\u0646 \u064a\u0648\u0631\u0651\u062b \u0627\u0639\u062a\u0645\u0627\u062f\u064b\u0627.");
+  }
+  const parent = input.parentRequest;
+  if (!parent) {
+    return refuse("\u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u0644\u0644\u0645\u0642\u0637\u0639 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d\u060c \u0641\u0644\u0627 \u064a\u0645\u0643\u0646 \u0627\u0644\u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0639\u062a\u0645\u0627\u062f\u0647.");
+  }
+  if (parent.status !== "completed" || !parent.video_url) {
+    return refuse("\u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u063a\u064a\u0631 \u0645\u0643\u062a\u0645\u0644\u060c \u0641\u0644\u0627 \u064a\u0648\u0631\u0651\u062b \u0627\u0639\u062a\u0645\u0627\u062f\u064b\u0627 \u0644\u0645\u0642\u0637\u0639\u0647.");
+  }
+  const parentHash = buildVideoApprovalSnapshotHashForRequest(parent);
+  if (!parentHash || parentHash !== parentSnapshotHash) {
+    return refuse("\u0628\u0635\u0645\u0629 \u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u062a\u063a\u064a\u0651\u0631\u062a \u0645\u0646\u0630 \u062a\u0648\u0644\u064a\u062f \u0627\u0644\u0645\u0642\u0637\u0639\u061b \u064a\u0644\u0632\u0645 \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0644\u064a\u062f \u0645\u0646 \u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0645\u0639\u062a\u0645\u062f\u0629.");
+  }
+  const parentContent = record(parent.content);
+  if (!isVideoApprovalRecorded(parentContent, parentHash)) {
+    return refuse("\u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u063a\u064a\u0631 \u0645\u0639\u062a\u0645\u062f \u0644\u0644\u0646\u0634\u0631\u060c \u0641\u0644\u0627 \u064a\u0648\u0631\u0651\u062b \u0627\u0639\u062a\u0645\u0627\u062f\u064b\u0627 \u0644\u0645\u0642\u0637\u0639\u0647.");
+  }
+  const fromAyah = Number(clip.fromAyah);
+  const toAyah = Number(clip.toAyah);
+  const clipText = normalizeClipWords(typeof clip.text === "string" ? clip.text : "");
+  if (!clipText) {
+    return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0646\u0635 \u0627\u0644\u0622\u064a\u0629 \u0627\u0644\u0630\u064a \u064a\u0631\u0633\u0645\u0647\u060c \u0641\u0644\u0627 \u064a\u0645\u0643\u0646 \u0645\u0637\u0627\u0628\u0642\u062a\u0647 \u0628\u0646\u0635 \u0627\u0644\u0641\u064a\u0644\u0645.");
+  }
+  const parentAyahs = Array.isArray(parentContent?.quranAyahs) ? parentContent.quranAyahs : [];
+  const coveredText = normalizeClipWords(
+    parentAyahs
+      .map((entry) => record(entry))
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+      .filter((entry) => {
+        const number = Number(entry.ayahNumber);
+        return Number.isFinite(number) && number >= fromAyah && number <= toAyah;
+      })
+      .map((entry) => (typeof entry.text === "string" ? entry.text : ""))
+      .join(" "),
+  );
+  if (!coveredText) {
+    return refuse("\u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0646\u0635 \u0627\u0644\u0622\u064a\u0627\u062a \u0627\u0644\u062a\u064a \u064a\u063a\u0637\u064a\u0647\u0627 \u0627\u0644\u0645\u0642\u0637\u0639.");
+  }
+  if (coveredText !== clipText) {
+    return refuse("\u0646\u0635 \u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u0637\u0627\u0628\u0642 \u0646\u0635 \u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0623\u0635\u0644 \u0644\u062a\u0644\u0643 \u0627\u0644\u0622\u064a\u0629\u061b \u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0645\u0648\u0631\u0648\u062b \u0644\u0627 \u064a\u063a\u0637\u064a \u0643\u0644\u0645\u0627\u062a \u0645\u062e\u062a\u0644\u0641\u0629.");
+  }
+  const caption = typeof clip.caption === "string" ? clip.caption : "";
+  if (!caption.trim()) {
+    return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0648\u0635\u0641\u064b\u0627\u060c \u0648\u0648\u0635\u0641\u0647 \u0647\u0648 \u0645\u0627 \u064a\u062d\u0645\u0644 \u0627\u0644\u0625\u0633\u0646\u0627\u062f \u0648\u0627\u0644\u062d\u0642\u0648\u0642.");
+  }
+  const parentUrl = typeof clip.parentUrl === "string" ? clip.parentUrl.trim() : "";
+  if (!/^https?:\/\//i.test(parentUrl)) {
+    return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u062d\u0645\u0644 \u0631\u0627\u0628\u0637 \u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0643\u0627\u0645\u0644\u060c \u0648\u0647\u0648 \u0627\u0644\u0633\u0628\u0628 \u0627\u0644\u0648\u062d\u064a\u062f \u0644\u0648\u062c\u0648\u062f \u0627\u0644\u0645\u0642\u0637\u0639.");
+  }
+  if (!caption.includes(parentUrl)) {
+    return refuse("\u0648\u0635\u0641 \u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u0634\u064a\u0631 \u0625\u0644\u0649 \u0627\u0644\u0641\u064a\u0644\u0645 \u0627\u0644\u0643\u0627\u0645\u0644\u061b \u0627\u0644\u0645\u0642\u0637\u0639 \u0628\u0644\u0627 \u0631\u0627\u0628\u0637 \u064a\u062e\u0633\u0631 \u0627\u0644\u0645\u0634\u0627\u0647\u062f \u0627\u0644\u0630\u064a \u062c\u0627\u0621 \u0645\u0646\u0647.");
+  }
+  if (parent.category === "quran") {
+    const missingCredit = describeMissingQuranCredit(caption, "quran_video");
+    if (missingCredit) {
+      return refuse("\u0648\u0635\u0641 \u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0627 \u064a\u0648\u0641\u064a \u062d\u0642\u0648\u0642 \u0627\u0644\u0646\u0635 \u0648\u0627\u0644\u062a\u0644\u0627\u0648\u0629: " + missingCredit + ".");
+    }
+  }
+  // Inherited, and named as inherited: a reader of the row can tell an approval a person gave the film from
+  // an approval the clip earned, and there is no such thing as the second one.
+  return { approved: true, reason: null, missingChecks: [], approvalStatus: "inherited_from_parent" };
+}
+
 export function inspectVideoQueueItemApproval(input: {
   contentType: string;
   contentId: string | null;
   queuedVideoUrl: string | null;
   request: VideoPublishRequestSnapshot | null;
+  /** The film a clip was cut from. Ignored for every other content type. */
+  parentRequest?: VideoPublishRequestSnapshot | null;
 }): VideoPublishApprovalDiagnostics {
+  // A clip is answered before the video branch, not inside it: it has no quality review to inspect, and the
+  // question it does raise - is its parent approved, and are these the same words - is a different one.
+  if (isClipContentType(input.contentType)) {
+    return inspectVideoClipApproval({
+      contentId: input.contentId,
+      queuedVideoUrl: input.queuedVideoUrl,
+      request: input.request,
+      parentRequest: input.parentRequest ?? null,
+    });
+  }
   if (!isVideoContentType(input.contentType)) {
     return { approved: true, reason: null, missingChecks: [], approvalStatus: "not_required" };
   }
@@ -662,6 +806,7 @@ export function inspectVideoQueueItemExternalApproval(input: {
   contentId: string | null;
   queuedVideoUrl: string | null;
   request: VideoPublishRequestSnapshot | null;
+  parentRequest?: VideoPublishRequestSnapshot | null;
 }): VideoPublishApprovalDiagnostics {
   const diagnostics = inspectVideoQueueItemApproval(input);
   if (!diagnostics.approved) return diagnostics;
@@ -819,6 +964,8 @@ export function isVideoQueueItemApprovedForPublishing(input: {
   contentId: string | null;
   queuedVideoUrl: string | null;
   request: VideoPublishRequestSnapshot | null;
+  /** The film a clip was cut from. Ignored for every other content type. */
+  parentRequest?: VideoPublishRequestSnapshot | null;
 }): boolean {
   return inspectVideoQueueItemExternalApproval(input).approved;
 }

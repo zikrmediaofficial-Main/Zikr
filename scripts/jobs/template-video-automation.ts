@@ -65,7 +65,7 @@ import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, b
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
-import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
+import { planAyahPages, parseVideoClipSpec, planClipAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
 import { toArabicIndic } from "../../src/features/videos/services/arabic-numerals";
 import { repairPublishedDescription, linkOriginsIn } from "../../src/features/social/services/published-link-repair";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
@@ -97,7 +97,7 @@ import {
   factsFromRenderContent,
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
-import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, lookMotionCycleExpression } from "../../src/features/videos/services/full-frame-look";
+import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
   MOTION_LONG_FORM_STILL_RUN_LIMIT_SECONDS,
@@ -1646,6 +1646,9 @@ export function makeAss(
   // The film's own duration ceiling, so the caption builder measures the audio against the limit
   // this film was given rather than a constant that predates long chapters.
   maxDurationSeconds?: number,
+  // The look this render draws with, when the caller has already resolved one. A clip resolves its own
+  // and passes it here so the caption and the scrim cannot disagree about which band the words are in.
+  lookOverride?: FullFrameLook,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1653,7 +1656,7 @@ export function makeAss(
   const titleSize = composition.titleFontSize;
   // The look the films that got watched actually have: a small caption at the bottom instead of a big
   // block in the middle of a card. Switched off, this is the size the template has always drawn.
-  const look = fullFrameLook();
+  const look = lookOverride ?? (request?.content?.clip ? clipFrameLook() : fullFrameLook());
   // A category may name its own caption size; the quran verse does, because the look's 1.8% of the
   // height is about half what a phone wants for a verse that is the whole point of the film.
   const verseSize = look.enabled
@@ -1685,17 +1688,29 @@ export function makeAss(
         .map((ayah) => ({ ayahNumber: Number(ayah.ayahNumber) || 0, text: typeof ayah.text === "string" ? ayah.text : "" }))
         .filter((ayah) => ayah.text.trim().length > 0)
     : [];
-  const ayahPagePlan = rowAyahs.length
-    ? planAyahPages(rowAyahs, { lineChars: composition.lineChars, linesPerPage: composition.linesPerPage })
+  // A clip is a window of the film, and its caption track has to be laid out over that window. Planning
+  // the pages from the whole chapter and timing them against a fifteen-second clip squeezes thirteen cards
+  // into fifteen seconds, and the card either side of the cut survives for a fraction of a second at the
+  // clip's edge - which is what four of the eleven trial clips did. Clip mode plans the clip's own ayahs and
+  // times them over the clip's own audio, so the neighbouring card is never in the plan to be drawn.
+  const clipSpec = parseVideoClipSpec(request?.content?.clip);
+  const clipPagePlan = clipSpec && rowAyahs.length
+    ? planClipAyahPages(rowAyahs, clipSpec, { lineChars: composition.lineChars, linesPerPage: composition.linesPerPage })
     : null;
+  const ayahPagePlan = clipPagePlan ?? (rowAyahs.length
+    ? planAyahPages(rowAyahs, { lineChars: composition.lineChars, linesPerPage: composition.linesPerPage })
+    : null);
   if (ayahPagePlan?.splitAyahs.length) {
     // Not fatal, and not silent: an ayah too long for a page is drawn across two, and the row says so.
     console.warn(
       `[template-video] ${request?.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request?.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
     );
   }
+  // In clip mode the words are the clip's, not the film's: same ayahs, same breaks, same font, but the
+  // plan above holds only the verses this clip covers.
+  const captionText = clipPagePlan ? clipPagePlan.text : text;
   const captionTrack = buildVerifiedVideoCaptionTrack({
-    approvedText: text,
+    approvedText: captionText,
     audioDurationSeconds: audioDuration,
     composition,
     pages: ayahPagePlan?.pages,
@@ -1732,16 +1747,26 @@ export function makeAss(
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
     ",Verse,,0,0,0,,{\\fad(180,180)" + verseAnchor + "}" + assEscape(cue.text),
   );
+  // Clip mode draws the verse and the licence, and nothing else.
+  //
+  // The badge, the hook and the title sit in the top 14% of the frame - rows 60 to 260 on a 1920 frame - which is
+  // exactly the strip Reels and the Shorts player cover with their own header. On a film those lines are the
+  // first thing a viewer reads; on a clip they are text under someone else's interface, and the band gate
+  // refuses a frame whose text starts above 269 for that reason. So a clip carries its verse, and the caption
+  // under the video carries what the film's title card was doing.
+  const clipMode = look.clip;
   const badge = assEscape(categoryLabel(category, audience));
   const source = assEscape(RLM + "المصدر: " + displaySource(sourceUrl));
   const reflectionText = reflection ? assEscape(RLM + normalizeArabicText(reflection)) : "";
   const normalizedTitle = normalizeArabicText(title);
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
   const events = [
-    "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
-    "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
-    "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
-    "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
+    ...(clipMode ? [] : [
+      "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
+      "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
+      "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
+      "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
+    ]),
     ...textEvents,
     ...continuationEvents,
     // A quran film names its source twice on the end card - Tanzil for the text, Quran Foundation
@@ -1749,7 +1774,9 @@ export function makeAss(
     // at, labelled «المصدر». Naming the route as the source is the same mistake as crediting the audio
     // host for the text, and three attributions for one ayah make a card read like a legal document.
     // Every other category keeps it: for a hadith, sunnah.com is the source in the plain sense.
-    ...(category === "quran" ? [] : ["Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source]),
+    // The source line sits at 84% of the height, which is under the platform's caption on a clip, so a clip
+    // does not draw it: its description names the source instead.
+    ...(category === "quran" || clipMode ? [] : ["Dialogue: 2," + assTimestamp(Math.max(0.6, duration - 3)) + "," + assTimestamp(duration) + ",Source,,0,0,0,,{\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.84) + ")}" + source]),
   ];
   if (reflectionText) {
     events.push(
@@ -1771,9 +1798,13 @@ export function makeAss(
     const endCardCredit = assEscape(
       "Quran data provided by Quran Foundation",
     );
+    // The credits are licence terms, so a clip keeps them on the frame - but not where the film draws them.
+    // 0.975 and 0.944 of the height are the two rows the platform's caption bar sits on; in clip mode they move
+    // to the top of the safe band, which is clear picture and still inside the band the gate measures.
+    const clipBand = clipSafeBand(height);
     events.push(
       "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
-      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.975) + ")}" + endCardCredit,
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + (clipMode ? clipBand.top + Math.round(height * 0.045) : Math.round(height * 0.975)) + ")}" + endCardCredit,
     );
     // The credit above names the audio host. The text on the card is Tanzil's, under CC BY 3.0, which
     // asks for the source and a link wherever the text travels - and a frame travels without its
@@ -1787,7 +1818,7 @@ export function makeAss(
     );
     events.push(
       "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
-      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.944) + ")}" + textCredit,
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + (clipMode ? clipBand.top + Math.round(height * 0.02) : Math.round(height * 0.944)) + ")}" + textCredit,
     );
   }
   return [
@@ -5060,7 +5091,9 @@ const assPath = temp + "/captions.ass";
         : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
     // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
     // read as frozen. The full-frame look steps the zoom per frame so consecutive frames differ.
-    const look = fullFrameLook();
+    // A clip renders with the clip look, so the scrim and the caption agree about the band. The row says
+    // which one it is; nothing else in the worker has to know.
+    const look = request.content?.clip ? clipFrameLook() : fullFrameLook();
     const zoomStep = look.enabled ? look.zoomStepPerFrame : composition.zoomIncrement;
     const zoomCeiling = look.enabled ? look.zoomMax : 1.06;
     // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
@@ -5088,27 +5121,10 @@ const assPath = temp + "/captions.ass";
         : cameraFilter;
     // The card is a rectangle covering 41% of the height with the picture behind it and empty space around
     // it. The full-frame look drops the card and keeps only a scrim under the caption, so the picture is
-    // the frame rather than a picture inside a box.
-    const scrimTop = Math.round(height * (1 - look.scrimHeightFraction));
-    // Two bands rather than one: a hard edge across the picture reads as a bug, so the scrim steps in at
-    // half strength before it settles.
-    const scrimFeatherTop = Math.max(0, scrimTop - Math.round(height * 0.06));
-    // The scrim is a RAMP, not two steps. Two bands left a hard horizontal line at the top of the
-    // feather - a step at 40% opacity and then a jump to full - which reads as a UI bar laid across the
-    // photograph rather than depth behind the words. Thirty-two thin slices interpolate the same range,
-    // so the edge is gone and the cost is a few more drawboxes on one frame, not a per-pixel expression.
-    const scrimSlices = 32;
-    const scrimBoxes: string[] = [];
-    for (let slice = 0; slice < scrimSlices; slice += 1) {
-      const from = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * slice) / scrimSlices);
-      const to = scrimFeatherTop + Math.round(((scrimTop - scrimFeatherTop) * (slice + 1)) / scrimSlices);
-      if (to <= from) continue;
-      // The alpha eases from nothing at the top to full at the band, so the ramp is continuous.
-      const progress = (slice + 1) / scrimSlices;
-      const alpha = (look.scrimOpacity * (0.25 + 0.75 * progress)).toFixed(3);
-      scrimBoxes.push(`drawbox=x=0:y=${from}:w=${width}:h=${to - from}:color=black@${alpha}:t=fill`);
-    }
-    scrimBoxes.push(`drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`);
+    // the frame rather than a picture inside a box. The geometry lives in the look, because clip mode needs
+    // a second one: a film anchors the band to the frame, a clip anchors it to the caption's own bottom edge
+    // and fades it out below that edge so nothing draws a line across the picture.
+    const scrimBoxes = fullFrameScrimBoxes({ width, height, look });
     const panelBoxes = look.enabled
       ? scrimBoxes
       : [
