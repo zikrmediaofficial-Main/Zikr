@@ -11,7 +11,7 @@ begin;
 update public.videos
    set published = true,
        updated_at = now()
- where id = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47'::uuid
+ where metadata->>'videoGenerationRequestId' = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47'
    and published is not true;
 
 update public.video_generation_requests
