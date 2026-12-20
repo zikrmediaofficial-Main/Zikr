@@ -1,0 +1,43 @@
+name: branch-census
+
+# Counts the branches nobody is going to merge.
+#
+# On 2026-12-20 a hand-run census found 62 branches, 50 open pull requests and 10 branches carrying
+# no PR at all. Eight of those ten were finished work that had never been offered - two of them fixes
+# to live defects. A count that only exists in somebody's message is a count that gets re-derived at
+# four in the morning, so it runs here instead.
+#
+# Two branches are allowed to exist without a PR and both are named with their reasons in
+# scripts/lib/branch-census.mjs: the plan branch, and the heartbeat store the watchdog reads. A branch
+# outside that list fails the run, because an exception you cannot read in the output is how a census
+# starts lying.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: branch-census
+  cancel-in-progress: false
+
+jobs:
+  census:
+    name: Count branches, PRs, and branches owing a verdict
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: The decision holds, each case on its own
+        run: node --test scripts/tests/branch-census.test.mjs
+      - name: Count
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/check-branch-census.mjs
