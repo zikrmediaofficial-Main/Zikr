@@ -1,4 +1,6 @@
 import { getSecretValue, secretEpoch } from "@/lib/secrets/secret-resolver";
+import { queueExactCount, queueRequest, queueStoreMode, queueTableOf } from "@/lib/queue-d1/client";
+import { QUEUE_TABLES } from "@/lib/queue-gateway/schema";
 
 type RestRequestInit = RequestInit & {
   timeoutMs?: number;
@@ -89,6 +91,20 @@ async function restRequest<T>(
   path: string,
   init?: RestRequestInit,
 ): Promise<T> {
+  // The queue and the publishing ledger live on Cloudflare D1 now (see supabase/d1/). A call for
+  // one of those tables goes to the Worker's queue gateway, which speaks this same PostgREST shape
+  // over a D1 binding. The flag is the way back: QUEUE_STORE=supabase puts every table on the old
+  // path again, which is what 6 January's comparison needs.
+  const queueTable = queueTableOf(path);
+  if (queueTable && queueStoreMode() !== "supabase") {
+    return queueRequest<T>(path, {
+      method: init?.method,
+      headers: init?.headers as Record<string, string> | undefined,
+      body: typeof init?.body === "string" ? init.body : null,
+      signal: init?.signal ?? undefined,
+      timeoutMs: init?.timeoutMs,
+    });
+  }
   // The caller's state at the moment it asked, read before anything is awaited. Resolving
   // the URL and key is asynchronous now that they can come from the vault, and a caller that
   // aborts during that window must still have its cancellation reach the fetch rather than be
@@ -232,6 +248,9 @@ export async function supabaseServerAdminCount(table: string): Promise<number> {
  * Unlike the legacy display-count helper, this never substitutes a boolean 0/1.
  */
 export async function supabaseServerAdminExactCount(table: string): Promise<number> {
+  if (table in QUEUE_TABLES && queueStoreMode() !== "supabase") {
+    return queueExactCount(table);
+  }
   const url = await getSupabaseUrl();
   const key = await getServiceKey();
   if (!/^[a-z_][a-z0-9_]*$/i.test(table)) {

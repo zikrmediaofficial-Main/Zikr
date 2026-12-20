@@ -16,6 +16,7 @@
 import openNextWorker from "./.open-next/worker.js";
 import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
 import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
+import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 
 const NOT_FOUND = () =>
@@ -265,6 +266,46 @@ async function handlePurge(
 }
 
 /**
+ * The queue gateway: the generation queue and the publishing ledger, on D1.
+ *
+ * From 2026-12-21 the Supabase project returns 402 on every API request, so the two things that
+ * must never stop - the video factory's queue and the publishing ledger - moved to D1. The factory
+ * runs on GitHub Actions, which cannot hold a D1 binding, so it calls this route with a shared
+ * secret and the route does the translation. Same shape for the admin pages, which run inside this
+ * Worker and could call the binding directly, but go through here so there is one code path.
+ *
+ * The route refuses a table that is not in the boundary by name, so a writer nobody converted
+ * fails loudly here instead of quietly writing to a table that no longer exists.
+ */
+const QUEUE_PATH = "/api/internal/queue";
+
+async function handleQueue(request: Request, env: Record<string, unknown>): Promise<Response> {
+  const secret = typeof env.QUEUE_GATEWAY_SECRET === "string" ? env.QUEUE_GATEWAY_SECRET : "";
+  if (!secret) return jsonResponse({ error: "queue gateway is not configured" }, 404);
+  if (request.method !== "POST") return jsonResponse({ error: "method not allowed" }, 405);
+  if (!secretsMatch(request.headers.get("x-zikr-queue") ?? "", secret)) {
+    return jsonResponse({ error: "forbidden" }, 403);
+  }
+  let payload: unknown = null;
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonResponse({ error: "body must be JSON" }, 400);
+  }
+  const request_ = payload as { method?: string; path?: string; body?: unknown; prefer?: Record<string, string> } | null;
+  if (!request_ || typeof request_.path !== "string") {
+    return jsonResponse({ error: "body must be { path, method?, body?, prefer? }" }, 400);
+  }
+  const result = await handleQueueRequest(env, {
+    method: request_.method,
+    path: request_.path,
+    body: request_.body,
+    prefer: request_.prefer as { return?: string; count?: string; resolution?: string } | undefined,
+  });
+  return jsonResponse(result, 200);
+}
+
+/**
  * Temporary probe, one window only: which API paths the Worker is actually invoked for.
  *
  * On 2026-12-19 the zone logged 1,566 exceededCpu invocations in 24 hours and 56,659 in total,
@@ -343,6 +384,7 @@ export default {
     };
 
     if (url.pathname === PURGE_PATH) return finish(await handlePurge(request, url, env));
+    if (url.pathname === QUEUE_PATH) return finish(await handleQueue(request, env));
 
     // Three independent reasons a reader-specific page cannot be stored: it has to be a
     // public route from the allowlist, the request must carry no reader identity, and the
