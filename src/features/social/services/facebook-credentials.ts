@@ -700,3 +700,19 @@ export async function unblockFacebookAuthBlockedQueue(
 
   return released;
 }
+
+/** The health result to render when reading it threw, so one failing check cannot blank the panel. */
+export function unavailableFacebookConnectionHealth(reason: string): FacebookConnectionHealth {
+  return {
+    facebookEnabled: false,
+    facebookCredentialsConfigured: false,
+    facebookEnvironmentTokenConfigured: false,
+    facebookConnectionStatus: "error",
+    facebookPageName: null,
+    facebookTokenSource: "missing",
+    facebookLastCheckedAt: null,
+    facebookTokenExpiresAt: null,
+    facebookConnectionMessage: reason,
+    facebookInsightsPermissionGranted: false,
+  };
+}
