@@ -5402,6 +5402,80 @@
       "repoPath": "media/background-store/scenes/painted-shore-moonlight-sway.mp4"
     },
     {
+      "id": "painted-steps-night-push",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-steps-night.jpg",
+        "plateSha256": "c602502900aa3456c9bdea6e0ffb6cc6a44e8bdd4f22136a380bc1da93f1e100",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5,
+        "register": "naturalistic"
+      },
+      "fileSeconds": 5,
+      "bytes": 335212,
+      "sha256": "3634193cd447a4085d6fa050333b59eb41c836038098bb169696edce16dcdf6d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.32,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.487,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-steps-night-push.mp4"
+    },
+    {
+      "id": "painted-steps-night-sway",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-steps-night.jpg",
+        "plateSha256": "c602502900aa3456c9bdea6e0ffb6cc6a44e8bdd4f22136a380bc1da93f1e100",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5,
+        "register": "naturalistic"
+      },
+      "fileSeconds": 5,
+      "bytes": 161710,
+      "sha256": "ed0b0a13a19aea69eb87236a731e014d27dc8afa57bcfe12bd258e60a7864656",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.27,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.488,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-steps-night-sway.mp4"
+    },
+    {
       "id": "painted-street-lantern-night-pan",
       "topic": "general",
       "family": "painted",

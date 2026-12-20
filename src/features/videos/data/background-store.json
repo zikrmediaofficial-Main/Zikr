@@ -642,6 +642,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-steps-night-push",
+      "family": "painted",
+      "register": "naturalistic",
+      "topic": "quran",
+      "path": "media/background-store/plates/painted-steps-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-steps-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
+    },
+    {
       "id": "painted-street-lantern-night-pan",
       "family": "painted",
       "register": "poster",
@@ -1124,6 +1134,11 @@
         "painted-mountain-window-night-pan",
         "painted-ruins-lantern-night-pan"
       ]
+    },
+    {
+      "id": "fam-painted-quran-1",
+      "topic": "quran",
+      "plateIds": ["painted-river-dusk-push", "painted-steps-night-push"]
     },
     {
       "id": "fam-shadow-general-1",
