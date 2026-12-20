@@ -13,6 +13,7 @@ import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-cl
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
+import { isRecitationAudioUrl } from "../../src/features/videos/services/recitation-approval";
 import { createHash } from "node:crypto";
 import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/features/videos/services/video-media-url";
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
@@ -4546,8 +4547,19 @@ const assPath = temp + "/captions.ass";
         reciterAudioCode: reciterCodeFromAudioUrl(audioUrl),
       };
     }
+    // Judged from the audio, not from the category label. Deriving this from the category made
+    // video-audio-policy.ts's own refusal ("Canonical Quran audio cannot be used as a substitute for
+    // a non-Quran category source") unreachable: a row labelled "other" that played a recitation file
+    // was classified as generic source audio, and the policy that would have refused it never ran.
+    const spanAudioCount = Array.isArray(request.content?.spanAudioUrls) ? request.content.spanAudioUrls.length : 0;
+    const audioIsRecitation =
+      Boolean(audioUrl) &&
+      (request.category === "quran" ||
+        spanAudioCount > 0 ||
+        request.content?.audioSource === "bundled_quran_recitation" ||
+        isRecitationAudioUrl(audioUrl));
     const audioSourceKind = audioUrl
-      ? request.category === "quran"
+      ? audioIsRecitation
         ? "quran_ayah_cdn" as const
         : request.content?.audioSource === "human_recording"
           ? "human_recording" as const

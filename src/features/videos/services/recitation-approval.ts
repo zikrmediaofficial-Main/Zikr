@@ -32,6 +32,7 @@ const SIDECAR_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video"]);
 type ApprovedSourceRecord = {
   id?: unknown;
   usable_chapters?: unknown;
+  source_url?: unknown;
 };
 
 type ChapterRange = readonly [number, number];
@@ -65,6 +66,56 @@ function audioHostsOf(entry: ApprovedSourceRecord & { audio_hosts?: unknown }): 
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host.length > 0);
 }
+
+/**
+ * The URL path prefix a source's recordings live under, from the register's own source_url.
+ *
+ * A host is not a reciter. verses.quran.com serves several, and on 2026-12-20 the host-only match
+ * resolved 29 films playing /Alafasy/ to the register's one verses.quran.com entry, whose path is
+ * /AbdulBaset/Murattal/mp3/ - a name that is not what those films play. The path is the evidence the
+ * host was standing in for, so a source that records a path is matched on it too.
+ */
+function sourcePathPrefixOf(entry: ApprovedSourceRecord): string | null {
+  const raw = typeof entry.source_url === "string" ? entry.source_url.trim() : "";
+  if (!raw) return null;
+  try {
+    const path = new URL(raw).pathname;
+    return path && path !== "/" ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+export const APPROVED_RECITATION_PATH_PREFIXES: ReadonlyMap<string, string> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile)
+    .map((entry) => [String(entry.id).trim(), sourcePathPrefixOf(entry)] as const)
+    .filter((pair): pair is readonly [string, string] => Boolean(pair[1])),
+);
+
+/**
+ * The host whose path the register records, per source.
+ *
+ * The path is evidence only on the host it was read from. A source may list several hosts - the
+ * Quran Foundation entry names both verses.quran.com and download.quranicaudio.com - and the same
+ * recording lives at a different path on each. Applying verses.quran.com's path to a quranicaudio
+ * URL would refuse a film the register covers, which is the failure mode this whole day is about in
+ * the other direction.
+ */
+function sourcePathHostOf(entry: ApprovedSourceRecord): string | null {
+  const raw = typeof entry.source_url === "string" ? entry.source_url.trim() : "";
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export const APPROVED_RECITATION_PATH_HOSTS: ReadonlyMap<string, string> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile)
+    .map((entry) => [String(entry.id).trim(), sourcePathHostOf(entry)] as const)
+    .filter((pair): pair is readonly [string, string] => Boolean(pair[1])),
+);
 
 /** Every source id a film may name. */
 export const APPROVED_RECITATION_SOURCE_IDS: ReadonlySet<string> = new Set(
@@ -116,6 +167,117 @@ export const APPROVED_BUNDLED_RECITATION_SOURCE_ID: string = (() => {
   const bundled = entries.find((entry) => entry.bundled_copy != null);
   return typeof bundled?.id === "string" ? bundled.id.trim() : "";
 })();
+
+/** Whether a URL is recitation audio, judged from the URL and not from what the row calls itself.
+ *
+ * On 20 December a row carried a verse source, category "other", and TTS narration: it never entered
+ * the recitation gate, because every recitation decision in the render was keyed on the category
+ * label a caller had set. A verse is a verse whether the row calls itself quran, editorial or other.
+ */
+export function isRecitationAudioUrl(url: string | null | undefined): boolean {
+  const value = typeof url === "string" ? url.trim() : "";
+  if (!value) return false;
+  if (value.startsWith("bundled-quran://")) return true;
+  const host = hostOf(value);
+  if (!host) return false;
+  for (const hosts of APPROVED_RECITATION_AUDIO_HOSTS.values()) {
+    for (const allowed of hosts) {
+      if (host === allowed || host.endsWith("." + allowed)) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a row's source is a verse of the Quran, whatever its category says.
+ *
+ * `quran:49:6` is a verse citation. So is a row carrying surahId and ayahNumber. A film that cites
+ * scripture and carries no recitation is legitimate, but it has to say so: silence is the shape of
+ * the row that was created with every recitation field null.
+ */
+export function citesScripture(value: Record<string, unknown> | null | undefined): boolean {
+  if (!value) return false;
+  for (const key of ["sourceId", "source_id", "sourceKey"]) {
+    const raw = value[key];
+    if (typeof raw === "string" && /^quran:\d{1,3}:\d{1,3}$/.test(raw.trim())) return true;
+  }
+  const surahId = Number(value.surahId);
+  const ayahNumber = Number(value.ayahNumber);
+  return Number.isInteger(surahId) && surahId >= 1 && surahId <= 114 && Number.isInteger(ayahNumber) && ayahNumber >= 1;
+}
+
+/** The approved source an audio URL belongs to, or null when the register does not record its host.
+ *
+ * Silence that the audio can fill is filled rather than refused: 33 rows cited scripture and declared
+ * nothing while their audio named its own source, and refusing them would strand films that are live
+ * and correct. The register decides which host belongs to which source; this only reads it.
+ */
+export function recitationSourceFromAudioUrls(urls: readonly string[]): string | null {
+  const resolved = new Set<string>();
+  for (const url of urls) {
+    const value = typeof url === "string" ? url.trim() : "";
+    if (!value) continue;
+    if (value.startsWith(BUNDLED_AUDIO_SCHEME)) {
+      if (!APPROVED_BUNDLED_RECITATION_SOURCE_ID) return null;
+      resolved.add(APPROVED_BUNDLED_RECITATION_SOURCE_ID);
+      continue;
+    }
+    const host = hostOf(value);
+    if (!host) return null;
+    let path = "";
+    try {
+      path = new URL(value).pathname;
+    } catch {
+      path = "";
+    }
+    let matched: string | null = null;
+    for (const [sourceId, hosts] of APPROVED_RECITATION_AUDIO_HOSTS) {
+      if (!hosts.some((allowed) => host === allowed || host.endsWith("." + allowed))) continue;
+      // The host matches; the path decides whether this is the source's own recording or another
+      // reciter's file served from the same CDN. A source that records a path is only satisfied by it.
+      const prefix = APPROVED_RECITATION_PATH_PREFIXES.get(sourceId);
+      const prefixHost = APPROVED_RECITATION_PATH_HOSTS.get(sourceId);
+      if (prefix && prefixHost && host === prefixHost && !path.startsWith(prefix)) continue;
+      if (matched && matched !== sourceId) return null;
+      matched = sourceId;
+    }
+    if (!matched) return null;
+    resolved.add(matched);
+  }
+  if (resolved.size !== 1) return null;
+  return [...resolved][0] ?? null;
+}
+
+/** The chapters an audio URL names, where the URL names them: our bundled scheme, or the per-ayah
+ * path whose filename is SSSAAA.mp3. A URL that names its chapter is better evidence than a field on
+ * the row, because it is the file that will actually play. */
+export function chaptersFromAudioUrls(urls: readonly string[]): number[] | null {
+  const chapters = new Set<number>();
+  for (const url of urls) {
+    const value = typeof url === "string" ? url.trim() : "";
+    if (!value) continue;
+    const bundled = /^bundled-quran:\/\/surah\/(\d{1,3})$/.exec(value);
+    if (bundled) {
+      const chapter = Number(bundled[1]);
+      if (Number.isInteger(chapter) && chapter >= 1 && chapter <= 114) chapters.add(chapter);
+      continue;
+    }
+    const perAyah = /\/(\d{3})(\d{3})\.mp3$/i.exec(value);
+    if (perAyah) {
+      const chapter = Number(perAyah[1]);
+      if (Number.isInteger(chapter) && chapter >= 1 && chapter <= 114) chapters.add(chapter);
+    }
+  }
+  if (chapters.size === 0) return null;
+  return [...chapters].sort((a, b) => a - b);
+}
+
+/** The chapters a row's own verse fields name, or null when they name none. */
+export function chaptersFromVerseFields(value: Record<string, unknown> | null | undefined): number[] | null {
+  if (!value) return null;
+  const surahId = Number(value.surahId);
+  if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114) return null;
+  return [surahId];
+}
 
 function chapterIsUsable(sourceId: string, chapter: number): boolean {
   const ranges = APPROVED_RECITATION_CHAPTERS.get(sourceId) ?? [];
@@ -345,6 +507,46 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
     declaredChapters = chapters;
   }
 
+  // Silence the audio can fill is filled, not refused. Before this, a row that cited scripture and
+  // declared nothing was refused even when its audio named its own source - which would have stranded
+  // the 33 live rows found on 20 December. The declaration is derived here and written by the
+  // reconciliation pass, so the data stops depending on the derivation.
+  let derivedFrom: string | null = null;
+  if (!sourceId) {
+    const derivedSource = recitationSourceFromAudioUrls(rowAudio);
+    if (derivedSource) {
+      sourceId = derivedSource;
+      derivedFrom = "the row's audio URL";
+      if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
+        // The URL first: a per-ayah filename or a bundled address names the chapter of the file that
+        // will play. The row's own surah field is the fallback, and it is the weaker evidence.
+        const urlChapters = chaptersFromAudioUrls(rowAudio);
+        const fieldChapters =
+          chaptersFromVerseFields(declaration ?? null) ??
+          chaptersFromVerseFields(input.content ?? null) ??
+          chaptersFromVerseFields(input.metadata ?? null);
+        // When the two disagree the row is not under-declared, it is wrong: the file that will play
+        // names one chapter and the row names another. Filling the silence from either one would
+        // approve a film on a chapter nobody can point at, so neither is used.
+        if (
+          urlChapters &&
+          fieldChapters &&
+          (urlChapters.length !== fieldChapters.length ||
+            urlChapters.some((chapter, index) => chapter !== fieldChapters[index]))
+        ) {
+          return {
+            ok: false,
+            reason:
+              "the row's audio names chapter " + urlChapters.join(", ") + " but its own verse field names chapter " +
+              fieldChapters.join(", ") + "; one of them is wrong and neither can be trusted",
+          };
+        }
+        const derivedChapters = urlChapters ?? fieldChapters;
+        if (derivedChapters) declaredChapters = derivedChapters;
+      }
+    }
+  }
+
   if (sourceId) {
     if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
       return {
@@ -362,9 +564,9 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
       // chapters on another, which the precedence above refuses on purpose: content can name source
       // A while metadata carries chapters from source B, and merging the two would approve a film on
       // chapters that belong to a different recording.
-      const readFrom = declaration === input.content ? "content"
+      const readFrom = derivedFrom ?? (declaration === input.content ? "content"
         : declaration === input.metadata ? "metadata"
-        : declaration ? "an object that is neither content nor metadata" : "the sidecar";
+        : declaration ? "an object that is neither content nor metadata" : "the sidecar");
       return {
         ok: false,
         reason:
