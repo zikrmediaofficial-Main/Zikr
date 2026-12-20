@@ -164,6 +164,45 @@ function annotationLines(output) {
     .filter((line) => ANNOTATION_PREFIX.test(line));
 }
 
+/**
+ * How long one entry may run. Fifteen minutes is generous for this suite and short enough that a
+ * hang returns with its own output instead of holding the job open until CI kills it.
+ */
+const TEST_TIMEOUT_MS = Number(process.env.ZIKR_TEST_TIMEOUT_MS ?? 15 * 60 * 1000);
+
+/** The entry being run right now, so a signal can say which test's output was cut off. */
+let inFlight = null;
+
+/**
+ * Everything already written, kept so an abnormal exit can put it on stderr before the process
+ * goes down. The runner used to hand the child the terminal (stdio: "inherit"), which streamed
+ * output live and lost nothing; capturing it to read the stream trades that for a buffer, and a
+ * buffer dies with the process unless it is flushed on the way out. A segfault, an OOM or a
+ * SIGTERM is exactly the case where the last line printed is the evidence.
+ */
+let pendingOutput = "";
+
+function flushPending(reason) {
+  if (pendingOutput) {
+    process.stderr.write(`\n[run-tests] output not yet attributed (${reason}):\n${pendingOutput}`);
+    pendingOutput = "";
+  }
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    process.stderr.write(`\n[run-tests] ${signal}${inFlight ? " while running " + inFlight : ""}\n`);
+    flushPending(signal);
+    process.exit(130);
+  });
+}
+
+process.on("uncaughtException", (error) => {
+  process.stderr.write(`\n[run-tests] crashed${inFlight ? " while running " + inFlight : ""}: ${error?.message ?? error}\n`);
+  flushPending("crash");
+  process.exit(1);
+});
+
 function main() {
   const only = process.argv.find((arg) => arg.startsWith("--filter="))?.slice("--filter=".length);
   const entries = plan().filter((entry) => !only || entry.label.includes(only));
@@ -173,9 +212,26 @@ function main() {
   for (const entry of entries) {
     ran += 1;
     process.stdout.write(`\n▶ [${ran}/${entries.length}] ${entry.label}\n`);
-    const result = spawnSync(entry.command, entry.args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    inFlight = entry.label;
+    const result = spawnSync(entry.command, entry.args, {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      // A test that hangs must return its output, not take the runner down with it: with no
+      // timeout the process blocks for ever and the only evidence - the lines it had already
+      // printed - is still in the pipe when CI kills the job.
+      timeout: TEST_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
+    inFlight = null;
+    pendingOutput += (result.stdout ?? "") + (result.stderr ?? "");
     process.stdout.write(result.stdout ?? "");
     process.stderr.write(result.stderr ?? "");
+    if (result.signal) {
+      console.error(`\n✗ killed by ${result.signal} after ${TEST_TIMEOUT_MS} ms: ${entry.label}`);
+      flushPending(result.signal);
+      process.exit(137);
+    }
+    pendingOutput = "";
     if (result.error) {
       console.error(`\n✗ could not start: ${entry.label}\n  ${result.error.message}`);
       process.exit(1);
