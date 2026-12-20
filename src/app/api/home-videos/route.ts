@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hookFramePoster } from "@/features/videos/services/video-media-url";
+import { hookFramePoster, youtubeThumbnailFor } from "@/features/videos/services/video-media-url";
 import { getVideos } from "@/features/videos/services/videos";
 import { defaultOgImage } from "@/lib/site";
 
@@ -26,18 +26,18 @@ function httpsUrl(value: string | undefined): string | null {
  * The shelf showed four empty frames on the live page. The resolved thumbnail
  * could be empty, or an http:// address that the client refuses to render, and
  * the card then fell back to a bare gradient. The route now guarantees an image
- * in this order: the record's own thumbnail over https, the video's YouTube
- * poster, and finally the site's OG image, so a card is never blank.
+ * in this order: the video's YouTube poster, the record's own thumbnail over
+ * https, and finally the site's OG image, so a card is never blank.
  */
 function usableThumbnail(video: { thumbnailUrl?: string; youtubeId?: string }): string {
-  // The stored poster is the video's first frame, which is black on every
-  // generated video because they fade in; the hook frame at 1.6s is the frame
-  // that actually carries the opening line.
+  // YouTube's own poster comes first. Every published film has one, it costs the metered
+  // Cloudinary account nothing, and the shelf no longer asks that account for a frame of the
+  // master. A row with no id keeps the stored poster: the first frame is black on every
+  // generated video because they fade in, and the hook frame at 1.6s carries the opening line.
+  const fromYoutube = youtubeThumbnailFor(video.youtubeId);
+  if (fromYoutube) return fromYoutube;
   const direct = hookFramePoster(httpsUrl(video.thumbnailUrl));
   if (direct) return direct;
-  if (video.youtubeId) {
-    return "https://i.ytimg.com/vi/" + encodeURIComponent(video.youtubeId) + "/hqdefault.jpg";
-  }
   return defaultOgImage;
 }
 
