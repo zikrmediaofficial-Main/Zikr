@@ -588,4 +588,38 @@ fails the rule however good it looks. Two cells were spent learning that and the
   to say the hue is what the hour changes and the brightness is not. That applies to the three cells left, two of
   which carry such a word.
 
-Three cells remain for this family.
+- `shadow-sky-rain` (sky / rain) - **kept on the fifth attempt, and the attempt that passed is the emptiest plate
+  in the family.** The four before it failed by a hair in both directions and the cause was the same each time: a
+  rich roofscape is what makes this composition worth looking at, and a rich roofscape also eats the warm-lit share
+  that `groundIsWarm` requires. v1 read warm-lit 0.232 (failed by 0.018); v2 fixed that and read p95 168 (failed by
+  2); v3 read p95 217 and warm-lit 0.246 (failed by 0.004) with dark at 0.711; v5 went back to the v1 roofscape
+  with an evenly bright ground and read dark 0.814, warm-lit 0.174. v4 is the one that passes both: a low skyline
+  strip with a dome and two minarets, a shallow rain band along the very top, one wire, and two thirds of the frame
+  as clean lit ground. Readings: ground p95 189, warm-lit 0.666, cool 0.000, silhouette std 7.1, dark 0.323,
+  bright 0.392.
+
+  Recorded honestly: **the numbers chose this plate's composition.** It is a title plate - a skyline you can put a
+  word over - and not a scene, and it is the one plate in the family where I would accept an owner's refusal without
+  argument. Its dark share of 0.323 sits three hundredths above the floor, so it is also the thinnest on caption
+  space of any plate here. If it is refused, the cell should be re-planned rather than re-made: the subject and the
+  reading pull against each other and four failed attempts is enough to know it.
+- `shadow-tent-haze` (tent / haze) - **kept first time.** Three tents with their guy ropes, a lamp post, a dune
+  ridge, a rug, a brazier and saddle bags. Its tent seams and ropes are thin tapering slits rather than drawn
+  lines, which is what keeps it inside the rule. Readings: ground p95 198, warm-lit 0.379, cool 0.000, silhouette
+  std 13.9, dark 0.603, bright 0.182.
+- `shadow-bridge-dawn` (bridge / dawn) - **kept first time.** An arched bridge with a parapet, a crenellated gate
+  tower with a lit gate, two houses, a lamp bracket, the river catching the dawn light, reeds and stones on the
+  bank. Readings: ground p95 207, warm-lit 0.405, cool 0.000, silhouette std 11.6, dark 0.572, bright 0.332.
+
+**The family is complete: 16 of 16 cells, every one passing all six readings and every one looked at.** Twenty-three
+renders were spent on the sixteen plates. The seven refusals were, in the order they taught the family:
+
+1. a middle layer filled with a lighter tone for recession (mountain/dawn);
+2. a ground dimmed to make the darks read (interior/rain);
+3. a uniform light rim round every shape instead of a gap between two cards (market/lamp);
+4. rain drawn as light streaks on the lit ground (mosque/rain);
+5. a black mount round the plate, and rain slits as a uniform comb (mosque/rain);
+6. a lit hole cut in a dark card, which inverts the family (cave/rain);
+7. a ground under the `groundIsLit` floor, five times over (water/overcast, forest/dusk twice, sky/rain twice).
+
+No cell remains for this family.
