@@ -1,0 +1,168 @@
+name: preview-worker-without-database
+
+# A throwaway Worker, a dead database, and every public route loaded against it.
+#
+# WHY THIS EXISTS. The site has to serve with Supabase restricted from 21 December to 6 January.
+# Two proofs exist and neither covers the last hop: build-without-database.yml proves the build and
+# the prerender fallbacks with no database, and a `next dev` sweep with a dead SUPABASE_URL proves
+# the render path. What neither covers is the Worker reading public files through the ASSETS
+# binding rather than from disk - and that is the same shape for every page that reads a baked file,
+# so one sweep answers it for all of them.
+#
+# WHAT IT TOUCHES. A Worker named zikr-deaddb-preview on workers.dev, and nothing else. No route, no
+# custom domain, no production hostname: wrangler.deaddb.jsonc keeps workers_dev on and the host
+# allowlist is set to that one workers.dev hostname at deploy time. The production Worker is not
+# read, written or redeployed by this workflow.
+#
+# HOW TO READ THE RESULT. The step summary is the answer: one row per route with the status, the
+# bytes, the page title, and whether the Worker rendered it (server-timing present) or the asset
+# layer answered it (absent). A 5xx fails the run. A 200 with an empty shell is the failure this is
+# looking for and it is deliberately not a red run - read the title and the byte count.
+on:
+  workflow_dispatch:
+    inputs:
+      dead_host:
+        description: Host the preview is pointed at instead of Supabase
+        required: false
+        default: https://dead-supabase.invalid
+      keep_worker:
+        description: Leave the preview Worker in place after the sweep
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-worker-without-database
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Require Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::error::Cloudflare credentials are missing, so there is no preview to sweep."
+            exit 1
+          fi
+
+      - name: Work out the preview hostname
+        # The Worker's host allowlist is an exact-match list (src/lib/host-guard.ts), and an empty
+        # value falls back to the production hosts. So the preview has to be told its own hostname,
+        # which means knowing the account's workers.dev subdomain before the deploy.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          subdomain=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
+            | jq -r '.result.subdomain // empty')
+          if [ -z "$subdomain" ]; then
+            echo "::error::the account has no workers.dev subdomain, so the preview has no address."
+            exit 1
+          fi
+          echo "PREVIEW_HOST=zikr-deaddb-preview.$subdomain.workers.dev" >> "$GITHUB_ENV"
+          echo "Preview will answer on zikr-deaddb-preview.$subdomain.workers.dev"
+
+      - name: Build with no database
+        # The same env shape as build-without-database.yml: a dead host and placeholder keys, so the
+        # code path a restriction produces is the one under test. Every build-time flag that decides
+        # whether a route EXISTS has to match the deploy, or this sweep answers for a different site.
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          SUPABASE_URL: ${{ inputs.dead_host }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.dead_host }}
+          SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          SUPABASE_SERVICE_ROLE_KEY: dead-service-role-restriction-test
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
+        run: pnpm cf:build
+
+      - name: Deploy the throwaway Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy -c wrangler.deaddb.jsonc --var ALLOWED_HOSTS:"$PREVIEW_HOST" 2>&1 | tee /tmp/preview-deploy.log
+          grep -qE "Deployed zikr-deaddb-preview|Uploaded zikr-deaddb-preview" /tmp/preview-deploy.log
+
+      - name: Wait for the preview to answer
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "https://$PREVIEW_HOST/" || true)
+            if [ "$code" = "200" ]; then echo "preview answered 200 after $attempt attempts"; exit 0; fi
+            echo "attempt $attempt: $code"
+            sleep 5
+          done
+          echo "::error::the preview never answered 200 on /; the sweep would measure nothing."
+          exit 1
+
+      - name: Sweep the public routes
+        run: |
+          set -uo pipefail
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          paths=(
+            / /videos /hadith /duas /stories /tiyar /ramadan /prophets /battles /companions /mushaf /search
+            /en /en/videos /en/hadith /en/duas /en/stories /en/tiyar /en/ramadan /en/prophets /en/battles /en/companions /en/mushaf /en/search
+          )
+          {
+            echo "## Preview Worker with no database"
+            echo ""
+            echo "- commit: ${{ github.sha }}"
+            echo "- dead host: ${{ inputs.dead_host }}"
+            echo "- preview: https://$PREVIEW_HOST"
+            echo ""
+            echo "| route | status | bytes | served by | title |"
+            echo "| --- | --- | --- | --- | --- |"
+          } > /tmp/sweep.md
+          failures=0
+          for path in "${paths[@]}"; do
+            body="/tmp/body$(echo "$path" | tr '/' '_').html"
+            headers="/tmp/headers$(echo "$path" | tr '/' '_').txt"
+            read -r code size _ < <(curl -sS -A "$UA" -m 30 -D "$headers" -o "$body" -w '%{http_code} %{size_download} %{time_total}' "https://$PREVIEW_HOST$path" || echo "000 0 0")
+            if grep -qi '^server-timing:' "$headers"; then served="worker"; else served="asset layer"; fi
+            title=$(grep -o '<title>[^<]*' "$body" 2>/dev/null | head -1 | sed 's/<title>//' | cut -c1-60)
+            echo "| \`$path\` | $code | $size | $served | ${title:-} |" >> /tmp/sweep.md
+            case "$code" in 5*|000) failures=$((failures+1));; esac
+          done
+          cat /tmp/sweep.md >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/sweep.md
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures route(s) answered 5xx or did not answer at all with the database gone."
+            exit 1
+          fi
+
+      - name: Delete the throwaway Worker
+        if: ${{ always() && !inputs.keep_worker }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler delete --name zikr-deaddb-preview -c wrangler.deaddb.jsonc --force 2>&1 | tail -5 || true

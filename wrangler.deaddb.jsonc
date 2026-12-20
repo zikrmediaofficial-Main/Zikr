@@ -1,0 +1,52 @@
+{
+  // A throwaway Worker for ONE question: what does a visitor see when Supabase is gone?
+  //
+  // This is not a deploy target and it must never be pointed at the production hostname.
+  // It exists so the public routes can be loaded against the real Worker runtime - the
+  // ASSETS binding included - with SUPABASE_URL pointed at a dead host. The production
+  // Worker is untouched: different name, workers_dev on, no route, no custom domain.
+  //
+  // Deployed by .github/workflows/preview-worker-without-database.yml, which also deletes
+  // it when the sweep is done unless keep_worker is set.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zikr-deaddb-preview",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // The only reason this config can be deployed at all: the preview answers on workers.dev
+  // and nowhere else. Production keeps workers_dev off for the reasons wrangler.jsonc gives.
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    "run_worker_first": false,
+    "html_handling": "auto-trailing-slash"
+  },
+  "vars": {
+    // The host allowlist is exact-match (src/lib/host-guard.ts), so the workflow computes this
+    // Worker's own workers.dev hostname and passes it with --var at deploy time. Left empty
+    // here on purpose: an empty value falls back to DEFAULT_ALLOWED_HOSTS, which are the
+    // production hosts, and a preview that answers on them would be a second copy of the site.
+    "ALLOWED_HOSTS": "",
+    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
+    // Dead on purpose. A reachable URL here would test the wrong thing.
+    "SUPABASE_URL": "https://dead-supabase.invalid",
+    "CACHE_VERSION": "1"
+  },
+  "d1_databases": [
+    {
+      "binding": "CACHE_DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    },
+    {
+      "binding": "DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
