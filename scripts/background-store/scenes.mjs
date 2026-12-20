@@ -68,8 +68,8 @@ const TOPICS = {
     // checker, not the night tests - see check-plate.mjs --family kids.
     { id: "kids-classroom-day-push", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "interior", mood: "warmth", timeOfDay: "day" },
     { id: "kids-classroom-day-sway", plate: "media/background-store/plates/kids-classroom-day.jpg", family: "kids", topic: "kids", move: "sway-gentle", breath: 0.014, subject: "interior", mood: "calm", timeOfDay: "day" },
-    { id: "kids-garden-day-push", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "nature", mood: "hope", timeOfDay: "day" },
-    { id: "kids-garden-day-pan", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "nature", mood: "calm", timeOfDay: "day" },
+    { id: "kids-garden-day-push", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "push", breath: 0.012, subject: "field", mood: "hope", timeOfDay: "day" },
+    { id: "kids-garden-day-pan", plate: "media/background-store/plates/kids-garden-day.jpg", family: "kids", topic: "kids", move: "pan-lr", breath: 0.010, subject: "field", mood: "calm", timeOfDay: "day" },
   ],
 };
 

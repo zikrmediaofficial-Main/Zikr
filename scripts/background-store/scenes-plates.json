@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T01:26:02.568Z",
+  "renderedAt": "2026-12-20T01:29:33.446Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -687,7 +687,7 @@
       "id": "kids-garden-day-push",
       "topic": "kids",
       "family": "kids",
-      "subject": "nature",
+      "subject": "field",
       "mood": "hope",
       "timeOfDay": "day",
       "recipe": {
@@ -721,7 +721,7 @@
       "id": "kids-garden-day-pan",
       "topic": "kids",
       "family": "kids",
-      "subject": "nature",
+      "subject": "field",
       "mood": "calm",
       "timeOfDay": "day",
       "recipe": {
