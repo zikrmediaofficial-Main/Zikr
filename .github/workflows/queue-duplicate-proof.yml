@@ -9,6 +9,12 @@ name: ZIKR duplicate guard proof (branch only)
 
 on:
   workflow_dispatch:
+  # A workflow file that exists only on a branch cannot be dispatched by name (the API resolves it on
+  # the default branch), so this run starts from the push that adds it.
+  push:
+    paths:
+      - .github/workflows/queue-duplicate-proof.yml
+      - scripts/proofs/duplicate-guard-proof.ts
 
 permissions:
   contents: read

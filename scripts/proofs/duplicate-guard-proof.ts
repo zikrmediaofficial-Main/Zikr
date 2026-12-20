@@ -8,7 +8,7 @@
  * Nothing is expected to be written. If the writer inserts anyway, that is the finding: the row is
  * deleted immediately, before any worker could claim it, and the script exits non-zero.
  */
-import { createVideoRequest } from "../../src/features/videos/services/video-automation";
+import { createVideoGenerationRequest } from "../../src/features/videos/services/video-automation";
 import { DuplicateFilmError } from "../../src/features/videos/services/film-duplicate-guard";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { supabaseServerAdminCount } from "../../src/lib/supabase/server";
@@ -42,7 +42,7 @@ async function main() {
   let createdId: string | null = null;
   let verdict: "refused" | "inserted" = "inserted";
   try {
-    const created = await createVideoRequest({
+    const created = await createVideoGenerationRequest({
       title: source.title,
       description: source.description ?? "",
       category: source.category,
