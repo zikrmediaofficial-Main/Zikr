@@ -63,7 +63,11 @@ export const EXPECTED_PLATFORM_PAGES = 247;
 // The newest is /api/admin/social/queue/[id]/text, the PATCH that corrects a queued film's caption
 // in place instead of re-placing the film (which risked a second row for the same video). It is one
 // route, not a surface: text is editable on a queued row, facts are not.
-export const EXPECTED_PLATFORM_APIS = 110;
+// The newest are the three creator publishing routes added with the three-platform card: one connect
+// and one disconnect under /api/profile/publish/[provider], and the creator OAuth callback under
+// /api/social/publish/[provider]/callback. Each provider shares the handler rather than getting a
+// route of its own, so three platforms cost three routes and not nine.
+export const EXPECTED_PLATFORM_APIS = 113;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

@@ -41,15 +41,29 @@ export function createSignedOAuthState(
   return `${payload}.${signature}`;
 }
 
-export function verifySignedOAuthState(
+export type SignedOAuthState = {
+  profileId: string;
+  provider: SocialOAuthProvider;
+  issuedAt: number;
+};
+
+/**
+ * Check the signature and the lifetime, and answer with what the state carries.
+ *
+ * verifySignedOAuthState below answers "is this state for this person and this
+ * provider". A creator callback has no admin session to compare against, so it
+ * needs the other half of the same check: the state is trusted only once its
+ * signature and TTL pass here, and the person it names is then the only account
+ * the flow is allowed to touch. Returning null is a refusal, never a guess.
+ */
+export function readSignedOAuthState(
   token: string,
-  expectedProfileId: string,
   expectedProvider: SocialOAuthProvider,
   now = Date.now(),
-) {
-  if (!token || token.length > 1024 || !expectedProfileId || !Number.isFinite(now)) return false;
+): SignedOAuthState | null {
+  if (!token || token.length > 1024 || !Number.isFinite(now)) return null;
   const parts = token.split(".");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
 
   try {
     const expectedSignature = signatureFor(parts[0], getSigningSecret());
@@ -57,7 +71,7 @@ export function verifySignedOAuthState(
     if (
       suppliedSignature.length !== expectedSignature.length ||
       !timingSafeEqual(suppliedSignature, expectedSignature)
-    ) return false;
+    ) return null;
 
     const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")) as {
       version?: unknown;
@@ -68,7 +82,8 @@ export function verifySignedOAuthState(
     };
     if (
       payload.version !== 1 ||
-      payload.profileId !== expectedProfileId ||
+      typeof payload.profileId !== "string" ||
+      !payload.profileId ||
       payload.provider !== expectedProvider ||
       typeof payload.issuedAt !== "number" ||
       !Number.isFinite(payload.issuedAt) ||
@@ -76,10 +91,21 @@ export function verifySignedOAuthState(
       now - payload.issuedAt > STATE_TTL_MS ||
       typeof payload.nonce !== "string" ||
       !/^[a-f0-9]{64}$/.test(payload.nonce)
-    ) return false;
+    ) return null;
 
-    return true;
+    return { profileId: payload.profileId, provider: expectedProvider, issuedAt: payload.issuedAt };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function verifySignedOAuthState(
+  token: string,
+  expectedProfileId: string,
+  expectedProvider: SocialOAuthProvider,
+  now = Date.now(),
+) {
+  if (!expectedProfileId) return false;
+  const state = readSignedOAuthState(token, expectedProvider, now);
+  return state !== null && state.profileId === expectedProfileId;
 }
