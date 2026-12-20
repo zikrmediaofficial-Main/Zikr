@@ -60,6 +60,8 @@ const TOPICS = {
     { id: "general-courtyard-painted-sway", plate: "media/background-store/plates/painted-courtyard-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.016, subject: "city", mood: "reflective", timeOfDay: "night" },
     { id: "general-room-painted-push", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "push", breath: 0.020, subject: "interior", mood: "warmth", timeOfDay: "night" },
     { id: "general-room-painted-sway", plate: "media/background-store/plates/painted-room-niche-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.022, subject: "interior", mood: "calm", timeOfDay: "night" },
+    { id: "general-shore-painted-push", plate: "media/background-store/plates/painted-shore-moonlight.jpg", family: "painted", topic: "general", move: "push", breath: 0.014, subject: "water", mood: "calm", timeOfDay: "night" },
+    { id: "general-shore-painted-pan", plate: "media/background-store/plates/painted-shore-moonlight.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.012, subject: "water", mood: "reflective", timeOfDay: "night" },
   ],
 };
 

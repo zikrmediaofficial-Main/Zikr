@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T00:56:53.687Z",
+  "renderedAt": "2026-12-20T01:05:11.026Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -475,6 +475,74 @@
       },
       "chroma": {
         "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 436019,
+      "sha256": "887252476c8e07c0349e400f9edfce9a4334a0c2f7a61d74065ee14c96115d8f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.65,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.406,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "general-shore-painted-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 235309,
+      "sha256": "20f0eff1b59c4e3eae4a0537d25a2606a6e7173c8d5a7540462473eff285e93d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.54,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.416,
         "floor": 0.08
       },
       "refusal": null

@@ -170,8 +170,15 @@ export function sequenceDurationSeconds(sequence: BackgroundSequence): number {
   return Math.round((total - (ids.length - 1) * BACKGROUND_CROSSFADE_SECONDS) * 100) / 100;
 }
 
-/** A film's picture has to come from at least this many distinct plates. */
-export const BACKGROUND_FILM_MIN_PLATES = 3;
+/**
+ * A film's picture has to come from at least this many distinct plates.
+ *
+ * Four, not three. With scenes near the five-second ceiling and one-second crossfades, three plates
+ * spread evenly converge on about 43% of the runtime each and can never get under the third-of-runtime
+ * ceiling beside this constant - a floor that every failing film passes is not a floor. Four converge
+ * on about 32%, which is the first number that agrees with the ceiling.
+ */
+export const BACKGROUND_FILM_MIN_PLATES = 4;
 /** No single plate may carry more than this share of a film's runtime. */
 export const BACKGROUND_FILM_MAX_PLATE_SHARE = 1 / 3;
 
@@ -207,11 +214,48 @@ export function sequencePlateSpread(
   return { plates: [...shareByPlate.keys()], shareByPlate, totalSeconds, largestShare: Math.round(largestShare * 1000) / 1000 };
 }
 
+/** A film holds one time of day: this share of its runtime has to sit in the same light. */
+export const BACKGROUND_FILM_MIN_TIME_SHARE = 0.6;
+
+/**
+ * How much of a film sits in its prevailing time of day.
+ *
+ * The same failure as mixing families, one level up: a night courtyard beside a sunset street is two
+ * worlds in one film, and the first mechanical rebalance of this store made exactly that film. The
+ * plate-spread rule could not see it, because every plate was distinct and every plate was in-family.
+ */
+export function sequenceTimeOfDaySpread(
+  store: BackgroundStore,
+  sequence: BackgroundSequence,
+): { prevailing: string | null; share: number } {
+  const ids = sequenceSceneIds(sequence);
+  const byTime = new Map<string, number>();
+  for (const [index, id] of ids.entries()) {
+    const time = sceneById(store, id)?.timeOfDay ?? "unknown";
+    byTime.set(time, (byTime.get(time) ?? 0) + sceneRenderSecondsFor(sequence, index));
+  }
+  let prevailing: string | null = null;
+  let best = 0;
+  let total = 0;
+  for (const [time, seconds] of byTime) {
+    total += seconds;
+    if (seconds > best) {
+      best = seconds;
+      prevailing = time;
+    }
+  }
+  return { prevailing, share: total > 0 ? Math.round((best / total) * 1000) / 1000 : 0 };
+}
+
 /** Why a sequence cannot make a film, in words a report can carry. Null means it can. */
 export function sequenceFilmRefusal(store: BackgroundStore, sequence: BackgroundSequence): string | null {
   const spread = sequencePlateSpread(store, sequence);
   if (spread.plates.length < BACKGROUND_FILM_MIN_PLATES) {
     return `${spread.plates.length} plate${spread.plates.length === 1 ? "" : "s"} for a film that needs ${BACKGROUND_FILM_MIN_PLATES}`;
+  }
+  const light = sequenceTimeOfDaySpread(store, sequence);
+  if (light.prevailing && light.prevailing !== "unknown" && light.share < BACKGROUND_FILM_MIN_TIME_SHARE - 0.001) {
+    return `its scenes split across times of day: only ${Math.round(light.share * 100)}% in ${light.prevailing}`;
   }
   if (spread.largestShare > BACKGROUND_FILM_MAX_PLATE_SHARE + 0.001) {
     return `one plate carries ${Math.round(spread.largestShare * 100)}% of the film, over the ${Math.round(

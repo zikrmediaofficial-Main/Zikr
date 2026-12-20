@@ -342,6 +342,40 @@
       }
     },
     {
+      "id": "general-shore-painted-pan",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "pan-lr",
+        "breath": 0.012,
+        "grain": 4
+      }
+    },
+    {
+      "id": "general-shore-painted-push",
+      "kind": "clip",
+      "family": "painted",
+      "topic": "general",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-shore-moonlight.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833,
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/painted-shore-moonlight.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4
+      }
+    },
+    {
       "id": "hadith-trench-night-pan",
       "kind": "clip",
       "family": "clay",
@@ -848,7 +882,7 @@
         "adhkar-room-sway",
         "adhkar-street-push",
         "adhkar-trench-dusk",
-        "set-05-desert-valley"
+        "quran-well-palms-pull"
       ],
       "sceneSeconds": [
         4.8,

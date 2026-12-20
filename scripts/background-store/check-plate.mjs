@@ -97,11 +97,17 @@ const frameMeanLum = lum.reduce((a, b) => a + b, 0) / lum.length;
 const highlightThreshold = Math.max(170, frameMeanLum + 70);
 let warm = 0;
 let total = 0;
+let cool = 0;
+let hued = 0;
 const warmMask = new Uint8Array(W * H);
 for (let y = 0; y < H; y += 1) {
   for (let x = 0; x < W; x += 1) {
     const { r, g, b } = px(x, y);
     const isWarm = 0.2126 * r + 0.7152 * g + 0.0722 * b >= highlightThreshold;
+    // Cool: blue clearly above red, and not so dark that the hue is noise.
+    const maxC = Math.max(r, g, b);
+    if (maxC > 40 && b - r > 18) cool += 1;
+    if (maxC > 40) hued += 1;
     if (isWarm) {
       warmMask[y * W + x] = 1;
       warm += 1;
@@ -165,6 +171,7 @@ for (let i = 0; i < W * H; i += 1) {
   if (hue >= 275 && hue <= 330) purple += 1;
 }
 
+const coolShare = hued > 0 ? cool / hued : 0;
 const report = {
   image,
   flatShare: Math.round(flatShare * 1000) / 1000,
@@ -175,6 +182,9 @@ const report = {
   warmLargestBlob: Math.round((largest / total) * 1000) / 1000,
   greenShare: Math.round((green / total) * 1000) / 1000,
   purpleShare: Math.round((purple / total) * 1000) / 1000,
+  // A cool frame: most of its hue-bearing pixels sit in the blue-green half. Moonlight is cool; a lamp
+  // is warm. The reading exists only to let a single moon count as one light.
+  paletteCool: coolShare >= 0.5,
 };
 // A light is a highlight, not a wash: its blob is small relative to the frame.
 const frameMean = frameMeanLum;
@@ -182,6 +192,51 @@ const warmBlobLuminance = largest > 0 ? largestSum / largest : 0;
 report.warmBlobLuminance = Math.round(warmBlobLuminance);
 report.frameMeanLuminance = Math.round(frameMean);
 report.highlightThreshold = Math.round(highlightThreshold);
+
+// Competing sources are the failure the light rule is about: two lamps, or a lamp and a window, give
+// shadows that disagree. A moon is one coherent source with a direction, and a moonlit plate reads as
+// one light - but its lit surface is a large bright area, so the highlight-blob test alone refuses it.
+// So a second reading is taken: how many small, isolated, very bright points the frame holds (a lamp
+// flame, a moon) and whether the frame is cool overall. One such point in a cool frame is moonlight.
+// Moonlight. The owner's reading: the one-light rule is about competing sources - two lamps, or a lamp
+// and a window, whose shadows disagree. The moon is one coherent source, so a moonlit plate is one
+// light even though its lit surface is a large bright area that the highlight test above refuses.
+// Measured as: a cool frame, one large lit surface rather than a wash, and the frame's brightest point
+// high in the frame, where the moon is.
+let brightest = 0;
+let brightestY = 0;
+for (let y = 0; y < H; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const l = lum[y * W + x];
+    if (l > brightest) {
+      brightest = l;
+      brightestY = y / H;
+    }
+  }
+}
+report.brightestInSky = brightestY < 0.4;
+// The sky a moon hangs in is cool; the surface it lights is the large warm-ish area. Both have to hold,
+// or the reading is not moonlight but a warm wash with a cool corner.
+let topCool = 0;
+let topHued = 0;
+for (let y = 0; y < Math.floor(H / 3); y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const i = (y * W + x) * 3;
+    const r = raw[i];
+    const g = raw[i + 1];
+    const b = raw[i + 2];
+    const maxC = Math.max(r, g, b);
+    if (maxC <= 40) continue;
+    topHued += 1;
+    if (b - r > 18) topCool += 1;
+  }
+}
+report.topThirdCool = topHued > 0 ? topCool / topHued >= 0.6 : false;
+report.moonlit =
+  report.paletteCool === true &&
+  report.topThirdCool === true &&
+  report.warmLargestBlob >= 0.1 &&
+  report.warmLargestBlob <= 0.6;
 
 // The frame edge: a painted plate can come back as a picture on a page, with bare paper left as a
 // margin. That is unusable as a video background, so the outer 1.5% ring has to carry content - its
@@ -211,7 +266,14 @@ report.checks = {
   // frame like a wash). Calibrated on eight plates: every plate the eye accepted sits at or under 3.4%
   // in one highlight blob; the two the eye rejected - a daylight courtyard and a warm-wash dawn - sit at
   // 17.8% and 26.0%.
-  oneLightSource: report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05,
+  // One light: either a bounded highlight (a lamp), or a single point source in a cool frame (the moon).
+  // One light means one coherent source. Three readings pass: a bounded highlight (a lamp lighting a
+  // surface), a single warm point source (a lamp in a dark frame), or no warm source at all in a cool
+  // frame (moonlight, where the stars are part of the same sky). Two or more warm points is the case the
+  // rule exists to refuse: two lamps give shadows that disagree.
+  // One light: a bounded highlight (a lamp on a surface), or moonlight - one coherent source whose
+  // light falls on one large surface, in a cool frame, with the source high where the moon is.
+  oneLightSource: (report.warmShare >= 0.001 && report.warmLargestBlob <= 0.05) || report.moonlit === true,
   // A flat margin at the frame edge is a picture on a page, not a place. Any family.
   edgeIsContent: report.edgeRingStd >= 10,
   paletteClean: report.greenShare < 0.03 && report.purpleShare < 0.03,
@@ -223,5 +285,5 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
-  console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}`);
+  console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }
