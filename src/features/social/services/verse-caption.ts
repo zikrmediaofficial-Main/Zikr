@@ -9,6 +9,7 @@
  */
 
 import { quranTextCreditAr } from "./quran-text-credit";
+import { fitCaptionLines, type CaptionParts } from "./caption-fit";
 
 export const QURAN_CREDIT_TERMS_URL =
   "https://api-docs.quran.foundation/legal/developer-terms/";
@@ -60,7 +61,13 @@ function clean(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/gu, " ").trim();
 }
 
-export function buildVerseCaption(input: VerseCaptionInput): string {
+type VerseCaptionLines = {
+  lines: string[];
+  /** Lines that are never caption material: the credits and the canonical link. */
+  descriptionOnly: string[];
+};
+
+function verseCaptionLines(input: VerseCaptionInput): VerseCaptionLines {
   const origin = input.canonicalOrigin.trim().replace(/\/+$/u, "");
   if (!/^https?:\/\/[^\s/]+$/u.test(origin)) {
     throw new Error("A bare https origin is required to build a verse caption.");
@@ -72,15 +79,37 @@ export function buildVerseCaption(input: VerseCaptionInput): string {
     throw new Error("A verse caption needs the verse text, the surah and the ayah number.");
   }
   const publicPath = input.publicPath.startsWith("/") ? input.publicPath : "/" + input.publicPath;
+  const credit = verseCaptionCredit(input.reciterNameAr);
+  const link = origin + publicPath;
   const lines = [
     verseText,
     clean(input.reflection),
     "سورة " + surahName + " — الآية " + ayahNumber,
-    verseCaptionCredit(input.reciterNameAr),
+    credit,
     clean(input.tags ?? VERSE_CAPTION_TAGS),
-    origin + publicPath,
+    link,
   ].filter((line) => line.length > 0);
+  // The credit and the link are description-only by rule, not by length: a caption that keeps a
+  // credit only when it happens to fit is a caption the licence cannot rely on.
+  const descriptionOnly = [credit, link].filter((line) => line.length > 0);
+  return { lines, descriptionOnly };
+}
+
+/** The full text, unchanged: what the description field carries. */
+export function buildVerseCaption(input: VerseCaptionInput): string {
+  const { lines } = verseCaptionLines(input);
   return lines.join("\n\n").replace(/\n{3,}/gu, "\n\n").trim();
+}
+
+/**
+ * The caption and the description together, for a caption that is capped.
+ *
+ * The caption takes whole lines until the next one would cross the cap; every line is in the
+ * description. Nothing is cut, so nothing ends mid-sentence.
+ */
+export function buildVerseCaptionParts(input: VerseCaptionInput): CaptionParts {
+  const { lines, descriptionOnly } = verseCaptionLines(input);
+  return fitCaptionLines(lines, { descriptionOnly });
 }
 
 /**

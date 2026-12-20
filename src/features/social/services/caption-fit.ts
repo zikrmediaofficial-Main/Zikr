@@ -1,0 +1,66 @@
+/**
+ * Fit a caption out of whole lines.
+ *
+ * The owner's rule (2026-12-21) is that a caption is 200 characters in total, including spaces,
+ * and that anything which does not fit goes in the video's own description. The obvious
+ * implementation - cut the finished string at 200 - ends mid-word and mid-sentence, which is worse
+ * than a shorter caption that reads, so the fit happens on the line list before it is joined.
+ *
+ * A line either fits or it moves. Nothing is ever cut, so nothing is ever half a sentence.
+ *
+ * The description is the full text, not only the overflow: it is the field the licence credits and
+ * the links live in, and a description that dropped the caption would be a different document from
+ * the one the caption was taken out of.
+ */
+
+export const CAPTION_MAX_CHARS = 200;
+
+export type CaptionParts = {
+  /** Whole lines, joined, at most maxChars long. May be empty when not even one line fits. */
+  caption: string;
+  /** Every line, in order, joined: the full text including the caption lines. */
+  description: string;
+};
+
+const SEPARATOR = "\n\n";
+
+/**
+ * Lines listed in `descriptionOnly` never appear in the caption, whatever their length. That is
+ * how credits and links stay out of a caption by rule rather than by arithmetic: a credit that
+ * appears only when it happens to fit is a credit the licence cannot rely on.
+ */
+export function fitCaptionLines(
+  lines: readonly string[],
+  options: { maxChars?: number; descriptionOnly?: readonly string[] } = {},
+): CaptionParts {
+  const requested = options.maxChars;
+  const maxChars = typeof requested === "number" && Number.isFinite(requested)
+    ? Math.max(0, Math.trunc(requested))
+    : CAPTION_MAX_CHARS;
+  const reserved = new Set(
+    (options.descriptionOnly ?? []).filter((line): line is string => typeof line === "string" && line.length > 0),
+  );
+  const all = lines.filter((line): line is string => typeof line === "string" && line.length > 0);
+  const captionLines: string[] = [];
+  let captionLength = 0;
+  for (const line of all) {
+    // A reserved line is skipped rather than ended on: the credits sit at the end of a caption
+    // today, but a line that must never be caption material should not be able to end the caption
+    // from the middle either.
+    if (reserved.has(line)) continue;
+    const added = captionLines.length === 0 ? line.length : line.length + SEPARATOR.length;
+    if (captionLength + added <= maxChars) {
+      captionLines.push(line);
+      captionLength += added;
+      continue;
+    }
+    // The first line that does not fit ends the caption. Letting a later short line in would leave a
+    // gap where a line was dropped - a caption reading "verse, tags" with the reflection missing
+    // between them - so everything from here on stays in the description.
+    break;
+  }
+  return {
+    caption: captionLines.join(SEPARATOR).trim(),
+    description: all.join(SEPARATOR).replace(/\n{3,}/gu, "\n\n").trim(),
+  };
+}
