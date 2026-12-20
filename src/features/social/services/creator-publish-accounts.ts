@@ -1,5 +1,3 @@
-import "server-only";
-
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   deleteCreatorTikTokAccount,
@@ -25,6 +23,11 @@ import {
  * THE RULE, unchanged and not negotiable: a credential is never read or written
  * without a user id, and a provider is never selected on its own. The table's
  * unique (user_id, provider) constraint is the same rule in the database.
+ *
+ * No `server-only` guard, for the reason written at the top of
+ * `creator-tiktok-credentials.ts`: the background publishing worker reads and
+ * rotates these credentials, and the guard throws outside a server render. The
+ * client boundary is declared by the card that renders the rows.
  */
 export type CreatorPublishProvider = "youtube" | "facebook" | "tiktok";
 

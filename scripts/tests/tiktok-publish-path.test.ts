@@ -60,6 +60,20 @@ check(
   publishing.includes("saveCreatorPublishCredential("),
   "a rotated creator token must go back to the creator store, not into the site row",
 );
+// That write happens inside the background worker, which is a plain Node process
+// and not a server render. A `server-only` guard on either creator-store module
+// throws on import there and takes the whole publishing job down with it, so the
+// guard belongs on the card that renders the connection, not on the store the
+// worker reads. Pinned here so it is not added back as a tidy-up.
+for (const store of [
+  "src/features/social/services/creator-publish-accounts.ts",
+  "src/features/social/services/creator-tiktok-credentials.ts",
+]) {
+  check(
+    !/^import\s+["']server-only["'];/m.test(readFileSync(store, "utf8")),
+    `${store} must stay Node-safe: the background publishing worker imports it`,
+  );
+}
 // The draft flow, not Direct Post: nothing is sent to a profile, and the row's
 // terminal state is the inbox, not publication.
 const adapter = readFileSync("src/features/social/services/tiktok-publish.ts", "utf8");
