@@ -24,6 +24,7 @@
 // named 'Pool'"), which is how the runner loads this module. The default import plus destructure is
 // the form that works in both.
 import pg from 'pg';
+import type { Pool as PgPool } from 'pg';
 const { Pool } = pg;
 import { QUEUE_TABLES } from '../queue-gateway/schema';
 import {
@@ -35,7 +36,7 @@ import {
   toPostgresParams,
 } from '../queue-gateway/postgrest';
 
-let pool: Pool | null = null;
+let pool: PgPool | null = null;
 
 function connectionString(): string {
   const url = (process.env.SUPABASE_DB_URL ?? '').trim();
@@ -43,7 +44,7 @@ function connectionString(): string {
   return url;
 }
 
-function getPool(): Pool {
+function getPool(): PgPool {
   if (pool) return pool;
   pool = new Pool({
     connectionString: connectionString(),
@@ -53,7 +54,7 @@ function getPool(): Pool {
     connectionTimeoutMillis: 15_000,
   });
   // A pool-level error handler keeps an idle-client failure from taking the process down mid-run.
-  pool.on('error', (error) => console.error('[queue-pg] idle client error:', error.message));
+  pool.on('error', (error: Error) => console.error('[queue-pg] idle client error:', error.message));
   return pool;
 }
 
