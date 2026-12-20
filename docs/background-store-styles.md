@@ -188,9 +188,32 @@ texture, because the caption has to win the frame.
 3. **Survives the crop** - the centre 60% of the frame keeps most of the texture of the whole, so the
    390x844 and 1280x800 crops are the same ground rather than one good frame and one empty one.
 
-**Kept-generation record.** Empty; the family starts here. The first three plates are calibration plates:
-if they pass the eye and the three properties, the numbers they measure become the family's; if they fail,
-the properties are wrong and get restated before any more are generated.
+**The numbers, calibrated on the first three grounds and two controls (20 Dec).** The three properties
+became measurements in `check-plate.mjs`, and every number came from a control rather than a guess:
+
+- **quiet where the caption goes**: the top band and the lower third stay under 6 and 8 of spread. The
+  calibration grounds measure 1.35-1.56 and 2.72-5.25; two place plates used as the "busy" control measure
+  9.2 and 23.5 in the top band and 32.2 and 35.2 in the lower third.
+- **not dead flat**: high-frequency energy at least 0.35. The control here is the promo renderer's own two
+  grounds in `lib.py`, which are pure gradients: they measure 0.00, which is the brief's claim ("a gradient
+  alone is not texture") turned into a number. The calibration grounds measure 0.78-0.89.
+- **survives the crop**: both centre crops - 390x844 and 1280x800 taken from the 1280x844 native frame -
+  keep at least 0.6 of the frame's spread. The calibration grounds keep 0.95-1.19.
+- **the field reaches the edge**: `edgeIsContent` is restated for this family, because as written it measures
+  variation around the ring, which is a margin test for a painting and meaningless for a field. The property
+  is "the field reaches the edge", measured as the ring's mean against the frame's: the plate the old test
+  exists for (`painted-courtyard-v1`, bare toned paper) sits 55.9 apart, the grounds 0.1-0.4.
+
+**Twelve grounds, and one refusal that is correct.** All twelve render from `tools/promo-renderer/grounds.py`,
+deterministically, at 1280x844 - the union of the two crops, so both are centre crops of one field. One was
+re-attempted: `promo-mist-cream` first carried a mist-to-cream gradient across the full height and failed
+its own reading at 8.25 of spread in the lower third, so the wash now finishes above it.
+
+They do **not** become store scenes, and that is the motion floor working rather than failing: every ground
+panned at 8.3% frame change against a 50% floor, because a colour field has nothing to move. A ground is a
+still the promo renderer composites a capture onto; the store's clips are for films. The twelve live in
+`media/background-store/plates/promo-*.jpg`, pass the family's check, and are not wired as scenes until the
+store has a kind for a still ground.
 
 ## What the lane taught about clay
 

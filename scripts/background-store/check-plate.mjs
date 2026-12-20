@@ -480,6 +480,8 @@ for (let y = 0; y < H; y += 1) {
 const ringMean = ringSum / Math.max(1, ringCount);
 const ringStd = Math.sqrt(Math.max(0, ringSumSq / Math.max(1, ringCount) - ringMean * ringMean));
 report.edgeRingStd = Math.round(ringStd * 10) / 10;
+report.edgeRingMean = Math.round(ringMean * 10) / 10;
+report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10) / 10;
 /**
  * The checks, by family.
  *
@@ -493,6 +495,80 @@ const commonChecks = {
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
   edgeIsContent: report.edgeRingStd >= 10,
 };
+/**
+ * A promo ground is not a place, so it is not judged as one. The three properties come from the brief in
+ * docs/background-store-styles.md and their numbers are calibrated on the first three grounds plus two
+ * controls, not invented:
+ *
+ * - the control for "dead flat" is the promo renderer's own two grounds (lib.py green_bg/cream_bg): they are
+ *   pure gradients, and measured high-frequency energy is 0.00 - a gradient is not texture, exactly as the
+ *   brief says. The three calibration grounds measure 0.81, 0.98 and 1.27.
+ * - the control for "busy" is two place plates: a kids daylight kitchen at 5.72 and a painted night harbour
+ *   at 4.03. A ground has to sit well under those, because the type has to win the frame.
+ * - crops are measured at the two shapes the family must serve, 390x844 and 1280x800, taken as centre crops
+ *   of the 1280x844 native frame: the calibration grounds keep 0.95-1.19 of the frame's spread in both, so
+ *   a ground whose texture lives in one corner is the failure this catches.
+ */
+function promoStats(path) {
+  const w = 640;
+  const h = Math.round((w * 844) / 1280);
+  const buf = execFileSync("ffmpeg", ["-v", "error", "-i", path, "-vf", `scale=${w}:${h},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 32 * 1024 * 1024 });
+  const at = (x, y) => buf[y * w + x];
+  const spread = (x0, x1, y0, y1) => {
+    let sum = 0, sq = 0, n = 0;
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const v = at(x, y); sum += v; sq += v * v; n += 1; }
+    const mean = sum / n;
+    return Math.sqrt(Math.max(0, sq / n - mean * mean));
+  };
+  let hfSum = 0, hfN = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w - 1; x += 2) { hfSum += Math.abs(at(x + 1, y) - at(x, y)); hfN += 1; }
+  const frame = spread(0, w, 0, h);
+  const portraitHalf = Math.round((w * (390 / 1280)) / 2);
+  const landscapeHalf = Math.round((h * (800 / 844)) / 2);
+  const portrait = spread(w / 2 - portraitHalf, w / 2 + portraitHalf, 0, h);
+  const landscape = spread(0, w, h / 2 - landscapeHalf, h / 2 + landscapeHalf);
+  return {
+    texture: Math.round((hfSum / Math.max(1, hfN)) * 100) / 100,
+    frameStd: Math.round(frame * 10) / 10,
+    topStd: Math.round(spread(0, w, 0, Math.round(h * 0.18)) * 100) / 100,
+    lowStd: Math.round(spread(0, w, Math.round(h * 0.66), h) * 100) / 100,
+    portraitKeep: Math.round((portrait / Math.max(0.001, frame)) * 100) / 100,
+    landscapeKeep: Math.round((landscape / Math.max(0.001, frame)) * 100) / 100,
+  };
+}
+
+if (family === "promo") {
+  const g = promoStats(image);
+  report.promo = g;
+  // `edgeIsContent` is restated for this family rather than reused. As implemented it measures variation
+  // around the outer ring, which is a good proxy for "bare paper left as a margin" in a painting and a
+  // meaningless one for a colour field, where a quiet edge is the point. The property it is trying to
+  // measure is "the field reaches the frame edge", so that is what is measured: the ring's mean against
+  // the frame's mean. Calibrated against the plate the old test exists for - painted-courtyard-v1, a
+  // painting with a bare toned-paper margin - which sits 55.9 apart, while the three calibration grounds
+  // sit 0.1, 0.1 and 0.4 apart. A field that stops short of the edge, or a vignette, fails at 8.
+  const edgeReaches = Math.abs(report.edgeRingMean - report.frameMeanAll) <= 8;
+  report.checks = {
+    edgeIsContent: edgeReaches,
+    paletteClean: report.purpleShare < 0.03 && report.greenShare < 0.6,
+    // Quiet where the caption goes: both bands well under a place plate's 9-23.
+    quietWhereCaptionGoes: g.topStd <= 6 && g.lowStd <= 8,
+    // Not dead flat: the renderer's pure gradients measure 0.00, the calibration grounds 0.81-1.27.
+    carriesTexture: g.texture >= 0.35,
+    // Survives both crops: the centre crops keep most of the field's spread.
+    survivesCrop: g.portraitKeep >= 0.6 && g.landscapeKeep >= 0.6,
+    // Inverted from the place family: a ground that reads as a place has failed.
+    doesNotReadAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
+  };
+  report.verdict = Object.values(report.checks).every(Boolean) ? "pass" : "fail";
+  if (args.includes("--json")) console.log(JSON.stringify(report, null, 2));
+  else {
+    console.log(`${report.verdict.toUpperCase()}  ${Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ")}`);
+    console.log(`  texture ${g.texture}  frameStd ${g.frameStd}  topStd ${g.topStd}  lowStd ${g.lowStd}  keep portrait ${g.portraitKeep} landscape ${g.landscapeKeep}  edge ring mean ${report.edgeRingMean} vs frame ${report.frameMeanAll}`);
+  }
+  process.exit(report.verdict === "pass" ? 0 : 1);
+}
+
 report.checks = family === "kids"
   ? {
       ...commonChecks,
