@@ -185,12 +185,15 @@ export function lookForFilmShape(input: {
   clip?: boolean;
   base?: FullFrameLook;
 }): FullFrameLook {
-  const base = input.base ?? DEFAULTS;
+  // The film band is the look the process is configured with, read the same way the rest of the render
+  // path reads it (`fullFrameLook()`), not `DEFAULTS`: resolving it here from the constants would silently
+  // ignore VIDEO_FULL_FRAME_LOOK and draw the look on a build that switched it off.
+  const base = input.base ?? fullFrameLook();
   const vertical = input.height >= input.width;
   const seconds = input.durationSeconds;
   const shortForm =
     vertical && Number.isFinite(seconds) && seconds > 0 && seconds <= SHORT_FORM_MAX_SECONDS;
-  return input.clip || shortForm ? clipFrameLook(base) : fullFrameLook(base);
+  return input.clip || shortForm ? clipFrameLook(base) : base;
 }
 
 /** Thirty-two slices, so the alpha is interpolated rather than stepped. */
