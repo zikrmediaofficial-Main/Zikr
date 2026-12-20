@@ -135,8 +135,11 @@ const laylSeeder = worker.slice(
 assert.ok(laylSeeder.length > 0 && !laylSeeder.includes("skipSocialPublish"), "scheduled Layl episodes must enter automated QA and public publishing after passing checks");
 assert.ok(worker.includes('automation_key: automationKey'), "each scheduled Layl episode must use the canonical weekly key in the queue");
 assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\""), "the QA gate must recognize only the eight canonical Layl episode references");
-assert.ok(worker.includes("episode.referenceLabel === sourceLabel"), "Layl source labels must match the canonical season references");
-assert.ok(worker.includes("episode.referenceUrl === sourceUrl"), "Layl source URLs must match the canonical season references");
+// The label and the URL are compared through the shared fold rather than with ===: an exact compare
+// made a row with Latin digits stop matching a catalogue entry with Arabic-Indic ones, and the film
+// silently stopped being a layl film. Asserted on the comparison the worker makes, not on its spelling.
+assert.ok(worker.includes("sameCatalogueValue(episode.referenceLabel, sourceLabel)"), "Layl source labels must match the canonical season references through the fold");
+assert.ok(worker.includes("sameCatalogueValue(episode.referenceUrl, sourceUrl)"), "Layl source URLs must match the canonical season references through the fold");
 assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE"), "the audio QA gate must require the Egyptian male profile for Layl");
 // The QA duration exception is per class and stays per class: Layl 120, verified Hady 135, a
 // whole-chapter quran film its own 300-second ceiling, and everything else 60. The point of this

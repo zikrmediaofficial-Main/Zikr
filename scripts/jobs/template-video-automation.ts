@@ -222,6 +222,7 @@ import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolve
 import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
+import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
@@ -5529,9 +5530,12 @@ export function buildAutomatedVideoQaChecklist(
     Number(content.seasonNumber) === 1
     ? LAYL_EPISODES.find((episode) =>
         episode.number === Number(content.episodeNumber) &&
-        episode.referenceLabel === sourceLabel &&
-        episode.referenceUrl === sourceUrl &&
-        episode.editorialNote === content.editorialNote &&
+        // Compared through the shared fold plus digit normalisation, not with ===: a row written with
+        // Latin digits and a catalogue entry written with Arabic-Indic ones are the same reference, and
+        // an exact compare made the film silently stop being a layl film. See foldForCatalogueComparison.
+        sameCatalogueValue(episode.referenceLabel, sourceLabel) &&
+        sameCatalogueValue(episode.referenceUrl, sourceUrl) &&
+        sameCatalogueValue(episode.editorialNote, typeof content.editorialNote === "string" ? content.editorialNote : null) &&
         episode.visualBackground === content.visualBackground)
     : undefined;
   const isVerifiedLaylEditorial = category === "other" &&
