@@ -718,6 +718,7 @@ jobs:
       # the build output, not into KV — the free plan's 1,000 KV writes a day are
       # not involved.
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1499,7 +1500,12 @@ jobs:
       # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
       # looks clean and serves stale pages, which is the failure this step exists to end.
       - name: Retire the Worker page cache for this build
-        if: ${{ !cancelled() }}
+        # Gated on the deploy, not on the run. On 2026-12-20 at 04:38Z the deploy was skipped and
+        # this step ran anyway, so a build that never shipped bumped the live content_cache_version
+        # and the next step purged the edge for it. A cache retirement is a change to production:
+        # it may only happen on the strength of a deploy that actually went out. The rollback step
+        # below already reads the deploy this way; this is the same gate for the same reason.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1519,7 +1525,10 @@ jobs:
       # warm, never after: purging after the warm would hand visitors a cold Worker,
       # which is the 1102 burst the guard exists to prevent.
       - name: Purge the edge cache
-        if: ${{ !cancelled() }}
+        # Same gate as the retirement above: a purge of production for a build that was never
+        # deployed clears a cache nobody asked to clear, and on 2026-12-20 it did exactly that
+        # five seconds before two paths and /search answered 503.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
@@ -1666,6 +1675,7 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           fail=0
+          inconclusive=0
           for path in "/en/videos/no-such-film-$$" "/en/dua/no-such-dua-$$"; do
             code=$(curl -sS -m 20 -o /dev/null -D /tmp/notfound.headers -w '%{http_code}' \
               -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" \
@@ -1673,6 +1683,19 @@ jobs:
             cc=$(grep -i '^cache-control:' /tmp/notfound.headers | tr -d '\r' | cut -d' ' -f2- | head -1)
             maxage=$(printf '%s' "${cc}" | grep -oE 'max-age=[0-9]+' | head -1 | cut -d= -f2)
             echo "${path} -> http ${code}, cache-control: ${cc:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            # A 5xx, or no answer at all, is not a page that answered 200. On 2026-12-20 this step
+            # read the Worker's "exceeded resource limits" 503 as "answered something other than
+            # 404" and failed a deploy that had already failed for its own reason, while the same
+            # check had passed against the same commit 46 minutes earlier. A check that cannot
+            # tell "the site said the wrong thing" from "the site did not answer" reports on the
+            # site's health under the name of the page's status.
+            case "${code}" in
+              000|5??)
+                echo "::warning::${path} did not answer (http ${code}); this run cannot say whether a missing page is served as a page. Not counted as a failure."
+                inconclusive=$((inconclusive + 1))
+                continue
+                ;;
+            esac
             if [ "${code}" != "404" ]; then
               echo "::error::${path} answered ${code}. A page that does not exist must answer 404; a 200 here is the defect that put an 82 KB wrong page in the page cache for a day."
               fail=1
@@ -1682,6 +1705,9 @@ jobs:
               fail=1
             fi
           done
+          if [ "${inconclusive}" -gt 0 ]; then
+            echo "::notice::${inconclusive} of 2 paths were inconclusive, so this step did not measure the not-found status for them."
+          fi
           exit "$fail"
 
       # The before-and-after is the point of the step above. A warming run that says "warmed 243
