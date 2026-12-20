@@ -22,10 +22,11 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 15 | A mechanism that exists and is never called (a purge route with no caller, a watchdog with nothing to watch, a cache header nothing honours) | partly | no | review question: for every mechanism, name its caller |
 | 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
 | 18 | An instrument cannot tell its own incomplete run from its subject's failure (a proof whose child was cut short reads as a defect in the guard; a killed sweep reads as "nothing measured"; a run's colour read as the site's state) | partly | partial | proposed: the proof checks `result.error`, verifies its own scaffolding, and runs the bare case twice — see below |
+| 19 | A contract test pins the spelling of an expression instead of the behaviour it guards, so a correct rewrite reads as a regression and a wrong one that keeps the spelling passes | no | partly | three instances on 2026-12-20; the rule below is the guard, not a script |
 
 ## Counts
 
-17 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+18 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
 and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
@@ -258,3 +259,44 @@ result, the first question is not "is it right" but "did it run".
 The general form: **a verdict from an instrument is only about its subject if the instrument can
 prove it ran.** Every one of these three was believable because it produced a number or a colour,
 and a number looks like a measurement until you ask what it counted.
+
+
+## Class 19, recorded 20 December: a contract test that measures spelling instead of behaviour
+
+Three failures in one night, on three unrelated branches, each green locally and red in the gate for
+the same reason: the test asserted the source text of the thing it was guarding rather than what the
+thing does.
+
+1. **The Mushaf page.** `video-master-playback.test.ts` required the literal
+   `await masterAnswers(directVideoUrl as string)`. The branch wrapped that argument in a ternary to
+   resolve a site-relative master path before probing it - better behaviour, same rule - and the test
+   went red because the argument's spelling changed.
+2. **The poster glyph fixtures.** Not a literal, but the same family: a count pinned as `>= 3` that
+   stayed green while a fixture silently left the set, and an exact count that had to be updated by
+   hand when the set legitimately grew. Both were fixed by making the counts exact, which is the
+   opposite lesson and worth keeping next to this one: a count is behaviour when the set is the
+   subject, and spelling when the set is scaffolding.
+3. **The article translation sync.** `english-content-sync-contract.test.mjs` finds candidate
+   selection by locating the literal `const rows = await supabase<ArticleRow[]>(` after the
+   stale-queue recovery call. Adding named-slug selection moved that call into a ternary, the literal
+   vanished, and `indexOf` returned -1 - so a patch that preserved the ordering exactly failed a test
+   whose message is about that ordering.
+
+**Why it hurts more than a false red.** The immediate cost is not the red. It is that a legitimate
+refactor reads as a regression, so the next person either avoids refactoring or deletes the test to
+get green. The first makes the codebase worse; the second removes the guard.
+
+**It is also the same species as class 18.** An instrument that reports on the code's spelling instead
+of its behaviour fails when the code is rewritten correctly and passes when the code is wrong in a way
+that keeps the spelling. That is the same failure as a contrast sweep that cannot tell its own
+confusion from the world's answer, and it is worse here, because a test's verdict is trusted without
+being re-derived.
+
+**The rule for new contract tests, stated once and applied everywhere:**
+
+- Assert the observable behaviour: the order of calls, the shape of the output, the query that
+  actually reaches the database.
+- Reach for the source text only when the ordering genuinely cannot be observed another way.
+- When a literal is unavoidable, name the function that owns it, and make the test fail with a
+  message that says what the literal is for - so the next person knows what they are not allowed to
+  break rather than what they are not allowed to type.
