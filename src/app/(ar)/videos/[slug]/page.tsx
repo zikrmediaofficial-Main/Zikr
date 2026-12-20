@@ -27,6 +27,21 @@ const loadVideo = cache((slug: string) => getVideoBySlug(slug));
 // params. Verify a 404 by fetching the URL; reading the throw proves nothing.
 //
 // A read that fails at build returns no params rather than freezing a fallback into the output.
+// Prerendered, not rendered per request - and this line is what makes that true.
+//
+// generateStaticParams alone was not enough: the page's own data read is a no-store fetch, and Next
+// abandons static generation for a route whose render performs one, discarding the params with the
+// route. The build printed ƒ for this route and said why in its own words ("couldn't be rendered
+// statically because it used no-store fetch"). A dynamic route inside a segment with loading.tsx
+// flushes the 200 shell before generateMetadata resolves, which is why an unknown slug answered 200
+// with the throw already in place.
+//
+// force-static is the pattern the companion and hadith detail routes already use, and it is what
+// turns the no-store read into a build-time read. dynamicParams stays at its default, so a slug
+// published after the build still renders on demand - and its metadata throw lands before the
+// response starts, so it answers 404 rather than 200.
+export const dynamic = "force-static";
+
 export async function generateStaticParams() {
   const mark = readFailureMark();
   const params = await getPublishedVideoSlugs();
