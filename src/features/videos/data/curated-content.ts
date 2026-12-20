@@ -55,7 +55,7 @@ const ZIKR = getServerEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 
 /**
  * Each story points at the span of the surah it actually tells, read against the surah and confirmed at
- * both ends before the ref was written: يوسف 12:4 (the dream) to 12:100 (its fulfilment), موسى 28:3
+ * both ends before the ref was written: يوسف 12:4 (the dream) to 12:18 (قميص الدم و«فصبر جميل»), موسى 28:3
  * ("نتلو عليك من نبأ موسى") to 28:46 ("وما كنت بجانب الطور"), نوح 11:25 (the sending) to 11:48 (the
  * landing), أيوب 21:83-84, مريم 3:35 (the vow of her mother) to 3:47 (the annunciation), الكهف 18:9-26,
  * ذو القرنين 18:83 (the question) to 18:98 (the dam).
@@ -65,9 +65,10 @@ const ZIKR = getServerEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
  * neither has one span that is the story rather than a slice of it; and أبو بكر وعمر وخالد are hadith
  * stories whose rows (البخاري 1241, 3683, 3757) have not been matched and read yet.
  *
- * A span is the honest shape for a story, and its length is a real consequence: يوسف 4-100 is 97 verses
- * of narration, which no single template slot holds. Splitting a span into episodes is the next question,
- * not something to solve by quietly narrowing the range.
+ * A span is the honest shape for a story, and its length is a real consequence: the يوسف entry named
+ * 4-100, which is 97 verses of narration, and no single template slot holds that. It now names the
+ * episode it tells (4-18); splitting a longer span into episodes stays the next question rather than
+ * something to solve by quietly narrating a slice of a wider claim.
  */
 export const CURATED_STORY_SOURCES: CuratedVideoSource[] = [
   { id: "curated-story-musa", sourceRef: { kind: "quran-range", surah: 28, fromAyah: 3, toAyah: 46 }, category: "story", title: "موسى عليه السلام: من الخوف إلى الرسالة", text: "كان فرعون يعلو في الأرض ويستضعف طائفة من أهلها. وأوحى الله إلى أم موسى أن ترضعه، فإذا خافت عليه ألقته في اليم. فالتقطه آل فرعون، وقالت امرأته: قرة عين لي ولك. وردّه الله إلى أمه. ولما بلغ أشده آتاه حكمًا وعلمًا. ثم خرج خائفًا إلى مدين. فسقى للمرأتين. فآواه الرجل وزوّجه ابنته. ولما قضى الأجل وسار بأهله آنس من جانب الطور نارًا، فنودي: يا موسى إني أنا الله رب العالمين.",
@@ -76,7 +77,15 @@ export const CURATED_STORY_SOURCES: CuratedVideoSource[] = [
     // no name for Pharaoh's wife (the Quran gives none), and nothing between the river and the palace
     // (the span does not describe it). A film that says less than the folk version is doing its job.
     reviewedAgainstRange: { fromAyah: 3, toAyah: 46, reviewedAt: "2026-12-18", reviewer: "owner-delegate" }, sourceLabel: "القرآن الكريم — القصص وطه والشعراء", sourceUrl: `${QURAN}/28`, additionalSources: [{ label: "سورة طه", url: `${QURAN}/20` }, { label: "سورة الشعراء", url: `${QURAN}/26` }] },
-  { id: "curated-story-yusuf", sourceRef: { kind: "quran-range", surah: 12, fromAyah: 4, toAyah: 100 }, category: "story", title: "يوسف عليه السلام: الصبر وحسن العاقبة", text: "تقدم سورة يوسف قصة مترابطة عن الابتلاء والفراق والسجن ثم التمكين، مع التركيز على الصبر والعفة والعفو. المادة تصلح لفيديو طويل يقسم الرحلة إلى مراحل واضحة، ويؤكد أن التفاصيل المعتمدة هي ما جاء في القرآن، أما الإضافات المشهورة خارج النص فتحتاج إلى توثيق مستقل.", sourceLabel: "سورة يوسف — القرآن الكريم", sourceUrl: `${QURAN}/12` },
+  { id: "curated-story-yusuf", sourceRef: { kind: "quran-range", surah: 12, fromAyah: 4, toAyah: 18 }, category: "story", title: "يوسف عليه السلام: الصبر الذي لا يبرر الخطأ", text: "رأى يوسف في المنام أحد عشر كوكبًا والشمس والقمر له ساجدين، فأمره أبوه ألا يقصّ الرؤيا على إخوته. قالوا: ليوسف وأخوه أحبّ إلى أبينا منّا ونحن عصبة. وقالوا: اقتلوه أو اطرحوه أرضًا. وأجمعوا أن يجعلوه في غيابة الجبّ، وأوحى الله إليه أنه سينبئهم بأمرهم هذا وهم لا يشعرون. وجاءوا أباهم عشاءً يبكون، وعلى قميصه دم كذب. فقال يعقوب: بل سوّلت لكم أنفسكم أمرًا، فصبرٌ جميل، والله المستعان على ما تصفون. لم يكن صبره تغاضيًا عن الظلم؛ سمّى الأمر باسمه، ثم ترك الحكم لله.",
+    // The entry named 12:4-100 and carried a production brief. 97 verses is not one film, and a brief
+    // is not a script, so the span is now the episode this entry actually tells: the dream, the
+    // brothers' words, the well, the false blood on the shirt, and يعقوب naming the wrong before he
+    // says فصبر جميل (12:4-18). Everything the span does not say is left out on purpose - no caravan
+    // (12:19), no wolf except as the brothers' claim, no age for يوسف, and no dialogue the verses do
+    // not carry. The verse that closes the span is the point of the film: patience that names the
+    // wrong rather than excusing it.
+    reviewedAgainstRange: { fromAyah: 4, toAyah: 18, reviewedAt: "2026-12-20", reviewer: "instinct-agent" }, sourceLabel: "سورة يوسف — القرآن الكريم، الآيات ٤–١٨", sourceUrl: `${QURAN}/12/4-18` },
   { id: "curated-story-ibrahim", category: "story", title: "إبراهيم عليه السلام: التوحيد والابتلاء", text: "تعرض قصة إبراهيم عليه السلام مواقف متعددة في الدعوة إلى التوحيد، والنظر في آيات الله، والهجرة، وبناء البيت، والابتلاء. يمكن تحويلها إلى سلسلة قصيرة، كل حلقة منها ترتبط بموضع قرآني محدد بدلاً من جمع روايات غير موثقة في قصة واحدة.", sourceLabel: "القرآن الكريم — البقرة والأنعام ومريم وإبراهيم", sourceUrl: `${QURAN}/2`, additionalSources: [{ label: "سورة الأنعام", url: `${QURAN}/6` }, { label: "سورة مريم", url: `${QURAN}/19` }, { label: "سورة إبراهيم", url: `${QURAN}/14` }] },
   { id: "curated-story-nuh", sourceRef: { kind: "quran-range", surah: 11, fromAyah: 25, toAyah: 48 }, category: "story", title: "نوح عليه السلام: الدعوة والصبر الطويل", text: "تروي سورة هود وسورة نوح جانباً من دعوة نوح عليه السلام إلى قومه، وتوضح طول الصبر وتنوع أساليب الدعوة ثم مشهد السفينة والنجاة. ينبغي في الفيديو عدم إضافة أرقام أو أسماء أو تفاصيل زمنية غير ثابتة، مع إبقاء التركيز على النص القرآني.", sourceLabel: "القرآن الكريم — هود ونوح", sourceUrl: `${QURAN}/11`, additionalSources: [{ label: "سورة نوح", url: `${QURAN}/71` }] },
   { id: "curated-story-ayyub", sourceRef: { kind: "quran-range", surah: 21, fromAyah: 83, toAyah: 84 }, category: "story", title: "أيوب عليه السلام: البلاء والدعاء", text: "تقدم الآيات المتعلقة بأيوب عليه السلام نموذجاً في الصبر واللجوء إلى الله عند البلاء. تصلح المادة لفيديو تأملي قصير يركز على الدعاء والرجاء دون اختلاق وصف تفصيلي للمرض أو مدة البلاء ما لم يرد ذلك في مصدر موثوق.", sourceLabel: "القرآن الكريم — الأنبياء وص", sourceUrl: `${QURAN}/21`, additionalSources: [{ label: "سورة ص", url: `${QURAN}/38` }] },
