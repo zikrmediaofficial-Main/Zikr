@@ -247,3 +247,16 @@ LEFT JOIN unnest(e.character_ids) AS cid ON true
 LEFT JOIN public.studio_characters c ON c.id = cid
 LEFT JOIN public.studio_character_readiness r ON r.character_id = cid
 GROUP BY e.id, e.series_id, e.part_number, e.episode_number, e.character_ids;
+
+-- A type needs to say where its episodes come from, because not every type generates.
+--   generated  a generator produces the episode from its scenario (quran, khatmah, adhkar, dua, hadith, story, promo)
+--   assembled  the episode is cut out of a finished film - نصائح is the advice beat of every film,
+--              cut out as its own short clip that points at the film. No second pipeline, and it
+--              feeds the requirement that every film over a minute also ships as clips.
+--   manual     a person supplies the file
+-- The counts view reports available_count only for generated types: for an assembled type the
+-- inventory of cuttable beats has no table yet, so it reports null rather than a number nobody read.
+ALTER TABLE public.studio_types ADD COLUMN IF NOT EXISTS source_kind text NOT NULL DEFAULT 'generated'
+  CHECK (source_kind IN ('generated', 'assembled', 'manual'));
+
+UPDATE public.studio_types SET source_kind = 'assembled' WHERE slug = 'advice';
