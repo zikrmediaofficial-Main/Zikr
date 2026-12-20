@@ -1,3 +1,0 @@
-name = "zikr-pooler-probe"
-main = "pooler-probe.mjs"
-compatibility_date = "2026-12-01"
