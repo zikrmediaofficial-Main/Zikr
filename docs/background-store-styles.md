@@ -366,7 +366,18 @@ Then the next cells from the matrix, made after the owner read all three and sai
   of 0.0092 - a plate with no lamp in it, so a fault by the ceiling's own rule - and was re-made with the accent as
   one lit stone.
 
-Two cells remain for this family.
+- `ink-wash-bridge-overcast` (bridge / overcast) - a low stone bridge with one arch over still water, the arch and
+  parapet darkest, the far bank in a middle wash, the water as long horizontal washes with the arch's reflection
+  broken into bare paper, one small ochre on a coping stone. First attempt; check PASS.
+- `ink-wash-bridge-rain` (bridge / rain) - the same subject in rain: rain as fine dark diagonal strokes, trees
+  behind the bridge in middle washes, the ochre as a band along the parapet top where a break in the rain falls on
+  it. **Made twice**: the first put the ochre on a single coping stone, visible to the eye and 18 pixels at the
+  216x384 the checker reads it at - 0.0002 against the floor of 0.0005, the second instance of the floor's blind
+  spot in one session - and was re-made with the accent as a band.
+
+**The family is complete at eighteen.** Sixteen were made at the first attempt, two (mountain/rain and
+garden/overcast) needed a second pass, and one (desert/moon) needed three - each re-make for a reason recorded
+above, and every one of them found by a reading rather than by a preference.
 
 ## What the lane taught about clay
 
