@@ -126,6 +126,23 @@ that each fit a call, and the window is only written once every sub-piece is the
 two verse windows. That is how the 15 December آدم build was cut, and its own segment durations prove
 it: its shot with three windows is exactly 8.33 + 5.61 + 12.00. Leave it out for the older behaviour.
 
+## Resuming a build without inheriting yesterday's text
+
+A film can be built in pieces when it is too long for one call, and a piece that already exists looks
+like work saved. It is only saved if everything that determines it is cached with it. A piece is
+picture **and** captions, and on 20 December a resumable build reused five pieces by length alone and
+kept their caption files from the previous day, so the film carried one day's pictures and another
+day's rule card. Nothing failed: the join was clean and the durations matched.
+
+The rule: hash the caption this run would write, stamp that hash beside the piece
+(`piece-NN.caption.sha256`), and reuse the piece only when the stamp matches. A cache keyed on "is the
+input newer than the output" is not a cache when the input is regenerated every run - it is a loop
+that re-encodes forever and looks like it is working, which is what the first attempt at this did.
+
+Compare artefacts **within one build**, not against the wall clock across builds: every caption file
+should predate the piece it belongs to, and every piece should fall inside the same run. That is the
+comparison that showed بدر to be clean.
+
 ## The audio ceiling: measure after, and limit when loudnorm misses
 
 The rule is -1.0 dBFS true peak, and a film that lands exactly on it passes. The way to reach it is
