@@ -95,10 +95,14 @@ export async function uploadMediaReleaseAsset(options: {
   const uploadUrl =
     "https://uploads.github.com/repos/" + repo + "/releases/" + releaseId +
     "/assets?name=" + encodeURIComponent(options.name);
+  // A Blob part has to be an ArrayBuffer or a view over one; `Uint8Array` alone does not say which
+  // buffer the caller handed us, so the body is copied into a plain ArrayBuffer of its own.
+  const bodyBytes = new ArrayBuffer(size);
+  new Uint8Array(bodyBytes).set(options.bytes);
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { ...headers, "Content-Type": options.contentType },
-    body: new Blob([options.bytes], { type: options.contentType }),
+    body: new Blob([bodyBytes], { type: options.contentType }),
   });
   let payload = await response.json().catch(() => null) as
     { browser_download_url?: string; size?: number; errors?: Array<{ code?: string }> } | null;
