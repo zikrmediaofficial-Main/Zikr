@@ -4140,6 +4140,78 @@
       "repoPath": "media/background-store/scenes/kids-treehouse-day-sway.mp4"
     },
     {
+      "id": "kids-wudu-courtyard-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-wudu-courtyard-day.jpg",
+        "plateSha256": "2cbc6eb79a9b0a60a608cc9d79ab90174dfbf8974762e4ce1fe107a0afb8f9e8",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 390249,
+      "sha256": "b641b9c992a0ab58ca7290268a814a9f084628e76b63305966020db74b7c48d2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.77,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.171,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-wudu-courtyard-day-push.mp4"
+    },
+    {
+      "id": "kids-wudu-courtyard-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-wudu-courtyard-day.jpg",
+        "plateSha256": "2cbc6eb79a9b0a60a608cc9d79ab90174dfbf8974762e4ce1fe107a0afb8f9e8",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 185905,
+      "sha256": "7fd8a539501ccc92ea30191acea79302148fc27659f5f03ced0f85af2adfdb68",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.55,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.176,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-wudu-courtyard-day-sway.mp4"
+    },
+    {
       "id": "painted-arcade-night-pan",
       "topic": "general",
       "family": "painted",

@@ -488,6 +488,15 @@
       "motionScore": 1
     },
     {
+      "id": "kids-wudu-courtyard-day-push",
+      "family": "kids",
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-wudu-courtyard-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-wudu-courtyard-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
       "id": "painted-arcade-night-pan",
       "family": "painted",
       "topic": "general",
@@ -972,7 +981,8 @@
       "plateIds": [
         "kids-shore-morning-pan",
         "kids-space-moon-pan",
-        "kids-treehouse-day-push"
+        "kids-treehouse-day-push",
+        "kids-wudu-courtyard-day-push"
       ]
     },
     {
