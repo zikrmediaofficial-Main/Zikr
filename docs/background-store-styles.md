@@ -329,8 +329,17 @@ Then the next cells from the matrix, made after the owner read all three and sai
   rock lip. **Made three times**: the first drew the rain as pale scratches over the dark rock, which read as
   damage to the plate rather than weather, and was refused by eye; the second passed every check with an ochre
   share of 0.0002 that nobody could see, which is what put the floor on the accent.
+  Open handling note, from the owner, not yet done: its accent is opaque and hard-edged where every other accent
+  in the family is a translucent wash sitting in the paper - same colour, different material. Soften the edge so
+  the ochre bleeds into the ledge, next time the file is touched. Not a re-make.
+- `ink-wash-market-haze` (market / haze) - a covered lane with timber framing, awnings, baskets, sacks and a low
+  table in dry brush, the far end of the lane thinned by a pale wash of haze, and the warm accent as an ochre wash
+  along the near awning's underside running onto the lamp that hangs from it. **Made twice**: the first put the
+  accent on the lamp rim alone, which the eye could see and the measurement could not (0.0003 against the floor of
+  0.0005) - the accent was there but too small to survive the 216x384 the checker reads it at, so it was re-made
+  with the accent as a band rather than a rim.
 
-Six cells remain for this family.
+Five cells remain for this family.
 
 ## What the lane taught about clay
 
