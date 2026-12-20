@@ -73,14 +73,25 @@ jobs:
           api="${GITHUB_API_URL:-https://api.github.com}"
           status_json="$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "${api}/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/status")"
           checks_json="$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "${api}/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100")"
-          export STATUS_JSON="${status_json}" CHECKS_JSON="${checks_json}"
+          # The payloads go to files, not to the environment. A commit here carries up to a hundred
+          # check runs, and exporting that JSON pushes the exec environment past the kernel's argument
+          # limit: on 2026-12-20 this step died with "/usr/bin/python3: Argument list too long" (exit
+          # 126) before it judged anything, so the release could not run and the failure looked like a
+          # gate refusing. A file has no such limit.
+          status_file="${RUNNER_TEMP}/release-gate-status.json"
+          checks_file="${RUNNER_TEMP}/release-gate-checks.json"
+          printf '%s' "${status_json}" > "${status_file}"
+          printf '%s' "${checks_json}" > "${checks_file}"
+          export STATUS_FILE="${status_file}" CHECKS_FILE="${checks_file}"
           python3 - <<'PY'
           import json
           import os
           import sys
 
-          status = json.loads(os.environ["STATUS_JSON"])
-          checks = json.loads(os.environ["CHECKS_JSON"])
+          with open(os.environ["STATUS_FILE"], encoding="utf-8") as handle:
+              status = json.load(handle)
+          with open(os.environ["CHECKS_FILE"], encoding="utf-8") as handle:
+              checks = json.load(handle)
           # Every required context is published by CircleCI and by the GitHub
           # Actions CI mirror with the same commands. A context passes when
           # either source reports success on this exact commit; neither source
