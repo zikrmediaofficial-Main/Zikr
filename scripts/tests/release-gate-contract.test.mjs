@@ -228,7 +228,16 @@ assert.ok(gate.includes("process.env.RELEASE_COMMIT_SHA?.trim() || process.env.G
 assert.ok(gate.includes("RELEASE_COMMIT_SHA or GITHUB_SHA"));
 console.log("Release preflight contract passed.");
 
-const readinessIndex = releaseWorkflow.indexOf("node scripts/verify-cloudflare-deployment-ready.mjs");
+// The script, not the exact command line: it is invoked with --import so it carries the CI smoke
+// header the canonical host's scripted-client rule skips on. Pinning the whole command here made a
+// fix to how the check reaches the site look like a missing check.
+const readinessIndex = releaseWorkflow.indexOf("scripts/verify-cloudflare-deployment-ready.mjs");
+assert.ok(
+  releaseWorkflow.includes(
+    "node --import ./scripts/ci-fetch-header.mjs scripts/verify-cloudflare-deployment-ready.mjs",
+  ),
+  "the readiness gate must read the canonical host with the CI smoke header the zone rule skips on",
+);
 const supabaseHealthIndex = releaseWorkflow.indexOf("node scripts/verify-supabase-edge-health.mjs");
 const productionSmokeIndex = releaseWorkflow.indexOf("run: pnpm production:smoke");
 assert.ok(readinessIndex >= 0, "the release must verify the deployed Worker carries the approved commit");
