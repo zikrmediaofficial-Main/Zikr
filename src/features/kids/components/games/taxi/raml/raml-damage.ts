@@ -41,9 +41,15 @@ export type DamageMarkSpec = {
 export const DAMAGE_MARKS: DamageMarkSpec[] = [
   { id: "flank-right", from: 2, width: 1.35, height: 0.44, position: [0.918, 0.62, 0.05], rotation: [0, Math.PI / 2, 0] },
   { id: "flank-left", from: 2, width: 1.35, height: 0.44, position: [-0.918, 0.62, 0.05], rotation: [0, -Math.PI / 2, 0] },
-  { id: "bonnet", from: 12, width: 0.95, height: 0.6, position: [0, 0.965, -1.42], rotation: [-Math.PI / 2, 0, 0] },
+  // The bonnet and the rear panel carry the first marks a player can actually
+  // see. The flanks were the only thing showing at the damage an ordinary shift
+  // reaches - 4.5 from one knock - and from the chase camera, which looks at the
+  // back of the car, two scuffs on the sides are edge-on and read as nothing. So
+  // the two faces the camera sees open early, and the flanks stay where they are
+  // for the profile view.
+  { id: "bonnet", from: 3, width: 0.95, height: 0.6, position: [0, 0.965, -1.42], rotation: [-Math.PI / 2, 0, 0] },
+  { id: "rear", from: 4, width: 0.9, height: 0.32, position: [0, 0.72, 2.285], rotation: [0, 0, 0] },
   { id: "windscreen", from: 25, width: 0.78, height: 0.46, position: [0, 1.16, -0.62], rotation: [-Math.PI / 3, Math.PI, 0] },
-  { id: "rear", from: 35, width: 0.9, height: 0.32, position: [0, 0.72, 2.285], rotation: [0, 0, 0] },
 ];
 
 export type DamageMarkState = { id: string; visible: boolean; opacity: number };
@@ -60,7 +66,9 @@ export function damageMarkState(damage: number): DamageMarkState[] {
   return DAMAGE_MARKS.map((mark) => {
     if (level < mark.from) return { id: mark.id, visible: false, opacity: 0 };
     const t = Math.min(1, (level - mark.from) / (mark.from * 3 + 12));
-    return { id: mark.id, visible: true, opacity: Math.round((0.28 + 0.62 * t) * 100) / 100 };
+    // The first mark has to read from the chase camera, not merely exist: 0.28
+    // was a stain you could find if you knew where to look.
+    return { id: mark.id, visible: true, opacity: Math.round((0.45 + 0.5 * t) * 100) / 100 };
   });
 }
 

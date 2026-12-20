@@ -253,3 +253,8 @@ export async function getYouTubePublishingConnectionHealth(
     return result("unavailable", "تعذر اختبار اتصال YouTube بسبب مهلة أو خطأ اتصال مؤقت.");
   }
 }
+
+/** The health result to render when reading it threw, so one failing check cannot blank the panel. */
+export function unavailableYouTubePublishingHealth(reason: string): YouTubePublishingConnectionHealth {
+  return result("unavailable", reason);
+}

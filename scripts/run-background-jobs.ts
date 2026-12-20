@@ -10,7 +10,7 @@ import { listOverdueVideoQueueRows, processSocialPublishQueue, reconcileKidsCata
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
 import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
-import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
+import { buildRunNowRequestDeleteFilter, classifyOverdueQueueRow, evaluateBackgroundJobOutcome, evaluateOverdueQueueRows, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
 import { isVideoAutomationEnabled } from "../src/features/videos/services/background-job-settings";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../src/features/videos/services/video-purge-lease";
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
@@ -397,16 +397,30 @@ async function processSocial(settings: VideoAutomationSettings) {
   // the queue and is allowed to read it.
   const overdue = await listOverdueVideoQueueRows();
   if (overdue.length) {
+    const verdicts = evaluateOverdueQueueRows(overdue);
     for (const row of overdue) {
-      console.error(
-        "::error::[background-jobs] social row past due and still " + row.status + ": " + row.id +
-          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      const named =
+        "[background-jobs] social row past due and still " + row.status + ": " + row.id +
+        " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " +
+        (row.reason || "no reason recorded on the row");
+      // Held and explained rows are named and counted, never hidden and never failed: a row waiting on
+      // an approval is not a job that broke. Only a row with no reason at all is a stall.
+      const verdict = classifyOverdueQueueRow(row);
+      if (verdict === "stall") console.error("::error::" + named);
+      else if (verdict === "held") console.log("::warning::" + named + " [held: approval blocked on the row]");
+      else console.log("::warning::" + named + " [explained by the row's own reason]");
+    }
+    console.log(
+      "[background-jobs] overdue queue verdicts: " +
+        JSON.stringify({ pastDue: overdue.length, held: verdicts.held.length, explained: verdicts.explained.length, stalls: verdicts.stalls.length }),
+    );
+    if (verdicts.shouldFail) {
+      throw new Error(
+        "The social pass left " + verdicts.stalls.length + " row(s) past due by more than 90 minutes with no reason " +
+          "recorded on the row; each one is named above. " + verdicts.held.length + " held for approval and " +
+          verdicts.explained.length + " explained are named and counted, not failed.",
       );
     }
-    throw new Error(
-      "The social pass left " + overdue.length + " row(s) past due by more than 90 minutes and still queued; " +
-        "each one is named above with its own reason.",
-    );
   }
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }

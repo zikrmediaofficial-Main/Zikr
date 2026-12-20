@@ -141,6 +141,13 @@ export function RamlShiftHud({
           <span style={chipLabel}>الوقت</span>
           <strong style={{ ...chipValue, color: view.clockLeft < 60 ? "#ffb3a7" : INK }}>{clock(view.clockLeft)}</strong>
         </div>
+        {/* The damage on the car, while it is happening. It used to appear only in
+            the report at the end of the shift, as a repair bill, so a player who
+            scraped a wall was told nothing until the shift was over. */}
+        <div style={{ ...chip, borderColor: view.damage >= 1 ? "rgba(255,122,102,0.55)" : EDGE }}>
+          <span style={chipLabel}>خبطات</span>
+          <strong style={{ ...chipValue, color: view.damage >= 1 ? "#ffb3a7" : INK }}>{num(view.damage)}</strong>
+        </div>
       </div>
 
       {/* What to do now. The one line a player reads at a red light. */}
@@ -283,17 +290,23 @@ export function RamlShiftHud({
   );
 }
 
-/** The end of the shift: the verdict first, then the four numbers behind it. */
+/** The end of the shift: the verdict first, then the numbers behind it. */
 function ShiftCard({ report }: { report: ShiftReport }) {
   const verdict = report.success ? "نجحت" : "الهدف ما جاش";
-  const line = report.success
-    ? `جمعت ${money(report.cash)} في ${num(report.delivered)} مشوار.`
-    : `جمعت ${money(report.cash)} والهدف كان ${money(report.target)}.`;
+  // What the fares earned, what the workshop took, and what is left. The repair
+  // bill used to come off each fare as it settled, which is why the first fare a
+  // player finished could read -121: the same money, but charged where it read
+  // as a hole rather than as a bill.
+  const line = report.repairs > 0
+    ? `الدخل ${money(report.taken)}، الورشة خدت ${money(report.repairs)}، فاضل ${money(report.cash)}.`
+    : `جمعت ${money(report.cash)} في ${num(report.delivered)} مشوار.`;
   const cells = [
     { label: "مشاوير", value: num(report.delivered) },
     { label: "ضايع", value: num(report.missed) },
     { label: "دخل", value: money(report.taken) },
     { label: "خبطات", value: money(report.repairs) },
+    { label: "الصافي", value: money(report.cash) },
+    { label: "الهدف", value: money(report.target) },
   ];
 
   return (
