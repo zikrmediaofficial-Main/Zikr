@@ -27,6 +27,7 @@ import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
+import { youtubeWatchUrlForPublishedQueueRow } from "@/features/social/services/social-published-video-url";
 import {
   extractVideoFrameGray,
   guardPublishedVideoGlyphs,
@@ -2180,10 +2181,12 @@ export async function processSocialPublishItem(
         published_at: publishedAt,
         metadata: previousMetadata,
       };
+      const publishedVideoUrl = youtubeWatchUrlForPublishedQueueRow(item.video_url, previous.youtube);
       const updated = await markQueueItem(item.id, "published", {
         error_message: null,
         scheduled_at: null,
         published_at: publishedAt,
+        ...(publishedVideoUrl ? { video_url: publishedVideoUrl } : {}),
       }, claimLease);
       if (!updated) return "deferred";
       // This recovery path reuses already-confirmed provider results. Keep the
@@ -2447,11 +2450,15 @@ export async function processSocialPublishItem(
   if (videoCatalogApprovalReason) errorMessages.push(videoCatalogApprovalReason);
   if (unavailablePlatforms.length) errorMessages.push("Waiting for channel configuration: " + unavailablePlatforms.join(", "));
   if (approvalDeferredPlatforms.length) errorMessages.push("Approval revalidation held publishing for: " + approvalDeferredPlatforms.join(", "));
+  const publishedVideoUrl = persistedStatus === "published"
+    ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
+    : null;
   const finalized = await markQueueItem(item.id, persistedStatus, {
     scheduled_at: nextRetryAt,
     published_at: publishedAt,
     error_message: errorMessages.join("; ") || null,
     metadata: publishMetadata,
+    ...(publishedVideoUrl ? { video_url: publishedVideoUrl } : {}),
   }, inFlightLease);
   if (!finalized) {
     console.warn("[social-publishing] Provider result arrived after the worker lease was recovered; preserving the newer queue state:", item.id);
