@@ -443,6 +443,15 @@
       "motionScore": 1
     },
     {
+      "id": "kids-reading-nook-day-push",
+      "family": "kids",
+      "topic": "kids",
+      "path": "media/background-store/plates/kids-reading-nook-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-reading-nook-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "kids-shore-morning-pan",
       "family": "kids",
       "topic": "kids",
@@ -935,8 +944,8 @@
       "plateIds": [
         "kids-rainy-window-push",
         "kids-reading-corner-day-push",
-        "kids-shore-morning-pan",
-        "kids-space-moon-pan"
+        "kids-reading-nook-day-push",
+        "kids-shore-morning-pan"
       ]
     },
     {

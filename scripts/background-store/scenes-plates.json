@@ -2988,6 +2988,78 @@
       "repoPath": "media/background-store/scenes/kids-forest-path-pan.mp4"
     },
     {
+      "id": "kids-forest-path-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "plateSha256": "b50a0a9f23702deffdbf5d18686ab2b22c9f8ce5897da8136e96f5ca11f2aaba",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 520115,
+      "sha256": "03da72b2146eb247e5a45d7f9a2c8247055d62525f3beff041556a86ced2adb6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.81,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.379,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-path-push.mp4"
+    },
+    {
+      "id": "kids-forest-path-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-path.jpg",
+        "plateSha256": "b50a0a9f23702deffdbf5d18686ab2b22c9f8ce5897da8136e96f5ca11f2aaba",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212564,
+      "sha256": "11bdc7a626c4f052c77adfdab0adffb045e06414e97414580f87b6e52596e919",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.73,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.387,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-path-sway.mp4"
+    },
+    {
       "id": "kids-garden-day-pan",
       "topic": "kids",
       "family": "kids",
@@ -3058,6 +3130,42 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/kids-garden-day-push.mp4"
+    },
+    {
+      "id": "kids-garden-day-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-garden-day.jpg",
+        "plateSha256": "8c738f25a0c21af163c82cead3ef9ff9c35024bd713b49508029a5dcadacc47d",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 263537,
+      "sha256": "ee371689c5a6bb801843f71362267fbc4f6c6114dfd8a9a023915cec7704c070",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.03,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.333,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-garden-day-sway.mp4"
     },
     {
       "id": "kids-kitchen-day-push",
@@ -3202,6 +3310,114 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/kids-mosque-courtyard-day-push.mp4"
+    },
+    {
+      "id": "kids-mosque-courtyard-day-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-mosque-courtyard-day.jpg",
+        "plateSha256": "895edfc5e3139b552f021faf11129ca1f558dad4b41030cb79d2a18f761e00d2",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 208845,
+      "sha256": "84a0c2f1a959835e747a7792241af3849415668c27b5a7f07a30181fd56040a8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.51,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.272,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-mosque-courtyard-day-sway.mp4"
+    },
+    {
+      "id": "kids-night-bedroom-lamp-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "plateSha256": "2f26a4367ba648cbdaf307c14bbc2ee7a1a9863120429a625b0f4c64c01b69f2",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 333294,
+      "sha256": "a0009d2d5ee5a8a4d6417ad7302e45177cc081aa81ed6cf964dd474dea3e52be",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.59,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.491,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/kids-night-bedroom-lamp-push.mp4"
+    },
+    {
+      "id": "kids-night-bedroom-lamp-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-night-bedroom-lamp.jpg",
+        "plateSha256": "2f26a4367ba648cbdaf307c14bbc2ee7a1a9863120429a625b0f4c64c01b69f2",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202305,
+      "sha256": "9cb79faab6958d4109ca9b4461685c9b12331694f660f79b96f52cfc34dff16a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.86,
+        "changingPairs": 70.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.497,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-night-bedroom-lamp-sway.mp4"
     },
     {
       "id": "kids-night-bedroom-pan",
@@ -3492,6 +3708,78 @@
       "repoPath": "media/background-store/scenes/kids-reading-corner-day-sway.mp4"
     },
     {
+      "id": "kids-reading-nook-day-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-nook-day.jpg",
+        "plateSha256": "6543efaceba1b01a6b25651a1944a40c2912a4d14bf8f9f65351a87b4df45bf1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 365900,
+      "sha256": "d28cbbc75d64317a801e07106ff1b311d35ed39b1ca3bf08c38fe5b53526bf84",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.04,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.232,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-reading-nook-day-push.mp4"
+    },
+    {
+      "id": "kids-reading-nook-day-sway",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-reading-nook-day.jpg",
+        "plateSha256": "6543efaceba1b01a6b25651a1944a40c2912a4d14bf8f9f65351a87b4df45bf1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173992,
+      "sha256": "35f9a214142f06f14c6717fa27ac48b47809f1640d81c2139aa23ed215733b80",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.12,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.234,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-reading-nook-day-sway.mp4"
+    },
+    {
       "id": "kids-shore-morning-pan",
       "topic": "kids",
       "family": "kids",
@@ -3529,22 +3817,22 @@
     },
     {
       "id": "kids-shore-morning-push",
-      "topic": "kids",
+      "topic": "general",
       "family": "kids",
-      "subject": "water",
-      "mood": "hope",
-      "timeOfDay": "day",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
       "recipe": {
         "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "plateSha256": "af09a00332e0b190e09fec6bcbfead883c84b81903e49ecacefadc661da509c0",
         "move": "push",
-        "breath": 0.012,
+        "breath": 0.016,
         "grain": 4,
-        "seconds": 5,
-        "plateSha256": "af09a00332e0b190e09fec6bcbfead883c84b81903e49ecacefadc661da509c0"
+        "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 342958,
-      "sha256": "3f0e32c54fd50a7dfc5b9bf79528f9c44a526ac022037fe3ba760a7de5c228d4",
+      "bytes": 340202,
+      "sha256": "eaf4f370bbaac9193f41b5671a563ee7443233bf5324e86abb242179c45ca6d0",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -3552,7 +3840,7 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 1.65,
+        "medianDiff": 1.72,
         "changingPairs": 41.7,
         "floor": 50
       },
@@ -3560,7 +3848,44 @@
         "meanSaturation": 0.168,
         "floor": 0.08
       },
-      "refusal": "motion 41.7% under the 50% floor"
+      "refusal": "motion 41.7% under the 50% floor",
+      "repoPath": "media/background-store/scenes/kids-shore-morning-push.mp4"
+    },
+    {
+      "id": "kids-shore-morning-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "plateSha256": "af09a00332e0b190e09fec6bcbfead883c84b81903e49ecacefadc661da509c0",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 175619,
+      "sha256": "fd30193bcdd68ec01041610735a95cd3c8e800caa2967e97045492ccc8882024",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.7,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.168,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-shore-morning-sway.mp4"
     },
     {
       "id": "kids-space-moon-pan",
@@ -3600,22 +3925,22 @@
     },
     {
       "id": "kids-space-moon-push",
-      "topic": "kids",
+      "topic": "general",
       "family": "kids",
-      "subject": "sky",
-      "mood": "awe",
+      "subject": "place",
+      "mood": "calm",
       "timeOfDay": "night",
       "recipe": {
         "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "plateSha256": "28b193dc1b76c55b03b7189bc2e37da3eccd1de2d85071ad06f50b17d5f5b1e5",
         "move": "push",
-        "breath": 0.01,
+        "breath": 0.016,
         "grain": 4,
-        "seconds": 5,
-        "plateSha256": "28b193dc1b76c55b03b7189bc2e37da3eccd1de2d85071ad06f50b17d5f5b1e5"
+        "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 244635,
-      "sha256": "6d64b71163a69fad273ed040d42187ea3b65b7cf32af20867478713797a2d2b5",
+      "bytes": 251069,
+      "sha256": "7e5143bc8e8edeca7ef83a061469cefcdac204823b3fa4dd7038e64b9e9e8ff1",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -3623,15 +3948,52 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 1.26,
-        "changingPairs": 8.3,
+        "medianDiff": 1.72,
+        "changingPairs": 33.3,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.384,
+        "meanSaturation": 0.381,
         "floor": 0.08
       },
-      "refusal": "motion 8.3% under the 50% floor"
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/kids-space-moon-push.mp4"
+    },
+    {
+      "id": "kids-space-moon-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-space-moon.jpg",
+        "plateSha256": "28b193dc1b76c55b03b7189bc2e37da3eccd1de2d85071ad06f50b17d5f5b1e5",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 167415,
+      "sha256": "9522a9ebe2bc8d13d458f7dd3a3335788af17c03b9d4b1616ed2e461b8e0ab09",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.36,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.382,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-space-moon-sway.mp4"
     },
     {
       "id": "painted-arcade-night-pan",
