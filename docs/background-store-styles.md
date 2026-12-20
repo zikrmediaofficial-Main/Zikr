@@ -267,22 +267,28 @@ the frame, which is the composition the register asks for. A brightness ceiling 
 fix was to measure the hue the rule is actually about. A solid ochre field, the control for "the accent became
 the picture", measures 1.000 against a ceiling of 0.05.
 
-The accent has a floor as well as a ceiling, and the floor came the same way: the accented plates read 0.0006,
-0.0012, 0.0018, 0.0020, 0.0036, 0.0037, 0.0047, 0.0049, 0.0079 and 0.0092, so the floor sits just under the lowest
-genuine accent at 0.0005. A plate measuring 0.0002 has no visible accent and fails.
+The accent has a floor as well as a ceiling, and both are read **at delivery size (1080x1920)**, which is where the
+plate is actually seen. This is a correction the owner made to the reading and it matters more than the numbers:
+the checker measures the rest of the family at 216x384, and a floor set from that thumbnail refuses an accent that
+is plainly visible at 1080p. Two plates in one session - market/haze and bridge/rain - were re-made for exactly
+that, and their first attempts were good. The thumbnail reading is still printed, as a warning that says the accent
+will not survive being small, and it never refuses.
 
-The ceiling is per plate. The family's normal ceiling is 0.0092, the loudest accent of the ten plates made without
-a light source in the frame. One plate is allowed more and is named in the checker: `ink-wash-market-haze` at
+At delivery size the accented plates read 0.0005, 0.0009, 0.0011, 0.0013, 0.0014, 0.0018, 0.0021, 0.0023, 0.0024,
+0.0036, 0.0037, 0.0044, 0.0047, 0.0048, 0.0081, 0.0091 (and market/haze at 0.0211 by its own ceiling), so the
+floor sits just under the lowest genuine accent at 0.0005 and a plate with no accent at all fails.
+
+The ceiling is per plate. The family's normal ceiling is 0.0091 at delivery size, the loudest accent of the plates
+made without a light source in the frame. One plate is allowed more and is named in the checker: `ink-wash-market-haze` at
 0.0207, because a lamp hangs under the awning the ochre runs along and the warm is coming off it. The owner's
 ruling is that this is the upper bound and not a new normal - a later plate with no lamp in it that comes back
 above 0.0092 is a fault.
 
-**The floor cannot tell two faults apart, and that is recorded here rather than discovered again.** The checker
-reads the plate at 216x384, so an accent that is present but tiny falls under the floor exactly as an absent one
-does: market/haze's first attempt had its accent on a lamp rim, visible to the eye and 0.0003 to the measurement,
-because it was a few dozen pixels at that size. The two faults are different - one is a missing stroke, the other
-is a stroke too small to survive the downscale - and the printed accent pixel count is there so they can be told
-apart without a re-make.
+**What the thumbnail reading is for, now that it cannot refuse.** An accent that is present at 1080p and absent at
+216x384 will not survive a small screen or a fast scroll, which is worth knowing but is not a defect in the plate.
+The checker prints both shares and both pixel counts side by side, so the two questions - "is there an accent where
+it will be seen" and "does it survive being small" - are answered separately instead of being collapsed into one
+threshold, which is what a single floor at one resolution did.
 
 What the reading does not catch, so nobody reads its pass as the only proof: a plate with one hard edge and soft
 fog everywhere else; bloom structure absent while edges are present; a repeated motif stamped at the same size
