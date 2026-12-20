@@ -11,6 +11,7 @@ import {
   QURAN_AYAH_TIMINGS,
   quranAyahWindowCardText,
 } from "@/features/videos/services/quran-ayah-windows";
+import { recitationSourceFromAudioUrls } from "./recitation-approval";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
 
@@ -240,6 +241,130 @@ async function quranSource(
     window: { fromAyah: ayahNumber, toAyah: ayahNumber },
     audioStartMs: timing.startMs,
     audioEndMs: timing.endMs,
+    surahId,
+    ayahNumber,
+    cardText,
+  };
+}
+
+/**
+ * May a verse be filmed from the per-ayah file the row itself carries, when its chapter has no
+ * bundled recording?
+ *
+ * Until 2026-12-20 the answer was no, and the refusal said the chapter "has no saved recitation".
+ * True, and it pointed at the wrong layer: the verse was filmable and the licence covered it - the
+ * bundled set is the short surahs, so every long surah was refused as if its verses were missing.
+ * The provider's terms allow a direct per-ayah fetch (3.1(c)), the register records the provider
+ * and its reciters, and the 29 published films already play from exactly these URLs. So the rule is
+ * now: a bundled recording wins where one exists, and where none exists the row's own per-ayah URL
+ * is used if and only if it passes the same provider check the published path uses.
+ *
+ * Pure on purpose: this is the decision, and the decision is what the test can hold. The fetch and
+ * the row lookups live in `resolveQuranPerAyahSource` below.
+ */
+export type PerAyahAudioDecision =
+  | { ok: true; sourceId: string; reciterNameAr: string }
+  | { ok: false; reason: "no-url" | "bundled-recording-exists" | "not-an-approved-source"; message: string };
+
+/** The reciters the register records, by the path their files live under. */
+const RECITER_NAMES_BY_PATH: ReadonlyArray<{ path: string; nameAr: string }> = [
+  { path: "/Alafasy/", nameAr: "مشاري راشد العفاسي" },
+  { path: "/AbdulBaset/", nameAr: "عبد الباسط عبد الصمد" },
+];
+
+export function perAyahAudioDecision(input: {
+  surahId: number;
+  audioUrl: string | null | undefined;
+  hasBundledRecording: boolean;
+}): PerAyahAudioDecision {
+  const url = typeof input.audioUrl === "string" ? input.audioUrl.trim() : "";
+  if (!url) {
+    return {
+      ok: false,
+      reason: "no-url",
+      message: `الآية ${input.surahId} بلا تسجيل محفوظ ولا رابط تلاوة على الطلب، فلا شيء يُصوَّر.`,
+    };
+  }
+  if (input.hasBundledRecording) {
+    return {
+      ok: false,
+      reason: "bundled-recording-exists",
+      message: "هذه السورة لها تسجيل محفوظ، فالمسار المحفوظ أولى من رابط خارجي.",
+    };
+  }
+  // The same check the published path uses. Not a second list, not a host allowlist beside the
+  // register: the register is the only place a source is approved, and this asks it.
+  const sourceId = recitationSourceFromAudioUrls([url]);
+  if (!sourceId) {
+    return {
+      ok: false,
+      reason: "not-an-approved-source",
+      message: `رابط التلاوة ${url} ليس من مصدر مُرخَّص في السجل، فلا يُصوَّر منه.`,
+    };
+  }
+  const reciter = RECITER_NAMES_BY_PATH.find(entry => url.includes(entry.path));
+  return {
+    ok: true,
+    sourceId,
+    reciterNameAr: reciter?.nameAr ?? "قارئ من المصدر المرخَّص",
+  };
+}
+
+/**
+ * The source for a single verse filmed from the row's own per-ayah file.
+ *
+ * No ayah timings are involved and none are needed: the file is the ayah, so there is nothing to
+ * cut. That is the whole reason this path exists - the bundled recordings are chapter-level and
+ * need measured boundaries, and the long surahs have neither a bundled file nor boundaries.
+ */
+export async function resolveQuranPerAyahSource(input: {
+  surahId: number;
+  ayahNumber: number;
+  audioUrl: string | null | undefined;
+}): Promise<VideoSource | null> {
+  const { surahId, ayahNumber } = input;
+  if (
+    !Number.isInteger(surahId) || surahId < 1 || surahId > 114 ||
+    !Number.isInteger(ayahNumber) || ayahNumber < 1
+  ) return null;
+
+  const decision = perAyahAudioDecision({
+    surahId,
+    audioUrl: input.audioUrl,
+    hasBundledRecording: Boolean(bundledQuranAudioUrl(surahId)),
+  });
+  if (!decision.ok) {
+    console.warn(`[video-sources] per-ayah audio declined: ${decision.reason} - ${decision.message}`);
+    return null;
+  }
+
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&select=surah_id,ayah_number,text_ar,text_uthmani&limit=1`
+  );
+  const row = rows?.[0];
+  const text = row?.text_uthmani || row?.text_ar;
+  if (!row || !clean(text)) return null;
+
+  const nameRows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
+    `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
+  );
+  const surahName = nameRows?.[0]?.name_ar || `السورة ${surahId}`;
+  const cardText = quranAyahWindowCardText({
+    surahNameAr: surahName,
+    fromAyah: ayahNumber,
+    toAyah: ayahNumber,
+  });
+  return {
+    id: `quran:${surahId}:${ayahNumber}`,
+    category: "quran",
+    title: cardText,
+    text: clean(text),
+    sourceLabel:
+      `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — تلاوة ${decision.reciterNameAr} ` +
+      `(مؤسسة القرآن، Quran Foundation)`,
+    sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
+    audioUrl: String(input.audioUrl).trim(),
+    window: { fromAyah: ayahNumber, toAyah: ayahNumber },
     surahId,
     ayahNumber,
     cardText,

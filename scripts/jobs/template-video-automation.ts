@@ -63,7 +63,7 @@ function filmHashFor(payload: Record<string, unknown>): string {
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
-import { listVideoSources, resolveQuranChapterSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
+import { listVideoSources, resolveQuranChapterSource, resolveQuranPerAyahSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
@@ -4050,9 +4050,19 @@ export async function validateSourceContent(request: GeneratedRequest) {
       !content.quranWindow &&
       typeof content.audioStartMs !== "number" &&
       Number.isInteger(Number(content.surahId));
-    const source = wholeChapterQuran
+    const resolvedSource = wholeChapterQuran
       ? await resolveQuranChapterSource(Number(content.surahId))
       : ((await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId));
+    // A verse in a chapter with no bundled recording is still filmable when the row carries the
+    // per-ayah file: the file IS the ayah, so there is nothing to cut and no boundaries to measure.
+    // The provider check is the register's, not a second list - see perAyahAudioDecision.
+    const source = resolvedSource ?? (request.category === "quran" && Number.isInteger(Number(content.surahId))
+      ? await resolveQuranPerAyahSource({
+          surahId: Number(content.surahId),
+          ayahNumber: Number(content.ayahNumber) || 1,
+          audioUrl: typeof content.audioUrl === "string" ? content.audioUrl : null,
+        })
+      : null);
     if (!source || source.category !== request.category) {
       // Name the cause. This message used to list four possibilities and be true of none of them: the
       // Friday film was refused because chapter 62 has no measured timings, and the refusal said the
