@@ -15,6 +15,15 @@
 -- Existing rows are untouched. This widens the status check so the state can be written at all.
 -- needs_source came from 20261218200000 and stays in the list; the two states are different gaps
 -- with different owners and both are terminal.
+--
+-- One marker has to be named here because it lives in the data and it suppresses a check rather
+-- than recording a result: content.videoTechnicalQa is written on the six films the owner accepted
+-- on 2026-12-20 as a SUPPRESSION MARKER, not as evidence that a screen passed. The P08 pass selects
+-- on `content->videoTechnicalQa=is.null`, so any row carrying that key is skipped by it. A future
+-- pass that selects on the same field for a different reason will silently skip those six films,
+-- which is why the honest record lives in content.p08Refusal and content.ownerAcceptance, and the
+-- marker exists only to stop the screen re-refusing a film its owner has accepted. Do not read it as
+-- a passed QA.
 
 begin;
 
