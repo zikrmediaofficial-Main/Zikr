@@ -19,6 +19,7 @@
  *   node scripts/background-store/ingest-scenes.mjs --table ... --dry-run
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -58,6 +59,16 @@ for (const row of table.scenes) {
   const hasFile = repoPath.length > 0 && existsSync(path.join(ROOT, repoPath));
   const storage = { cloudinary };
   if (hasFile) storage.repo = { path: repoPath };
+  // The hash of the picture this entry serves, recorded where the measurement is recorded: from the
+  // recipe when the scene was rendered from a plate, and from the file itself when the clip was measured
+  // on its own. Written once and never refreshed, so a plate re-drawn in place cannot quietly re-bind an
+  // old measurement to a new picture - emit-picker-store refuses it until its scenes are re-rendered.
+  if (hasFile) {
+    const plateSha256 = row.recipe?.plateSha256
+      ?? catalogue.clips.find((clip) => clip.id === row.id)?.storage?.plateSha256
+      ?? createHash("sha256").update(readFileSync(path.join(process.cwd(), repoPath))).digest("hex");
+    storage.plateSha256 = plateSha256;
+  }
   // The rendered clip is provenance for the measurement, not the file the picker serves.
   if (row.repoPath) storage.clip = { path: row.repoPath, sha256: row.sha256, bytes: row.bytes };
   // A scene with no committed file carries its recipe instead, which is what makes the clip

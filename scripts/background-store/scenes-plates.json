@@ -15,7 +15,8 @@
         "move": "push",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d5ae6c6d96f8c21b3cfecb6fd60d1de38add1f5ff53036fda838caac5ad456d5"
       },
       "fileSeconds": 5,
       "bytes": 516700,
@@ -50,7 +51,8 @@
         "move": "sway-gentle",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d5ae6c6d96f8c21b3cfecb6fd60d1de38add1f5ff53036fda838caac5ad456d5"
       },
       "fileSeconds": 5,
       "bytes": 215696,
@@ -85,7 +87,8 @@
         "move": "push",
         "breath": 0.022,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1054fd9cfef35a819f40beef645ba28413284bed93c80418fe8aaca5de79fc4d"
       },
       "fileSeconds": 5,
       "bytes": 282804,
@@ -119,7 +122,8 @@
         "move": "sway-gentle",
         "breath": 0.024,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1054fd9cfef35a819f40beef645ba28413284bed93c80418fe8aaca5de79fc4d"
       },
       "fileSeconds": 5,
       "bytes": 188880,
@@ -153,7 +157,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "516582949801927697594b76dc8a417e978f4c1a167ef6c75af2933ccad3bf86"
       },
       "fileSeconds": 5,
       "bytes": 314586,
@@ -188,7 +193,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "516582949801927697594b76dc8a417e978f4c1a167ef6c75af2933ccad3bf86"
       },
       "fileSeconds": 5,
       "bytes": 165278,
@@ -223,7 +229,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f3d6ebfad1936b3793b200ab1e300b8115e4298654ce70f5611a09f916f1746e"
       },
       "fileSeconds": 5,
       "bytes": 335916,
@@ -258,7 +265,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f3d6ebfad1936b3793b200ab1e300b8115e4298654ce70f5611a09f916f1746e"
       },
       "fileSeconds": 5,
       "bytes": 148147,
@@ -293,7 +301,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "5414c1e5d6928b9a3a5533204ec4b576ccd17f113dfc8b2677b30b053ebb14de"
       },
       "fileSeconds": 5,
       "bytes": 386843,
@@ -328,7 +337,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "5414c1e5d6928b9a3a5533204ec4b576ccd17f113dfc8b2677b30b053ebb14de"
       },
       "fileSeconds": 5,
       "bytes": 181601,
@@ -363,7 +373,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "efd653ea5166465f95f3b1678e8f7efe618afc7b6981056a2ff330bb1f35b39e"
       },
       "fileSeconds": 5,
       "bytes": 299618,
@@ -398,7 +409,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "efd653ea5166465f95f3b1678e8f7efe618afc7b6981056a2ff330bb1f35b39e"
       },
       "fileSeconds": 5,
       "bytes": 162032,
@@ -433,7 +445,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c2f0cfa88b1deaa4fc2112067d7b3bda55939badcdc62b4b6a98419cbd4a5318"
       },
       "fileSeconds": 5,
       "bytes": 322662,
@@ -468,7 +481,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c2f0cfa88b1deaa4fc2112067d7b3bda55939badcdc62b4b6a98419cbd4a5318"
       },
       "fileSeconds": 5,
       "bytes": 146128,
@@ -503,7 +517,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "350a89af3fdb67a4c1f128f8d163b90400aeb2b65345ea7ec330502a392033d9"
       },
       "fileSeconds": 5,
       "bytes": 324823,
@@ -538,7 +553,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "350a89af3fdb67a4c1f128f8d163b90400aeb2b65345ea7ec330502a392033d9"
       },
       "fileSeconds": 5,
       "bytes": 168549,
@@ -573,7 +589,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2254d7e5a395efe570da8c66379767472bbd12f4c9b2e4bb418c3cfe6206821f"
       },
       "fileSeconds": 5,
       "bytes": 306131,
@@ -608,7 +625,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2254d7e5a395efe570da8c66379767472bbd12f4c9b2e4bb418c3cfe6206821f"
       },
       "fileSeconds": 5,
       "bytes": 150165,
@@ -643,7 +661,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d06e3a3434a9f1b0d579f68701bd08d52e3dbd047e3f4a7a322ce53fb197b6a0"
       },
       "fileSeconds": 5,
       "bytes": 356610,
@@ -678,7 +697,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d06e3a3434a9f1b0d579f68701bd08d52e3dbd047e3f4a7a322ce53fb197b6a0"
       },
       "fileSeconds": 5,
       "bytes": 169630,
@@ -713,7 +733,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f4063dae7e4dd16717675be1db5c5e1a9433bede1b4083a465ba7796831e4dcc"
       },
       "fileSeconds": 5,
       "bytes": 337120,
@@ -748,7 +769,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f4063dae7e4dd16717675be1db5c5e1a9433bede1b4083a465ba7796831e4dcc"
       },
       "fileSeconds": 5,
       "bytes": 157346,
@@ -783,7 +805,8 @@
         "move": "push",
         "breath": 0.018,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d413f627340a1191c62dc554d5f3bef66e1696305d7e21361b248ce6bc0ec3d1"
       },
       "fileSeconds": 5,
       "bytes": 460174,
@@ -818,7 +841,8 @@
         "move": "sway-gentle",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d413f627340a1191c62dc554d5f3bef66e1696305d7e21361b248ce6bc0ec3d1"
       },
       "fileSeconds": 5,
       "bytes": 219844,
@@ -853,7 +877,8 @@
         "move": "pan-lr",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "02069c4647ea81a85d4d4d187087c6e639860afe1efb039fd23bc4416675e89a"
       },
       "fileSeconds": 5,
       "bytes": 236075,
@@ -888,7 +913,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "02069c4647ea81a85d4d4d187087c6e639860afe1efb039fd23bc4416675e89a"
       },
       "fileSeconds": 5,
       "bytes": 435428,
@@ -923,7 +949,8 @@
         "move": "push",
         "breath": 0.02,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "76d46aa6af89a06f3551b98b377f935134ecd7428a5ed13e1f2b210564f49173"
       },
       "fileSeconds": 5,
       "bytes": 464131,
@@ -958,7 +985,8 @@
         "move": "sway-gentle",
         "breath": 0.022,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "76d46aa6af89a06f3551b98b377f935134ecd7428a5ed13e1f2b210564f49173"
       },
       "fileSeconds": 5,
       "bytes": 228919,
@@ -993,7 +1021,8 @@
         "move": "pan-lr",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2cf7bc74eb613d5ff16b16820d84a1953f916bbcda0d14bb3aac3d9b1e016c5c"
       },
       "fileSeconds": 5,
       "bytes": 235309,
@@ -1028,7 +1057,8 @@
         "move": "push",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2cf7bc74eb613d5ff16b16820d84a1953f916bbcda0d14bb3aac3d9b1e016c5c"
       },
       "fileSeconds": 5,
       "bytes": 436019,
@@ -1063,7 +1093,8 @@
         "move": "pan-lr",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "e524a4c4eeaf1159cf4f3bb9529cb1bb7f500ce1ab1ddd14d76fccb9fc09b90c"
       },
       "fileSeconds": 5,
       "bytes": 178629,
@@ -1097,7 +1128,8 @@
         "move": "sway-gentle",
         "breath": 0.02,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "e524a4c4eeaf1159cf4f3bb9529cb1bb7f500ce1ab1ddd14d76fccb9fc09b90c"
       },
       "fileSeconds": 5,
       "bytes": 177930,
@@ -1131,7 +1163,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "6c250d5f827f4d88968a345efbf32429a6e078c0c386542717798eff8f1dc55f"
       },
       "fileSeconds": 5,
       "bytes": 521652,
@@ -1166,7 +1199,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "6c250d5f827f4d88968a345efbf32429a6e078c0c386542717798eff8f1dc55f"
       },
       "fileSeconds": 5,
       "bytes": 243475,
@@ -1201,7 +1235,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fa6c22f72aa039401c2cdc3b9847cc077e13a6c418c99187be95bcfb8374964a"
       },
       "fileSeconds": 5,
       "bytes": 609000,
@@ -1236,7 +1271,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fa6c22f72aa039401c2cdc3b9847cc077e13a6c418c99187be95bcfb8374964a"
       },
       "fileSeconds": 5,
       "bytes": 284898,
@@ -1271,7 +1307,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f279d1ac010f1fa8a9695583202bcc5c68f057ae1a9e7985488b5a736dde11c2"
       },
       "fileSeconds": 5,
       "bytes": 606222,
@@ -1306,7 +1343,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f279d1ac010f1fa8a9695583202bcc5c68f057ae1a9e7985488b5a736dde11c2"
       },
       "fileSeconds": 5,
       "bytes": 287941,
@@ -1341,7 +1379,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "3f98251ab70b638e1c3ee623548cfb9c3dd4ffa4f25f61e64f87de73c29ad3e5"
       },
       "fileSeconds": 5,
       "bytes": 497032,
@@ -1376,7 +1415,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "3f98251ab70b638e1c3ee623548cfb9c3dd4ffa4f25f61e64f87de73c29ad3e5"
       },
       "fileSeconds": 5,
       "bytes": 249325,
@@ -1411,7 +1451,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c65d87bc6011498c86a0082ca1f90b8c37cc4cdfcb38c2315e6b2a3252582eeb"
       },
       "fileSeconds": 5,
       "bytes": 537850,
@@ -1446,7 +1487,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c65d87bc6011498c86a0082ca1f90b8c37cc4cdfcb38c2315e6b2a3252582eeb"
       },
       "fileSeconds": 5,
       "bytes": 267872,
@@ -1481,7 +1523,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c50c3ca6d87ed49547682a10a7207891f3be908903c9f0842eb8c1fc0bb4d4d0"
       },
       "fileSeconds": 5,
       "bytes": 678082,
@@ -1516,7 +1559,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c50c3ca6d87ed49547682a10a7207891f3be908903c9f0842eb8c1fc0bb4d4d0"
       },
       "fileSeconds": 5,
       "bytes": 312172,
@@ -1551,7 +1595,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f2e9429fa16379ea259c812c017a18d2190e0a0406f3c1d78d63685f32c42cd3"
       },
       "fileSeconds": 5,
       "bytes": 681443,
@@ -1586,7 +1631,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f2e9429fa16379ea259c812c017a18d2190e0a0406f3c1d78d63685f32c42cd3"
       },
       "fileSeconds": 5,
       "bytes": 319508,
@@ -1621,7 +1667,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "174294e942e8408eac7cedbe2389154b2459f17d29ec408467946f83d08c3bc9"
       },
       "fileSeconds": 5,
       "bytes": 696067,
@@ -1656,7 +1703,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "174294e942e8408eac7cedbe2389154b2459f17d29ec408467946f83d08c3bc9"
       },
       "fileSeconds": 5,
       "bytes": 305410,
@@ -1691,7 +1739,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "23301ddadc0b5e0ea4901d968c1cf3a4fa2d8707828477de0d6936339bcd7b35"
       },
       "fileSeconds": 5,
       "bytes": 752606,
@@ -1726,7 +1775,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "23301ddadc0b5e0ea4901d968c1cf3a4fa2d8707828477de0d6936339bcd7b35"
       },
       "fileSeconds": 5,
       "bytes": 309601,
@@ -1761,7 +1811,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "564f2434cfc1f6e30d95ca02b26169917692453a59e7ad5210e873676086a5aa"
       },
       "fileSeconds": 5,
       "bytes": 652204,
@@ -1796,7 +1847,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "564f2434cfc1f6e30d95ca02b26169917692453a59e7ad5210e873676086a5aa"
       },
       "fileSeconds": 5,
       "bytes": 304570,
@@ -1831,7 +1883,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "07f3452e89d14d6a0035a7553a19f53e3225c0b71f4f0a8b52884e7a69f99d22"
       },
       "fileSeconds": 5,
       "bytes": 563432,
@@ -1866,7 +1919,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "07f3452e89d14d6a0035a7553a19f53e3225c0b71f4f0a8b52884e7a69f99d22"
       },
       "fileSeconds": 5,
       "bytes": 266887,
@@ -1901,7 +1955,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "bdc55bdf8b1f96efe457cfc4aceefb361e533c5c2ad799a6f81a20210635e512"
       },
       "fileSeconds": 5,
       "bytes": 489853,
@@ -1936,7 +1991,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "bdc55bdf8b1f96efe457cfc4aceefb361e533c5c2ad799a6f81a20210635e512"
       },
       "fileSeconds": 5,
       "bytes": 244038,
@@ -1971,7 +2027,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "e3f0a95d090153533ab97ae080d23562245eeb9801d1dbe06361ae5db3158056"
       },
       "fileSeconds": 5,
       "bytes": 507124,
@@ -2006,7 +2063,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "e3f0a95d090153533ab97ae080d23562245eeb9801d1dbe06361ae5db3158056"
       },
       "fileSeconds": 5,
       "bytes": 258349,
@@ -2041,7 +2099,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "9d37220300642d494c3a30c4020f6862a2117a7d1ed9e63a4fde98e085195804"
       },
       "fileSeconds": 5,
       "bytes": 665571,
@@ -2076,7 +2135,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "9d37220300642d494c3a30c4020f6862a2117a7d1ed9e63a4fde98e085195804"
       },
       "fileSeconds": 5,
       "bytes": 314479,
@@ -2111,7 +2171,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "09dc63a681fc68a1d68bccb165466776332fa045f421267b450eb7fb3b9f951f"
       },
       "fileSeconds": 5,
       "bytes": 419892,
@@ -2146,7 +2207,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "09dc63a681fc68a1d68bccb165466776332fa045f421267b450eb7fb3b9f951f"
       },
       "fileSeconds": 5,
       "bytes": 210072,
@@ -2181,7 +2243,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "5d7e9c72b590b655a6241a1c9968cc52aa7734f514b58a7f98600b9501e37b58"
       },
       "fileSeconds": 5,
       "bytes": 494773,
@@ -2216,7 +2279,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "5d7e9c72b590b655a6241a1c9968cc52aa7734f514b58a7f98600b9501e37b58"
       },
       "fileSeconds": 5,
       "bytes": 249688,
@@ -2251,7 +2315,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "39d18167bd9877338ebbfb43745f26668a86efc4ec8d0465b6152913bb3c770c"
       },
       "fileSeconds": 5,
       "bytes": 618277,
@@ -2286,7 +2351,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "39d18167bd9877338ebbfb43745f26668a86efc4ec8d0465b6152913bb3c770c"
       },
       "fileSeconds": 5,
       "bytes": 278775,
@@ -2321,7 +2387,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "95937e082ec7276a61aa2f3dda85c3c20dbd4b9f40388993529f6d10f016a50e"
       },
       "fileSeconds": 5,
       "bytes": 429169,
@@ -2356,7 +2423,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "95937e082ec7276a61aa2f3dda85c3c20dbd4b9f40388993529f6d10f016a50e"
       },
       "fileSeconds": 5,
       "bytes": 210619,
@@ -2391,7 +2459,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1c8c42a2b855af5738eeeb0aeb48a2290c3cb9e10769f2d6da5c8345308517f1"
       },
       "fileSeconds": 5,
       "bytes": 433488,
@@ -2426,7 +2495,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1c8c42a2b855af5738eeeb0aeb48a2290c3cb9e10769f2d6da5c8345308517f1"
       },
       "fileSeconds": 5,
       "bytes": 178643,
@@ -2461,7 +2531,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "00fc7574a0b55ef00bfe1061207a2c411226ebd9311266ceaa944582faa17200"
       },
       "fileSeconds": 5,
       "bytes": 453114,
@@ -2496,7 +2567,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "00fc7574a0b55ef00bfe1061207a2c411226ebd9311266ceaa944582faa17200"
       },
       "fileSeconds": 5,
       "bytes": 179634,
@@ -2531,7 +2603,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "b50a0a9f23702deffdbf5d18686ab2b22c9f8ce5897da8136e96f5ca11f2aaba"
       },
       "fileSeconds": 5,
       "bytes": 214907,
@@ -2566,7 +2639,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "8c738f25a0c21af163c82cead3ef9ff9c35024bd713b49508029a5dcadacc47d"
       },
       "fileSeconds": 5,
       "bytes": 273171,
@@ -2601,7 +2675,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "8c738f25a0c21af163c82cead3ef9ff9c35024bd713b49508029a5dcadacc47d"
       },
       "fileSeconds": 5,
       "bytes": 604805,
@@ -2636,7 +2711,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "4f21913f344a8f8a998ae38c0fdaf9e71a8d9ac41538f206e228d77b78e7b570"
       },
       "fileSeconds": 5,
       "bytes": 522762,
@@ -2671,7 +2747,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "4f21913f344a8f8a998ae38c0fdaf9e71a8d9ac41538f206e228d77b78e7b570"
       },
       "fileSeconds": 5,
       "bytes": 198576,
@@ -2706,7 +2783,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "895edfc5e3139b552f021faf11129ca1f558dad4b41030cb79d2a18f761e00d2"
       },
       "fileSeconds": 5,
       "bytes": 222949,
@@ -2741,7 +2819,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "895edfc5e3139b552f021faf11129ca1f558dad4b41030cb79d2a18f761e00d2"
       },
       "fileSeconds": 5,
       "bytes": 442002,
@@ -2776,7 +2855,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2f26a4367ba648cbdaf307c14bbc2ee7a1a9863120429a625b0f4c64c01b69f2"
       },
       "fileSeconds": 5,
       "bytes": 196700,
@@ -2811,7 +2891,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "2f26a4367ba648cbdaf307c14bbc2ee7a1a9863120429a625b0f4c64c01b69f2"
       },
       "fileSeconds": 5,
       "bytes": 202305,
@@ -2846,7 +2927,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "b994716fed74a49b0130ea8be43fd34185d8a0f8bd3563725f8ba5bc62e6000d"
       },
       "fileSeconds": 5,
       "bytes": 459561,
@@ -2881,7 +2963,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "b994716fed74a49b0130ea8be43fd34185d8a0f8bd3563725f8ba5bc62e6000d"
       },
       "fileSeconds": 5,
       "bytes": 187400,
@@ -2916,7 +2999,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fcf48686c22fe49ae6c171020c5248a5c5a5353b20f397c2f64560408f76e900"
       },
       "fileSeconds": 5,
       "bytes": 468314,
@@ -2951,7 +3035,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fcf48686c22fe49ae6c171020c5248a5c5a5353b20f397c2f64560408f76e900"
       },
       "fileSeconds": 5,
       "bytes": 168947,
@@ -2986,7 +3071,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "cc918d61090a2d0da5d1df15d6a597adbfb8b5ff781dbfb650a23aaa914d1857"
       },
       "fileSeconds": 5,
       "bytes": 449348,
@@ -3021,7 +3107,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "cc918d61090a2d0da5d1df15d6a597adbfb8b5ff781dbfb650a23aaa914d1857"
       },
       "fileSeconds": 5,
       "bytes": 173364,
@@ -3056,7 +3143,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "af09a00332e0b190e09fec6bcbfead883c84b81903e49ecacefadc661da509c0"
       },
       "fileSeconds": 5,
       "bytes": 180065,
@@ -3091,7 +3179,8 @@
         "move": "push",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "af09a00332e0b190e09fec6bcbfead883c84b81903e49ecacefadc661da509c0"
       },
       "fileSeconds": 5,
       "bytes": 342958,
@@ -3125,7 +3214,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "28b193dc1b76c55b03b7189bc2e37da3eccd1de2d85071ad06f50b17d5f5b1e5"
       },
       "fileSeconds": 5,
       "bytes": 173408,
@@ -3160,7 +3250,8 @@
         "move": "push",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "28b193dc1b76c55b03b7189bc2e37da3eccd1de2d85071ad06f50b17d5f5b1e5"
       },
       "fileSeconds": 5,
       "bytes": 244635,
@@ -3194,7 +3285,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "73c2c5229c255abe58360cb44755af217a13f38f28cd5e9754cb02d4799a18c5"
       },
       "fileSeconds": 5,
       "bytes": 208200,
@@ -3229,7 +3321,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "73c2c5229c255abe58360cb44755af217a13f38f28cd5e9754cb02d4799a18c5"
       },
       "fileSeconds": 5,
       "bytes": 221765,
@@ -3264,7 +3357,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "00584e6bf967d40078c8fdd64d13a562f95ebcfdfb77e39bd32df579a505df15"
       },
       "fileSeconds": 5,
       "bytes": 229228,
@@ -3299,7 +3393,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "00584e6bf967d40078c8fdd64d13a562f95ebcfdfb77e39bd32df579a505df15"
       },
       "fileSeconds": 5,
       "bytes": 212213,
@@ -3334,7 +3429,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c4d6548b4c9d6e598c12ad5085ca1c2e244a20f51ca84ca4c1347bc3baeeaf87"
       },
       "fileSeconds": 5,
       "bytes": 208611,
@@ -3369,7 +3465,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c4d6548b4c9d6e598c12ad5085ca1c2e244a20f51ca84ca4c1347bc3baeeaf87"
       },
       "fileSeconds": 5,
       "bytes": 210645,
@@ -3404,7 +3501,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f1ff1d165ae36fb50307719eb412f7685aff35fd885fc032d045ce7eec21d4c3"
       },
       "fileSeconds": 5,
       "bytes": 197455,
@@ -3439,7 +3537,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "f1ff1d165ae36fb50307719eb412f7685aff35fd885fc032d045ce7eec21d4c3"
       },
       "fileSeconds": 5,
       "bytes": 199490,
@@ -3474,7 +3573,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "42bfa95e0ef66f75868a9082087a7412f4129c5e19a455368ff64dd68db8ecd6"
       },
       "fileSeconds": 5,
       "bytes": 233747,
@@ -3509,7 +3609,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "42bfa95e0ef66f75868a9082087a7412f4129c5e19a455368ff64dd68db8ecd6"
       },
       "fileSeconds": 5,
       "bytes": 215984,
@@ -3544,7 +3645,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fc60b34fc0752adc25157808257887f83e368cbd35021d32a2ac5b04ab04ad1f"
       },
       "fileSeconds": 5,
       "bytes": 232797,
@@ -3579,7 +3681,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fc60b34fc0752adc25157808257887f83e368cbd35021d32a2ac5b04ab04ad1f"
       },
       "fileSeconds": 5,
       "bytes": 231603,
@@ -3614,7 +3717,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "01a877e3d34a51d8d5af70553f24f603cdf4f74a3aade82b4d89e4073d028925"
       },
       "fileSeconds": 5,
       "bytes": 252269,
@@ -3649,7 +3753,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "01a877e3d34a51d8d5af70553f24f603cdf4f74a3aade82b4d89e4073d028925"
       },
       "fileSeconds": 5,
       "bytes": 240120,
@@ -3684,7 +3789,8 @@
         "move": "pan-lr",
         "breath": 0.01,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "7bc458875f80dfba1a543457da6e596a7716f50dacaacb6cb4200bd0fbb4ac3e"
       },
       "fileSeconds": 5,
       "bytes": 242735,
@@ -3719,7 +3825,8 @@
         "move": "sway-gentle",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "7bc458875f80dfba1a543457da6e596a7716f50dacaacb6cb4200bd0fbb4ac3e"
       },
       "fileSeconds": 5,
       "bytes": 241387,
@@ -3754,7 +3861,8 @@
         "move": "pull",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d144e4abd89c33e8eccbc1a47a96101aae0a7044be1d16fd0bb2eb70facd0ff2"
       },
       "fileSeconds": 5,
       "bytes": 475123,
@@ -3789,7 +3897,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "d144e4abd89c33e8eccbc1a47a96101aae0a7044be1d16fd0bb2eb70facd0ff2"
       },
       "fileSeconds": 5,
       "bytes": 221153,
@@ -3824,7 +3933,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "54568e0e8a74d03c97a1e863806536dbd99bc497d3e3442ddff1aea8170cb975"
       },
       "fileSeconds": 5,
       "bytes": 316747,
@@ -3859,7 +3969,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "54568e0e8a74d03c97a1e863806536dbd99bc497d3e3442ddff1aea8170cb975"
       },
       "fileSeconds": 5,
       "bytes": 147169,
@@ -3894,7 +4005,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "624e9cd4a08a69f67634e14099014f5620e3b0d4324c41258a2dbb326b4bda97"
       },
       "fileSeconds": 5,
       "bytes": 361046,
@@ -3929,7 +4041,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "624e9cd4a08a69f67634e14099014f5620e3b0d4324c41258a2dbb326b4bda97"
       },
       "fileSeconds": 5,
       "bytes": 175038,
@@ -3964,7 +4077,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "0d3e3f3bdcfaf5b614526642dfe22a2a0372093425dc11bc8dc78a60e07d866d"
       },
       "fileSeconds": 5,
       "bytes": 427399,
@@ -3999,7 +4113,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "0d3e3f3bdcfaf5b614526642dfe22a2a0372093425dc11bc8dc78a60e07d866d"
       },
       "fileSeconds": 5,
       "bytes": 202555,
@@ -4034,7 +4149,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "042ce91c567083aa3c7097007dac2974353fa8fc6bd4f7558a3acda69ad92a06"
       },
       "fileSeconds": 5,
       "bytes": 457040,
@@ -4069,7 +4185,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "042ce91c567083aa3c7097007dac2974353fa8fc6bd4f7558a3acda69ad92a06"
       },
       "fileSeconds": 5,
       "bytes": 191394,
@@ -4104,7 +4221,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "84d3415027cd556e2bdd39f0f211716b0032e2b3d23177455df8d305f7f4ec10"
       },
       "fileSeconds": 5,
       "bytes": 670712,
@@ -4139,7 +4257,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "84d3415027cd556e2bdd39f0f211716b0032e2b3d23177455df8d305f7f4ec10"
       },
       "fileSeconds": 5,
       "bytes": 266053,
@@ -4174,7 +4293,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "24ff56eb219a3ee586f413d0841c10293a5a1bb10418184b045ac191ea1de7d0"
       },
       "fileSeconds": 5,
       "bytes": 420002,
@@ -4209,7 +4329,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "24ff56eb219a3ee586f413d0841c10293a5a1bb10418184b045ac191ea1de7d0"
       },
       "fileSeconds": 5,
       "bytes": 206589,
@@ -4244,7 +4365,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "da00e72552c27e56cce1889dd2a4ba7d50778a2e10f701779a3f3e8f028f5058"
       },
       "fileSeconds": 5,
       "bytes": 394427,
@@ -4279,7 +4401,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "da00e72552c27e56cce1889dd2a4ba7d50778a2e10f701779a3f3e8f028f5058"
       },
       "fileSeconds": 5,
       "bytes": 168563,
@@ -4314,7 +4437,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "a79c9de20fad3c42bedad97533ac035bea0dc4f9c6891657e3fbd9e750f2792f"
       },
       "fileSeconds": 5,
       "bytes": 298794,
@@ -4349,7 +4473,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "a79c9de20fad3c42bedad97533ac035bea0dc4f9c6891657e3fbd9e750f2792f"
       },
       "fileSeconds": 5,
       "bytes": 157073,
@@ -4384,7 +4509,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "525996a52101b028f7185635590a103284619da0cda9c35ebf262bca52d6d1bf"
       },
       "fileSeconds": 5,
       "bytes": 376576,
@@ -4419,7 +4545,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "525996a52101b028f7185635590a103284619da0cda9c35ebf262bca52d6d1bf"
       },
       "fileSeconds": 5,
       "bytes": 181166,
@@ -4454,7 +4581,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "3352ce74678d2cb9ba7b7db190949839ab66c8392b8f1f906c9014f721a94122"
       },
       "fileSeconds": 5,
       "bytes": 365244,
@@ -4489,7 +4617,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "3352ce74678d2cb9ba7b7db190949839ab66c8392b8f1f906c9014f721a94122"
       },
       "fileSeconds": 5,
       "bytes": 172064,
@@ -4524,7 +4653,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fb7bcbd18475c230ed31341a9f0b82235a8b250d8bc48bc10740deb8490700aa"
       },
       "fileSeconds": 5,
       "bytes": 336673,
@@ -4559,7 +4689,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "fb7bcbd18475c230ed31341a9f0b82235a8b250d8bc48bc10740deb8490700aa"
       },
       "fileSeconds": 5,
       "bytes": 163801,
@@ -4594,7 +4725,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "377f299276126bff5444aea196b917ac4804a3b20127f9fe27103fe7df9ea9d5"
       },
       "fileSeconds": 5,
       "bytes": 406611,
@@ -4629,7 +4761,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "377f299276126bff5444aea196b917ac4804a3b20127f9fe27103fe7df9ea9d5"
       },
       "fileSeconds": 5,
       "bytes": 190806,
@@ -4664,7 +4797,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1d9c98fe98ec7651bc2fd6e65c6dc5d8fee41a89cc605cb9938bc31720eb5fb4"
       },
       "fileSeconds": 5,
       "bytes": 327756,
@@ -4699,7 +4833,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "1d9c98fe98ec7651bc2fd6e65c6dc5d8fee41a89cc605cb9938bc31720eb5fb4"
       },
       "fileSeconds": 5,
       "bytes": 169916,
@@ -4734,7 +4869,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "efc9d3d1edbf6b640a2bc8759e00e0ca6ef61a523a0cf3ec09f13a0c051cfb93"
       },
       "fileSeconds": 5,
       "bytes": 297500,
@@ -4769,7 +4905,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "efc9d3d1edbf6b640a2bc8759e00e0ca6ef61a523a0cf3ec09f13a0c051cfb93"
       },
       "fileSeconds": 5,
       "bytes": 140853,
@@ -4804,7 +4941,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "778d11d3169fce064297a6d2519e6633137f1b8e8cdfee81fa7d8cc013f5e319"
       },
       "fileSeconds": 5,
       "bytes": 360245,
@@ -4839,7 +4977,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "778d11d3169fce064297a6d2519e6633137f1b8e8cdfee81fa7d8cc013f5e319"
       },
       "fileSeconds": 5,
       "bytes": 191305,
@@ -4874,7 +5013,8 @@
         "move": "push",
         "breath": 0.016,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "7cdcb4975f460022216a695a78c8ca2c5ebd80188285a089ae30f4d4b008f21e"
       },
       "fileSeconds": 5,
       "bytes": 407489,
@@ -4909,7 +5049,8 @@
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "7cdcb4975f460022216a695a78c8ca2c5ebd80188285a089ae30f4d4b008f21e"
       },
       "fileSeconds": 5,
       "bytes": 200287,
@@ -4944,7 +5085,8 @@
         "move": "pan-lr",
         "breath": 0.012,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c0dff0869dfccd52099ffd8c86d1cc8c23927b244ced84aa3564f98be3817220"
       },
       "fileSeconds": 5,
       "bytes": 180900,
@@ -4978,7 +5120,8 @@
         "move": "push",
         "breath": 0.02,
         "grain": 4,
-        "seconds": 5
+        "seconds": 5,
+        "plateSha256": "c0dff0869dfccd52099ffd8c86d1cc8c23927b244ced84aa3564f98be3817220"
       },
       "fileSeconds": 5,
       "bytes": 342307,

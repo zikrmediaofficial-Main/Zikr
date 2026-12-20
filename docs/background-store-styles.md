@@ -391,6 +391,24 @@ A deep town lane was tried twice and dropped twice. Both prompts pulled the rece
 
 So: clay holds at close walls, interiors and trenches. A lane that recedes to a vanishing point drifts to stone. The idea is dropped, not pending - if a town street is needed it comes from the paper-cut family, which already has one (`adhkar-lane-paper-night`).
 
+**A measurement outlives the picture it measured, silently (20 Dec).** Replacing a plate file in place - same
+path, same filename - left every scene built from it still carrying the motion numbers measured on the file it
+replaced. Nothing failed: the paths resolved, the store emitted, the tests passed, and the number described a
+picture that no longer existed. It was found by accident while swapping the courtyard/rain plate, and only
+because the re-render printed a different percentage.
+
+The fix is a hash, and it is half-built on purpose. `scenes-from-plates.mjs` now records `recipe.plateSha256`,
+the hash of the plate it rendered from, and `ingest-scenes.mjs` records `storage.plateSha256` for every entry -
+from the recipe where there is one, and from the file itself where the clip was measured on its own - written
+once and never refreshed, so a re-drawn plate cannot quietly re-bind an old measurement to a new picture.
+
+The emitting guard that refuses a plate whose file hash is not the hash its measurement recorded was written and
+then withdrawn in the same session, because it refused nine of the store's own plates: 190 of the catalogue's
+323 clips are older entries with no recipe, so there is no hash to compare them against. A guard that empties
+part of the store to prove a point is not a guard. It goes back in when those clips have either a recipe or a
+recorded hash of their own - the same one-time pass that backfilled 143 scenes here - and until then this
+paragraph is the record that the hole is known.
+
 **Third attempt, 20 Dec, and it is the same failure a third time.** The 200-grid asked for a clay street at dawn, so it was drawn: a lane between two rows of clay houses running back to an arch. It passed all five store checks - flat 0.094, bandStd 27.1, cornerVoid 0.003, warm 0.168 - and was refused by eye and by this paragraph. The far houses read as plastered model buildings with cut wooden doors and a wooden bench; only the paving and the pots stayed plasticine. A checker that measures light, band, corner and palette cannot see two materials in one frame, which is why the clay lock lives in prose. The plate was deleted, its prompt was not kept, and the grid's clay cells were re-cut to close subjects only.
 
 ## Style six: shadow-theatre

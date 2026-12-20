@@ -50,7 +50,12 @@ for (const file of plates) {
     const id = `${stem}-${move === "sway-gentle" ? "sway" : move}`;
     if (have.has(id) && have.get(id).repoPath) continue;
     const output = path.join(OUT, `${id}.mp4`);
-    const recipe = { plate: `media/background-store/plates/${file}`, move, breath, grain: 4, seconds: 5 };
+    // The measurement belongs to the PICTURE, not to the path. A plate re-drawn in place used to keep the
+    // numbers of the file it replaced, silently: same path, same scene ids, motion measured on a picture
+    // that no longer exists. The hash is what makes a re-draw safe by construction.
+    const platePath = `media/background-store/plates/${file}`;
+    const plateSha256 = execFileSync("sha256sum", [path.join(ROOT, platePath)], { encoding: "utf8" }).split(" ")[0];
+    const recipe = { plate: platePath, plateSha256, move, breath, grain: 4, seconds: 5 };
     renderScene(recipe, output, ROOT);
     const m = motion(output);
     const c = chroma(output);
