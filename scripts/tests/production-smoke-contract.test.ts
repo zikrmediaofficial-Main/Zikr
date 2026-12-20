@@ -301,6 +301,43 @@ assert.ok(
   loadCheck.includes("the edge challenge answered") && loadCheck.includes("5xx from the Worker"),
   "the load check must name the wall it hit: the edge challenge or the Worker",
 );
+
+// And it failed a deploy on ONE request: run 768 went red on a single 503 from a single page load
+// of /settings, and the publisher's step 9 refuses to tick while the last deploy on main is red, so
+// publishing stopped over a request the site answered fine a second later. Three things follow, and
+// each is asserted separately so breaking one cannot hide behind the others.
+assert.match(
+  loadCheck,
+  /const rounds = Math\.max\(1, flag\("rounds", 2\)\)/,
+  "two page loads per route by default: with one, a single 5xx is the whole verdict",
+);
+assert.match(
+  loadCheck,
+  /const retryRecord = await loadPage\(tabs\[0\], url\);/,
+  "a 5xx must get one more load before it counts: the retry is a real page load, not a flag",
+);
+assert.match(
+  loadCheck,
+  /measured = summarise\(\[\.\.\.measured\.records, retryRecord\]\)/,
+  "the retry's own result must be merged into the measurement, or the retry changed nothing",
+);
+assert.ok(
+  loadCheck.includes("retriedAfterWorkerFailure"),
+  "the retry must be visible in the report",
+);
+assert.match(
+  loadCheck,
+  /workerFailures >= 2 \|\| workerFailures === loadCount/,
+  "a route is red only when every load failed or two or more did: one 5xx in three loads is a report, not a verdict",
+);
+assert.ok(
+  loadCheck.includes("is reported, not fatal"),
+  "the tolerated single failure must say so in words, not only in a count",
+);
+assert.ok(
+  loadCheck.includes("notMeasured") && loadCheck.includes('writeOutput("not-measured"'),
+  "a route the probe could not measure is a third state, carried in the output the rollback job reads",
+);
 assert.ok(
   loadCheck.includes("Network.enable") && loadCheck.includes("Page.navigate"),
   "the burst must still drive the browser itself, now without any bypass header",

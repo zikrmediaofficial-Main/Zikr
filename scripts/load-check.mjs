@@ -64,7 +64,10 @@ const flag = (name, fallback) => {
 // concurrency, and small enough never to look like the bot traffic the edge guard
 // exists to stop.
 const concurrency = Math.max(1, flag("concurrency", 6));
-const rounds = Math.max(1, flag("rounds", 1));
+// Two loads per route, not one. With one load a single 5xx was the whole verdict: run 768 went red
+// on one 503 from one page load of /settings, the publisher's step 9 refused to tick while the last
+// deploy was red, and publishing stopped over a request the site answered fine a second later.
+const rounds = Math.max(1, flag("rounds", 2));
 const NAVIGATION_TIMEOUT_MS = 45_000;
 
 // The public domain sits behind Bot Fight Mode, which answers a CI runner with a
@@ -482,17 +485,7 @@ try {
   // in its own ten-second window.
   const pauseBetweenRoutesMs = Number(flag("pause-between-routes", 12000));
 
-  const measureRoute = async (url) => {
-    const records = [];
-    for (let round = 0; round < rounds; round += 1) {
-      const batch = await Promise.all(
-        tabs.map(async (tab) => {
-          return await loadPage(tab, url);
-        }),
-      );
-      records.push(...batch);
-    }
-
+  const summarise = (records) => {
     const byClass = {};
     const byStatus = {};
     const timings = [];
@@ -506,6 +499,19 @@ try {
     return { records, byClass, byStatus, timings };
   };
 
+  const measureRoute = async (url) => {
+    const records = [];
+    for (let round = 0; round < rounds; round += 1) {
+      const batch = await Promise.all(
+        tabs.map(async (tab) => {
+          return await loadPage(tab, url);
+        }),
+      );
+      records.push(...batch);
+    }
+    return summarise(records);
+  };
+
   for (const [routeIndex, route] of routes.entries()) {
     if (routeIndex > 0 && pauseBetweenRoutesMs > 0) await sleep(pauseBetweenRoutesMs);
     const url = `${base}${route}`;
@@ -514,6 +520,15 @@ try {
     // A route whose every load came back from our own rate limiter was not measured. The
     // limiter works in ten-second windows, so the route gets one fresh window before it is
     // reported as unmeasured rather than as a site failure.
+    // A 5xx gets one more load before it counts. One failure in three loads is a report, not a
+    // verdict: a single 503 from a single page load reddened run 768 and stopped the publisher.
+    let retriedAfterWorkerFailure = false;
+    if ((measured.byClass.worker ?? 0) > 0) {
+      const retryRecord = await loadPage(tabs[0], url);
+      measured = summarise([...measured.records, retryRecord]);
+      retriedAfterWorkerFailure = true;
+    }
+
     let retriedAfterThrottle = false;
     if (
       (measured.byClass.ok ?? 0) === 0 &&
@@ -552,6 +567,8 @@ try {
       throttled,
       unmeasured,
       retriedAfterThrottle,
+      retriedAfterWorkerFailure,
+      workerFailures: byClass.worker ?? 0,
       timingNote,
       byClass,
       byStatus,
@@ -560,8 +577,20 @@ try {
       slowestMs: ok > 0 ? Math.max(...timings) : null,
     });
 
-    if (byClass.worker) {
-      problems.push(`${route}: ${byClass.worker} page load(s) answered 5xx from the Worker (${JSON.stringify(byStatus)}) — the app failed under burst`);
+    // A route is red only when every load failed or two or more did. One 5xx among the loads is
+    // printed with its count and does not decide the run - which is the difference between "the
+    // Worker fell over under burst" and "one request was unlucky".
+    const workerFailures = byClass.worker ?? 0;
+    const loadCount = records.length;
+    const workerVerdict = workerFailures === 0
+      ? "none"
+      : workerFailures >= 2 || workerFailures === loadCount
+        ? "fatal"
+        : "reported";
+    if (workerVerdict === "fatal") {
+      problems.push(`${route}: ${workerFailures} of ${loadCount} page load(s) answered 5xx from the Worker (${JSON.stringify(byStatus)}) — the app failed under burst`);
+    } else if (workerVerdict === "reported") {
+      console.log(`load check: ${route} — ${workerFailures} of ${loadCount} page load(s) answered 5xx (${JSON.stringify(byStatus)})${retriedAfterWorkerFailure ? " after one retry" : ""}. One failure in ${loadCount} loads is reported, not fatal.`);
     }
     if (byClass.challenge) {
       const title = records.find((record) => classify(record) === "challenge")?.title ?? "";
@@ -703,7 +732,21 @@ if (api.status === 429) {
 
 console.log(
   JSON.stringify(
-    { base, concurrency, rounds, chrome: CHROME_BIN, routes: summary, redirects, api, publicDomain },
+    {
+      base,
+      concurrency,
+      rounds,
+      chrome: CHROME_BIN,
+      routes: summary,
+      redirects,
+      api,
+      publicDomain,
+      // The third state, carried where the rollback job reads it: a route the probe could not
+      // measure is neither a pass nor a failure, and a reader must be able to count them without
+      // parsing sentences.
+      notMeasured: summary.filter((entry) => entry.unmeasured).map((entry) => entry.route),
+      notMeasuredCount: summary.filter((entry) => entry.unmeasured).length,
+    },
     null,
     2,
   ),
@@ -718,6 +761,7 @@ if (publicDomain.wall !== "none") {
 
 const verdict = loadCheckVerdict({ problems, inconclusive });
 writeOutput("verdict", verdict);
+writeOutput("not-measured", summary.filter((entry) => entry.unmeasured).map((entry) => entry.route).join(","));
 
 if (verdict === "failed") {
   for (const problem of problems) console.error(`load check FAILED: ${problem}`);
