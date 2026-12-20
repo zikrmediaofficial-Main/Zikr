@@ -159,7 +159,34 @@ assert_positive "$site_settings" "Site settings rows"
 # a shadow database rebuilt from the repository migration chain.
 diff_file="$(mktemp)"
 diff_log="$(mktemp)"
-trap 'rm -f "$diff_file" "$diff_log" /tmp/zikr-supabase-preflight.txt' EXIT
+REPLAY_WORKDIR="$(mktemp -d)"
+trap 'rm -f "$diff_file" "$diff_log" /tmp/zikr-supabase-preflight.txt; rm -rf "$REPLAY_WORKDIR"' EXIT
+
+# A migration that declares `-- migration: requires-row` asserts on rows that exist: a DO block
+# that raises unless the row it names is present, with the slug and the surviving row key it
+# expects. `supabase db diff` rebuilds its shadow database from every file in supabase/migrations,
+# so a replay there cannot satisfy such a guard - and it should not: the refusal is the whole point
+# of the guard. scripts/validate-migrations.mjs already recognises the class and skips the replay;
+# this is the other place a replay happens, and on 2026-12-20 it was the one that stopped a release.
+#
+# So the shadow is built from a copy of the migrations directory that omits exactly the marked
+# files, and every skip is printed with its reason so a reader never mistakes it for a pass. The
+# marker is the only test: nothing is skipped because it failed. A marked file is expected to be
+# data-only; if one ever carried DDL, the schema diff would report that DDL as missing and this
+# step would still fail loudly rather than pass quietly.
+cp -R supabase "${REPLAY_WORKDIR}/supabase"
+replayed=0
+skipped_row_guards=0
+for file in supabase/migrations/*.sql; do
+  if grep -qE '^[[:space:]]*--[[:space:]]*migration:[[:space:]]*requires-row([[:space:]]|$)' "$file"; then
+    rm -f "${REPLAY_WORKDIR}/supabase/migrations/$(basename "$file")"
+    echo "REPLAY_SKIP_REQUIRES_ROW: $(basename "$file") asserts on rows that exist, so the shadow replay cannot satisfy it; not replayed here. Its version, filename and rollback are checked by scripts/validate-migrations.mjs."
+    skipped_row_guards=$((skipped_row_guards + 1))
+  else
+    replayed=$((replayed + 1))
+  fi
+done
+echo "REPLAY_MIGRATIONS: ${replayed} replayed into the shadow, ${skipped_row_guards} skipped as requires-row."
 # PGSSLMODE=require is intentionally scoped away from the Supabase CLI here:
 # the CLI also starts a local shadow database that does not support TLS. The
 # production endpoint requires TLS, and verify-supabase-db-url.py rejects any
@@ -172,6 +199,7 @@ if [[ "$USE_MANAGEMENT_API" == "1" ]]; then
   echo "SCHEMA_DRIFT_CHECK_SKIPPED: no IPv4 PostgreSQL route from this runner; data, RLS and migration-history assertions still enforced."
   : > "$diff_file"
 elif env -u PGSSLMODE supabase db diff \
+  --workdir "$REPLAY_WORKDIR" \
   --db-url "$SUPABASE_DB_URL" \
   --schema public,private,storage,extensions \
   --use-pg-delta \
@@ -196,6 +224,7 @@ else
 
     echo "NOTICE: pg-delta hit the known absent zikr_seed_loader ACL dependency; retrying the schema-only diff with migra."
     if ! env -u PGSSLMODE supabase db diff \
+      --workdir "$REPLAY_WORKDIR" \
       --use-migra \
       --db-url "$SUPABASE_DB_URL" \
       --schema public,private,storage,extensions \
