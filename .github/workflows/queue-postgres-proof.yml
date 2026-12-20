@@ -31,6 +31,9 @@ jobs:
       # THE PROOF FLAG. Every queue and ledger call in this job goes to Postgres
       # directly instead of the Supabase REST API. The cutover switch, in one line.
       QUEUE_BACKEND: "postgres"
+      # The connection string the Postgres path uses. Runner-side only, the same secret the daily
+      # resource workflow already reads; it must never be given to a Worker.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       # The canonical Supabase URL is public configuration; only the service-role key remains secret.
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
