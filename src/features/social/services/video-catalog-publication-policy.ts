@@ -66,14 +66,35 @@ export function generatedVideoCatalogSlug(requestId: string): string {
  * 2026-12-02). Resolve to the catalog master whenever it is a trusted
  * Cloudinary video, so the queued item and the catalog always agree.
  */
+const ABSOLUTE_HTTPS_URL = /^https:\/\/[^\s]+$/i;
+
+/**
+ * A value the reader will silently drop must not reach the table.
+ *
+ * The Facebook card reader runs video_url and image_url through a check that returns null for
+ * anything that is not an absolute https URL, and a null there renders a bare card with no cover
+ * and no watch link - no error, no log, just a card that looks half-built. On 2026-12-20 a write
+ * with a site-relative path did exactly that: the row looked written and the page quietly lost the
+ * cover and the link. So the writer refuses what the reader cannot use.
+ */
+export function assertQueueMediaUrl(value: string, field = "video_url"): string {
+  const trimmed = value.trim();
+  if (trimmed && !ABSOLUTE_HTTPS_URL.test(trimmed)) {
+    throw new Error(
+      `${field} must be an absolute https URL; the reader drops anything else and renders a bare card (got "${trimmed}")`,
+    );
+  }
+  return trimmed;
+}
+
 export function resolveSocialVideoMediaUrl(input: {
   queuedVideoUrl: string | null | undefined;
   catalogVideoUrl: string | null | undefined;
 }): string {
   const queued = input.queuedVideoUrl?.trim() ?? "";
   const catalog = input.catalogVideoUrl?.trim() ?? "";
-  if (catalog && isTrustedCloudinaryVideoUrl(catalog) && catalog !== queued) return catalog;
-  return queued;
+  if (catalog && isTrustedCloudinaryVideoUrl(catalog) && catalog !== queued) return assertQueueMediaUrl(catalog);
+  return assertQueueMediaUrl(queued);
 }
 
 /**
