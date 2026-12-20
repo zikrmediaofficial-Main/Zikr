@@ -41,10 +41,21 @@ const namedSlugs = (process.env.TRANSLATION_SLUGS ?? "")
 
 /** A body that says nothing yet: empty, or the placeholder the generator writes. */
 const PLACEHOLDER_ENGLISH = "Original Arabic editorial article prepared for Zikr.";
-const lacksEnglishBody = (row: ArticleRow) => {
-  const body = (row.content_en ?? "").trim();
-  return body === "" || body === PLACEHOLDER_ENGLISH;
-};
+
+const ARTICLE_SELECT = "id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at";
+
+/**
+ * The candidate query. Unset slugs keep the default exactly as it was: published rows whose English
+ * fields are null or empty. Named slugs carry no published filter and exclude a body that already has
+ * English, so naming a slug cannot re-translate an article that is already translated.
+ */
+function articleCandidatesQuery(): string {
+  if (namedSlugs.length === 0) {
+    return `/rest/v1/articles?select=${ARTICLE_SELECT}&published=eq.true&or=(title_en.is.null,title_en.eq.,summary_en.is.null,summary_en.eq.,content_en.is.null,content_en.eq.)&order=created_at.asc&limit=${batchSize}`;
+  }
+  const withoutEnglishBody = `or=(content_en.is.null,content_en.eq.,content_en.eq.${encodeURIComponent(PLACEHOLDER_ENGLISH)})`;
+  return `/rest/v1/articles?select=${ARTICLE_SELECT}&slug=in.(${namedSlugs.map(encodeURIComponent).join(",")})&${withoutEnglishBody}&order=created_at.asc&limit=${batchSize}`;
+}
 
 const ARTICLE_TRANSLATION_SYSTEM_INSTRUCTION = [
   "You are a faithful Arabic-to-English translator for published ZIKR editorial articles.",
@@ -394,16 +405,7 @@ function buildPrompt(article: ArticleRow): string {
 async function main() {
   await recoverStaleTranslationQueueRows();
 
-  const select = "id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at";
-  const rows = namedSlugs.length > 0
-    ? (
-        await supabase<ArticleRow[]>(
-          `/rest/v1/articles?select=${select}&slug=in.(${namedSlugs.map(encodeURIComponent).join(",")})&order=created_at.asc&limit=${batchSize}`,
-        )
-      ).filter((row) => lacksEnglishBody(row))
-    : await supabase<ArticleRow[]>(
-        `/rest/v1/articles?select=${select}&published=eq.true&or=(title_en.is.null,title_en.eq.,summary_en.is.null,summary_en.eq.,content_en.is.null,content_en.eq.)&order=created_at.asc&limit=${batchSize}`,
-      );
+  const rows = await supabase<ArticleRow[]>(articleCandidatesQuery());
 
   console.log(
     namedSlugs.length > 0
