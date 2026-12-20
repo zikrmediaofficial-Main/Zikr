@@ -61,6 +61,7 @@ import {
 import { getPublishedVideoStagingCleanupEligibleAt, PUBLISHED_VIDEO_CLEANUP_POSTGREST_FILTER, shouldRetryPublishedVideoCleanup } from "@/features/social/services/published-video-cleanup";
 import { patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
+import { linkPublishedFilmToCard } from "@/features/videos/services/catalog-card-link";
 import {
   buildKidsSocialCatalogReconciliationQuery,
   buildKidsCatalogSyncFailureState,
@@ -2460,6 +2461,21 @@ export async function processSocialPublishItem(
   // Persist the confirmed YouTube video ID to the public catalog even when
   // another requested target is deferred; this provides a resilient playback fallback.
   await syncYouTubeVideoReferenceToCatalog(publishedItem, mergedResults.youtube);
+  // The film has its own catalog row; the card it was written for has none of its media. A request
+  // that names a card (content.cardSlug) links the confirmed publication onto that card here, so the
+  // card becomes renderable instead of staying an empty shell beside a published film.
+  const cardLink = await linkPublishedFilmToCard({
+    requestId: publishedItem.content_id ?? "",
+    youtubeId: typeof mergedResults.youtube?.remoteId === "string" ? mergedResults.youtube.remoteId : "",
+  }).catch((linkError: unknown) => {
+    // A link failure must not turn a confirmed publication into a failed one: the film is out, and
+    // the next pass over this row calls the same idempotent link.
+    console.error("[social-publishing] catalog card link failed:", publishedItem.content_id, linkError);
+    return { status: "conflict" as const, slug: "", reason: "the link call threw" };
+  });
+  if (cardLink.status === "linked" || cardLink.status === "refused" || cardLink.status === "conflict") {
+    console.info("[social-publishing] catalog card link:", cardLink.status, cardLink.slug, "for", publishedItem.content_id, "reason" in cardLink ? cardLink.reason : "");
+  }
   const kidsCatalogSync = await syncKidsSocialPublicationToCatalog(publishedItem, publishMetadata);
   if (!kidsCatalogSync.ok) {
     console.warn("[social-publishing] Kids catalog sync will be retried by the catalog reconciler:", item.content_id, kidsCatalogSync.reason);

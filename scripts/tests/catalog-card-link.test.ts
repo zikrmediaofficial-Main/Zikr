@@ -1,0 +1,140 @@
+/**
+ * A card gets its film's media when the film publishes, and only its own film.
+ *
+ * The defect: seven published cards were empty shells. A film registers itself in the catalog under
+ * `zikr-<requestId>`; the card it was written for has its own slug and nothing wrote media onto it, so
+ * `isPubliclyRenderableVideo` refused every one of them for ever, whatever was generated.
+ *
+ * These assertions are the rule, not the seven rows: a request that names a card links that card, a
+ * request that names none changes nothing, a card that already carries a different film is refused
+ * rather than re-pointed, and linking never puts a card live on its own.
+ */
+import assert from "node:assert/strict";
+
+import {
+  buildCardLinkMetadata,
+  cardAlreadyLinked,
+  cardLinkRefusal,
+  cardPosterForYoutube,
+  cardSlugFromContent,
+  linkPublishedFilmToCard,
+  type CardLinkRow,
+} from "../../src/features/videos/services/catalog-card-link";
+
+const REQUEST = "1878b2a5-a8fd-4667-b050-d5796f5040f4";
+const OTHER = "371f8861-0d3d-49e2-8099-ca156cfed6f1";
+const YT = "dQw4w9WgXcQ";
+
+// ── the slug a request names ────────────────────────────────────────────────────────────────
+assert.equal(cardSlugFromContent({ cardSlug: "story-yusuf-patience" }), "story-yusuf-patience");
+assert.equal(cardSlugFromContent({ cardSlug: "  Quran-Reflection-Al-Asr  " }), "quran-reflection-al-asr");
+for (const bad of [undefined, null, "", "   ", "Story Yusuf", "../videos/x", "a".repeat(97), 42, ["x"]]) {
+  assert.equal(cardSlugFromContent({ cardSlug: bad }), null, `refused: ${String(bad)}`);
+}
+assert.equal(cardSlugFromContent(null), null);
+assert.equal(cardSlugFromContent("story-yusuf-patience"), null);
+
+// ── one card, one film ──────────────────────────────────────────────────────────────────────
+const emptyCard: CardLinkRow = { id: "c1", slug: "story-yusuf-patience", published: true, metadata: {}, updated_at: "2026-12-20T07:00:00.000Z" };
+assert.equal(cardLinkRefusal(emptyCard, REQUEST), null);
+assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { videoGenerationRequestId: REQUEST } }, REQUEST), null);
+assert.match(
+  cardLinkRefusal({ ...emptyCard, metadata: { videoGenerationRequestId: OTHER } }, REQUEST) ?? "",
+  /already carries the film/,
+);
+assert.match(cardLinkRefusal(null, REQUEST) ?? "", /does not exist/);
+
+// ── what a linked card carries ─────────────────────────────────────────────────────────────
+const link = { requestId: REQUEST, youtubeId: YT, publishedAt: "2026-12-20T08:30:00.000Z" };
+const metadata = buildCardLinkMetadata({ content_kind: "verified_story", keep: 1 }, link);
+assert.equal(metadata.videoGenerationRequestId, REQUEST);
+assert.equal(metadata.youtubePublishedVideoId, YT);
+assert.equal(metadata.youtubePublishedUrl, "https://www.youtube.com/watch?v=" + YT);
+assert.equal(metadata.cardLinkedAt, link.publishedAt);
+assert.equal(metadata.content_kind, "verified_story", "the card keeps what it already said about itself");
+assert.equal(metadata.keep, 1);
+assert.equal(cardPosterForYoutube(YT), "https://i.ytimg.com/vi/" + YT + "/hqdefault.jpg");
+
+// ── the link itself, over a fake queue store ───────────────────────────────────────────────
+type Call = { path: string; method: string; body: Record<string, unknown> | null };
+function fakeStore(options: {
+  content: Record<string, unknown> | null;
+  card: CardLinkRow | null;
+  patchRows?: Array<{ id: string }>;
+}) {
+  const calls: Call[] = [];
+  const request = async <T,>(path: string, init?: { method?: string; headers?: Record<string, string>; body?: string | null }): Promise<T> => {
+    calls.push({ path, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : null });
+    if (path.startsWith("/rest/v1/video_generation_requests")) {
+      return (options.content ? [{ content: options.content }] : []) as unknown as T;
+    }
+    if (init?.method === "PATCH") {
+      return (options.patchRows ?? [{ id: options.card?.id ?? "" }]) as unknown as T;
+    }
+    return (options.card ? [options.card] : []) as unknown as T;
+  };
+  return { request, calls };
+}
+
+// A request with no card is untouched: every existing film behaves exactly as it did.
+{
+  const store = fakeStore({ content: { sourceId: "curated-story-musa" }, card: emptyCard });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: YT, request: store.request });
+  assert.equal(outcome.status, "skipped");
+  assert.equal(store.calls.filter((call) => call.method === "PATCH").length, 0);
+}
+
+// A named card gets the publication, and is not put live by the link.
+{
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: emptyCard });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: YT, publishedAt: link.publishedAt, request: store.request });
+  assert.deepEqual(outcome, { status: "linked", slug: "story-yusuf-patience", cardId: "c1" });
+  const patch = store.calls.find((call) => call.method === "PATCH");
+  assert.ok(patch, "the card is written");
+  assert.equal(patch!.path, "/rest/v1/videos?id=eq.c1&updated_at=eq.2026-12-20T07%3A00%3A00.000Z");
+  assert.equal(patch!.body?.youtube_id, YT);
+  assert.equal(patch!.body?.thumbnail_url, cardPosterForYoutube(YT));
+  assert.equal((patch!.body?.metadata as Record<string, unknown>).videoGenerationRequestId, REQUEST);
+  assert.equal("published" in (patch!.body ?? {}), false, "a link is not a publication decision");
+}
+
+// Running twice is a retry, not a second link.
+{
+  const linked: CardLinkRow = {
+    ...emptyCard,
+    metadata: { videoGenerationRequestId: REQUEST, youtubePublishedVideoId: YT },
+  };
+  assert.equal(cardAlreadyLinked(linked, link), true);
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: linked });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: YT, request: store.request });
+  assert.equal(outcome.status, "already_linked");
+  assert.equal(store.calls.filter((call) => call.method === "PATCH").length, 0);
+}
+
+// A card that already carries another film is refused, and nothing is written.
+{
+  const store = fakeStore({
+    content: { cardSlug: "story-yusuf-patience" },
+    card: { ...emptyCard, metadata: { videoGenerationRequestId: OTHER } },
+  });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: YT, request: store.request });
+  assert.equal(outcome.status, "refused");
+  assert.equal(store.calls.filter((call) => call.method === "PATCH").length, 0);
+}
+
+// A concurrent change loses the compare-and-set instead of overwriting it.
+{
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: emptyCard, patchRows: [] });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: YT, request: store.request });
+  assert.equal(outcome.status, "conflict");
+}
+
+// A platform result without a usable id links nothing.
+{
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: emptyCard });
+  const outcome = await linkPublishedFilmToCard({ requestId: REQUEST, youtubeId: "  ", request: store.request });
+  assert.equal(outcome.status, "skipped");
+  assert.equal(store.calls.length, 0, "nothing is even read");
+}
+
+console.log("catalog card link: a published film links the card it was written for, and only its own");
