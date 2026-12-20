@@ -313,7 +313,7 @@ guard, prefer a parse over a match, or at minimum match code and ignore comments
 
 ## Class 20, recorded 20 December: a count wearing a label it did not have
 
-Three in one night, all from the same instrument family - an analytics surface, a number, and a label
+Four in one night, all from the same instrument family - an analytics surface, a number, and a label
 attached on the way out.
 
 1. **1,897 invocations read as the number that failed.** The Worker hour showed `requests 1,897`,
@@ -326,6 +326,13 @@ attached on the way out.
 3. **A killed p50 of 10,000 read as a measurement.** The percentile was reported at the value it was
    capped at, which means the run was killed rather than measured, and a ceiling read as a
    measurement is a number that cannot be wrong because it is not an observation.
+4. **`dispatchesLast24h` read as an exact count, and it saturates at 20.** `deployRuns(perPage = 20)`
+   in `scripts/dispatch-if-unshipped.mjs` fetches the newest twenty deploy runs and then counts the
+   ones inside the window, so the value is a floor that can never exceed the page size. It happened
+   to fail safe here - 20 is past the ceiling of two either way - but the same truncated list is
+   also how `attemptOnTarget` is found, and that one fails unsafe: when main's tip deploy is older
+   than the newest twenty runs the guard reads "no attempt on this commit" and can dispatch a
+   redundant window. A count is exact only when the query that produced it was not truncated.
 
 **The rule:** every count quoted from an analytics surface has to be checked against the dimension it
 was grouped by. `requests` grouped by hour is a total; `errors` is a subset; `p50` is a percentile that

@@ -169,6 +169,23 @@ them; they are the leftover siblings of the four dead audio entries #1383 remove
 worth an exception of their own, so they go with the merge: a file that answers 200 with
 `content-length: 0` looks alive to a checker and is dead to a reader.
 
+## A deploy carries a batch, and the ceiling is two dispatches a day (decided 2026-12-20 03:31 EET)
+
+The deploy is the thing that makes readers see 503s: each window costs about three minutes of cold
+bursts. Between 19 and 20 December there were twenty deploy dispatches in twenty-four hours, which is
+roughly an hour of failures a day spread across twenty windows. The site was never falling; we were
+hammering it.
+
+So, as a rule rather than a preference:
+
+- **A deploy carries a batch, not a commit.** Merge what is ready, then dispatch once.
+- **The default ceiling is two dispatches in twenty-four hours.** `scripts/lib/dispatch-decision.mjs`
+  already enforces this for the automatic path; a person dispatching by hand is held to the same
+  number.
+- **A dispatch is deliberate and has a stated reason.** Never "let us see whether that fixed it" -
+  that is the most expensive way to find out. To learn whether something works, use a preview deploy
+  or a local proof. Production is not a test harness.
+
 ## A hydration failure in this sandbox is not a defect (2026-12-13)
 
 Every page served by `next dev` inside the agent sandbox renders its server HTML and then never
