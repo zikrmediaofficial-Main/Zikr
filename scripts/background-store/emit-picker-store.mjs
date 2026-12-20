@@ -85,6 +85,7 @@ for (const clip of catalogue.clips) {
     licence,
     motionScore: score,
   };
+  if (clip.timeOfDay) scene.timeOfDay = clip.timeOfDay;
   if (kind === "clip") {
     // The file's own length, which is not the scene's on-screen time: the sequence decides that.
     const seconds = Number(clip.durationSeconds);

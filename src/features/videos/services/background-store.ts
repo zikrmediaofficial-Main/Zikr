@@ -62,6 +62,11 @@ export type BackgroundScene = {
   /** The content topic this scene suits: quran, adhkar, dua, hadith, general, kids. */
   topic: string;
   /**
+   * The light the scene is in: night, dusk, dawn, day. A film holds one time of day, so the sequence
+   * rule needs this on the scene and not only on the catalogue row it came from.
+   */
+  timeOfDay?: string;
+  /**
    * The visual family the scene belongs to: `clay` (the narrative world), `paper-cut` (layered cut
    * paper), `painted` (opaque gouache and tempera) or `light` (abstract light
    * plates for the short contemplative pieces). Two families in one film is the failure; two in the

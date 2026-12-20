@@ -77,6 +77,11 @@ for (const sequence of catalogue.sequences) {
     if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   const prevailing = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  // Keep only the scenes in the prevailing light, then top up. A film that keeps a dawn plate beside a
+  // dusk plate is two lights in one picture, which is what the time-of-day rule refuses.
+  const keptInLight = keep.filter((id) => !prevailing || timeOfDayOf(id) === prevailing);
+  keep.length = 0;
+  keep.push(...keptInLight);
   const sameTopic = catalogue.clips.filter((c) => c.pickerId && (c.family ?? "clay") === family && c.topic === topic && (!prevailing || c.timeOfDay === prevailing)).map((c) => c.pickerId);
   const sameFamily = catalogue.clips.filter((c) => c.pickerId && (c.family ?? "clay") === family && (!prevailing || c.timeOfDay === prevailing)).map((c) => c.pickerId);
   for (const pool of [sameTopic, sameFamily]) {
