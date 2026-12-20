@@ -192,8 +192,12 @@ const qTL = qMean(0, halfW, 0, halfH);
 const qTR = qMean(halfW, W, 0, halfH);
 const qBL = qMean(0, halfW, halfH, H);
 const qBR = qMean(halfW, W, halfH, H);
-// A second, stronger reading of the same fact: fit a plane to the luminance of the lower half of the
-// frame and take the slope. One sun means the ground brightens steadily from the shaded side to the lit
+// A second, stronger reading of the same fact, added because the first one was measuring a proxy.
+//
+// The quadrant ratio reads the whole frame, so a bright sky and pale sand fill both top quadrants and
+// cancel out: the playground plate has shadows plainly running one way and scored 1.10 against a 1.15
+// floor. Shadows are the thing that actually shows the sun, so this fits a plane to the luminance of the
+// lower half - the ground - and takes its slope. One sun means the ground brightens steadily from the shaded side to the lit
 // side; a flat fill has no slope, and two suns fight and cancel. The quadrant ratio is kept as a cheap
 // first reading, but the slope is what a shadow actually shows.
 let n = 0;
