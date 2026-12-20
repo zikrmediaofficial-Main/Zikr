@@ -156,6 +156,22 @@ const PLATES = [
     sceneSeconds: [4.7, 4.3, 4.6, 4.4, 4.8, 4.5],
   },
   {
+    // Six plates, six moves, one night. Built to answer the owner's question directly: a film that is
+    // several pictures rather than one picture with several moves. Every plate is one he has seen.
+    id: "story-night-six-plates",
+    topic: "story",
+    family: "clay",
+    sceneIds: [
+      "story-courtyard-night-pan",
+      "hadith-trench-night-pan",
+      "adhkar-room-niche-sway",
+      "quran-night-sea-push",
+      "quran-rock-interior-pan",
+      "quran-night-camp-sway",
+    ],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.9, 4.3, 4.7],
+  },
+  {
     id: "general-painted-courtyard",
     topic: "general",
     family: "painted",

@@ -170,6 +170,57 @@ export function sequenceDurationSeconds(sequence: BackgroundSequence): number {
   return Math.round((total - (ids.length - 1) * BACKGROUND_CROSSFADE_SECONDS) * 100) / 100;
 }
 
+/** A film's picture has to come from at least this many distinct plates. */
+export const BACKGROUND_FILM_MIN_PLATES = 3;
+/** No single plate may carry more than this share of a film's runtime. */
+export const BACKGROUND_FILM_MAX_PLATE_SHARE = 1 / 3;
+
+/**
+ * Which plates a sequence draws on, and how much of the film each one carries.
+ *
+ * A scene names the plate it was made from, so a sequence of five scenes can still be one picture -
+ * and that is the defect this measures. The per-scene ceiling says no scene holds the frame more than
+ * five seconds; it says nothing about a film whose every scene came from the same still. The owner
+ * watched a 19-second film and asked why it was one scene rather than several: the rule was per scene
+ * and the experience is per film, so the rule now lives at the level he was looking at.
+ */
+export function sequencePlateSpread(
+  store: BackgroundStore,
+  sequence: BackgroundSequence,
+): { plates: string[]; shareByPlate: Map<string, number>; totalSeconds: number; largestShare: number } {
+  const ids = sequenceSceneIds(sequence);
+  const totalSeconds = sequenceDurationSeconds(sequence);
+  const shareByPlate = new Map<string, number>();
+  for (const [index, id] of ids.entries()) {
+    const plate = sceneById(store, id)?.source?.plate;
+    const key = plate ?? `unknown:${id}`;
+    shareByPlate.set(key, (shareByPlate.get(key) ?? 0) + sceneRenderSecondsFor(sequence, index));
+  }
+  const drawn = totalSeconds > 0 ? totalSeconds : 1;
+  let largestShare = 0;
+  for (const [plate, seconds] of shareByPlate) {
+    // The crossfades mean the parts overlap the total; a share over 1 would be meaningless, so it is capped.
+    const share = Math.min(1, seconds / drawn);
+    shareByPlate.set(plate, Math.round(share * 1000) / 1000);
+    if (share > largestShare) largestShare = share;
+  }
+  return { plates: [...shareByPlate.keys()], shareByPlate, totalSeconds, largestShare: Math.round(largestShare * 1000) / 1000 };
+}
+
+/** Why a sequence cannot make a film, in words a report can carry. Null means it can. */
+export function sequenceFilmRefusal(store: BackgroundStore, sequence: BackgroundSequence): string | null {
+  const spread = sequencePlateSpread(store, sequence);
+  if (spread.plates.length < BACKGROUND_FILM_MIN_PLATES) {
+    return `${spread.plates.length} plate${spread.plates.length === 1 ? "" : "s"} for a film that needs ${BACKGROUND_FILM_MIN_PLATES}`;
+  }
+  if (spread.largestShare > BACKGROUND_FILM_MAX_PLATE_SHARE + 0.001) {
+    return `one plate carries ${Math.round(spread.largestShare * 100)}% of the film, over the ${Math.round(
+      BACKGROUND_FILM_MAX_PLATE_SHARE * 100,
+    )}% ceiling`;
+  }
+  return null;
+}
+
 /**
  * A sequence is usable when every scene in it is, it has enough of them to cover a film, and no scene
  * holds the frame longer than the ceiling - which is the rule that keeps one plate from carrying a
@@ -186,6 +237,8 @@ export function sequenceIsUsable(store: BackgroundStore, sequence: BackgroundSeq
     // One film, one world: a sequence that mixes families is refused rather than rendered.
     if (family && scene.family && scene.family !== family) return false;
   }
+  // One film, several plates: the per-scene ceiling alone let a five-scene film be one picture.
+  if (sequenceFilmRefusal(store, sequence)) return false;
   return true;
 }
 

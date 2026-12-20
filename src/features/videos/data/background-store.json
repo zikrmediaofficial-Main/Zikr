@@ -803,7 +803,18 @@
       "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
-        "set-10-well-palms"
+        "set-10-well-palms",
+        "adhkar-camp-fire",
+        "adhkar-sea-night",
+        "adhkar-room-niche-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -814,17 +825,17 @@
         "adhkar-gate-dusk",
         "adhkar-street-lamps",
         "adhkar-room-lamp",
-        "adhkar-gate-sway",
-        "adhkar-street-push",
-        "adhkar-room-sway"
+        "adhkar-trench-dusk",
+        "quran-well-palms-pull",
+        "quran-town-gate-pull"
       ],
       "sceneSeconds": [
         4.8,
         4.4,
         4.6,
-        4.5,
-        4.7,
-        4.3
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -833,19 +844,19 @@
       "family": "clay",
       "sceneIds": [
         "adhkar-well-morning",
-        "adhkar-well-sway",
         "adhkar-gate-dusk",
         "adhkar-room-sway",
         "adhkar-street-push",
-        "adhkar-trench-dusk"
+        "adhkar-trench-dusk",
+        "set-05-desert-valley"
       ],
       "sceneSeconds": [
-        4.6,
         4.8,
         4.4,
-        4.7,
+        4.6,
+        4.9,
         4.3,
-        4.5
+        4.7
       ]
     },
     {
@@ -856,17 +867,17 @@
         "adhkar-sea-night",
         "adhkar-camp-sway",
         "adhkar-well-sway",
-        "adhkar-camp-fire",
-        "adhkar-sea-night",
-        "adhkar-trench-dusk"
+        "adhkar-trench-dusk",
+        "set-02-town-street",
+        "adhkar-room-niche-push"
       ],
       "sceneSeconds": [
-        4.9,
-        4.5,
-        4.3,
-        4.6,
+        4.8,
         4.4,
-        4.8
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -897,7 +908,18 @@
       "sceneIds": [
         "set-02-town-street",
         "set-08-interior-room",
-        "set-10-well-palms"
+        "set-10-well-palms",
+        "set-11-trench-line",
+        "set-05-desert-valley",
+        "set-04-shore"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -906,19 +928,19 @@
       "family": "clay",
       "sceneIds": [
         "adhkar-room-lamp",
-        "adhkar-room-sway",
         "adhkar-camp-fire",
         "adhkar-well-sway",
-        "adhkar-camp-sway",
-        "adhkar-street-lamps"
+        "adhkar-street-lamps",
+        "set-11-trench-line",
+        "set-05-desert-valley"
       ],
       "sceneSeconds": [
-        4.7,
-        4.3,
-        4.9,
+        4.8,
         4.4,
         4.6,
-        4.5
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -928,7 +950,18 @@
       "sceneIds": [
         "set-10-well-palms",
         "set-04-shore",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -938,7 +971,18 @@
       "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
-        "set-11-trench-line"
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "set-04-shore",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -969,7 +1013,18 @@
       "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
-        "set-08-interior-room"
+        "set-08-interior-room",
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "quran-night-sea-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -979,7 +1034,18 @@
       "sceneIds": [
         "set-02-town-street",
         "set-03-town-gate",
-        "set-11-trench-line"
+        "set-11-trench-line",
+        "hadith-trench-night-sway",
+        "set-09-night-camp",
+        "set-01-night-sea"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -989,7 +1055,18 @@
       "sceneIds": [
         "set-05-desert-valley",
         "set-10-well-palms",
-        "set-11-trench-line"
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "set-04-shore",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -999,7 +1076,18 @@
       "sceneIds": [
         "set-04-shore",
         "set-10-well-palms",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "set-11-trench-line",
+        "set-08-interior-room",
+        "quran-desert-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1009,7 +1097,18 @@
       "sceneIds": [
         "set-03-town-gate",
         "set-02-town-street",
-        "set-08-interior-room"
+        "set-08-interior-room",
+        "set-09-night-camp",
+        "set-01-night-sea",
+        "quran-night-sea-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1020,17 +1119,13 @@
         "scene-001-night-deep-drift-slow",
         "scene-028-day-cyan-drift-wide",
         "scene-055-emerald-night-sheen-horizontal",
-        "scene-170-emerald-night-pool-low",
-        "scene-001-night-deep-drift-slow",
-        "scene-055-emerald-night-sheen-horizontal"
+        "scene-170-emerald-night-pool-low"
       ],
       "sceneSeconds": [
-        4.6,
-        4.4,
         4.8,
-        4.5,
-        4.3,
-        4.7
+        4.4,
+        4.6,
+        4.9
       ]
     },
     {
@@ -1041,17 +1136,13 @@
         "scene-091-dawn-rose-high-noon",
         "scene-135-desert-sand-sweep-wide",
         "scene-028-day-cyan-drift-wide",
-        "scene-091-dawn-rose-high-noon",
-        "scene-135-desert-sand-sweep-wide",
         "scene-170-emerald-night-pool-low"
       ],
       "sceneSeconds": [
-        4.5,
-        4.7,
-        4.3,
-        4.6,
+        4.8,
         4.4,
-        4.8
+        4.6,
+        4.9
       ]
     },
     {
@@ -1067,12 +1158,12 @@
         "set-01-night-sea"
       ],
       "sceneSeconds": [
-        4.6,
-        4.4,
         4.8,
+        4.4,
+        4.6,
+        4.9,
         4.3,
-        4.7,
-        4.5
+        4.7
       ]
     },
     {
@@ -1082,7 +1173,18 @@
       "sceneIds": [
         "set-04-shore",
         "set-10-well-palms",
-        "set-05-desert-valley"
+        "set-05-desert-valley",
+        "quran-desert-push",
+        "quran-desert-sway",
+        "quran-well-palms-pan"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1098,12 +1200,12 @@
         "quran-desert-sway"
       ],
       "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
         4.9,
         4.3,
-        4.6,
-        4.4,
-        4.8,
-        4.2
+        4.7
       ]
     },
     {
@@ -1113,7 +1215,18 @@
       "sceneIds": [
         "set-09-night-camp",
         "set-01-night-sea",
-        "set-03-town-gate"
+        "set-03-town-gate",
+        "quran-night-sea-push",
+        "quran-night-sea-sway",
+        "quran-night-camp-push"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1152,12 +1265,12 @@
         "quran-desert-sway"
       ],
       "sceneSeconds": [
-        4.5,
         4.8,
-        4.3,
-        4.7,
         4.4,
-        4.6
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     },
     {
@@ -1166,19 +1279,40 @@
       "family": "clay",
       "sceneIds": [
         "story-courtyard-night-push",
-        "story-courtyard-night-pan",
         "hadith-trench-night-sway",
         "adhkar-room-niche-push",
-        "hadith-trench-night-pan",
-        "adhkar-room-niche-sway"
+        "set-02-town-street",
+        "set-03-town-gate",
+        "set-09-night-camp"
       ],
       "sceneSeconds": [
-        4.7,
-        4.3,
-        4.6,
-        4.4,
         4.8,
-        4.5
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
+      ]
+    },
+    {
+      "id": "story-night-six-plates",
+      "topic": "story",
+      "family": "clay",
+      "sceneIds": [
+        "story-courtyard-night-pan",
+        "hadith-trench-night-pan",
+        "adhkar-room-niche-sway",
+        "quran-night-sea-push",
+        "quran-rock-interior-pan",
+        "quran-night-camp-sway"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9,
+        4.3,
+        4.7
       ]
     }
   ]
