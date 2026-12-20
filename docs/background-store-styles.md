@@ -603,6 +603,11 @@ fails the rule however good it looks. Two cells were spent learning that and the
   argument. Its dark share of 0.323 sits three hundredths above the floor, so it is also the thinnest on caption
   space of any plate here. If it is refused, the cell should be re-planned rather than re-made: the subject and the
   reading pull against each other and four failed attempts is enough to know it.
+
+  **Kept with two conditions, set by the owner on 2026-12-20:** it is used as a title plate only and never as a
+  scene, and if a later family turns up a composition that fills that cell better, it is replaced without ceremony
+  rather than defended for having taken five attempts. The unease stays on the record: a composition that is a
+  solution to a constraint set satisfies the checker, and the checker is not the audience.
 - `shadow-tent-haze` (tent / haze) - **kept first time.** Three tents with their guy ropes, a lamp post, a dune
   ridge, a rug, a brazier and saddle bags. Its tent seams and ropes are thin tapering slits rather than drawn
   lines, which is what keeps it inside the rule. Readings: ground p95 198, warm-lit 0.379, cool 0.000, silhouette
