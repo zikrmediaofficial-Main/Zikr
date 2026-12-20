@@ -515,6 +515,15 @@
       "motionScore": 1
     },
     {
+      "id": "painted-courtyard-v1-push",
+      "family": "painted",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-courtyard-v1.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-courtyard-v1.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-desert-campfire-night-pan",
       "family": "painted",
       "topic": "general",
@@ -549,6 +558,15 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-mountain-window-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "painted-river-dusk-push",
+      "family": "painted",
+      "topic": "quran",
+      "path": "media/background-store/plates/painted-river-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-river-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
     },
     {
       "id": "painted-ruins-lantern-night-pan",
@@ -1001,18 +1019,18 @@
       "plateIds": [
         "painted-arcade-night-pan",
         "painted-cave-lantern-night-pan",
-        "painted-desert-campfire-night-pan",
-        "painted-harbour-night-pan"
+        "painted-courtyard-v1-push",
+        "painted-desert-campfire-night-pan"
       ]
     },
     {
       "id": "fam-painted-general-3",
       "topic": "general",
       "plateIds": [
+        "painted-harbour-night-pan",
         "painted-interior-lamp-night-pan",
         "painted-mountain-window-night-pan",
-        "painted-ruins-lantern-night-pan",
-        "painted-street-lantern-night-pan"
+        "painted-ruins-lantern-night-pan"
       ]
     },
     {
