@@ -722,6 +722,78 @@
       "repoPath": "media/background-store/scenes/clay-mosque-night-sway.mp4"
     },
     {
+      "id": "clay-neighbours-door-dusk-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-neighbours-door-dusk.jpg",
+        "plateSha256": "12f7104f626e820c12f57d07528fc25e09252f54d47ce3aedd61d937599549c4",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 381130,
+      "sha256": "004b064b3788a978e8b882b303305fd30022679175be5271664a021a4d8ef925",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.19,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.479,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-neighbours-door-dusk-push.mp4"
+    },
+    {
+      "id": "clay-neighbours-door-dusk-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-neighbours-door-dusk.jpg",
+        "plateSha256": "12f7104f626e820c12f57d07528fc25e09252f54d47ce3aedd61d937599549c4",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 176104,
+      "sha256": "8ba99a61f316c09c4d1a76d17a2746c70e1e2a5ab5db99667dad00202576ee27",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.68,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.491,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-neighbours-door-dusk-sway.mp4"
+    },
+    {
       "id": "clay-niche-dawn-push",
       "topic": "general",
       "family": "clay",

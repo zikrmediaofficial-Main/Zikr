@@ -10,6 +10,7 @@
  *
  * Usage: node scripts/background-store/sequences-families.mjs [--check]
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -25,6 +26,14 @@ const catalogue = JSON.parse(readFileSync(CATALOGUE, "utf8"));
 // built from a rule the picker does not apply. One gate: emit-picker-store decides what a plate is, and
 // this reads that list.
 const STORE = path.join(ROOT, "src/features/videos/data/background-store.json");
+// The store this reads must be the store the CURRENT catalogue describes, not the one from the previous
+// emit: a plate added since then is missing from the store, so the family it belongs to is built without
+// it and the new plate only joins on the run after - every plate took two passes to count. Emit first, then
+// read. The caller's own emit afterwards is what publishes the sequences this file generates.
+execFileSync(process.execPath, [path.join(ROOT, "scripts/background-store/emit-picker-store.mjs")], {
+  cwd: ROOT,
+  stdio: "ignore",
+});
 const store = JSON.parse(readFileSync(STORE, "utf8"));
 const admitted = (store.plates ?? []).map((plate) => ({
   id: plate.id,
