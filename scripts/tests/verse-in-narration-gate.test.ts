@@ -128,6 +128,20 @@ assert.equal(declaredSpan({}), null);
 assert.equal(declaredSpan({ reviewedAgainstRange: { fromAyah: 2, toAyah: 1 }, surahId: 103 }), null);
 assert.deepEqual(declaredSpan(other), { surah: 103, fromAyah: 1, toAyah: 3 });
 
+// The case that stays for good: my own first rewrite of the al-asr reflection, which claimed to refer
+// to the passage while speaking four consecutive words of it. If this ever stops being refused, the
+// gate has been weakened.
+assert.throws(
+  () => assertNoSpokenVerse({
+    category: "other",
+    content: other,
+    script: "سورة العصر قصيرة وحكمها واسع: قسم بالزمن، ثم حكم على الإنسان بالخسارة، ثم استثناء بأربعة: إيمان، وعمل صالح، وتواصٍ بالحق، وتواصٍ بالصبر.",
+    ayahs: ASR,
+  }),
+  /وتواصوا بالحق/,
+  "a reflection that lists the verse's own words is quoting it, not referring to it",
+);
+
 console.log(
   "verse in narration: a spoken verse is refused outside a recitation, the basmala and الحمد لله are not verses when a person says them, and neither exemption carries a passage through",
 );
