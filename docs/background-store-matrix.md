@@ -12,11 +12,11 @@ thing the owner rejected when he saw five night plates with a lantern in each.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | room | painted | clay | painted | ink-wash | clay | clay | charcoal | shadow-theatre | textile |
 | interior | ink-wash | kids | · | painted | clay | paper-cut | stained glass | shadow-theatre | charcoal |
-| courtyard | painted | kids | · | paper-cut | clay | painted | charcoal | ink-wash | textile |
+| courtyard | painted | kids | · | ink-wash | clay | painted | charcoal | · | textile |
 | street | paper-cut | textile | painted | shadow-theatre | painted | clay | stained glass | ink-wash | · |
 | market | painted | textile | · | paper-cut | clay | shadow-theatre | stained glass | · | ink-wash |
 | mosque | stained glass | kids | painted | ink-wash | clay | paper-cut | stained glass | shadow-theatre | textile |
-| ruins | ink-wash | charcoal | shadow-theatre | paper-cut | painted | · | textile | stained glass | · |
+| ruins | ink-wash | charcoal | shadow-theatre | paper-cut | painted | · | textile | stained glass | paper-cut |
 | cave | textile | charcoal | · | ink-wash | paper-cut | painted | · | shadow-theatre | · |
 | water | ink-wash | painted | shadow-theatre | textile | clay | shadow-theatre | painted | paper-cut | charcoal |
 | shore | kids | kids | ink-wash | painted | paper-cut | · | painted | shadow-theatre | painted |
@@ -31,6 +31,12 @@ thing the owner rejected when he saw five night plates with a lantern in each.
 
 · = deliberately empty: the cell does not plausibly sit behind a Quran or adhkar film, or the two
 axes do not meet (a sky at lamplight is not a picture).
+
+Two cells moved on 2026-12-20, and the total is unchanged at 138. `courtyard/dusk` was planned as paper-cut but
+was rendered as one of ink-wash's calibration plates before the grid was checked against the plate, so ink-wash
+takes the cell and paper-cut takes `ruins/haze`, which was empty and is the same idiom (layers receding in haze).
+`courtyard/rain` went empty: with an ink-wash courtyard at dusk already made, a second ink courtyard at rain is
+one subject twice in one style, and the matrix exists to stop exactly that.
 
 ## Style counts
 

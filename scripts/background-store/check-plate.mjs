@@ -33,7 +33,24 @@ const image = arg("--image", "");
 // plate's own filename prefix (kids-…, painted-…, clay-…, paper-…, promo-…) and --family overrides it.
 // An unknown prefix with no --family is an error rather than a default, because a wrong verdict that
 // looks like a right one is the failure this file exists to prevent.
-const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo"];
+const FAMILY_PREFIXES = ["kids", "painted", "clay", "paper", "promo", "ink-wash"];
+// The one ink-wash plate allowed to carry no warm accent. The owner's ruling: a family needs one cold plate and
+// an overcast shore is the right place for it, but the absence has to be a decision on one named plate, not a
+// drift that starts wherever a prompt forgot the stroke. Any other ink-wash plate measuring 0 fails.
+const UNACCENTED_INK_PLATES = ["ink-wash-shore-overcast.jpg"];
+// The accent's ceiling is per plate, and the family's normal ceiling is 0.0092 - the loudest accent of the ten
+// plates made without a light source in the frame. One plate is allowed more: market/haze carries a hanging lamp,
+// the warm comes off it, and the owner's reading is that the accent reads as canvas in lamplight rather than as a
+// stripe. Named here so the exception is a decision recorded against a plate, not a ceiling that drifts upward.
+// A later plate with no lamp in it that comes back above 0.0092 is a fault.
+const INK_ACCENT_CEILING = 0.0091;
+const INK_ACCENT_CEILINGS = { "ink-wash-market-haze.jpg": 0.0211 };
+// The accent's floor. "One warm accent" is a rule about something visible, and a check that only asked for a
+// share above zero passed a plate whose ochre measured 0.0002 and could not be found by eye - presence where the
+// rule is about effect. The floor is set from the family, not picked: the accented plates read 0.0006 (water/
+// dawn, a thin stroke along the boat), 0.0012, 0.0018, 0.0020, 0.0036, 0.0037, 0.0047, 0.0049, 0.0079, 0.0092.
+// The lowest genuine accent is 0.0006, so the floor sits just under it at 0.0005; the plate that prompted the
+// floor read 0.0002.
 const explicitFamily = arg("--family", null);
 const base = image.split("/").pop().toLowerCase();
 const familyFromName = FAMILY_PREFIXES.find((f) => base.startsWith(`${f}-`) || base.startsWith(`${f}_`));
@@ -101,7 +118,7 @@ if (args.includes("--calibrate")) {
 }
 
 if (!image) {
-  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo] [--json]");
+  console.error("usage: check-plate.mjs --image <path> [--family kids|painted|clay|paper|promo|ink-wash] [--json]");
   process.exit(2);
 }
 if (!family) {
@@ -611,7 +628,121 @@ if (family === "promo") {
   process.exit(report.verdict === "pass" ? 0 : 1);
 }
 
-report.checks = family === "kids"
+/**
+ * The ink-wash family's own reading, made executable, so its failure sentence is a measurement and not a
+ * preference: *if the frame is grey fog with no dry edge anywhere, it is not ink.*
+ *
+ * Three properties, all taken from the register's material rules, each calibrated on the three calibration
+ * plates and on two controls built from the failure sentence itself:
+ *
+ * - `dryEdgeIsContent`: the share of neighbouring pixel pairs that step by 8 levels or more. The dried edge
+ *   is the thing the family is named for, and this is what "there is an edge somewhere" means as a number.
+ *   Calibration plates 0.252, 0.270, 0.190. A pure vertical gradient (the fog control) measures 0.000, and
+ *   the same calibration plate blurred at 18px - grey fog *made from a good plate*, so it has the right
+ *   values and no edges - measures 0.008. The floor is 0.06, three times under the lowest plate and seven
+ *   times over the blur.
+ * - `paperIsLight` and `inkIsDark`: the 98th and 2nd luminance percentiles. Bare paper is the light in this
+ *   family, so the top of the range has to be paper, and the ink has to actually be dark. Plates 224-239
+ *   against a floor of 190, and 39, 43, 88 against a ceiling of 100. The fog control sits at 211 and 124:
+ *   it has paper light and no ink, which is exactly what a grey field is.
+ * - `paletteClean`: neutral ink, one warm accent, nothing else. The accent is read as the share of strongly
+ *   ochre pixels, not as `warmShare` and not as the largest bright blob. Both of those are brightness
+ *   readings, and in this family bare paper is the light: the room at dusk has its doorway and the light on
+ *   the floor joined into one bright region of 0.127 of the frame - the register's own composition - so a
+ *   brightness ceiling would refuse the family for doing what it is told. The plates measure 0.0005 to
+ *   0.0082 of ochre; a solid ochre field measures 1.000.
+ *
+ * What it does not catch, written down so the next person knows its shape: a multi-colour watercolour whose
+ * colours happen to be neutral; a wash with one hard edge and soft fog everywhere else; bloom structure that
+ * is absent while edges are present; and every question of composition. Those are eye checks. This exists to
+ * catch the cheap failure - a grey field - so the eye is spent on the expensive ones.
+ */
+function inkWashStats() {
+  const sorted = Array.from(lum).sort((a, b) => a - b);
+  const at = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * q)))];
+  let steps = 0, pairs = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W - 1; x += 1) { if (Math.abs(lum[y * W + x + 1] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
+  for (let y = 0; y < H - 1; y += 1) for (let x = 0; x < W; x += 1) { if (Math.abs(lum[(y + 1) * W + x] - lum[y * W + x]) >= 8) steps += 1; pairs += 1; }
+  // The warm accent, as a share of strongly ochre pixels. This is measured here rather than reused from
+  // `warmShare`, because `warmShare` is a *brightness* reading (pixels above the highlight threshold) and in
+  // this family bare paper is the light: the room at dusk has a doorway and the light it throws on the floor
+  // joined into one bright blob of 0.127 of the frame, which is the register's own composition, not a second
+  // warm source. The accent is a hue, so it is read as a hue: red 55+ above blue, and not so dark that the
+  // measurement is noise. Calibration plates 0.0005 / 0.0018 / 0.0048 / 0.0082; a solid ochre field, the
+  // control for "the accent became the picture", measures 1.000. The ceiling is 0.05.
+  // Neutrality: the ink must be neutral, not merely free of green and violet. The greenShare and purpleShare
+  // readings cannot see a *blue* cast, so a plate whose shadows drifted to indigo passed every number the
+  // family had while sitting in a different palette from its siblings - one hue too many, which the owner
+  // caught by eye. This measures it: the share of non-accent pixels whose Lab b* is below -3, i.e. actually
+  // blue rather than warm-neutral paper. Measured across the ten plates: nine read 0.0000, the indigo one
+  // 0.0262. Ceiling 0.005. The 5th percentile of b* is printed beside it as the evidence, because a share can
+  // hide a small very-blue region that a percentile will not.
+  // The accent is also measured at delivery size, and the floor is set from that reading, not from the thumbnail
+  // the rest of the checker reads. The reason is the owner's: these are film backgrounds at 1080p, and an accent
+  // visible where it will be seen but invisible at 216x384 is not a defect in the plate - it is an instrument
+  // calibrated at the wrong resolution. Two plates in one session were re-made for exactly that, which is the
+  // cost of measuring the wrong size: good work refused.
+  const accentAt = (width, height) => {
+    const raw2 = execFileSync("ffmpeg", ["-v", "error", "-i", image, "-vf", `scale=${width}:${height},format=rgb24`, "-f", "rawvideo", "-"], { maxBuffer: 64 * 1024 * 1024 });
+    let n = 0;
+    for (let i = 0; i < raw2.length; i += 3) {
+      if (raw2[i] - raw2[i + 2] >= 55 && raw2[i] >= 110) n += 1;
+    }
+    return { px: n, share: Math.round((n / (width * height)) * 10000) / 10000 };
+  };
+  const delivery = accentAt(1080, 1920);
+  let accent = 0;
+  let blue = 0;
+  let kept = 0;
+  const bStars = [];
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const { r, g, b } = px(x, y);
+    if (r - b >= 55 && r >= 110) { accent += 1; continue; }
+    kept += 1;
+    const lin = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const R = lin(r), G = lin(g), B = lin(b);
+    const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047;
+    const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    const Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const bStar = 200 * (f(Y) - f(Z));
+    if (bStar < -3) blue += 1;
+    bStars.push(bStar);
+  }
+  bStars.sort((a, b) => a - b);
+  return {
+    inkP2: at(0.02),
+    paperP98: at(0.98),
+    dryEdge: Math.round((steps / pairs) * 1000) / 1000,
+    accentShare: Math.round((accent / (W * H)) * 10000) / 10000,
+    accentPx: accent,
+    deliveryAccentPx: delivery.px,
+    deliveryAccentShare: delivery.share,
+    blueShare: Math.round((blue / Math.max(1, kept)) * 10000) / 10000,
+    bStarP05: Math.round(bStars[Math.round((bStars.length - 1) * 0.05)] * 100) / 100,
+  };
+}
+
+report.checks = family === "ink-wash"
+  ? (() => {
+      const ink = inkWashStats();
+      report.ink = ink;
+      return {
+        ...commonChecks,
+        dryEdgeIsContent: ink.dryEdge >= 0.06,
+        paperIsLight: ink.paperP98 >= 190,
+        inkIsDark: ink.inkP2 <= 100,
+        paletteClean:
+          report.greenShare < 0.03 &&
+          report.purpleShare < 0.03 &&
+          ink.deliveryAccentShare <= (INK_ACCENT_CEILINGS[base] ?? INK_ACCENT_CEILING),
+        // One warm stroke, or the one plate named above and nothing else. See UNACCENTED_INK_PLATES.
+        // The floor is read at delivery size; the 216x384 share is reported beside it as a warning, never a refusal.
+        accentIsDeliberate: ink.deliveryAccentShare >= 0.0005 || UNACCENTED_INK_PLATES.includes(base),
+        inkIsNeutral: ink.blueShare <= 0.005,
+      };
+    })()
+  : family === "kids"
   ? {
       ...commonChecks,
       // One sun: a bright frame with one quadrant clearly brighter than the one opposite it, which is a
@@ -682,5 +813,6 @@ if (args.includes("--json")) {
 } else {
   const line = Object.entries(report.checks).map(([k, v]) => `${v ? "ok" : "FAIL"} ${k}`).join("  ");
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
+  if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.deliveryAccentShare} at delivery (${report.ink.deliveryAccentPx} px) / ${report.ink.accentShare} at 216x384 (${report.ink.accentPx} px${report.ink.accentShare < 0.0005 ? ", below the floor at thumbnail size - warning only" : ""})  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }
