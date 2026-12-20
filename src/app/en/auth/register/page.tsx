@@ -10,6 +10,9 @@ import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
  * to create an account at all. This is the same shape as the sign-in mirror: the form is the
  * Arabic tree's component, and this file only puts it inside the English root layout so the
  * document declares English and the chrome is English.
+ *
+ * resource-gate: cache static the form is client-side and this page reads nothing at render
+ * resource-gate: cost requests=0 bytes=0
  */
 export default withEnglishLocale(ArabicPage);
 

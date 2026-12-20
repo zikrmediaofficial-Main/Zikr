@@ -51,6 +51,10 @@ if (!existsSync(join(enDir, "layout.tsx"))) {
  */
 const HANDWRITTEN = new Set([
   join(enDir, "auth", "login", "page.tsx"),
+  // The sign-up page, for the same reason as the sign-in page: without it an English reader who
+  // chose English had no way to create an account, and /en/auth/register answered 404 while the
+  // Arabic page answered 200. Hand-written, so the generator must not delete it as stale.
+  join(enDir, "auth", "register", "page.tsx"),
   // The rest of the sign-in surface an English reader can reach: the request page the login page
   // links to, and the page the recovery link lands on.
   join(enDir, "auth", "forgot", "page.tsx"),
