@@ -78,3 +78,20 @@ spending generations on it.
 
 **Known weakness.** Architecture built from cut pieces wants to grow thickness; the fix belongs in the
 material rules above, not in one prompt.
+
+## Painted (gouache and tempera)
+
+The third family. Opaque matte paint on paper: flat poster-like colour areas with soft blended edges, visible brush strokes and dry-brush edges, no line art, no cel shading, no glow effects. Same night discipline as the other two families: deep indigo and prussian blue first, one warm amber light as the only light, cream and bone on the lit surfaces, cool indigo and teal in shadow.
+
+Two rules the first two plates taught, both cheap to state and expensive to miss:
+
+- **Paint has to reach all four frame edges.** The first painted plate came back with bare toned paper left around the image, which reads as a print on a page, not a place. A video background cannot carry an unpainted margin, so the prompt now says the painting fills the frame edge to edge, no painted border, no vignette.
+- **No green, stated as a colour and not as an absence.** The first plate put a green palm in a courtyard whose palette has no green. Naming the alternative in the prompt - a bare trunk with dried ochre fronds - is what worked; naming only the absence did not.
+
+Accepted plate: `painted-courtyard-night` (courtyard at night, well, gate, bare palm, one hanging lantern).
+
+## What the lane taught about clay
+
+A deep town lane was tried twice and dropped twice. Both prompts pulled the receding buildings into smooth stone masonry with fine bevels while the near wall stayed thumb-pressed clay, so a single frame carried two materials, which is the failure the clay lock names. The first attempt also lit a string of lanterns across the lane, which is more than one light.
+
+So: clay holds at close walls, interiors and trenches. A lane that recedes to a vanishing point drifts to stone. The idea is dropped, not pending - if a town street is needed it comes from the paper-cut family, which already has one (`adhkar-lane-paper-night`).
