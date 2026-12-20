@@ -1,0 +1,35 @@
+{
+  "note": "Films the site serves from its own deployment. A row's metadata.videoUrl may name /videos/<file> only for an entry listed here.",
+  "films": [
+    {
+      "file": "auto-quran-khatmah-15-30-5d6e00206660e21c.mp4",
+      "bytes": 17324351,
+      "sha256": "5d6e00206660e21cd928a6eeb3a3809412c7ce0dda0c372e1863cf098a41c89b"
+    },
+    {
+      "file": "auto-quran-khatmah-13-27-53f05286670db0f8.mp4",
+      "bytes": 11093309,
+      "sha256": "53f05286670db0f87fb41b32bf29760039e49357adbb60945a993eff9a29e289"
+    },
+    {
+      "file": "auto-adhkar-evening-15-8b791073c691718c.mp4",
+      "bytes": 6670851,
+      "sha256": "8b791073c691718c116de424c4a409b863d72690d841c83d3c0b477fec33d7fc"
+    },
+    {
+      "file": "auto-quran-khatmah-9-19-3a6b4af7f3a172a0.mp4",
+      "bytes": 5746851,
+      "sha256": "3a6b4af7f3a172a0d51e0fa68e88d4e5f606d18f95ed4f818701b6f2fc7d3683"
+    },
+    {
+      "file": "auto-adhkar-evening-9-9b5c6a242b494f2b.mp4",
+      "bytes": 4817074,
+      "sha256": "9b5c6a242b494f2ba23f8551792078120c489648535e61b59089650cf5fc60ba"
+    },
+    {
+      "file": "auto-a6f7ba36-30bc-4230-aba2-1083778f84d6-1c289159ecd565cd.mp4",
+      "bytes": 14603779,
+      "sha256": "1c289159ecd565cd061cf2f41bea2c242fd4c74788fa4c5042bdb50bd7ac6b7c"
+    }
+  ]
+}
