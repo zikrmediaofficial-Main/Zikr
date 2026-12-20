@@ -144,6 +144,7 @@ import {
   buildVideoRequestClaimFilter,
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
+  isPlacementOnlyRequest,
   resolveClaimedLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
 import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
@@ -6972,7 +6973,7 @@ export async function recoverPendingVideoSocialQueueEnqueues(
  */
 export async function revalidateLegacyRendersWithP08(
   limit = 3,
-): Promise<{ checked: number; passed: number; requeued: number; failed: number }> {
+): Promise<{ checked: number; passed: number; requeued: number; failed: number; needsReplacement: number }> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
     video_url: string | null;
@@ -6982,6 +6983,9 @@ export async function revalidateLegacyRendersWithP08(
     category: string | null;
   }>>(
     "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
+      // A film the owner has accepted as it stands is not screened again: the screen would refuse it a
+      // second time and, before the placement guard below existed, put it straight back in the queue.
+      "&content->ownerAcceptance=is.null&content->p08Refusal=is.null" +
       "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
@@ -6998,6 +7002,7 @@ export async function revalidateLegacyRendersWithP08(
   let passed = 0;
   let requeued = 0;
   let failed = 0;
+  let needsReplacement = 0;
   for (const row of rows ?? []) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
@@ -7110,6 +7115,50 @@ export async function revalidateLegacyRendersWithP08(
         }
         continue;
       }
+      // A film placed by hand cannot be rendered again: the row holds the film and no narration, so
+      // sending it back to pending only feeds the render queue work it can never do. Its own terminal
+      // state names the criterion, and the row stays out of the queue until a person replaces the film.
+      if (isPlacementOnlyRequest(row)) {
+        const replaced = await supabaseServerAdminRequest<Array<{ id: string }>>(
+          "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+            "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+            body: JSON.stringify({
+              status: "needs_replacement",
+              next_retry_at: null,
+              error_message: "الفيلم الموضوع يدويًا رفضه الفحص الفني P08، ويحتاج إلى استبدال بفيلم مصحح.",
+              error_details: message.slice(0, 2000),
+              updated_at: new Date().toISOString(),
+            }),
+          },
+        ).catch(() => [] as Array<{ id: string }>);
+        if (replaced?.[0]?.id) needsReplacement += 1;
+        else {
+          // The status check may not allow needs_replacement yet: the migration that widens it ships
+          // with this change. Falling back to failed keeps the criterion on the row rather than
+          // losing it, which is the one outcome that would make the refusal invisible again.
+          const fallback = await supabaseServerAdminRequest<Array<{ id: string }>>(
+            "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
+              "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+              body: JSON.stringify({
+                status: "failed",
+                next_retry_at: null,
+                error_message: "الفيلم الموضوع يدويًا رفضه الفحص الفني P08، ويحتاج إلى استبدال بفيلم مصحح.",
+                error_details: message.slice(0, 2000),
+                updated_at: new Date().toISOString(),
+              }),
+            },
+          ).catch(() => [] as Array<{ id: string }>);
+          if (fallback?.[0]?.id) needsReplacement += 1;
+          else failed += 1;
+        }
+        continue;
+      }
       const requeuedRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at),
@@ -7131,7 +7180,7 @@ export async function revalidateLegacyRendersWithP08(
       await rm(temp, { recursive: true, force: true }).catch(() => undefined);
     }
   }
-  return { checked, passed, requeued, failed };
+  return { checked, passed, requeued, failed, needsReplacement };
 }
 
 
@@ -7296,7 +7345,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     if (!recovered?.[0]) continue;
   }
   const candidateLimit = Math.max(1, Math.min(10, limit));
-  const eligibleFilter = `status=in.(pending,retry_wait)&or=(status.eq.pending,next_retry_at.lte.${encodeURIComponent(new Date().toISOString())})&select=id,title,description,category,content,status,automation_key,error_message,error_details,generation_attempts,next_retry_at,updated_at,duration&order=created_at.asc&limit=${candidateLimit}`;
+  // Placement rows are read and then dropped instead of being excluded in the query: PostgREST's
+  // `neq` does not match NULL, and "no placement key at all" is what a real render request carries.
+  // The read is widened so a batch of placement rows cannot crowd real requests out of the claim.
+  const readLimit = candidateLimit * 4;
+  const eligibleFilter = `status=in.(pending,retry_wait)&or=(status.eq.pending,next_retry_at.lte.${encodeURIComponent(new Date().toISOString())})&select=id,title,description,category,content,status,automation_key,error_message,error_details,generation_attempts,next_retry_at,updated_at,duration&order=created_at.asc&limit=${readLimit}`;
   let rows: GeneratedRequest[] = [];
 
   if (Number.isInteger(priorityDay)) {
@@ -7305,9 +7358,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       `/rest/v1/video_generation_requests?automation_key=like.*:${priorityDay}:*&${eligibleFilter}`,
     );
     rows = [...new Map((prioritized ?? []).map((request) => [request.id, request])).values()]
-      .slice(0, candidateLimit);
+      .slice(0, readLimit);
 
-    if (rows.length < candidateLimit) {
+    if (rows.length < readLimit) {
       const backlog = await supabaseServerAdminRequest<GeneratedRequest[]>(
         `/rest/v1/video_generation_requests?${eligibleFilter}`,
       );
@@ -7315,13 +7368,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       rows = [
         ...rows,
         ...(backlog ?? []).filter((request) => !seen.has(request.id)),
-      ].slice(0, candidateLimit);
+      ].slice(0, readLimit);
     }
   } else {
     rows = (await supabaseServerAdminRequest<GeneratedRequest[]>(
       `/rest/v1/video_generation_requests?${eligibleFilter}`,
     )) ?? [];
   }
+
+  // A placement row records a film that already exists, so claiming one can only end in a refusal.
+  const placementRows = rows.filter((request) => isPlacementOnlyRequest(request)).length;
+  if (placementRows > 0) {
+    console.log(`[template-video] skipped ${placementRows} placement row(s): a handmade film is not a render request.`);
+  }
+  rows = rows.filter((request) => !isPlacementOnlyRequest(request)).slice(0, candidateLimit);
 
   let processed = 0;
   let succeeded = 0;

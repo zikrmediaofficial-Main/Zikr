@@ -3,7 +3,27 @@ export type VideoRequestClaimCandidate = {
   status: string;
   updated_at?: string | null;
   next_retry_at?: string | null;
+  content?: unknown;
 };
+
+/**
+ * A row that records a film placed by hand is not a render request.
+ *
+ * The manual-episode route writes a row whose content carries `placement: "manual"`, and a handmade
+ * film carries `handmade: true`, together with the film's own URL and a note saying the pipeline did
+ * not produce it. There is no narration, template version or source hash to render from, so a claim
+ * on one of these can only end in a refusal.
+ *
+ * On 2026-12-20 six of them were claimed by the 04:14Z run after a P08 revalidation put them back to
+ * pending, and each spent three attempts before landing as `failed` with a message about a narration
+ * length that none of them has.
+ */
+export function isPlacementOnlyRequest(request: { content?: unknown } | null | undefined): boolean {
+  const content = request?.content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return false;
+  const record = content as Record<string, unknown>;
+  return record.placement === "manual" || record.handmade === true;
+}
 
 function timestamp(value: unknown): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -22,6 +42,8 @@ export function buildVideoRequestClaimFilter(
   const updatedTimestamp = timestamp(updatedAt);
   if (!id || !updatedAt || nowTimestamp === null || updatedTimestamp === null) return null;
   if (status !== "pending" && status !== "retry_wait") return null;
+  // A handmade film is a record of work already done, not work to claim.
+  if (isPlacementOnlyRequest(candidate)) return null;
 
   const filters = [
     `id=eq.${encodeURIComponent(id)}`,
