@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { assertQueueMediaUrl, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
+import { assertQueueCaption, assertQueueMediaUrl, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 
 // The reader drops anything that is not an absolute https URL and renders a bare card. The writer
 // must refuse it instead of writing a row that looks fine and renders nothing.
@@ -21,3 +21,12 @@ assert.throws(
 );
 
 console.log("Queue media guard passed: what the reader cannot render never reaches the table.");
+
+// The caption is what the channel will say: an affiliate block must never reach a queue row.
+assert.throws(
+  () => assertQueueCaption("دعاء اليوم\n\nرابط إعلاني خارجي — قد يفتح عروضًا أو صفحات لدى جهات أخرى:\n#رابط_إعلاني #عروض_خارجية\nhttps://uplcm.com/4/12171895"),
+  /affiliate block/,
+  "a caption carrying the affiliate block must be refused",
+);
+assert.throws(() => assertQueueCaption("see https://uplcm.com/4/1 for offers"), /affiliate block/);
+assert.equal(assertQueueCaption("دعاء اليوم\n\nالمصدر: https://sunnah.com\nhttps://zikrmediaofficial.dpdns.org/dua"), "دعاء اليوم\n\nالمصدر: https://sunnah.com\nhttps://zikrmediaofficial.dpdns.org/dua");

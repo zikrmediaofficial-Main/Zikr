@@ -134,7 +134,7 @@ import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../sr
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
 import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
-import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
+import { assertQueueCaption, generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
 import {
   AI_VISUAL_POLICY_VERSION,
@@ -6487,12 +6487,12 @@ export async function queueSocialItems(
     content_type: `${request.category || "content"}_video`,
     content_id: request.id,
     title: request.title,
-    body: enqueueCaption([
+    body: assertQueueCaption(enqueueCaption([
       buildAutomatedSocialCaption(request, `${siteUrl()}${publicPath}`),
       content.audience === "kids" && typeof content.seriesTitle === "string"
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
-    ].filter(Boolean).join("\n\n")),
+    ].filter(Boolean).join("\n\n"))),
     video_url: mediaUrl,
     target_platforms: queueTargets,
     status: "queued",

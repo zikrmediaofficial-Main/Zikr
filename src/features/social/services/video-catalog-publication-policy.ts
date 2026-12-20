@@ -87,6 +87,28 @@ export function assertQueueMediaUrl(value: string, field = "video_url"): string 
   return trimmed;
 }
 
+/**
+ * A caption is what the channel will say, and an affiliate block must never be part of it.
+ *
+ * 109 published rows carry one today: a three-line block ending in an affiliate URL, added by a
+ * generator that no longer does it. The block is live in the descriptions those rows produced, so
+ * the cleanup is on the platform, not in the record. This guard is the other half - it refuses a
+ * composed caption that contains the host or the hashtag, so no future row can be written with one.
+ * Source assertions already cover the two modules that injected it; this covers the caption itself,
+ * whatever builds it.
+ */
+const AFFILIATE_CAPTION_MARKERS = [/uplcm\.com/i, /#رابط_إعلاني/];
+
+export function assertQueueCaption(body: string): string {
+  const marker = AFFILIATE_CAPTION_MARKERS.find((pattern) => pattern.test(body));
+  if (marker) {
+    throw new Error(
+      `a caption must not carry an affiliate block (matched ${String(marker)}); the caption is what the channel will say`,
+    );
+  }
+  return body;
+}
+
 export function resolveSocialVideoMediaUrl(input: {
   queuedVideoUrl: string | null | undefined;
   catalogVideoUrl: string | null | undefined;
