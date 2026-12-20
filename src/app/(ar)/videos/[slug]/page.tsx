@@ -109,6 +109,10 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       directVideoUrl = null;
     }
   }
+  // A film whose platform copy will not play is served from our own master instead, while the
+  // platform link stays on the page. The row keeps its youtube_id: the marker changes what this
+  // page plays, not what the row records or what the channel shows.
+  const prefersMasterPlayback = video.metadata?.playbackSource === "master" && Boolean(directVideoUrl);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
 
   const facts = [
@@ -126,7 +130,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       facts={facts}
     >
       <div className="space-y-8">
-        {video.youtubeId ? (
+        {video.youtubeId && !prefersMasterPlayback ? (
           <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
             <iframe
               width="100%"
@@ -150,6 +154,19 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
             >
               متصفحك لا يدعم تشغيل الفيديو.
             </video>
+          </div>
+        ) : null}
+
+        {prefersMasterPlayback && video.youtubeId ? (
+          <div className="flex justify-center">
+            <a
+              href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-brand-gold/30 px-3 py-2 text-sm text-brand-emeraldDeep/80 transition hover:bg-brand-gold/10"
+            >
+              شاهد على يوتيوب
+            </a>
           </div>
         ) : null}
 

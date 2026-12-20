@@ -8,7 +8,7 @@ import { defaultOgImage } from "@/lib/site";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
 import { resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "./video-media-contract";
-import { isGeneralAudienceVideoMetadata } from "./video-audience-visibility";
+import { isGeneralAudienceVideoMetadata, isSiteHiddenVideoMetadata } from "./video-audience-visibility";
 import { isKidsVideoGenerationRequestContent } from "@/features/kids/services/kids-video-request-visibility";
 import {
   buildVideoApprovalSnapshotHashForRequest,
@@ -101,7 +101,11 @@ async function readVideos(
     return [];
   });
 
-  const renderableRows = rows.filter((row) => isGeneralAudienceVideoMetadata(row.metadata) && isPubliclyRenderableVideo(row));
+  const renderableRows = rows.filter((row) =>
+    !isSiteHiddenVideoMetadata(row.metadata) &&
+    isGeneralAudienceVideoMetadata(row.metadata) &&
+    isPubliclyRenderableVideo(row),
+  );
   const generalVideos: Video[] = renderableRows.map(r => ({
     id: r.id as string,
     title: r.title as string,
@@ -191,6 +195,8 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
     console.error("[content] Failed to fetch video by slug:", error);
     return [];
   });
+
+  if (rows.length && isSiteHiddenVideoMetadata(rows[0].metadata)) return null;
 
   if (!rows.length) {
     const kidsSuitableVideo = await getKidsGeneratedVideoBySlug(slug).catch((error) => {

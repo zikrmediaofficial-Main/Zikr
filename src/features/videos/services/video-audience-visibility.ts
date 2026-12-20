@@ -180,3 +180,18 @@ export function isKidsVideoSource(value: unknown): boolean {
     sourceIds.some((id) => id.startsWith("kids-series:")) ||
     hasExplicitKidsVideoIntentMarker(record);
 }
+
+/**
+ * A row the site must not show, while the row itself keeps its published state.
+ *
+ * On 20 December 2026 eleven published films embedded a YouTube player that would not play. Ten of
+ * them also had an empty card body, so repointing them at our own master would have restored the
+ * empty-card defect the adhkar replacement exists to remove. Taking the cards down was the right
+ * move, but `published` is a statement about the row, and the platform copy, and the audit trail -
+ * flipping it to hide a card would have changed all three. So the site reads one marker instead:
+ * `metadata.siteHidden === true` hides the card, and clearing the field brings it back.
+ */
+export function isSiteHiddenVideoMetadata(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return (value as Record<string, unknown>).siteHidden === true;
+}
