@@ -784,3 +784,22 @@ the reflectivity has to be clay's, or the object looks like a different substanc
 
 `clay-neighbours-door-dusk` (same session) is the reference for a clay plate with a light source inside it: the
 open doorway is the only deep dark, the lamp inside is a small glow, and nothing in the picture is glossy.
+
+### Two rules the store's own bookkeeping needs (decided 20 Dec, enforced with the ingest guard)
+
+**A family name is a closed set.** The paper-cut plates entered the store under the family `paper` while the two
+that were already there said `paper-cut`, because one run was told `--family paper` and nothing checked the label
+against the plates around it. Two names for one style is two families that never pair in a sequence, and no check
+noticed - the fourth time tonight the catalogue and the files disagreed about what exists. The rule: a plate's
+family must be one of the families the store already holds, and a plate whose family is not in that set is
+**refused at ingest** with the unknown name and the set it was compared against, rather than retagged by hand.
+Adding a genuinely new family is then a deliberate act that names the family and its checker, not a side effect of
+a flag on a script.
+
+**Paper-cut is judged on sway, not on push.** Paper is flat by construction: the layers have no thickness and the
+camera has nothing to move toward, so a push changes about a third of the frame - under the 50% floor - on every
+paper plate, every time. `paper-room-table-night` measured 33.3% on push and 75% on sway. A floor one family can
+never clear is the same defect as a check that measures its own fixture: it refuses the family's correct work and
+says nothing true about the picture. So paper-cut plates are **admitted on the sway move alone**, and the store
+records why, in the same way a plate whose push fails keeps its sway. The other families keep the push floor; the
+exemption is paper-cut's because a still paper scene is the family's correct form, not a compromise.
