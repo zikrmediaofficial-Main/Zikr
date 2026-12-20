@@ -29,6 +29,9 @@ on:
 
 permissions:
   contents: write
+  # Opening the manifest pull request. Without this the token can push a branch but not ask for a
+  # review, which is the whole point of pushing a branch here.
+  pull-requests: write
 
 concurrency:
   group: promo-render-${{ inputs.slug }}
@@ -149,13 +152,39 @@ jobs:
           git config user.email "promo-render@zikrmediaofficial.dpdns.org"
           git add src/features/promos/data/promo-library.json
           git commit -m "chore(promos): ${{ inputs.slug }} re-rendered and uploaded"
-          git push origin "HEAD:${{ github.ref_name }}"
+          # main does not accept a direct push. On 2026-12-19 run 50556174152 uploaded overview,
+          # wrote the manifest and then died here on
+          #   remote: error: GH006: Protected branch update failed for refs/heads/main.
+          #   remote: error: Changes must be made through a pull request.
+          # which reads as a failed upload and is not one: the film was already on Cloudinary and
+          # the manifest was already written. The manifest goes to a branch and a pull request,
+          # which is the door the protection leaves open.
+          branch="promo-render/${{ inputs.slug }}-${{ github.run_id }}"
+          git push origin "HEAD:refs/heads/${branch}"
           sha=$(git rev-parse HEAD)
+          compare="${{ github.server_url }}/${{ github.repository }}/compare/main...${branch}?expand=1"
+          pr_url=""
+          if GH_TOKEN="${GITHUB_TOKEN}" gh pr create --base main --head "${branch}" \
+               --title "chore(promos): ${{ inputs.slug }} re-rendered and uploaded" \
+               --body "Re-rendered \`${{ inputs.slug }}\` from run ${{ github.run_id }} and uploaded it to Cloudinary. The manifest is the only change; the film is not in the tree. Opened by the render workflow because main does not accept a direct push." \
+               > "$RUNNER_TEMP/pr-url.txt" 2> "$RUNNER_TEMP/pr-err.txt"; then
+            pr_url=$(cat "$RUNNER_TEMP/pr-url.txt")
+          else
+            # A repository can refuse pull requests from Actions. The branch is pushed either way,
+            # so the manifest is not lost - it is one click from a review.
+            echo "::warning::the pull request was not opened automatically: $(cat "$RUNNER_TEMP/pr-err.txt")"
+            echo "::warning::open it from ${compare}"
+          fi
           {
-            echo "### manifest committed"
+            echo "### manifest committed to a branch"
             echo ""
+            echo "- branch: \`${branch}\`"
             echo "- commit: \`$sha\`"
-            echo "- branch: \`${{ github.ref_name }}\`"
+            if [ -n "${pr_url}" ]; then
+              echo "- pull request: ${pr_url}"
+            else
+              echo "- open the pull request: ${compare}"
+            fi
             echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-          echo "manifest committed as $sha on ${{ github.ref_name }}"
+          echo "manifest committed as $sha on ${branch}"
