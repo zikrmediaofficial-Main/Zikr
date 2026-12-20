@@ -16,6 +16,11 @@ const ignores = [
   // Quality Gate builds the boundary-test bundle here in CI; neither is source, and linting a bundled
   // react-dom copy reports rules-of-hooks errors in minified vendor code.
   ".preview/**",
+  // A preload shim, not application source: the build loads it with NODE_OPTIONS=--require, which
+  // needs CommonJS. It is the only .cjs in the tree, and the config that applies to it declares
+  // react-hooks rules without the plugin, which is a fatal error rather than a finding. It is
+  // covered by scripts/tests/build-rest-counter.test.ts, which is linted like any other test.
+  "scripts/build-rest-counter.cjs",
 ];
 
 const config = [
