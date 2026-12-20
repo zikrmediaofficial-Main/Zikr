@@ -362,6 +362,78 @@
       "repoPath": "media/background-store/scenes/clay-desert-overcast-sway.mp4"
     },
     {
+      "id": "clay-doorway-night-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-doorway-night.jpg",
+        "plateSha256": "ea95d0ce7103bf21a1071c4625cef6b468e1262cc567cd4ee194c0d34086da65",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 322605,
+      "sha256": "0433caeb54acad66afc91b3286758d93cadbbad49319d7796ecdda396975666e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.76,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.375,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-doorway-night-push.mp4"
+    },
+    {
+      "id": "clay-doorway-night-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-doorway-night.jpg",
+        "plateSha256": "ea95d0ce7103bf21a1071c4625cef6b468e1262cc567cd4ee194c0d34086da65",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 146332,
+      "sha256": "217eb9ce798d5d25658eda8b9afe9b3530c3d0bdd6d8baef00deeceec99117c0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.53,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.392,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-doorway-night-sway.mp4"
+    },
+    {
       "id": "clay-mosque-dawn-push",
       "topic": "general",
       "family": "clay",
