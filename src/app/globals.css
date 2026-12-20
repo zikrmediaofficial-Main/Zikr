@@ -1391,18 +1391,6 @@ footer {
   }
 }
 
-/* A row that would wrap is measured as one unbroken line, so the fit below can
-   see how wide the printed line really is. */
-.mushaf-lines-measuring .mushaf-line {
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-}
-
-/* A line that does not reach the far margin is centred rather than stretched. */
-.mushaf-line-short {
-  justify-content: center;
-}
-
 .mushaf-line {
   display: flex;
   justify-content: space-between;
@@ -1411,6 +1399,23 @@ footer {
   white-space: nowrap;
   gap: 0.18em;
 }
+
+/* The opening leaf is a display page, and print centres it: Al-Fatiha's seven
+   lines are all shorter than the measure, and justifying four or five words
+   across it scatters them instead of setting a line. Declared after
+   .mushaf-line because both are one class deep on the row. */
+.mushaf-lines-display .mushaf-line {
+  justify-content: center;
+}
+
+/* A row that would wrap is measured as one unbroken line, so the fit below can
+   see how wide the printed line really is. This has to come after the centring
+   rule above: while measuring, the row is neither centred nor justified. */
+.mushaf-lines-measuring .mushaf-line {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
 
 .mushaf-line-band,
 .mushaf-line-basmala {
