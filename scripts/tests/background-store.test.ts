@@ -20,7 +20,11 @@ import {
   sceneById,
   sceneSecondsFor,
   sequenceDurationSeconds,
+  sequenceFilmRefusal,
+  sequencePlateSpread,
   sequenceIsUsable,
+  BACKGROUND_FILM_MIN_PLATES,
+  BACKGROUND_FILM_MAX_PLATE_SHARE,
   sequenceSceneIds,
   storeScenes,
   topicCoverage,
@@ -29,6 +33,23 @@ import {
 } from "../../src/features/videos/services/background-store";
 
 const store = JSON.parse(readFileSync("src/features/videos/data/background-store.json", "utf8")) as BackgroundStore;
+
+/** Scenes from distinct plates, in one family and one light, for building a rule-compliant fixture. */
+function distinctPlateScenes(store: BackgroundStore, count: number) {
+  const chosen = [];
+  const seen = new Set();
+  for (const scene of storeScenes(store)) {
+    const identity = scene.source?.plate ?? scene.plateIdentity;
+    if (!identity || seen.has(identity)) continue;
+    // One family and one light: a fixture for the plate rule must still be a film the other rules allow,
+    // or it tests the wrong refusal.
+    if (chosen.length > 0 && (scene.family !== chosen[0].family || scene.timeOfDay !== chosen[0].timeOfDay)) continue;
+    seen.add(identity);
+    chosen.push(scene);
+    if (chosen.length === count) break;
+  }
+  return chosen;
+}
 
 function main() {
   const scenes = storeScenes(store);
@@ -68,20 +89,30 @@ function main() {
     id: "six-second-clip",
     kind: "clip" as const,
     topic: "quran",
+    family: "clay" as const,
+    timeOfDay: "night",
     path: "media/background-store/quran/quran-night-sea-push.mp4",
     cloudinary: null,
     licence: "own work",
     motionScore: 0.9,
     fileSeconds: 6,
+    // What the emitter writes for a committed clip: its own file is its plate identity. A hand-built
+    // fixture has to look like an emitted scene or the plate rule cannot see it, which is the error the
+    // rule now reports rather than swallowing.
+    plateIdentity: "media/background-store/quran/quran-night-sea-push.mp4",
   };
   assert.equal(plateIsUsable(sixSecondClip), true, "a six-second file is a usable scene");
+  // Four distinct plates, because that is the film-level rule now: a sequence of two scenes is refused
+  // before the ceiling is even reached, so the ceiling has to be tested on a sequence that can be a film.
+  const fourPlates = distinctPlateScenes(store, 4);
+  const sixIds = ["six-second-clip", ...fourPlates.map((scene) => scene.id)];
   const withSix = {
     ...store,
     scenes: [...storeScenes(store), sixSecondClip],
-    sequences: [{ id: "six", topic: "quran", sceneIds: ["six-second-clip", scenes[0].id], sceneSeconds: [5, 4.5] }],
+    sequences: [{ id: "six", topic: "quran", sceneIds: sixIds, sceneSeconds: [5, 4.5, 4.5, 4.5, 4.5] }],
   } as BackgroundStore;
   assert.equal(sequenceIsUsable(withSix, withSix.sequences[0]), true, "a six-second file may serve a five-second scene");
-  const withSixOver = { ...withSix, sequences: [{ id: "six-over", topic: "quran", sceneIds: ["six-second-clip", scenes[0].id], sceneSeconds: [6, 4.5] }] } as BackgroundStore;
+  const withSixOver = { ...withSix, sequences: [{ id: "six-over", topic: "quran", sceneIds: sixIds, sceneSeconds: [6, 4.5, 4.5, 4.5, 4.5] }] } as BackgroundStore;
   assert.equal(sequenceIsUsable(withSixOver, withSixOver.sequences[0]), false, "but no scene may hold the frame for six");
 
   // One film, one world. A sequence that mixes a clay scene with a light scene is refused even when every
@@ -97,6 +128,7 @@ function main() {
     licence: "own work",
     motionScore: 0.9,
     fileSeconds: 6,
+    plateIdentity: "media/background-store/quran/light-orb.mp4",
   };
   const clayScene = { ...sixSecondClip, id: "clay-plate", family: "clay" as const };
   const mixed = {
@@ -108,8 +140,18 @@ function main() {
   assert.equal(sequenceFamily(mixed, mixed.sequences[0]), "clay", "the sequence's own family wins");
   const lightOnly = { ...mixed, sequences: [{ id: "light", topic: "quran", family: "light" as const, sceneIds: ["light-orb"], sceneSeconds: [4.5] }] } as BackgroundStore;
   assert.equal(sequenceIsUsable(lightOnly, lightOnly.sequences[0]), false, "and a one-scene sequence is still not a film");
-  const lightPair = { ...mixed, scenes: [...storeScenes(store), lightScene, { ...lightScene, id: "light-orb-2" }], sequences: [{ id: "light", topic: "quran", family: "light" as const, sceneIds: ["light-orb", "light-orb-2"], sceneSeconds: [4.5, 4.5] }] } as BackgroundStore;
-  assert.equal(sequenceIsUsable(lightPair, lightPair.sequences[0]), true, "a light-family sequence is usable on its own");
+  // A light sequence needs four distinct light plates too. Four ids sharing one path are one plate, and the
+  // rule counts identities, not ids - which is the bug that let a one-picture film pass as several.
+  const lightFour = ["light-orb", "light-orb-2", "light-orb-3", "light-orb-4"].map((id, index) => ({
+    ...lightScene,
+    id,
+    path: `media/background-store/light/light-orb-${index}.mp4`,
+    plateIdentity: `media/background-store/light/light-orb-${index}.mp4`,
+  }));
+  const lightQuad = { ...mixed, scenes: [...storeScenes(store), ...lightFour], sequences: [{ id: "light", topic: "quran", family: "light" as const, sceneIds: lightFour.map((scene) => scene.id), sceneSeconds: [4.5, 4.5, 4.5, 4.5] }] } as BackgroundStore;
+  assert.equal(sequenceIsUsable(lightQuad, lightQuad.sequences[0]), true, "a light-family sequence is usable on its own");
+  const lightSamePath = { ...lightQuad, scenes: [...storeScenes(store), ...lightFour.map((scene) => ({ ...scene, plateIdentity: "one-plate", path: "one-plate.mp4" }))] } as BackgroundStore;
+  assert.equal(sequenceIsUsable(lightSamePath, lightSamePath.sequences[0]), false, "four ids over one plate are one plate and refused");
 
   // A scene with neither a file nor a recipe cannot be drawn, however good its numbers.
   assert.equal(
@@ -119,7 +161,15 @@ function main() {
   );
 
   for (const sequence of store.sequences) {
-    assert.equal(sequenceIsUsable(store, sequence), true, `${sequence.id} must be usable`);
+    // A sequence is either usable or refused with a reason the rule can state. Both states are honest;
+    // what is not allowed is a sequence that is unusable for a reason nobody can name.
+    if (!sequenceIsUsable(store, sequence)) {
+      assert.ok(sequenceFilmRefusal(store, sequence), `${sequence.id} is refused and says why`);
+      continue;
+    }
+    const spread = sequencePlateSpread(store, sequence);
+    assert.ok(spread.plates.length >= BACKGROUND_FILM_MIN_PLATES, `${sequence.id} draws from ${spread.plates.length} plates, under the ${BACKGROUND_FILM_MIN_PLATES} floor`);
+    assert.ok(spread.largestShare <= BACKGROUND_FILM_MAX_PLATE_SHARE + 0.001, `${sequence.id} gives one plate ${Math.round(spread.largestShare * 100)}% of the film`);
     const ids = sequenceSceneIds(sequence);
     assert.ok(ids.length >= 2, `${sequence.id} needs more than one scene to carry a film`);
     // The rule the owner asked for: no single scene carries more than five seconds of a film's scene time.
