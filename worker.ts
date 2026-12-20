@@ -65,7 +65,42 @@ function staticCacheVersion(env: Record<string, unknown>): string {
 const VERSION_READ_TTL_MS = 60_000;
 let versionMemo: { token: string; readAt: number } | null = null;
 
+/**
+ * The version token, read from D1 first.
+ *
+ * The token is what makes a bump visible: it rides in the cache key, so a new value means every
+ * key changes and the next request renders fresh. Reading it from Supabase means the one thing
+ * that invalidates the cache depends on the one service that can stop answering - and from 21
+ * December a 402 on that read leaves the Worker on the static token, where a bump changes nothing
+ * and the TTL is the only invalidation left. D1 is not restricted, the read is one row against a
+ * five-million-a-day allowance, and it keeps the key changing through the whole restriction.
+ *
+ * The binding is optional on purpose: if CACHE_DB is not bound the Worker falls through to
+ * Supabase and behaves exactly as it does today, so this cannot break a deploy that has not
+ * attached the database yet. When it is bound, D1 answers first and Supabase is never asked.
+ */
+async function readD1CacheVersion(env: Record<string, unknown>): Promise<string | null> {
+  const binding = env.CACHE_DB as { prepare?: (sql: string) => { first?: () => Promise<unknown> } } | undefined;
+  if (!binding || typeof binding.prepare !== "function") return null;
+  try {
+    const statement = binding.prepare("select version from content_cache_version where id = 'public-pages'");
+    if (typeof statement?.first !== "function") return null;
+    const row = (await statement.first()) as { version?: unknown } | null;
+    const version = row?.version;
+    if (version === undefined || version === null) {
+      console.error("[cache] D1 cache-version row is missing; falling through to the database read");
+      return null;
+    }
+    return String(version);
+  } catch (error) {
+    console.error("[cache] D1 cache-version read failed; falling through to the database read:", error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
 async function readDatabaseCacheVersion(env: Record<string, unknown>): Promise<string | null> {
+  const fromD1 = await readD1CacheVersion(env);
+  if (fromD1 !== null) return fromD1;
   const url = env.SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (typeof url !== "string" || typeof key !== "string" || !url || !key) return null;
