@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T01:45:28.853Z",
+  "renderedAt": "2026-12-20T01:52:36.891Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -815,6 +815,74 @@
       },
       "chroma": {
         "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "kids-shore-morning-push",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "push",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 342958,
+      "sha256": "3f0e32c54fd50a7dfc5b9bf79528f9c44a526ac022037fe3ba760a7de5c228d4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.65,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.168,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor"
+    },
+    {
+      "id": "kids-shore-morning-pan",
+      "topic": "kids",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180065,
+      "sha256": "b2c9b6a56d9becf6912c0cb22cbbe33f69f7ac443b2bf379d62e316aae15ecb4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.73,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.166,
         "floor": 0.08
       },
       "refusal": null

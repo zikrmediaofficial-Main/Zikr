@@ -578,6 +578,24 @@
       }
     },
     {
+      "id": "kids-shore-morning-pan",
+      "kind": "clip",
+      "family": "kids",
+      "topic": "kids",
+      "path": "",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-shore-morning.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1,
+      "timeOfDay": "day",
+      "fileSeconds": 5,
+      "source": {
+        "plate": "media/background-store/plates/kids-shore-morning.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4
+      }
+    },
+    {
       "id": "quran-desert-push",
       "kind": "clip",
       "family": "clay",
@@ -1325,6 +1343,23 @@
         4.9,
         4.3,
         4.7
+      ]
+    },
+    {
+      "id": "kids-day-places",
+      "topic": "kids",
+      "family": "kids",
+      "sceneIds": [
+        "kids-classroom-day-push",
+        "kids-garden-day-pan",
+        "kids-playground-day-sway",
+        "kids-shore-morning-pan"
+      ],
+      "sceneSeconds": [
+        4.8,
+        4.4,
+        4.6,
+        4.9
       ]
     },
     {

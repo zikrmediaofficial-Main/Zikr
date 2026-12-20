@@ -172,6 +172,15 @@ const PLATES = [
     sceneSeconds: [4.8, 4.4, 4.6, 4.9, 4.3, 4.7],
   },
   {
+    // The kids family, daylit: four plates, four moves, four places a child names. Four is the floor, so
+    // this film is four scenes and its largest plate carries about a third of it.
+    id: "kids-day-places",
+    topic: "kids",
+    family: "kids",
+    sceneIds: ["kids-classroom-day-push", "kids-garden-day-pan", "kids-playground-day-sway", "kids-shore-morning-pan"],
+    sceneSeconds: [4.8, 4.4, 4.6, 4.9],
+  },
+  {
     id: "general-painted-courtyard",
     topic: "general",
     family: "painted",
