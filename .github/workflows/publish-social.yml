@@ -93,12 +93,6 @@ jobs:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      # The purge key the Worker's /api/internal/cache/purge route compares against. Without it the
-      # publisher cannot retire a page and a published film appears only when the TTL expires - the
-      # code says so in its own log ("CACHE_PURGE_SECRET is not set"), and until now no workflow
-      # passed it at all. The route is armed: it answers 404 when its own secret is unset and 403
-      # when the caller's header does not match, and production answers 403, so the Worker has one.
-      CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
       BACKGROUND_JOB_TARGET: "social"
       SOCIAL_PUBLISH_ENABLED: "true"
       SOCIAL_SYNC_INSIGHTS: "false"
