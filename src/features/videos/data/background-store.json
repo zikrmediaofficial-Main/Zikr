@@ -101,6 +101,24 @@
       "motionScore": 1
     },
     {
+      "id": "clay-well-dawn-push",
+      "family": "clay",
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-well-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-well-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "clay-window-lamp-night-sway",
+      "family": "clay",
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-window-lamp-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-window-lamp-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
       "id": "general-courtyard-painted-push",
       "family": "painted",
       "topic": "general",
@@ -763,6 +781,15 @@
         "set-02-town-street",
         "set-08-interior-room",
         "set-10-well-palms"
+      ]
+    },
+    {
+      "id": "fam-clay-dua-1",
+      "topic": "dua",
+      "plateIds": [
+        "clay-prayer-corner-dusk-sway",
+        "clay-well-dawn-push",
+        "clay-window-lamp-night-sway"
       ]
     },
     {

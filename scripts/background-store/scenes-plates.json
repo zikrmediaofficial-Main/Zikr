@@ -794,6 +794,150 @@
       "repoPath": "media/background-store/scenes/clay-wall-dawn-sway.mp4"
     },
     {
+      "id": "clay-well-dawn-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-well-dawn.jpg",
+        "plateSha256": "00af9faf956063098ba5f0e9a1091b5abc7d7b35beb0990132efcd3c819ec0b3",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 393820,
+      "sha256": "0b6fb06113092312e16386274d3c99c7f91c2b83f91c754f7878d98b427c4406",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.32,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.343,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-well-dawn-push.mp4"
+    },
+    {
+      "id": "clay-well-dawn-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-well-dawn.jpg",
+        "plateSha256": "00af9faf956063098ba5f0e9a1091b5abc7d7b35beb0990132efcd3c819ec0b3",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 184147,
+      "sha256": "e7faa7874ea6bfe886253c14354d18bb1ea8c21ff5b8ad4b4b66c3bf4bc7f9e1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.41,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.352,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-well-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-window-lamp-night-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
+        "plateSha256": "bc63e6aead268c60b40f752fd4a4c9c81e0e67a2127924411b7d4b7daa61c1ef",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 299695,
+      "sha256": "dbc86c94576394a0875c65d49ae11e47a449a14041116d467748d98aea2a10af",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.09,
+        "changingPairs": 66.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.621,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-window-lamp-night-push.mp4"
+    },
+    {
+      "id": "clay-window-lamp-night-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
+        "plateSha256": "bc63e6aead268c60b40f752fd4a4c9c81e0e67a2127924411b7d4b7daa61c1ef",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 137265,
+      "sha256": "2a9bdd92547be94f698fb19d33347b8288dabbcd3c5f82c181672514d5b8fc9f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.05,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.636,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-window-lamp-night-sway.mp4"
+    },
+    {
       "id": "general-courtyard-painted-push",
       "topic": "general",
       "family": "painted",
