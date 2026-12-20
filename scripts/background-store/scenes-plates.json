@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "plates",
-  "renderedAt": "2026-12-20T03:13:15.888Z",
+  "renderedAt": "2026-12-20T03:29:46.111Z",
   "scenes": [
     {
       "id": "adhkar-lane-paper-sway",
@@ -1665,6 +1665,142 @@
       },
       "chroma": {
         "meanSaturation": 0.391,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-ruins-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 252269,
+      "sha256": "f9cf0cd45063040d9062552ada5e36c9bbc94484ee93b8163f5bf3955ec3c2e7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.53,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.482,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-ruins-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 240120,
+      "sha256": "7447e8f7936615d89db905e2077abcefb337868b8802450d95784494305467d9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.47,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.483,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-street-lantern-night-pan",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 242735,
+      "sha256": "156ee242f4e183801dbb6ff83be8f511f5abb6570d616c3b6e05be36ef2abd82",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 10.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.335,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "painted-street-lantern-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-street-lantern-night.jpg",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 241387,
+      "sha256": "c94ce5d41adf84c237a71f880b5d78975aef0caddb168a7a83c7ff2b35929540",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.76,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.327,
         "floor": 0.08
       },
       "refusal": null

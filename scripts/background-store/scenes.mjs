@@ -99,6 +99,10 @@ const TOPICS = {
     { id: "painted-arcade-night-sway", plate: "media/background-store/plates/painted-arcade-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "mosque", mood: "calm", timeOfDay: "night" },
     { id: "painted-cave-lantern-night-pan", plate: "media/background-store/plates/painted-cave-lantern-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "cave", mood: "awe", timeOfDay: "night" },
     { id: "painted-cave-lantern-night-sway", plate: "media/background-store/plates/painted-cave-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "cave", mood: "calm", timeOfDay: "night" },
+    { id: "painted-ruins-lantern-night-pan", plate: "media/background-store/plates/painted-ruins-lantern-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "ruins", mood: "reflective", timeOfDay: "night" },
+    { id: "painted-ruins-lantern-night-sway", plate: "media/background-store/plates/painted-ruins-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "ruins", mood: "awe", timeOfDay: "night" },
+    { id: "painted-street-lantern-night-pan", plate: "media/background-store/plates/painted-street-lantern-night.jpg", family: "painted", topic: "general", move: "pan-lr", breath: 0.010, subject: "street", mood: "calm", timeOfDay: "night" },
+    { id: "painted-street-lantern-night-sway", plate: "media/background-store/plates/painted-street-lantern-night.jpg", family: "painted", topic: "general", move: "sway-gentle", breath: 0.012, subject: "street", mood: "warmth", timeOfDay: "night" },
   ],
 };
 
