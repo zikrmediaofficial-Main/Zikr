@@ -182,6 +182,13 @@ export const CURATED_GENERAL_MESSAGES: CuratedVideoSource[] = [
   { id: "curated-message-time", sourceRef: { kind: "hadith", id: "7ead7f18-fa7d-44cd-b4cb-7b6ca252e460" }, category: "other", title: "الوقت أمانة عملية", text: "قسم يومك إلى فترات واضحة للعبادة والعمل والراحة والأسرة. لا تحتاج إلى تطبيق عشرات العادات في يوم واحد؛ اختر عادة واحدة قابلة للاستمرار، ثم راقبها أسبوعاً قبل إضافة عادة جديدة.", sourceLabel: "مادة تحريرية من ذِكر — ليست آية ولا حديثاً", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة غير منسوبة إلى نص ديني." },
   { id: "curated-message-source-check", sourceRef: { kind: "quran", surah: 49, ayah: 6 }, category: "other", title: "تحقق قبل أن تنشر", text: "إذا وصلتك عبارة تقول إنها حديث أو آية، لا تنشرها فوراً. ابحث عن النص في مصدر موثوق، راجع المرجع والدرجة إن كانت حديثاً، وإذا لم تجد نسبة صحيحة فقدمها ككلام عام أو اتركها دون نشر.", sourceLabel: "سياسة التوثيق التحريرية في ذِكر", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة غير منسوبة إلى نص ديني." },
   { id: "curated-message-balanced-learning", sourceRef: { kind: "quran", surah: 17, ayah: 106 }, category: "other", title: "تعلم بتدرج", text: "اجمع بين القراءة والاستماع والتطبيق. اقرأ النص الأصلي عندما يكون متاحاً، ثم استخدم الشرح لفهم السياق، واكتب سؤالاً واضحاً عند وجود مسألة تحتاج إلى عالم أو مختص بدلاً من تحويل مقطع قصير إلى فتوى.", sourceLabel: "مادة تحريرية من ذِكر — ليست آية ولا حديثاً", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة غير منسوبة إلى نص ديني." },
+  // The card general-digital-worship was seeded on 2026-12-20 with no script, and this is the one card
+  // of the seven whose subject had no entry in any pool. The verse is the card's own: its source list
+  // names طه ١٤ and its article (content/articles/digital-discipline-and-worship.json) reads المنافقون ٩
+  // as the verse about being diverted from the remembrance of Allah, which is the claim this film makes
+  // about the phone. ٩ is the ayah the article itself quotes, so nothing here is chosen for the film and
+  // then dressed as a citation; the advice is our own prose and is not attributed to the verse.
+  { id: "curated-message-digital-worship", sourceRef: { kind: "quran", surah: 63, ayah: 9 }, category: "other", title: "التقنية خادمة للعبادة", text: "اجعل الهاتف خادماً لعبادتك لا شريكاً لها: أخفِ التطبيقات التي تطيل التمرير، وأبقِ المصحف والذكر في شاشة واحدة قريبة، وشغّل وضع عدم الإزعاج في الصلاة ووقت الورد، وحدّد وقتاً للتصفح بدل أن يكون الجهاز مفتوحاً طوال اليوم. الهدف أن يوصلك التنبيه إلى الطاعة لا أن يسحبك عنها.", sourceLabel: "مادة تحريرية من ذِكر — ليست آية ولا حديثاً", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة: النص المُتلى آية المنافقون ٩، والاقتراحات العملية مادة تحريرية." },
 ];
 
 /**
