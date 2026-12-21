@@ -18,6 +18,12 @@
  * Usage:
  *   PUBLISHED_ITEMS=/tmp/published-items.json SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
  *   SITE_URL=https://zikrmediaofficial.dpdns.org node scripts/ci/refresh-published-pages.mjs
+ *
+ * CHECKING A PAGE BY HAND. The canonical host answers 403 to a fetch with no user-agent, and it
+ * answers it for every path, published or not - so a bare `curl` on a video page returns 403 and
+ * tells you nothing. Send a browser user-agent and expect 200 for a live page and 404 for one that is
+ * not published; that pair is the check. Two people lost time to this on 2026-12-21, once concluding a
+ * republished card was broken and once concluding a 403 was a missing film.
  */
 import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
