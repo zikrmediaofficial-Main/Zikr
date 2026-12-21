@@ -1340,6 +1340,45 @@ jobs:
           fi
           echo "GEMINI_API_KEY is set on the zikr worker."
 
+      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
+      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
+      # put it there - and no deploy ever did. The repository secret exists and the publish job
+      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
+      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
+      #
+      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
+      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
+      # token with more scope would not have helped - the missing thing was this binding.
+      #
+      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
+      # rather than leaving a publish that looks like it did not happen.
+      - name: Provision the cache purge secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
+          fi
+          if [ -z "$CACHE_PURGE_SECRET" ]; then
+            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
+            exit 1
+          fi
+          jq -n --arg v "$CACHE_PURGE_SECRET" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
+          rm -f /tmp/purge-secret.json
+          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
+            echo "::error::The worker did not accept the cache purge secret."
+            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
+            exit 1
+          fi
+          echo "CACHE_PURGE_SECRET is set on the zikr worker, so a publish can purge what it changed."
+
       # The /videos page renders the channel's videos from youtube_feed_cache, and
       # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
       # configured:false and renders nothing, so that cache froze on 2026-12-04 while
