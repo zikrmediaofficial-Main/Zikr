@@ -38527,8 +38527,8 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 2.1,
-        "changingPairs": 50,
+        "medianDiff": 2.05,
+        "changingPairs": 54.2,
         "recipe": "push on paper-cut-tent-haze.jpg"
       },
       "motionBand": "medium",
@@ -38566,16 +38566,16 @@
         "repo": {
           "path": "media/background-store/plates/paper-cut-tent-haze.jpg"
         },
-        "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+        "plateSha256": "f9b745fbb14cec08068c8006145d22d0d24574c2db0aecf08cad7297bb8be8fe",
         "plateHashSource": "recipe",
         "clip": {
           "path": "media/background-store/scenes/paper-cut-tent-haze-push.mp4",
-          "sha256": "92c071d8cd6f7e62571650129ab467ee3502b91128ec29675ea8bb731d5e29b3",
-          "bytes": 366976
+          "sha256": "ea22441d6dcb39aca5b2bedb84098591307ce6196813feec9d227ed3375dea0b",
+          "bytes": 266315
         },
         "recipe": {
           "plate": "media/background-store/plates/paper-cut-tent-haze.jpg",
-          "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+          "plateSha256": "f9b745fbb14cec08068c8006145d22d0d24574c2db0aecf08cad7297bb8be8fe",
           "move": "push",
           "breath": 0.016,
           "grain": 4,
@@ -38595,7 +38595,7 @@
       "category": "procedural",
       "family": "paper-cut",
       "subject": "place",
-      "mood": "reflective",
+      "mood": "calm",
       "timeOfDay": "night",
       "topic": "general",
       "pickerId": "paper-cut-tent-haze-sway",
@@ -38620,8 +38620,8 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 3.2,
-        "changingPairs": 87.5,
+        "medianDiff": 3.19,
+        "changingPairs": 83.3,
         "recipe": "sway-gentle on paper-cut-tent-haze.jpg"
       },
       "motionBand": "high",
@@ -38659,16 +38659,16 @@
         "repo": {
           "path": "media/background-store/plates/paper-cut-tent-haze.jpg"
         },
-        "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+        "plateSha256": "f9b745fbb14cec08068c8006145d22d0d24574c2db0aecf08cad7297bb8be8fe",
         "plateHashSource": "recipe",
         "clip": {
           "path": "media/background-store/scenes/paper-cut-tent-haze-sway.mp4",
-          "sha256": "59c40fde339350e74c1dabc67ba0af2e7e4ef72316daf496cde238a1882b97ea",
-          "bytes": 202835
+          "sha256": "328911c06bca36de3d8a36826b137909cda758028e0124014995cdb7bac7e5ad",
+          "bytes": 141496
         },
         "recipe": {
           "plate": "media/background-store/plates/paper-cut-tent-haze.jpg",
-          "plateSha256": "f32346d41fdee0eca79247e04c5e723ef185d5d41c5d20dc37919d34c22b3d8e",
+          "plateSha256": "f9b745fbb14cec08068c8006145d22d0d24574c2db0aecf08cad7297bb8be8fe",
           "move": "sway-gentle",
           "breath": 0.014,
           "grain": 4,

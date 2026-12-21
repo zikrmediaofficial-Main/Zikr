@@ -1223,3 +1223,21 @@ p5 floor is re-derived for those families - that experiment has been run twice a
 Today no paper-cut plate fails the checks that ARE enforced for its family (measured on main after the 200-plate
 batch: zero failures across all `paper-cut-*` plates). The debt is the unmeasured caption legibility, not a failing
 check, and writing it as a condition is what stops it being redrawn twice or forgotten once.
+
+## Two words that draw the wrong picture
+
+**"Plate" draws a dinner plate.** Twice in a row a prompt that said "plate" once came back as a photograph of
+food on a plate and then as a decorative ceramic plate - "An ink-wash plate: a harbour at dawn" and "no plate
+edge". The store's word for a background picture is not the drawing model's word for one. Say **image** or
+**picture** in the prompt, never plate, and the same sentence draws the scene.
+
+The general form, worth keeping next to the no-lettering line: **an image prompt is read literally, so every
+noun in it is a subject.** A word you are using as jargon ("plate", "ground", "register", "band") can become a
+thing in the picture. Name what must appear and what must not, and keep the studio's vocabulary out of it.
+
+## Subject up, quiet down
+
+The hook/poster frame takes the **top 1080x608** of a 1080x1920 film, and the caption sits in the lower third.
+Those are not in conflict - they are one composition rule: **the subject belongs in the upper band and the
+lower third stays quiet.** A plate that is empty sky on top and busy at the bottom fails the poster and the
+caption at the same time, which is the one shape to refuse on sight.
