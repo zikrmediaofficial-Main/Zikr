@@ -6840,6 +6840,78 @@
       "repoPath": "media/background-store/scenes/painted-dunes-stars-sway.mp4"
     },
     {
+      "id": "painted-garden-dusk-push",
+      "topic": "dua",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-garden-dusk.jpg",
+        "plateSha256": "384c9010b93f400bdb5954e6f9709e5e23ae8b3cad7b7a78131defc3efd99dd3",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 531122,
+      "sha256": "3ab7a1bf4ea03598d407d257099defe69f0771d8cf4543e7feea7723204c54cd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.89,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.18,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-garden-dusk-push.mp4"
+    },
+    {
+      "id": "painted-garden-dusk-sway",
+      "topic": "dua",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-garden-dusk.jpg",
+        "plateSha256": "384c9010b93f400bdb5954e6f9709e5e23ae8b3cad7b7a78131defc3efd99dd3",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 245537,
+      "sha256": "c4399aa509df87cf26bf061f65e288b3279459f8d1181e97eb72d720350bbaf6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.85,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.188,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-garden-dusk-sway.mp4"
+    },
+    {
       "id": "painted-harbour-morning-push",
       "topic": "general",
       "family": "painted",
@@ -8536,6 +8608,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-courtyard-well-sway.mp4"
     },
     {
+      "id": "paper-cut-desert-dusk-push",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-desert-dusk.jpg",
+        "plateSha256": "27c85a526455f95b5bedb5e4f3d64b240cd15272624ecc1e270a430ac5b6ec1e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 441748,
+      "sha256": "58ad9b91e18361b69d1fa0e6223666513963a95e2d3650486f7bad4faa494e64",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.77,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.345,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-cut-desert-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-desert-dusk-sway",
+      "topic": "quran",
+      "family": "paper-cut",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-desert-dusk.jpg",
+        "plateSha256": "27c85a526455f95b5bedb5e4f3d64b240cd15272624ecc1e270a430ac5b6ec1e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 235916,
+      "sha256": "826ab0ed2599be55fad9c488626a57ebbf6a991873fe1496777eb5b7a7da28e4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.27,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.352,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-desert-dusk-sway.mp4"
+    },
+    {
       "id": "paper-cut-doorway-morning-push",
       "topic": "general",
       "family": "paper-cut",
@@ -9398,6 +9542,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/paper-cut-street-dawn-sway.mp4"
+    },
+    {
+      "id": "paper-cut-tent-dusk-push",
+      "topic": "hadith",
+      "family": "paper-cut",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-tent-dusk.jpg",
+        "plateSha256": "853730684bb8f480cacf29c86353744f87ab20e95d049b7013836541bb47c831",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 438946,
+      "sha256": "d75e45c33ec5a94dd5dcdc85d4056cec19061216c3e4c98f7f44b287a1d71696",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.45,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.349,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-tent-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-tent-dusk-sway",
+      "topic": "hadith",
+      "family": "paper-cut",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-tent-dusk.jpg",
+        "plateSha256": "853730684bb8f480cacf29c86353744f87ab20e95d049b7013836541bb47c831",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 220328,
+      "sha256": "4d77bf2463265c12b4d89d563edd37dddc3d0f885a11666e5f4eb33c2491e651",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.58,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.358,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-tent-dusk-sway.mp4"
     },
     {
       "id": "paper-cut-tent-haze-push",
@@ -11126,6 +11342,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-mountain-dawn-sway.mp4"
+    },
+    {
+      "id": "shadow-orchard-dawn-push",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-orchard-dawn.jpg",
+        "plateSha256": "7795db41245b032448b6631eac08a317296f6aea13d6f2aeae0961c468b82d50",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 483961,
+      "sha256": "b6dda445205c22847827087f97fa8e79f470767b27da0daf63b94f963c05dd1a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.58,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.605,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-orchard-dawn-push.mp4"
+    },
+    {
+      "id": "shadow-orchard-dawn-sway",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-orchard-dawn.jpg",
+        "plateSha256": "7795db41245b032448b6631eac08a317296f6aea13d6f2aeae0961c468b82d50",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 246350,
+      "sha256": "1c0b080104fbc19257edf7c4d5b6ffb03b56c9a2a291840a211682be9628552b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.51,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.623,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-orchard-dawn-sway.mp4"
     },
     {
       "id": "shadow-room-rain-push",
