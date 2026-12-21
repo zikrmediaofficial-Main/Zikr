@@ -61,11 +61,30 @@ assert.ok(
   "the commit stamp body must be gone, not merely unused",
 );
 
-// The assertion that reads it back stays, and still fails on a mismatch.
+// The deploy is still proved, and still fails when the proof is missing - but the proof is now
+// something the build cannot write. A Worker script that did not move inside the step's window
+// fails the job. A commit field that disagrees on its own only warns, because that field is written
+// by the build and read back from it, and on 2026-12-21 it reported a stale commit on a deploy that
+// had landed - which a lane then read as a rollback of a thousand commits.
 assert.match(
   workflow,
+  /workers\/scripts\/zikr/,
+  "the deploy must read the Worker script's own metadata from the Cloudflare API",
+);
+assert.match(
+  workflow,
+  /modified_epoch" -ge \$\(\(step_started - 300\)\)/,
+  "the deploy must pass only when the script moved inside this step's window",
+);
+assert.match(
+  workflow,
+  /else\n\s*echo "::error::the Worker script was last modified/,
+  "a Worker script that did not move must fail the deploy job",
+);
+assert.doesNotMatch(
+  workflow,
   /if \[ "\$served" != "\$GITHUB_SHA" \]; then[\s\S]{0,200}exit 1/,
-  "a Worker serving a different commit must still fail the deploy job",
+  "the commit field must not fail the deploy on its own: it is a mirror of the build, not evidence about the Worker",
 );
 
 console.log("deploy-commit-binding: the commit is inlined at build time, and no post-deploy stamp can re-create it");
