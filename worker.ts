@@ -19,6 +19,7 @@ import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./s
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
+import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 
 const HEALTH_PATH = "/api/health";
 
@@ -56,8 +57,10 @@ function healthResponse(env: Record<string, unknown>): Response {
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const runtime: "cloudflare-workers" | "vercel" | "node" =
     userAgent === "Cloudflare-Workers" ? "cloudflare-workers" : process.env.VERCEL_ENV ? "vercel" : "node";
-  const commit =
-    fromEnv("CF_PAGES_COMMIT_SHA") ?? fromEnv("GITHUB_SHA") ?? fromEnv("ZIKR_COMMIT_SHA");
+  // Not from an env binding: wrangler compiles this file, so it never sees what Next inlined, and
+  // the Worker's ZIKR_COMMIT_SHA secret went stale and reported a commit 250 behind the code it was
+  // serving. The value comes from the build, through a module both surfaces import.
+  const commit = BUILD_COMMIT || null;
 
   return new Response(
     JSON.stringify({
