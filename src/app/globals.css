@@ -521,15 +521,61 @@ footer {
 }
 
 /* The leaf is a page, not a panel: on a wide screen it keeps a book's measure
-   instead of stretching to the column, and أ+ widens it. */
+   instead of stretching to the column, and أ+ widens it.
+
+   The height is the width times the book's own proportion (a leaf is about
+   1.41 tall for its width), so the page is the shape of the thing in the
+   reader's hand and the type is fitted inside it. Before this the height came
+   from the text: a fifteen-line page grew until it ran past the bottom of the
+   screen and under the navigation bar, which is a scrolling web page however
+   good the type is. 266px is the chrome around the leaf - the header above it
+   and the controls below - so the whole page sits on the screen with the nav
+   clear of it. */
 .mushaf-stage-lines > .mushaf-leaf {
-  /* Wide enough to read, and no taller than the screen: a page of the book
-     should sit in front of the reader whole, as a page does in the hand. */
+  /* The width is set by the reader from the space the screen actually gives it
+     (see MushafLineLeaf); this is the fallback before the first measurement and
+     the shape the leaf keeps when scripting is off. */
   width: calc(min(100%, 620px, (100dvh - 266px) * 0.7) * var(--mushaf-scale, 1));
+  max-width: 100%;
+  /* The book's proportion, and the leaf holds it: overflow is hidden so a page
+     of text can never push the leaf taller than the page shape. Without that,
+     the fifteen-line pages grow the leaf until it runs past the screen, which is
+     the defect this replaces. */
+  aspect-ratio: 1 / 1.41;
+  overflow: hidden;
   margin-inline: auto;
 }
 
+.mushaf-stage-lines .mushaf-paper {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The leaf article carries the page's shape; the paper inside it has to take
+   that height rather than its own content's, or the frame inside never learns
+   how much room the page actually has. */
+.mushaf-stage-lines .mushaf-leaf > .mushaf-paper {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The frame takes the height the leaf has left, not the height its text wants:
+   a percentage height does not resolve against a box whose height comes from its
+   proportion, so the leaf is a column and the frame is the flexible part. */
 .mushaf-stage-lines .mushaf-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The lines sit in the middle of the leaf and take the height the leaf gives
+   them, so a short page has the margins a printed page has instead of hanging
+   from the top edge. */
+.mushaf-stage-lines .mushaf-lines {
+  justify-content: center;
+  /* Without this the flex item refuses to be shorter than its own text, so the
+     rows overflow the frame and the reader measures the overflow as if it were
+     the page's height. */
   min-height: 0;
 }
 
