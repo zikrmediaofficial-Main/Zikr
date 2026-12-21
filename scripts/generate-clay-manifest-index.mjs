@@ -38,7 +38,7 @@ const entries = readdirSync(DIRECTORY)
 
 const body = entries.map((entry) => `  {\n    "manifestPath": ${JSON.stringify(entry.manifestPath)},\n    "filmSha256": ${entry.filmSha256 === null ? "null" : JSON.stringify(entry.filmSha256)},\n  },`).join("\n");
 
-const module = `/**
+const contents = `/**
  * Generated from ${DIRECTORY}/*.json by scripts/generate-clay-manifest-index.mjs. Do not edit by hand.
  *
  * The manifests are the source of truth; this module exists so the placement route can tie a finished film
@@ -67,13 +67,13 @@ try {
 }
 
 if (check) {
-  if (current !== module) {
+  if (current !== contents) {
     console.error(`${OUTPUT} is out of date. Run: node scripts/generate-clay-manifest-index.mjs`);
     process.exit(1);
   }
   console.log(`clay-manifest-index: ${entries.length} manifest(s), up to date`);
 } else {
-  writeFileSync(OUTPUT, module);
+  writeFileSync(OUTPUT, contents);
   const resolvable = entries.filter((entry) => entry.filmSha256).length;
   console.log(`clay-manifest-index: wrote ${entries.length} manifest(s), ${resolvable} with a film sha`);
 }
