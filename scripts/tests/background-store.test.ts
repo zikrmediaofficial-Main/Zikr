@@ -104,6 +104,19 @@ function main() {
   // The render picks from this store by topic, and a topic with no sequence keeps the old background path
   // rather than falling back to a flat plate. Both are asserted against the worker's own source, because
   // the wiring is the part that turns "the films use it" from a claim into a fact.
+  // The dark floor, over the whole store, against a recorded baseline. check-plate.mjs refuses a chalky
+  // plate at draw time, but only when somebody runs it - and a rule that runs when someone remembers is a
+  // preference. This runs it over every governed plate in CI: a new plate above the floor fails, and a
+  // baseline entry that is no longer above the floor fails too, so the debt can only shrink.
+  const darkFloor = spawnSync("node", ["scripts/background-store/check-dark-floor.mjs"], { encoding: "utf8" });
+  assert.equal(darkFloor.status, 0, `the dark floor ratchet refused: ${darkFloor.stderr || darkFloor.stdout}`);
+
+  // The scene table's sha256 per plate file, recomputed against the file on disk. A replaced plate used to
+  // leave the old sha behind and scenes-from-plates skips a plate whose rows exist, so the store could point
+  // at a picture that is no longer there. A redraw is exactly the operation that does this.
+  const plateShas = spawnSync("node", ["scripts/background-store/check-plate-shas.mjs"], { encoding: "utf8" });
+  assert.equal(plateShas.status, 0, `the plate sha guard refused: ${plateShas.stderr || plateShas.stdout}`);
+
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
   assert.match(worker, /pickFilmSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id, \{/, "the render picks a family, then a sequence inside it");
   assert.match(worker, /previousFamily: lastBackgroundFamily/, "and excludes the family the previous film used");
