@@ -978,3 +978,21 @@ than as a picture of somewhere.
 
 So every new plate carries one object mid-use, named in the prompt before the draw rather than hoped for after it.
 The three above were named, and all three came back with the object doing its job.
+
+## Never reset a branch onto main
+
+A branch that is behind main gets **rebased**, or re-cut from main with its files re-applied. It does not get
+`git reset --hard origin/main`.
+
+On 21 December a plate branch was cut fifteen commits back, and resetting it onto main's head staged **114 files
+including twenty deletions** - the reversal of those fifteen commits, admin workflows and clay-series scripts among
+them. `reset --hard` does not fast-forward anything: it makes the branch's tree equal main's tree and then stages
+the difference as changes, which is exactly backwards when the branch's own commits are the thing worth keeping.
+The reset was caught by reading the staged file list, but a safety that depends on somebody looking is not a safety.
+
+Two habits, both cheap:
+
+- Before committing after any reset or rebase, run `git diff --cached --name-only | wc -l` and read the list. A diff
+  that touches `.github/workflows`, `docs/admin` or `scripts/clay-series` is wrong and the branch is stale.
+- To rebuild a stale plate branch: cut a fresh branch from `origin/main`, copy the plate files and prompts in, and
+  re-run the pipeline there. The store regenerates from the table, so nothing has to be replayed by hand.

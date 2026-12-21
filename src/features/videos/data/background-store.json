@@ -42,6 +42,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-cave-day-push",
+      "family": "clay",
+      "register": null,
+      "topic": "story",
+      "path": "media/background-store/plates/clay-cave-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-cave-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-cave-dusk-push",
       "family": "clay",
       "register": null,
@@ -332,6 +342,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-ruins-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "story",
+      "path": "media/background-store/plates/clay-ruins-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-ruins-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-shelf-beads-morning-push",
       "family": "clay",
       "register": null,
@@ -359,6 +379,16 @@
       "path": "media/background-store/plates/clay-stall-sacks-morning.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-stall-sacks-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "clay-street-day-push",
+      "family": "clay",
+      "register": null,
+      "topic": "story",
+      "path": "media/background-store/plates/clay-street-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-street-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1955,6 +1985,16 @@
       "id": "fam-clay-quran-2",
       "topic": "quran",
       "plateIds": ["set-05-desert-valley", "set-09-night-camp"]
+    },
+    {
+      "id": "fam-clay-story-1",
+      "topic": "story",
+      "plateIds": [
+        "clay-cave-day-push",
+        "clay-ruins-morning-push",
+        "clay-street-day-push",
+        "story-courtyard-night-pan"
+      ]
     },
     {
       "id": "fam-ink-wash-general-1",
