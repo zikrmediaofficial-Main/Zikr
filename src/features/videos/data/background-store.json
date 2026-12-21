@@ -42,6 +42,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-city-dawn-push",
+      "family": "clay",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-city-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-city-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "family": "clay",
       "register": null,
@@ -752,6 +762,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-interior-dusk-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "hadith",
+      "path": "media/background-store/plates/painted-interior-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-interior-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "painted-interior-lamp-night-pan",
       "family": "painted",
       "register": "poster",
@@ -1410,15 +1430,16 @@
       "topic": "dua",
       "plateIds": [
         "clay-ablution-step-dusk-push",
+        "clay-city-dawn-push",
         "clay-doorway-night-push",
-        "clay-jug-alcove-night-push",
-        "clay-niche-dusk-push"
+        "clay-jug-alcove-night-push"
       ]
     },
     {
       "id": "fam-clay-dua-2",
       "topic": "dua",
       "plateIds": [
+        "clay-niche-dusk-push",
         "clay-prayer-corner-dusk-sway",
         "clay-rooftop-terrace-dusk-sway",
         "clay-well-dawn-push"
@@ -1614,10 +1635,10 @@
       "id": "fam-painted-hadith-1",
       "topic": "hadith",
       "plateIds": [
+        "painted-interior-dusk-push",
         "painted-shelf-night-push",
         "painted-valley-dawn-sway",
-        "painted-water-dawn-push",
-        "painted-well-night-sway"
+        "painted-water-dawn-push"
       ]
     },
     {

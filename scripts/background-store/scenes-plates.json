@@ -290,6 +290,78 @@
       "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-sway.mp4"
     },
     {
+      "id": "clay-city-dawn-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-city-dawn.jpg",
+        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 453815,
+      "sha256": "7019ab7beb7f30c0662142b32ae60e42c497059fc7ba2cace8a3dd5c77473fcd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.03,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.305,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-city-dawn-push.mp4"
+    },
+    {
+      "id": "clay-city-dawn-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-city-dawn.jpg",
+        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 197237,
+      "sha256": "2b6396e441ef685161eebd4d6ab8628005c54a9dbb249afbf3880df36fe0b40b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.27,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.315,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-city-dawn-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "topic": "general",
       "family": "clay",
@@ -5866,6 +5938,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-harbour-night-sway.mp4"
+    },
+    {
+      "id": "painted-interior-dusk-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
+        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 399090,
+      "sha256": "67b5323249fe9d61fb0844012d52a0ea515ee64f513681fc2007720451affba7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.25,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.32,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-dusk-push.mp4"
+    },
+    {
+      "id": "painted-interior-dusk-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
+        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198480,
+      "sha256": "67522d40c4942eddd265996460e4ad278da86055454ef8c34ec5b416727c8ac7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.11,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.313,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-dusk-sway.mp4"
     },
     {
       "id": "painted-interior-lamp-night-pan",
