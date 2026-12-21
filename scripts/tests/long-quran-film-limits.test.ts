@@ -99,10 +99,23 @@ assert.equal(
 // --- the quran row says which it is, from the chapter's own measured duration ---
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+// The class is declared in one place now, at the writer, for every category: the quran branch no longer
+// sets it inline, and the declaration's quran threshold is the same 135 the render applies to a
+// short-format render. Two places declaring one fact is how they drift.
+assert.doesNotMatch(
+  worker,
+  /longForm: true \}/,
+  "the quran branch no longer declares the class on its own",
+);
 assert.match(
   worker,
-  /\.\.\.\(\(bundledQuranDurationSeconds\(surahId\) \?\? 0\) > 135 \? \{ longForm: true \} : \{\}\)/,
-  "the quran row marks itself long-form when the chapter is longer than the short-format envelope",
+  /const lengthClass = declaredLengthClass\(intendedSeconds, String\(payload\.category\)\);/,
+  "the writer declares the class from the length it intends to be",
+);
+assert.match(
+  worker,
+  /longForm: lengthClass === "long"/,
+  "and the row is written with that declaration, not with a default",
 );
 assert.match(
   worker,
