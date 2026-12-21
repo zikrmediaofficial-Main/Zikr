@@ -1142,6 +1142,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-field-morning-sway",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-field-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-field-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "paper-room-table-night-sway",
       "family": "paper-cut",
       "register": null,
@@ -1846,7 +1856,11 @@
     {
       "id": "fam-paper-general-1",
       "topic": "general",
-      "plateIds": ["paper-shore-dusk-sway", "paper-valley-morning-sway"]
+      "plateIds": [
+        "paper-field-morning-sway",
+        "paper-shore-dusk-sway",
+        "paper-valley-morning-sway"
+      ]
     },
     {
       "id": "fam-shadow-dua-1",

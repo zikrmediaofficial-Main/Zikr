@@ -9040,6 +9040,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-water-rain-sway.mp4"
     },
     {
+      "id": "paper-field-morning-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-field-morning.jpg",
+        "plateSha256": "092d64f4627d634f9712f9aaa955ab5a423b362d38f8232e27e2ab6f4b161609",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 481563,
+      "sha256": "c7d593774a836125213cf17817aacd86720ab6efb60319d3e848e7d18e7648ae",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.83,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.346,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-field-morning-push.mp4"
+    },
+    {
+      "id": "paper-field-morning-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-field-morning.jpg",
+        "plateSha256": "092d64f4627d634f9712f9aaa955ab5a423b362d38f8232e27e2ab6f4b161609",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 250037,
+      "sha256": "edbe2521814f908478bbbcdaea8918cdbb7803f4c5924c71e4d2d1a8e3daf202",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.09,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.354,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-field-morning-sway.mp4"
+    },
+    {
       "id": "paper-room-table-night-push",
       "topic": "adhkar",
       "family": "paper-cut",
