@@ -269,8 +269,51 @@ async function legacyGlobalSearch(
  */
 type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean; failed?: boolean };
 
+/**
+ * When the index read last failed, and how long to stop asking.
+ *
+ * The database being unreachable is not a one-off: a restriction, a pause, an outage, a bad deploy
+ * all produce it, and each time it happens every new search query waits the full client timeout for
+ * a read that cannot succeed before the local corpus answers. Measured on 2026-12-21 while the
+ * project was restricted: a cold search took 5.5 to 10.8 seconds, a warm one 0.07s, and the
+ * difference was the index read timing out.
+ *
+ * So a failure is remembered for a short window and the next queries in this isolate go straight to
+ * the local corpus. Per isolate is weaker than shared - a Worker isolate is short-lived and
+ * per-colo, so each new one pays once - but one payment per isolate is a different thing from one
+ * payment per query, and it needs no store, no secret and no coordination.
+ *
+ * The window is short on purpose: when the database comes back the first query after it starts
+ * trying again, and the only cost of being wrong is one more timeout every thirty seconds.
+ */
+const INDEX_FAILURE_WINDOW_MS = 30_000;
+let indexUnavailableUntil = 0;
+
+/** Exported for the test that proves a remembered failure skips the read. */
+export function resetIndexBreaker(): void {
+  indexUnavailableUntil = 0;
+}
+
+/**
+ * A switch for the relief, not for the mechanism.
+ *
+ * While the project is restricted the index read cannot succeed, so a deployment can say so and skip
+ * it entirely rather than paying one timeout per isolate. It is deliberately a var and not a secret:
+ * turning it off is a config change and a deploy, and turning it back on when the restriction lifts
+ * is the same. The breaker above is the part that means this never depends on somebody remembering.
+ */
+function indexReadDisabled(): boolean {
+  return process.env.SEARCH_INDEX_DISABLED === "true";
+}
+
 async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
+  if (indexReadDisabled()) {
+    return { results: [], capped: false, failed: true };
+  }
+  if (Date.now() < indexUnavailableUntil) {
+    return { results: [], capped: false, failed: true };
+  }
 
   try {
     const rows = await supabaseServerContentRequest<unknown[]>(
@@ -311,6 +354,7 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
     return { results: mapped, capped };
   } catch (error) {
     console.error("[search] Indexed Supabase search failed:", error);
+    indexUnavailableUntil = Date.now() + INDEX_FAILURE_WINDOW_MS;
     return { results: [], capped: false, failed: true };
   }
 }
