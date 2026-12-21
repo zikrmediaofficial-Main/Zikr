@@ -22,6 +22,7 @@ export function DetailShell({
   groupId,
   title,
   subtitle,
+  eyebrow,
   facts = [],
   children,
 }: {
@@ -39,6 +40,15 @@ export function DetailShell({
   groupId?: string;
   title: string;
   subtitle?: string | null;
+  /**
+   * What kind of thing this is, above the title, when the title alone does not say.
+   *
+   * Deliberately optional and deliberately quiet: a page passes it only when the form would otherwise
+   * be inferred wrongly, so its absence is the normal state rather than a missing badge. The video
+   * cards are the first caller - a card about a surah reads like a recitation of it unless something
+   * says otherwise.
+   */
+  eyebrow?: string | null;
   facts?: string[];
   children: React.ReactNode;
 }) {
@@ -89,6 +99,11 @@ export function DetailShell({
                 {sectionLabel}
               </Link>
             </p>
+            {eyebrow ? (
+              <span className="mt-3 inline-flex items-center rounded-full border border-brand-gold/40 bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-brand-gold">
+                {eyebrow}
+              </span>
+            ) : null}
             <h1
               className="mt-2 text-3xl font-bold leading-tight text-brand-gold sm:text-4xl"
               style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
