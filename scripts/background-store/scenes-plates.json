@@ -3384,6 +3384,78 @@
       "repoPath": "media/background-store/scenes/ink-wash-garden-overcast-sway.mp4"
     },
     {
+      "id": "ink-wash-harbour-dawn-push",
+      "topic": "general",
+      "family": "ink-wash",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-harbour-dawn.jpg",
+        "plateSha256": "ef37becf2fb2abb02a84a4dd482987e510f376c59570efdf3643eeac3f0cd173",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 424323,
+      "sha256": "c34d72feb13c003a0577abcb2475eb3e9b6a561917b8fe9b8ef15a017fafe54c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.5,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.114,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-harbour-dawn-push.mp4"
+    },
+    {
+      "id": "ink-wash-harbour-dawn-sway",
+      "topic": "general",
+      "family": "ink-wash",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-harbour-dawn.jpg",
+        "plateSha256": "ef37becf2fb2abb02a84a4dd482987e510f376c59570efdf3643eeac3f0cd173",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 264339,
+      "sha256": "f2ab3e3b975976f1e048458641909de85e3e97c6bb0373d8972b1a1923277c46",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.62,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.116,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-harbour-dawn-sway.mp4"
+    },
+    {
       "id": "ink-wash-market-haze-push",
       "topic": "general",
       "family": "ink-wash",
