@@ -622,13 +622,13 @@
       "motionScore": 1
     },
     {
-      "id": "ink-wash-harbour-dawn-sway",
+      "id": "ink-wash-harbour-dawn-push",
       "family": "ink-wash",
       "register": null,
       "topic": "general",
       "path": "media/background-store/plates/ink-wash-harbour-dawn.jpg",
       "cloudinary": null,
-      "licence": "Rendered by ZIKR from the clay plate ink-wash-harbour-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "licence": "Rendered by ZIKR from the clay plate ink-wash-harbour-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
     },
     {
@@ -702,26 +702,6 @@
       "motionScore": 1
     },
     {
-      "id": "ink-wash-shore-overcast-push",
-      "family": "ink-wash",
-      "register": null,
-      "topic": "general",
-      "path": "media/background-store/plates/ink-wash-shore-overcast.jpg",
-      "cloudinary": null,
-      "licence": "Rendered by ZIKR from the clay plate ink-wash-shore-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
-      "motionScore": 1
-    },
-    {
-      "id": "ink-wash-sky-day-push",
-      "family": "ink-wash",
-      "register": null,
-      "topic": "general",
-      "path": "media/background-store/plates/ink-wash-sky-day.jpg",
-      "cloudinary": null,
-      "licence": "Rendered by ZIKR from the clay plate ink-wash-sky-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
-      "motionScore": 1
-    },
-    {
       "id": "ink-wash-street-rain-push",
       "family": "ink-wash",
       "register": null,
@@ -729,16 +709,6 @@
       "path": "media/background-store/plates/ink-wash-street-rain.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-street-rain.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
-      "motionScore": 1
-    },
-    {
-      "id": "ink-wash-water-dawn-push",
-      "family": "ink-wash",
-      "register": null,
-      "topic": "general",
-      "path": "media/background-store/plates/ink-wash-water-dawn.jpg",
-      "cloudinary": null,
-      "licence": "Rendered by ZIKR from the clay plate ink-wash-water-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -2075,7 +2045,7 @@
       "id": "fam-ink-wash-general-3",
       "topic": "general",
       "plateIds": [
-        "ink-wash-harbour-dawn-sway",
+        "ink-wash-harbour-dawn-push",
         "ink-wash-market-haze-push",
         "ink-wash-mosque-dusk-push",
         "ink-wash-mountain-rain-push"
@@ -2088,16 +2058,7 @@
         "ink-wash-room-dawn-push",
         "ink-wash-room-dusk-push",
         "ink-wash-ruins-dawn-push",
-        "ink-wash-shore-overcast-push"
-      ]
-    },
-    {
-      "id": "fam-ink-wash-general-5",
-      "topic": "general",
-      "plateIds": [
-        "ink-wash-sky-day-push",
-        "ink-wash-street-rain-push",
-        "ink-wash-water-dawn-push"
+        "ink-wash-street-rain-push"
       ]
     },
     {
