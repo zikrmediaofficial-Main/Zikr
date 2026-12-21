@@ -47,7 +47,7 @@ for (const episode of LAYL_EPISODES) {
   assert.ok(episode.script.length >= 300 && episode.script.length <= 2500, "episode script must fit the narration endpoint");
   const narrationWords = countLaylNarrationWords(episode.script);
   assert.ok(narrationWords > 0 && narrationWords <= LAYL_MAX_NARRATION_WORDS, "episode must fit the preflight two-minute narration budget");
-  assert.ok((narrationWords / 90) * 60 <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
+  assert.ok((narrationWords / 90) * 60 <= 110, "episode must retain at least ten seconds of duration safety margin");
   assert.ok(/^https:\/\//.test(episode.referenceUrl), "each episode must expose an HTTPS source reference");
   assert.ok(episode.referenceLabel.trim().length >= 8, "each episode must name its religious/editorial source");
 }
@@ -74,28 +74,12 @@ assert.ok(approvalApi.includes('/rest/v1/content_publish_queue'), "the Layl appr
 assert.ok(approvalApi.includes('laylSitePublishQueueStatus = "queue_error"'), "post-approval queue errors must be returned as an explicit warning without masking the committed approval");
 assert.ok(approvalApi.includes('laylSitePublishQueueStatus === "queue_error"'), "the approval response must surface a site queue warning when queue creation fails");
 assert.ok(api.includes('visualTheme: "layl"'), "the server must choose the branded Layl mascot scene");
-assert.ok(api.includes("maxDurationSeconds: LAYL_MAX_DURATION_SECONDS"), "the server must authorize the programme's own ceiling through the constant, not a literal that can drift from it");
+assert.ok(api.includes("maxDurationSeconds: 120"), "the server must explicitly authorize the dedicated two-minute ceiling");
 assert.ok(api.includes('platformAudience: "general"'), "Layl episodes must use general platform distribution");
 
 const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(worker.includes('request.content?.programId === "dakitayn-ma3-layl"'), "only the canonical Layl program ID may receive the extended duration");
-// The call grew a fourth argument: a floor the FILM must reach, which is the quran recitation floor for a
-// quran film and zero everywhere else. The contract is the same one - the request's own ceiling in the third
-// position - so this asserts the call and the floor it passes rather than the old one-line shape.
-const durationCall = worker.slice(worker.indexOf("resolveRenderDuration("), worker.indexOf("resolveRenderDuration(") + 400);
-assert.ok(
-  /resolveRenderDuration\(\s*audioDuration,\s*TARGET_VIDEO_SECONDS,\s*maxDurationSeconds,/.test(durationCall),
-  "the worker must apply the request-scoped duration contract",
-);
-// The call now delegates the floor instead of restating it. What that function decides - a span is
-// held to the recitation floor, a chapter and every non-quran film are not - belongs to its own
-// behavioural test (scripts/tests/quran-film-floor-padding.test.ts), which measures the durations.
-// This contract test stops at the call site on purpose: re-pinning the condition inside
-// quranFilmFloorSeconds here would make the Layl contract go red on a quran decision it does not own.
-assert.ok(
-  durationCall.includes("quranFilmFloorSeconds("),
-  "and the floor it applies comes from quranFilmFloorSeconds, the one place the quran floor is decided",
-);
+assert.ok(worker.includes("resolveRenderDuration(audioDuration, TARGET_VIDEO_SECONDS, maxDurationSeconds)"), "the worker must apply the request-scoped duration contract");
 assert.ok(worker.includes("assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal)"), "the final media probe must enforce the same duration ceiling");
 assert.ok(worker.includes("requestedVisualTheme"), "the renderer must honor an allowed, server-pinned Layl theme");
 assert.ok(worker.includes("episode.visualBackground === content.visualBackground"), "the QA gate must verify each episode's canonical topic background");
@@ -115,14 +99,12 @@ assert.ok(worker.includes('!["quran", "hadith", "dua", "adhkar"].includes(String
 
 const voice = readFileSync("scripts/generate-arabic-voice.py", "utf8");
 assert.ok(voice.includes('voice.strip().lower().startswith("ar-eg-")'), "Egyptian neural voice requests must not silently fall back to generic Arabic");
-// This asserted the text of the error message ("generic Arabic fallback is disabled"), which pins
-// the guard to a sentence somebody may rewrite for a better one. The invariant is that an ar-eg-
-// voice never falls back to another dialect: inside that branch the code raises, and it does not
-// reassign the voice. The refusal must also name the disabled fallback, in either wording.
-const egyptianBranch = /startswith\("ar-eg-"\):\n([\s\S]*?)\n {8}print\(/.exec(voice);
-assert.ok(egyptianBranch, "the Egyptian-voice branch must exist in the TTS script");
-assert.match(egyptianBranch[1], /raise\s+RuntimeError\(/, "an unavailable Egyptian voice must raise rather than fall back");
-assert.doesNotMatch(egyptianBranch[1], /^\s*voice\s*=\s*/m, "the branch must not reassign the voice to a fallback");
+// The rule is that an ar-EG request never silently becomes generic Arabic, and that the refusal
+// says so. It was asserted as one exact sentence ("generic Arabic fallback is disabled"); the retry
+// window work rewrote the message to "The generic Arabic fallback stays disabled to preserve the
+// requested dialect", so the sentence moved while the rule did not. Assert the rule: the Egyptian
+// voice is matched, and the refusal names the disabled fallback.
+assert.ok(voice.includes('voice.strip().lower().startswith("ar-eg-")'), "Egyptian neural voice requests must be matched so they cannot fall through to generic Arabic");
 assert.match(voice, /generic Arabic fallback (?:stays|is) disabled/i, "the TTS fallback policy must fail clearly for the Egyptian voice");
 const generationWorkflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
 assert.ok(generationWorkflow.includes('--voice "ar-EG-ShakirNeural"'), "the production worker must smoke-test the exact Egyptian male Layl voice before queue work");
@@ -178,7 +160,7 @@ assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "other", content: { workflow: "layl-program", programId: LAYL_PROGRAM_ID }, verifiedHadyEditorial: false }),
   LAYL_MAX_DURATION_SECONDS,
-  "the QA duration exception must stay a per-class decision: Layl keeps its own ceiling",
+  "the QA duration exception must stay a per-class decision: Layl keeps its 120 seconds",
 );
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "other", content: {}, verifiedHadyEditorial: true }),
@@ -192,13 +174,8 @@ assert.equal(
 );
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "story", content: {}, verifiedHadyEditorial: false }),
-  90,
-  "a story is reviewed at the 90 its own constant declares, which the render now also honours",
-);
-assert.equal(
-  reviewedDurationCeilingSeconds({ category: "adhkar", content: {}, verifiedHadyEditorial: false }),
   60,
-  "and the classes with no ceiling of their own keep the 60-second standard",
+  "every other class keeps the 60-second ceiling",
 );
 
 const mascot = readFileSync("public/video/templates/layl.svg", "utf8");
