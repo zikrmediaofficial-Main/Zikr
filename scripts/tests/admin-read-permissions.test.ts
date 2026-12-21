@@ -293,4 +293,33 @@ console.log("admin read permissions: ok");
       "it; the database accepting a role the code has never heard of is a role that grants nothing " +
       "and looks like a permission problem.",
   );
+
+  // The same list exists a second time, inside admin_update_user_role's v_allowed_roles, and finding
+  // only the first one is exactly how the constraint fix shipped and the provisioning run still
+  // failed with 22023 "invalid administrator role". A rule that lives in two places in one database
+  // is a rule with two chances to be half-fixed.
+  let fromFunction: string[] | null = null;
+  let functionFile = "";
+  for (const file of files) {
+    const sql = readFileSync(join(migrationsDir, file), "utf8");
+    // The assignment, not the variable: the function also reads v_allowed_roles in its guard, and
+    // searching for the last mention of the name finds that line instead of the list.
+    const assignment = sql.match(/v_allowed_roles[^=]*:=\s*ARRAY\[([\s\S]*?)\]/);
+    if (!assignment) continue;
+    fromFunction = [...new Set([...assignment[1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1]))];
+    functionFile = file;
+  }
+
+  assert.ok(
+    fromFunction,
+    "no migration defines admin_update_user_role's v_allowed_roles - the comparison below would pass over nothing",
+  );
+
+  assert.deepEqual(
+    [...fromFunction!].sort(),
+    [...assignableInCode, "admin", "user"].sort(),
+    `${functionFile} accepts a different set of roles than ADMIN_ROLE_PERMISSIONS. ` +
+      "This function refuses a role with 22023 before the CHECK constraint ever sees it, so a role " +
+      "widened in the constraint alone still cannot be assigned - which is what happened.",
+  );
 }
