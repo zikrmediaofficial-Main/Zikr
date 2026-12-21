@@ -17,7 +17,11 @@ assert.ok(
 );
 
 const script = readFileSync("scripts/jobs/assert-master-state-labels.mjs", "utf8");
-assert.match(script, /process\.exit\(1\)/, "the assertion must be able to fail");
+// The exit-code path the script actually uses. main() returns its code and the CLI sets
+// process.exitCode from it, so a literal process.exit(1) is not the shape here - asserting one was
+// the test naming the right thing and checking a string that does not exist.
+assert.match(script, /return 1;/, "main() must return a failing code");
+assert.match(script, /process\.exitCode = await main\(\)/, "the CLI must exit with the code main returns");
 assert.match(script, /metadata->>masterState|->>masterState/, "it must look for the label on the row");
 for (const table of ["social_publish_queue", "video_generation_requests"]) {
   assert.ok(script.includes(table), `it must cover ${table}`);
