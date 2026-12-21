@@ -39,12 +39,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Only the non-secret inputs live at job level: a secret in a workflow or job env block is
+      # readable by every step, and scripts/tests/github-workflow-dispatch-policy.test.ts refuses
+      # it. The two Cloudflare credentials are scoped to the steps that call wrangler.
       WORKER: ${{ inputs.worker }}
       EXPECTED: ${{ inputs.expected_version }}
     steps:
       - name: Refuse to run without the two Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
@@ -53,6 +57,9 @@ jobs:
           fi
 
       - name: Which version holds traffic
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           npx --yes wrangler@4 deployments status --name "$WORKER" --json > /tmp/status.json 2>/tmp/status.err || {
@@ -84,6 +91,9 @@ jobs:
 
       - name: The recent deployments, and when they were made
         if: ${{ !cancelled() }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           npx --yes wrangler@4 deployments list --name "$WORKER" --json > /tmp/list.json 2>/tmp/list.err || {
