@@ -133,11 +133,18 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
  * request's text: a gate that compares the request to the row it was copied from passes a film whose card shows
  * no verse at all, which is the failure it exists to stop. The picture measurements come from the technical QA snapshot when the harness wrote them and
  * are null when it did not, so the refusal can name the number that was never taken.
+ *
+ * The film's length comes from the QA snapshot's own `media.durationSeconds`, which is the duration the file
+ * reports about itself. It used to come from `renderDurationMs`, and that was not the film's length at all: it is
+ * the wall clock of the render, so a 35.3s film was measured as 113.8s and refused for being 113.8s long. A row
+ * that carries no reported duration is passed through as null and refused as unmeasured, because falling back to
+ * the render's wall clock would put a number back where a measurement belongs.
  */
 export function factsFromRenderContent(input: {
   title: string;
   description: string;
   content: Record<string, unknown>;
+  /** The render's wall clock, kept because callers report it. Never read as the film's length. */
   renderDurationMs: number;
 }): RenderFacts {
   const content = input.content;
@@ -151,8 +158,10 @@ export function factsFromRenderContent(input: {
   const measurements = qa.measurements && typeof qa.measurements === "object"
     ? (qa.measurements as Record<string, unknown>)
     : qa;
+  const qaMedia = qa.media && typeof qa.media === "object" ? (qa.media as Record<string, unknown>) : {};
   const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-  const seconds = input.renderDurationMs > 0 ? Number((input.renderDurationMs / 1000).toFixed(3)) : null;
+  const reportedSeconds = number(qaMedia.durationSeconds);
+  const seconds = reportedSeconds !== null && reportedSeconds > 0 ? Number(reportedSeconds.toFixed(3)) : null;
   return {
     verses: {
       state,
