@@ -26,10 +26,16 @@ assert.match(
   /\.\.\.\(buildCommit \? \{ ZIKR_COMMIT_SHA: buildCommit \} : \{\}\)/,
   "the commit must be inlined only when it is known, so an unconfigured build falls through to the runtime value instead of inlining an empty string over it",
 );
-// The route reads the build's commit from the module the build writes, not from an environment
-// lookup: worker.ts answers the same path and wrangler compiles it separately, so it never sees what
-// next.config inlines and read the Worker's stale ZIKR_COMMIT_SHA binding instead - reporting
-// 49679f94 on 2026-12-21 while serving code 250 commits newer. One file, one writer, both readers.
+// WHY THIS ASSERTION CHANGED, so the next reader does not think it was loosened.
+//
+// It used to require /process\.env\.ZIKR_COMMIT_SHA/ in this route, on the reasoning that the route
+// must read the variable next.config inlines or the inline never reaches the answer. In a Worker that
+// reasoning inverts: worker.ts answers this path too, wrangler compiles it separately from the Next
+// build, and process.env there resolves the Worker's own ZIKR_COMMIT_SHA binding - a secret nothing
+// rewrites. On 2026-12-21 that is exactly what happened: the field reported 49679f94 while the
+// Worker served code 250 commits newer, and this test was green throughout, because it pinned the
+// mechanism that caused it. The intent below is unchanged - the value travels with the build - and
+// the mechanism is now the module the build writes, which both readers import.
 assert.match(
   healthRoute,
   /from ['"]@\/lib\/build-commit\.generated['"]/,
