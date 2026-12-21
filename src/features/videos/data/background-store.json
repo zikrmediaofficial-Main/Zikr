@@ -92,6 +92,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-market-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-market-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-market-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-mosque-dawn-sway",
       "family": "clay",
       "register": null,
@@ -1431,18 +1441,23 @@
         "clay-courtyard-dawn-rain-push",
         "clay-courtyard-lamp-night-sway",
         "clay-desert-overcast-push",
-        "clay-mosque-dawn-sway"
+        "clay-market-morning-push"
       ]
     },
     {
       "id": "fam-clay-general-2",
       "topic": "general",
       "plateIds": [
+        "clay-mosque-dawn-sway",
         "clay-mosque-night-push",
         "clay-niche-dawn-push",
-        "clay-room-day-push",
-        "clay-wall-dawn-push"
+        "clay-room-day-push"
       ]
+    },
+    {
+      "id": "fam-clay-general-3",
+      "topic": "general",
+      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-hadith-1",

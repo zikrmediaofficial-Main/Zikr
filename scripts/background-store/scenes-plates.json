@@ -650,6 +650,78 @@
       "repoPath": "media/background-store/scenes/clay-jug-alcove-night-sway.mp4"
     },
     {
+      "id": "clay-market-morning-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-market-morning.jpg",
+        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 457579,
+      "sha256": "2a6538e56b1fe1c0d9b77ed19528e019cf777a6d1db404bca5bfcf2072c2576c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.37,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-market-morning-push.mp4"
+    },
+    {
+      "id": "clay-market-morning-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-market-morning.jpg",
+        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 203286,
+      "sha256": "b210e7b2d995e89be66a08b20fd880ca2ae672931cedf007b7916e002adb383c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.21,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.407,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-market-morning-sway.mp4"
+    },
+    {
       "id": "clay-mosque-dawn-push",
       "topic": "general",
       "family": "clay",
