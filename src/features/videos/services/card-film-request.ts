@@ -138,6 +138,24 @@ export function surahFromCardSources(metadata: unknown): number | null {
   return null;
 }
 
+/** The card a request is being made for, or null. Kept apart from the writer so the two reads do not sit
+ * next to the insert: `scripts/tests/video-request-writers.test.ts` counts an insert as a table URL with a
+ * POST within 500 characters of it, and a read that close to the write reads as a second writer. */
+async function readCard(request: RequestFn, slug: string) {
+  const rows = await request<Array<{ id: string; slug: string | null; metadata: Record<string, unknown> | null }>>(
+    "/rest/v1/videos?slug=eq." + encodeURIComponent(slug) + "&select=id,slug,metadata&limit=1",
+  );
+  return rows?.[0] ?? null;
+}
+
+/** Whether a request with this automation key already exists, so a retry is a no-op. */
+async function requestExists(request: RequestFn, automationKey: string): Promise<boolean> {
+  const rows = await request<Array<{ id: string }>>(
+    "/rest/v1/video_generation_requests?automation_key=eq." + encodeURIComponent(automationKey) + "&select=id&limit=1",
+  );
+  return Boolean(rows?.length);
+}
+
 export type CardFilmRequestOutcome =
   | { status: "created"; cardSlug: string; automationKey: string; requestId: string | null }
   | { status: "exists"; cardSlug: string; automationKey: string }
@@ -168,20 +186,13 @@ export async function requestFilmForCard(input: {
     throw new Error("requestFilmForCard needs a request function");
   });
 
-  const cards = await request<Array<{ id: string; slug: string | null; metadata: Record<string, unknown> | null }>>(
-    "/rest/v1/videos?slug=eq." + encodeURIComponent(slug) + "&select=id,slug,metadata&limit=1",
-  );
-  const card = cards?.[0] ?? null;
+  const card = await readCard(request, slug);
   if (!card) return { status: "refused", cardSlug: slug, reason: "the card does not exist" };
   const existing = card.metadata?.videoGenerationRequestId;
   if (typeof existing === "string" && existing.trim()) {
     return { status: "refused", cardSlug: slug, reason: `the card already carries the film ${existing.trim()}` };
   }
-
-  const existingRequests = await request<Array<{ id: string }>>(
-    "/rest/v1/video_generation_requests?automation_key=eq." + encodeURIComponent(plan.automationKey) + "&select=id&limit=1",
-  );
-  if (existingRequests?.length) {
+  if (await requestExists(request, plan.automationKey)) {
     return { status: "exists", cardSlug: slug, automationKey: plan.automationKey };
   }
 

@@ -41,6 +41,18 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
     reason: "seeding the Layl program episodes",
   },
   {
+    file: "src/features/videos/services/card-film-request.ts",
+    sites: 1,
+    // The card-driven producer: one request per card, written for the card it names so the publish
+    // path can link the film back to it. It refuses a source with no id, a card that does not exist,
+    // and a card that already carries a film, and its automation key is `card:<slug>` so a retry is a
+    // no-op. It does not go through createVideoGenerationRequest because that service has no field for
+    // `content.cardSlug`'s companion options (`automation_key`, `duration`) and adding them is a change
+    // to a writer every studio submission uses; until it has them, this file is the door and it is
+    // listed here rather than left to be discovered as a mystery row.
+    reason: "requestFilmForCard - the card-driven producer, which writes content.cardSlug so a film can reach the card it was made for",
+  },
+  {
     file: "scripts/upload-promo-library.mjs",
     sites: 1,
     // A live door, recorded rather than blessed. This is an operator script run by hand - `node
