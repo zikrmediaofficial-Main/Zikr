@@ -218,6 +218,78 @@
       "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-sway.mp4"
     },
     {
+      "id": "clay-cistern-rain-dusk-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+        "plateSha256": "2987b0b6c38e8e52d060fb2f08b642b4f12589eb44a871f38eb1cedd9fe7b8bf",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 402842,
+      "sha256": "dffef0e90d32ce749537c75275266507ff6dd95e84b2e91be0b85ea001c96cc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.324,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-push.mp4"
+    },
+    {
+      "id": "clay-cistern-rain-dusk-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+        "plateSha256": "2987b0b6c38e8e52d060fb2f08b642b4f12589eb44a871f38eb1cedd9fe7b8bf",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 184435,
+      "sha256": "53926a5c6b86e42fca2b2bbc2d2deca2e3dc5d253d1cf953a822dfeedad70e7d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.97,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.34,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "topic": "general",
       "family": "clay",

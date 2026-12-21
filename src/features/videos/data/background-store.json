@@ -32,6 +32,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-cistern-rain-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "hadith",
+      "path": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-cistern-rain-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "family": "clay",
       "register": null,
@@ -1290,16 +1300,20 @@
       "id": "fam-clay-hadith-1",
       "topic": "hadith",
       "plateIds": [
+        "clay-cistern-rain-dusk-push",
         "clay-neighbours-door-dusk-push",
         "clay-stall-sacks-morning-push",
-        "clay-water-channel-noon-push",
-        "hadith-trench-night-pan"
+        "clay-water-channel-noon-push"
       ]
     },
     {
       "id": "fam-clay-hadith-2",
       "topic": "hadith",
-      "plateIds": ["set-03-town-gate", "set-11-trench-line"]
+      "plateIds": [
+        "hadith-trench-night-pan",
+        "set-03-town-gate",
+        "set-11-trench-line"
+      ]
     },
     {
       "id": "fam-clay-quran-1",
