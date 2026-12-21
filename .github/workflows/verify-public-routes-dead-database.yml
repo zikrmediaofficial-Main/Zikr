@@ -1,0 +1,180 @@
+name: verify-public-routes-dead-database
+
+# Does the site serve every public route with the database dead?
+#
+# WHY THIS EXISTS. Supabase is restricted from 21 December to 6 January, and the plan's bar rests
+# on one line: the public site must keep serving readers with no database at all. The 19 December
+# walk proved the render path on `next dev` - 150 requests, 75 paths in both languages, 113 x 200 -
+# and could not prove the built artefact, because that sandbox has 2 GB of RAM and the Next build
+# workers die there. build-without-database.yml covers the build and stops there. This workflow
+# covers what neither did: the BUILD, the WORKER THAT SERVES IT, and EVERY PUBLIC ROUTE walked
+# against it, in one run, with the answer printed as counts and a failing list.
+#
+# WHAT IT MEASURES. A build with SUPABASE_URL and NEXT_PUBLIC_SUPABASE_URL pointed at
+# http://127.0.0.1:9 - the discard port, so a connection is refused immediately instead of hanging
+# until a timeout, which is what a blackholed host does and what makes a walk take an hour. The same
+# dead host is passed to the running Worker as a var, so the runtime read path is dead too and not
+# just the build. The Worker is served by `wrangler dev` - workerd, the same runtime production uses -
+# and every route is requested signed out, with no cookie and no auth header.
+#
+# HOW A RESULT IS READ. Three groups, from the page's own text, never from status alone:
+#   serves   2xx and the main region carries real text
+#   degraded 2xx but the main region is thin or carries the page's own error wording
+#   fails    non-2xx, an empty body, or a 200 with an error shell
+# A Cloudflare interstitial is counted in a fourth bucket and is neither a pass nor a failure: on
+# 21 December this network got a 403 "Attention Required" body on /sitemap.xml while /api/health
+# answered 200, so an edge refusal says nothing about the app. The script detects it by the body.
+#
+# WHAT MAKES IT RED. Any failing route, any edge interstitial (the walk measured nothing there), or
+# an enumeration that produced zero URLs. An empty walk is a red job, never a green one.
+#
+# NO DEPLOY. No Cloudflare credential, no secret, no environment that could reach production. It
+# builds, serves locally, walks, and records. Nothing here can touch the live site.
+on:
+  workflow_dispatch:
+    inputs:
+      dead_host:
+        description: Host the build and the Worker are pointed at instead of Supabase
+        required: false
+        default: http://127.0.0.1:9
+  # Deliberately not triggered by a push: this is a measurement a person asks for, and a red run on
+  # every merge would train people to ignore red. While the restriction is on, dispatch it daily.
+  # schedule:
+  #   - cron: "0 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-public-routes-dead-database-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ONE build, the OpenNext one: `opennextjs-cloudflare build` runs the package's own build
+      # script (prebuild bakes + next build) and then transforms the output into the Worker. Doing
+      # `pnpm build` first and then this would build twice and measure the second.
+      - name: Build the Worker against a dead database
+        env:
+          SUPABASE_URL: ${{ inputs.dead_host || 'http://127.0.0.1:9' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.dead_host || 'http://127.0.0.1:9' }}
+          SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+          SUPABASE_SERVICE_ROLE_KEY: dead-service-role-restriction-test
+          NEXT_TELEMETRY_DISABLED: "1"
+          # Every build-time flag that decides whether a route EXISTS has to match the deploy, or
+          # this walk answers for a site that is not production. On 19 December a missing
+          # NEXT_PUBLIC_TIYAR_FEED made /tiyar and /en/tiyar answer 404 and the 404 was reported as
+          # a section that disappears under the restriction; it does not, the page reads a baked
+          # JSON file. Keep this list in step with deploy-cloudflare.yml.
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+        run: |
+          set -o pipefail
+          npx opennextjs-cloudflare build 2>&1 | tee /tmp/opennext-build.log
+          cp /tmp/opennext-build.log worker-build.log
+
+      - name: Record what the build produced
+        if: always()
+        run: |
+          {
+            echo "## Build against a dead database"
+            echo ""
+            echo "- commit: ${{ github.sha }}"
+            echo "- dead host (build and runtime): ${{ inputs.dead_host || 'http://127.0.0.1:9' }}"
+            echo ""
+            echo "### Routes the build reports"
+            grep -E "^(├|└|┌|│)" /tmp/opennext-build.log | tail -200 || true
+            echo ""
+            echo "### Prerender errors and fallbacks"
+            grep -iE "error|fallback|failed|unavailable" /tmp/opennext-build.log | head -200 || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Serve the built Worker
+        run: |
+          set -euo pipefail
+          # ALLOWED_HOSTS is load-bearing: worker.ts answers 404 to a host it does not know, so
+          # without this every route would be a 404 that looks like a routing defect.
+          npx wrangler dev -c wrangler.jsonc \
+            --port 8787 --ip 127.0.0.1 \
+            --var ALLOWED_HOSTS:localhost,127.0.0.1 \
+            --var SUPABASE_URL:"${{ inputs.dead_host || 'http://127.0.0.1:9' }}" \
+            --var NEXT_PUBLIC_SITE_URL:http://127.0.0.1:8787 \
+            > /tmp/wrangler-dev.log 2>&1 &
+          echo $! > /tmp/wrangler-dev.pid
+          for i in $(seq 1 90); do
+            if curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 5 http://127.0.0.1:8787/api/health 2>/dev/null | grep -q 200; then
+              echo "worker is up after ${i}s"
+              cat /tmp/health.json
+              exit 0
+            fi
+            if ! kill -0 "$(cat /tmp/wrangler-dev.pid)" 2>/dev/null; then
+              echo "::error::wrangler dev exited before it answered; see the log below"
+              tail -80 /tmp/wrangler-dev.log
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::the built Worker never answered /api/health on a dead database; that is a finding, not a flake"
+          tail -120 /tmp/wrangler-dev.log
+          exit 1
+
+      - name: Walk every public route
+        run: |
+          node scripts/verify-public-routes-dead-database.mjs \
+            --base http://127.0.0.1:8787 \
+            --out public-routes-dead-database.json \
+            --summary public-routes-dead-database.md
+
+      - name: Publish the result
+        if: always()
+        run: |
+          if [ -f public-routes-dead-database.md ]; then
+            cat public-routes-dead-database.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The walk produced no summary - see the step above." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f /tmp/wrangler-dev.log ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "<details><summary>wrangler dev log</summary>" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 /tmp/wrangler-dev.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "</details>" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stop the Worker
+        if: always()
+        run: |
+          if [ -f /tmp/wrangler-dev.pid ]; then
+            kill "$(cat /tmp/wrangler-dev.pid)" 2>/dev/null || true
+          fi
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-routes-dead-database-${{ github.sha }}
+          path: |
+            public-routes-dead-database.json
+            public-routes-dead-database.md
+            worker-build.log
+            /tmp/wrangler-dev.log
+          if-no-files-found: warn
+          retention-days: 14
