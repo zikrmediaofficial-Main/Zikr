@@ -31,7 +31,7 @@ globalThis.fetch = (async (input: any, init?: any) => {
   return new Response("[]", { status: 503, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
-const { searchPage, resetIndexBreaker } = await import("../../src/features/search/services/search.ts");
+const { searchPage, resetIndexBreaker } = await import("../../src/features/search/services/search");
 
 function rpcCount(): number {
   return rpcCalls.length;
@@ -81,7 +81,7 @@ delete process.env.SEARCH_INDEX_DISABLED;
 globalThis.fetch = realFetch;
 
 console.log(
-  `search-index-breaker: ${rpcCalls.length} index reads attempted across 4 searches, ` +
+  `search-index-breaker: ${rpcCalls.length} index reads attempted across the searches, ` +
     "one per window rather than one per query; Quran reads " +
     `${quranCalls.length} across the same searches`,
 );
