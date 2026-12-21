@@ -72,8 +72,12 @@ export function measureCreditInkHeights(input: {
   return anchors.map((anchor) => {
     const from = Math.max(0, Math.round(anchor - height * SEARCH_ABOVE));
     const to = Math.min(height - 1, Math.round(anchor + height * SEARCH_BELOW));
-    let best = 0;
-    let run = 0;
+    // The run the anchor sits in, not the tallest run in the window. An anchor is the bottom of its own
+    // line, so a taller neighbour above it - the call to action, or the previous credit line - is a
+    // different line and counting it would measure the wrong ink. This read 68 px on a real render whose
+    // credit line was 29 px, because the window reached the line above it.
+    const runs: Array<{ start: number; end: number }> = [];
+    let start: number | null = null;
     for (let y = from; y <= to; y += 1) {
       let lit = false;
       const rowStart = y * width;
@@ -83,14 +87,18 @@ export function measureCreditInkHeights(input: {
           break;
         }
       }
-      if (lit) {
-        run += 1;
-        if (run > best) best = run;
-      } else {
-        run = 0;
+      if (lit && start === null) start = y;
+      if (!lit && start !== null) {
+        runs.push({ start, end: y - 1 });
+        start = null;
       }
     }
-    return best;
+    if (start !== null) runs.push({ start, end: to });
+    if (runs.length === 0) return 0;
+    const own = runs.find((run) => anchor >= run.start && anchor <= run.end)
+      ?? runs.filter((run) => run.end <= anchor + 1).at(-1)
+      ?? runs[0];
+    return own.end - own.start + 1;
   });
 }
 
