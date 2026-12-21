@@ -1,0 +1,43 @@
+name: Ops - purge cached paths
+
+# Dispatch-only, and it exists because the only other way to clear a stored page is to bump
+# content_cache_version, which retires every page at once and - while the origin is refusing -
+# forces every one of them to re-render from a failing origin. This deletes exactly the entries
+# named here, by path, at the current version token, and touches nothing else.
+#
+# It uses the same route and the same secret as a publish: worker.ts handlePurge, header
+# x-zikr-cache-purge. It writes nothing to the database.
+
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
+        required: true
+        default: "/videos,/en/videos"
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Purge the named paths
+        env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          if [ -z "$secret" ]; then echo "::error::CACHE_PURGE_SECRET is empty"; exit 1; fi
+          body="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | jq -R . | jq -s '{paths: .}')"
+          echo "purging $body"
+          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \
+            -H 'content-type: application/json' -H "x-zikr-cache-purge: $secret" -d "$body")"
+          echo "HTTP $code"
+          cat /tmp/purge.json 2>/dev/null || true
+          echo
+          if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
