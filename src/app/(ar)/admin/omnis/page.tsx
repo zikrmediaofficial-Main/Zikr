@@ -29,7 +29,7 @@ const STATE_LABELS = OMNIS_TASK_STATE_LABELS as Record<string, string>;
 const STATE_STYLES = OMNIS_TASK_STATE_STYLES as Record<string, string>;
 
 export default async function AdminOmnisPage() {
-  const profile = await requireAdminPermission("system.manage");
+  const profile = await requireAdminPermission("system.read");
   const [snapshot, moduleStatusSnapshot] = await Promise.all([
     getOmnisExecutionSnapshot(),
     getOmnisModuleStatusSnapshot(),

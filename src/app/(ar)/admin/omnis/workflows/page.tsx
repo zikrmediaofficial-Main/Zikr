@@ -16,7 +16,7 @@ const input = "w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py
 const button = "rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold";
 
 export default async function WorkflowDesignerPage({ searchParams }: { searchParams: Promise<{ key?: string; ok?: string; error?: string }> }) {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const { key, ok, error } = await searchParams;
   let workflows: StoredWorkflowSummary[] = [];
   let runs: StoredRun[] = [];

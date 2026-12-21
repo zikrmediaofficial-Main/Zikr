@@ -93,7 +93,7 @@ function Field({ name, label, placeholder, defaultValue }: { name: string; label
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminProphetsPage() {
-  await requireAdminPermission("prophets.manage");
+  await requireAdminPermission("prophets.read");
 
   const { rows: prophets, ok: loaded } = await getAdminProphets();
   const hasProphets = loaded && prophets.length > 0;

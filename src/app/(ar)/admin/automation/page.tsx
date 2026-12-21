@@ -55,7 +55,7 @@ async function readRows<T>(path: string): Promise<{ rows: T[]; ok: boolean }> {
 }
 
 export default async function AdminAutomationPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
 
   const jobs = await Promise.all(
     JOB_TABLES.map(async ([table, label]) => ({
