@@ -1176,16 +1176,16 @@ export function ContentExpansion({ pathname, locale = 'ar' }: { pathname: string
               </p>
             </header>
 
+            {/* Every ink in this band is a dark-surface ink, because the band declares .on-dark and
+                paints bg-[#071a13]. The Card below used to keep its own default fill,
+                bg-paper-raised - an opaque white - which put gold #dec694 headings at 1.66:1 and
+                cream #f8f3ea body copy at 1.1:1 on /sections and its English twin. The ink
+                instrument passed the page because it resolved the background from the .on-dark
+                ancestor while the card painted something else: it was measuring a page that did not
+                exist. The card now paints the band's dark surface and declares .on-dark itself, so
+                the ink and the surface agree and the instrument measures what ships. */}
             <div className="grid gap-5 md:grid-cols-2">
               {sections.map((section) => (
-                {/* This band declares .on-dark and paints bg-[#071a13], so every ink inside it is a
-                    dark-surface ink - gold #dec694 and cream #f8f3ea. The Card's own default fill is
-                    bg-paper-raised, an opaque white, which put those inks on white: the deployed
-                    sweep measured the h3 at 1.66:1 and the body copy at 1.1:1 on /sections and its
-                    English twin. The ink measurement passed the page because it resolved the
-                    background from the .on-dark ancestor; the card was painting something else, so
-                    the instrument was measuring a page that did not exist. The card now paints the
-                    band's dark surface, which is what the ink already assumed. */}
                 <Card key={section.title} className="on-dark space-y-4 border-brand-gold/15 bg-black/15 p-5 leading-8 sm:p-6">
                   <h3 className="text-lg font-bold text-brand-gold sm:text-xl">
                     {section.title}
