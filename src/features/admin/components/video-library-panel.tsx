@@ -18,6 +18,7 @@ import { videoAreaAccess } from "@/features/admin/video-control/video-area-acces
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 import { HADY_EPISODE_REVIEWS, HADY_EPISODES } from "@/features/videos/data/hady-episodes";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
+import { masterLabelAr } from "@/features/admin/video-library/master-state";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
 import { RenderPromoButton } from "@/features/admin/video-library/render-promo-button";
 import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
@@ -295,6 +296,27 @@ export async function VideoLibraryPanel() {
                           {episode.seriesTitle ? `${episode.seriesTitle} · ` : ""}
                           {episode.episodeNumber ? `حلقة ${episode.episodeNumber} · ` : ""}
                           {episode.status}
+                        </span>
+                        {/*
+                          Whether the film still exists, and when that was measured. A row whose
+                          master is gone says so; a row nobody has checked says that instead of
+                          looking fine, because an absent measurement is not a passing one.
+                        */}
+                        <span
+                          className={
+                            episode.master.state === "gone"
+                              ? "text-[10px] font-semibold text-red-300/90"
+                              : episode.master.state === "alive"
+                                ? "text-[10px] text-emerald-300/70"
+                                : "text-[10px] text-ink-faint/70"
+                          }
+                          title={
+                            episode.master.checkedAt
+                              ? `قياس بتاريخ ${episode.master.checkedAt}`
+                              : "لا يوجد قياس مسجّل لهذا الصف"
+                          }
+                        >
+                          {masterLabelAr(episode.master)}
                         </span>
                       </li>
                     ))}
