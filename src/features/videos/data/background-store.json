@@ -1042,6 +1042,16 @@
       "motionScore": 0.75
     },
     {
+      "id": "paper-shore-dusk-sway",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-shore-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-shore-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "family": "paper-cut",
       "register": null,

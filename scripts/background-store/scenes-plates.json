@@ -8320,6 +8320,78 @@
       "repoPath": "media/background-store/scenes/paper-room-table-night-sway.mp4"
     },
     {
+      "id": "paper-shore-dusk-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
+        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 485002,
+      "sha256": "f757d40d2065aad4f43fcea76709ef687672bacda99b7c76fff556ba287798e0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.93,
+        "changingPairs": 45.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.288,
+        "floor": 0.08
+      },
+      "refusal": "motion 45.8% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-shore-dusk-push.mp4"
+    },
+    {
+      "id": "paper-shore-dusk-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
+        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 256694,
+      "sha256": "cf90673a131535cefa1b945cd72d3b3d903793926722ae0812dc956b03756b3c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.06,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.294,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-shore-dusk-sway.mp4"
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "topic": "quran",
       "family": "paper-cut",
