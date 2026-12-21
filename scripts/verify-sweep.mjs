@@ -37,18 +37,23 @@ if (scripts.length === 0) {
 }
 
 const failures = [];
+const timedOut = [];
 const passes = [];
 for (const name of scripts) {
   const run = spawnSync(process.execPath, [`scripts/${name}`], {
     encoding: "utf8",
     timeout: PER_SCRIPT_TIMEOUT_MS,
   });
-  const timedOut = run.error && run.error.code === "ETIMEDOUT";
-  if (run.status === 0) {
+  // A script killed for taking too long is not the same as one that ran and failed, and the
+  // difference decides whether the reader has a finding or a broken instrument. It still fails the
+  // sweep - an unmeasured check has not passed - but it is named as what it is.
+  if (run.error && run.error.code === "ETIMEDOUT") {
+    timedOut.push(name);
+    failures.push(name);
+  } else if (run.status === 0) {
     passes.push(name);
   } else {
     failures.push(name);
-    if (timedOut) console.error(`verify-sweep: ${name} timed out after ${PER_SCRIPT_TIMEOUT_MS / 1000}s`);
   }
 }
 
@@ -82,7 +87,10 @@ console.log(
 );
 if (newFailures.length > 0) {
   console.error("verify-sweep: these fail here and pass on main - they are this change's:");
-  for (const name of newFailures) console.error(`  ✗ ${name}`);
+  for (const name of newFailures) {
+    const why = timedOut.includes(name) ? ` (timed out after ${PER_SCRIPT_TIMEOUT_MS / 1000}s - a failed measurement, not a failed check)` : "";
+    console.error(`  ✗ ${name}${why}`);
+  }
 }
 if (nowPassing.length > 0) {
   console.error("verify-sweep: these pass now but are recorded as failing on main - drop them from the baseline:");
