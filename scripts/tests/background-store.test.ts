@@ -162,6 +162,11 @@ function main() {
   // which is the same gap seen from the other side. A plate file that is deliberately not admitted is
   // listed here with the reason, so a new one fails the test until somebody decides about it.
   const NOT_ADMITTED: Record<string, string> = {
+    // Held out of rotation rather than deleted: good plates whose paper is too pale for a caption to read over.
+    // See NOT_IN_ROTATION in emit-picker-store.mjs and the proxy note in check-plate.mjs.
+    "ink-wash-water-dawn.jpg": "held out of rotation: p5 114, a caption would not read over it",
+    "ink-wash-shore-overcast.jpg": "held out of rotation: p5 104, a caption would not read over it",
+    "ink-wash-sky-day.jpg": "held out of rotation: p5 70, a caption would not read over it",
     "promo-cream-emerald-wash.jpg": "promo ground: the renderer's own field, never a store plate",
     "promo-cream-fibre.jpg": "promo ground: the renderer's own field, never a store plate",
     "promo-cream-gold.jpg": "promo ground: the renderer's own field, never a store plate",

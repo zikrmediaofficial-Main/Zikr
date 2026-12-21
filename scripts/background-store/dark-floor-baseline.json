@@ -1,6 +1,6 @@
 {
   "floor": 45,
-  "note": "Plates above the dark floor that are already on main. This list may only shrink: redraw a plate and remove it here in the same commit. painted-mountain-morning and painted-ruins-dusk were drawn before the rule landed and merged in #1714 before the ratchet existed, so they are recorded debt rather than a new slippage - and they are the next two redraws in the painted family.",
+  "note": "Plates above the dark floor that are already on main. This list may only shrink: redraw a plate and remove it here in the same commit. painted-mountain-morning and painted-ruins-dusk were drawn before the rule landed and merged in #1714 before the ratchet existed, so they are recorded debt - and the next two painted redraws.",
   "plates": [
     "clay-landscape-day.jpg",
     "clay-mosque-dawn.jpg",

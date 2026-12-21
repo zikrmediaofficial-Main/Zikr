@@ -578,6 +578,15 @@ report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10
  *   kids      exempt. 20 of 24 fail, and they fail because kids plates are bright daylight by design. A
  *             rule that refuses 20 of 24 of a family is measuring the wrong property for that family.
  *   shadow    exempt. A shadow plate is mostly black, so it passes trivially and the reading says nothing.
+ *
+ * p5 is a PROXY. The property it stands in for is "will a caption read over this plate", and for a paper
+ * medium it cannot be met: an ink wash is mostly paper, so its fifth percentile is set by the paper. A redraw
+ * of ink-wash-harbour-dawn with an explicit deep-black clause moved it 66 -> 61, and reaching 45 would need a
+ * twentieth of the frame near-black - a woodblock, not an ink wash. The three worst (water-dawn 114,
+ * shore-overcast 104, sky-day 70) are held out of rotation in emit-picker-store.mjs instead. When the
+ * caption-legibility detector measures the composite rather than the scrim's own ramp, that becomes the
+ * acceptance test for every family and this reading retires to a diagnostic. Do not re-derive a p5 floor for
+ * the paper families; that experiment has been run twice and the answer is the medium.
  */
 const DARK_FLOOR = 45;
 const DARK_FLOOR_ENFORCED = ["clay", "painted"];
