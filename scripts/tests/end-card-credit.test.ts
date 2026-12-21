@@ -184,3 +184,45 @@ test("the best frame still has to clear the floor", () => {
     /10 px tall on a 1080x1920 frame at 24\.50s; the floor is 24 px/,
   );
 });
+
+// The differential measurement: the credit is what the render added, not what is bright.
+import { measureCreditInkHeightsBetween, assertCreditInkHeightsBetween } from "../../src/features/videos/services/end-card-credit";
+
+const DW = 400, DH = 1920, ANCHOR = 1800;
+function card(base: number, inkRows: [number, number] | null, ink: number) {
+  const gray = new Uint8Array(DW * DH).fill(base);
+  if (inkRows) {
+    for (let y = inkRows[0]; y <= inkRows[1]; y += 1) {
+      for (let x = 120; x < 280; x += 1) gray[y * DW + x] = ink;
+    }
+  }
+  return { gray, width: DW, height: DH };
+}
+
+// A dark card: cream credit on near-black. The old absolute threshold read 3 px here.
+const darkWith = card(18, [1800, 1823], 235);
+const darkWithout = card(18, null, 235);
+assert.deepEqual(measureCreditInkHeightsBetween({ withCredit: darkWith, withoutCredit: darkWithout, anchors: [ANCHOR] }), [24], "the dark card's credit is 24 rows tall");
+
+// A cream card: dark credit on paper. Every background pixel is above the old threshold, so the old
+// measurement returned the whole search window - the card, not the lettering.
+const creamWith = card(236, [1800, 1823], 96);
+const creamWithout = card(236, null, 96);
+assert.deepEqual(measureCreditInkHeightsBetween({ withCredit: creamWith, withoutCredit: creamWithout, anchors: [ANCHOR] }), [24], "the cream card's credit is 24 rows tall");
+
+// No credit drawn: nothing changed, so the height is zero and the render is refused rather than passed.
+assert.deepEqual(measureCreditInkHeightsBetween({ withCredit: creamWithout, withoutCredit: creamWithout, anchors: [ANCHOR] }), [0], "a card with no credit measures nothing");
+assert.throws(
+  () => assertCreditInkHeightsBetween({ withCredit: creamWithout, withoutCredit: creamWithout, anchors: [ANCHOR], atSeconds: 9 }),
+  /carries a credit 0 px tall/,
+  "a card with no credit is refused",
+);
+
+// The real floor still applies: a 10 px credit on a 1920 frame is refused at its measured height.
+const tiny = card(18, [1800, 1809], 235);
+assert.throws(
+  () => assertCreditInkHeightsBetween({ withCredit: tiny, withoutCredit: darkWithout, anchors: [ANCHOR], atSeconds: 9 }),
+  /credit 10 px tall on a 400x1920 frame; the floor is 24 px/,
+  "a 10 px credit is refused at the height it measured",
+);
+console.log("end-card-credit differential: 24 rows on a dark card, 24 on a cream card, 0 with no credit, 10 px refused");

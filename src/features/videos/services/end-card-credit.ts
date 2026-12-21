@@ -187,6 +187,91 @@ export function assertCreditInkHeightsAcrossFrames(input: {
   return { inkHeights, floorPx, sampledAtSeconds };
 }
 
+
+/**
+ * How tall the credit is, measured against the same card without it.
+ *
+ * The first version asked which rows carried a pixel brighter than 90. On a dark card the credit's glyph
+ * cores are thin, so it read 3 px on a 1080x1920 frame whose credit was 24 px; on a cream card every
+ * background pixel is above 90, so it read the whole search window, 91 px, which is the card rather than
+ * the lettering. Both directions are documented on real renders, and on 2026-12-21 a good film (الإخلاص
+ * 30fda588) died terminally at attempt 3 on the dark-card reading.
+ *
+ * The credit is not "bright". It is what the render added: the frame with the credit differs from the
+ * same frame without it, at the pixels the credit changed, and the height of that changed block is the
+ * height a viewer sees - on a dark card and on a cream card alike. That question has an answer without
+ * asking the pixels to recognise type, which is the same reason the clip caption gate stopped looking
+ * for glyphs.
+ *
+ * The frames must be sampled when the card is settled. A credit drawn with \fad(200,300) sampled 0.2 s
+ * in is a sample of the fade, not of the credit.
+ */
+export function measureCreditInkHeightsBetween(input: {
+  withCredit: { gray: Uint8Array | ArrayLike<number>; width: number; height: number };
+  withoutCredit: { gray: Uint8Array | ArrayLike<number>; width: number; height: number };
+  anchors: readonly number[];
+  /** How much a pixel has to change to count as the credit having drawn there. */
+  delta?: number;
+}): number[] {
+  const { withCredit, withoutCredit, anchors } = input;
+  const delta = input.delta ?? 12;
+  const width = withCredit.width;
+  const height = withCredit.height;
+  if (withoutCredit.width !== width || withoutCredit.height !== height) {
+    throw new Error("the two end-card frames are different sizes");
+  }
+  return anchors.map((anchor) => {
+    const from = Math.max(0, Math.round(anchor - height * SEARCH_ABOVE));
+    const to = Math.min(height - 1, Math.round(anchor + height * SEARCH_BELOW));
+    const runs: Array<{ start: number; end: number }> = [];
+    let start: number | null = null;
+    for (let y = from; y <= to; y += 1) {
+      const rowStart = y * width;
+      let changed = false;
+      for (let x = 0; x < width; x += 1) {
+        if (Math.abs(Number(withCredit.gray[rowStart + x]) - Number(withoutCredit.gray[rowStart + x])) > delta) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed && start === null) start = y;
+      if (!changed && start !== null) {
+        runs.push({ start, end: y - 1 });
+        start = null;
+      }
+    }
+    if (start !== null) runs.push({ start, end: to });
+    if (runs.length === 0) return 0;
+    const own = runs.find((run) => anchor >= run.start && anchor <= run.end)
+      ?? runs.filter((run) => run.end <= anchor + 1).at(-1)
+      ?? runs[0];
+    return own.end - own.start + 1;
+  });
+}
+
+/**
+ * The same refusal, measured against the card without the credits.
+ */
+export function assertCreditInkHeightsBetween(input: {
+  withCredit: { gray: Uint8Array | ArrayLike<number>; width: number; height: number };
+  withoutCredit: { gray: Uint8Array | ArrayLike<number>; width: number; height: number };
+  anchors: readonly number[];
+  atSeconds: number;
+}): { inkHeights: number[]; floorPx: number } {
+  const floorPx = Math.round(input.withCredit.height * END_CARD_MIN_INK_FRACTION);
+  const inkHeights = measureCreditInkHeightsBetween(input);
+  const small = inkHeights.filter((height) => height < floorPx);
+  if (small.length > 0) {
+    throw new Error(
+      "end card at " + input.atSeconds.toFixed(1) + "s carries a credit " + small.join("/") +
+        " px tall on a " + input.withCredit.width + "x" + input.withCredit.height + " frame; the floor is " + floorPx +
+        " px (" + (END_CARD_MIN_INK_FRACTION * 100).toFixed(2) + "% of the height). " +
+        "A credit nobody can read is not a credit.",
+    );
+  }
+  return { inkHeights, floorPx };
+}
+
 /**
  * The credit facts the publish gate reads, copied from the render onto the queue row.
  *
