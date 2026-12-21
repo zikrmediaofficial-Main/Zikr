@@ -77,7 +77,39 @@ node scripts/tests/source-text-guards-strip-comments.test.mjs --write-baseline
 
 and the change says which entries it dropped and why. The number moves for two different reasons and
 they must not be confused: it falls when a file is fixed, and it rises when the instrument widens. On
-21 December it went 1392, 1457, 1053, 1010, 1346, 990, 618, then 173 after the sweep.
+21 December it went 1392, 1457, 1053, 1010, 1346, 990, 618, 173 after the sweep, then 216 when the
+scan widened from `scripts/tests` to `scripts`.
+
+## The instrument's boundary was not the class's boundary
+
+The ratchet scanned `scripts/tests` and reported 173 offenders, which read as "the suite is clean".
+It was not: 40 files under `scripts/` were asserting on source text with nothing stripping comments,
+and the four gates among them passed with their real guard commented out. Each was proved by
+sabotage - comment out the call in a scratch copy, leave a comment naming it, watch the guard stay
+green:
+
+| Gate | What was commented out | What it said instead |
+|------|------------------------|----------------------|
+| `verify-admin-api-guards.mjs` | `requireAdminStepUpApi("video.delete", "/admin/media")` in `video-purge/route.ts` | the same call, as a comment |
+| `verify-admin-pages.mjs` | `requireAdminPermission("kids.manage")` in the kids page | the same call, as a comment |
+| `verify-auth-config.mjs` | the non-canonical-origin redirect in `google-oauth.ts` | the comment above it, which is the sentence the check matched |
+| `verify-canonical-config.mjs` | `return PRODUCTION_URL;` in `src/lib/site.ts` | the same statement, as a comment |
+
+All four now read their code through `stripComments` and fail on that sabotage. Two of them were
+worse than a token match: `verify-auth-config` asserted on two English sentences that existed only
+as comments, so the check was reading prose about the rule and nothing else. Those two became
+behaviour checks - the origin is redirected before the verifier is created, and the browser button
+sends a non-canonical host to the canonical login.
+
+A guard that reads a document is a different thing and stays raw: `verify-admin-api-guards` reads
+`docs/admin/ADMIN_API_PERMISSION_MATRIX_2026-11-06.md`, where matching the literal row *is* the
+rule, and `verify-canonical-config` reads `docs/` and `.github/workflows/` for the same reason. Each
+says so at the read, because the exemption is a fact about the file being read, not about the guard.
+
+The 40 entries the widened scan records are **recorded, not yet triaged**. Some will be the same
+defect as the four above; some will be checking a literal that genuinely is the rule, like a workflow
+step name or a config key. Telling them apart means reading each one, and that is the next pass, not
+this change.
 
 ## When it goes red on main
 

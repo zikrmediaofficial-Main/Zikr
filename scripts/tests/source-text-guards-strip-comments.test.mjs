@@ -35,6 +35,20 @@
  * a recorded offender that has stopped offending is red too, because a baseline entry nobody removes
  * becomes a permanent exemption. The entry leaves in the change that fixed it.
  *
+ * WHAT IT SCANS
+ *   - `scripts/tests`, assertion by assertion, as it always has.
+ *   - `scripts` (everything else under it except `scripts/lib`), file by file. That half was outside
+ *     the instrument until the day a green ratchet read "the tests are clean" while 42 scripts that a
+ *     reader trusts to fail were asserting on source text with nothing stripping comments - and four
+ *     of them, the admin API, admin page, auth and canonical gates, each passed with the real guard
+ *     commented out. A boundary of the instrument is not a boundary of the class, and a ratchet that
+ *     does not say where it stops produces confidence in a measurement that never covered the thing.
+ *   - the unit differs on purpose. A test asserts on one line; a script opens `if (` on one line,
+ *     lists four negated `.includes()` across the next four, and pushes the failure on the sixth.
+ *     Keying those individually would make the baseline unreadable without making the fix smaller -
+ *     the fix is the same one line either way, read the file through `stripComments`. So each script
+ *     is one entry naming its count and its first line.
+ *
  * KEYED BY THE ASSERTION, NOT THE LINE. A keyed-by-line ratchet reds whenever unrelated lines are
  * added above an offender, which teaches everyone to rewrite the baseline without reading it. The
  * line stays in the failure message, where it is useful.
@@ -155,6 +169,118 @@ assert.equal(
   });
 }
 
+/**
+ * THE SCRIPT GUARDS: everything under `scripts/` that is not the suite and not a library.
+ *
+ * A script asserts a different way from a test, so it needs its own reader rather than a looser
+ * regular expression over the test idiom. The shape is: a path or a path list that names code, the
+ * identifiers bound to reads of those paths (and to slices of them), and then a negated subject test
+ * on one of those identifiers inside a condition or a failure path. Anything else - an `.includes()`
+ * over an array of hrefs, a `.test()` on a parsed record - is not an assertion about source text and
+ * does not belong in the baseline, because an entry nobody can remove is a permanent exemption.
+ */
+const SCRIPTS_DIR = "scripts";
+const SELF_PATH = "scripts/tests/source-text-guards-strip-comments.test.mjs";
+/** A file that calls the stripper has adopted the rule; that is the only way out of this list. */
+const ADOPTS_STRIPPER = /stripComments\s*\(|stripSqlComments\s*\(/;
+/**
+ * A path that names code rather than data, a document or a workflow.
+ *
+ * The data extension matters: `src/features/videos/data/background-store.json` sits under `src/`
+ * and is not source, and treating it as source made a text-normalisation check in
+ * `scripts/jobs/template-video-automation.ts` look like an assertion about code.
+ */
+const DATA_PATH = /\.(?:json|csv|md|txt|ya?ml|toml|sql|svg|xml)["'`]/;
+const CODE_PATH = /(?:^|[^\w/])(?:src|scripts)\/|\.(?:ts|tsx|mjs|js|jsx)["'`]/;
+const namesCode = (text) => CODE_PATH.test(text) && !DATA_PATH.test(text);
+
+/** The identifiers in a script that hold source text: path roots, their loop variables, and slices. */
+function sourceIdentifiers(source) {
+  const identifiers = new Set();
+  const roots = new Set();
+  for (const match of source.matchAll(/(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*(?:\n[^;\n]*)*?);/g)) {
+    if (namesCode(match[2])) roots.add(match[1]);
+  }
+  for (const match of source.matchAll(/for\s*\(\s*const\s+([A-Za-z_$][\w$]*)\s+of\s+(?:walk\()?([A-Za-z_$][\w$]*)/g)) {
+    if (roots.has(match[2])) roots.add(match[1]);
+  }
+  for (const match of source.matchAll(/const\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*(?:\n[^;\n]*)*?);/g)) {
+    const rhs = match[2];
+    const reads = /readFileSync\(|readFile\(|\bread\w*\(/.test(rhs);
+    if (reads && (namesCode(rhs) || [...roots].some((id) => new RegExp(`\\b${id}\\b`).test(rhs)))) {
+      identifiers.add(match[1]);
+    }
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    for (const match of source.matchAll(/const\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*(?:\n[^;\n]*)*?);/g)) {
+      if ([...identifiers].some((id) => new RegExp(`\\b${id}\\b`).test(match[2]))) identifiers.add(match[1]);
+    }
+  }
+  return identifiers;
+}
+
+/** Line numbers of the script's assertions that a comment could satisfy. */
+function sourceAssertionLines(source) {
+  const identifiers = sourceIdentifiers(source);
+  if (!identifiers.size) return [];
+  const lines = source.split("\n");
+  const hits = [];
+  let conditionDepth = 0;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const opensCondition = /^\s*if\s*\(/.test(line);
+    if (opensCondition) conditionDepth = (line.match(/\(/g) || []).length - (line.match(/\)/g) || []).length;
+    else if (conditionDepth > 0) conditionDepth += (line.match(/\(/g) || []).length - (line.match(/\)/g) || []).length;
+    const inCondition = opensCondition || conditionDepth > 0;
+    const failing = /fail\s*\(|\b(?:failures|problems|errors|violations)\.push\(|assert\.|throw new Error/.test(line);
+    const negated = [...line.matchAll(/!\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\.(?:includes|test|match)\(/g)]
+      .map((match) => match[1].split(".")[0])
+      .some((id) => identifiers.has(id));
+    const positive = [...line.matchAll(/([A-Za-z_$][\w$]*)\s*\.(?:includes|test|match)\(/g)]
+      .map((match) => match[1])
+      .some((id) => identifiers.has(id));
+    const asserted = /assert\.(ok|match)\(/.test(line) && positive;
+    if ((negated && (inCondition || failing)) || asserted) hits.push(index + 1);
+    if (conditionDepth < 0) conditionDepth = 0;
+  }
+  return hits;
+}
+
+const scriptFiles = [];
+(function collect(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name).split("\\").join("/");
+    if (entry.isDirectory()) {
+      if (path === "scripts/lib" || path === "scripts/tests" || entry.name === "node_modules") continue;
+      collect(path);
+      continue;
+    }
+    if (!/\.(mjs|ts)$/.test(entry.name) || path === SELF_PATH) continue;
+    scriptFiles.push(path);
+  }
+})(SCRIPTS_DIR);
+
+for (const path of scriptFiles.sort()) {
+  const source = readFileSync(path, "utf8");
+  if (ADOPTS_STRIPPER.test(source)) continue;
+  for (const match of source.matchAll(MIGRATION_PATH)) {
+    const before = source.slice(Math.max(0, match.index - 200), match.index);
+    if (before.includes(SQL_WRAPPER)) continue;
+    const line = source.slice(0, match.index).split("\n").length;
+    offenders.push({
+      key: `${path}  migration read: ${match[2]}`,
+      message: `${path}:${line}  reads ${match[2]} without stripSqlComments, so a -- comment can stand in for the statement`,
+    });
+  }
+  const hits = sourceAssertionLines(source);
+  if (!hits.length) continue;
+  const first = source.split("\n")[hits[0] - 1].trim().slice(0, 120);
+  offenders.push({
+    key: `${path}  ${hits.length} source assertion(s) read raw`,
+    message: `${path}  asserts ${hits.length} token(s) are present in source text it read without stripping comments, first at line ${hits[0]}: ${first}`,
+  });
+}
+
 if (process.argv.includes("--write-baseline")) {
   writeFileSync(BASELINE_PATH, JSON.stringify([...new Set(offenders.map((o) => o.key))].sort(), null, 2) + "\n");
   console.log(`recorded ${offenders.length} offender(s) in ${BASELINE_PATH}`);
@@ -172,7 +298,9 @@ const offenderKeys = new Set(offenders.map((o) => o.key));
 const added = offenders.filter((o) => !known.has(o.key));
 const fixed = baseline.filter((key) => !offenderKeys.has(key));
 
-const summary = `source-text guards ratchet: ${offenders.length} recorded of ${new Set(offenders.map((o) => o.key.split("  ")[0])).size} file(s), ${fixed.length} fixed since the baseline`;
+const offenderFiles = new Set(offenders.map((o) => o.key.split("  ")[0]));
+const outsideSuite = new Set(offenders.map((o) => o.key.split("  ")[0]).filter((path) => !path.startsWith(TESTS_DIR + "/")));
+const summary = `source-text guards ratchet: ${offenders.length} recorded of ${offenderFiles.size} file(s) - ${outsideSuite.size} of those outside the suite - ${fixed.length} fixed since the baseline`;
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
 
