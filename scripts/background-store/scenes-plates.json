@@ -7960,6 +7960,78 @@
       "repoPath": "media/background-store/scenes/painted-water-dawn-sway.mp4"
     },
     {
+      "id": "painted-well-morning-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-well-morning.jpg",
+        "plateSha256": "85fd5d397ec62ad968f4435254111ffa3d26d912aebb8102b5b53eea9666835c",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 542555,
+      "sha256": "739aeae4ea4ce99c78c5f8c260adade018464538ef0eedca4856a785553958bd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.42,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.175,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-well-morning-push.mp4"
+    },
+    {
+      "id": "painted-well-morning-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-well-morning.jpg",
+        "plateSha256": "85fd5d397ec62ad968f4435254111ffa3d26d912aebb8102b5b53eea9666835c",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 256257,
+      "sha256": "93bf15209f44a611a5ed9985367e60167ac0d1590dc0b222481d2c4c0f7bd239",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.18,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.183,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-well-morning-sway.mp4"
+    },
+    {
       "id": "painted-well-night-push",
       "topic": "hadith",
       "family": "painted",

@@ -992,6 +992,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-well-morning-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-well-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-well-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-well-night-sway",
       "family": "painted",
       "register": "poster",
