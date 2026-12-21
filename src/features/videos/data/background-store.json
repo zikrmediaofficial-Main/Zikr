@@ -792,6 +792,16 @@
       "motionScore": 1
     },
     {
+      "id": "kids-treehouse-dusk-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-treehouse-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-treehouse-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-wudu-courtyard-day-push",
       "family": "kids",
       "register": null,
@@ -809,6 +819,16 @@
       "path": "media/background-store/plates/painted-arcade-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-arcade-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "painted-bakery-dawn-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-bakery-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-bakery-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1753,7 +1773,11 @@
     {
       "id": "fam-kids-general-1",
       "topic": "general",
-      "plateIds": ["kids-market-day-push", "kids-playground-dusk-push"]
+      "plateIds": [
+        "kids-market-day-push",
+        "kids-playground-dusk-push",
+        "kids-treehouse-dusk-push"
+      ]
     },
     {
       "id": "fam-kids-kids-1",
@@ -1819,29 +1843,37 @@
       "topic": "general",
       "plateIds": [
         "painted-arcade-night-pan",
+        "painted-bakery-dawn-push",
         "painted-cave-lantern-night-pan",
-        "painted-courtyard-morning-push",
-        "painted-courtyard-v1-push"
+        "painted-courtyard-morning-push"
       ]
     },
     {
       "id": "fam-painted-general-3",
       "topic": "general",
       "plateIds": [
+        "painted-courtyard-v1-push",
         "painted-desert-campfire-night-pan",
         "painted-harbour-morning-push",
-        "painted-harbour-night-pan",
-        "painted-interior-lamp-night-pan"
+        "painted-harbour-night-pan"
       ]
     },
     {
       "id": "fam-painted-general-4",
       "topic": "general",
       "plateIds": [
+        "painted-interior-lamp-night-pan",
         "painted-interior-morning-sway",
         "painted-mountain-window-night-pan",
-        "painted-ruins-lantern-night-pan",
-        "painted-street-lantern-night-pan"
+        "painted-ruins-lantern-night-pan"
+      ]
+    },
+    {
+      "id": "fam-painted-general-5",
+      "topic": "general",
+      "plateIds": [
+        "painted-street-lantern-night-pan",
+        "painted-well-morning-push"
       ]
     },
     {

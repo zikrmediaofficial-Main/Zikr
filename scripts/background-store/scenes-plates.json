@@ -5940,6 +5940,78 @@
       "repoPath": "media/background-store/scenes/kids-treehouse-day-sway.mp4"
     },
     {
+      "id": "kids-treehouse-dusk-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-treehouse-dusk.jpg",
+        "plateSha256": "c36c14b9dd4e419053bca672f4e1b08fce0913b8c973c5ceab304c9264b22666",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 674592,
+      "sha256": "39eeba6cb5a8807ff3395abb89a11536b9e569eb1fef20e3381e458fea72c2e1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.93,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.296,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-treehouse-dusk-push.mp4"
+    },
+    {
+      "id": "kids-treehouse-dusk-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-treehouse-dusk.jpg",
+        "plateSha256": "c36c14b9dd4e419053bca672f4e1b08fce0913b8c973c5ceab304c9264b22666",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 294057,
+      "sha256": "8209f13d63d761719b392f3c82952ea24a734e3f22708e25be1f6c2c60064b7c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.34,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.303,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-treehouse-dusk-sway.mp4"
+    },
+    {
       "id": "kids-wudu-courtyard-day-push",
       "topic": "kids",
       "family": "kids",
@@ -6118,6 +6190,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-arcade-night-sway.mp4"
+    },
+    {
+      "id": "painted-bakery-dawn-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-bakery-dawn.jpg",
+        "plateSha256": "9581dd4d5473e1eea2008b43225ac16e063f918b1c17629b9966ecdea22c2875",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 594640,
+      "sha256": "807635ef779758bfac77190bc5f19356691b04d5b9d9307530a2be372f908451",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.192,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-bakery-dawn-push.mp4"
+    },
+    {
+      "id": "painted-bakery-dawn-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-bakery-dawn.jpg",
+        "plateSha256": "9581dd4d5473e1eea2008b43225ac16e063f918b1c17629b9966ecdea22c2875",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 247379,
+      "sha256": "b23dc3f69f31482a038216caf69552d05ec88b03f68f5c159fa095879dd80b9d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.95,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.201,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-bakery-dawn-sway.mp4"
     },
     {
       "id": "painted-cave-lantern-night-pan",
