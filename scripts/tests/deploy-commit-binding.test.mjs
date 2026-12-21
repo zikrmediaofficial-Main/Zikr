@@ -26,11 +26,27 @@ assert.match(
   /\.\.\.\(buildCommit \? \{ ZIKR_COMMIT_SHA: buildCommit \} : \{\}\)/,
   "the commit must be inlined only when it is known, so an unconfigured build falls through to the runtime value instead of inlining an empty string over it",
 );
+// The route reads the build's commit from the module the build writes, not from an environment
+// lookup: worker.ts answers the same path and wrangler compiles it separately, so it never sees what
+// next.config inlines and read the Worker's stale ZIKR_COMMIT_SHA binding instead - reporting
+// 49679f94 on 2026-12-21 while serving code 250 commits newer. One file, one writer, both readers.
 assert.match(
   healthRoute,
-  /process\.env\.ZIKR_COMMIT_SHA/,
-  "the health route must read the variable the build inlines, or the inline never reaches the answer",
+  /from ['"]@\/lib\/build-commit\.generated['"]/,
+  "the health route must read the generated build-commit module",
 );
+assert.doesNotMatch(
+  healthRoute,
+  /process\.env\.ZIKR_COMMIT_SHA/,
+  "the health route must not resolve the commit from the environment: that is the lookup that went stale",
+);
+const generator = readFileSync("scripts/write-build-commit.mjs", "utf8");
+assert.match(
+  generator,
+  /process\.env\.ZIKR_COMMIT_SHA \|\| process\.env\.GITHUB_SHA/,
+  "the generator takes the commit from the build environment",
+);
+assert.match(generator, /export const BUILD_COMMIT/, "and writes the constant both surfaces import");
 
 // Both builds inline it: the admin Worker serves the same health route for /admin.
 const buildSteps = workflow.split("- name: ").filter((block) =>

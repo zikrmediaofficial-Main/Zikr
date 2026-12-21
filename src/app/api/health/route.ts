@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hadithFallbackHealth } from '@/features/hadith/services/hadith-fallback-health';
+import { BUILD_COMMIT } from '@/lib/build-commit.generated';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +19,9 @@ function detectRuntime(): 'cloudflare-workers' | 'vercel' | 'node' {
 
 export async function GET() {
   const runtime = detectRuntime();
-  const commit =
-    process.env.CF_PAGES_COMMIT_SHA ??
-    process.env.GITHUB_SHA ??
-    process.env.ZIKR_COMMIT_SHA ??
-    null;
+  // From the build, not from the environment: see scripts/write-build-commit.mjs for the two times
+  // an environment lookup reported a commit the running code did not match.
+  const commit = BUILD_COMMIT || null;
 
   return NextResponse.json(
     {
