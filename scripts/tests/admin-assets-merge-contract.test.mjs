@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 const workflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 
@@ -106,7 +107,7 @@ assert.match(
   "the deploy job must carry the CI header token the canonical host skips on, from secrets so it is masked in the logs",
 );
 assert.match(
-  readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"),
+  stripComments(stripComments(readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"))),
   /import "\.\/ci-fetch-header\.mjs"/,
   "the asset proof must send the header itself, not rely on a job-level NODE_OPTIONS",
 );

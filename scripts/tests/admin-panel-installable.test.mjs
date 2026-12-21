@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 // The admin panel is installable from the site itself. Two things must hold and must
 // keep holding: the admin manifest is a real, standalone, admin-scoped manifest, and
@@ -30,13 +31,13 @@ for (const icon of icons) {
   );
 }
 
-const adminLayout = readFileSync("src/app/(ar)/admin/layout.tsx", "utf8");
+const adminLayout = stripComments(stripComments(readFileSync("src/app/(ar)/admin/layout.tsx", "utf8")));
 assert.ok(
   adminLayout.includes('manifest: "/admin.webmanifest"'),
   "the admin layout must link the admin manifest, not inherit the public one",
 );
 
-const siteManifest = readFileSync("src/app/manifest.ts", "utf8");
+const siteManifest = stripComments(stripComments(readFileSync("src/app/manifest.ts", "utf8")));
 assert.ok(
   siteManifest.includes("scope: '/'"),
   "the public site manifest must keep the root scope so the two installs stay separate",

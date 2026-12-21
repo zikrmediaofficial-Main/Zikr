@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 import {
   decryptSecret,
@@ -42,7 +43,7 @@ assert.equal(maskSecret(""), "");
 
 // 5. The registry covers every variable getServerEnv() exposes, and every key is a
 //    legal identifier for the table's check constraint.
-const envSource = readFileSync(new URL("../../src/lib/env.ts", import.meta.url), "utf8");
+const envSource = stripComments(readFileSync(new URL("../../src/lib/env.ts", import.meta.url), "utf8"));
 const serverEnvBlock = envSource.slice(
   envSource.indexOf("export function getServerEnv"),
   envSource.indexOf("export function getEnvAudit"),

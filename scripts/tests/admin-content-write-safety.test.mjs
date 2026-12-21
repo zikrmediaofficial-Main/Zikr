@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripSqlComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
-const actions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
-const content = readFileSync("src/features/admin/services/content.ts", "utf8");
-const stories = readFileSync("src/features/stories/services/stories.ts", "utf8");
-const hardening = stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261113190000_harden_admin_managed_content_write_permissions.sql", "utf8")));
-const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-const kidsManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
+const actions = stripComments(stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8")));
+const content = stripComments(stripComments(readFileSync("src/features/admin/services/content.ts", "utf8")));
+const stories = stripComments(stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8")));
+const hardening = stripSqlComments(stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261113190000_harden_admin_managed_content_write_permissions.sql", "utf8"))));
+const kidsActions = stripComments(stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8")));
+const kidsManager = stripComments(stripComments(readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8")));
 
 assert.match(actions, /if \(!updatedAt\).*Refresh before publishing/s, "publish must require the client row version");
 assert.match(actions, /if \(!updatedAt\).*Refresh before deleting/s, "delete must require the client row version");
@@ -80,9 +80,9 @@ assert.doesNotMatch(kidsManager, /لا يغيّر حالة الظهور العا
 assert.match(kidsManager, /content_ar,content_en,updated_at/);
 
 // The library is a tab inside /admin/content now; the writes live in its panel.
-const libraryAdmin = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
-const publicLibrary = readFileSync("src/features/content-library/services/content-library.ts", "utf8");
-const contentDetailPage = readFileSync("src/app/(ar)/library/knowledge/[slug]/page.tsx", "utf8");
+const libraryAdmin = stripComments(stripComments(readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8")));
+const publicLibrary = stripComments(stripComments(readFileSync("src/features/content-library/services/content-library.ts", "utf8")));
+const contentDetailPage = stripComments(stripComments(readFileSync("src/app/(ar)/library/knowledge/[slug]/page.tsx", "utf8")));
 assert.match(publicLibrary, /cache: "force-cache"[\s\S]*revalidate: 1800/, "public library detail reads are cached and require explicit invalidation");
 assert.match(contentDetailPage, /getPublicContentBySlug/, "content detail route must use the cached public content contract");
 assert.match(libraryAdmin, /revalidatePath\(['"]\/content\/\[slug\]['"],\s*['"]page['"]\)/, "library moderation and publication changes must invalidate cached public detail pages");

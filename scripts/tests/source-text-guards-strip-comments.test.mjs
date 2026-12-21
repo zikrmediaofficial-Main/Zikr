@@ -57,7 +57,7 @@ const NEGATED = /assert\.ok\(\s*!/;
  * the text before the path rather than at the line the path happens to sit on - the read is
  * routinely written across four lines, and a line-keyed rule would miss or misjudge it.
  */
-const MIGRATION_PATH = /(["'`])([^"'`]*migrations\/[^"'`]*\.sql)\1/g;
+const MIGRATION_PATH = /readFileSync\(\s*(["'`])([^"'`]*migrations\/[^"'`]*\.sql)\1/g;
 const SQL_WRAPPER = "stripSqlComments(";
 
 const offenders = [];
@@ -65,7 +65,20 @@ for (const name of readdirSync(TESTS_DIR).sort()) {
   if (!/\.(mjs|ts)$/.test(name) || name.includes(".integration")) continue;
   const path = join(TESTS_DIR, name);
   const source = readFileSync(path, "utf8");
-  const strips = /stripComments/.test(source);
+  // A file is asked whether it reads source it did not strip, rather than whether it mentions the
+  // stripper. A file that only reads workflows or JSON has nothing to strip, and counting its
+  // assertions would put an entry in the baseline that no fix could ever remove.
+  // The argument itself must name a source, or the read must be inside a `read`/`readSource`
+  // helper (whose callers pass source paths). A window around the call was too loose: a file that
+  // only reads workflows was being counted because a path appeared in an assertion string nearby.
+  const rawSourceReads = [...source.matchAll(/readFileSync\(([^)]*)\)/g)].filter((match) => {
+    const arg = match[1];
+    const before = source.slice(Math.max(0, match.index - 200), match.index);
+    if (before.includes("stripComments(")) return false;
+    if (/(?:src|scripts)\/[^"'`]*\.(?:ts|tsx|mjs)/.test(arg)) return true;
+    return /const (?:read|readSource) = \([^)]*\) =>\s*$/.test(before) && !before.includes("stripComments(");
+  }).length;
+  const strips = rawSourceReads === 0;
   const lines = source.split("\n");
   for (const match of source.matchAll(MIGRATION_PATH)) {
     const before = source.slice(Math.max(0, match.index - 200), match.index);

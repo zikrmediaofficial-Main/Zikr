@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   ADMIN_DASHBOARD_COUNT_PERMISSIONS,
   buildAdminVideoQueueOverview,
@@ -116,9 +117,9 @@ const unavailableOverview = buildAdminVideoQueueOverview(
 assert.deepEqual(unavailableOverview.videoGeneration, {}, "failed queue reads must not be rendered as real zero counts");
 assert.deepEqual(unavailableOverview.unavailable, ["video_generation_requests"]);
 
-const overviewRoute = readFileSync("src/app/api/admin/overview/route.ts", "utf8");
-const platformService = readFileSync("src/features/admin/services/platform.ts", "utf8");
-const liveQueueDashboard = readFileSync("src/features/admin/components/admin-live-queue-dashboard.tsx", "utf8");
+const overviewRoute = stripComments(stripComments(readFileSync("src/app/api/admin/overview/route.ts", "utf8")));
+const platformService = stripComments(stripComments(readFileSync("src/features/admin/services/platform.ts", "utf8")));
+const liveQueueDashboard = stripComments(stripComments(readFileSync("src/features/admin/components/admin-live-queue-dashboard.tsx", "utf8")));
 assert.ok(overviewRoute.includes("getAdminOverview(auth.profile.role)"), "the API must pass the authenticated delegated role to the overview service");
 assert.ok(platformService.includes('getExactStatusCounts("video_generation_requests", ["pending", "processing", "retry_wait", "failed"])'),
   "the live overview must use exact internal video queue counts");

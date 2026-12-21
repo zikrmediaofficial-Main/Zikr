@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const read = (path) => stripComments(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
 const layout = read("src/app/(ar)/admin/layout.tsx");
 const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const commandPalette = read("src/features/admin/components/admin-command-palette.tsx");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { hasAdminPermission, resolveAdminRole, resolveAdminRoleState } from "../../src/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
@@ -27,7 +27,7 @@ assert.equal(resolveAdminRole("admin", "not-a-role"), "user", "an invalid assign
 assert.equal(resolveAdminRole("admin", "__proto__"), "user", "inherited object keys are not valid roles");
 assert.equal(resolveAdminRole("user", "content_manager"), "user", "delegated assignments cannot override a non-admin profile flag");
 assert.equal(resolveAdminRole("user", null), "user");
-const adminGuardSource = stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8"));
+const adminGuardSource = stripComments(stripComments(stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8"))));
 assert.ok(
   adminGuardSource.includes("/access-unavailable?next="),
   "a role that could not be read must render an explicit unavailable state with a retry, never a lower privilege",
@@ -41,12 +41,12 @@ assert.match(
   /access\.status === 'unavailable'[\s\S]{0,400}redirect\(`\/access-unavailable/,
   "the page guard must branch on the unresolved state before any permission check",
 );
-const profilePage = stripComments(readFileSync("src/app/(ar)/profile/page.tsx", "utf8"));
+const profilePage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/profile/page.tsx", "utf8"))));
 assert.ok(
   profilePage.includes("PROFILE_ERRORS[params.error]"),
   "error codes must be rendered as sentences; the raw token admin_permission_required is not a message",
 );
-const unavailablePage = stripComments(readFileSync("src/app/(ar)/access-unavailable/page.tsx", "utf8"));
+const unavailablePage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/access-unavailable/page.tsx", "utf8"))));
 for (const token of ["إعادة المحاولة", "لم يتغيّر شيء في حسابك", "robots: { index: false, follow: false }"]) {
   assert.ok(unavailablePage.includes(token), `the unavailable page must explain the state and offer a retry: ${token}`);
 }
@@ -64,8 +64,8 @@ assert.equal(hasAdminPermission("editor", "content.publish"), true);
 assert.equal(hasAdminPermission("editor", "content.delete"), false, "editors may publish but may not delete content");
 assert.equal(hasAdminPermission("content_manager", "content.delete"), true);
 
-const contentPage = stripComments(readFileSync("src/app/(ar)/admin/content/page.tsx", "utf8"));
-const contentConsole = stripComments(readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8"));
+const contentPage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/content/page.tsx", "utf8"))));
+const contentConsole = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8"))));
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.publish'\)/);
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.delete'\)/);
 assert.match(contentPage, /canPublish=\{canPublish\}/);
@@ -83,13 +83,13 @@ assert.equal(hasAdminPermission("editor", "kids.manage"), true);
 assert.equal(hasAdminPermission("editor", "media.manage"), true);
 assert.equal(hasAdminPermission("editor", "content.publish"), true);
 
-const kidsOverviewPage = stripComments(readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8"));
+const kidsOverviewPage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8"))));
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsOverviewPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
 // /admin/kids/content redirected into /admin/kids: one screen, one URL, one page to read.
-const kidsContentManager = stripComments(readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8"));
-const kidsContentActions = stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"));
+const kidsContentManager = stripComments(stripComments(stripComments(readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8"))));
+const kidsContentActions = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"))));
 assert.match(kidsContentManager, /canManageMedia \? <CloudinaryImageUploadField/);
 assert.match(kidsContentManager, /canPublish \? <label/);
 assert.match(kidsContentActions, /if \(published \|\| ageAppropriate\) await requireAdminStepUp\("content\.publish"/);
@@ -102,8 +102,8 @@ assert.equal(resolveDestructiveMfaRequirement(undefined), true, "a missing MFA s
 assert.equal(resolveDestructiveMfaRequirement(null), true, "a null MFA setting must fail closed");
 assert.equal(resolveDestructiveMfaRequirement("false"), true, "a malformed string must not disable destructive-action MFA");
 
-const securityService = stripComments(readFileSync("src/features/admin/services/security.ts", "utf8"));
-const adminSystemActions = stripComments(readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8"));
+const securityService = stripComments(stripComments(stripComments(readFileSync("src/features/admin/services/security.ts", "utf8"))));
+const adminSystemActions = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8"))));
 assert.equal(
   getEditableAdminSettingDefinition("require_mfa_for_destructive")?.stepUpPolicy,
   "always",
@@ -122,15 +122,15 @@ assert.doesNotMatch(
   "no settings action may force a step-up past the configured policy",
 );
 
-const securityPage = stripComments(readFileSync("src/app/(ar)/admin/security/page.tsx", "utf8"));
-const settingsPage = stripComments(readFileSync("src/app/(ar)/admin/settings/page.tsx", "utf8"));
+const securityPage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/security/page.tsx", "utf8"))));
+const settingsPage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/settings/page.tsx", "utf8"))));
 assert.match(securityService, /resolveDestructiveMfaRequirement\(rows\[0\]\?\.value\)/, "runtime enforcement must fail closed when the setting row is absent");
 assert.match(securityPage, /resolveDestructiveMfaRequirement\(settings\.require_mfa_for_destructive\)/, "the security dashboard must display the same fail-closed effective policy");
 assert.match(settingsPage, /key === "require_mfa_for_destructive"[\s\S]*?resolveDestructiveMfaRequirement\(storedValue\)/, "the registry-driven settings form must show MFA enabled when the setting is missing or malformed");
 
-const usersPage = stripComments(readFileSync("src/app/(ar)/admin/users/page.tsx", "utf8"));
-const usersTable = stripComments(readFileSync("src/features/admin/components/users-table.tsx", "utf8"));
-const usersAction = stripComments(readFileSync("src/features/admin/actions/users.ts", "utf8"));
+const usersPage = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/users/page.tsx", "utf8"))));
+const usersTable = stripComments(stripComments(stripComments(readFileSync("src/features/admin/components/users-table.tsx", "utf8"))));
+const usersAction = stripComments(stripComments(stripComments(readFileSync("src/features/admin/actions/users.ts", "utf8"))));
 assert.match(usersPage, /hasAdminPermission\(currentAdmin\.role, "audit\.read"\)/);
 assert.match(usersPage, /resolveAdminRole\(user\.role, roleByUser\.get\(user\.id\)\)/, "the users table must not display a delegated assignment for a profile that is not admin");
 assert.match(usersPage, /async function getTotalUsers\(\): Promise<number \| null>/, "the users page must tolerate a failed count query without failing the whole page");
@@ -152,26 +152,26 @@ assert.ok(
   !roleIntegrationSql.split(/\r?\n/).some((line: string) => line === "DO $" || line === "$;"),
   "anonymous PL/pgSQL blocks must use paired dollar-quote delimiters",
 );
-const roleIntegrationRunner = stripComments(readFileSync("scripts/tests/admin-role-update.integration.sh", "utf8"));
+const roleIntegrationRunner = stripComments(stripComments(stripComments(readFileSync("scripts/tests/admin-role-update.integration.sh", "utf8"))));
 assert.ok(
   roleIntegrationRunner.includes("20261111020000_admin_role_update_blocks_self_demotion.sql"),
   "the SQL integration test must apply the self-demotion migration before exercising the RPC",
 );
-const selfRoleMigration = readFileSync("supabase/migrations/20261111020000_admin_role_update_blocks_self_demotion.sql", "utf8");
+const selfRoleMigration = stripSqlComments(readFileSync("supabase/migrations/20261111020000_admin_role_update_blocks_self_demotion.sql", "utf8"));
 assert.match(selfRoleMigration, /p_user_id = p_actor_user_id AND p_role <> v_previous_role/);
 assert.match(selfRoleMigration, /self-role changes are not allowed/);
 
 
 
-const adminPredicateGrantMigration = readFileSync("supabase/migrations/20261111000000_revoke_anon_public_admin_predicate.sql", "utf8");
+const adminPredicateGrantMigration = stripSqlComments(readFileSync("supabase/migrations/20261111000000_revoke_anon_public_admin_predicate.sql", "utf8"));
 assert.match(
   adminPredicateGrantMigration,
   /REVOKE EXECUTE ON FUNCTION public\.is_admin_user\(\) FROM\s+PUBLIC,\s*anon;/i,
   "anonymous clients must not retain EXECUTE on the public admin compatibility wrapper",
 );
 
-const adminService = stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8"));
-const profileService = stripComments(readFileSync("src/features/profile/services/profile.ts", "utf8"));
+const adminService = stripComments(stripComments(stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8"))));
+const profileService = stripComments(stripComments(stripComments(readFileSync("src/features/profile/services/profile.ts", "utf8"))));
 assert.match(adminService, /error: assignmentError/, "the assignment query error must be captured");
 // The guard branches on the error before it resolves anything: a failed read is an
 // unresolved state, and the resolver is only asked once the read has succeeded.
@@ -211,7 +211,7 @@ assert.match(
 console.log("Admin role resolution fail-closed tests passed.");
 
 
-const knowledgeActions = stripComments(readFileSync("src/app/(ar)/admin/knowledge/actions.ts", "utf8"));
+const knowledgeActions = stripComments(stripComments(stripComments(readFileSync("src/app/(ar)/admin/knowledge/actions.ts", "utf8"))));
 for (const name of ["saveCompanionAction", "saveScholarAction", "saveHadithAction"]) {
   const start = knowledgeActions.indexOf(`export async function ${name}`);
   const next = knowledgeActions.indexOf("export async function ", start + 1);

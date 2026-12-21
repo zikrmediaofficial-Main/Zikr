@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources, periodTotalFromBuckets } from "../../src/features/admin/services/analytics-completeness";
 
 assert.equal(isTruncated(499, 500), false);
@@ -15,7 +16,7 @@ assert.deepEqual(
   [],
   "failed sources are reported as unavailable, not partial",
 );
-const svc = readFileSync("src/features/admin/services/analytics.ts", "utf8");
+const svc = stripComments(stripComments(readFileSync("src/features/admin/services/analytics.ts", "utf8")));
 for (const [name, limit] of [["admin_page_views", 500], ["admin_audit_events", 500], ["video_generation_requests", 1000]] as const) {
   const re = new RegExp(`${name}[^\`]*?limit=${limit}`, "s");
   assert.ok(re.test(svc), `${name} query limit must match ANALYTICS_ROW_LIMITS (${limit})`);
@@ -24,7 +25,7 @@ assert.ok(svc.includes("partialSources(") && svc.includes("generatedAt"));
 
 // Review finding P2: a failed revenue read on the OMNIS growth page used to fall
 // back to an empty list, which reads as "no revenue recorded" instead of an error.
-const growthPage = readFileSync("src/app/(ar)/admin/analytics/sections/growth.tsx", "utf8");
+const growthPage = stripComments(stripComments(readFileSync("src/app/(ar)/admin/analytics/sections/growth.tsx", "utf8")));
 assert.match(growthPage, /let revenueError: string \| null = null;/, "the revenue read must track its own failure state");
 assert.match(growthPage, /تعذرت قراءة الإيرادات المحفوظة/, "the page must say the revenue numbers are unknown, not zero");
 assert.ok(growthPage.includes('{revenueError ? <p role="alert"'), "the revenue failure must be rendered to the admin");
@@ -32,10 +33,10 @@ assert.ok(svc.includes("sampleTotals"), "Analytics must expose exact totals for 
 assert.ok(svc.includes('safeFilteredCount("admin_page_views"'), "Page views must get an exact filtered count");
 assert.ok(svc.includes('safeFilteredCount("admin_audit_events"'), "Audit events must get an exact filtered count");
 assert.ok(svc.includes('safeFilteredCount("video_generation_requests"'), "Video requests must get an exact filtered count");
-const server = readFileSync("src/lib/supabase/server.ts", "utf8");
+const server = stripComments(stripComments(readFileSync("src/lib/supabase/server.ts", "utf8")));
 assert.ok(server.includes('"eq" | "gte" | "notNull"'), "Admin count helper must support gte/notNull filters");
 assert.ok(server.includes('"not.is.null"'), "Admin count helper must emit the notNull PostgREST filter");
-const dashboard = readFileSync("src/app/(ar)/admin/analytics/analytics-dashboard.tsx", "utf8");
+const dashboard = stripComments(stripComments(readFileSync("src/app/(ar)/admin/analytics/analytics-dashboard.tsx", "utf8")));
 assert.ok(dashboard.includes("data.sampleTotals.pageViews"), "Dashboard must render the exact page-view total");
 assert.ok(dashboard.includes("الإجمالي الدقيق للفترة"), "Dashboard must label the exact totals for the period");
 
@@ -77,7 +78,7 @@ console.log("Admin analytics completeness contracts passed.");
 
 // A histogram of a sample sums to the sample, and no label fixes that. Both blocks
 // that used to do it now read an exact aggregate, and both say which one they read.
-const aggregates = readFileSync("supabase/migrations/20261217080000_analytics_exact_aggregates.sql", "utf8");
+const aggregates = stripSqlComments(readFileSync("supabase/migrations/20261217080000_analytics_exact_aggregates.sql", "utf8"));
 assert.match(aggregates, /create or replace function public\.admin_page_views_daily/, "daily page-view counts must come from the database");
 assert.match(aggregates, /create or replace function public\.video_generation_scene_totals/, "per-scene totals must come from the database");
 assert.match(
@@ -122,7 +123,7 @@ assert.deepEqual(
   ["أداء القوالب البصرية"],
   "page views exact but template counts sampled: only the sampled one warns",
 );
-const analyticsService = readFileSync("src/features/admin/services/analytics.ts", "utf8");
+const analyticsService = stripComments(stripComments(readFileSync("src/features/admin/services/analytics.ts", "utf8")));
 assert.match(
   analyticsService,
   /exact:\s*\{\s*pageViews:\s*Boolean\(exactBuckets\),\s*videoRequests:\s*Boolean\(exactScenes\)\s*\}/,
@@ -138,7 +139,7 @@ const buckets = new Map<number, number>([[0, 275], [86_400_000, 540], [172_800_0
 assert.equal(periodTotalFromBuckets(buckets), 836);
 assert.equal(periodTotalFromBuckets(new Map()), 0, "an exact aggregate with no rows is zero, not unknown");
 assert.equal(periodTotalFromBuckets(null), null, "no aggregate means fall back to the count query");
-const svcExact = readFileSync("src/features/admin/services/analytics.ts", "utf8");
+const svcExact = stripComments(stripComments(readFileSync("src/features/admin/services/analytics.ts", "utf8")));
 assert.match(svcExact, /const exactPageViewTotal = periodTotalFromBuckets\(exactBuckets\)/, "the tile total must come from the bars' own aggregate");
 assert.match(svcExact, /dashboardVisitsTotal: exactPageViewTotal \?\?/, "the tile must prefer the aggregate and fall back to the count only when it is absent");
 console.log("Analytics tile/bars agreement contracts passed.");
