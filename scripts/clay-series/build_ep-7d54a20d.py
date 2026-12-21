@@ -27,6 +27,12 @@ if not _NARR_ENV:
              "into a film. Point NARR_DIR at this episode's own wavs.")
 NARR_DIR = pathlib.Path(_NARR_ENV)
 OUT = pathlib.Path("/downloads")
+# The store the picker reads. A manifest says which side of the store a shot came from rather than
+# the build guessing from a name: every film until today read OUT/<img>, and that keeps working.
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+STORE = ROOT / "src/features/videos/data/background-store.json"
+STORE_PREFIX = "store:"
+_STORE = {"plates": None}
 
 VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
 QURAN_AUDIO_CDN = os.environ.get("QURAN_AUDIO_CDN", "")
@@ -417,6 +423,69 @@ def narration_for(spec, key):
     return f
 
 
+def store_plates():
+    """The store catalogue, read once: plate id to the row the picker itself uses."""
+    if _STORE["plates"] is None:
+        if not STORE.exists():
+            sys.exit("REFUSING: %s is missing, so no manifest can name a store plate" % STORE)
+        d = json.loads(STORE.read_text(encoding="utf-8"))
+        _STORE["plates"] = {p["id"]: p for p in d.get("plates", []) if p.get("id")}
+    return _STORE["plates"]
+
+
+def resolve_img(spec, seg, used):
+    """The file a shot comes from, and which side of the store it came from.
+
+    Three forms, and the form decides the source. There is no search order, because a search order
+    is how a manifest ends up reading a different picture than the one it names:
+
+      "clay-sets/set-05-....png"   a path under OUT - every film built until today, the eleven
+                                   masters and each episode's own art included;
+      "store:<plate id>"           a plate from the store catalogue, read from the repo, so the
+                                   picker and the film cannot disagree about what that id is;
+      null, with the film naming "store_topic"  the next unused plate of that topic, so a shot
+                                   the episode has no art for comes from the store instead of
+                                   repeating a picture already in this film.
+
+    What a film must not do is show the same picture twice, so the set it passes in holds plate
+    paths rather than ids: two ids can name one image under different moves, and a no-repeat rule
+    keyed on the id would let that image come back. Today the catalogue has 166 ids over 166
+    paths, so the two are equal; the rule is written for the day they are not.
+
+    An unknown store id refuses by name and lists the topics the catalogue does have. Asking for
+    more store shots than the topic has unused plates refuses too, and says how many there were.
+    """
+    img = seg.get("img")
+    if img:
+        if not img.startswith(STORE_PREFIX):
+            return OUT / img, "episode"
+        pid = img[len(STORE_PREFIX):]
+        plates = store_plates()
+        if pid not in plates:
+            topics = {}
+            for p in plates.values():
+                topics[p.get("topic")] = topics.get(p.get("topic"), 0) + 1
+            sys.exit("REFUSING: %s names store plate %r, which is not in %s. Topics it has: %s"
+                     % (spec.get("id", "the film"), pid, STORE.name,
+                        ", ".join("%s %d" % kv for kv in sorted(topics.items()))))
+        used.add(plates[pid]["path"])
+        return ROOT / plates[pid]["path"], "store"
+    topic = spec.get("store_topic")
+    if not topic:
+        sys.exit("REFUSING: a segment has no img and %s names no store_topic, so that shot has no "
+                 "picture at all" % spec.get("id", "the film"))
+    spare = [p for pid, p in sorted(store_plates().items())
+             if p.get("topic") == topic and p["path"] not in used]
+    have = sum(1 for p in store_plates().values() if p.get("topic") == topic)
+    if not spare:
+        sys.exit("REFUSING: %s asks the store for more %r shots than it has plates left: %d %r "
+                 "plates in the catalogue, all of them already used in this film"
+                 % (spec.get("id", "the film"), topic, have, topic))
+    pick = spare[0]
+    used.add(pick["path"])
+    return ROOT / pick["path"], "store"
+
+
 def stage_audio(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -427,6 +496,7 @@ def stage_audio(spec):
     lead = work / "lead.wav"; silence(LEAD, lead); parts.append(lead); t += LEAD
     gap = work / "gap.wav"; silence(GAP, gap)
     rows = []
+    used = set()
     for i, seg in enumerate(spec["segments"], start=1):
         seg_start = t
         for _it in seg["items"]:
@@ -484,7 +554,9 @@ def stage_audio(spec):
             # of three windows is exactly the sum of the three. "all" is the older behaviour.
             if spec.get("gap_after", "all") != "narration" or kind == "n":
                 parts.append(gap); t += GAP
-        rows.append({"i": i, "img": seg["img"], "cam": seg["cam"], "start": round(seg_start, 3),
+        src, side = resolve_img(spec, seg, used)
+        rows.append({"i": i, "img": seg["img"], "src": str(src), "side": side,
+                     "cam": seg["cam"], "start": round(seg_start, 3),
                      "dur": round(t - seg_start, 3)})
     tail = work / "tail.wav"; silence(TAIL, tail); parts.append(tail); t += TAIL
     full = work / "episode.wav"
@@ -504,6 +576,9 @@ def stage_audio(spec):
     for r in rows:
         print("seg %02d %-32s %-8s %6.2fs" % (r["i"], r["img"], r["cam"], r["dur"]))
     print("TOTAL %.2fs -> %d:%05.2f" % (total, int(total // 60), total % 60))
+    n_store = sum(1 for r in rows if r["side"] == "store")
+    print("shots from the store: %d of %d (%d episode art, %d store)"
+          % (n_store, len(rows), len(rows) - n_store, n_store))
     ledger_record(work, "audio",
                   inputs={str(f): sha256_file(f) for f in sorted(NARR_DIR.glob("narr-*.wav"))},
                   outputs={str(work / n): sha256_file(work / n)
@@ -548,7 +623,7 @@ def stage_clips(spec, a, b):
               "eq=contrast=1.04:saturation=1.03,unsharp=5:5:0.2,format=yuv420p") % (W, H, W, H, z, x, y, W, H, FPS)
         clip = work / ("clip-%02d.mp4" % r["i"])
         run([FF, "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS),
-             "-i", str(OUT / r["img"]), "-t", "%.3f" % d, "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
+             "-i", r["src"], "-t", "%.3f" % d, "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "16", "-pix_fmt", "yuv420p", "-r", str(FPS), str(clip)])
         print("clip %02d ok %.2fs" % (r["i"], d), flush=True)
     ledger_record(work, "clips",
