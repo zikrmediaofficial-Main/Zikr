@@ -115,7 +115,9 @@ const automaticPublishingDefaults = getVideoEngineConfig({
   VIDEO_AUTOMATION_DRY_RUN: "false",
 });
 assert.equal(automaticPublishingDefaults.dryRun, false);
-assert.equal(automaticPublishingDefaults.autoPublishEnabled, true);
+// Absent is now off: a config built without the variable must not publish. The worker sets it
+// from admin settings first, so this only covers a caller that never went through the worker.
+assert.equal(automaticPublishingDefaults.autoPublishEnabled, false);
 assert.equal(automaticPublishingDefaults.requiresApproval, false);
 const explicitHold = getVideoEngineConfig({
   NODE_ENV: "test",
