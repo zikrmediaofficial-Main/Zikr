@@ -99,6 +99,8 @@ function StaticPoemCard({ poem }: { poem: (typeof islamicPoems)[0] }) {
 }
 
 function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id: string) => void; onDelete: (id: string) => void }) {
+  const { isEnglish } = useLanguage();
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [copied, setCopied] = useState(false);
 
   function share() {
@@ -168,6 +170,10 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function PoetryPage() {
+  const { isEnglish } = useLanguage();
+  // Stable, because the publish callback below uses it and a new function each render would make
+  // that callback new each render too.
+  const t = useCallback((ar: string, en: string) => (isEnglish ? en : ar), [isEnglish]);
   const [tab, setTab] = useState<Tab>('browse');
   // 'الكل' is a data value, not a label: it is compared against the category list below and matched
   // against poem.category. Translating it would break the filter, so it stays Arabic here and its
@@ -203,7 +209,7 @@ export default function PoetryPage() {
     setPoetName('');
     setPoemContent('');
     setTab('community');
-  }, [poemTitle, poetName, poemContent]);
+  }, [poemTitle, poetName, poemContent, t]);
 
   function toggleLike(id: string) {
     setUserPoems((prev) =>
