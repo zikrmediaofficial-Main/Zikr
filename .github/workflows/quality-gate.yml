@@ -183,6 +183,15 @@ jobs:
       # 13.1 MiB to 96.1 MiB; the advisory Pages check went red on the PR, nothing required it,
       # and every Pages build and the deploy on that commit failed. This runs here, on the
       # required path, so the size is a gate rather than a surprise.
+      # 2026-12-21 - the gate did not type-check anything. `pnpm check` is `tsc --noEmit`, and it
+      # ran only in branch-push-lint, which is `push` with `branches-ignore: [main]`, so a type
+      # error in src or scripts could merge on a green required pair. #1549 sat red on TS2304 for
+      # a day and this gate said nothing about it. Measured before adding: `pnpm check` on main
+      # at 20baac43 exits 0 with zero errors, so this step starts green rather than turning every
+      # open PR red at once.
+      - name: Type-check src and scripts
+        run: pnpm check
+
       - name: No uploaded file exceeds the host's 25 MiB per-file limit
         run: node scripts/check-upload-asset-sizes.mjs
 
