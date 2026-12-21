@@ -6808,6 +6808,78 @@
       "repoPath": "media/background-store/scenes/painted-street-lantern-night-sway.mp4"
     },
     {
+      "id": "painted-water-dawn-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-water-dawn.jpg",
+        "plateSha256": "21b0d16048251e50e33bbc62f60a1b097ebe34b61f4ff2cd6a12b29121b2c1e0",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 481387,
+      "sha256": "b4d72863bd0cf7d3f2525f8299e1b63c42dd70595f0f9c42731fbecf4638909d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.187,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-water-dawn-push.mp4"
+    },
+    {
+      "id": "painted-water-dawn-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "water",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-water-dawn.jpg",
+        "plateSha256": "21b0d16048251e50e33bbc62f60a1b097ebe34b61f4ff2cd6a12b29121b2c1e0",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 238790,
+      "sha256": "79de4294fc37f870d0982fdb92faeab32acbd2ea68cd7fda23da75e3012edf12",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.56,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.191,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-water-dawn-sway.mp4"
+    },
+    {
       "id": "painted-well-night-push",
       "topic": "hadith",
       "family": "painted",
