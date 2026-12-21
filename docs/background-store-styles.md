@@ -865,3 +865,11 @@ feature with weight into the upper half - a minaret, a bird, a bare branch, a cl
 family stops producing single-move plates. `painted-dunes-stars` works because the tree is there, not because the
 sky changed. The seven shadow plates already admitted are not redrawn: they sway, and a film built from two of them
 moves one way throughout, which is a variety cost to note, not a defect to fix.
+
+**The amount matters, and the first draft of this rule did not state it.** `shadow-mosque-dawn` was drawn to the
+brief above - a minaret crossing the upper half, a dome edge and two cut birds high in the frame - and its push was
+still refused at **33.3%** against the 50% floor, with the sway admitted at 75%. The minaret crosses the upper
+two-thirds but it is thin, perhaps a sixth of the frame's width, and the rest of that half is still an even amber
+screen. So a feature has to **occupy a third to a half of the upper two-thirds**, not merely cross it: the same
+amount the interior rule already carries, and the fourth time a rule about an amount has failed until the amount was
+written into it. A thin vertical is a line, not a field of edges, and a push magnifies a field.
