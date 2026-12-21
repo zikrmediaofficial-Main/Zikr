@@ -171,6 +171,12 @@ export async function writeCachedContentRead(
   now: number = Date.now(),
   log: (message: string) => void = message => console.warn(message),
   existing?: CachedRead | null,
+  /**
+   * Also keep this body under a key that carries no version, so a bump cannot rotate away the only
+   * copy that can answer a failing origin. Written inside the same decision as the main row, so it
+   * costs one extra write per floor window and never one per request.
+   */
+  mirrorKey?: string,
 ): Promise<boolean> {
   const binding = env?.CACHE_DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return false;
@@ -198,6 +204,22 @@ export async function writeCachedContentRead(
     if (!bound || typeof bound.run !== "function") return false;
     await bound.run();
     isolateWrites += 1;
+    if (mirrorKey) {
+      try {
+        const mirror = binding.prepare(UPSERT_SQL);
+        const mirrorBound = mirror && typeof mirror.bind === "function"
+          ? mirror.bind(mirrorKey, body, freshUntil, staleUntil, now)
+          : null;
+        if (mirrorBound && typeof mirrorBound.run === "function") {
+          await mirrorBound.run();
+          isolateWrites += 1;
+        }
+      } catch (error) {
+        // The main row is written and the read is served; a mirror that cannot be stored is the
+        // resilience we wanted, missing - not a page that fails.
+        log(`[content-read-cache] last-known-good write failed: ${describe(error)}`);
+      }
+    }
     await pruneExpired(binding, now, log);
     return true;
   } catch (error) {
@@ -231,6 +253,23 @@ async function pruneExpired(
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The key a last-known-good copy lives under: the same read with the version segment removed.
+ *
+ * The version in the key is what makes a publish visible - a bump rotates the key, so the next
+ * request asks the origin instead of answering from a body written before the publish. It also
+ * rotates away the only row that can answer when the origin is refusing. On 22 December the version
+ * bumped, Supabase answered 402, /videos was cold, and the fallback that exists for exactly that had
+ * nothing to serve: a copy that does not survive a bump is not a fallback, it is a second way to be
+ * cold.
+ */
+export function lastGoodCacheKey(key: string): string {
+  const at = key.indexOf("|v");
+  const end = at < 0 ? -1 : key.indexOf("|", at + 1);
+  if (at < 0 || end < 0) return `lastgood|${key}`;
+  return `lastgood|${key.slice(0, at)}${key.slice(end)}`;
 }
 
 /**
@@ -288,7 +327,16 @@ export async function readThroughContentCache<T>(options: {
   try {
     const value = await load();
     const body = JSON.stringify(value);
-    const wrote = await writeCachedContentRead(env, key, body, ttlSeconds, at, log, stored);
+    const wrote = await writeCachedContentRead(
+      env,
+      key,
+      body,
+      ttlSeconds,
+      at,
+      log,
+      stored,
+      lastGoodCacheKey(key),
+    );
     // Bytes, not chars: this is the number that maps to what Supabase bills, and it is measured
     // only here, on the expensive path, so a hit does not pay for an encode.
     log(
@@ -306,6 +354,24 @@ export async function readThroughContentCache<T>(options: {
         return parsed;
       }
     }
+    // The version rotated the row away and the origin is refusing. The last-known-good copy was
+    // written under a key without the version for exactly this moment.
+    const lastGood = await readCachedContentRead(env, lastGoodCacheKey(key), log);
+    if (lastGood && at < lastGood.staleUntil) {
+      const parsed = parseStoredBody<T>(lastGood.body);
+      if (parsed !== undefined) {
+        const minutesPastFreshness = Math.max(0, Math.round((at - lastGood.freshUntil) / 60000));
+        log(
+          `[content-read-cache] stale key=${key} chars=${lastGood.body.length} source=last_good origin=failed past_freshness=${minutesPastFreshness}m`,
+        );
+        return parsed;
+      }
+    }
+    // Nothing to serve. Say which key and why: a cold key and a broken origin look identical from
+    // the page, and this is the only place that knows the difference.
+    log(
+      `[content-read-cache] miss-no-body key=${key} last_good=${lastGood ? "unusable" : "absent"} origin=failed error=${describe(error)}`,
+    );
     throw error;
   }
 }

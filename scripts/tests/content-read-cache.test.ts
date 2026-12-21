@@ -60,7 +60,18 @@ const NOW = 1_800_000_000_000;
   const first = await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW, log: quiet });
   assert.deepEqual(first, [{ slug: "one" }], "a miss returns what the origin returned");
   assert.equal(loads, 1, "the origin was asked once");
-  assert.equal(rows.size, 1, "the body was stored");
+  // Two rows: the versioned one the cache reads, and the last-known-good copy that survives a
+  // version bump. The copy is what answers when the origin is refusing and the version has rotated.
+  assert.equal(
+    [...rows.keys()].filter(key => !key.startsWith("lastgood|")).length,
+    1,
+    "the body was stored",
+  );
+  assert.equal(
+    [...rows.keys()].filter(key => key.startsWith("lastgood|")).length,
+    1,
+    "and a last-known-good copy was stored beside it, under a key with no version",
+  );
 
   const second = await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW + 60_000, log: quiet });
   assert.deepEqual(second, [{ slug: "one" }], "a fresh hit returns the stored body");
@@ -381,6 +392,66 @@ assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "
   const bytes = Number(/bytes=(\d+)/.exec(originLine ?? "")?.[1]);
   assert.ok(Number.isFinite(bytes) && bytes > 0, "the origin line carries the payload size in bytes");
   assert.ok(bytes > JSON.stringify(body).length - 1, "bytes, not characters: Arabic costs more bytes than chars");
+}
+
+// The version rotates the row away; the last-known-good copy answers anyway.
+//
+// This is the 22 December failure, in a test. A publish bumps content_cache_version, every key
+// becomes cold at once, and Supabase answers 402. The versioned row is gone, so before this the
+// fallback had nothing to serve and /videos rendered its skeleton while / and /quran - re-stored
+// during a 200 window - kept working.
+{
+  const { env, rows } = fakeD1();
+  const body = [{ slug: "kept" }];
+  // Stored under version 1, while the origin answered.
+  await readThroughContentCache({
+    env,
+    key: "content-read|v1|public-service|/rest/v1/videos?select=*",
+    ttlSeconds: 60,
+    load: async () => body,
+    now: () => NOW,
+    log: quiet,
+  });
+  // The version bumps: the same read is now a different key, and the origin refuses.
+  const served = await readThroughContentCache({
+    env,
+    key: "content-read|v2|public-service|/rest/v1/videos?select=*",
+    ttlSeconds: 60,
+    load: async () => {
+      throw new Error("Supabase REST 402: exceed_egress_quota");
+    },
+    now: () => NOW + 120_000,
+    log: quiet,
+  });
+  assert.deepEqual(served, body, "the last-known-good body answers a cold key while the origin refuses");
+  assert.ok(
+    [...rows.keys()].some(key => key.startsWith("lastgood|")),
+    "the copy that answered is the one keyed without a version",
+  );
+}
+
+// With no copy and a refusing origin, the failure is reported with the key, not swallowed.
+{
+  const { env } = fakeD1();
+  const lines: string[] = [];
+  await assert.rejects(
+    () =>
+      readThroughContentCache({
+        env,
+        key: "content-read|v9|public-service|/rest/v1/kids_content?select=*",
+        ttlSeconds: 60,
+        load: async () => {
+          throw new Error("Supabase REST 402: exceed_egress_quota");
+        },
+        now: () => NOW,
+        log: (line: string) => lines.push(line),
+      }),
+    /Supabase REST 402/,
+  );
+  const line = lines.find(item => item.includes("miss-no-body"));
+  assert.ok(line, "a read with nothing to serve says so");
+  assert.ok(line.includes("key=content-read|v9|"), "and names the key that was cold");
+  assert.ok(line.includes("last_good=absent"), "and says the copy was absent rather than unusable");
 }
 
 // The allowlist: the shapes that repeat, and nothing else.
