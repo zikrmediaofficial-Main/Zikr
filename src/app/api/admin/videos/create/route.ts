@@ -25,7 +25,7 @@ import {
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
-import { LAYL_EPISODES, LAYL_PROGRAM_ID } from "@/features/videos/data/layl-program";
+import { LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_MAX_DURATION_SECONDS } from "@/features/videos/data/layl-program";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/features/videos/data/kids-story-factory";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
@@ -601,7 +601,7 @@ export async function POST(request: NextRequest) {
       content = {
         ...content,
         programId: LAYL_PROGRAM_ID,
-        maxDurationSeconds: 120,
+        maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
         voiceProfile: "egyptian_male_story",
         visualTheme: "layl",
         visualBackground: episode.visualBackground,

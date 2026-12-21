@@ -14,6 +14,7 @@ import VisualsPanel from "@/features/admin/video-studio/panels/visuals-panel";
 import VoicesPanel from "@/features/admin/video-studio/panels/voices-panel";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
+import SeriesLibraryPanel from "@/features/admin/video-studio/panels/series-library-panel";
 import ProphetsPanel from "@/features/admin/video-studio/components/prophets-panel";
 import {
   HadyGenerator,
@@ -49,7 +50,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminVideoStudioPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ panel?: string; spaceError?: string }>;
+  searchParams?: Promise<{ panel?: string; spaceError?: string; studioError?: string; studioQueued?: string }>;
 }) {
   const admin = await requireAdminPermission("video.read");
   // Viewing the studio is a read. Destroying generated media is not: the purge control is the one
@@ -121,6 +122,12 @@ export default async function AdminVideoStudioPage({
     "prophets-clay": writable(<ProphetGenerator />),
     kids: writable(<KidsGenerator />),
     promos: writable(<PromoGenerator />),
+    series: writable(
+      <SeriesLibraryPanel
+        error={typeof params.studioError === "string" ? params.studioError : undefined}
+        queued={typeof params.studioQueued === "string" ? params.studioQueued : undefined}
+      />,
+    ),
     libraries,
     factory: writable(<FactoryPanel />),
     sources: writable(<SourcesPanel />),

@@ -1,0 +1,57 @@
+name: studio-seed-series
+
+# Seeds the studio series library into the production database.
+#
+# Manual only, on purpose. This writes rows to a live table, so it is dispatched by a person or by
+# the agent that owns the library, never by a clock and never by a merge. There is no schedule, no
+# push and no pull_request trigger here, and adding one would turn a deliberate write into a
+# side effect of someone else's commit.
+#
+# The service-role key comes from the repository secret, which a workflow can read and an agent
+# cannot - that is the reason this exists at all rather than the seeder being run from a shell.
+#
+# Dry run by default: with `apply` false the seeder prints what it would write and writes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Write the rows. Leave false for a dry run that prints what it would write.'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-seed-series
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Seed the studio series library
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://zqtssvlvmkzeeyqghqfk.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so the seeder cannot write."; exit 1; }
+          if [ "${{ inputs.apply }}" = "true" ]; then
+            echo "applying the series library"
+            node scripts/studio/seed-series-library.mjs --apply
+          else
+            echo "dry run: printing what would be written"
+            node scripts/studio/seed-series-library.mjs
+          fi
