@@ -10,6 +10,7 @@ import {
   resolveAdminRoleState,
   type AdminRoleUnresolvedReason,
 } from '@/features/admin/services/permissions';
+import { cacheAdminAccess, readCachedAdminAccess } from '@/features/admin/services/admin-access-cache';
 
 export type AdminProfile = {
   id: string;
@@ -60,6 +61,16 @@ async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
 
   if (!user) return { status: 'anonymous' };
 
+  // The session is verified above on every request. What is cached here is the
+  // role it resolved to, which changes only when someone changes it: see
+  // admin-access-cache.ts for why the TTL is the backstop and invalidation is
+  // explicit.
+  const cached = readCachedAdminAccess(user.id);
+  if (cached) {
+    markTiming(timing, 'profile_cached');
+    return { status: 'ok', profile: { ...cached, email: user.email ?? cached.email } };
+  }
+
   const { data: profile, error: profileError } = await timeStep(timing, 'profile', async () => supabase
     .from('profiles')
     .select('id, display_name, role')
@@ -93,10 +104,10 @@ async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
     return { status: 'unavailable', reason: resolution.reason };
   }
 
-  return {
-    status: 'ok',
-    profile: { ...profile, email: user.email, role: resolution.role },
-  };
+  const resolved: AdminProfile = { ...profile, email: user.email, role: resolution.role };
+  cacheAdminAccess(resolved);
+
+  return { status: 'ok', profile: resolved };
 }
 
 export const getAdminAccess = cache(resolveAdminAccess);
