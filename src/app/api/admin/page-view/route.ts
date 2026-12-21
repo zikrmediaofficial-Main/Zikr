@@ -3,6 +3,18 @@ import { requireAdminApi } from "@/features/admin/services/admin";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminPageView } from "@/features/admin/services/analytics";
 
+/**
+ * The one write endpoint in the admin API that asks for a read-level permission, on purpose.
+ *
+ * Its caller is the admin layout's own tracker (AdminPageViewTracker, mounted in
+ * src/app/(ar)/admin/layout.tsx): every admin page POSTs {route} here on mount, for every account
+ * that got past admin.access. Requiring a manage permission would 403 a reader's own page views,
+ * so the audience of the caller IS the gate: whoever may open the panel may record that they did.
+ * What it writes is one row naming a route and the profile that viewed it, never analytics data.
+ *
+ * The permission matrix carries the same sentence. If a future slice tightens this to manage, it
+ * has to change the tracker with it, or readers stop being counted.
+ */
 export async function POST(request: Request) {
   const auth = await requireAdminApi("admin.access");
   if (!auth.ok) {
