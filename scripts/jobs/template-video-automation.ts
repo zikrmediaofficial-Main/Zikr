@@ -1845,9 +1845,25 @@ export function makeAss(
       `[template-video] ${request?.id} splits ayah(s) ${ayahPagePlan.splitAyahs.join(", ")} of surah ${String(request?.content?.surahId ?? "?")} across pages: the verse is longer than one page at this size.`,
     );
   }
+  // An adhkar clip has no title card, so the card has to carry the dhikr itself.
+  //
+  // For adhkar the card caption is not the dhikr: `adhkarCardCaption` draws the count and the reference, and the
+  // dhikr is the headline that the title card used to hold. Clip mode drops the title card - correctly, those
+  // lines sit under the player's own header - so on a clip the only words left on the frame were the citation.
+  // Measured on the 2026-12-21 master (auto-adhkar-morning-17): ten seconds of a dhikr film whose whole frame
+  // read «صحيح مسلم ٢٧٢٦ — باب التسبيح». The dhikr goes in the band, and the citation it used to share the card
+  // with moves to a line of its own beneath it, anchored on the same safe line.
+  const adhkarClipDhikr = look.clip && category === "adhkar" && request
+    ? contentText(request as GeneratedRequest).trim()
+    : "";
+  const clipReferenceLine = adhkarClipDhikr ? text.trim() : "";
+  const referenceSize = Math.max(18, Math.round(verseSize * 0.62));
+  // The dhikr sits above the citation rather than beside it: the citation is what the band's bottom edge is
+  // for, and the dhikr has 900 px of clear frame above it to grow into.
+  const referenceLineHeight = clipReferenceLine ? Math.round(referenceSize * 1.7) : 0;
   // In clip mode the words are the clip's, not the film's: same ayahs, same breaks, same font, but the
   // plan above holds only the verses this clip covers.
-  const captionText = clipPagePlan ? clipPagePlan.text : text;
+  const captionText = clipPagePlan ? clipPagePlan.text : adhkarClipDhikr || text;
   const captionTrack = buildVerifiedVideoCaptionTrack({
     approvedText: captionText,
     audioDurationSeconds: audioDuration,
@@ -1879,8 +1895,14 @@ export function makeAss(
   // alignment and margin, which is why the full-frame look's caption placement never took effect - the
   // motion half of it did, the caption half was defeated by this line. With the look on, the block is
   // anchored to the bottom and sits at the look's own margin, so the picture keeps its top two thirds.
+  // Where the caption block's bottom edge lands, in pixels. On a clip that is the safe line itself, lifted by
+  // CLIP_BLOCK_GUARD_PX: the anchor puts the line BOX on 1248 and only the font's own descent keeps the glyphs
+  // above it - 8 px on the first film measured, inside the band by the letter and by almost nothing in practice.
+  const captionBottomY = look.enabled
+    ? height - fullFrameCaptionMargin(height, look) - (look.clip ? CLIP_BLOCK_GUARD_PX : 0)
+    : composition.bodyAnchorY;
   const verseAnchor = look.enabled
-    ? "\\an2\\pos(" + composition.bodyX + "," + (height - fullFrameCaptionMargin(height, look)) + ")"
+    ? "\\an2\\pos(" + composition.bodyX + "," + (captionBottomY - referenceLineHeight) + ")"
     : "\\an5\\pos(" + composition.bodyX + "," + composition.bodyAnchorY + ")";
   const textEvents = captionCues.map((cue) =>
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
@@ -1907,6 +1929,10 @@ export function makeAss(
       "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ]),
     ...textEvents,
+    // The citation under the dhikr, on the safe line the dhikr itself no longer occupies.
+    ...(clipReferenceLine ? ["Dialogue: 2," + assTimestamp(0) + "," + assTimestamp(duration) +
+      ",Source,,0,0,0,,{\\an2\\fs" + referenceSize + "\\pos(" + composition.bodyX + "," + captionBottomY + ")}" +
+      assEscape(clipReferenceLine)] : []),
     ...continuationEvents,
     // A quran film names its source twice on the end card - Tanzil for the text, Quran Foundation
     // for the recording - and the line here would name a third party: the host the verse link points
@@ -1924,10 +1950,18 @@ export function makeAss(
       ",Reflection,,0,0,0,,{\\an5\\pos(" + composition.bodyX + "," + Math.round(height * 0.77) + ")}" + reflectionText,
     );
   }
-  events.push(
-    "Dialogue: 7," + assTimestamp(Math.max(0.8, duration - 3.2)) + "," + assTimestamp(duration) +
-    ",CTA,,0,0,0,,{\\fad(220,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.92) + ")}" + assEscape(audienceCta(category, audience, openingSeed)),
-  );
+  // The call to action is not drawn on a clip. At 92% of the height it lands 501 px below the band, under the
+  // player's own caption and buttons - measured at rows 1749-1760 on the 2026-12-21 short - which is a line
+  // nobody can read. Moving it into the band would stack a third element over the words the film exists for,
+  // on a block that already ends 8 px above the safe line, and the ask it carries (follow the account) is
+  // where the platform's own caption is read on a Short anyway. So a clip drops it and the ask travels in the
+  // platform caption; the watch page keeps it, where nothing covers that row.
+  if (!clipMode) {
+    events.push(
+      "Dialogue: 7," + assTimestamp(Math.max(0.8, duration - 3.2)) + "," + assTimestamp(duration) +
+      ",CTA,,0,0,0,,{\\fad(220,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.92) + ")}" + assEscape(audienceCta(category, audience, openingSeed)),
+    );
+  }
   // The end card. A published video is content shared outside the app, so the attribution has
   // to travel with it: Quran Foundation's terms accept the video itself, its caption, its
   // description or its credits, and the description is collapsed on a phone. The sentence is
@@ -2007,6 +2041,17 @@ export function makeAss(
  * leaves clear; a credit placed there and left at the bottom edge is not small, it is hidden.
  */
 const END_CARD_SECONDS = 3;
+/**
+ * How far above the safe line a clip's caption block is anchored.
+ *
+ * The band's bottom edge is a platform fact (1248 on a 1920 frame, the top of the caption a Shorts or Reels
+ * player draws), so the band is not what moves. The anchor places the line BOX on that edge, and the gap
+ * between the box and the lowest ink is the font's descent - 8 px measured on the first short rendered with
+ * the band, on two lines whose last glyphs carry no deep descender. A line that ends in one (ج, ي, ر, or a
+ * mark under the baseline) spends that 8 px and lands on the edge. Twelve pixels buys the descent back and
+ * costs nothing: the block still ends inside the band, and the frame above it is empty for 900 px.
+ */
+const CLIP_BLOCK_GUARD_PX = 12;
 const END_CARD_FONT_SIZE_VERTICAL = 54;
 const END_CARD_FONT_SIZE_LANDSCAPE = 32;
 function creditY(height: number, clipMode: boolean, line: 0 | 1): number {
