@@ -85,8 +85,6 @@ const agreeing = {
   requestVideoUrl: NEW_MASTER,
   catalogVideoUrl: NEW_MASTER,
   catalogGeneratedVideoUrl: NEW_MASTER,
-  requestSnapshotHash: NEW_SNAPSHOT,
-  catalogSnapshotHash: NEW_SNAPSHOT,
 };
 assert.doesNotThrow(() => assertPublishRowsAgree(agreeing), "four agreeing copies must publish");
 
@@ -104,17 +102,15 @@ for (const field of ["queueVideoUrl", "requestVideoUrl", "catalogVideoUrl", "cat
   );
 }
 
-// 7. A stale fingerprint is its own refusal, because the master can agree while the approval does
-//    not — which is what the catalog held for four hours today.
-assert.throws(
-  () => assertPublishRowsAgree({ ...agreeing, catalogSnapshotHash: OLD_SNAPSHOT }),
-  /approval fingerprint disagrees/,
-  "a catalog carrying the previous render's fingerprint must stop the publish",
-);
-assert.throws(
-  () => assertPublishRowsAgree({ ...agreeing, requestSnapshotHash: null }),
-  /approval fingerprint disagrees/,
-  "a request with no fingerprint must stop the publish",
+// 7. The approval is no longer bound to a URL-derived fingerprint here. On 2026-12-21 the media
+//    archive moved the masters to the GitHub release and the rows were reconciled to the release
+//    URL, which moved the derived fingerprint while the film had not changed; four due rows were
+//    then refused by this comparison. The binding is the file's digest now, checked against the
+//    bytes the row would publish (scripts/tests/master-file-digest.test.ts), so a stale hash on
+//    either row is history rather than a refusal.
+assert.doesNotThrow(
+  () => assertPublishRowsAgree({ ...agreeing, catalogSnapshotHash: OLD_SNAPSHOT, requestSnapshotHash: OLD_SNAPSHOT }),
+  "a fingerprint from before a host move must not stop the publish of the same film",
 );
 
 // 8. The QA verdict on the queue row is a copy taken at enqueue time and never refreshed. A

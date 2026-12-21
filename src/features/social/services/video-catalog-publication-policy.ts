@@ -18,7 +18,17 @@ export type VideoCatalogPublicationInput = {
   requestAudience: unknown;
   queueAudience: unknown;
   queueKidsContentQaStatus: unknown;
-  expectedApprovalSnapshotHash: string | null;
+  /**
+   * Whether the bytes this row would publish were verified against the approval, by digest.
+   *
+   * This replaced an equality between two hashes derived from the master URL. On 2026-12-21 the media
+   * archive moved the masters to the GitHub release, the rows were reconciled to the release URL, and
+   * the derived hashes stopped matching while the film had not changed - so a repair created four
+   * refusals. A file is identified by its digest, and that is decided before this function runs
+   * (verifyApprovedMasterBytes); this function is told the verdict and refuses without one.
+   */
+  masterBytesVerified: boolean;
+  masterBytesReason?: string | null;
   row: VideoCatalogPublicationRow | null;
 };
 
@@ -193,16 +203,23 @@ export function evaluateVideoCatalogPublication(
   if (!automatedVideoQa || normalizeVideoMarker(automatedVideoQa.status) !== "passed") {
     return { status: "blocked", reason: "The public video catalog does not contain a passed automated QA snapshot." };
   }
-  const expectedApprovalSnapshotHash = input.expectedApprovalSnapshotHash?.trim() ?? "";
-  if (!expectedApprovalSnapshotHash || automatedVideoQa.snapshotHash !== expectedApprovalSnapshotHash) {
-    return { status: "blocked", reason: "The catalog automated QA snapshot does not match the current generation request." };
+  if (!input.masterBytesVerified) {
+    return {
+      status: "blocked",
+      reason: "The file this row would publish is not the file the approval describes: " +
+        (input.masterBytesReason?.trim() || "no digest of it could be resolved") + ".",
+    };
   }
 
   if (audience === "kids") {
     if (normalizeVideoMarker(input.queueKidsContentQaStatus) !== "passed" || normalizeVideoMarker(metadata.kidsVideoQaStatus) !== "passed") {
       return { status: "blocked", reason: "Kids video QA is not passed in both the queue and public catalog." };
     }
-    if (!isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)) {
+    // Bound to the hash the catalog itself records rather than one derived from the request's URL:
+    // the kids approval still has to be complete and internally consistent, and the film's identity
+    // is settled by the digest check above rather than by where the file is hosted.
+    const catalogApprovalHash = typeof metadata.approvalSnapshotHash === "string" ? metadata.approvalSnapshotHash.trim() : null;
+    if (!isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)) {
       return { status: "blocked", reason: "Kids videos require a complete automated QA approval bound to the current media fingerprint." };
     }
     if (!hasCompleteKidsVideoSeriesMetadata(metadata)) {

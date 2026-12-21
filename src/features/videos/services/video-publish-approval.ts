@@ -345,11 +345,30 @@ export function buildVideoCatalogApprovalPatch(input: {
   };
 }
 
+/**
+ * Is the approval on this row complete, without asking what URL the film lived on when it was given?
+ *
+ * The fingerprint check (`isVideoApprovalRecorded`) binds the approval to a hash that includes the
+ * master URL. That binding is what refused four due rows on 2026-12-21 after the media archive moved
+ * their films to the GitHub release: the URL moved, so the hash moved, and the approval described the
+ * same bytes. The binding that replaces it is the file's digest, verified against the bytes the row
+ * would publish by verifyApprovedMasterBytes. This function keeps everything the old check knew about
+ * the record itself - the technical QA snapshot, the media facts, the five checks, the reviewer and
+ * its timestamps, the automated engine and version - and drops only the hash equality.
+ */
+export function hasCompleteVideoApprovalRecord(content: unknown): boolean {
+  return approvalRecordIsComplete(content, null, false);
+}
+
 export function isVideoApprovalRecorded(content: unknown, expectedSnapshotHash: string | null): boolean {
+  return approvalRecordIsComplete(content, expectedSnapshotHash, true);
+}
+
+function approvalRecordIsComplete(content: unknown, expectedSnapshotHash: string | null, requireFingerprint: boolean): boolean {
   const data = record(content);
   if (data?.approvalStatus !== "approved") return false;
   if (typeof data.approvalReviewerId !== "string" || !data.approvalReviewerId.trim()) return false;
-  if (!expectedSnapshotHash || data.approvalSnapshotHash !== expectedSnapshotHash) return false;
+  if (requireFingerprint && (!expectedSnapshotHash || data.approvalSnapshotHash !== expectedSnapshotHash)) return false;
   const reviewedAt = typeof data.approvalReviewedAt === "string" ? Date.parse(data.approvalReviewedAt) : Number.NaN;
   if (!Number.isFinite(reviewedAt)) return false;
   if (data.videoTechnicalQaStatus != null) {
@@ -372,11 +391,11 @@ export function isVideoApprovalRecorded(content: unknown, expectedSnapshotHash: 
     return review.mode === "automated" &&
       review.engine === AUTOMATED_VIDEO_QA_ENGINE &&
       review.engineVersion === AUTOMATED_VIDEO_QA_VERSION &&
-      review.snapshotHash === expectedSnapshotHash &&
+      (!requireFingerprint || review.snapshotHash === expectedSnapshotHash) &&
       automated?.status === "passed" &&
       automated.engine === AUTOMATED_VIDEO_QA_ENGINE &&
       automated.engineVersion === AUTOMATED_VIDEO_QA_VERSION &&
-      automated.snapshotHash === expectedSnapshotHash &&
+      (!requireFingerprint || automated.snapshotHash === expectedSnapshotHash) &&
       hasCompleteVideoApprovalChecklist(automated.checks);
   }
 
@@ -779,11 +798,21 @@ export function inspectVideoQueueItemApproval(input: {
       approvalStatus,
     };
   }
+  // The fingerprint's only job here was to prove the approval describes this render, and it did it by
+  // hashing the master URL. That meant a host move invalidated an approval given to the same film: on
+  // 2026-12-21 rows 14c2c009, d2226b48 and fd9ca042 were refused by this branch after their queue and
+  // request rows were reconciled to the media release, which is a repair that made four rows refuse.
+  //
+  // The binding is the file's digest now, verified against the bytes the row would publish by
+  // verifyApprovedMasterBytes before the publisher reaches a platform. What stays here is the part
+  // that is about the record and not about where the file lives: the approval must be complete, and
+  // the request must still carry the fields a fingerprint is made of, because a request missing its
+  // source or content hash cannot be tied to any render at all.
   const snapshotHash = buildVideoApprovalSnapshotHashForRequest(input.request);
   if (!snapshotHash) {
     return { approved: false, reason: "بصمة المصدر أو المحتوى أو ملف الفيديو غير مكتملة.", missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS], approvalStatus };
   }
-  const approved = isVideoApprovalRecorded(content, snapshotHash);
+  const approved = hasCompleteVideoApprovalRecord(content);
   if (approved) return { approved: true, reason: null, missingChecks: [], approvalStatus };
 
   let reason: string;
@@ -791,8 +820,6 @@ export function inspectVideoQueueItemApproval(input: {
     reason = "بانتظار اكتمال فحص الجودة الآلي.";
   } else if (missingChecks.length > 0) {
     reason = "فحوص الجودة الآلية غير مكتملة؛ تم إيقاف النشر الخارجي."
-  } else if (!snapshotHash || content?.approvalSnapshotHash !== snapshotHash) {
-    reason = "بصمة المصدر أو المحتوى أو القالب أو ملف الفيديو تغيّرت؛ يلزم فحص آلي جديد."
   } else if (typeof content?.approvalReviewerId !== "string" || !content.approvalReviewerId.trim() || typeof content?.approvalReviewedAt !== "string") {
     reason = "سجل فحص الجودة الآلي غير مكتمل؛ تم إيقاف النشر الخارجي."
   } else {
@@ -1072,8 +1099,6 @@ export function assertPublishRowsAgree(input: {
   requestVideoUrl: string | null;
   catalogVideoUrl: string | null;
   catalogGeneratedVideoUrl: string | null;
-  requestSnapshotHash: string | null;
-  catalogSnapshotHash: string | null;
   requestQaStatus?: string | null;
   queueQaStatus?: string | null;
 }): void {
@@ -1124,14 +1149,17 @@ export function assertPublishRowsAgree(input: {
         ". The media archive moved the file on 2026-12-20 and the queue row has not been reconciled yet.",
     );
   }
-  const requestHash = normalize(input.requestSnapshotHash);
-  const catalogHash = normalize(input.catalogSnapshotHash);
-  if (!requestHash || requestHash !== catalogHash) {
-    throw new Error(
-      "Refusing to publish: the approval fingerprint disagrees — request=" + (requestHash || "none") +
-        " catalog=" + (catalogHash || "none") + ". The catalog is describing a different render.",
-    );
-  }
+  // The approval fingerprint used to be compared here, and it was a hash of the master URL.
+  // On 2026-12-21 that comparison refused four due rows whose only change was the host the film
+  // lived on: the media archive moved the masters to the GitHub release, the rows were reconciled
+  // to the release URL, and the fingerprint derived from that URL moved with it while the stored
+  // approval did not. The URL half of this function was taught to match by file identity in #1598;
+  // the fingerprint could not be, because it is derived from the URL it describes.
+  //
+  // So the approval is no longer bound to a URL at all. What the row is about to publish is
+  // verified against the bytes the approval describes, by digest, in verifyApprovedMasterBytes
+  // (src/features/videos/services/master-file-digest.ts), before this function's caller decides.
+  // The stored approvalSnapshotHash values stay on the rows as history and are no longer compared.
   // The QA verdict is copied onto the queue row at enqueue time and nothing refreshes it, so a
   // re-render leaves the queue row vouching for a render that no longer exists. On 2026-12-13
   // queue row a194a874 carried a 07:04 "passed" verdict for five and a half hours after its
