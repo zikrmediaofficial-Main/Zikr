@@ -60,10 +60,11 @@ export function duplicateQueueRefusal(existing: readonly ExistingQueueRow[]): st
 /**
  * Which slot a content type belongs in, in Cairo wall-clock minutes from midnight.
  *
- * The owner asked for two quran and two adhkar a day, morning and evening. An adhkar film in the
- * 08:00 slot is not that schedule, and a week of it is not what he described. The scheduler's own
- * mapping is the eventual home for this rule; until it enforces it, a backfill must not be the way
- * the types drift across slots.
+ * Two quran and two adhkar a day, morning and evening, is the quota this policy chose. It is ours and
+ * not his: what he asked for is four posts a day (Telegram 44995136), and which four is the shape this
+ * policy gave them. An adhkar film in the 08:00 slot is not that shape, and a week of it is not what
+ * the four slots were arranged for. The scheduler's own mapping is the eventual home for this rule;
+ * until it enforces it, a backfill must not be the way the types drift across slots.
  */
 export const SLOT_MINUTES_BY_CATEGORY: Record<string, readonly number[]> = {
   adhkar: [390, 1080], // 06:30 and 18:00 Cairo
