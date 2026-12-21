@@ -72,7 +72,7 @@ export function RunnerScene({ theme, distance }: { theme: RunnerSceneTheme; dist
       {theme === "stars" && (
         <div className="absolute inset-0 opacity-80" style={{ backgroundImage: "radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 90px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 150px 20px,#fff,transparent)", backgroundSize: "180px 120px" }} />
       )}
-      <div className="absolute right-8 top-8 h-14 w-14 rounded-full" style={{ background: p.accent, boxShadow: "0 0 40px " + p.accent + "88, inset -6px -6px 0 rgba(0,0,0,.08)" }} />
+      <div className="absolute right-12 top-12 h-12 w-12 rounded-full" style={{ background: p.accent, boxShadow: "0 0 40px " + p.accent + "88, inset -6px -6px 0 rgba(0,0,0,.08)" }} />
       {layer(farX, withAlpha(p.far, 0.55), "34%", 160, "far")}
       {layer(nearX, withAlpha(p.near, 0.7), "48%", 130, "near")}
       <div className="absolute inset-x-0 bottom-0 h-[26%]" style={{ background: p.ground }}>

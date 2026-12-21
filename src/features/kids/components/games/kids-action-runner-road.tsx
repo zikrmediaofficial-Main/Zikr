@@ -624,7 +624,14 @@ export function ZikrRunnerGame({
               className="absolute z-10"
               style={{ left: (item.x / RUNNER_WIDTH) * 100 + "%", top: item.y }}
             >
-              <StarToken pulse size={38} />
+              {/* The star has to be the first thing a child sees while the hills scroll behind it. Pale gold
+                  on pale green is legible at rest and disappears at speed, so it sits on a disc of its own. */}
+              <div
+                className="grid place-items-center rounded-full bg-[#07131b]/50 ring-1 ring-black/30"
+                style={{ width: 46, height: 46 }}
+              >
+                <StarToken pulse size={36} />
+              </div>
             </div>
           ) : (
             <div
