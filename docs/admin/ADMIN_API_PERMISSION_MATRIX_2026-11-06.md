@@ -15,7 +15,7 @@
 | PATCH | `/api/admin/media` | `media.manage` |
 | POST | `/api/admin/media` | `media.manage` |
 | GET | `/api/admin/overview` | `dashboard.view` |
-| POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access |
+| POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access. The exception to manage-on-write is deliberate: the caller is the admin layout's own tracker on every admin page, so requiring manage would 403 a reader's own page views |
 | POST | `/api/admin/secrets/export` | `settings.manage` — ينزّل نسخة نصية من كل المفاتيح؛ يشترط تأكيد الهوية بكلمة المرور أو تسجيل دخول خلال خمس دقائق قبل كل تصدير، ولا يُخزَّن الملف على الخادم |
 | GET | `/api/admin/sections` | `sections.manage` |
 | POST | `/api/admin/sections` | `sections.manage` |
