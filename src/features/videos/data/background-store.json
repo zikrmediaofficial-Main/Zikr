@@ -1132,6 +1132,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "shadow-city-dusk-push",
+      "family": "shadow",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/shadow-city-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-city-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "family": "shadow",
       "register": null,
@@ -1613,6 +1623,11 @@
         "paper-cut-terrace-dusk-sway",
         "paper-cut-water-rain-push"
       ]
+    },
+    {
+      "id": "fam-shadow-dua-1",
+      "topic": "dua",
+      "plateIds": ["shadow-city-dusk-push", "shadow-lattice-lamp-night-push"]
     },
     {
       "id": "fam-shadow-general-1",
