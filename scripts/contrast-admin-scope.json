@@ -261,28 +261,12 @@
       ]
     },
     {
-      "href": "/admin/video/qa",
+      "href": "/admin/video/quality",
       "section": "الإنتاج",
-      "label": "ضبط الجودة",
+      "label": "الجودة والأداء",
       "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/video/performance",
-      "section": "الإنتاج",
-      "label": "أداء الهوك",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
+      "captured": false,
+      "state": "uncaptured",
       "plannedWidths": [
         1280,
         390

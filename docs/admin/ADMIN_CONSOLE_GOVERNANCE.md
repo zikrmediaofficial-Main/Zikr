@@ -4,7 +4,7 @@
 **مصدر الحقيقة للتنقل:** `src/features/admin/config/navigation.ts`  
 **مصدر الحقيقة للصلاحيات:** `src/features/admin/services/permissions.ts`
 
-تعتمد اللوحة على 8 مناطق تنقل تشغيلية تضم 59 صفحة ظاهرة (منها لوحة التحكم المثبتة أعلى الشريط)، ولا قسم «اليوم» بينها. المكتبة والسير التحريري تبويبان داخل `/admin/content`، وعنواناهما القديمان يحوّلان إليه. لا توجد صفحات Redirect توافقية أو مسارات قديمة مفعلة. مصدر الحقيقة للمسارات هو `src/features/admin/config/navigation.ts`، بينما يربط `src/features/admin/config/modules.ts` كل مجال بمالكه وصلاحياته وجداوله دون إعادة تعريف المسارات. ملف التنقل هو المصدر المنفرد لترتيب الصفحات والأيقونات، بينما يرشّح `src/app/admin/layout.tsx` الروابط بحسب دور المستخدم. لا تُضاف روابط إلى قائمة الإدارة قبل وجود صفحة فعلية وفحص صلاحية خادمي.
+تعتمد اللوحة على 8 مناطق تنقل تشغيلية تضم 58 صفحة ظاهرة (منها لوحة التحكم المثبتة أعلى الشريط)، ولا قسم «اليوم» بينها. المكتبة والسير التحريري تبويبان داخل `/admin/content`، ومكتبة المقاطع والمحتوى الموثق تبويبان داخل `/admin/video/library`، والجودة والأداء تبويبان داخل `/admin/video/quality`، وعناوينها القديمة كلها تحوّل إلى التبويب الصحيح. لا توجد صفحات Redirect توافقية أو مسارات قديمة مفعلة. مصدر الحقيقة للمسارات هو `src/features/admin/config/navigation.ts`، بينما يربط `src/features/admin/config/modules.ts` كل مجال بمالكه وصلاحياته وجداوله دون إعادة تعريف المسارات. ملف التنقل هو المصدر المنفرد لترتيب الصفحات والأيقونات، بينما يرشّح `src/app/admin/layout.tsx` الروابط بحسب دور المستخدم. لا تُضاف روابط إلى قائمة الإدارة قبل وجود صفحة فعلية وفحص صلاحية خادمي.
 
 ### مركز ZIKR OMNIS الموحد\n\nالمسار `/admin/omnis` هو بوابة القيادة المعمارية وسجل تنفيذ الخطة، ومحمي بصلاحية `system.manage`. يعرض 30 مركز تحكم بحالات صريحة (قائم/جزئي/مخطط) وسجل Supabase لمراحل OMNIS. لا يعني ظهور المركز أنه اكتمل؛ ويُسجل إغلاق كل نقطة فقط بعد Commit SHA صالح وملخص اختبارات. تحديث الحالات يتطلب Step-up MFA، ويُكتب في سجل الأحداث وسجل تدقيق الإدارة. مفاتيح المهام ثابتة، والإدراج لا يكرر الموجود.\n\n### المسارات الرسمية المضافة في مركز التشغيل
 
@@ -17,7 +17,7 @@
 - استوديو الفيديو: `/admin/video/studio` يُعرض بصلاحية `video.read`؛ التوليد والحفظ `video.manage`. هو الباب الوحيد لإنشاء الفيديو، ويضم لوحات: الإنشاء، المصادر، النصوص، الأصوات، المرئيات، الأصول والحقوق. تُفتح اللوحة عبر `?panel=`، والمسارات القديمة للمصادر والنصوص والأصوات والمرئيات والأصول تحوّل إليها.
 - مكتبة المحتوى الموثق: `/admin/video/studio/curated` تُعرض بصلاحية `video.read`؛ التعديل `video.manage`.
 - القوالب: `/admin/video/templates` بصلاحية `video.manage`.
-- ضبط الجودة: `/admin/video/qa` تُعرض بصلاحية `video.read`؛ الإجراءات `video.manage`.
+- الجودة والأداء: `/admin/video/quality` تُعرض بصلاحية `video.read`؛ الإجراءات `video.manage`.
 - مركز التحكم بالنشر: `/admin/video/control-centre` بصلاحية `video.manage`. يعرض حال كل وقت نشر وسببها والمهلة المشتقة من حدودها، ويسمح بثلاثة تغييرات فقط: مفتاحا التشغيل والنشر التلقائي، واستبدال ملف فيديو، وتحرير وقت نشر. كل تغيير منها يتطلب سببًا مكتوبًا، وكلٌّ منها يُسجَّل في سجل التدقيق. استبدال الملف يسحب مراجعة الملف القديم ويحفظ الملفين والسبب، فلا يُنشر الصف حتى تُراجع النسخة الجديدة.
 
 حُذفت عائلات `/admin/video-factory/*` و`/admin/ai-video/*` والمسارات القديمة `/admin/videos` و`/admin/alerts` و`/admin/control` و`/admin/media` و`/admin/audio/site-audio` و`/admin/social/youtube-import`؛ لا تبقى لها صفحات تحويل أو روابط في manifest. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة `/admin/social/written-studio` مساران مستقلان ضمن مجموعة «النشر والتواصل الاجتماعي»، ومحميان بصلاحية `social.manage`. توليد المنشورات المكتوبة منفصل عن مصنع الفيديو ويستخدم طابور Facebook الخاص بالمحتوى المكتوب. مكتبة الوسائط والذاكرة `/admin/memory` هي المسار التشغيلي الوحيد بصلاحية `media.manage`.
@@ -64,8 +64,7 @@
 | `/admin/video/studio` | استوديو الفيديو | `video.read` للعرض؛ التوليد والحفظ `video.manage` |
 | `/admin/video/library` | مكتبات الفيديو (المكتبة · المقاطع · المحتوى الموثق) | `video.read` للعرض؛ التعديل `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ الإصدارات `video.manage` |
-| `/admin/video/qa` | ضبط الجودة | `video.read` للعرض؛ الإجراءات `video.manage` |
-| `/admin/video/performance` | أداء الهوك | `video.read` |
+| `/admin/video/quality` | الجودة والأداء | `video.read` للعرض؛ الإجراءات `video.manage` |
 | `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
 | `/admin/audio` | مركز الصوت | `audio.manage` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.manage` |
@@ -169,7 +168,7 @@
 | التدقيق والإعدادات | `/admin/audit`, `/admin/settings` | `admin_audit_events`, `admin_settings`, `admin_rate_limits` | أحداث الإدارة تضاف عبر خدمة التدقيق؛ لا تسجل الرموز أو كلمات المرور أو مفاتيح السر. |
 | المحتوى والمعرفة | `/admin/content`, `/admin/library`, `/admin/editorial`, `/admin/knowledge` | `content_library`, `content_revisions`, `articles`, `stories`, `hadiths`, `duas`, `prophets`, `companions`, `scholars` | تُراجع صلاحية القراءة/التعديل/النشر مستقلة، ولا يكفي إخفاء الرابط من القائمة. |
 
-| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/studio`, `/admin/video/studio/curated`, `/admin/video/clips`, `/admin/video/templates`, `/admin/video/qa`, `/admin/video/performance`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
+| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/studio`, `/admin/video/studio/curated`, `/admin/video/clips`, `/admin/video/templates`, `/admin/video/quality`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
 | سجل المنصات التاريخي | غير ظاهر في التنقل | `social_publish_queue`, `social_sync_jobs`, `social_platform_credentials` | سجلات للقراءة والتدقيق فقط؛ لا مهام نشر جديدة ولا سياسات قراءة عامة لبيانات OAuth. |
 | الأطفال والألعاب | `/admin/kids` وما يتفرع عنها | `kids_content`, `kids_games`, `kids_game_levels`, `kids_game_questions`, `kids_game_results` وجداول التقدم والنتائج | تعديلات اللعب ونتائج الأطفال تُفحص بعقود الاختبار وسياسات RLS الخاصة بالمجال. |
 | الصوت | `/admin/audio`, `/admin/site-audio` | `site_audio_assets` ومصادر الصوت | تُختبر روابط الأصول وحالات فشل التحميل؛ لا تُعرض حالة نجاح وهمية عند فشل القراءة. |
