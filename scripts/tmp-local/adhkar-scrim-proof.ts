@@ -22,9 +22,9 @@ for (const plate of ["plate1", "plate2"]) {
   const withText = `${OUT}/${plate}-scrim.png`, without = `${OUT}/${plate}-scrim-notext.png`;
   const base = `scale=${W}:${H}`;
   execFileSync("ffmpeg", ["-y","-v","error","-loop","1","-i",`${OUT}/${plate}.png`,"-vf",
-    [base, ...scrim, `ass=filename=${OUT}/a.ass:fontsdir=${fonts}:shaping=complex`].join(","), "-frames:v","1", withText]);
+    [base, ...scrim, `ass=filename=${OUT}/a.ass:fontsdir=${fonts}:shaping=complex`].join(","), "-ss","6","-frames:v","1", withText]);
   execFileSync("ffmpeg", ["-y","-v","error","-loop","1","-i",`${OUT}/${plate}.png`,"-vf",
-    [base, ...scrim].join(","), "-frames:v","1", without]);
+    [base, ...scrim].join(","), "-ss","6","-frames:v","1", without]);
   for (const [label, file] of [["with caption", withText], ["scrim only", without]] as const) {
     const gray = execFileSync("ffmpeg", ["-v","error","-nostdin","-i",file,"-f","rawvideo","-pix_fmt","gray","-"],{maxBuffer:256*1024*1024});
     const rows = measureClipTextRows({ width: W, height: H, gray: new Uint8Array(gray) });

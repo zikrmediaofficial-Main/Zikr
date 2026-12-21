@@ -1863,7 +1863,12 @@ export function makeAss(
     ? contentText(request as GeneratedRequest).trim()
     : "";
   const clipReferenceLine = adhkarClipDhikr ? text.trim() : "";
-  const referenceSize = Math.max(18, Math.round(verseSize * 0.62));
+  // The citation is the smallest thing on screen and it carries the authority of the reference, so it
+  // needs the full 4.5:1 rather than the large-text allowance. Measured on rendered frames 2026-12-21:
+  // at 0.62 of the verse size it read 5.15:1 on the night plate and 3.63:1 on the shore plate - under
+  // the floor on the plate a viewer actually squints at. Size before black: the scrim is a picture and
+  // the citation is text.
+  const referenceSize = Math.max(22, Math.round(verseSize * 0.74));
   // The dhikr sits above the citation rather than beside it: the citation is what the band's bottom edge is
   // for, and the dhikr has 900 px of clear frame above it to grow into.
   const referenceLineHeight = clipReferenceLine ? Math.round(referenceSize * 1.7) : 0;
