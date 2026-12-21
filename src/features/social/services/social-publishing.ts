@@ -1643,7 +1643,6 @@ async function publishPlatform(
         ok: false,
         providerCallSkipped: true,
         videoCatalogApprovalBlocked: true,
-        videoCatalogApprovalGateVersion: VIDEO_CATALOG_PUBLICATION_GATE_VERSION,
         error: "Video catalog approval is blocked: " + catalogApproval.reason,
       };
     }

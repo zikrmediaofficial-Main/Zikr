@@ -5,6 +5,7 @@ import { VIDEO_CATALOG_GATE_FINGERPRINT } from "../../src/features/social/servic
 // The fingerprint is what makes a blocked verdict stale when the gate's rules change, so it has to be
 // derived from those rules rather than from a date someone remembers to bump. This recomputes it from
 // the gate's own source: a rule change that forgets to regenerate fails here, which is the whole point.
+// @ts-expect-error - the generator is a plain .mjs script with no declaration file
 const generator = await import("../../scripts/ci/generate-video-catalog-gate-fingerprint.mjs");
 
 const recomputed = generator.fingerprintOf(generator.readSources());
