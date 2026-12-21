@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join } from "node:path";
 
 // A date formatted with the runtime's own timezone renders one string on the server (UTC) and
@@ -23,7 +24,7 @@ for (const root of roots) walk(root);
 assert.deepEqual(offenders, [], "date formatted in the runtime's own zone: " + offenders.join(", "));
 
 test("the helper pins the project timezone", () => {
-  const source = readFileSync("src/features/admin/lib/format-date.ts", "utf8");
+  const source = stripComments(stripComments(readFileSync("src/features/admin/lib/format-date.ts", "utf8")));
   assert.match(source, /timeZone: ADMIN_TIME_ZONE/);
   assert.match(source, /Africa\/Cairo/);
 });

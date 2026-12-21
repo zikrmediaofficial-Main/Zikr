@@ -12,8 +12,9 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 
 const sweep = read("scripts/contrast-sweep.mjs");
 const adminCheck = read("scripts/contrast-admin-check.mjs");

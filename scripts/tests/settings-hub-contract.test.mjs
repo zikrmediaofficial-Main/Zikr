@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { stripSqlComments } from "../lib/source-code.mjs";
 
 /**
  * The settings hub contract.
@@ -16,7 +17,7 @@ const service = readFileSync("src/features/settings/services/user-settings.ts", 
 const route = readFileSync("src/app/api/user/settings/route.ts", "utf8");
 const settingsPage = readFileSync("src/app/(ar)/settings/page.tsx", "utf8");
 const profilePage = readFileSync("src/app/(ar)/profile/page.tsx", "utf8");
-const migration = readFileSync("supabase/migrations/20261212150000_user_preferences_settings_hub.sql", "utf8");
+const migration = stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261212150000_user_preferences_settings_hub.sql", "utf8")));
 const prayerSettings = readFileSync("src/features/prayer/services/prayer-settings.ts", "utf8");
 const governorates = readFileSync("src/features/prayer/data/governorates.ts", "utf8");
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 import {
   ADMIN_PERMISSIONS,
@@ -7,7 +8,7 @@ import {
   type AdminRole,
 } from "../../src/lib/access/admin-permissions";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 
 // 1. Looking and acting are two permissions.
 assert.ok("video.read" in ADMIN_PERMISSIONS, "video.read must exist, or the control centre cannot be opened without the power to change it");

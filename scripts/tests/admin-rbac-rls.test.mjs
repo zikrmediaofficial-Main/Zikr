@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 
 const migrationPath = resolve(
   process.cwd(),
   "supabase/migrations/20261030050000_admin_rbac_permission_scope.sql",
 );
-const migration = readFileSync(migrationPath, "utf8");
+const migration = stripSqlComments(readFileSync(migrationPath, "utf8"));
 const permissionService = stripComments(readFileSync(resolve(process.cwd(), "src/lib/access/admin-permissions.ts"), "utf8"));
 const publicRpcMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261030100000_admin_public_rpc_invoker.sql"),
@@ -75,7 +75,7 @@ const writtenSocialRoute = stripComments(readFileSync(resolve(process.cwd(), "sr
 const writtenStudioPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"), "utf8"));
 const writtenStudioClient = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"), "utf8"));
 const videoRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/videos/[id]/route.ts"), "utf8"));
-const videoRequestsRoute = stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"));
+const videoRequestsRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"))));
 const videoGenerationRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/route.ts"), "utf8"));
 const videoAutomation = stripComments(readFileSync(resolve(process.cwd(), "src/features/videos/services/video-automation.ts"), "utf8"));
 const systemActions = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8"));
@@ -666,10 +666,7 @@ assert.ok(
 );
 // Role permissions are already asserted against the bounded videoManagerPermissions match above.
 
-const clientPrivilegeHardeningMigration = readFileSync(
-  "supabase/migrations/20261112103200_revoke_client_non_dml_table_privileges.sql",
-  "utf8",
-);
+const clientPrivilegeHardeningMigration = stripSqlComments(readFileSync("supabase/migrations/20261112103200_revoke_client_non_dml_table_privileges.sql", "utf8"));
 assert.match(
   clientPrivilegeHardeningMigration,
   /REVOKE TRUNCATE, REFERENCES, TRIGGER, MAINTAIN\s+ON ALL TABLES IN SCHEMA public\s+FROM PUBLIC, anon, authenticated/i,
@@ -698,10 +695,7 @@ assert.doesNotMatch(
 );
 
 
-const storageWritePolicyMigration = readFileSync(
-  "supabase/migrations/20261114030000_scope_video_storage_writes.sql",
-  "utf8",
-);
+const storageWritePolicyMigration = stripSqlComments(readFileSync("supabase/migrations/20261114030000_scope_video_storage_writes.sql", "utf8"));
 assert.ok(
   storageWritePolicyMigration.includes("DROP POLICY IF EXISTS public_assets_admin_write ON storage.objects;"),
   "the legacy public-assets bucket must not retain an untracked browser write/delete path",
@@ -719,8 +713,8 @@ assert.ok(
     !storageWritePolicyMigration.includes("CREATE POLICY video_assets_admin_insert"),
   "authenticated clients must not mint video upload capabilities directly through Storage RLS; video uploads use the audited server-signed capability",
 );
-const videoUploadRouteForStorage = stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"));
-const genericStoragePresignRoute = stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"));
+const videoUploadRouteForStorage = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"))));
+const genericStoragePresignRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"))));
 assert.match(videoUploadRouteForStorage, /requireAdminStepUpApi\(['"]video\.manage['"]/);
 assert.match(videoUploadRouteForStorage, /runPostCommitAudit/);
 assert.match(videoUploadRouteForStorage, /purpose:\s*['"]video['"]/);

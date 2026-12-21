@@ -69,7 +69,7 @@ assert.notEqual(
 );
 
 // 6. The route keeps the file in memory and guards the download.
-const route = stripComments(readFileSync(new URL("../../src/app/api/admin/secrets/export/route.ts", import.meta.url), "utf8"));
+const route = stripComments(stripComments(readFileSync(new URL("../../src/app/api/admin/secrets/export/route.ts", import.meta.url), "utf8")));
 assert.ok(route.includes('requireAdminApi("settings.manage")'), "the route must require the admin permission");
 assert.ok(route.includes("signInWithPassword"), "the route must re-authenticate with the password");
 assert.ok(route.includes("REAUTH_WINDOW_SECONDS"), "the route must bound how old a sign-in can be");

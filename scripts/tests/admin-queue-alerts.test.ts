@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   getQueueAlertRetrySince,
   MAX_QUEUE_ALERT_FAILURE_ROWS,
@@ -110,7 +111,7 @@ assert.equal(
   "an alert with no configured delivery channel must remain pending",
 );
 
-const job = readFileSync("scripts/jobs/admin-queue-alerts.ts", "utf8");
+const job = stripComments(stripComments(readFileSync("scripts/jobs/admin-queue-alerts.ts", "utf8")));
 assert.match(job, /getQueueAlertRetrySince\(runStartedAt\)/);
 assert.match(job, /select=alert_key,delivered_at,webhook_sent,email_sent/);
 assert.match(job, /shouldSkipQueueAlertDelivery\(delivery, deliveryChannels\)/);

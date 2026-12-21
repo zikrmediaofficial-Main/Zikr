@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join, relative, resolve } from "node:path";
 import {
   ADMIN_PERMISSIONS,
@@ -7,7 +8,7 @@ import {
   type AdminRole,
 } from "../../src/lib/access/admin-permissions";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const VIDEO_ROOT = "src/app/(ar)/admin/video";
 
 function pageRoutes(dir: string): string[] {

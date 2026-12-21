@@ -13,8 +13,9 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 
 const note = read("src/features/admin/components/ga4-no-data-note.tsx");
 const panel = read("src/features/admin/components/traffic-revenue-panel.tsx");

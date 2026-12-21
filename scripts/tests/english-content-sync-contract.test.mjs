@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripSqlComments } from "../lib/source-code.mjs";
 import { assertCanonicalSupabaseProjectUrl } from "../lib/canonical-supabase-project.mjs";
 
 const hadithSync = readFileSync("scripts/sync-hadith-english.ts", "utf8");
@@ -8,7 +9,7 @@ const contentSync = readFileSync("scripts/translate-published-content-en.ts", "u
 const circleWorkflow = readFileSync(".github/workflows/english-content-sync.yml", "utf8");
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 const quranSync = readFileSync("scripts/sync-quran-english.ts", "utf8");
-const quranTranslationMigration = readFileSync("supabase/migrations/20261121100000_quran_english_translation_provenance.sql", "utf8");
+const quranTranslationMigration = stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261121100000_quran_english_translation_provenance.sql", "utf8")));
 
 const canonicalSupabaseUrl = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
 assert.equal(assertCanonicalSupabaseProjectUrl(canonicalSupabaseUrl), canonicalSupabaseUrl);

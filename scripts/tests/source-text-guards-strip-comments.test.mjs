@@ -50,22 +50,47 @@ const BASELINE_PATH = "scripts/source-text-guards-baseline.json";
 const PRESENCE = /assert\.(ok|match)\(/;
 const SUBJECT_TEST = /\.includes\(|\.test\(/;
 const NEGATED = /assert\.ok\(\s*!/;
-/** A read of a migration file, whose `--` comments this suite's stripper does not remove. */
-const MIGRATION_READ = /readFileSync\(\s*(?:new URL\()?[^)]*?migrations\/[^)]*?\.sql/;
+/**
+ * A read of a migration file, whose `--` comments `stripComments` does not remove.
+ *
+ * Wrapped in `stripSqlComments` it is compliant; that is the whole condition, so the check looks at
+ * the text before the path rather than at the line the path happens to sit on - the read is
+ * routinely written across four lines, and a line-keyed rule would miss or misjudge it.
+ */
+const MIGRATION_PATH = /readFileSync\(\s*(["'`])([^"'`]*migrations\/[^"'`]*\.sql)\1/g;
+const SQL_WRAPPER = "stripSqlComments(";
 
 const offenders = [];
 for (const name of readdirSync(TESTS_DIR).sort()) {
   if (!/\.(mjs|ts)$/.test(name) || name.includes(".integration")) continue;
   const path = join(TESTS_DIR, name);
   const source = readFileSync(path, "utf8");
-  const strips = /stripComments/.test(source);
+  // A file is asked whether it reads source it did not strip, rather than whether it mentions the
+  // stripper. A file that only reads workflows or JSON has nothing to strip, and counting its
+  // assertions would put an entry in the baseline that no fix could ever remove.
+  // The argument itself must name a source, or the read must be inside a `read`/`readSource`
+  // helper (whose callers pass source paths). A window around the call was too loose: a file that
+  // only reads workflows was being counted because a path appeared in an assertion string nearby.
+  const rawSourceReads = [...source.matchAll(/readFileSync\(([^)]*)\)/g)].filter((match) => {
+    const arg = match[1];
+    const before = source.slice(Math.max(0, match.index - 200), match.index);
+    if (before.includes("stripComments(")) return false;
+    if (/(?:src|scripts)\/[^"'`]*\.(?:ts|tsx|mjs)/.test(arg)) return true;
+    return /const (?:read|readSource) = \([^)]*\) =>\s*$/.test(before) && !before.includes("stripComments(");
+  }).length;
+  const strips = rawSourceReads === 0;
   const lines = source.split("\n");
+  for (const match of source.matchAll(MIGRATION_PATH)) {
+    const before = source.slice(Math.max(0, match.index - 200), match.index);
+    if (before.includes(SQL_WRAPPER)) continue;
+    const line = source.slice(0, match.index).split("\n").length;
+    offenders.push({
+      key: `${path}  migration read: ${match[2]}`,
+      message: `${path}:${line}  reads ${match[2]} without stripSqlComments, so a -- comment can stand in for the statement`,
+    });
+  }
   lines.forEach((line, index) => {
     const trimmed = line.trim();
-    if (MIGRATION_READ.test(line)) {
-      offenders.push({ key: `${path}  migration read: ${trimmed}`, message: `${path}:${index + 1}  reads a migration .sql and asserts on it; -- comments are not stripped` });
-      return;
-    }
     if (strips) return;
     if (!PRESENCE.test(line) || NEGATED.test(line) || !SUBJECT_TEST.test(line)) return;
     offenders.push({
