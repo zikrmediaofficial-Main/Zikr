@@ -153,35 +153,49 @@ async function renderArabicStrings(browser, url, token) {
     // the last one rather than after the first.
     let text = "";
     let mainHeight = 0;
-    let measured = { text: "", height: 0 };
-    let previousLength = -1;
-    let stable = 0;
-    for (let attempt = 0; attempt < 25; attempt += 1) {
-      await page.waitForTimeout(400);
-      measured = await page.evaluate(() => {
+    let settled = false;
+    // Stable, not timed. A fixed settle trades a false negative for a false positive: too short and a
+    // slow runner reads the skeleton as the page, too long and every route pays for the slowest one.
+    // So poll the main landmark and stop when it has not changed across two consecutive reads, and
+    // treat the cap being reached as a page that did not settle rather than a page that is empty -
+    // the two are different findings and only one of them is the site's fault.
+    const settleStarted = Date.now();
+    const SETTLE_CAP_MS = 10000;
+    const SETTLE_INTERVAL_MS = 400;
+    let signature = "";
+    let unchanged = 0;
+    while (Date.now() - settleStarted < SETTLE_CAP_MS) {
+      await page.waitForTimeout(SETTLE_INTERVAL_MS);
+      const measured = await page.evaluate(() => {
         // The main content, not the whole body: the nav and footer are the same on every route, so
-        // counting the body lets a page with an empty main - a compass that needs geolocation, a
-        // puzzle that needs a signed-in child - read as a page with no Arabic rather than a page
-        // that did not render. Measured 2026-12-21: /en/qibla and /en/kids/puzzle rendered 518
-        // characters of body text and an empty main.
+        // counting the body lets a page with an empty main read as a page with no Arabic rather than
+        // a page that did not render. Measured 2026-12-21: /en/qibla and /en/kids/puzzle carry 518
+        // characters of body text and their own content in main.
         const main = document.querySelector("main");
-        return { text: (main ?? document.body)?.innerText ?? "", height: Math.round(main?.getBoundingClientRect().height ?? 0) };
+        return {
+          text: (main ?? document.body)?.innerText ?? "",
+          height: Math.round(main?.getBoundingClientRect().height ?? 0),
+        };
       });
       text = measured.text;
       mainHeight = measured.height;
-      if (text.length === previousLength) {
-        stable += 1;
-        if (stable >= 3) break;
+      const next = `${mainHeight}:${text.length}`;
+      if (next === signature) {
+        unchanged += 1;
+        if (unchanged >= 2) {
+          settled = true;
+          break;
+        }
       } else {
-        stable = 0;
-        previousLength = text.length;
+        unchanged = 0;
+        signature = next;
       }
     }
     const strings = text
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && ARABIC.test(line) && !ALWAYS_ALLOWED.has(line) && !line.startsWith("©"));
-    return { strings, textLength: text.length, mainHeight };
+    return { strings, textLength: text.length, mainHeight, settled, waitedMs: Date.now() - settleStarted };
   } finally {
     await context.close();
   }
@@ -252,15 +266,32 @@ if (needsRender.length) {
     for (const result of needsRender) {
       const url = `${BASE}/en${result.path === "/" ? "" : result.path}`;
       try {
-        const { strings, textLength, mainHeight } = await renderArabicStrings(browser, url, TOKEN);
+        let render = await renderArabicStrings(browser, url, TOKEN);
+        // A reading that contradicts the page gets taken again before it becomes a finding. One pass
+        // read /en/kids/puzzle as a 0px main with 518 characters; two probes at 1280 and 390 both
+        // showed a 1,214px and 1,457px main holding the same game from 400ms onward, so that reading
+        // was the instrument, not the page. Two independent passes agreeing is a finding; one pass
+        // alone is a suspect.
+        let attempts = 1;
+        if (render.settled && render.mainHeight < 200) {
+          const second = await renderArabicStrings(browser, url, TOKEN);
+          attempts = 2;
+          if (second.settled && second.mainHeight >= 200) render = second;
+          else render = second;
+        }
+        const { strings, textLength, mainHeight, settled, waitedMs } = render;
         // A page that renders almost nothing has not been measured, whatever its count is. An empty
         // body, a spinner and an error boundary all read as "no Arabic" and that zero is the most
         // dangerous number in this file: it would ratchet a budget down to the size of a broken page.
-        // Emptiness is a shape, not a character count. A sign-in page carries about 160 characters
-        // of real copy and a qibla page carries a form; both are pages, not empty ones. A main that
-        // occupies no height is the page that mounted nothing.
-        if (mainHeight < 200) {
-          result.renderFailed = `the rendered main landmark was ${mainHeight}px tall (${textLength} characters), so the page mounted nothing`;
+        // A page that never settled was not measured. Say that, and do not report its count: an
+        // unsettled page and an empty page are different findings.
+        if (!settled) {
+          result.renderFailed = `the page had not settled after ${Math.round(waitedMs / 1000)}s (main ${mainHeight}px, ${textLength} characters at the cap)`;
+        } else if (mainHeight < 200) {
+          // Emptiness is a shape, not a character count. A sign-in page carries about 160 characters
+          // of real copy and a qibla page carries a form; both are pages, not empty ones. A main that
+          // occupies no height is the page that mounted nothing.
+          result.renderFailed = `the rendered main landmark was ${mainHeight}px tall (${textLength} characters) on ${attempts === 2 ? "two attempts" : "the only attempt"}, so the page mounted nothing`;
         } else if (strings.length < result.count) {
           // Named, not failed: the raw HTML also carries hidden streamed copies and text that the
           // browser paints as an image, so a lower rendered count is expected on most routes. It is
