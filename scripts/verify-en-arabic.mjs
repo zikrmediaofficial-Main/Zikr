@@ -129,6 +129,40 @@ async function countFor(route) {
 
 
 /**
+ * Count the Arabic a VISITOR sees, by rendering the page in the browser the workflow already installs.
+ *
+ * The fetch above reads the server's HTML. On a route whose copy is fetched after hydration, that
+ * HTML carries the chrome and nothing else, so the count comes back at or near zero and the guard
+ * reported the route as "unmeasured" - neither pass nor fail. Measured 2026-12-21: nineteen routes
+ * holding about 1,100 of the baseline's 2,060 budgeted strings were in that state, which means a
+ * route could go from one Arabic string to fifty under a 216 budget and the guard would call it
+ * fine. A check that cannot see a route has to say so, and it has to fail while it cannot.
+ */
+async function renderArabicStrings(browser, url, token) {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    extraHTTPHeaders: token ? { "x-zikr-ci-smoke": token } : {},
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    // The copy these routes own arrives after hydration; wait for the network to settle, then give
+    // the render one beat. A fixed wait rather than networkidle, which never settles on a page that
+    // streams or polls.
+    await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const lines = await page.evaluate(() => document.body?.innerText ?? "");
+    return lines
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && ARABIC.test(line) && !ALWAYS_ALLOWED.has(line) && !line.startsWith("©"));
+  } finally {
+    await context.close();
+  }
+}
+
+/**
  * Does this route render copy the database owns?
  *
  * A route whose page reads from Supabase renders empty in a local build, so a zero here
@@ -176,6 +210,35 @@ for (const route of routes) {
   results.push({ path, ...outcome, count: outcome.strings.length });
 }
 
+// Anything the fetch could not see gets rendered, so its count is the visitor's count.
+const needsRender = results.filter(
+  (result) =>
+    !result.failed && !result.challenged && !result.redirected && result.count < (baseline[result.path]?.budget ?? 0) && databaseBacked(result.path),
+);
+if (needsRender.length) {
+  let browser;
+  try {
+    const { chromium } = await import("playwright");
+    browser = await chromium.launch();
+  } catch (error) {
+    console.error(`playwright could not launch, so ${needsRender.length} route(s) could not be rendered: ${error?.message ?? error}`);
+  }
+  if (browser) {
+    for (const result of needsRender) {
+      const url = `${BASE}/en${result.path === "/" ? "" : result.path}`;
+      try {
+        const strings = await renderArabicStrings(browser, url, TOKEN);
+        result.rendered = true;
+        result.strings = strings;
+        result.count = strings.length;
+      } catch (error) {
+        result.renderFailed = error?.message ?? String(error);
+      }
+    }
+    await browser.close();
+  }
+}
+
 const problems = [];
 const canLower = [];
 const unmeasured = [];
@@ -198,7 +261,7 @@ for (const result of results) {
     continue;
   }
   const budget = entry?.budget ?? 0;
-  rows.push(`${String(result.count).padStart(4)}  ${result.path}  budget ${budget}`);
+  rows.push(`${String(result.count).padStart(4)}  ${result.path}  budget ${budget}${result.rendered ? "  (rendered)" : ""}`);
   // The label, not the body: an English route whose <title> or og:title is Arabic is the defect
   // #1359 fixed for stories, and it is invisible to a body-text count.
   for (const [field, value] of Object.entries(result.metadata ?? {})) {
@@ -209,10 +272,15 @@ for (const result of results) {
   if (result.count > budget) {
     const extra = result.strings.slice(budget, budget + 3).map((s) => `"${s.slice(0, 60)}"`).join(", ");
     problems.push(`${result.path}: ${result.count} Arabic strings, budget ${budget}. New: ${extra}`);
-  } else if (result.count < budget && databaseBacked(result.path)) {
-    // Nothing to read, so nothing measured. Not a pass, not slack.
-    result.unmeasured = true;
-    unmeasured.push(`${result.path}: ${result.count} read, budget ${budget}. Its copy is rendered from the database, so this run could not see the page.`);
+  } else if (result.renderFailed) {
+    // A route the guard could not see is not a route that passed. This used to be reported as
+    // "unmeasured" and counted as neither, which is the fail-open shape: the route could gain
+    // Arabic up to its budget and nothing would say so.
+    unmeasured.push(`${result.path}: could not be rendered (${result.renderFailed.slice(0, 80)}), so nothing was measured`);
+    problems.push(`${result.path}: the page could not be rendered, so this run cannot say whether it is clean`);
+  } else if (result.count < budget && databaseBacked(result.path) && !result.rendered) {
+    unmeasured.push(`${result.path}: ${result.count} read, budget ${budget}. Its copy is rendered from the database and it could not be rendered here.`);
+    problems.push(`${result.path}: ${result.count} read against a budget of ${budget} and the page could not be rendered, so nothing was measured`);
   } else if (result.count < budget) {
     canLower.push(`${result.path}: ${result.count} now, budget ${budget}`);
   }
