@@ -75,7 +75,7 @@ if (
 const generationGet = generation.match(/export async function GET\([\s\S]*?(?=export async function DELETE|$)/)?.[0] ?? "";
 const generationDelete = generation.match(/export async function DELETE\([\s\S]*?(?=export async function PATCH|$)/)?.[0] ?? "";
 const generationPatch = generation.match(/export async function PATCH\([\s\S]*$/)?.[0] ?? "";
-if (!generationGet.includes("requireAdminApi('video.manage')")) failures.push("video generation GET must require video.manage");
+if (!generationGet.includes("requireAdminApi('video.read')")) failures.push("video generation GET must require video.read");
 if (!generationPatch.includes("requireAdminStepUpApi('video.manage'")) failures.push("video generation PATCH must require video.manage step-up");
 if (!generationDelete.includes("requireAdminStepUpApi('video.delete'")) failures.push("video generation DELETE must require video.delete step-up");
 if (
@@ -118,7 +118,7 @@ if (!socialManagerRole.includes("'social.publish'")) {
 }
 
 const sources = read("src/app/api/admin/video-generation/sources/route.ts");
-if (!sources.includes('requireAdminApi("video.manage")')) failures.push("video source API must require video.manage");
+if (!sources.includes('requireAdminApi("video.read")')) failures.push("video source API must require video.read");
 
 const upload = read("src/app/api/admin/video-generation/narration-upload/route.ts");
 if (!upload.includes('requireAdminStepUpApi("video.manage"')) failures.push("narration upload must require video.manage step-up");
@@ -359,7 +359,7 @@ const templateApi = read("src/app/api/admin/video/templates/route.ts");
 const templateStudio = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 const templateConfig = read("src/features/videos/services/template-config.ts");
 const templateVersion = read("src/features/videos/services/video-template-version.ts");
-if (!templateApi.includes('requireAdminApi("video.manage")')) failures.push("template registry API must require video.manage");
+if (!templateApi.includes('requireAdminApi("video.read")')) failures.push("template registry API must require video.read");
 for (const action of ["create-version", "approve-version", "activate-version", "preview-version"]) {
   if (!templateApi.includes(action)) failures.push(`template registry API action is missing: ${action}`);
 }

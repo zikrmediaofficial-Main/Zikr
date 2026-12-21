@@ -10,9 +10,9 @@ import { resolveComparableSourceText } from "@/features/videos/services/video-so
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const auth = await requireAdminApi("video.manage");
+  const auth = await requireAdminApi("video.read");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  const kidsAuth = profilePermission(auth.profile, 'kids.manage');
+  const kidsAuth = profilePermission(auth.profile, 'kids.read');
   const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
 
   try {

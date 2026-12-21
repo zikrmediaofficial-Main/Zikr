@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAdminApi('video.manage');
+    const auth = await requireAdminApi('video.read');
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { 'Cache-Control': 'no-store' } });
     }
-    const kidsAuth = profilePermission(auth.profile, 'kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.read');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     // Review finding P2: paginated reads with an exact total so older requests stay reachable.
     const url = new URL(request.url);
