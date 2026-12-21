@@ -169,6 +169,9 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
 
 export default function PoetryPage() {
   const [tab, setTab] = useState<Tab>('browse');
+  // 'الكل' is a data value, not a label: it is compared against the category list below and matched
+  // against poem.category. Translating it would break the filter, so it stays Arabic here and its
+  // visible name is taxonomy - the Arabic-term-plus-English-gloss decision, handled separately.
   const [selectedCategory, setSelectedCategory] = useState('الكل');
   const [userPoems, setUserPoems] = useState<UserPoem[]>([]);
   const [poemTitle, setPoemTitle] = useState('');
