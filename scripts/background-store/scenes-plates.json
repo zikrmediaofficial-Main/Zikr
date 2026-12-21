@@ -1010,6 +1010,78 @@
       "repoPath": "media/background-store/scenes/clay-niche-dusk-sway.mp4"
     },
     {
+      "id": "clay-object-dawn-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-object-dawn.jpg",
+        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 420527,
+      "sha256": "1c040aab7d17770e8c63cef4e7b0a140bf265669d34b9bf9568c0f8b92c9622a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.38,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.421,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-object-dawn-push.mp4"
+    },
+    {
+      "id": "clay-object-dawn-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-object-dawn.jpg",
+        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202342,
+      "sha256": "c2a6c86531e327939f10276e8116c2998fb026d17bfc7e0dfd6525410ffa3061",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.9,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.436,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-object-dawn-sway.mp4"
+    },
+    {
       "id": "clay-prayer-corner-dusk-push",
       "topic": "dua",
       "family": "clay",
