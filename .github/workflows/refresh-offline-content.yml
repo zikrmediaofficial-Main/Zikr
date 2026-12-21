@@ -228,3 +228,11 @@ jobs:
 
           # Explicitly run the complete Quality Gate against the exact snapshot branch.
           gh workflow run quality-gate.yml --ref "${OFFLINE_CONTENT_BRANCH}"
+
+          # 2026-12-21 - the pack's migration watermark is a sha256 over every migration file, not
+          # just the newest one, so any migration that lands after this export invalidates it and
+          # the Android release refuses the pack. Chaining the build to the commit this export
+          # wrote removes the window where main moves underneath it: the build builds the exact
+          # tree the guard hashed. It does not publish - publish_asset is empty - so this produces
+          # a signed, verified build rather than a release.
+          gh workflow run build-android-release.yml --ref "${OFFLINE_CONTENT_BRANCH}" -f publish_asset=""
