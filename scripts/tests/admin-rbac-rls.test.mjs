@@ -433,8 +433,8 @@ assert.match(
 );
 assert.match(
   writtenSocialRoute,
-  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.manage"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
-  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.manage",
+  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.read"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
+  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.read",
 );
 assert.match(
   writtenSocialRoute,

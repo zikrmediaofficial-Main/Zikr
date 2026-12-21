@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  const auth = await requireAdminApi("social.manage");
+  const auth = await requireAdminApi("social.read");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
