@@ -8,7 +8,7 @@ Same rule as the pipeline: mark top-left (the corner the exclusion test picks on
 per five-second window so the film never shows two versions at once; end card 2.5 s with the
 lockup at 18% of frame width and the series name beneath, no narration, fade to black over 0.4 s.
 """
-import json, subprocess, sys, pathlib
+import hashlib, json, subprocess, sys, pathlib
 
 FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
@@ -28,8 +28,29 @@ def run(a):
     return p.stdout
 
 
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def dur(p):
     return float(run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)]).strip())
+
+
+def safe_dur(p):
+    """The duration, or None when ffprobe cannot read the file at all.
+
+    A killed encode leaves a truncated mp4 with no moov atom. That is not a short chunk, it is not
+    a chunk: asking for its duration raises, and the run died on a traceback instead of re-cutting
+    it. Three times on 21 December a person had to delete the file by hand to get past it.
+    """
+    try:
+        return dur(p)
+    except (SystemExit, ValueError):
+        return None
 
 
 def lin(v):
@@ -120,8 +141,35 @@ def main():
         for i in only:
             a, b, k = wins[i]
             out = TMP / ("%s-c%02d.mp4" % (src.stem, i))
+            # A chunk is only reusable if it IS its window. A killed encode leaves a file with
+            # the right name and the wrong length, and skipping it silently shipped a film 6.4 s
+            # short on 18 December. Same rule as the piece stage: measure, then keep or re-cut.
+            side = TMP / ("%s-c%02d.src.json" % (src.stem, i))
+            if out.exists() and safe_dur(out) is None:
+                print("chunk %02d exists but is not a readable video - a killed encode leaves a "
+                      "truncated file with no moov atom, so it is not a chunk of any length. "
+                      "Re-cutting." % i, flush=True)
+                out.unlink()
+                if side.exists():
+                    side.unlink()
             if out.exists():
-                print("chunk %02d exists" % i); continue
+                got, want = dur(out), b - a
+                # A chunk is only reusable if it is its window AND came from these bytes. Length
+                # alone kept chunks from the previous film when a rebuild changed the content but
+                # not the timing - the same class as every other stale input in this build.
+                src_hash = sha256(src)
+                claim = json.loads(side.read_text()) if side.exists() else None
+                stale = (claim is None or claim.get("source_sha256") != src_hash
+                         or abs(float(claim.get("start", -1)) - a) > 0.01
+                         or abs(float(claim.get("end", -1)) - b) > 0.01)
+                if abs(got - want) <= 0.10 and not stale:
+                    print("chunk %02d exists (%.2fs of %.2fs, source %s)"
+                          % (i, got, want, src_hash[:16])); continue
+                if stale:
+                    print("chunk %02d came from different bytes or a different window - re-cutting" % i)
+                else:
+                    print("chunk %02d is %.2fs and its window is %.2fs - re-cutting" % (i, got, want))
+                out.unlink()
             mk = ASSETS / ("mark-rev-86.png" if k == "rev" else "mark-std-86.png")
             run([FF, "-y", "-hide_banner", "-loglevel", "error", "-ss", "%.3f" % a, "-i", str(src),
                  "-loop", "1", "-framerate", str(FPS), "-i", str(mk),
@@ -130,10 +178,20 @@ def main():
                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", "1500k",
                  "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-r", str(FPS), str(out)])
             print("chunk %02d %.1f-%.1fs %s -> %.2fs" % (i, a, b, k, dur(out)), flush=True)
+            side.write_text(json.dumps({"source_sha256": sha256(src), "start": a, "end": b}))
         return
 
     card = end_card(series_ar, TMP / (src.stem + "-card.mp4"))
     parts = [TMP / ("%s-c%02d.mp4" % (src.stem, i)) for i in range(len(wins))] + [card]
+    for i, (a, b, k) in enumerate(wins):
+        f = TMP / ("%s-c%02d.mp4" % (src.stem, i))
+        if f.exists():
+            got = safe_dur(f)
+            if got is None:
+                sys.exit("REFUSING: chunk %02d is not a readable video, so the film cannot be "
+                         "joined. Re-run the chunks stage; it will re-cut this one." % i)
+            if abs(got - (b - a)) > 0.10:
+                sys.exit("REFUSING: chunk %02d is %.2fs and its window is %.2fs" % (i, got, b - a))
     missing = [str(x) for x in parts if not x.exists()]
     if missing:
         sys.exit("missing chunks: %s" % missing)
