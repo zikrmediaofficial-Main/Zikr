@@ -77,7 +77,19 @@ assert.deepEqual(
 const css = readFileSync("src/app/globals.css", "utf8");
 const rule = css.match(/\.media-badge-scrim\s*\{([^}]*)\}/);
 assert.ok(rule, ".media-badge-scrim must be defined in globals.css");
-assert.match(rule[1], /background-color\s*:\s*rgba\(/, "the class must paint its own scrim");
+// The fill must not depend on the artwork behind it: either a solid colour, or a scrim at 85% or
+// more. 85% was measured at 6.66:1 over a white thumbnail and 4.56:1 at 75%, which is why 75 is not
+// allowed here - a badge that clears by 0.06 is a coin toss. A solid fill is the stronger answer
+// and is what the class carries now, because a thumbnail that has not painted leaves the pill on
+// white paper and no alpha over white clears the floor at 12px.
+const fill = /background-color\s*:\s*([^;]+);/.exec(rule[1])?.[1]?.trim() ?? "";
+assert.ok(fill, "the class must paint its own scrim");
+const alpha = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/.exec(fill);
+const isSolid = /^#[0-9a-f]{3,8}$/i.test(fill) || /^rgb\(/.test(fill);
+assert.ok(
+  isSolid || (alpha && Number(alpha[1]) >= 0.85),
+  `the fill must be solid or at least 85% opaque so it cannot depend on the thumbnail, got "${fill}"`,
+);
 assert.doesNotMatch(
   rule[1],
   /(^|[;{\s])color\s*:/,

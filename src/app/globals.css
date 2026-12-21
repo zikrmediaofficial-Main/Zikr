@@ -1379,9 +1379,9 @@ footer {
    black: the thumbnail had not painted, so the pill sat on the paper. A badge that is unreadable
    in exactly the state a visitor waits in is not covered by "it clears over a mid-grey
    thumbnail". The fill is solid and the ink is the light gold, so the ratio is the same 9.24:1
-   before the image, during it and after it - the rule the kids pill already carries below. */
+   before the image, during it and after it - the rule the kids pill already carries below. The ink is
+   still not chosen here: the pill carries .on-dark, which is what puts the light gold on it. */
 .media-badge-scrim {
-  --surface-gold: 199, 168, 107;
   background-color: #000;
 }
 
