@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -19,6 +19,7 @@ import {
   sequenceIsUsable,
   topicCoverage,
   usableSequencesForTopic,
+  type BackgroundPlate,
   type BackgroundStore,
 } from "../../src/features/videos/services/background-store";
 
@@ -53,9 +54,39 @@ function main() {
   assert.ok(coverage.length >= 3, "at least three topics are populated");
   for (const entry of coverage) assert.ok(entry.sequences > 0, `${entry.topic} has no usable sequence`);
 
-  const withFlat = { ...store, sequences: [{ id: "bad", topic: "quran", plateIds: ["set-07-open-sky", "set-01-night-sea"] }] };
+  // The unusable fixture is built from plates that are unusable for the reasons the rule names, not from
+  // store ids. It used to borrow set-07-open-sky and set-01-night-sea, and it passed only because
+  // set-07 did not exist in the store: sequenceIsUsable looked the id up, got undefined and returned false.
+  // So the test was demonstrating a missing plate rather than a flat one, and a legitimate addition to the
+  // store could un-assert it - which is what happened when set-07 arrived with a real motion score. The
+  // second id was no better: set-01-night-sea scores above the floor, so neither example was flat.
+  const fixtureFlat: BackgroundPlate = {
+    id: "fixture-flat",
+    topic: "quran",
+    path: "media/background-store/plates/fixture-flat.jpg",
+    cloudinary: null,
+    licence: "Rendered by ZIKR for the test fixture.",
+    motionScore: 0,
+  };
+  const fixtureUnlicensed: BackgroundPlate = {
+    id: "fixture-unlicensed",
+    topic: "quran",
+    path: "media/background-store/plates/fixture-unlicensed.jpg",
+    cloudinary: null,
+    licence: "  ",
+    motionScore: 1,
+  };
+  assert.equal(plateIsUsable(fixtureFlat), false, "a plate under the motion floor is not usable");
+  assert.equal(plateIsUsable(fixtureUnlicensed), false, "a plate with a blank licence is not usable");
+  const withFlat = {
+    ...store,
+    plates: [...store.plates, fixtureFlat, fixtureUnlicensed],
+    sequences: [{ id: "bad", topic: "quran", plateIds: ["fixture-flat", "fixture-unlicensed"] }],
+  };
   assert.equal(sequenceIsUsable(withFlat as BackgroundStore, withFlat.sequences[0]), false);
   assert.equal(usableSequencesForTopic(withFlat as BackgroundStore, "quran").length, 0);
+  // And the fixture cannot be un-asserted by the store growing: the ids it names are synthetic.
+  assert.ok(!store.plates.some((plate) => plate.id === "fixture-flat" || plate.id === "fixture-unlicensed"));
 
   assert.equal(plateIsUsable({ id: "x", topic: "quran", path: "public/x.png", cloudinary: null, licence: "  ", motionScore: 1 }), false);
 
@@ -108,6 +139,53 @@ function main() {
     .map((plate) => path.basename(plate.path, path.extname(plate.path)))
     .filter((name) => !existsSync(path.join(promptDir, `${name}.txt`)) && !(name in unrecorded));
   assert.deepEqual(unpaired, [], "every plate carries its recipe or a recorded gap");
+
+  // THE ADMISSION GUARD, the other direction of the recipe guard above.
+  //
+  // On 20 December main carried 78 plate pictures and 57 scene rows while the picker served 9 plates:
+  // #1494 merged the pictures and the prompts, touched no data file, and nothing ran ingest or emit. A
+  // family can be fully inspected, merged and green and still be absent from the store the picker reads.
+  // The recipe guard catches a plate with no prompt; this one catches a picture that no store row names,
+  // which is the same gap seen from the other side. A plate file that is deliberately not admitted is
+  // listed here with the reason, so a new one fails the test until somebody decides about it.
+  const NOT_ADMITTED: Record<string, string> = {
+    "promo-cream-emerald-wash.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-cream-fibre.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-cream-gold.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-band.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-corner.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-deep.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-fibre.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-gold-speck.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-emerald-rule.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-gold-soft.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-mist-cream.jpg": "promo ground: the renderer's own field, never a store plate",
+    "promo-mist-field.jpg": "promo ground: the renderer's own field, never a store plate",
+    "adhkar-well-dawn.jpg": "superseded by the same well drawn for the store; kept for the record, not admitted",
+    "clay12keep.jpg": "a working draw kept for the record, never admitted",
+    "lane-town-night.jpg": "superseded by lane-town-night-v2; kept for the record, not admitted",
+    "lane-town-night-v2.jpg": "superseded again by the store's own lane plate; kept for the record, not admitted",
+  };
+  const plateDir = "media/background-store/plates";
+  const onDisk = readdirSync(plateDir).filter((file) => /\.(jpg|jpeg|png|webp)$/i.test(file));
+  const storePaths = store.plates.map((plate) => plate.path);
+  const admittedHere = new Set(
+    storePaths
+      .filter((platePath) => platePath.startsWith(`${plateDir}/`))
+      .map((platePath) => path.basename(platePath)),
+  );
+  const unadmitted = onDisk.filter((file) => !admittedHere.has(file) && !(file in NOT_ADMITTED));
+  assert.deepEqual(
+    unadmitted,
+    [],
+    "every plate picture is admitted to the store or named as not admitted with a reason",
+  );
+  const dangling = storePaths.filter((platePath) => !existsSync(platePath));
+  assert.deepEqual(dangling, [], "every plate the store names exists on disk");
+  const staleReasons = Object.keys(NOT_ADMITTED).filter(
+    (file) => admittedHere.has(file) || !existsSync(path.join(plateDir, file)),
+  );
+  assert.deepEqual(staleReasons, [], "a reason names a file that is really there and really not admitted");
 
   const cataloguePath = "src/features/videos/data/background-catalogue.json";
   const catalogueBefore = readFileSync(cataloguePath, "utf8");

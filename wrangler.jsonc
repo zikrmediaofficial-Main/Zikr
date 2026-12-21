@@ -50,6 +50,12 @@
     // so a workers.dev or pages.dev mirror of the site cannot be crawled. See worker.ts.
     "ALLOWED_HOSTS": "zikrmediaofficial.dpdns.org,preview.zikrmediaofficial.dpdns.org",
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
+    // The Supabase project is restricted from 21 December 2026, so public search's index read cannot
+    // succeed: every new query was waiting out the five second client timeout before the local corpus
+    // answered (measured 2026-12-21: cold search 5.5 to 10.8s, warm 0.07s). With this set, search goes
+    // straight to the local corpus. It comes out when the restriction lifts - the circuit breaker in
+    // search.ts is what makes that safe if nobody remembers.
+    "SEARCH_INDEX_DISABLED": "true",
     "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
     // The Worker reads one row with this - the page cache's version token in
     // public.content_cache_version. It is the public anon key, the same value

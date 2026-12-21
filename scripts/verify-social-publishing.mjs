@@ -82,13 +82,13 @@ if (!writtenApi.includes('requireAdminApi("social.manage")') ||
     !writtenApi.includes("content_type=eq.written_post")) {
   failures.push("written Facebook posts API must expose queue rows and dispatch the authenticated written-content generator");
 }
-if (!socialPage.includes('requireAdminPermission("social.manage")') ||
+if (!socialPage.includes('requireAdminPermission("social.read")') ||
     !socialPage.includes("AdminSocialClient")) {
   failures.push("social admin page must be permission-gated and render the social control center");
 }
-if (!writtenPage.includes('requireAdminPermission("social.manage")') ||
+if (!writtenPage.includes('requireAdminPermission("social.read")') ||
     !writtenPage.includes("WrittenStudioClient")) {
-  failures.push("written Facebook posts studio must render directly and require social.manage");
+  failures.push("written Facebook posts studio must render directly and require social.read - the page opens on read, its actions keep social.manage");
 }
 if (!navigation.includes('key: "publishing"') || !navigation.includes('href: "/admin/social"')) {
   failures.push("permission-gated social publishing center must be present in admin navigation");

@@ -889,3 +889,92 @@ written into it. A thin vertical is a line, not a field of edges, and a push mag
 The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
 
 One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
+
+## The eye and the checks fail differently (decided 21 Dec, from two draws in one morning)
+
+Two plates were refused in one session for two different reasons, and neither check could have caught the other's
+failure. They belong together, because together they are the argument for keeping a person in the loop rather than
+replacing it with a threshold.
+
+**`clay-city-dawn` passed every number and was the wrong material.** Its first draw measured flat 0.082, bandStd
+32.4, warm 0.049/0.044, lamp 204 against frame 130, palette clean - all five clay checks - and came back as a
+plaster and terracotta diorama: smooth walls, repeated roof tiles, brick courses, clean masonry. What the checks
+measure is flatness, band structure, luminance, palette and edge content. None of them reads texture. A plasticine
+model and a plaster model of the same room have the same numbers, so there is no honest new threshold to write.
+
+**`shadow-city-night` had the right composition and failed the light.** Its first draw was refused by
+`groundIsLit` and `groundIsWarm` at ground p95 152 and warm-lit 0.12: the amber screen came back dim and murky, so
+a correct skyline read as a dark room rather than a lit paper screen. The checks caught that one, because a shadow
+plate's screen is the thing those two checks exist to hold, and the redraw measured p95 227 and warm-lit 0.268.
+
+So the rule is two-sided and neither side replaces the other. **A plate that passes every check is still looked at,
+and a draw that reads like the wrong substance is refused regardless of its numbers; a plate that reads right and
+fails a check is still refused by the check.** A refusal by eye is reported with its reason like any other.
+
+The prompt fix that came out of the clay case generalises to every drawn family: **name the wrong materials, not
+only the right one.** The first prompt said plasticine and pressed thumbprints; the redraw said "nothing that looks
+like plaster, styrofoam, stone or real roof tiles", listed slab edges, gouges and roofs pressed over a form rather
+than tiled, and closed the empty corner with roofs instead of sky. Naming only the right material leaves the model
+free to drift to the nearest photoreal neighbour, which is what it did.
+
+## A cell can be impossible on its composition, not its prompt
+
+`shadow-bridge-dusk` was drawn twice and refused twice, and the second refusal was not a wording problem.
+
+The first draw had the composition right - a cut arch with a balustrade, a tower with lit windows, two poplars,
+a river with ripple bands, a boat - and failed **groundIsWarm at warm-lit 0.222** (ground p95 232, dark 0.761):
+the screen was bright but cream rather than amber. The prompt was rewritten to name the wrong colours as well as
+the right ones (honey amber and warm ochre; never cream, white, pale) and the second draw failed **groundIsLit at
+p95 161 and groundIsWarm at 0.246** (dark 0.722, bright 0.08): warmer, and dimmer.
+
+The two checks pull against each other on this composition. `groundIsLit` wants a large lit area; `groundIsWarm`
+wants that area amber rather than cream, and an amber screen loses brightness as it gains colour. A bridge seen
+from the bank spends its upper half on a black arch, a tower and two poplars and its whole lower half on a dark
+river, which leaves a lit screen smaller than any town or mosque plate has. There is no wording that adds lit
+area to a composition that has removed it.
+
+So the cell is recorded as one that needs **a different composition, not a better prompt**: the bridge in
+daylight rather than at dusk, a narrower river, or a viewpoint that puts more lit ground in frame. A third draw
+written the same way would fail the same way, and the branch was dropped rather than pushed through.
+
+This is the general form of the clay lesson read from the other end. There, naming the material in the prompt
+turned a refusal into an instruction. Here the refusal is the picture's shape, and the instruction belongs to the
+composition before the prompt is written.
+
+## A flat family is not a broken family: the paper push, counted
+
+Three paper plates were refused their push in one afternoon - `paper-valley-morning` at 29.2%, `paper-shore-dusk`
+and `paper-field-morning` under the 50% floor - and three refusals in a row is where a check starts to look wrong
+for a style. So the family was counted rather than argued about.
+
+Of the eighteen paper-cut plates already in the store, **sixteen carry a push and pass it**. The floor is not
+hostile to cut paper. What separates the three refusals from those sixteen is the composition, not the material:
+all three are banded landscapes - a horizon, a sky band and a wide field of one tone - where a push magnifies the
+layers without moving an edge, so most pixels shift a little and few shift much. The sixteen that pass carry dense
+cut detail across the frame, grass and branches and roofs, and a push has something to magnify.
+
+The rule this leaves: **a paper plate takes a push when its frame is dense with cut edges, and sways when it is a
+band.** Nothing changes in the check. `paper-valley-morning`, `paper-shore-dusk` and `paper-field-morning` stay on
+sway, and a film that wants movement from one of them wants a different plate rather than a different move.
+
+**A naming fault found while counting, and fixed.** Those three plates had been entered under family `paper`, a
+family of their own, while the nineteen older ones carry `paper-cut`. Nothing failed, because the checker gives
+`paper` and `paper-cut` the same tests, but the count above first read "paper 0 of 3" as though the style could not
+push at all. The six scene rows are retagged to `paper-cut`. A family name that differs by a hyphen is still a
+different family to every script that groups by it.
+
+## An object mid-use, not merely present
+
+Three plates drawn on 21 December read better than the rest and the reason is the same in all three: each carries
+one object that implies a person and catches them **in the middle of doing something**. The cave mouth has a fire
+ring with a folded blanket beside it and two pots stacked by the wall. The treehouse has a bucket hanging on its
+pulley and a barrow half full of leaves, stopped mid-job. The bakery has flour sacks stacked against the wall and a
+hand cart half loaded, with the door standing open and warm light on the step.
+
+The distinction is the rule. **A barrel is scenery; a barrel with the tap running is a person who has just left.**
+A fence is scenery. A bucket on its rope, a cart half loaded, a door standing open, a pot still on the fire - those
+are the frames a caption can belong to, and they are what makes a plate read as somewhere a film can stand rather
+than as a picture of somewhere.
+
+So every new plate carries one object mid-use, named in the prompt before the draw rather than hoped for after it.
+The three above were named, and all three came back with the object doing its job.

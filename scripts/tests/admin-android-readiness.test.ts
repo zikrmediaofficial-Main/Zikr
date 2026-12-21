@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 
-const page = stripComments(stripComments(readFileSync("src/app/(ar)/admin/android/page.tsx", "utf8")));
-const platform = stripComments(stripComments(readFileSync("src/features/admin/services/platform.ts", "utf8")));
-const verifier = stripComments(stripComments(readFileSync("scripts/verify-admin-health.mjs", "utf8")));
+const page = stripComments(readFileSync("src/app/(ar)/admin/android/page.tsx", "utf8"));
+const platform = stripComments(readFileSync("src/features/admin/services/platform.ts", "utf8"));
+const verifier = stripComments(readFileSync("scripts/verify-admin-health.mjs", "utf8"));
 
 for (const workflowPath of [
   ".github/workflows/android-release-signing-preflight.yml",

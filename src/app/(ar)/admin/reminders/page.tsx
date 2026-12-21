@@ -28,7 +28,7 @@ async function exactCount(filter?: { column: string; value?: string }): Promise<
 }
 
 export default async function AdminRemindersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireAdminPermission("notifications.manage");
+  await requireAdminPermission("notifications.read");
   const { error } = await searchParams;
 
   const [read, total, enabled, disabled] = await Promise.all([

@@ -217,8 +217,39 @@ async function fetchTitles(type: RelatedContentType, slugs: string[]): Promise<M
   return titles;
 }
 
-/** Published links for one content row, newest strongest first. Returns [] on any failure. */
+/**
+ * Published links for one content row, newest strongest first. Never throws.
+ *
+ * A related-content rail is a nice-to-have on a page and a build-killer when it throws. On
+ * 2026-12-21 a lookup in this chain aborted ("This operation was aborted", the shape a slow
+ * Supabase minute takes) and /en/videos/quran-duas-collection failed to prerender, which failed
+ * `Export encountered an error ... exiting the build` and took the entire static build with it. A
+ * page missing its rail is a small loss; a build that cannot complete is every release blocked.
+ *
+ * So every lookup in here degrades to an empty rail, and says so in the build log with the page
+ * and the lookup that failed. Loud, because a page that quietly lost its rail for a week is how
+ * the rail stops being trusted: the line names the type and slug so the pages that lost content
+ * can be found and re-run.
+ */
 export async function getRelatedContent(
+  type: RelatedContentType,
+  slug: string,
+  options: { limit?: number } = {},
+): Promise<RelatedContentLink[]> {
+  try {
+    return await loadRelatedContent(type, slug, options);
+  } catch (error) {
+    // The last line of defence. Nothing a rail does may reach the page: this catch is what makes
+    // that true even for a lookup added later that forgets its own.
+    console.error(
+      `[relations] DEGRADED ${type}/${slug}: related content could not be read, so the page renders without its rail`,
+      error,
+    );
+    return [];
+  }
+}
+
+async function loadRelatedContent(
   type: RelatedContentType,
   slug: string,
   options: { limit?: number } = {},
@@ -238,7 +269,10 @@ export async function getRelatedContent(
     });
     rows = (await supabaseServerAdminRequest<RelationRow[]>(`/rest/v1/content_relations?${query}`)) ?? [];
   } catch (error) {
-    console.error("[relations] related content lookup failed", error);
+    console.error(
+      `[relations] DEGRADED ${type}/${slug}: the content_relations lookup failed, so the page renders without its rail`,
+      error,
+    );
     return [];
   }
 
@@ -259,12 +293,24 @@ export async function getRelatedContent(
   }
 
   const titles = new Map<string, string>();
-  await Promise.all(
-    [...slugsByType.entries()].map(async ([targetType, slugs]) => {
-      const found = await fetchTitles(targetType, slugs);
-      for (const [targetSlug, title] of found) titles.set(`${targetType}:${targetSlug}`, title);
-    }),
-  );
+  try {
+    await Promise.all(
+      [...slugsByType.entries()].map(async ([targetType, slugs]) => {
+        const found = await fetchTitles(targetType, slugs);
+        for (const [targetSlug, title] of found) titles.set(`${targetType}:${targetSlug}`, title);
+      }),
+    );
+  } catch (error) {
+    // This one was uncaught, and it is the lookup that took the build down: the relation rows were
+    // read, then a title read aborted, and the rejection travelled out of the page's render. The
+    // edges are known but unnamed, and an unnamed link is not something to render, so the rail
+    // degrades rather than showing half a list.
+    console.error(
+      `[relations] DEGRADED ${type}/${slug}: the title lookup failed, so the page renders without its rail`,
+      error,
+    );
+    return [];
+  }
 
   return rows
     .map(row => ({

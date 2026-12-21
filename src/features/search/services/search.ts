@@ -12,6 +12,11 @@ import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
+import {
+  databaseReadsDisabled,
+  markDatabaseUnavailable,
+  resetDatabaseAvailability,
+} from "@/lib/supabase/read-availability";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import {
   articleSearchHaystack,
@@ -269,8 +274,25 @@ async function legacyGlobalSearch(
  */
 type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean; failed?: boolean };
 
+/**
+ * The index read, and the condition that says it cannot succeed.
+ *
+ * The condition itself lives in `@/lib/supabase/read-availability`, because the Quran's verse search
+ * reads the same database and pays the same failure. Two flags, or a flag and a breaker that do not
+ * know about each other, is how a cold query ends up skipping one read and paying for the other -
+ * which is exactly what happened while this was local to search.
+ */
+
+/** Exported for the test that proves a remembered failure skips the read. */
+export function resetIndexBreaker(): void {
+  resetDatabaseAvailability();
+}
+
 async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
+  if (databaseReadsDisabled()) {
+    return { results: [], capped: false, failed: true };
+  }
 
   try {
     const rows = await supabaseServerContentRequest<unknown[]>(
@@ -311,6 +333,7 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
     return { results: mapped, capped };
   } catch (error) {
     console.error("[search] Indexed Supabase search failed:", error);
+    markDatabaseUnavailable();
     return { results: [], capped: false, failed: true };
   }
 }

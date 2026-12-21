@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { getConfirmedPublicKidsVideoSocialPlatforms, resolveKidsVideoSocialPublication } from "../../src/features/social/services/kids-video-social-visibility";
 import {
   buildKidsSeriesEpisode,
@@ -155,7 +156,7 @@ for (const [hour, expected] of [[3, 3], [9, 6], [15, 9], [21, 12]] as const) {
   const window = Math.min(4, Math.max(1, Math.floor(hour / 6) + 1));
   assert.equal(Math.ceil((12 * window) / 4), expected, "the six-hour schedule must release its expected quota at " + hour + " UTC");
 }
-const automationSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const automationSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 const genericStoryStart = automationSource.indexOf('key = `story:${day}:${slot}`');
 const kidsSeriesStart = automationSource.indexOf('key = `kids-series:${day}:${slot}`');
 assert.ok(genericStoryStart >= 0 && kidsSeriesStart > genericStoryStart, "generic story and Kids series automation branches must remain distinct");
@@ -330,11 +331,11 @@ assert.equal(
   null,
   "stored publication metadata must not be used when a required queue read failed",
 );
-const kidsVideosRouteSource = readFileSync("src/app/api/kids/videos/route.ts", "utf8");
+const kidsVideosRouteSource = stripComments(readFileSync("src/app/api/kids/videos/route.ts", "utf8"));
 assert.ok(kidsVideosRouteSource.includes("resolveKidsVideoPublicDisclosure") && kidsVideosRouteSource.includes("sourceLabel: disclosure.sourceLabel"), "the public Kids API must expose the authoritative source disclosure");
-const kidsHomeSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const kidsVideoListSource = readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8");
-const kidsVideoDetailSource = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
+const kidsHomeSource = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
+const kidsVideoListSource = stripComments(readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8"));
+const kidsVideoDetailSource = stripComments(readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8"));
 assert.ok(kidsHomeSource.includes("item.sourceLabel"), "the Kids home feed must display the source disclosure");
 assert.ok(kidsVideoListSource.includes("resolveKidsVideoPublicDisclosure"), "the Kids video list must suppress misleading legacy source descriptions");
 assert.ok(kidsVideoDetailSource.includes("resolveKidsVideoPublicDisclosure") && kidsVideoDetailSource.includes("disclosure.sourceLabel"), "the Kids video detail must show the source disclosure and suppress false attribution");
@@ -342,8 +343,8 @@ assert.ok(
   kidsVideosRouteSource.includes("let socialQueueReadSucceeded = requestIds.length === 0;"),
   "the list feed must treat an empty request-ID set as a successful no-op queue read",
 );
-const kidsVideoServiceSource = readFileSync("src/features/videos/services/videos.ts", "utf8");
-const detailResolverSource = readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8");
+const kidsVideoServiceSource = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
+const detailResolverSource = stripComments(readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8"));
 assert.ok(kidsVideoServiceSource.includes("resolveKidsVideoSocialPublicationForDetail"));
 const publicKidsListStart = kidsVideoServiceSource.indexOf("export async function getKidsGeneratedVideos");
 const publicKidsDetailStart = kidsVideoServiceSource.indexOf("export async function getKidsGeneratedVideoBySlug");

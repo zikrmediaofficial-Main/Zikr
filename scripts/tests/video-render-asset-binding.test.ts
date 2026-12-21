@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   bindRenderAssetsToContent,
   renderAssetKeyFromTemplatePath,
@@ -44,7 +45,7 @@ assert.deepEqual(
 
 // The automation job must use this binding when it writes the completed content,
 // and it must never write the pin back over the rendered asset.
-const job = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const job = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.match(job, /resolveRenderAssetBinding\(\{/);
 assert.match(job, /renderAssetKeyFromTemplatePath\(backgroundAsset\(scene, request\.content\)\)/);
 assert.match(job, /storyboard\.scenes\[0\]\?\.assetKey \?\? null/);

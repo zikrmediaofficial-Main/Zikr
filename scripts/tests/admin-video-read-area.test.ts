@@ -8,6 +8,10 @@ import {
   type AdminRole,
 } from "../../src/lib/access/admin-permissions";
 
+import { aliasRoutes as aliasRoutesOf, assertVideoReadDoor } from "./admin-page-shape.mjs";
+
+// main made this read comment-blind: a guard that matches prose about a guard passes on a file
+// that never calls it. The helper below takes this same read, so it inherits that.
 const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const VIDEO_ROOT = "src/app/(ar)/admin/video";
 
@@ -54,8 +58,10 @@ const routes = pageRoutes(VIDEO_ROOT);
 assert.ok(routes.length >= 10, `expected the video area to have at least ten pages, found ${routes.length}`);
 for (const route of routes) {
   const source = read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`);
-  assert.match(source, /requireAdminPermission\(["']video\.read["']\)/, `${route} must render on video.read`);
-  assert.doesNotMatch(source, /requireAdminPermission\(["']video\.manage["']\)/, `${route} must not require video.manage to render`);
+  // The room-or-alias rule lives in admin-page-shape.mjs: an alias has to redirect to a page that
+  // renders on video.read, so the door still has a lock behind it. One copy of that rule, because
+  // every conversion has to teach the same shape.
+  assertVideoReadDoor({ route, source, read });
 }
 
 // 4. Every page in the area has a navigation entry, and that entry asks for a permission the
@@ -63,7 +69,8 @@ for (const route of routes) {
 //    Detail routes are reached from their list, so they are exempt from the door check and keep
 //    the read assertion above.
 const navigation = read("src/features/admin/config/navigation.ts");
-for (const route of routes.filter((route) => !route.includes("["))) {
+const aliasRoutes = aliasRoutesOf(routes, read);
+for (const route of routes.filter((route) => !route.includes("[") && !aliasRoutes.has(route))) {
   const entry = new RegExp(`\\{ href: "${route.replace(/[[\]]/g, "\\$&")}", label: "[^"]*", permission: "([^"]+)"`);
   const match = navigation.match(entry);
   assert.ok(match, `${route} has no navigation entry`);
@@ -136,7 +143,7 @@ assert.match(requestsClient, /disabled=\{!canManage \|\|/, "the bulk approval is
 assert.match(requestsClient, /\{canManage && request\.status === "failed"/, "retry is not offered to a reader");
 assert.match(requestsClient, /\{canManage && request\.status === "completed"/, "approval is not offered to a reader");
 
-const clipsPage = read("src/app/(ar)/admin/video/clips/page.tsx");
+const clipsPage = read("src/features/admin/components/video-clips-panel.tsx");
 assert.match(clipsPage, /canManage=\{videoAreaAccess\(admin\.role\)\.canManage\}/, "the clips page passes canManage down");
 const clipsClient = read("src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 assert.match(clipsClient, /hidden=\{!canManage\}/, "the clip registration form is not shown to a reader");
@@ -170,7 +177,7 @@ assert.match(
 );
 assert.match(studioPage, /\{canManage \? <PurgeGeneratedVideosControl \/> : null\}/, "the purge control is not shown to a reader");
 
-const libraryPage = read("src/app/(ar)/admin/video/library/page.tsx");
+const libraryPage = read("src/features/admin/components/video-library-panel.tsx");
 for (const control of ["UseAsClipButton", "NextKidsEpisodeButton", "NextLaylEpisodeButton"]) {
   assert.ok(libraryPage.includes(`access.canManage && <${control}`) || libraryPage.includes(`access.canManage ? (\n                  <${control}`), `${control} writes, so a reader must not be offered it`);
 }
@@ -180,7 +187,7 @@ assert.match(libraryPage, /<ReadOnlyNote>/, "the library tells a reader why the 
 //    area once: eight routes, none of them video, one of them (/admin/videos) a route that has never
 //    existed. A sweep that measures a 404 and counts it as coverage is worse than a shorter list.
 const sweepList = JSON.parse(read("scripts/contrast-admin-pages.json")) as { pages: string[] };
-for (const route of routes.filter((route) => !route.includes("["))) {
+for (const route of routes.filter((route) => !route.includes("[") && !aliasRoutes.has(route))) {
   assert.ok(
     sweepList.pages.includes(route),
     `${route} is a video page the contrast sweep does not measure; add it to scripts/contrast-admin-pages.json`,

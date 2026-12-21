@@ -10,7 +10,7 @@ import { resolveDestructiveMfaRequirement } from "@/features/admin/services/secu
 export const metadata: Metadata = { title: "أمن لوحة الإدارة | الأدمن" };
 
 export default async function AdminSecurityPage() {
-  await requireAdminPermission("security.manage");
+  await requireAdminPermission("security.read");
   const profile = await getCurrentProfile();
   const settings = await getAdminSettings();
   const permissions = getAdminPermissions(profile?.role ?? "user");

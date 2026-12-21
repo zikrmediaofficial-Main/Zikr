@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const script = read("scripts/sync-quran-english.ts");
 const migration = read("supabase/migrations/20261121100000_quran_english_translation_provenance.sql");
 const quranService = read("src/features/quran/services/quran.ts");

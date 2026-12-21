@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const smoke = readFileSync("scripts/verify-production-smoke.mjs", "utf8");
-const supabaseProductionGate = readFileSync("scripts/verify-supabase-production.mjs", "utf8");
-const deploymentReady = readFileSync("scripts/verify-cloudflare-deployment-ready.mjs", "utf8");
+const smoke = stripComments(readFileSync("scripts/verify-production-smoke.mjs", "utf8"));
+const supabaseProductionGate = stripComments(readFileSync("scripts/verify-supabase-production.mjs", "utf8"));
+const deploymentReady = stripComments(readFileSync("scripts/verify-cloudflare-deployment-ready.mjs", "utf8"));
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
-const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
-const articlePage = readFileSync("src/app/(ar)/library/[slug]/page.tsx", "utf8");
-const duaService = readFileSync("src/features/dua/services/dua.ts", "utf8");
-const duaPage = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
-const duaLayout = readFileSync("src/app/(ar)/dua/[slug]/layout.tsx", "utf8");
+const articleService = stripComments(readFileSync("src/features/articles/services/articles.ts", "utf8"));
+const articlePage = stripComments(readFileSync("src/app/(ar)/library/[slug]/page.tsx", "utf8"));
+const duaService = stripComments(readFileSync("src/features/dua/services/dua.ts", "utf8"));
+const duaPage = stripComments(readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8"));
+const duaLayout = stripComments(readFileSync("src/app/(ar)/dua/[slug]/layout.tsx", "utf8"));
 
 const requiredContracts = [
   ["Quran main route must validate the surah catalog", 'expectedContent: /الفاتحة.*الناس/'],
@@ -109,7 +110,7 @@ assert.ok(smoke.includes("allowedOrigins.has(finalUrl.origin)"), "production smo
 // A signed-in browser sweep that lands on an auth page has no drawer trigger, and the old
 // message blamed the header for it. The smoke now proves the session held before it judges the
 // header, and its failure text carries the path, the header and the button count.
-const browserSmoke = readFileSync("scripts/postdeploy-smoke.mjs", "utf8");
+const browserSmoke = stripComments(readFileSync("scripts/postdeploy-smoke.mjs", "utf8"));
 assert.ok(
   browserSmoke.includes('value.path.startsWith("/auth")'),
   "the browser smoke must prove the signed-in session held before judging the header",
@@ -134,8 +135,8 @@ console.log(`Production smoke contract passed: ${requiredContracts.length + cont
 // challenge page counted as a healthy deploy while the browser half of the same
 // smoke could not find the app at all. These assertions keep the gate honest about
 // what "the site answered" means, and keep the CI bypass from being disarmed.
-const postdeploySmoke = readFileSync("scripts/postdeploy-smoke.mjs", "utf8");
-const edgeGuards = readFileSync("scripts/apply-edge-traffic-guards.mjs", "utf8");
+const postdeploySmoke = stripComments(readFileSync("scripts/postdeploy-smoke.mjs", "utf8"));
+const edgeGuards = stripComments(readFileSync("scripts/apply-edge-traffic-guards.mjs", "utf8"));
 const deployWorkflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 
 assert.ok(
@@ -241,7 +242,7 @@ assert.ok(
 
 // The load check told the same lie: it reported "zero 5xx, passed" while every one of
 // its 700 burst requests was a 403 challenge page, so the burst never reached the Worker.
-const loadCheck = readFileSync("scripts/load-check.mjs", "utf8");
+const loadCheck = stripComments(readFileSync("scripts/load-check.mjs", "utf8"));
 // The zone runs Bot Fight Mode, which cannot be skipped by a header on this plan, so a
 // plain fetch burst measures the challenge instead of the app. The burst is a real
 // browser now, and it still fails when a route never reached the app; it also names the
@@ -343,7 +344,7 @@ assert.ok(
 // "Cannot access 'failures' before initialization": fail() is called in the health block near the
 // top of the file, and `const failures = []` was declared eighty lines below it. The one line that
 // would have said WHY the run was red was destroyed by the code that existed to print it.
-const smokeSource = readFileSync("scripts/postdeploy-smoke.mjs", "utf8");
+const smokeSource = stripComments(readFileSync("scripts/postdeploy-smoke.mjs", "utf8"));
 const failuresDeclared = smokeSource.indexOf("const failures = [];");
 // The first CALL, not the `function fail(` declaration and not the word inside a comment.
 const firstFailCall = smokeSource.search(/^\s+fail\(/m);

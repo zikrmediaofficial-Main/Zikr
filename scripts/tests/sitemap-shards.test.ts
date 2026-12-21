@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   filterIndexableSitemapRoutes,
   getSitemapShard,
@@ -46,9 +47,9 @@ assert.deepEqual(
 // what the builder does, not about which file holds it. Both are read so the guard follows the code
 // when it moves between them, as it did on 19 December when the sitemap bake gave the builder a second
 // caller. The last assertion below is about the route itself and still fails if the route loses it.
-const sitemapSource = [readFileSync("src/lib/seo/sitemap-entries.ts", "utf8"), readFileSync("src/app/sitemap.ts", "utf8")].join("\n");
-const shardRouteSource = readFileSync("src/app/sitemap-content/[id]/route.ts", "utf8");
-const indexRouteSource = readFileSync("src/app/(ar)/sitemap-index.xml/route.ts", "utf8");
+const sitemapSource = [stripComments(readFileSync("src/lib/seo/sitemap-entries.ts", "utf8")), stripComments(readFileSync("src/app/sitemap.ts", "utf8"))].join("\n");
+const shardRouteSource = stripComments(readFileSync("src/app/sitemap-content/[id]/route.ts", "utf8"));
+const indexRouteSource = stripComments(readFileSync("src/app/(ar)/sitemap-index.xml/route.ts", "utf8"));
 assert.match(sitemapSource, /filterIndexableSitemapRoutes\([\s\S]*uniqueRoutes\(\[\.\.\.staticRoutes, \.\.\.dynamicRoutes\]\)/);
 assert.match(sitemapSource, /item\.type === ["']story["'][\s\S]*item\.metadata\?\.age_appropriate === true/);
 assert.match(sitemapSource, /getSitemapShardCountForEntryCount\(entries\.length\)/);
@@ -58,18 +59,18 @@ assert.match(shardRouteSource, /getSitemapShard\(allEntries, id\)/);
 assert.doesNotMatch(shardRouteSource, /SITEMAP_PAGE_SIZE\s*=/);
 assert.match(indexRouteSource, /getSitemapShardCount\(\)/);
 assert.match(indexRouteSource, /sitemap-content\/\$\{id\}\.xml/);
-const storiesServiceSource = readFileSync("src/features/stories/services/stories.ts", "utf8");
+const storiesServiceSource = stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8"));
 assert.match(storiesServiceSource, /new Map<number, \{ data: Story\[\]; timestamp: number \}>/);
 assert.match(storiesServiceSource, /cachedStories\.get\(safeLimit\)/);
 assert.match(storiesServiceSource, /Math\.min\(1000, Math\.floor\(limit\) \|\| 1\)/);
 assert.match(storiesServiceSource, /limit=\$\{safeLimit\}/);
-const articleServiceSource = readFileSync("src/features/articles/services/articles.ts", "utf8");
+const articleServiceSource = stripComments(readFileSync("src/features/articles/services/articles.ts", "utf8"));
 assert.match(articleServiceSource, /Math\.min\(1000, Math\.trunc\(limit\)\)/);
-const duaServiceSource = readFileSync("src/features/dua/services/dua.ts", "utf8");
+const duaServiceSource = stripComments(readFileSync("src/features/dua/services/dua.ts", "utf8"));
 assert.match(duaServiceSource, /Math\.min\(1000, Math\.trunc\(limit\)\)/);
-const libraryServiceSource = readFileSync("src/features/content-library/services/content-library.ts", "utf8");
+const libraryServiceSource = stripComments(readFileSync("src/features/content-library/services/content-library.ts", "utf8"));
 assert.match(libraryServiceSource, /Math\.min\(1000, Math\.trunc\(limit\)\)/);
-const scholarsServiceSource = readFileSync("src/features/scholars/services/scholars.ts", "utf8");
+const scholarsServiceSource = stripComments(readFileSync("src/features/scholars/services/scholars.ts", "utf8"));
 assert.match(scholarsServiceSource, /&limit=1000&order=created_at\.desc/);
 assert.match(sitemapSource, /getStories\(1000\)/);
 const storyDetailLookup = storiesServiceSource.slice(storiesServiceSource.indexOf("export async function getStoryBySlug"));
@@ -78,13 +79,13 @@ assert.match(sitemapSource, /getDuas\(undefined, 1000, ["']ar["']\)/);
 assert.match(sitemapSource, /getPublicContentLibrary\(1000\)/);
 assert.match(sitemapSource, /getArticles\(undefined, 1000, ["']ar["']\)/);
 
-const llmsSource = readFileSync("src/app/(ar)/llms.txt/route.ts", "utf8");
+const llmsSource = stripComments(readFileSync("src/app/(ar)/llms.txt/route.ts", "utf8"));
 assert.match(llmsSource, /siteConfig\.url\.replace/);
 assert.match(llmsSource, /Public sitemap index: \$\{SITE_URL\}\/sitemap-index\.xml/);
 assert.doesNotMatch(llmsSource, /Public sitemap: \$\{SITE_URL\}\/sitemap\.xml/);
 assert.doesNotMatch(llmsSource, /https:\/\/zikrmediaofficial\.vercel\.app/);
 
-const robotsSource = readFileSync("src/app/robots.ts", "utf8");
+const robotsSource = stripComments(readFileSync("src/app/robots.ts", "utf8"));
 assert.ok(
   robotsSource.includes('sitemap: `${baseUrl}/sitemap-index.xml`'),
   "robots.txt must advertise the sitemap index so every generated shard is discoverable",
@@ -93,7 +94,7 @@ assert.ok(
   !robotsSource.includes('sitemap: `${baseUrl}/sitemap.xml`'),
   "robots.txt must not advertise only the first URL shard as the complete sitemap",
 );
-const adminSeoSource = readFileSync("src/app/(ar)/admin/seo/page.tsx", "utf8");
+const adminSeoSource = stripComments(readFileSync("src/app/(ar)/admin/seo/page.tsx", "utf8"));
 assert.ok(
   adminSeoSource.includes('href="/sitemap-index.xml"'),
   "the admin SEO surface must link to the complete sitemap index, not only shard zero",
@@ -105,9 +106,9 @@ assert.doesNotMatch(
 );
 
 
-const libraryAdminSource = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
-const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-const managedContentActionsSource = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const libraryAdminSource = stripComments(readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8"));
+const kidsAdminActionsSource = stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"));
+const managedContentActionsSource = stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8"));
 assert.doesNotMatch(sitemapSource, /let sitemapCache/, "sitemap entries must not be held in a per-instance cache that ignores content mutations");
 assert.match(sitemapSource, /getHadithBooks\(["']ar["']\)/, "sitemap generation must not depend on the requesting user locale");
 assert.match(sitemapSource, /getDuas\(undefined, 1000, ["']ar["']\)/, "sitemap generation must use a deterministic locale");

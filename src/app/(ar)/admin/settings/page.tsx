@@ -39,7 +39,7 @@ function requireSearchResultLimitDefinition() {
 const SEARCH_RESULT_LIMIT = requireSearchResultLimitDefinition();
 
 export default async function AdminSettingsPage() {
-  await requireAdminPermission("settings.manage");
+  await requireAdminPermission("settings.read");
   const [values, versionHistory] = await Promise.all([
     getAdminSettings(),
     getAdminSettingVersionHistory(

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { isLocalDevelopmentOAuthHost } from "../../src/lib/auth/oauth-origin";
 
 for (const host of ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]"]) {
@@ -12,7 +13,7 @@ for (const host of ["zikrmediaofficial.vercel.app", "localhost.evil.example", "l
 
 console.log("Local OAuth origin contract passed.");
 
-const authSource = readFileSync("src/lib/auth-enhanced.ts", "utf8");
+const authSource = stripComments(readFileSync("src/lib/auth-enhanced.ts", "utf8"));
 assert.ok(
   authSource.includes("isLocalDevelopmentOAuthHost(host)"),
   "server-side canonical OAuth origin resolution must share the bracket-aware local-host allowlist",

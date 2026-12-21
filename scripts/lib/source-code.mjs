@@ -21,11 +21,33 @@
  * otherwise blank the rest of its line and hide real code after it. Strings, template literals and
  * their escapes are tracked so the only thing removed is a comment.
  *
- * It does not understand regular-expression literals, which is the one place a `//` can still appear
- * outside a string: a source with `/[^/]*\/\//` in it would be misread. No file in this repository
- * has one, and a guard that silently mangles a file is worse than one that fails loudly, so
- * `stripComments` is only used on `src` and `scripts` sources that are typechecked anyway.
+ * Regular-expression literals are recognised, because a quote inside one is not a string and a `//`
+ * inside one is not a comment. The first version of this function did not handle them and said so
+ * here: it claimed no file in the repository had one, and `scripts/verify-project-integrity.mjs`
+ * does - `/versionName\s+"([^"]+)"/` - so a true assertion was read wrong and a guard went red on
+ * it. The guard caught the instrument, which is the right direction for that to happen in.
+ *
+ * Telling a regex from a division is the classic ambiguity, decided the usual way: a `/` that
+ * follows an operator, an opening bracket, a comma, a colon or a keyword (`return`, `typeof`,
+ * `case`, `in`, `of`, `void`, `delete`, `instanceof`, `new`, `do`, `else`, `yield`, `await`) starts
+ * a literal; anywhere else it divides.
  */
+const REGEX_PRECEDING = new Set([..."(,=:[!&|?{};+-*%<>~^"]);
+const REGEX_KEYWORDS = /(?:^|[^\w$])(return|typeof|case|in|of|void|delete|instanceof|new|do|else|yield|await)$/;
+
+/** True when a `/` at this point starts a regular-expression literal rather than dividing. */
+function startsRegex(source, index) {
+  let j = index - 1;
+  while (j >= 0 && /\s/.test(source[j])) j--;
+  if (j < 0) return true;
+  // `<` is a comparison operator in JavaScript and a closing-tag opener in JSX, and `</p>` is far
+  // more common in this repository than `< /regex/`. Reading `</p>` as a regex start swallows the
+  // markup that follows - it did, in adhkar-page.tsx, where it ate a link's href and turned a true
+  // assertion red.
+  if (source[j] === "<") return false;
+  if (REGEX_PRECEDING.has(source[j])) return true;
+  return REGEX_KEYWORDS.test(source.slice(0, j + 1));
+}
 export function stripComments(source) {
   let out = "";
   let state = "code";
@@ -43,6 +65,36 @@ export function stripComments(source) {
         state = "block";
         out += "  ";
         i++;
+        continue;
+      }
+      if (char === "/" && startsRegex(source, i)) {
+        // Copy the literal through: a quote inside it is not a string, and a `//` inside it is not
+        // a comment. A character class can hold an unescaped `/`, so it is tracked separately.
+        out += char;
+        i++;
+        let inClass = false;
+        while (i < source.length) {
+          const c = source[i];
+          if (c === "\\") {
+            out += c + (source[i + 1] ?? "");
+            i += 2;
+            continue;
+          }
+          if (c === "[") inClass = true;
+          else if (c === "]") inClass = false;
+          else if (c === "/" && !inClass) {
+            out += c;
+            i++;
+            while (i < source.length && /[a-z]/i.test(source[i])) {
+              out += source[i];
+              i++;
+            }
+            i--;
+            break;
+          }
+          out += c;
+          i++;
+        }
         continue;
       }
       if (char === '"' || char === "'" || char === "`") state = char;

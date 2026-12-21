@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const editorial = readFileSync("src/components/content/editorial-depth.tsx", "utf8");
-const expansion = readFileSync("src/components/content/content-expansion.tsx", "utf8");
-const utility = readFileSync("src/components/content/editorial-utility-depth.tsx", "utf8");
+const editorial = stripComments(readFileSync("src/components/content/editorial-depth.tsx", "utf8"));
+const expansion = stripComments(readFileSync("src/components/content/content-expansion.tsx", "utf8"));
+const utility = stripComments(readFileSync("src/components/content/editorial-utility-depth.tsx", "utf8"));
 
 assert.match(editorial, /normalized === '\/about' \|\| normalized === '\/contact'/);
 assert.ok(editorial.includes("if (normalized === '/' || normalized === '/about' || normalized === '/contact') return null;"), "the homepage must not render duplicate editorial guide blocks");

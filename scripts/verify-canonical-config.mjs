@@ -2,6 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { stripComments } from "./lib/source-code.mjs";
 
 const root = process.cwd();
 const production = "https://zikrmediaofficial.vercel.app";
@@ -16,9 +17,18 @@ const canonicalSupabaseUrl = `https://${canonicalSupabaseProject}.supabase.co`;
 
 const failures = [];
 
+// Documentation, workflow and TOML reads stay raw: those files carry the literal as the rule, and
+// a `//` inside a URL there would blank the rest of its line. Code reads strip comments, because an
+// assertion that `src/lib/site.ts` returns PRODUCTION_URL must not be satisfied by a comment saying
+// it does.
 function read(file) {
   const absolute = path.join(root, file);
   return fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : "";
+}
+
+function readSource(file) {
+  const absolute = path.join(root, file);
+  return fs.existsSync(absolute) ? stripComments(fs.readFileSync(absolute, "utf8")) : "";
 }
 
 function fail(message) {
@@ -102,7 +112,7 @@ const runtimeFiles = [
 ];
 
 for (const file of runtimeFiles) {
-  const source = read(file);
+  const source = readSource(file);
   if (!source) {
     fail(`Missing canonical runtime file: ${file}`);
     continue;
@@ -110,12 +120,12 @@ for (const file of runtimeFiles) {
   if (forbiddenAlias.test(source)) fail(`Forbidden Vercel alias found in ${file}`);
 }
 
-const templateVideo = read("scripts/jobs/template-video-automation.ts");
+const templateVideo = readSource("scripts/jobs/template-video-automation.ts");
 if (forbiddenVercelFallback.test(templateVideo)) {
   fail("Background automation must not derive the public origin from VERCEL_URL");
 }
 
-const siteSource = read("src/lib/site.ts");
+const siteSource = readSource("src/lib/site.ts");
 // The canonical origin is configuration now: it must read NEXT_PUBLIC_SITE_URL and
 // fall back to the live Worker host, never to the retired Vercel deployment.
 // The origin must stay configuration: NEXT_PUBLIC_SITE_URL with an https
@@ -137,17 +147,17 @@ if (!siteSource.includes("url: PUBLIC_SEO_URL") || !siteSource.includes("CUSTOM_
   fail("siteConfig.url must be PUBLIC_SEO_URL (custom domain only when CUSTOM_DOMAIN_ACTIVE)");
 }
 
-const nextConfig = read("next.config.ts");
+const nextConfig = readSource("next.config.ts");
 if (!nextConfig.includes("const canonicalClientSiteUrl = PRODUCTION_URL;")) {
   fail("next.config.ts must pin canonicalClientSiteUrl to PRODUCTION_URL");
 }
 
-const envSource = read("src/lib/env.ts");
+const envSource = readSource("src/lib/env.ts");
 if (!envSource.includes("resolveAppCallbackUrl") || !envSource.includes('"/auth/callback"') || !envSource.includes("PRODUCTION_URL")) {
   fail("src/lib/env.ts must pin AUTH_CALLBACK_URL to canonical /auth/callback");
 }
 
-const authEnhanced = read("src/lib/auth-enhanced.ts");
+const authEnhanced = readSource("src/lib/auth-enhanced.ts");
 if (!authEnhanced.includes('host.endsWith(".vercel.app")') || !authEnhanced.includes("return PRODUCTION_URL")) {
   fail("Auth origin guard must reject Vercel aliases");
 }

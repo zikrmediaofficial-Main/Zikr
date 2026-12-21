@@ -45,7 +45,18 @@ assert.equal(hadithFallbackHealth().snapshotFallbacks, 0, "the counter can be cl
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 assert.match(service, /recordHadithSnapshotFallback\(/, "the snapshot path must record the fallback where it happens");
 const health = readFileSync("src/app/api/health/route.ts", "utf8");
-assert.match(health, /hadithFallback: hadithFallbackHealth\(\)/, "the health surface must report the fallback count");
+assert.match(health, /hadithFallback: \{ \.\.\.hadithFallbackHealth\(\)/, "the health surface must report the fallback count");
+assert.match(health, /scope: "this isolate only"/, "and must say that the count is one isolate's, not the site's");
+
+// The Worker answers /api/health itself so a poll costs no render (see worker.ts). This is a
+// source-text guard, not a behavioural proof: it says the two surfaces exist and agree on the shape,
+// and the proof that the Worker answers without rendering is the deployed route's own response.
+const worker = readFileSync("worker.ts", "utf8");
+assert.match(worker, /hadithFallback: \{ \.\.\.hadithFallbackHealth\(\)/, "the Worker's health body must carry the same field");
+assert.match(worker, /scope: "this isolate only"/, "and the same scope label");
+const healthBranch = worker.indexOf('url.pathname === HEALTH_PATH');
+const openNextCall = worker.indexOf("openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request");
+assert.ok(healthBranch > 0 && openNextCall > healthBranch, "the health branch must come before the OpenNext call");
 const migration = readFileSync("supabase/migrations/20261214030000_hadith_book_listing_index.sql", "utf8");
 assert.match(
   migration,

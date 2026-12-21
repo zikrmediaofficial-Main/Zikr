@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "تنبيهات الإدارة | ال
 type NotificationRow = { id: string; title: string; body: string; type: string | null; read: boolean; metadata: Record<string, unknown> | null; created_at: string };
 
 export default async function AdminNotificationsPage() {
-  await requireAdminPermission("notifications.manage");
+  await requireAdminPermission("notifications.read");
   const notificationsRead = await readAdminRows<NotificationRow>(
     "/rest/v1/notifications?select=id,title,body,type,read,metadata,created_at&user_id=is.null&order=created_at.desc&limit=100",
   );

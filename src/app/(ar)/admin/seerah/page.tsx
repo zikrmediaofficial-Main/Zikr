@@ -17,7 +17,7 @@ import { SEERAH_ERAS, SEERAH_SOURCE, SEERAH_STAGES } from '@/features/seerah/dat
  * بلا غزوة. القراءة فقط: لا تُنشئ ولا تُعدّل شيئًا.
  */
 export default async function AdminSeerahPage() {
-  await requireAdminPermission("knowledge.manage");
+  await requireAdminPermission("knowledge.read");
 
   const { rows: battles, ok: battlesLoaded } = await getAdminBattles();
   const battleBySlug = new Map(battles.map((battle) => [battle.slug, battle] as const));

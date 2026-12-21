@@ -107,7 +107,7 @@ assert.match(
   "the deploy job must carry the CI header token the canonical host skips on, from secrets so it is masked in the logs",
 );
 assert.match(
-  stripComments(stripComments(readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"))),
+  stripComments(readFileSync("scripts/verify-admin-assets-served.mjs", "utf8")),
   /import "\.\/ci-fetch-header\.mjs"/,
   "the asset proof must send the header itself, not rely on a job-level NODE_OPTIONS",
 );

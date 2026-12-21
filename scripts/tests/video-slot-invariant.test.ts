@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 // Two rules the worker has to hold, both learned from the same morning.
 //
@@ -12,7 +13,7 @@ import { readFileSync } from "node:fs";
 // The worker is a script with no exported seam for either decision, so these are asserted against its
 // source the way the repository already asserts worker invariants elsewhere.
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 
 // 1. The inventory reads the fields that make a row a film, and refuses a row that is not one.
 assert.match(

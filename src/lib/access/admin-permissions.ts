@@ -34,6 +34,28 @@ export const ADMIN_PERMISSIONS = {
   'security.manage': 'إدارة أمن لوحة الإدارة',
   'release.manage': 'إدارة مركز الإصدار',
   'system.manage': 'إدارة عمليات النظام والتشغيل',
+  // Reading an area and acting in it are separate permissions, for the same reason video.read
+  // exists: before these, the manage permission of an area was also the only way to open its
+  // pages, so any account that could look could also press. Each read is granted to exactly the
+  // roles that already hold the matching manage, so nobody's reach changes - what changes is that
+  // "can look" is now expressible on its own, and a reader account stops being a write credential.
+  'content.read': 'عرض المحتوى التحريري',
+  'sources.read': 'عرض مصادر المحتوى',
+  'knowledge.read': 'عرض المعرفة الإسلامية',
+  'kids.read': 'عرض محتوى الأطفال',
+  'prophets.read': 'عرض قصص الأنبياء',
+  'battles.read': 'عرض الغزوات والبيانات التاريخية',
+  'media.read': 'عرض الوسائط',
+  'social.read': 'عرض النشر الاجتماعي',
+  'sections.read': 'عرض الأقسام وترتيبها',
+  'audio.read': 'عرض المقاطع الصوتية',
+  'android.read': 'عرض إصدارات Android',
+  'site.metadata.read': 'عرض البيانات العامة للموقع',
+  'settings.read': 'عرض إعدادات النظام',
+  'notifications.read': 'عرض إشعارات الإدارة',
+  'security.read': 'عرض أمن لوحة الإدارة',
+  'release.read': 'عرض مركز الإصدار',
+  'system.read': 'عرض عمليات النظام والتشغيل',
 } as const;
 
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
@@ -43,6 +65,7 @@ export type AdminAssignedRole =
   | 'editor'
   | 'video_manager'
   | 'video_reader'
+  | 'panel_reader'
   | 'social_manager'
   | 'moderator'
   | 'seo_manager'
@@ -60,36 +83,51 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[
     'admin.access', 'dashboard.view', 'content.manage', 'content.publish', 'content.delete',
     'library.manage', 'sources.manage', 'knowledge.manage', 'kids.manage', 'prophets.manage',
     'battles.manage', 'media.manage', 'sections.manage', 'analytics.read', 'audit.read',
+    'content.read', 'sources.read', 'knowledge.read', 'kids.read', 'prophets.read',
+    'battles.read', 'media.read', 'sections.read',
   ],
   editor: [
     'admin.access', 'dashboard.view', 'content.manage', 'content.publish', 'library.manage',
     'sources.manage', 'knowledge.manage', 'kids.manage', 'prophets.manage', 'battles.manage',
     'media.manage', 'sections.manage', 'analytics.read',
+    'content.read', 'sources.read', 'knowledge.read', 'kids.read', 'prophets.read',
+    'battles.read', 'media.read', 'sections.read',
   ],
   video_manager: [
     'admin.access', 'dashboard.view', 'media.manage', 'video.read', 'video.manage', 'video.delete',
-    'analytics.read', 'audit.read',
+    'analytics.read', 'audit.read', 'media.read',
   ],
   video_reader: [
     'admin.access', 'dashboard.view', 'video.read', 'analytics.read', 'audit.read',
   ],
+  // A reader that spans the panel: every area visible, no area actionable. Modelled on video_reader,
+  // which proved the shape - it holds reads and no manage, and the tests hold it to that.
+  panel_reader: [
+    'admin.access', 'dashboard.view', 'analytics.read', 'audit.read',
+    'content.read', 'sources.read', 'knowledge.read', 'kids.read', 'prophets.read',
+    'battles.read', 'media.read', 'social.read', 'sections.read', 'audio.read',
+    'android.read', 'site.metadata.read', 'settings.read', 'notifications.read',
+    'security.read', 'release.read', 'system.read', 'video.read',
+  ],
   social_manager: [
     'admin.access', 'dashboard.view', 'media.manage', 'social.manage',
     'social.publish', 'analytics.read', 'audit.read', 'notifications.manage',
+    'media.read', 'social.read', 'notifications.read',
   ],
   moderator: [
     'admin.access', 'dashboard.view', 'content.manage', 'library.manage', 'kids.manage',
-    'analytics.read', 'audit.read',
+    'analytics.read', 'audit.read', 'content.read', 'kids.read',
   ],
   seo_manager: [
     'admin.access', 'dashboard.view', 'content.manage', 'analytics.read', 'site.metadata.manage',
-    'audit.read',
+    'audit.read', 'content.read', 'site.metadata.read',
   ],
   analyst: [
     'admin.access', 'dashboard.view', 'analytics.read', 'audit.read',
   ],
   support: [
     'admin.access', 'dashboard.view', 'users.read', 'analytics.read', 'notifications.manage',
+    'notifications.read',
   ],
 };
 

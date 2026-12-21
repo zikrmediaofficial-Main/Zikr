@@ -131,9 +131,22 @@
           "bytes": 871321
         }
       },
-      "uploaded_at": "2026-12-17T12:21:06.161Z",
+      "uploaded_at": "2026-12-21T11:18:23.122Z",
       "request_id": "915af3bb-78d3-4913-9fd3-c560b61c78c3",
-      "manifest_sha256": "fea04d25aae42d06cf2f7004cb2a076dffd6b1cff9424a87ed907ad164145493"
+      "manifest_sha256": "a91596c3fb2b1940a64c1d4cb8b33b4fa2ad9c27d07bf4005cd45c346ae6e2e6",
+      "release": {
+        "video": {
+          "asset": "overview-video-a91596c3.mp4",
+          "bytes": 1296931,
+          "sha256": "a91596c3fb2b1940a64c1d4cb8b33b4fa2ad9c27d07bf4005cd45c346ae6e2e6"
+        },
+        "silent": {
+          "asset": "overview-silent-36d3c330.mp4",
+          "bytes": 871510,
+          "sha256": "36d3c3309e546d6380e5bda57af351a0d5f3665bdf1cfa52a6cc7e091f90d081"
+        },
+        "url": "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/overview-video-a91596c3.mp4"
+      }
     },
     {
       "id": "promo-mushaf",
@@ -610,9 +623,8 @@
   "status_summary": {
     "ready": 10,
     "pending-upload": 0,
-    "uploaded-no-record": 0,
     "upload-failed": 0
   },
   "assets_root_note": "public_id is zikr-promo-<slug> and zikr-promo-<slug>-silent; the delivery URL for each is in items[].cloudinary, written by the upload step.",
-  "uploaded_at": "2026-12-17T12:21:06.161Z"
+  "uploaded_at": "2026-12-21T11:18:23.122Z"
 }

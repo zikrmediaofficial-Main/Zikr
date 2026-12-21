@@ -18,12 +18,69 @@ import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
 import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
+import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
+
+const HEALTH_PATH = "/api/health";
 
 const NOT_FOUND = () =>
   new Response("Not found", {
     status: 404,
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
+
+/**
+ * /api/health, answered here instead of by Next.
+ *
+ * The route is the cheapest thing on the site - three env reads, a counter read and a date - and it
+ * was the only thing in a six-read sample that returned 1102 while every public page answered 200 in
+ * under 150ms. The reason is not that the route is expensive: it is that it is the only one that
+ * always runs the runtime. worker-cache-policy never considers /api cacheable and the route sets
+ * `no-store`, so every poll pays a full OpenNext render for a body of about 300 bytes, while every
+ * public page is answered from the cache in front of the render. Paying the whole runtime for a
+ * constant is what the CPU budget cannot afford, so the constant is answered before the runtime.
+ *
+ * The body is byte-for-byte the shape `src/app/api/health/route.ts` returns, because seven workflows
+ * parse it: site-health, postdeploy-load-check, verify-deployed-commit, release-finalization,
+ * hadith-text-guard, verify-public-routes-dead-database and rebuild-after-publish. That route stays
+ * in place for `next dev`, where this Worker is not in the path, and a test asserts the two agree.
+ */
+function healthResponse(env: Record<string, unknown>): Response {
+  const fromEnv = (name: string): string | null => {
+    const fromBindings = env[name];
+    if (typeof fromBindings === "string" && fromBindings) return fromBindings;
+    const fromProcess = process.env[name];
+    return typeof fromProcess === "string" && fromProcess ? fromProcess : null;
+  };
+  // The runtime is Cloudflare Workers, so VERCEL_ENV is absent and NODE_ENV would say "production"
+  // for a runtime that is not Vercel at all. Report what can be detected and let env say the rest.
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const runtime: "cloudflare-workers" | "vercel" | "node" =
+    userAgent === "Cloudflare-Workers" ? "cloudflare-workers" : process.env.VERCEL_ENV ? "vercel" : "node";
+  const commit =
+    fromEnv("CF_PAGES_COMMIT_SHA") ?? fromEnv("GITHUB_SHA") ?? fromEnv("ZIKR_COMMIT_SHA");
+
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      service: "zikr",
+      runtime,
+      // "unknown" is honest; "local" and "production" were both guesses.
+      commit: commit ?? "unknown",
+      environment: fromEnv("VERCEL_ENV") ?? (runtime === "cloudflare-workers" ? "cloudflare-workers" : (process.env.NODE_ENV ?? "unknown")),
+      // A snapshot fallback is a database fault absorbed by a copy. The counters are module state, so
+      // they are one isolate's numbers and read 0 on any isolate that has just started - which is why
+      // the scope is stated in the body rather than left for a reader to assume they are site totals.
+      hadithFallback: { ...hadithFallbackHealth(), scope: "this isolate only" },
+      generatedAt: new Date().toISOString(),
+    }),
+    {
+      headers: {
+        "content-type": "application/json",
+        "Cache-Control": "no-store, max-age=0",
+      },
+    },
+  );
+}
 
 /**
  * The public detail routes are the expensive ones and they are the ones a scraper asks for
@@ -330,7 +387,10 @@ async function handleQueue(request: Request, env: Record<string, unknown>): Prom
  * The level here is console.error only because that change was already made and is harmless; it
  * is not what made the probe visible.
  */
-const API_PROBE_UNTIL = Date.parse("2026-12-20T14:00:00Z");
+// Re-armed 2026-12-21 12:40Z after it lapsed: the window closed on the 20th at 14:00Z, so the 1102s
+// recorded on the 21st were unattributed by construction rather than because nobody looked. This
+// window ends on its own, as the comment above requires.
+const API_PROBE_UNTIL = Date.parse("2026-12-21T18:00:00Z");
 const API_PROBE_SAMPLE = 0.1;
 
 /**
@@ -383,6 +443,8 @@ export default {
       return response;
     };
 
+    // Before everything that renders: this body is a constant and must not cost a render.
+    if (url.pathname === HEALTH_PATH && request.method === "GET") return finish(healthResponse(env));
     if (url.pathname === PURGE_PATH) return finish(await handlePurge(request, url, env));
     if (url.pathname === QUEUE_PATH) return finish(await handleQueue(request, env));
 

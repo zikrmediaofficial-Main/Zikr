@@ -8,7 +8,7 @@ import { join } from "node:path";
 // The fixtures live in the repo so the render and the check read the same rows. What this pins is
 // the thing that made five tables measure clean against their empty states: a fixture set with
 // only short values passes a layout that a real slug breaks.
-const source = stripComments(stripComments(readFileSync("scripts/fixtures/admin-table-rows.ts", "utf8")));
+const source = stripComments(readFileSync("scripts/fixtures/admin-table-rows.ts", "utf8"));
 
 test("every fixture set carries a value long enough to break a cell", () => {
   const sets = [

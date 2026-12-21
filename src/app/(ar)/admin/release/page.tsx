@@ -51,7 +51,7 @@ export default async function AdminReleasePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdminPermission("release.manage");
+  await requireAdminPermission("release.read");
 
   const health = await getAdminHealth();
   const [operationRows, latestAndroidRelease, signingPreflight] = await Promise.all([

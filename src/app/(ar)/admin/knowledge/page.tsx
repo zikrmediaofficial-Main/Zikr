@@ -23,7 +23,7 @@ export default async function KnowledgeAdminPage({
 }: {
   searchParams?: Promise<{ q?: string; hpage?: string }>;
 }) {
-  await requireAdminPermission("knowledge.manage");
+  await requireAdminPermission("knowledge.read");
   const params = searchParams ? await searchParams : {};
   const hadithQuery = (params.q ?? "").trim();
   const hadithPage = Number.parseInt(params.hpage ?? "1", 10);

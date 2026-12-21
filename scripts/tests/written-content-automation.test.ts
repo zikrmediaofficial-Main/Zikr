@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,writtenPostTargetPlatforms,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
 assert.deepEqual(asWrittenRecord({ automationPublicationHold: true }), { automationPublicationHold: true }, "object metadata must be preserved for publication-hold checks");
 assert.deepEqual(asWrittenRecord(null), {}, "missing metadata must normalize to an empty record");
@@ -602,19 +603,19 @@ assert.equal(containsKidsPersonalDataSolicitation("ما تبعتش رقمك لأ
 assert.equal(containsKidsPersonalDataSolicitation("ما تشاركش عنوان بيتك مع أي شخص"), false, "Egyptian warnings against sharing personal data must remain publishable");
 assert.equal(containsKidsPersonalDataSolicitation("ما الدرس الذي تعلمته من القصة؟"), false, "ordinary educational questions must remain allowed");
 
-const worker = readFileSync("scripts/jobs/written-content-automation.ts", "utf8");
-const socialPublishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
-const writtenFactory = readFileSync("src/features/social/services/written-content.ts", "utf8");
-const kidsApi = readFileSync("src/app/api/kids/social-posts/route.ts", "utf8");
-const kidsPage = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const writtenApi = readFileSync("src/app/api/admin/social/written/route.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/written-content-automation.ts", "utf8"));
+const socialPublishing = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
+const writtenFactory = stripComments(readFileSync("src/features/social/services/written-content.ts", "utf8"));
+const kidsApi = stripComments(readFileSync("src/app/api/kids/social-posts/route.ts", "utf8"));
+const kidsPage = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
+const writtenApi = stripComments(readFileSync("src/app/api/admin/social/written/route.ts", "utf8"));
 const writtenPost = writtenApi.slice(writtenApi.indexOf("export async function POST"));
 assert.match(writtenPost, /readBoundedJsonBody\(request\)/, "admin generation requests must enforce the bounded JSON body contract");
 assert.doesNotMatch(writtenPost, /request\.json\(\)/, "the route must not bypass bounded request parsing");
 assert.match(writtenPost, /parseWrittenGenerationRequest\(bodyResult\.value\)/, "admin generation inputs must pass strict validation before workflow dispatch");
 
 const writtenWorkflow = readFileSync(".github/workflows/generate-written-content.yml", "utf8");
-const writtenStudio = readFileSync("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx", "utf8");
+const writtenStudio = stripComments(readFileSync("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx", "utf8"));
 assert.match(worker, /const existingMetadata\s*=\s*asWrittenRecord\(existing\[0\]\?\.metadata\)/, "publication holds must read metadata through the safe record normalizer");
 assert.match(worker, /\/rest\/v1\/articles/);
 assert.match(worker, /\/rest\/v1\/content_publish_queue/);
@@ -631,7 +632,7 @@ assert.match(
   /\/rest\/v1\/stories\?select=id,title,summary,content,slug&published=eq\.true&is_approved=eq\.true&user_id=is\.null/,
   "social source generation must exclude user-owned stories exactly as the public stories service does",
 );
-const publicStoriesService = readFileSync("src/features/stories/services/stories.ts", "utf8");
+const publicStoriesService = stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8"));
 assert.match(
   publicStoriesService,
   /published=eq\.true&is_approved=eq\.true&user_id=is\.null/,
