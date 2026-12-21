@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { readBoundedJsonBody } from "../../src/lib/request/bounded-json-body";
 import {
   SITE_AUDIO_MAX_BYTES,
@@ -110,9 +111,9 @@ assert.deepEqual(
   { ok: false, reason: "invalid_metadata" },
 );
 
-const adminRoute = readFileSync("src/app/api/admin/site-audio/route.ts", "utf8");
-const uploadRoute = readFileSync("src/app/api/admin/site-audio/upload/route.ts", "utf8");
-const manager = readFileSync("src/features/admin/components/site-audio-manager.tsx", "utf8");
+const adminRoute = stripComments(readFileSync("src/app/api/admin/site-audio/route.ts", "utf8"));
+const uploadRoute = stripComments(readFileSync("src/app/api/admin/site-audio/upload/route.ts", "utf8"));
+const manager = stripComments(readFileSync("src/features/admin/components/site-audio-manager.tsx", "utf8"));
 const postStart = adminRoute.indexOf("export async function POST");
 const patchStart = adminRoute.indexOf("export async function PATCH");
 const deleteStart = adminRoute.indexOf("export async function DELETE");
