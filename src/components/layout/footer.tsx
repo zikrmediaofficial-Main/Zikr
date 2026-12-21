@@ -6,7 +6,6 @@ import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
 import { BookOpen, Scroll, Star } from "lucide-react";
-import packageJson from "../../../package.json";
 import {
   OFFICIAL_FACEBOOK_URL,
   OFFICIAL_TIKTOK_URL,
@@ -18,10 +17,20 @@ import {
 // and a URL copied per surface drifts again the moment one of them changes.
 const FACEBOOK_PAGE_URL = OFFICIAL_FACEBOOK_URL;
 const YOUTUBE_CHANNEL_URL = OFFICIAL_YOUTUBE_URL;
-// Read from package.json rather than repeated here: a version badge that stops
-// tracking releases is worse than no badge, and this one had already been copied
-// into the README, RELEASE_STATUS and the release notes by hand.
-const APP_VERSION = packageJson.version;
+// Two versions, and the badge shows the one a visitor can actually get.
+//
+// package.json, android/app/build.gradle and .release-tag all say 1.1.25, and no signed
+// 1.1.25 APK has been published: the newest release is v1.1.24 (18 December), and
+// /api/download/android redirects to that asset. Reading the badge off package.json
+// therefore advertised a build nobody could download, on every route, and the reader who
+// tapped through got an older file than the footer named.
+//
+// So this constant is the published version, not the source version. It goes up when an
+// APK of the new version is published, which is the moment the claim becomes true; the
+// release bump that raises package.json leaves it alone until then. The test beside this
+// file fails if it is ever set ahead of package.json, because a badge that leads the
+// published release is the same lie in the other direction.
+const PUBLISHED_APK_VERSION = "1.1.24";
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;
@@ -153,7 +162,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             <Link key={link.href} href={link.href} className="hover:text-brand-gold">{isEnglish ? link.en : link.ar}</Link>
           ))}
         </nav>
-        <p className="mt-3" dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright} · v{APP_VERSION}</p>
+        <p className="mt-3" dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright} · v{PUBLISHED_APK_VERSION}</p>
       </footer>
     );
   }
@@ -256,7 +265,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/15 pt-4 text-xs text-brand-cream/60 lg:mt-8 lg:pt-6">
           <p dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright}</p>
           <Badge variant="outline" className="border-brand-gold/20 text-[10px] text-brand-gold/70">
-            {isEnglish ? "App version" : "إصدار التطبيق"} {APP_VERSION}
+            {isEnglish ? "App version" : "إصدار التطبيق"} {PUBLISHED_APK_VERSION}
           </Badge>
         </div>
       </Container>
