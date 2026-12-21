@@ -8,8 +8,14 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+// Every assertion below reads the waiter as source text, so it is read through the stripper.
+// Without it a comment saying "missing.push" satisfies the guard that exists to prove the waiter
+// records an unposted gate as missing - the assertion would be answered by prose about the thing
+// rather than by the thing. scripts/tests/source-text-guards-strip-comments.test.mjs is the ratchet
+// that caught it, and reading the file through stripComments is the fix its own header prescribes.
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const workflow = read(".github/workflows/release-finalization.yml");
 const waiter = read("scripts/wait-for-release-gates.mjs");
 
