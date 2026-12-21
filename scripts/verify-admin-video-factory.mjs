@@ -266,8 +266,7 @@ for (const [href, route] of [
   ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
   ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
   ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
-  ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
-  ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
+  ["/admin/video/quality", "src/app/(ar)/admin/video/quality/page.tsx"],
 ]) {
   if (!hubSurfaces.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
@@ -490,7 +489,7 @@ if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplat
 for (const [path, destinations] of [
   ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
   ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
-  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
+  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/quality?tab=checks"]],
 ]) {
   const source = read(path);
   if (source.includes("/admin/video-factory/")) failures.push(`${path} still links into the legacy video-factory tree`);
@@ -508,7 +507,7 @@ for (const route of [
   "/admin/video/studio/curated",
   "/admin/video/clips",
   "/admin/video/templates",
-  "/admin/video/qa",
+  "/admin/video/quality",
   "/data-deletion",
   "/kids/parent-dashboard",
 ]) {

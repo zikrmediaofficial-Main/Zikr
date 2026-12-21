@@ -55,6 +55,14 @@ assert.deepEqual(themeAttributeUsers, [], "a data-theme attribute means a second
 // and the scope cannot claim a capture the baseline does not hold.
 const scope = JSON.parse(read("scripts/contrast-admin-scope.json"));
 assert.equal(scope.theme, "light", "the scope must declare the theme it measured");
+// An uncaptured screen with no reason is neither a pass nor a failure, which is how a screen goes
+// unmeasured for weeks. Every one of them says why, at the site where the gap is.
+const unreasoned = scope.routes.filter((route) => route.captured !== true && !(route.reason ?? "").trim());
+assert.deepEqual(
+  unreasoned.map((route) => route.href),
+  [],
+  "every uncaptured admin screen must carry a reason in the scope",
+);
 const navigationSource = read("src/features/admin/config/navigation.ts");
 const navigationHrefs = [...navigationSource.matchAll(/href:\s*"([^"]+)"/g)].map((match) => match[1]);
 assert.deepEqual(
