@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import test from "node:test";
 
-const videoSourceService = readFileSync(
-  "src/features/videos/services/video-sources.ts",
-  "utf8",
-);
-const publicStoryService = readFileSync(
-  "src/features/stories/services/stories.ts",
-  "utf8",
-);
+const videoSourceService = stripComments(readFileSync("src/features/videos/services/video-sources.ts", "utf8"));
+const publicStoryService = stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8"));
 
 test("service-role video story reads enforce the public editorial approval contract", () => {
   const storyQueries = [

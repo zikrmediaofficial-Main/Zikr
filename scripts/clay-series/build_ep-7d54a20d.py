@@ -27,6 +27,12 @@ if not _NARR_ENV:
              "into a film. Point NARR_DIR at this episode's own wavs.")
 NARR_DIR = pathlib.Path(_NARR_ENV)
 OUT = pathlib.Path("/downloads")
+# The store the picker reads. A manifest says which side of the store a shot came from rather than
+# the build guessing from a name: every film until today read OUT/<img>, and that keeps working.
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+STORE = ROOT / "src/features/videos/data/background-store.json"
+STORE_PREFIX = "store:"
+_STORE = {"plates": None}
 
 VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
 QURAN_AUDIO_CDN = os.environ.get("QURAN_AUDIO_CDN", "")
@@ -42,7 +48,21 @@ def run(args):
 
 
 def dur(path):
-    return float(run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]).strip())
+    """Duration in seconds. A file with no frames reports N/A, and that is zero, not a failure.
+
+    A segment can legitimately be zero length - اسماعيل has two, a card sitting on the boundary
+    between scenes - and ffprobe reports "N/A" for the container duration of a zero-frame file.
+    But "N/A" is also what a truncated file reports, so the frame count decides which one this is.
+    """
+    out = run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]).strip()
+    if out and out != "N/A":
+        return float(out)
+    frames = run([FP, "-v", "error", "-select_streams", "v:0", "-count_frames",
+                  "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(path)]).strip()
+    if frames in ("", "0", "N/A"):
+        return 0.0
+    sys.exit("REFUSING: %s reports no duration but has %s frames, so it is not an empty clip"
+             % (pathlib.Path(path).name, frames))
 
 
 def silence(seconds, out):
@@ -184,11 +204,13 @@ def ledger_record(work, stage, inputs, outputs):
     that whole class into one comparison, and the refusal names both stages.
     """
     led = ledger_read(work)
-    led["stages"][stage] = {
-        "inputs": {str(k): v for k, v in inputs.items()},
-        "outputs": {str(k): v for k, v in outputs.items()},
-        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-    }
+    # A stage that runs more than once (clips 1-3, then 4-6, then 7-9 on a long episode) must
+    # accumulate what it wrote, not replace it: replacing loses the earlier clips, and concat then
+    # refuses files this build did write. Merge instead, later bytes winning per path.
+    row = led["stages"].setdefault(stage, {"inputs": {}, "outputs": {}})
+    row.setdefault("inputs", {}).update({str(k): v for k, v in inputs.items()})
+    row.setdefault("outputs", {}).update({str(k): v for k, v in outputs.items()})
+    row["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     ledger_path(work).write_text(json.dumps(led, ensure_ascii=False, indent=1))
 
 
@@ -282,6 +304,107 @@ def assert_text_inventory(spec, events, work):
     print("text inventory: %d layer(s), all accounted for by the manifest" % len(events))
 
 
+NUMBER_TOKEN = "{الرقم}"
+
+
+_ONES = {1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة",
+         6: "السادسة", 7: "السابعة", 8: "الثامنة", 9: "التاسعة"}
+_TEENS = {10: "العاشرة", 11: "الحادية عشرة", 12: "الثانية عشرة", 13: "الثالثة عشرة",
+          14: "الرابعة عشرة", 15: "الخامسة عشرة", 16: "السادسة عشرة", 17: "السابعة عشرة",
+          18: "الثامنة عشرة", 19: "التاسعة عشرة"}
+_TENS = {20: "العشرون", 30: "الثلاثون"}
+
+# The series is 31 episodes, so that is where the ordinals stop. The boundary is the plan's,
+# not the language's - Arabic counts past 31 perfectly well - which is why the message says so.
+LAST_EPISODE = 31
+
+
+def arabic_ordinal(n):
+    """The number as a word, because every other card in the series spells it that way.
+
+    Two things in the compound are easy to get wrong and both produce a plausible card rather
+    than a failure, which is why the test walks the range instead of sampling it:
+
+      - the unit takes the feminine compound form: 21 is الحادية والعشرون, not الأولى والعشرون,
+        the same way 11 is الحادية عشرة;
+      - the compound covers both tens. 31 is the last episode of the series, so a function that
+        stopped at 29 refused the film the series ends on.
+
+    Above the series length it refuses by name rather than inventing a word. The boundary is the
+    plan's, not the language's: Arabic counts past 31 perfectly well, and the message says so.
+
+    The compound branch is written 20 < n <= LAST_EPISODE while the guard above stops at
+    LAST_EPISODE: if the series ever grows past 39 the tens table needs الأربعون too, and that has
+    to be a decision about the series rather than a patch to that branch.
+
+    Below 1 and anything that is not an integer are their own refusals, because "the series is 31
+    episodes" is a nonsense sentence about 0. Refusal is a ValueError, not a process exit: the
+    caller decides what to print and whether to stop.
+    """
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise ValueError("%r is not an episode number" % (n,))
+    if n < 1:
+        raise ValueError("%r is not an episode number - the first episode is 1" % (n,))
+    if n in _TEENS:
+        return _TEENS[n]
+    if n in _TENS:
+        return _TENS[n]
+    if 1 <= n < 10:
+        return _ONES[n]
+    if 20 < n <= LAST_EPISODE:
+        unit = n % 10
+        unit_word = "الحادية" if unit == 1 else _ONES[unit]
+        return "%s و%s" % (unit_word, _TENS[n - unit])
+    raise ValueError("no ordinal for episode %d - the series is %d episodes" % (n, LAST_EPISODE))
+
+
+def apply_episode_number(spec):
+    """Put the episode number on the title card, or refuse to write the film.
+
+    The number is not a value anyone types: it is the count of episodes published before this one,
+    resolved at render time from the queue and handed in as spec["episode_number"]. A typed number
+    is true on the day it is typed and stale the moment the schedule moves.
+
+    The failure this replaces was silent. The card read "الحلقة {الرقم}", and ASS reads a braced
+    run as an override block, so the number did not print wrong - it printed nothing, and the card
+    shipped reading "الحلقة" alone. A guard on the rendered text cannot see that, because the text
+    that reached the encoder was the one intended; the substitution has to happen before the file
+    is written, and its absence has to stop the build.
+    """
+    wants = [c for c in spec.get("cards", []) if NUMBER_TOKEN in c.get("text", "")]
+    if not wants:
+        return
+    source = spec.get("episode_number_source")
+    number = spec.get("episode_number")
+    if number in (None, ""):
+        sys.exit("REFUSING: %d card(s) ask for %s but the manifest carries no episode_number. "
+                 "Resolve it from the publish order and set it; a card is not allowed to ship with "
+                 "the token in it, and the token does not print - ASS drops a braced run."
+                 % (len(wants), NUMBER_TOKEN))
+    if source not in ("series_plan", "publish_order"):
+        sys.exit("REFUSING: episode_number is set but episode_number_source is %r, so nothing says "
+                 "where the number came from. A number is either the series plan's assignment or "
+                 "the publish position, and the two disagree for this series." % (source,))
+    try:
+        n = int(number)
+    except (TypeError, ValueError):
+        sys.exit("REFUSING: episode_number %r is not an integer." % (number,))
+    if n < 1:
+        sys.exit("REFUSING: episode_number %d is not a publish position." % n)
+    for c in wants:
+        try:
+            c["text"] = c["text"].replace(NUMBER_TOKEN, arabic_ordinal(n))
+        except ValueError as refusal:
+            sys.exit("REFUSING: %s" % refusal)
+    print("episode number %d substituted into %d card(s), source %s" % (n, len(wants), source))
+
+
+def assert_no_unsubstituted_token(spec):
+    for c in spec.get("cards", []):
+        if NUMBER_TOKEN in c.get("text", ""):
+            sys.exit("REFUSING: a card still carries %s at write time" % NUMBER_TOKEN)
+
+
 def narration_for(spec, key):
     """This episode's narration wav for one item, or a refusal.
 
@@ -310,6 +433,69 @@ def narration_for(spec, key):
     return f
 
 
+def store_plates():
+    """The store catalogue, read once: plate id to the row the picker itself uses."""
+    if _STORE["plates"] is None:
+        if not STORE.exists():
+            sys.exit("REFUSING: %s is missing, so no manifest can name a store plate" % STORE)
+        d = json.loads(STORE.read_text(encoding="utf-8"))
+        _STORE["plates"] = {p["id"]: p for p in d.get("plates", []) if p.get("id")}
+    return _STORE["plates"]
+
+
+def resolve_img(spec, seg, used):
+    """The file a shot comes from, and which side of the store it came from.
+
+    Three forms, and the form decides the source. There is no search order, because a search order
+    is how a manifest ends up reading a different picture than the one it names:
+
+      "clay-sets/set-05-....png"   a path under OUT - every film built until today, the eleven
+                                   masters and each episode's own art included;
+      "store:<plate id>"           a plate from the store catalogue, read from the repo, so the
+                                   picker and the film cannot disagree about what that id is;
+      null, with the film naming "store_topic"  the next unused plate of that topic, so a shot
+                                   the episode has no art for comes from the store instead of
+                                   repeating a picture already in this film.
+
+    What a film must not do is show the same picture twice, so the set it passes in holds plate
+    paths rather than ids: two ids can name one image under different moves, and a no-repeat rule
+    keyed on the id would let that image come back. Today the catalogue has 166 ids over 166
+    paths, so the two are equal; the rule is written for the day they are not.
+
+    An unknown store id refuses by name and lists the topics the catalogue does have. Asking for
+    more store shots than the topic has unused plates refuses too, and says how many there were.
+    """
+    img = seg.get("img")
+    if img:
+        if not img.startswith(STORE_PREFIX):
+            return OUT / img, "episode"
+        pid = img[len(STORE_PREFIX):]
+        plates = store_plates()
+        if pid not in plates:
+            topics = {}
+            for p in plates.values():
+                topics[p.get("topic")] = topics.get(p.get("topic"), 0) + 1
+            sys.exit("REFUSING: %s names store plate %r, which is not in %s. Topics it has: %s"
+                     % (spec.get("id", "the film"), pid, STORE.name,
+                        ", ".join("%s %d" % kv for kv in sorted(topics.items()))))
+        used.add(plates[pid]["path"])
+        return ROOT / plates[pid]["path"], "store"
+    topic = spec.get("store_topic")
+    if not topic:
+        sys.exit("REFUSING: a segment has no img and %s names no store_topic, so that shot has no "
+                 "picture at all" % spec.get("id", "the film"))
+    spare = [p for pid, p in sorted(store_plates().items())
+             if p.get("topic") == topic and p["path"] not in used]
+    have = sum(1 for p in store_plates().values() if p.get("topic") == topic)
+    if not spare:
+        sys.exit("REFUSING: %s asks the store for more %r shots than it has plates left: %d %r "
+                 "plates in the catalogue, all of them already used in this film"
+                 % (spec.get("id", "the film"), topic, have, topic))
+    pick = spare[0]
+    used.add(pick["path"])
+    return ROOT / pick["path"], "store"
+
+
 def stage_audio(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -320,6 +506,7 @@ def stage_audio(spec):
     lead = work / "lead.wav"; silence(LEAD, lead); parts.append(lead); t += LEAD
     gap = work / "gap.wav"; silence(GAP, gap)
     rows = []
+    used = set()
     for i, seg in enumerate(spec["segments"], start=1):
         seg_start = t
         for _it in seg["items"]:
@@ -377,7 +564,9 @@ def stage_audio(spec):
             # of three windows is exactly the sum of the three. "all" is the older behaviour.
             if spec.get("gap_after", "all") != "narration" or kind == "n":
                 parts.append(gap); t += GAP
-        rows.append({"i": i, "img": seg["img"], "cam": seg["cam"], "start": round(seg_start, 3),
+        src, side = resolve_img(spec, seg, used)
+        rows.append({"i": i, "img": seg["img"], "src": str(src), "side": side,
+                     "cam": seg["cam"], "start": round(seg_start, 3),
                      "dur": round(t - seg_start, 3)})
     tail = work / "tail.wav"; silence(TAIL, tail); parts.append(tail); t += TAIL
     full = work / "episode.wav"
@@ -397,6 +586,9 @@ def stage_audio(spec):
     for r in rows:
         print("seg %02d %-32s %-8s %6.2fs" % (r["i"], r["img"], r["cam"], r["dur"]))
     print("TOTAL %.2fs -> %d:%05.2f" % (total, int(total // 60), total % 60))
+    n_store = sum(1 for r in rows if r["side"] == "store")
+    print("shots from the store: %d of %d (%d episode art, %d store)"
+          % (n_store, len(rows), len(rows) - n_store, n_store))
     ledger_record(work, "audio",
                   inputs={str(f): sha256_file(f) for f in sorted(NARR_DIR.glob("narr-*.wav"))},
                   outputs={str(work / n): sha256_file(work / n)
@@ -441,7 +633,7 @@ def stage_clips(spec, a, b):
               "eq=contrast=1.04:saturation=1.03,unsharp=5:5:0.2,format=yuv420p") % (W, H, W, H, z, x, y, W, H, FPS)
         clip = work / ("clip-%02d.mp4" % r["i"])
         run([FF, "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS),
-             "-i", str(OUT / r["img"]), "-t", "%.3f" % d, "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
+             "-i", r["src"], "-t", "%.3f" % d, "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "16", "-pix_fmt", "yuv420p", "-r", str(FPS), str(clip)])
         print("clip %02d ok %.2fs" % (r["i"], d), flush=True)
     ledger_record(work, "clips",
@@ -513,6 +705,47 @@ def encode_in_pieces(silent, audio, captions, piece_seconds, encode, out, fps):
     return pieces
 
 
+TRUE_PEAK_CEILING = -1.0
+
+
+def true_peak_dbfs(path):
+    """Measured true peak of a finished film, read from ebur128.
+
+    ffmpeg writes the loudness summary to stderr, so this cannot use run(). A ceiling that lives in
+    a person's memory at slot time is not a ceiling: three films in one week were limited by hand
+    after the fact, which means the number that decides whether a film may ship was never part of
+    the build that made it.
+    """
+    p = subprocess.run([FF, "-hide_banner", "-nostats", "-i", str(path),
+                        "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    peak = None
+    for line in p.stderr.splitlines():
+        line = line.strip()
+        if line.startswith("Peak:") and line.endswith("dBFS"):
+            peak = float(line.split()[1])
+    if peak is None:
+        sys.exit("REFUSING: could not read a true peak from %s, so the ceiling cannot be checked"
+                 % pathlib.Path(path).name)
+    return peak
+
+
+def assert_under_ceiling(spec, final):
+    """Print the peak every time; refuse to call a film finished when it is over the ceiling."""
+    peak = true_peak_dbfs(final)
+    allow = spec.get("allow_over_ceiling_dbfs")
+    print("true peak %.1f dBFS (ceiling %.1f)" % (peak, TRUE_PEAK_CEILING))
+    if peak <= TRUE_PEAK_CEILING:
+        return
+    if allow is None:
+        sys.exit("REFUSING: %s is written and its true peak is %.1f dBFS, over the %.1f ceiling. "
+                 "Limit it and measure again, or set allow_over_ceiling_dbfs to the measured value "
+                 "to ship it over the ceiling on purpose."
+                 % (pathlib.Path(final).name, peak, TRUE_PEAK_CEILING))
+    print("SHIPPING OVER THE CEILING: allow_over_ceiling_dbfs=%.1f, measured %.1f - the exception "
+          "is recorded, not absent" % (allow, peak))
+
+
 def stage_final(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -553,6 +786,7 @@ def stage_final(spec):
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "chunks"])
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "finish"])
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), spec["series_ar"]))
+    assert_under_ceiling(spec, final)
 
 
 def sha256_of(path):
@@ -702,6 +936,8 @@ if __name__ == "__main__":
     MANIFEST["path"] = pathlib.Path(sys.argv[1])
     spec = json.loads(MANIFEST["path"].read_text())
     spec = apply_series_constants(spec)
+    apply_episode_number(spec)
+    assert_no_unsubstituted_token(spec)
     cmd = sys.argv[2] if len(sys.argv) > 2 else "audio"
     if cmd == "audio":
         stage_audio(spec)

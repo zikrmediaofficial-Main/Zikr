@@ -109,11 +109,24 @@ for (const [id, reason] of Object.entries(refusedStories)) {
 }
 
 // The twelve general messages narrate a verse or a hadith now, and the advice moves to the caption.
+// The group no longer has a pinned size: a count is the shape kind of guard that breaks when the group
+// grows rather than when a rule does, and this one broke exactly that way when general-digital-worship
+// needed a script. What has to hold is the rule - every entry points at the text it narrates, and no two
+// entries narrate the same verse, because that publishes one film twice under two cards.
 const messageById = new Map(CURATED_GENERAL_MESSAGES.map((entry) => [entry.id, entry]));
-assert.equal(CURATED_GENERAL_MESSAGES.length, 12, "the message group is twelve entries");
 for (const entry of CURATED_GENERAL_MESSAGES) {
   assert.ok(entry.sourceRef, `${entry.id} must point at the verse or hadith it narrates, not at its advice`);
 }
+const narrated = CURATED_GENERAL_MESSAGES.map((entry) => JSON.stringify(entry.sourceRef));
+assert.equal(new Set(narrated).size, narrated.length, "two general messages must not narrate the same verse or hadith");
+// The verse the digital-worship card's own article reads: المنافقون ٩, on being diverted from the
+// remembrance of Allah. Pinned so a later pass cannot re-point it at a verse that reads well and is not
+// the one the card's source names.
+assert.deepEqual(
+  messageById.get("curated-message-digital-worship")?.sourceRef,
+  { kind: "quran", surah: 63, ayah: 9 },
+  "curated-message-digital-worship narrates المنافقون ٩",
+);
 
 // The Friday duas point at a duas row whose own source field names the narration: a dua with no source is
 // the same defect as a dhikr with no source.

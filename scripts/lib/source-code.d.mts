@@ -7,3 +7,4 @@
  * a check that passes because nothing was read.
  */
 export function stripComments(source: string): string;
+export function stripSqlComments(source: string): string;

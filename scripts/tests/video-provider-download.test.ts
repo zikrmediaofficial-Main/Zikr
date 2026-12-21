@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   MAX_PROVIDER_VIDEO_BYTES,
   readBoundedMediaResponse,
@@ -59,8 +60,8 @@ await assert.rejects(
   /positive safe integer/,
 );
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const videoFactoryVerifier = readFileSync("scripts/verify-video-factory.mjs", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const videoFactoryVerifier = stripComments(readFileSync("scripts/verify-video-factory.mjs", "utf8"));
 assert.match(videoFactoryVerifier, /if \(!template\.includes\("readBoundedMediaResponse"\)/);
 const hfWorker = readFileSync("scripts/jobs/hf-space-video.py", "utf8");
 assert.match(worker, /readBoundedMediaResponse/);

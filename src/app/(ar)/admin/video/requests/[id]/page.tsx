@@ -207,10 +207,21 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">للمراجعة الفنية</h2>
+        {/* The label used to read "بيانات الصف كما هي في قاعدة البيانات" over this block, and the block is
+            not the row: it is the metadata column's own contents. A key that also exists as a real column -
+            automation_key is one - appears here as the copy the creator wrote into metadata, so a reader
+            comparing it to social_publish_queue.automation_key would be comparing a copy to a column and
+            calling it the database. The label says metadata, and says where the column lives. */}
         <details className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
           <summary className="cursor-pointer text-xs text-brand-gold/60 hover:text-brand-gold">
-            بيانات الصف كما هي في قاعدة البيانات
+            بيانات metadata كما هي في قاعدة البيانات (نسخة داخل عمود، لا أعمدة الصف)
           </summary>
+          <p className="mt-3 text-[11px] leading-6 text-brand-cream/50">
+            ما يلي هو محتوى العمود <bdi dir="ltr">metadata</bdi> في جدول <bdi dir="ltr">videos</bdi> كما هو. أي
+            مفتاح هنا، مثل <bdi dir="ltr">automationKey</bdi>، نسخة كتبها منشئ الفيديو داخل metadata وليس عمودًا
+            في هذا الصف. عمود <bdi dir="ltr">automation_key</bdi> نفسه موجود في{" "}
+            <bdi dir="ltr">video_generation_requests</bdi> و<bdi dir="ltr">social_publish_queue</bdi>، ويُقرأ من هناك.
+          </p>
           <pre className="mt-3 overflow-x-auto rounded-xl bg-black/25 p-5 text-[11px] leading-6 text-brand-cream/70" dir="ltr">
             {JSON.stringify(detail.metadata ?? {}, null, 2)}
           </pre>

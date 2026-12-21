@@ -164,6 +164,12 @@ for (let y = Math.floor(H * 0.66); y < H; y += 1) {
   }
 }
 const bandMean = bandSum / bandCount;
+// The dark floor: the value the darkest 5% of the frame sits at. This is the reading that separated a
+// chalky plate from the film art when luminance, contrast and lower-third mean all failed to. A picture
+// with no deep shadow bottoms out high, and next to a film master it reads washed rather than lit.
+const lumSorted = Float64Array.from(lum).sort();
+const darkFloor = lumSorted[Math.floor(lumSorted.length * 0.05)];
+const lowerThirdMean = bandMean;
 const bandVariance = bandValues.reduce((sum, v) => sum + (v - bandMean) ** 2, 0) / bandCount;
 const bandStd = Math.sqrt(bandVariance);
 
@@ -458,6 +464,8 @@ const report = {
   // A cool frame: most of its hue-bearing pixels sit in the blue-green half. Moonlight is cool; a lamp
   // is warm. The reading exists only to let a single moon count as one light.
   paletteCool: coolShare >= 0.5,
+  darkFloor: Math.round(darkFloor),
+  lowerThirdMean: Math.round(lowerThirdMean * 10) / 10,
   frameMean: Math.round(frameMeanAll),
   brightBlock: Math.round(maxBlock),
   darkBlock: Math.round(minBlock),
@@ -549,7 +557,47 @@ report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10
  * good kids plate and teach everyone to ignore the tests, which is the failure this file exists to
  * prevent. Every other check (caption band, place, edge, palette purple) applies unchanged to both.
  */
+/**
+ * The dark floor, and which families it governs.
+ *
+ * Measured on 21 December against the art the clay films already use: the three film masters bottom out at
+ * p5 14, 24 and 43, while a plate the eye called chalky bottomed out at 55 - nothing dark anywhere in it.
+ * Contrast, frame luminance and lower-third mean all failed to separate them (the plate the eye liked best
+ * had the brightest lower third of the six), so the darkest five per cent is the reading that holds.
+ *
+ * It is NOT a universal rule, and the exemptions are the point rather than an oversight:
+ *
+ *   clay      enforced. This is the only family whose medium is the films' own, so a clay plate is the one
+ *             that can cut into a clay film, and 5 of 44 currently fail.
+ *   painted   enforced. Gouache is a different medium but it is drawn to the same key, and 9 of 31 fail.
+ *   ink-wash  recorded, not enforced. Ink on paper is its own medium with its own value range; a dry ink
+ *             wash is light by construction and 11 of 21 sit above the floor. Redrawing them to a clay
+ *             film's key would be redrawing a different art form.
+ *   paper-cut recorded, not enforced, same reason: cut paper is a flat graphic medium.
+ *   promo     not a place at all - a ground behind type. Recorded only.
+ *   kids      exempt. 20 of 24 fail, and they fail because kids plates are bright daylight by design. A
+ *             rule that refuses 20 of 24 of a family is measuring the wrong property for that family.
+ *   shadow    exempt. A shadow plate is mostly black, so it passes trivially and the reading says nothing.
+ *
+ * p5 is a PROXY. The property it stands in for is "will a caption read over this plate", and for a paper
+ * medium it cannot be met: an ink wash is mostly paper, so its fifth percentile is set by the paper. A redraw
+ * of ink-wash-harbour-dawn with an explicit deep-black clause moved it 66 -> 61, and reaching 45 would need a
+ * twentieth of the frame near-black - a woodblock, not an ink wash. The three worst (water-dawn 114,
+ * shore-overcast 104, sky-day 70) are held out of rotation in emit-picker-store.mjs instead. When the
+ * caption-legibility detector measures the composite rather than the scrim's own ramp, that becomes the
+ * acceptance test for every family and this reading retires to a diagnostic. Do not re-derive a p5 floor for
+ * the paper families; that experiment has been run twice and the answer is the medium.
+ */
+const DARK_FLOOR = 45;
+const DARK_FLOOR_ENFORCED = ["clay", "painted"];
+const DARK_FLOOR_RECORDED = ["ink-wash", "paper", "promo"];
+const darkFloorCheck = {
+  hasDarkFloor: DARK_FLOOR_ENFORCED.includes(family)
+    ? report.darkFloor <= DARK_FLOOR
+    : true,
+};
 const commonChecks = {
+  ...darkFloorCheck,
   holdsBehindCaption: report.flatShare < 0.35 && report.bandStd >= 12 && report.cornerVoid < 0.08,
   readsAsPlace: report.cornerVoid < 0.08 && report.bottomDark < 0.25,
   edgeIsContent: report.edgeRingStd >= 10,
@@ -879,5 +927,6 @@ if (args.includes("--json")) {
   console.log(`${report.verdict.toUpperCase()}  ${line}`);
   if (report.shadow) console.log(`  ground p95 ${report.shadow.groundP95}  warm-lit ${report.shadow.warmLitShare}  cool ${report.shadow.coolShare}  silhouette std ${report.shadow.silhouetteStd}  dark ${report.shadow.darkShare}  bright ${report.shadow.brightShare}`);
   if (report.ink) console.log(`  dry edge ${report.ink.dryEdge}  paper p98 ${report.ink.paperP98}  ink p2 ${report.ink.inkP2}  ochre accent ${report.ink.deliveryAccentShare} at delivery (${report.ink.deliveryAccentPx} px) / ${report.ink.accentShare} at 216x384 (${report.ink.accentPx} px${report.ink.accentShare < 0.0005 ? ", below the floor at thumbnail size - warning only" : ""})  blue share ${report.ink.blueShare} (b* p05 ${report.ink.bStarP05})`);
+  console.log(`  darkFloor p5 ${report.darkFloor}${DARK_FLOOR_ENFORCED.includes(family) ? ` (must be <= ${DARK_FLOOR})` : DARK_FLOOR_RECORDED.includes(family) ? " (recorded only)" : " (exempt for this family)"}  lowerThird ${report.lowerThirdMean}  `);
   console.log(`  flat ${report.flatShare}  bandStd ${report.bandStd}  cornerVoid ${report.cornerVoid}  bottomDark ${report.bottomDark}  warm ${report.warmShare}/${report.warmLargestBlob}  lamp ${report.warmBlobLuminance} vs frame ${report.frameMeanLuminance}  green ${report.greenShare}  purple ${report.purpleShare}  cool ${report.paletteCool}  moonlit ${report.moonlit}`);
 }

@@ -167,6 +167,16 @@ export function buildReport(registry, usage = null) {
       // "measured live", "summed across buckets". Without it a reader cannot tell a
       // figure about yesterday from a figure about today.
       note: typeof entry === "object" && entry !== null ? entry.note ?? null : null,
+      // Why a row has no number. An unknown row in a budget guard is a row nobody is measuring,
+      // and 23 unknowns out of 28 is most of the instrument. The reason travels with the row so
+      // the summary can say it instead of leaving it to whoever counts the tally.
+      unknownReason: used === null || used === undefined
+        ? (service.status === "planned"
+          ? "planned, not in use yet"
+          : entry === undefined
+            ? "no collector reports this metric"
+            : "the collector reported no value")
+        : null,
     };
   });
 
@@ -186,6 +196,36 @@ export function worstState(report) {
   if (report.rows.some((row) => row.state === "warn")) return "warn";
   if (report.rows.every((row) => row.state === "unknown")) return "unknown";
   return "ok";
+}
+
+/**
+ * The unknown rows, grouped by why they are unknown.
+ *
+ * A guard that judges 5 of 28 rows and prints "worst: ok" is telling a reader that the other 23
+ * are fine. They are not fine, they are unmeasured, and the difference has to be on the line a
+ * person reads rather than in a tally they would have to count.
+ */
+export function describeUnknowns(report) {
+  const unknown = report.rows.filter((row) => row.state === "unknown");
+  if (!unknown.length) return { count: 0, summary: "unknown 0 (every row was measured)", detail: null };
+  const groups = new Map();
+  for (const row of unknown) {
+    const reason = row.unknownReason ?? "no reason recorded";
+    if (!groups.has(reason)) groups.set(reason, []);
+    groups.get(reason).push(row.id);
+  }
+  const parts = [...groups.entries()]
+    .sort((left, right) => right[1].length - left[1].length)
+    .map(([reason, ids]) => `${ids.length} ${reason}`);
+  const detail = [...groups.entries()]
+    .sort((left, right) => right[1].length - left[1].length)
+    .map(([reason, ids]) => `${reason}: ${ids.join(", ")}`)
+    .join(" | ");
+  return {
+    count: unknown.length,
+    summary: `unknown ${unknown.length} of ${report.rows.length} (${parts.join("; ")})`,
+    detail,
+  };
 }
 
 /**
@@ -253,6 +293,15 @@ export function renderMarkdown(report) {
     lines.push(
       `| ${row.name} | ${row.plan} | ${row.note ?? "—"} | ${formatNumber(row.used)} ${row.unit} | ${formatNumber(row.limit)} ${row.unit} / ${row.window} | ${formatPercent(row.percent)} | ${row.state} | ${row.fallback} |`,
     );
+  }
+  // The unmeasured rows are named under the table, because a reader who sees "critical" and a
+  // tally of unknowns cannot tell that most of the table was blank.
+  const unknowns = describeUnknowns(report);
+  if (unknowns.count) {
+    lines.push("");
+    lines.push(`**${unknowns.summary}**`);
+    if (unknowns.detail) lines.push("");
+    if (unknowns.detail) lines.push(`Unmeasured - ${unknowns.detail}`);
   }
   return lines.join("\n");
 }
@@ -346,7 +395,9 @@ function main(argv) {
     } else {
       process.stdout.write(`${renderTable(report)}\n`);
       const worst = worstState(report);
-      process.stdout.write(`\nworst: ${worst} | ok ${report.counts.ok ?? 0} | warn ${report.counts.warn ?? 0} | critical ${report.counts.critical ?? 0} | unknown ${report.counts.unknown ?? 0}\n`);
+      const unknowns = describeUnknowns(report);
+      process.stdout.write(`\nworst: ${worst} | ok ${report.counts.ok ?? 0} | warn ${report.counts.warn ?? 0} | critical ${report.counts.critical ?? 0} | ${unknowns.summary}\n`);
+      if (unknowns.detail) process.stdout.write(`unmeasured: ${unknowns.detail}\n`);
     }
 
     const worst = worstState(report);

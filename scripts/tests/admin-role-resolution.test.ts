@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { hasAdminPermission, resolveAdminRole, resolveAdminRoleState } from "../../src/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
@@ -149,7 +149,7 @@ assert.match(usersAction, /admin\.role !== "super_admin" && \(roleValue === "adm
 assert.match(usersAction, /userId === admin\.id && roleValue !== admin\.role/, "the server action must block self-demotion even from super_admin to admin");
 const roleIntegrationSql = stripComments(readFileSync("scripts/tests/admin-role-update.integration.sql", "utf8"));
 assert.ok(
-  !roleIntegrationSql.split(/\r?\n/).some((line: string) => line === "DO $" || line === "$;"),
+  !roleIntegrationSql.split(/\r?\n/).some((line) => line === "DO $" || line === "$;"),
   "anonymous PL/pgSQL blocks must use paired dollar-quote delimiters",
 );
 const roleIntegrationRunner = stripComments(readFileSync("scripts/tests/admin-role-update.integration.sh", "utf8"));
@@ -157,13 +157,13 @@ assert.ok(
   roleIntegrationRunner.includes("20261111020000_admin_role_update_blocks_self_demotion.sql"),
   "the SQL integration test must apply the self-demotion migration before exercising the RPC",
 );
-const selfRoleMigration = readFileSync("supabase/migrations/20261111020000_admin_role_update_blocks_self_demotion.sql", "utf8");
+const selfRoleMigration = stripSqlComments(readFileSync("supabase/migrations/20261111020000_admin_role_update_blocks_self_demotion.sql", "utf8"));
 assert.match(selfRoleMigration, /p_user_id = p_actor_user_id AND p_role <> v_previous_role/);
 assert.match(selfRoleMigration, /self-role changes are not allowed/);
 
 
 
-const adminPredicateGrantMigration = readFileSync("supabase/migrations/20261111000000_revoke_anon_public_admin_predicate.sql", "utf8");
+const adminPredicateGrantMigration = stripSqlComments(readFileSync("supabase/migrations/20261111000000_revoke_anon_public_admin_predicate.sql", "utf8"));
 assert.match(
   adminPredicateGrantMigration,
   /REVOKE EXECUTE ON FUNCTION public\.is_admin_user\(\) FROM\s+PUBLIC,\s*anon;/i,

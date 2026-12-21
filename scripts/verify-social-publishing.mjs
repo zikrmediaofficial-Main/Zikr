@@ -82,13 +82,13 @@ if (!writtenApi.includes('requireAdminApi("social.manage")') ||
     !writtenApi.includes("content_type=eq.written_post")) {
   failures.push("written Facebook posts API must expose queue rows and dispatch the authenticated written-content generator");
 }
-if (!socialPage.includes('requireAdminPermission("social.manage")') ||
+if (!socialPage.includes('requireAdminPermission("social.read")') ||
     !socialPage.includes("AdminSocialClient")) {
   failures.push("social admin page must be permission-gated and render the social control center");
 }
-if (!writtenPage.includes('requireAdminPermission("social.manage")') ||
+if (!writtenPage.includes('requireAdminPermission("social.read")') ||
     !writtenPage.includes("WrittenStudioClient")) {
-  failures.push("written Facebook posts studio must render directly and require social.manage");
+  failures.push("written Facebook posts studio must render directly and require social.read - the page opens on read, its actions keep social.manage");
 }
 if (!navigation.includes('key: "publishing"') || !navigation.includes('href: "/admin/social"')) {
   failures.push("permission-gated social publishing center must be present in admin navigation");
@@ -480,7 +480,7 @@ if (
 if (/https:\/\/zikrmediaofficial\.vercel\.app/.test(youtubeConnect + youtubeCallback)) {
   failures.push("YouTube OAuth routes must not hardcode a retired deployment host");
 }
-if (!youtubeConnect.includes('requireAdminApi("social.manage")') ||
+if (!youtubeConnect.includes('requireAdminApi("social.read")') ||
     !youtubeConnect.includes('requireAdminStepUpApi("social.publish"') ||
      !youtubeConnect.includes('createSignedOAuthState(auth.profile.id, "youtube")') ||
      !youtubeConnect.includes("https://www.googleapis.com/auth/youtube.upload") ||
@@ -490,7 +490,7 @@ if (!youtubeConnect.includes('requireAdminApi("social.manage")') ||
 if (facebookConnect.includes("pages_manage_engagement") || facebookCallback.includes("pages_manage_engagement")) {
   failures.push("Facebook OAuth must not request comment-moderation scope for video publishing");
 }
-if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
+if (!facebookConnect.includes('requireAdminApi("social.read")') ||
     !facebookConnect.includes('requireAdminStepUpApi("social.publish"') ||
     !facebookConnect.includes('createSignedOAuthState(auth.profile.id, "facebook")') ||
      // The dialog URL and its scope moved into the shared builder when the business-type login
@@ -502,10 +502,10 @@ if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
     facebookConnect.includes("FACEBOOK_INTEGRATION_RETIRED")) {
   failures.push("Facebook OAuth connect must start a scoped Meta Page authorization flow");
 }
-if (!facebookCallback.includes('requireAdminApi("social.manage")') ||
+if (!facebookCallback.includes('requireAdminApi("social.read")') ||
     !facebookCallback.includes('requireAdminStepUpApi("social.publish"') ||
      !facebookCallback.includes('verifySignedOAuthState(state, auth.profile.id, "facebook")') ||
-     !facebookCallback.includes("manageAuth.profile.id !== auth.profile.id") ||
+     !facebookCallback.includes("readAuth.profile.id !== auth.profile.id") ||
      !facebookCallback.includes('permission: "social.manage"') ||
      !facebookCallback.includes("timingSafeEqual") ||
     !facebookCallback.includes("saveFacebookPageCredential") ||
@@ -539,10 +539,10 @@ if (!facebookCallback.includes("await saveFacebookPageCredential(") ||
     facebookCallback.includes('dispatchGitHubWorkflow("publish-social.yml"')) {
   failures.push("Facebook OAuth callback must persist the verified Page credential only; queue recovery remains a separate confirmed social.publish action");
 }
-if (!youtubeCallback.includes('requireAdminApi("social.manage")') ||
+if (!youtubeCallback.includes('requireAdminApi("social.read")') ||
     !youtubeCallback.includes('requireAdminStepUpApi("social.publish"') ||
      !youtubeCallback.includes('verifySignedOAuthState(state, auth.profile.id, "youtube")') ||
-     !youtubeCallback.includes("manageAuth.profile.id !== auth.profile.id") ||
+     !youtubeCallback.includes("readAuth.profile.id !== auth.profile.id") ||
      !youtubeCallback.includes("hasYouTubeUploadScopes(scopes)") ||
     !youtubeCallback.includes("canUpload") ||
     !youtubeCallback.includes("flags.canUpload") ||

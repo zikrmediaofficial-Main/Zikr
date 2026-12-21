@@ -12,7 +12,7 @@ import inventory from "@/features/admin/omnis/db-inventory.generated.json";
 export const metadata: Metadata = { title: "استوديو قاعدة البيانات والـ API | ZIKR OMNIS" };
 
 export default async function OmnisDatabaseStudioPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const noPolicy = inventory.tables.filter((t) => t.policies === 0);
   const columns: readonly AdminColumn<(typeof inventory.tables)[number]>[] = [
     // The table name is what the reader came for: it wraps rather than truncating at the fixed

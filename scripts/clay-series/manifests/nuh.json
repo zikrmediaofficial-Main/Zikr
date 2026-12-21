@@ -85,7 +85,7 @@
   ],
   "segments": [
     {
-      "img": "clay-sets/set-07-open-sky.png",
+      "img": "store:clay-mountain-dawn-push",
       "cam": "up",
       "items": [
         [
@@ -201,7 +201,7 @@
       ]
     },
     {
-      "img": "clay-sets/set-07-open-sky.png",
+      "img": "store:clay-desert-day-push",
       "cam": "up",
       "items": [
         [
@@ -254,7 +254,10 @@
     }
   },
   "form_note": "The published films pin the verse at the top of the frame while the narration plays below it (item type vtop, style QuranTop). That is now the builder's supported form; a manifest written against it needs no conversion.",
-  "framing_notes": "Re-plated 18 December: set-05 rebuilt as an Arabian wadi (pale cracked ground, gravel watercourse, dry thorn scrub, rounded clay hills to a flat horizon); set-03 gate edited to remove New World cacti from both foreground corners and checked at 100%; the gate plate rebuilt from the corrected set-03. Exclusion list for every future plate: no mesas, buttes, vertical red cliffs, canyon walls, cacti, agave, yucca or Joshua trees; no photographic clouds, haze or bokeh.",
+  "framing_notes": [
+    "Re-plated 18 December: set-05 rebuilt as an Arabian wadi (pale cracked ground, gravel watercourse, dry thorn scrub, rounded clay hills to a flat horizon); set-03 gate edited to remove New World cacti from both foreground corners and checked at 100%; the gate plate rebuilt from the corrected set-03. Exclusion list for every future plate: no mesas, buttes, vertical red cliffs, canyon walls, cacti, agave, yucca or Joshua trees; no photographic clouds, haze or bokeh.",
+    "Opening shot: the night sky master (clay-sets/set-07-open-sky) is replaced by a store plate, clay-mountain-dawn-push. This is an editorial change, not a plate swap: the sky was a backdrop with no ground, no depth and nothing for a camera move, and the dawn plate has a tree, a cairn, a path and light across it, so it establishes a place. The opening therefore moves from sky to ground, and from night to dawn."
+  ],
   "series_ar": "أنبياء الله",
   "narration_sha256": {
     "1": "d6857885e2740e7fe36a754dcbee667208f2b7b69e8e2f60fbe73fe95998d04d",

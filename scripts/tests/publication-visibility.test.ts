@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { shouldSuppressOfflineFallback } from "../../src/lib/data/publication-visibility-contract";
 
 assert.equal(shouldSuppressOfflineFallback("unpublished"), true);
@@ -13,7 +14,7 @@ assert.equal(shouldSuppressOfflineFallback("unreachable"), false);
 assert.equal(shouldSuppressOfflineFallback("published"), false);
 assert.equal(shouldSuppressOfflineFallback("missing"), false);
 
-const helper = readFileSync("src/lib/data/publication-visibility.ts", "utf8");
+const helper = stripComments(readFileSync("src/lib/data/publication-visibility.ts", "utf8"));
 assert.match(helper, /supabaseServerAdminRequest/);
 assert.match(helper, /select=published&slug=eq/);
 assert.match(helper, /cache: "no-store"/);
@@ -40,7 +41,7 @@ const serviceContracts = [
   ["src/features/companions/services/companions.ts", '"companions", cleanSlug'],
 ] as const;
 
-const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
+const articleService = stripComments(readFileSync("src/features/articles/services/articles.ts", "utf8"));
 // The publication tag is what makes a publish visible; the timer that used to sit
 // beside it is gone by owner decision (12 Dec), because a fetch-level revalidate sets
 // the route's revalidate and an ISR route is never pre-populated at build, so the
@@ -49,7 +50,7 @@ const articleService = readFileSync("src/features/articles/services/articles.ts"
 assert.match(articleService, /tags: \["public-articles"\]/, "article list and detail caches must keep the invalidatable publication tag");
 assert.doesNotMatch(articleService, /revalidate: \d+, tags: \["public-articles"\]/, "the publication cache must not carry a timer: it makes the route ISR and unprerenderable");
 assert.match(articleService, /if \(rows\.length === 0\)/, "a successful empty published query must not reuse a stale database snapshot");
-const contentActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const contentActions = stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8"));
 assert.match(contentActions, /updateTag\("public-articles"\)/, "admin publish and delete server actions must immediately invalidate public article caches");
 assert.match(articleService, /if \(hasOfflineFallback\)/, "article visibility checks must run only when an offline fallback would otherwise render");
 
@@ -57,7 +58,7 @@ assert.match(articleService, /getDatabasePublicationStates/);
 assert.match(articleService, /const longformFallbacks = candidates/);
 assert.match(articleService, /matchedSlugs\.has/);
 assert.match(articleService, /shouldSuppressOfflineFallback\(publicationStates\.get/);
-const duaService = readFileSync("src/features/dua/services/dua.ts", "utf8");
+const duaService = stripComments(readFileSync("src/features/dua/services/dua.ts", "utf8"));
 assert.match(duaService, /databaseLookupFailed \? fallbackBase : FALLBACK_DUAS/, "successful empty dua queries must not reuse an old offline DB snapshot");
 assert.match(duaService, /!databaseLookupFailed && localMatch/, "dua visibility checks must not run for arbitrary unknown slugs");
 
@@ -66,18 +67,18 @@ assert.equal(
   2,
   "dua list and search fallbacks must both check canonical publication state",
 );
-const prophetService = readFileSync("src/features/prophets/services/prophets.ts", "utf8");
-const companionService = readFileSync("src/features/companions/services/companions.ts", "utf8");
+const prophetService = stripComments(readFileSync("src/features/prophets/services/prophets.ts", "utf8"));
+const companionService = stripComments(readFileSync("src/features/companions/services/companions.ts", "utf8"));
 const companionDetail = companionService.slice(companionService.indexOf("export async function getCompanionBySlug"));
 
-const companionDetailPage = readFileSync("src/app/(ar)/companions/[slug]/page.tsx", "utf8");
+const companionDetailPage = stripComments(readFileSync("src/app/(ar)/companions/[slug]/page.tsx", "utf8"));
 // Deliberate change: the detail page is prerendered at build from the published
 // companion list, so it no longer renders per request. Unknown or newly
 // published slugs still render on demand through dynamicParams.
 assert.match(companionDetailPage, /export const dynamic = ["']force-static["']/, "companion detail must be prerendered from the published list");
 assert.match(companionDetailPage, /export async function generateStaticParams/, "companion detail must enumerate its prerendered slugs");
 assert.doesNotMatch(companionDetailPage, /export const revalidate = 3600/, "companion detail must not declare ISR caching while its database reads are no-store");
-const companionListPage = readFileSync("src/app/(ar)/companions/page.tsx", "utf8");
+const companionListPage = stripComments(readFileSync("src/app/(ar)/companions/page.tsx", "utf8"));
 assert.match(companionListPage, /export const dynamic = ["']force-dynamic["']/, "companion list must render dynamically because publication verification uses no-store reads");
 assert.doesNotMatch(companionListPage, /export const revalidate = 3600/, "companion list must not declare ISR caching while its database read is no-store");
 

@@ -87,3 +87,31 @@ export function decideDispatch({
   }
   return { dispatch: true, reason: `production serves ${served.slice(0, 8)} and main is ${main.slice(0, 8)}; the last hour is at ${errorRatePct}% errors and no deploy is in flight` };
 }
+
+/**
+ * What a hold says when production is behind main and nothing was dispatched.
+ *
+ * A hold is the right decision and it stays a hold: the ceiling of two automatic dispatches a day is
+ * a guard against a deploy storm and it is not being raised. What was wrong was that the hold left
+ * the run green with its reason in a log line, so a real gap - production serving an older commit
+ * than main, with nothing red and nothing queued - read exactly like a quiet half hour. On
+ * 2026-12-21 that state sat for twenty minutes while every lane watching the deploy assumed it was
+ * fine.
+ *
+ * So the run now fails with the gap in the message: which commit is served, which is main's tip, how
+ * long the newest deploy attempt has been behind, and the count that stopped it. A red scheduled
+ * workflow is something the alarm lane already watches; a tracking issue would be a second surface
+ * with its own closing discipline, and this condition closes itself the moment a deploy on the tip
+ * ships. Each failure also carries that half hour's numbers, so the run history is the length of the
+ * gap rather than a single edited line.
+ *
+ * A hold with nothing to do - production already serves main's tip, or the gap cannot be judged -
+ * returns null and the run stays quiet. Only a hold that leaves a real gap is loud.
+ */
+export function holdGapMessage({ served, main, reason, newestDeploy }) {
+  if (!served || !main || served === main) return null;
+  const last = newestDeploy
+    ? `the newest deploy run is ${newestDeploy.id} on ${String(newestDeploy.head_sha ?? "").slice(0, 8)} at ${newestDeploy.created_at}`
+    : "there is no deploy run in the window to point at";
+  return `production serves ${served.slice(0, 8)} and main is ${main.slice(0, 8)}, and nothing was dispatched: ${reason}. ${last}.`;
+}

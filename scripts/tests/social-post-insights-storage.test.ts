@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   buildSocialInsightsQueueCursorFilter,
   readSocialInsightsScanCursor,
@@ -7,7 +8,7 @@ import {
   type SocialInsightsScanRequest,
 } from "../../src/features/social/services/social-insights-scan-cursor";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 const youtube = read("src/features/social/services/youtube-post-insights.ts");
 const facebook = read("src/features/social/services/facebook-reels-insights.ts");
 const worker = read("scripts/jobs/social-publishing.ts");

@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { getTrustedClientAddress } from "../../src/features/kids/services/client-address";
 
-const route = readFileSync("src/app/api/kids/track-share/route.ts", "utf8");
-const limiter = readFileSync("src/features/kids/services/share-rate-limit.ts", "utf8");
-const shareComponent = readFileSync("src/features/kids/components/kids-share.tsx", "utf8");
-const migration = readFileSync(
-  "supabase/migrations/20261110212000_kids_content_public_read_respects_active_state.sql",
-  "utf8",
-);
+const route = stripComments(readFileSync("src/app/api/kids/track-share/route.ts", "utf8"));
+const limiter = stripComments(readFileSync("src/features/kids/services/share-rate-limit.ts", "utf8"));
+const shareComponent = stripComments(readFileSync("src/features/kids/components/kids-share.tsx", "utf8"));
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261110212000_kids_content_public_read_respects_active_state.sql", "utf8"));
 
 assert.match(route, /consumeKidsShareRateLimit\(getClientAddress\(request\)\)/);
 assert.equal(getTrustedClientAddress("198.51.100.2", "spoofed,203.0.113.9"), "198.51.100.2", "the proxy-provided real IP must take precedence over forwarded values");

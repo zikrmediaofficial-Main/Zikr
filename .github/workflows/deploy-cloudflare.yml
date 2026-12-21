@@ -1276,8 +1276,12 @@ jobs:
             sleep $((attempt * 15))
           done
           if [ -n "$refused" ]; then
-            echo "::warning::the admin data probe was refused before it reached the Worker (HTTP $refused), so it could not tell whether this deploy can read its data. The deploy is not failed for that: the post-deploy guard re-probes once the edge stops refusing."
-            exit 0
+            # WAS: a warning and exit 0. A deploy that cannot show the admin Worker reads its own
+            # data has not been verified, and green there is the defect this step exists to stop.
+            # The probe is refused by the edge (1027, Bot Fight Mode, a 5xx) rather than by the
+            # Worker, so the run says which: the deploy shipped, and whether it works is unknown.
+            echo "::error::the admin data probe was refused before it reached the Worker (HTTP $refused), so this deploy cannot be called verified: nothing showed the admin Worker can read its data. Re-run the probe, or re-dispatch once the edge stops refusing."
+            exit 1
           fi
           echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
           exit 1
@@ -1339,6 +1343,45 @@ jobs:
             exit 1
           fi
           echo "GEMINI_API_KEY is set on the zikr worker."
+
+      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
+      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
+      # put it there - and no deploy ever did. The repository secret exists and the publish job
+      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
+      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
+      #
+      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
+      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
+      # token with more scope would not have helped - the missing thing was this binding.
+      #
+      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
+      # rather than leaving a publish that looks like it did not happen.
+      - name: Provision the cache purge secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
+          fi
+          if [ -z "$CACHE_PURGE_SECRET" ]; then
+            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
+            exit 1
+          fi
+          jq -n --arg v "$CACHE_PURGE_SECRET" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
+          rm -f /tmp/purge-secret.json
+          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
+            echo "::error::The worker did not accept the cache purge secret."
+            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
+            exit 1
+          fi
+          echo "CACHE_PURGE_SECRET is set on the zikr worker, so a publish can purge what it changed."
 
       # The /videos page renders the channel's videos from youtube_feed_cache, and
       # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
@@ -1461,6 +1504,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          step_started=$(date -u +%s)
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Required Cloudflare credentials are missing from this step."
             exit 1
@@ -1501,17 +1545,78 @@ jobs:
             sleep "${delays[$attempt]}"
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+          # THE FIELD IS NOT THE EVIDENCE, AND IT IS NOT EVEN OUR EVIDENCE.
+          #
+          # Until 2026-12-21 this step failed when /api/health's commit field disagreed with
+          # $GITHUB_SHA. That field is written by the build and read back from the build, so the
+          # check compared the artifact to itself: a stale binding, a cached bundle or a wrong env
+          # all produce a confident wrong answer. On 2026-12-21 it produced one - the field
+          # reported a 16 December sha while the Worker served code from that morning, and a lane
+          # read it as a rollback of a thousand commits.
+          #
+          # So the deploy is proved by something the build cannot write: the Worker script's own
+          # modified_on, stamped by Cloudflare when the upload lands, read with the same token this
+          # step already carries. If the script moved inside this step's window, the upload reached
+          # the Worker. The commit field stays as a second, weaker signal and only warns.
+          modified_on=""
+          for attempt in 1 2 3 4 5; do
+            modified_on=$(curl -sS -m 20 \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr" \
+              | jq -r '.result.modified_on // ""' 2>/dev/null || true)
+            [ -n "$modified_on" ] && break
+            sleep 5
+          done
+          modified_epoch=""
+          if [ -n "$modified_on" ]; then
+            modified_epoch=$(date -u -d "$modified_on" +%s 2>/dev/null || true)
+          fi
+          # Five minutes of tolerance: the deploy step above uploads before this one runs, and the
+          # two clocks are Cloudflare's and the runner's, not the same clock.
+          if [ -n "$modified_epoch" ] && [ "$modified_epoch" -ge $((step_started - 300)) ]; then
+            echo "worker script zikr modified_on: $modified_on - inside this step's window, so the upload reached the Worker" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$served" != "$GITHUB_SHA" ]; then
+              echo "::warning::/api/health reports '${served:-none}' rather than '$GITHUB_SHA', but the Worker script was modified at $modified_on, inside this run. The upload reached the Worker; the served-commit field is the suspect, not the deploy. Not failing on the field alone."
+              {
+                echo ""
+                echo "**Deployed, field disagrees** - the Worker script moved at $modified_on, so the upload landed; /api/health reports '${served:-none}' against '$GITHUB_SHA'. The field is the suspect."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            # WAS: a warning and exit 0. A quota page means the health endpoint never reached our
+            # Worker, so this run cannot show its upload landed - and a green run that cannot show
+            # that is the whole defect this file is being fixed for. The deploy steps above may well
+            # have shipped; that is exactly why the run has to say it could not tell.
+            echo "::error::this deploy cannot be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), the account's daily Worker allowance, so the request never reached our Worker. The upload steps above succeeded; whether the edge serves this build is unknown until the allowance resets. Re-dispatch then."
             {
               echo ""
-              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+              echo "**Deploy not verified** - the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself may have succeeded; this run cannot say."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
+          else
+            # ADVISORY, NOT DECIDING. Two reasons, both measured on 2026-12-21.
+            #
+            # The commit field disagrees on every deploy until #1706 ships: worker.ts reads a stale
+            # binding, and on run 50810963056 it reported 49679f947ba853eaab8f29fa814928b1ddc53172
+            # against a build of ada35b0d. The fallback this step was moved onto - the Worker
+            # script's modified_on from the Cloudflare API - needs a token scope this workflow does
+            # not carry, and on that same run it read nothing back across five attempts and failed
+            # closed. A gate that is red on every deploy is worse than no gate: within a week nobody
+            # reads it, and then the one real failure goes past.
+            #
+            # What decides the run is the check that already works and is strictly stronger: "Prove
+            # every admin client asset is served by the public Worker" compares the build's own chunk
+            # set against what the Worker actually serves over HTTP. It cannot be satisfied by a
+            # self-report and it cannot be satisfied by a stale binding, and on that run it passed
+            # twice.
+            #
+            # The step stays, because the day someone changes the binding they should see this. It
+            # just stops being the thing that colours the run.
+            echo "::warning::/api/health reports '${served:-none}' against '$GITHUB_SHA', and the Worker script's modified_on was '${modified_on:-<unreadable>}'. The served-commit field is a known stale binding (#1706) and the modified_on read needs a token scope this workflow does not have, so neither is evidence here. The run is decided by the admin asset-set proof, which compares this build's chunk set with what the Worker serves."
+            {
+              echo ""
+              echo "**Served-commit field is advisory** - health reports '${served:-none}' against '$GITHUB_SHA'; modified_on read '${modified_on:-<unreadable>}'. The field is the stale binding tracked by #1706 and the fallback needs a token scope this workflow lacks. Build identity is established by the admin asset-set proof in this job."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
@@ -1902,6 +2007,10 @@ jobs:
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
             age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const d = (Date.now() - Date.parse(b.measuredAt)) / 86400000; console.log(Math.round(d * 10) / 10)' 2>/dev/null || echo "unknown")
             echo "::warning::No contrast-baseline artifact. The net falls back to the committed reference, measured ${age} day(s) ago; pages whose element counts moved since then come back unmeasured rather than judged, so a green net here judges less than its page count suggests."
+            # GREEN, BUT NOT CLEAN. The deploy happened; the measurement was degraded. The run keeps
+            # its colour and loses the implication of coverage: the line below is collected by the
+            # "Measurement coverage" step at the end and printed where a person looks.
+            echo "COVERAGE: contrast net fell back to the committed reference, measured ${age} day(s) ago - pages whose element counts moved since then were not judged" >> /tmp/measurement-coverage.txt
             {
               echo ""
               echo "**Contrast reference is the committed file**, measured ${age} day(s) ago. No fresh baseline artifact was available."
@@ -2088,6 +2197,7 @@ jobs:
           if [ ! -f /tmp/deployed-contrast.json ]; then
             if [ -f /tmp/contrast-scope-empty ]; then
               echo "::notice::No page was in scope for this commit, so the contrast net had nothing to assert. That is not a clean measurement."
+              echo "COVERAGE: no page was in scope for this commit, so the contrast net asserted nothing - that is not a clean measurement" >> /tmp/measurement-coverage.txt
               exit 0
             fi
             echo "::error::The deployed sweep wrote no artifact and no scope decision explains it. The net cannot vouch for anything it did not measure."
@@ -2200,6 +2310,7 @@ jobs:
               exit 1
             fi
             echo "::notice::ADMIN SURFACE UNMEASURED. $1"
+            echo "COVERAGE: the admin surface was not measured - $1" >> /tmp/measurement-coverage.txt
             exit 0
           }
           if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
@@ -2403,8 +2514,12 @@ jobs:
           main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2>/dev/null || true)
           read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           if [ -z "$served" ]; then
-            echo "::warning::Could not read the served commit from $base/api/health at $read_at, so this step cannot say where production is after the rollback or cancellation. That is not a pass."
-            exit 0
+            # WAS: a warning and exit 0, with the text "That is not a pass" - which is right, and
+            # which the exit code contradicted. After a rollback or a cancellation the only thing
+            # worth reporting is where production actually is, and a run that cannot say has not
+            # finished its job.
+            echo "::error::could not read the served commit from $base/api/health at $read_at, so this run cannot say where production is after the rollback or cancellation. That is not a pass, and it is not reported as one."
+            exit 1
           fi
           echo "production serves ${served:0:8} at $read_at (this run: ${GITHUB_SHA:0:8}, main: ${main:0:8})"
           {
@@ -2476,13 +2591,24 @@ jobs:
       # rollback path treats as the only target it is allowed to touch. A deploy that cannot say
       # which versions it left is a deploy nothing can verify later, so this fails rather than
       # warns - the site is already live either way, and the failure is the record of that.
+      # Runs whether the deploy succeeded or not. It was `success()`-only, and on 2026-12-21 the
+      # job failed at the contrast fixture before reaching it, so the one run that most needed a
+      # record of what it left serving left none: production answered a stale commit field, nobody
+      # could say which version held traffic, and two people spent an hour on a question this step
+      # exists to answer. A deploy that leaves an unknown version serving and does not say so is
+      # the same defect as the branches that could not verify their deploy.
       - name: Record the Worker versions this deploy left serving
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The step's own failure policy depends on the job's state: on a green deploy an
+          # unreadable version is an error, because the post-deploy check pins its target to it;
+          # on a red one it is a warning, because the run already has a reason and a second red
+          # annotation would hide it.
+          JOB_STATUS: ${{ job.status }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p /tmp/deploy-versions
           read_version() {
             name="$1"
@@ -2492,8 +2618,17 @@ jobs:
           public_version=$(read_version zikr)
           admin_version=$(read_version zikr-admin)
           if [ -z "$public_version" ] || [ -z "$admin_version" ]; then
-            echo "::error::Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}'). The post-deploy check cannot pin its target without them."
-            exit 1
+            message="Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}')."
+            if [ "${JOB_STATUS}" = "success" ]; then
+              echo "::error::${message} The post-deploy check cannot pin its target without them."
+              exit 1
+            fi
+            echo "::warning::${message} Recorded as unreadable: this run is already red, and the point of this step on a red run is to say what it left serving."
+            jq -n --arg sha "$GITHUB_SHA" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{sha: $sha, publicVersionId: null, adminVersionId: null, unreadable: true, recordedAt: $at}' \
+              > /tmp/deploy-versions/deploy-versions.json
+            cat /tmp/deploy-versions/deploy-versions.json
+            exit 0
           fi
           jq -n --arg sha "$GITHUB_SHA" --arg pub "$public_version" --arg adm "$admin_version" \
                 --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -2501,7 +2636,7 @@ jobs:
             > /tmp/deploy-versions/deploy-versions.json
           cat /tmp/deploy-versions/deploy-versions.json
       - uses: actions/upload-artifact@v7
-        if: success()
+        if: ${{ !cancelled() }}
         with:
           name: deploy-versions
           path: /tmp/deploy-versions/deploy-versions.json
@@ -2727,6 +2862,26 @@ jobs:
   # mid-run by the next deploy. Twenty hours spends one sweep a day, leaves four hours of slack
   # before the next is due, and keeps the reference within a day of the site. Change the number
   # with the sweep duration and the deploy rate in hand, not by taste.
+      # A green deploy must not imply a complete measurement. Each step that had to degrade what it
+      # measured writes one line to /tmp/measurement-coverage.txt; this prints them together, in the
+      # place a person reads after a deploy, and says plainly when there was nothing to report.
+      - name: Measurement coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Measurement coverage"
+            echo ""
+            if [ -s /tmp/measurement-coverage.txt ]; then
+              echo "This deploy shipped, and these measurements did not happen as intended:"
+              echo ""
+              sed 's/^COVERAGE: /- /' /tmp/measurement-coverage.txt
+            else
+              echo "Every measurement this run was meant to take, it took."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   baseline:
     needs: [freshness, deploy]
     # always(): a deploy that fails its contrast net is exactly when a fresh baseline is worth

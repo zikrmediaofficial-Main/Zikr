@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { getZikrRunnerLevels, getZikrRunnerRules } from "../../src/lib/games/zikr-runner";
 import { getZikrRoadRules } from "../../src/lib/games/zikr-road";
 import { getZikrJumpRules, getZikrJumpLevels } from "../../src/lib/games/zikr-jump";
@@ -114,7 +115,7 @@ const memoryPairs = getVerifiedMemoryPairs();
 const distinctDhikrCount = new Set(memoryPairs.map(pair => pair.dhikr.trim())).size;
 assert.equal(memoryPairs.length, 11, "Memory must use all 11 verified source pairs");
 assert.ok(distinctDhikrCount >= 6, "Memory source pool must contain enough distinct dhikr for its hard boards");
-const learningSource = readFileSync("src/features/kids/components/games/kids-learning-games.tsx", "utf8");
+const learningSource = stripComments(readFileSync("src/features/kids/components/games/kids-learning-games.tsx", "utf8"));
 // The per-level targets used to be literals in the runtime, and the levels cycled
 // because of it. They live in the level curve now, so the rule is asserted there:
 // the target must still rise with difficulty and now also climb with the level.
@@ -152,10 +153,7 @@ assert.deepEqual(
   "Mosque Adventure mistake penalties must increase by difficulty",
 );
 
-const letterLabSource = readFileSync(
-  "src/features/kids/components/games/kids-letter-lab.tsx",
-  "utf8",
-);
+const letterLabSource = stripComments(readFileSync("src/features/kids/components/games/kids-letter-lab.tsx", "utf8"));
 assert.match(
   letterLabSource,
   /const choiceCount: Record<GameDifficulty, number> = \{\s*easy: 3,\s*normal: 4,\s*hard: 5,\s*\}/,

@@ -12,8 +12,9 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 
 const probe = read("src/features/admin/services/data-health.ts");
 const route = read("src/app/api/admin/data-health/route.ts");

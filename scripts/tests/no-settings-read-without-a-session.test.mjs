@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 /**
  * No settings request without a session.
@@ -15,9 +16,9 @@ import { readFileSync } from "node:fs";
  * regressed is the order of two statements, and a reader of the diff can see it here.
  */
 
-const helper = readFileSync("src/lib/supabase/has-auth-cookie.ts", "utf8");
-const sync = readFileSync("src/features/settings/components/settings-sync.tsx", "utf8");
-const language = readFileSync("src/components/layout/language-provider.tsx", "utf8");
+const helper = stripComments(readFileSync("src/lib/supabase/has-auth-cookie.ts", "utf8"));
+const sync = stripComments(readFileSync("src/features/settings/components/settings-sync.tsx", "utf8"));
+const language = stripComments(readFileSync("src/components/layout/language-provider.tsx", "utf8"));
 
 // The check itself: the cookie @supabase/ssr writes, and nothing on the server.
 assert.match(helper, /sb-/, "the check must look for the sb- prefixed cookie");
@@ -29,7 +30,14 @@ assert.match(helper, /typeof document === "undefined"/, "it must be safe to call
 assert.match(language, /hasLiveSessionCookie\(\)/, "the language save must require a live session, not just a cookie");
 assert.match(helper, /expires_at/, "the live check must read the session's own expiry");
 assert.match(helper, /Math\.floor\(Date\.now\(\) \/ 1000\)/, "and compare it against now in seconds");
-assert.match(helper, /return true; \/\/ unreadable is not proof of expiry/, "an unreadable value must not switch a reader's sync off");
+// The assertion used to match `return true; // unreadable is not proof of expiry`, which is the
+// code and the comment together - so it was satisfied by the comment alone. Comments are stripped
+// now, and what is asserted is the branch: a null expiry returns true before the comparison runs.
+assert.match(
+  helper,
+  /if \(expiresAt === null\) return true;/,
+  "an unreadable value must not switch a reader's sync off: the null-expiry branch returns true",
+);
 
 for (const [name, source, gateName] of [["settings sync", sync, "hasSupabaseAuthCookie()"], ["language provider", language, "hasLiveSessionCookie()"]]) {
   const gate = source.indexOf(gateName);

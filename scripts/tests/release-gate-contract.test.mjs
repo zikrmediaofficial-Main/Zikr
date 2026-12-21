@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { ANDROID_DEBUG_PATH_FILTERS, CIRCLECI_VALIDATION_PATH_FILTERS, getRequiredPullRequestCheckNames } from "../lib/release-gate-checks.mjs";
 
 const deployWorkflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 const androidReleaseWorkflow = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 const androidRecoveryDispatchWorkflow = readFileSync(".github/workflows/dispatch-android-release-recovery.yml", "utf8");
-const gate = readFileSync("scripts/verify-release-gates.mjs", "utf8");
+const gate = stripComments(readFileSync("scripts/verify-release-gates.mjs", "utf8"));
 
 const androidWorkflowPaths = readFileSync(".github/workflows/android-native-login-test.yml", "utf8");
 const circleValidationPaths = readFileSync(".github/workflows/circleci-config-validation.yml", "utf8");
@@ -448,7 +449,7 @@ assert.match(
 // silently leaves real function code undeployed.
 const { classifyFunctionChanges, parseCorsContract } = await import("../verify-deployed-edge-functions.mjs");
 
-const corsContract = parseCorsContract(readFileSync("supabase/functions/_shared/cors.ts", "utf8"));
+const corsContract = parseCorsContract(stripComments(readFileSync("supabase/functions/_shared/cors.ts", "utf8")));
 assert.equal(corsContract.canonicalOrigin, "https://zikrmediaofficial.dpdns.org", "the CORS contract must be read from main's own cors.ts");
 assert.ok(corsContract.knownOrigins.includes(corsContract.canonicalOrigin), "the canonical origin must be inside the allow-list");
 assert.ok(corsContract.knownOrigins.length >= 2, "the allow-list must list the hosts the site is served from");

@@ -154,7 +154,7 @@
       ]
     },
     {
-      "img": "lut-03-gate-night.png",
+      "img": "store:clay-doorway-night-push",
       "cam": "left",
       "items": [
         [
@@ -196,7 +196,7 @@
       ]
     },
     {
-      "img": "lut-04-road-night-v2.png",
+      "img": "store:clay-street-dusk-push",
       "cam": "up",
       "items": [
         [
@@ -228,7 +228,7 @@
       ]
     },
     {
-      "img": "lut-05-plain-dawn.png",
+      "img": "store:clay-desert-dawn-push",
       "cam": "in",
       "items": [
         [

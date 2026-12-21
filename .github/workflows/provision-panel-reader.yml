@@ -1,0 +1,37 @@
+name: provision-panel-reader
+
+# Run by hand, never on a schedule, never from a deploy. Creating a user is a bigger act than
+# checking one, so it stays outside the pipeline that deploys the site.
+#
+# Why it exists: the read/write split gives the panel an account that can see every area and change
+# nothing, and nothing in this repository ever created it. scripts/provision-panel-reader.mjs is the
+# documented replacement for a click, and this is how it runs without anybody holding the service key
+# on a laptop.
+#
+# The password comes from a repository secret, set for the duration of the run and deleted after it,
+# because a password typed into a dispatch input is printed in the run's own summary. The script never
+# prints it either.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Make the reader account exist, be confirmed, and be assigned panel_reader
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          PANEL_READER_EMAIL: ${{ secrets.PANEL_READER_EMAIL }}
+          PANEL_READER_PASSWORD: ${{ secrets.PANEL_READER_PASSWORD }}
+          PANEL_READER_ACTOR_ID: ${{ secrets.PANEL_READER_ACTOR_ID }}
+        run: node scripts/provision-panel-reader.mjs

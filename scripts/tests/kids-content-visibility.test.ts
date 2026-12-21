@@ -3,6 +3,7 @@ import { getKidsQuizQuestions, isKidsContentType, KIDS_CONTENT_TYPES, normalizeK
 import { requireSupabaseRows } from "../../src/lib/supabase/array-response";
 import { kidsContent } from "../../src/features/kids/data/content";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { classifyKidsVideoGenerationRequestId, getConfirmedPublicKidsVideoSocialPlatforms, isPublicKidsVideoSocialQueueRow, resolveKidsVideoSocialPublication } from "../../src/features/social/services/kids-video-social-visibility";
 import { loadKidsSocialQueueRows } from "../../src/features/social/services/kids-video-social-query";
 import {
@@ -55,7 +56,7 @@ for (const [publicStatus, visibilityStatus, expected] of [
     "only a complete failure of both Kids lookups should become a transient server error",
   );
 }
-const kidsContentServiceSource = readFileSync("src/features/kids/services/kids-content.ts", "utf8");
+const kidsContentServiceSource = stripComments(readFileSync("src/features/kids/services/kids-content.ts", "utf8"));
 assert.deepEqual(requireSupabaseRows([], "valid empty query"), []);
 assert.deepEqual(requireSupabaseRows([{ id: "row-1" }], "valid query"), [{ id: "row-1" }]);
 for (const invalidPayload of [undefined, null, {}, "[]", 0]) {
@@ -77,7 +78,7 @@ assert.equal(hasKidsEnglishContent({ title_en: "Kindness story", content_en: "  
 assert.ok(kidsContentServiceSource.includes("fallback.filter(hasKidsEnglishContent)"));
 assert.ok(kidsContentServiceSource.includes("merged.filter(hasKidsEnglishContent)"));
 assert.ok(kidsContentServiceSource.includes("!hasKidsEnglishContent(database.item)"));
-const kidsOfflineServiceSource = readFileSync("src/features/kids/services/kids-offline-content.ts", "utf8");
+const kidsOfflineServiceSource = stripComments(readFileSync("src/features/kids/services/kids-offline-content.ts", "utf8"));
 assert.ok(kidsOfflineServiceSource.includes("items.filter(hasKidsEnglishContent)"));
 const kidsOfflineSnapshot = JSON.parse(readFileSync("public/offline-content/v1/kids.json", "utf8")) as unknown[];
 const englishOfflineKids = normalizeOfflineKidsRows(kidsOfflineSnapshot, "en");
@@ -90,14 +91,14 @@ assert.equal(
   2,
   "both Kids list and detail services must surface complete backend lookup failure instead of converting it to an empty result or 404",
 );
-const kidsListOfflineFallbackSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
+const kidsListOfflineFallbackSource = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
 assert.match(
   kidsListOfflineFallbackSource,
   /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?loadOfflineContent/,
   "Kids list pages must use the validated offline snapshot after transient HTTP failures",
 );
 
-const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsAdminActionsSource = stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"));
 assert.match(
   kidsAdminActionsSource,
   /revalidatePath\("\/api\/kids\/content"\)/,
@@ -114,10 +115,10 @@ assert.match(
 // holds the code, so they read both in render order. Nothing is relaxed: removing the code from
 // both files still fails every assertion below.
 const kidsDetailOfflineFallbackSource = [
-  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
-  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8")),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8")),
 ].join("\n");
-const kidsDetailLoaderSource = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
+const kidsDetailLoaderSource = stripComments(readFileSync("src/lib/kids/content-detail-loader.ts", "utf8"));
 assert.match(
   kidsDetailOfflineFallbackSource,
   /lookupOffline: \(\) => getOfflineKidsContentBySlug[\s\S]*?offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus/,
@@ -129,10 +130,7 @@ assert.match(
   "the detail loader must use the offline snapshot after transient HTTP failures",
 );
 
-const typesMigration = readFileSync(
-  "supabase/migrations/20261111003000_expand_kids_content_supported_types.sql",
-  "utf8",
-);
+const typesMigration = stripSqlComments(readFileSync("supabase/migrations/20261111003000_expand_kids_content_supported_types.sql", "utf8"));
 const typeConstraintStart = typesMigration.toLowerCase().indexOf(
   "add constraint kids_content_type_check",
 );
@@ -294,10 +292,10 @@ assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ ...localizedQuiz.questions[0], optionsEn: ["Allah", "   "] }] }, true), [], "blank translated answer choices must be rejected");
 assert.deepEqual(getKidsQuizQuestions({ questions: [{ text: "  ", options: ["A", "B"], correctAnswer: 0 }] }, false), [], "blank legacy Arabic questions must not render");
 
-const adminAction = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-const adminManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
-const imageField = readFileSync("src/features/admin/components/cloudinary-image-upload-field.tsx", "utf8");
-const cloudinaryUploadRoute = readFileSync("src/app/api/admin/cloudinary/image/route.ts", "utf8");
+const adminAction = stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"));
+const adminManager = stripComments(readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8"));
+const imageField = stripComments(readFileSync("src/features/admin/components/cloudinary-image-upload-field.tsx", "utf8"));
+const cloudinaryUploadRoute = stripComments(readFileSync("src/app/api/admin/cloudinary/image/route.ts", "utf8"));
 
 assert.ok(adminAction.includes("isKidsContentType(type)"), "the Kids admin action must use the shared supported-type contract");
 const typeLabelsStart = adminManager.indexOf("const typeLabels: Record<KidsContentType, string> = {");
@@ -319,21 +317,21 @@ assert.ok(adminAction.includes('content_en: value(formData, "content_en")'),
 // The detail surface is the route file plus the client component it renders; the client moved
 // out of page.tsx into kids-detail-client.tsx on 2026-12-15 and the detail logic moved with it.
 const kidsDetailPage = [
-  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
-  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8")),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8")),
 ].join("\n");
-const kidsQuizValidation = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
-const kidsDetailLayout = readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8");
+const kidsQuizValidation = stripComments(readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8"));
+const kidsDetailLayout = stripComments(readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8"));
 // The sitemap's entries are built in lib/seo/sitemap-entries and served by the route, and this guard is
 // about the builder's behaviour - that Kids URLs come from the visibility-aware resolver with a stable
 // canonical locale - not about which file holds it. It reads both, so the assertion survives the builder
 // moving between them, which it did on 19 December when the sitemap bake gave the builder a second caller.
-const kidsSitemap = [readFileSync("src/lib/seo/sitemap-entries.ts", "utf8"), readFileSync("src/app/sitemap.ts", "utf8")].join("\n");
-const kidsDetailApi = readFileSync("src/app/api/kids/content/[slug]/route.ts", "utf8");
-const kidsContentApi = readFileSync("src/app/api/kids/content/route.ts", "utf8");
-const kidsVideosApi = readFileSync("src/app/api/kids/videos/route.ts", "utf8");
-const kidsVideoListPage = readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8");
-const kidsVideoDetailPage = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
+const kidsSitemap = [stripComments(readFileSync("src/lib/seo/sitemap-entries.ts", "utf8")), stripComments(readFileSync("src/app/sitemap.ts", "utf8"))].join("\n");
+const kidsDetailApi = stripComments(readFileSync("src/app/api/kids/content/[slug]/route.ts", "utf8"));
+const kidsContentApi = stripComments(readFileSync("src/app/api/kids/content/route.ts", "utf8"));
+const kidsVideosApi = stripComments(readFileSync("src/app/api/kids/videos/route.ts", "utf8"));
+const kidsVideoListPage = stripComments(readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8"));
+const kidsVideoDetailPage = stripComments(readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8"));
 assert.ok(kidsVideoListPage.includes("getKidsGeneratedVideos(60)") && kidsVideoListPage.includes(".catch((error) => {"), "the public Kids video list must recover from Supabase read failures instead of returning HTTP 500");
 assert.ok(kidsVideoListPage.includes("videosUnavailable") && kidsVideoListPage.includes("مكتبة الفيديوهات غير متاحة مؤقتًا"), "the Kids video list must distinguish an unavailable backend from a genuinely empty library");
 assert.ok(kidsVideoDetailPage.includes("type KidsVideoLookup =") && kidsVideoDetailPage.includes("status: \"loaded\"") && kidsVideoDetailPage.includes("status: \"error\""), "the Kids detail loader must distinguish a database miss from a backend failure");
@@ -571,8 +569,8 @@ assert.deepEqual(
   "a non-empty array result ledger with no confirmed delivery must not fall back to target_platforms",
 );
 
-const socialPublisherSource = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
-const kidsCatalogPolicySource = readFileSync("src/features/social/services/kids-social-catalog-reconciliation.ts", "utf8");
+const socialPublisherSource = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
+const kidsCatalogPolicySource = stripComments(readFileSync("src/features/social/services/kids-social-catalog-reconciliation.ts", "utf8"));
 const kidsSocialSyncStart = socialPublisherSource.indexOf("async function syncKidsSocialPublicationToCatalog");
 const kidsSocialSyncEnd = socialPublisherSource.indexOf("async function markKidsCatalogSyncState", kidsSocialSyncStart);
 const kidsSocialSyncSource = kidsSocialSyncStart >= 0 && kidsSocialSyncEnd > kidsSocialSyncStart
@@ -798,7 +796,7 @@ assert.equal(
   "a live failed queue row must override stale catalog publication metadata",
 );
 
-const kidsSocialPostsApi = readFileSync("src/app/api/kids/social-posts/route.ts", "utf8");
+const kidsSocialPostsApi = stripComments(readFileSync("src/app/api/kids/social-posts/route.ts", "utf8"));
 // The route asked `process.env.VERCEL_ENV === "production"`, and VERCEL_ENV is never set on
 // Cloudflare Workers, so in production the route took the preview branch and answered an empty
 // feed: a misconfiguration presented as legitimate emptiness. The rule this asserts is that the
@@ -816,10 +814,10 @@ assert.equal(
   2,
   "Kids social queue and source lookups must reject malformed/empty HTTP bodies instead of returning a false empty feed",
 );
-const kidsHomePage = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const kidsVideoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
-const kidsVideoSocialDetailService = readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8");
-const kidsSocialQueryService = readFileSync("src/features/social/services/kids-video-social-query.ts", "utf8");
+const kidsHomePage = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
+const kidsVideoService = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
+const kidsVideoSocialDetailService = stripComments(readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8"));
+const kidsSocialQueryService = stripComments(readFileSync("src/features/social/services/kids-video-social-query.ts", "utf8"));
 assert.match(kidsVideoService, /resolveKidsVideoSocialPublicationForDetail/);
 assert.match(kidsVideoSocialDetailService, /loadKidsSocialQueueRows\(\[requestIdState\.id\], request\)/, "the Kids video detail route must reconcile every page of live social queue history using a validated request UUID");
 assert.match(kidsVideoSocialDetailService, /reason: "queue_read_failed"/, "the Kids video detail must preserve an explicit unavailable state when the queue read fails");
@@ -831,9 +829,9 @@ assert.match(kidsVideoService, /socialPublication:\s*socialPublicationResolution
 assert.match(kidsVideoDetailPage, /نص منشور مُجهّز/, "unpublished generated copy must be labelled as prepared copy, not a published post");
 assert.match(kidsVideoDetailPage, /لم يتم نشره بعد/, "the Kids video detail page must state when a generated caption has no confirmed platform delivery");
 assert.match(kidsVideoDetailPage, /تعذر التحقق من حالة النشر/, "the Kids video detail page must not label an unavailable social queue as unpublished");
-const kidsGamesAdminPage = readFileSync("src/app/(ar)/admin/kids/games/page.tsx", "utf8");
-const kidsLevelsAdminPage = readFileSync("src/app/(ar)/admin/kids/levels/page.tsx", "utf8");
-const kidsContentData = readFileSync("src/features/kids/data/content.ts", "utf8");
+const kidsGamesAdminPage = stripComments(readFileSync("src/app/(ar)/admin/kids/games/page.tsx", "utf8"));
+const kidsLevelsAdminPage = stripComments(readFileSync("src/app/(ar)/admin/kids/levels/page.tsx", "utf8"));
+const kidsContentData = stripComments(readFileSync("src/features/kids/data/content.ts", "utf8"));
 
 assert.match(adminAction, /age_appropriate: ageAppropriate/);
 assert.ok(adminAction.includes("buildKidsStoryAgeReviewPatch"), "age-review rejection must use the tested publication-state transition");
@@ -870,10 +868,10 @@ assert.ok(adminManager.includes('{ok ? totalCount === null ? `عرض ${rows.leng
 // `unavailable` prop. The property is the same one: an empty read and a failed read must not look alike.
 assert.ok(adminManager.includes("unavailable={!ok}"), "the Kids table must be told when the read failed");
 assert.ok(adminManager.includes('emptyTitle="لا توجد سجلات في قاعدة البيانات حتى الآن."'), "the Kids table must carry its own empty title");
-const adminTableSource = readFileSync("src/features/admin/components/ui/admin-table.tsx", "utf8");
+const adminTableSource = stripComments(readFileSync("src/features/admin/components/ui/admin-table.tsx", "utf8"));
 assert.ok(adminTableSource.includes('unavailable ? "البيانات غير متاحة حاليًا." : emptyTitle'), "AdminTable must prefer the unavailable message over the empty one");
 assert.ok(adminManager.includes('label="بيانات الاختبار (مطلوبة عند اختيار نوع اختبار)"'), "the quiz field must explain that quiz records require structured questions");
-const mediaAssetLimits = readFileSync("src/features/media/services/media-asset-limits.ts", "utf8");
+const mediaAssetLimits = stripComments(readFileSync("src/features/media/services/media-asset-limits.ts", "utf8"));
 assert.ok(imageField.includes("MAX_MEDIA_IMAGE_BYTES") && mediaAssetLimits.includes("3 * 1024 * 1024"), "the Kids server-action upload must use the shared 3 MB limit below the 4 MB action body limit");
 
 assert.ok(
@@ -902,7 +900,7 @@ assert.match(kidsDetailPage, /getKidsQuizQuestions/, "the detail page must use t
 assert.match(kidsDetailPage, /if \(!contentSlug\)/, "the detail loader must use its normalized slug consistently");
 assert.match(kidsDetailPage, /slug: contentSlug/, "the detail page must pass its normalized slug to the loader");
 assert.match(
-  readFileSync("src/lib/kids/content-detail-loader.ts", "utf8"),
+  stripComments(readFileSync("src/lib/kids/content-detail-loader.ts", "utf8")),
   /encodeURIComponent\(slug\)/,
   "the detail request must encode the normalized slug it was given",
 );
@@ -984,9 +982,9 @@ assert.ok(kidsLevelsAdminPage.includes("gamesReadable ?") && kidsLevelsAdminPage
 assert.ok(kidsLevelsAdminPage.includes("gamesReadable"), "the levels table must decide from the games read result");
 
 assert.match(adminManager, /name="published" type="checkbox" defaultChecked=\{false\}/, "Kids content must default to draft until an editor explicitly publishes it");
-const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8");
-const kidsSearchMigration = readFileSync("supabase/migrations/20261208210000_kids_content_in_the_library_search.sql", "utf8");
-const offlineExporter = readFileSync("scripts/export-offline-content.mjs", "utf8");
+const service = stripComments(readFileSync("src/features/kids/services/kids-content.ts", "utf8"));
+const kidsSearchMigration = stripSqlComments(readFileSync("supabase/migrations/20261208210000_kids_content_in_the_library_search.sql", "utf8"));
+const offlineExporter = stripComments(readFileSync("scripts/export-offline-content.mjs", "utf8"));
 type OfflineKidsRow = {
   type?: string;
   slug?: string;
@@ -1000,7 +998,7 @@ const offlineKidsSnapshot = JSON.parse(readFileSync("public/offline-content/v1/k
 const offlineManifest = JSON.parse(readFileSync("public/offline-content/v1/manifest.json", "utf8")) as OfflineManifest;
 assert.match(service, /published=eq\.true&is_active=eq\.true/, "public Kids queries must include active state");
 assert.match(service, /select=\*&published=eq\.true&is_active=eq\.true/, "the Kids page must preserve every active published content type");
-const kidsVisibilitySource = readFileSync("src/features/kids/services/kids-content-visibility.ts", "utf8");
+const kidsVisibilitySource = stripComments(readFileSync("src/features/kids/services/kids-content-visibility.ts", "utf8"));
 assert.match(kidsVisibilitySource, /metadata\.age_appropriate === true/, "public Kids story visibility must require explicit age-suitability approval");
 assert.ok(
   kidsContentServiceSource.includes("prepareKidsFallbackContent(dedupeBySlug(kidsContent))"),
@@ -1036,10 +1034,7 @@ assert.match(offlineExporter, /previous\.routes\.filter\(\(route\) => !blockedRo
 assert.match(kidsSearchMigration, /from public\.kids_content t, q[\s\S]*?t\.published and t\.is_active/, "AI retrieval must only use active, published Kids content");
 assert.match(kidsSearchMigration, /\(t\.type <> 'story' or t\.metadata->>'age_appropriate' = 'true'\)/, "AI retrieval must only use age-approved Kids stories");
 
-const migration = readFileSync(
-  "supabase/migrations/20261110212000_kids_content_public_read_respects_active_state.sql",
-  "utf8",
-);
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261110212000_kids_content_public_read_respects_active_state.sql", "utf8"));
 assert.match(migration, /drop policy if exists "kids_content_public_read"/i);
 assert.match(migration, /published\s+is\s+true[\s\S]*is_active\s+is\s+true/i, "public Kids RLS must require published and active content");
 assert.match(migration, /kids_content\.published\s+is\s+true[\s\S]*kids_content\.is_active\s+is\s+true/i, "the share counter must use the same published and active visibility contract");
@@ -1073,10 +1068,10 @@ assert.deepEqual(
   [],
   "English offline Kids content must require both an English title and body",
 );
-const kidsHomeOfflineSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
+const kidsHomeOfflineSource = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
 const kidsDetailOfflineSource = [
-  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
-  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8")),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8")),
 ].join("\n");
 assert.match(kidsHomeOfflineSource, /if \(!response\.ok\) \{[\s\S]*?setContentStatus\("error"\)[\s\S]*?return;/,
   "authoritative HTTP errors must remain unavailable rather than restoring stale Kids content");
@@ -1093,7 +1088,7 @@ assert.match(kidsDetailOfflineSource, /offlineAllowedForNetworkError: shouldUseO
 // The decision tree moved into the loader so it can be driven with a request that never
 // settles. The transport gate and the fail-closed rule are asserted on the loader, and
 // their behaviour is exercised in kids-content-detail-never-hangs.test.ts.
-const kidsDetailLoaderSourceForFallback = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
+const kidsDetailLoaderSourceForFallback = stripComments(readFileSync("src/lib/kids/content-detail-loader.ts", "utf8"));
 assert.match(kidsDetailLoaderSourceForFallback, /offlineAllowedForNetworkError\(error\)[\s\S]*?fromOffline/,
   "the detail loader must gate offline fallback on a fetch/body transport error");
 assert.doesNotMatch(kidsDetailOfflineSource, /catch \(error\)[\s\S]*?getOfflineKidsContentBySlug/,
@@ -1150,10 +1145,7 @@ await assert.rejects(
 );
 assert.equal(oversizedPage, 11, "the bounded Kids history scan must detect rows beyond its 5,000-row safety limit");
 
-const kidsVideoPublicReadMigration = readFileSync(
-  "supabase/migrations/20261114210000_restrict_public_kids_video_read_to_qa_passed.sql",
-  "utf8",
-);
+const kidsVideoPublicReadMigration = stripSqlComments(readFileSync("supabase/migrations/20261114210000_restrict_public_kids_video_read_to_qa_passed.sql", "utf8"));
 assert.match(kidsVideoPublicReadMigration, /DROP POLICY IF EXISTS videos_public_read ON public\.videos/i);
 assert.match(kidsVideoPublicReadMigration, /CREATE POLICY videos_public_read[\s\S]*?TO anon, authenticated[\s\S]*?published IS TRUE/i);
 assert.match(kidsVideoPublicReadMigration, /metadata IS NULL/i);
@@ -1174,7 +1166,7 @@ assert.doesNotMatch(
   /DELETE FROM public\.videos|TRUNCATE TABLE public\.videos|DROP TABLE public\.videos/i,
   "Kids video visibility hardening must preserve every existing video row",
 );
-const publicVideoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
+const publicVideoService = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
 assert.match(publicVideoService, /metadata->>audience=eq\.kids/);
 assert.match(publicVideoService, /metadata->>generator=eq\.zikr_internal_video_factory/);
 assert.match(publicVideoService, /metadata->>kidsVideoQaStatus=eq\.passed/);

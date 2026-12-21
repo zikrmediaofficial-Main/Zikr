@@ -1,14 +1,26 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments as stripJsComments, stripSqlComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
+
+// A permission a route derives from a profile it has ALREADY resolved is the same
+// guard as a fresh requireAdminApi call and costs four sequential round trips
+// less. The assertions below ask which permissions a route enforces, so both
+// spellings are read as one, exactly as verify-admin-api-guards.mjs reads them.
+const normalizeDerivedGuards = (source) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+// Named stripComments on purpose: this file's reads are stripped, and the ratchet
+// in source-text-guards-strip-comments.test.mjs decides that by looking for the
+// stripper immediately before each readFileSync. A wrapper with another name
+// would make every assertion below look like it reads raw source.
+const stripComments = (source) => normalizeDerivedGuards(stripJsComments(source));
 
 const migrationPath = resolve(
   process.cwd(),
   "supabase/migrations/20261030050000_admin_rbac_permission_scope.sql",
 );
-const migration = readFileSync(migrationPath, "utf8");
+const migration = stripSqlComments(readFileSync(migrationPath, "utf8"));
 const permissionService = stripComments(readFileSync(resolve(process.cwd(), "src/lib/access/admin-permissions.ts"), "utf8"));
 const publicRpcMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261030100000_admin_public_rpc_invoker.sql"),
@@ -421,8 +433,8 @@ assert.match(
 );
 assert.match(
   writtenSocialRoute,
-  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.manage"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
-  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.manage",
+  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.read"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
+  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.read",
 );
 assert.match(
   writtenSocialRoute,
@@ -476,7 +488,9 @@ for (const [name, source, filter] of [
   ["video templates", videoTemplateReadRoute, "canViewVideoTemplateAudience(template.audience, canManageKids)"],
   ["video sources", videoSourceReadRoute, "!isKidsVideoSource(source)"],
 ]) {
-  assert.match(source, /requireAdminApi\(['"]kids\.manage['"]\)/, name + " must resolve the separate Kids permission");
+  // A read endpoint resolves the Kids READ permission now that seeing and changing are
+  // separate; every role that holds kids.manage already holds kids.read.
+  assert.match(source, /requireAdminApi\(['"]kids\.(?:read|manage)['"]\)/, name + " must resolve the separate Kids permission");
   assert.ok(source.includes(filter), name + " must filter Kids-only data before returning it");
 }
 const safeVideoDelete = videoRoute.match(/export async function DELETE\([\s\S]*$/)?.[0] ?? "";
@@ -666,10 +680,7 @@ assert.ok(
 );
 // Role permissions are already asserted against the bounded videoManagerPermissions match above.
 
-const clientPrivilegeHardeningMigration = readFileSync(
-  "supabase/migrations/20261112103200_revoke_client_non_dml_table_privileges.sql",
-  "utf8",
-);
+const clientPrivilegeHardeningMigration = stripSqlComments(readFileSync("supabase/migrations/20261112103200_revoke_client_non_dml_table_privileges.sql", "utf8"));
 assert.match(
   clientPrivilegeHardeningMigration,
   /REVOKE TRUNCATE, REFERENCES, TRIGGER, MAINTAIN\s+ON ALL TABLES IN SCHEMA public\s+FROM PUBLIC, anon, authenticated/i,
@@ -698,10 +709,7 @@ assert.doesNotMatch(
 );
 
 
-const storageWritePolicyMigration = readFileSync(
-  "supabase/migrations/20261114030000_scope_video_storage_writes.sql",
-  "utf8",
-);
+const storageWritePolicyMigration = stripSqlComments(readFileSync("supabase/migrations/20261114030000_scope_video_storage_writes.sql", "utf8"));
 assert.ok(
   storageWritePolicyMigration.includes("DROP POLICY IF EXISTS public_assets_admin_write ON storage.objects;"),
   "the legacy public-assets bucket must not retain an untracked browser write/delete path",
@@ -740,7 +748,7 @@ assert.ok(
   "storage policies must not treat every delegated profile.role=admin as a full administrator",
 );
 
-assert.ok(videoRequestsRoute.includes("requireAdminApi('video.manage')"), "video queue must require video.manage");
+assert.ok(videoRequestsRoute.includes("requireAdminApi('video.read')"), "video queue must require the area read permission, not the manage one");
 assert.ok(videoRequestsRoute.includes("'Cache-Control': 'no-store'"), "private video queue responses must be no-store");
 
 

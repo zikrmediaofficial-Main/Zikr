@@ -53,6 +53,9 @@ const RUNNERS = {
   "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the sitemap artefact through public-asset, which carries the server-only guard.
   "sitemap-lastmod.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports the search service, which carries a server-only guard: without the server condition
+  // the import throws before any assertion runs, so the breaker test would fail for the wrong reason.
+  "search-index-breaker.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
   "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],

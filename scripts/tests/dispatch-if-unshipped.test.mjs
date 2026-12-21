@@ -91,3 +91,25 @@ for (const input of [
 }
 
 console.log("dispatch-if-unshipped: ok — five guards, each asserted");
+
+// A hold that leaves production behind main fails the run, and says the gap in the message. Before
+// this, the hold was a green run with its reason in a log line: on 2026-12-21 production served a
+// commit two hours older than main for twenty minutes while every lane watching the deploy assumed a
+// run was coming. The ceiling itself is untouched.
+{
+  const { holdGapMessage } = await import("../lib/dispatch-decision.mjs");
+  const served = "49679f947aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const main = "018d9f7fecccccccccccccccccccccccccccccccc";
+  const message = holdGapMessage({
+    served,
+    main,
+    reason: "already 3 automatic deploy dispatches in the last 24 hours (ceiling 2)",
+    newestDeploy: { id: 50793751533, head_sha: "5417ace7ffffffffffffffffffffffffffffffff", created_at: "2026-12-21T11:47:20Z" },
+  });
+  assert.match(message, /production serves 49679f94 and main is 018d9f7f/, "the message names both commits");
+  assert.match(message, /nothing was dispatched: already 3 automatic deploy dispatches/, "and the count that stopped it");
+  assert.match(message, /newest deploy run is 50793751533 on 5417ace7 at 2026-12-21T11:47:20Z/, "and the last attempt, so the length of the gap is visible");
+
+  assert.equal(holdGapMessage({ served, main: served, reason: "x", newestDeploy: null }), null, "a hold with nothing to do stays quiet");
+  assert.equal(holdGapMessage({ served: null, main, reason: "x", newestDeploy: null }), null, "an unreadable served commit cannot be called a gap");
+}

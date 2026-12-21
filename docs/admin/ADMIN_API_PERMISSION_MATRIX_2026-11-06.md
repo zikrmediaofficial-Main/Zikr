@@ -5,70 +5,71 @@
 | الطريقة | المسار | الصلاحية الخادمية |
 |---|---|---|
 | GET | `/api/admin/analytics` | `analytics.read` |
-| GET | `/api/admin/analytics/ga4/connect` | `analytics.read` |
 | GET | `/api/admin/analytics/ga4/callback` | `analytics.read` |
-| POST | `/api/admin/cloudinary/image` | `media.manage` |
+| GET | `/api/admin/analytics/ga4/connect` | `analytics.read` |
 | GET | `/api/admin/cloudinary/image` | رفض صريح 405 دون صلاحية أو أثر جانبي |
+| POST | `/api/admin/cloudinary/image` | `media.manage` |
 | GET | `/api/admin/content` | `content.manage` |
+| GET | `/api/admin/data-health` | بدون صلاحية |
 | GET | `/api/admin/media` | `media.manage` |
-| POST | `/api/admin/media` | `media.manage` |
 | PATCH | `/api/admin/media` | `media.manage` |
+| POST | `/api/admin/media` | `media.manage` |
 | GET | `/api/admin/overview` | `dashboard.view` |
-| POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access |
+| POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access. The exception to manage-on-write is deliberate: the caller is the admin layout's own tracker on every admin page, so requiring manage would 403 a reader's own page views |
 | POST | `/api/admin/secrets/export` | `settings.manage` — ينزّل نسخة نصية من كل المفاتيح؛ يشترط تأكيد الهوية بكلمة المرور أو تسجيل دخول خلال خمس دقائق قبل كل تصدير، ولا يُخزَّن الملف على الخادم |
 | GET | `/api/admin/sections` | `sections.manage` |
 | POST | `/api/admin/sections` | `sections.manage` |
-| GET | `/api/admin/site-audio` | `audio.manage` |
-| POST | `/api/admin/site-audio` | `audio.manage` |
-| PATCH | `/api/admin/site-audio` | `audio.manage` |
 | DELETE | `/api/admin/site-audio` | `audio.manage` |
+| GET | `/api/admin/site-audio` | `audio.manage` |
+| PATCH | `/api/admin/site-audio` | `audio.manage` |
+| POST | `/api/admin/site-audio` | `audio.manage` |
 | POST | `/api/admin/site-audio/upload` | `audio.manage` |
-| GET | `/api/admin/social/facebook/callback` | `social.manage`, `social.publish` (MFA step-up) — validates OAuth state and stores the verified Page credential only; it never resumes queued posts |
-| GET | `/api/admin/social/facebook/connect` | `social.manage` + `social.publish` MFA step-up — Page publishing + Insights permissions |
-| GET | `/api/admin/social` | `social.manage` — queue and connection management |
+| GET | `/api/admin/social` | `social.read` — queue and connection management |
 | POST | `/api/admin/social` | `social.manage` + `social.publish` — step-up required for sensitive actions |
-| GET | `/api/admin/social/written` | `social.manage` — written queue read; conditional `kids.manage` for Kids rows. Social-only managers receive only positively classified general posts; unknown legacy rows are hidden. |
-| POST | `/api/admin/social/written` | `social.manage` + `social.publish` — MFA step-up before generation dispatch; `kids.manage` is conditional for explicit Kids or auto source selection |
+| GET | `/api/admin/social/facebook/callback` | `social.read`, `social.publish` — validates OAuth state and stores the verified Page credential only; it never resumes queued posts |
+| GET | `/api/admin/social/facebook/connect` | `social.read`, `social.publish` — Page publishing + Insights permissions |
 | PATCH | `/api/admin/social/queue/[id]/text` | `social.publish` — correct the title or description of a row that is still queued, with a compare-and-set and one audit row; MFA step-up. The video, the schedule and the targets are refused by name: changing one of those is a re-placement, not an edit. |
-| POST | `/api/admin/video-generation/narration-upload` | `video.manage` |
-| GET | `/api/admin/video-clips` | `video.manage` |
-| POST | `/api/admin/video-clips` | `video.manage` — MFA step-up; clip is created pending |
+| GET | `/api/admin/social/tiktok/connect` | `social.publish` MFA step-up — publishing-capable OAuth |
+| GET | `/api/admin/social/written` | `social.read`, `kids.read` — written queue read; the Kids door on this read is `kids.read`. Social-only managers receive only positively classified general posts; unknown legacy rows are hidden. |
+| POST | `/api/admin/social/written` | `social.manage` + `social.publish` — MFA step-up before generation dispatch; `kids.manage` is conditional for explicit Kids or auto source selection |
+| GET | `/api/admin/social/youtube/callback` | `social.read`, `social.publish` — validates upload/read scopes and stores the publishing refresh token |
+| GET | `/api/admin/social/youtube/connect` | `social.read`, `social.publish` — publishing-capable OAuth |
+| GET | `/api/admin/video-clips` | `video.read` |
 | PATCH | `/api/admin/video-clips` | `video.manage` — MFA step-up; approve or retire only |
+| POST | `/api/admin/video-clips` | `video.manage` — MFA step-up; clip is created pending |
+| DELETE | `/api/admin/video-generation` | `video.delete` |
+| GET | `/api/admin/video-generation` | `video.read`, `kids.read` |
+| PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only; `security.manage` for the owner-only manual override — external publish retry returns HTTP 410 |
+| POST | `/api/admin/video-generation/narration-upload` | `video.manage` |
+| GET | `/api/admin/video-generation/prophet-candidates` | `video.read` |
+| GET | `/api/admin/video-generation/sources` | `video.read`, `kids.read` |
 | GET | `/api/admin/video-purge` | `video.delete` — dry-run preview only |
 | POST | `/api/admin/video-purge` | `video.delete` — MFA step-up before destructive cleanup |
-| GET | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids rows |
-| DELETE | `/api/admin/video-generation` | `video.delete` |
-| PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only; `security.manage` for the owner-only manual override — external publish retry returns HTTP 410 |
-| GET | `/api/admin/video-generation/prophet-candidates` | `video.manage` |
-| GET | `/api/admin/video-generation/sources` | `video.manage`; `kids.manage` for Kids sources |
-| GET | `/api/admin/social/tiktok/connect` | `social.publish` MFA step-up — publishing-capable OAuth |
-| GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
-| GET | `/api/admin/social/youtube/callback` | `social.manage`, `social.publish` (MFA step-up) — validates upload/read scopes and stores the publishing refresh token |
-| GET | `/api/admin/video/audio-defaults` | `video.manage` |
+| GET | `/api/admin/video/audio-defaults` | `video.read` |
 | POST | `/api/admin/video/audio-defaults` | `video.manage` |
-| GET | `/api/admin/video/automation-defaults` | `video.manage` |
+| GET | `/api/admin/video/automation-defaults` | `video.read` |
 | POST | `/api/admin/video/automation-defaults` | `video.manage` |
-| GET | `/api/admin/video/look-defaults` | `video.manage` |
+| GET | `/api/admin/video/look-defaults` | `video.read` |
 | POST | `/api/admin/video/look-defaults` | `video.manage` |
-| GET | `/api/admin/video/publish-defaults` | `video.manage` |
-| POST | `/api/admin/video/publish-defaults` | `video.manage` |
-| GET | `/api/admin/video/templates` | `video.manage`; `kids.manage` for Kids templates/previews |
-| POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
-| POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
-| POST | `/api/admin/video/requests/[id]/master` | `video.manage` (step-up); replaces the file a request points at and withdraws its review |
-| POST | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; places a finished handmade film and writes the queue row the publishers act on |
 | GET | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; reports placement state, which is publishing state |
-| POST | `/api/admin/video/switches` | `video.manage` (step-up); flips the automation or auto-publish switch, reason required |
+| POST | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; places a finished handmade film and writes the queue row the publishers act on |
+| GET | `/api/admin/video/publish-defaults` | `video.read` |
+| POST | `/api/admin/video/publish-defaults` | `video.manage` |
+| POST | `/api/admin/video/requests/[id]/master` | `video.manage` (step-up); replaces the file a request points at and withdraws its review |
 | POST | `/api/admin/video/slots` | `video.manage` (step-up); edits a publish slot, reason required, 503 while the slots migration is unapplied |
-| GET | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience |
-| PATCH | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience only |
+| POST | `/api/admin/video/switches` | `video.manage` (step-up); flips the automation or auto-publish switch, reason required |
+| GET | `/api/admin/video/templates` | `video.read`, `kids.read` |
+| POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
+| GET | `/api/admin/videos` | `video.read`, `kids.read` |
 | DELETE | `/api/admin/videos/[id]` | `video.delete`؛ و`kids.manage` إضافية لطلبات الأطفال؛ و`security.manage` للحذف الإجباري من المالك |
+| GET | `/api/admin/videos/[id]` | `video.read`, `kids.read` |
+| PATCH | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience only |
 | POST | `/api/admin/videos/[id]/project-copy` | `video.delete` MFA step-up؛ و`kids.manage` إضافية لطلبات الأطفال — حذف نسخة ZIKR فقط مع الحفاظ على المنشورات الخارجية |
+| POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
 | POST | `/api/admin/videos/create` | `video.manage`, `kids.manage` (Kids audience only) |
-| GET | `/api/admin/videos` | `video.manage`; `kids.manage` for Kids rows |
-| POST | `/api/admin/videos/upload` | `video.manage` |
-| GET | `/api/admin/videos/upload` | رفض صريح 405 دون صلاحية أو أثر جانبي |
 | POST | `/api/admin/videos/promo-render` | `video.manage` |
+| GET | `/api/admin/videos/upload` | رفض صريح 405 دون صلاحية أو أثر جانبي |
+| POST | `/api/admin/videos/upload` | `video.manage` |
 | POST | `/api/admin/youtube-facebook/register-media` | `media.manage` — retired, HTTP 410 |
 | POST | `/api/admin/youtube-facebook/upload-url` | `media.manage` — retired, HTTP 410 |
 

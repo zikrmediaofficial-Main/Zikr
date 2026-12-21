@@ -4,9 +4,9 @@
 **مصدر الحقيقة للتنقل:** `src/features/admin/config/navigation.ts`  
 **مصدر الحقيقة للصلاحيات:** `src/features/admin/services/permissions.ts`
 
-تعتمد اللوحة على 8 مناطق تنقل تشغيلية تضم 61 صفحة ظاهرة (منها لوحة التحكم المثبتة أعلى الشريط)، ولا قسم «اليوم» بينها. المكتبة والسير التحريري تبويبان داخل `/admin/content`، وعنواناهما القديمان يحوّلان إليه. لا توجد صفحات Redirect توافقية أو مسارات قديمة مفعلة. مصدر الحقيقة للمسارات هو `src/features/admin/config/navigation.ts`، بينما يربط `src/features/admin/config/modules.ts` كل مجال بمالكه وصلاحياته وجداوله دون إعادة تعريف المسارات. ملف التنقل هو المصدر المنفرد لترتيب الصفحات والأيقونات، بينما يرشّح `src/app/admin/layout.tsx` الروابط بحسب دور المستخدم. لا تُضاف روابط إلى قائمة الإدارة قبل وجود صفحة فعلية وفحص صلاحية خادمي.
+تعتمد اللوحة على 8 مناطق تنقل تشغيلية تضم 58 صفحة ظاهرة (منها لوحة التحكم المثبتة أعلى الشريط)، ولا قسم «اليوم» بينها. المكتبة والسير التحريري تبويبان داخل `/admin/content`، ومكتبة المقاطع والمحتوى الموثق تبويبان داخل `/admin/video/library`، والجودة والأداء تبويبان داخل `/admin/video/quality`، وعناوينها القديمة كلها تحوّل إلى التبويب الصحيح. لا توجد صفحات Redirect توافقية أو مسارات قديمة مفعلة. مصدر الحقيقة للمسارات هو `src/features/admin/config/navigation.ts`، بينما يربط `src/features/admin/config/modules.ts` كل مجال بمالكه وصلاحياته وجداوله دون إعادة تعريف المسارات. ملف التنقل هو المصدر المنفرد لترتيب الصفحات والأيقونات، بينما يرشّح `src/app/admin/layout.tsx` الروابط بحسب دور المستخدم. لا تُضاف روابط إلى قائمة الإدارة قبل وجود صفحة فعلية وفحص صلاحية خادمي.
 
-### مركز ZIKR OMNIS الموحد\n\nالمسار `/admin/omnis` هو بوابة القيادة المعمارية وسجل تنفيذ الخطة، ومحمي بصلاحية `system.manage`. يعرض 30 مركز تحكم بحالات صريحة (قائم/جزئي/مخطط) وسجل Supabase لمراحل OMNIS. لا يعني ظهور المركز أنه اكتمل؛ ويُسجل إغلاق كل نقطة فقط بعد Commit SHA صالح وملخص اختبارات. تحديث الحالات يتطلب Step-up MFA، ويُكتب في سجل الأحداث وسجل تدقيق الإدارة. مفاتيح المهام ثابتة، والإدراج لا يكرر الموجود.\n\n### المسارات الرسمية المضافة في مركز التشغيل
+### مركز ZIKR OMNIS الموحد\n\nالمسار `/admin/omnis` هو بوابة القيادة المعمارية وسجل تنفيذ الخطة، ومحمي بصلاحية `system.read`. يعرض 30 مركز تحكم بحالات صريحة (قائم/جزئي/مخطط) وسجل Supabase لمراحل OMNIS. لا يعني ظهور المركز أنه اكتمل؛ ويُسجل إغلاق كل نقطة فقط بعد Commit SHA صالح وملخص اختبارات. تحديث الحالات يتطلب Step-up MFA، ويُكتب في سجل الأحداث وسجل تدقيق الإدارة. مفاتيح المهام ثابتة، والإدراج لا يكرر الموجود.\n\n### المسارات الرسمية المضافة في مركز التشغيل
 
 هذه هي نقاط الدخول الوحيدة المعتمدة في لوحة الإدارة. أزيلت صفحات التحويل القديمة من شجرة App Router ومن ملف المسارات؛ الروابط القديمة المتداولة لم تعد مدعومة ويجب تحديث أي Bookmark أو تكامل خارجي إلى أحد المسارات التالية:
 
@@ -17,10 +17,10 @@
 - استوديو الفيديو: `/admin/video/studio` يُعرض بصلاحية `video.read`؛ التوليد والحفظ `video.manage`. هو الباب الوحيد لإنشاء الفيديو، ويضم لوحات: الإنشاء، المصادر، النصوص، الأصوات، المرئيات، الأصول والحقوق. تُفتح اللوحة عبر `?panel=`، والمسارات القديمة للمصادر والنصوص والأصوات والمرئيات والأصول تحوّل إليها.
 - مكتبة المحتوى الموثق: `/admin/video/studio/curated` تُعرض بصلاحية `video.read`؛ التعديل `video.manage`.
 - القوالب: `/admin/video/templates` بصلاحية `video.manage`.
-- ضبط الجودة: `/admin/video/qa` تُعرض بصلاحية `video.read`؛ الإجراءات `video.manage`.
+- الجودة والأداء: `/admin/video/quality` تُعرض بصلاحية `video.read`؛ الإجراءات `video.manage`.
 - مركز التحكم بالنشر: `/admin/video/control-centre` بصلاحية `video.manage`. يعرض حال كل وقت نشر وسببها والمهلة المشتقة من حدودها، ويسمح بثلاثة تغييرات فقط: مفتاحا التشغيل والنشر التلقائي، واستبدال ملف فيديو، وتحرير وقت نشر. كل تغيير منها يتطلب سببًا مكتوبًا، وكلٌّ منها يُسجَّل في سجل التدقيق. استبدال الملف يسحب مراجعة الملف القديم ويحفظ الملفين والسبب، فلا يُنشر الصف حتى تُراجع النسخة الجديدة.
 
-حُذفت عائلات `/admin/video-factory/*` و`/admin/ai-video/*` والمسارات القديمة `/admin/videos` و`/admin/alerts` و`/admin/control` و`/admin/media` و`/admin/audio/site-audio` و`/admin/social/youtube-import`؛ لا تبقى لها صفحات تحويل أو روابط في manifest. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة `/admin/social/written-studio` مساران مستقلان ضمن مجموعة «النشر والتواصل الاجتماعي»، ومحميان بصلاحية `social.manage`. توليد المنشورات المكتوبة منفصل عن مصنع الفيديو ويستخدم طابور Facebook الخاص بالمحتوى المكتوب. مكتبة الوسائط والذاكرة `/admin/memory` هي المسار التشغيلي الوحيد بصلاحية `media.manage`.
+حُذفت عائلات `/admin/video-factory/*` و`/admin/ai-video/*` والمسارات القديمة `/admin/videos` و`/admin/alerts` و`/admin/control` و`/admin/media` و`/admin/audio/site-audio` و`/admin/social/youtube-import`؛ لا تبقى لها صفحات تحويل أو روابط في manifest. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة `/admin/social/written-studio` مساران مستقلان ضمن مجموعة «النشر والتواصل الاجتماعي»، ومحميان بصلاحية `social.read`. توليد المنشورات المكتوبة منفصل عن مصنع الفيديو ويستخدم طابور Facebook الخاص بالمحتوى المكتوب. مكتبة الوسائط والذاكرة `/admin/memory` هي المسار التشغيلي الوحيد بصلاحية `media.read`.
 
 يوفر التخطيط بحثًا سريعًا مفلترًا حسب الدور عبر `Ctrl+K`، ويستخدم البحث في القائمة المكتبية والجوال ودليل الوحدات التطبيع نفسه للأحرف العربية واللاتينية. اختصار `/` يركز فقط حقل البحث المرئي حسب حجم الشاشة، بينما يبقى `Ctrl+K` مخصصًا للوحة الأوامر. يعرض التخطيط مسار الصفحة الحالي من مجموعات التنقل المرئية للدور، ويحتفظ دليل الوحدات بالمفضلة والصفحات الأخيرة على الجهاز دون إرسال هذه التفضيلات إلى الخادم.
 
@@ -34,12 +34,12 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/content` | المحتوى والمكتبة والتحرير | `content.manage` (تبويب المكتبة `library.manage`، تبويب التحرير `knowledge.manage`) |
-| `/admin/categories` | التصنيفات | `content.manage` |
-| `/admin/occasions` | المناسبات | `content.manage` |
-| `/admin/relations` | الربط بين المحتوى | `content.manage` |
-| `/admin/sections` | الأقسام وترتيبها | `sections.manage` |
-| `/admin/search` | البحث والفهرسة | `content.manage` |
+| `/admin/content` | المحتوى والمكتبة والتحرير | `content.read` (تبويب المكتبة `library.manage`، تبويب التحرير `knowledge.read`) |
+| `/admin/categories` | التصنيفات | `content.read` |
+| `/admin/occasions` | المناسبات | `content.read` |
+| `/admin/relations` | الربط بين المحتوى | `content.read` |
+| `/admin/sections` | الأقسام وترتيبها | `sections.read` |
+| `/admin/search` | البحث والفهرسة | `content.read` |
 
 ### المصادر والسيرة
 
@@ -47,11 +47,11 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/sources` | مصادر المحتوى | `sources.manage` |
-| `/admin/knowledge` | المعرفة الإسلامية | `knowledge.manage` |
-| `/admin/seerah` | السيرة النبوية | `knowledge.manage` |
-| `/admin/prophets` | الأنبياء | `prophets.manage` |
-| `/admin/battles` | الغزوات | `battles.manage` |
+| `/admin/sources` | مصادر المحتوى | `sources.read` |
+| `/admin/knowledge` | المعرفة الإسلامية | `knowledge.read` |
+| `/admin/seerah` | السيرة النبوية | `knowledge.read` |
+| `/admin/prophets` | الأنبياء | `prophets.read` |
+| `/admin/battles` | الغزوات | `battles.read` |
 
 ### الإنتاج
 
@@ -62,19 +62,16 @@
 | `/admin/video` | مركز الفيديو والإنتاج | `video.read` للعرض؛ الإنشاء والتعديل `video.manage` |
 | `/admin/video/requests` | طلبات الفيديو والطابور | `video.read` للعرض؛ القرارات `video.manage` |
 | `/admin/video/studio` | استوديو الفيديو | `video.read` للعرض؛ التوليد والحفظ `video.manage` |
-| `/admin/video/studio/curated` | المحتوى الموثق للفيديو | `video.read` للعرض؛ التعديل `video.manage` |
-| `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.read` للعرض؛ التسجيل `video.manage` |
-| `/admin/video/library` | مكتبة الفيديو | `video.read` للعرض؛ التعديل `video.manage` |
+| `/admin/video/library` | مكتبات الفيديو (المكتبة · المقاطع · المحتوى الموثق) | `video.read` للعرض؛ التعديل `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ الإصدارات `video.manage` |
-| `/admin/video/qa` | ضبط الجودة | `video.read` للعرض؛ الإجراءات `video.manage` |
-| `/admin/video/performance` | أداء الهوك | `video.read` |
-| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
-| `/admin/audio` | مركز الصوت | `audio.manage` |
-| `/admin/audio/quran` | تلاوات القرآن | `audio.manage` |
-| `/admin/audio/adhan` | الأذان | `audio.manage` |
-| `/admin/audio/tts` | تحويل النص إلى صوت | `audio.manage` |
-| `/admin/site-audio` | صوت الموقع والتذكيرات | `audio.manage` |
-| `/admin/memory` | مكتبة الوسائط والذاكرة | `media.manage` |
+| `/admin/video/quality` | الجودة والأداء | `video.read` للعرض؛ الإجراءات `video.manage` |
+| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.read` |
+| `/admin/audio` | مركز الصوت | `audio.read` |
+| `/admin/audio/quran` | تلاوات القرآن | `audio.read` |
+| `/admin/audio/adhan` | الأذان | `audio.read` |
+| `/admin/audio/tts` | تحويل النص إلى صوت | `audio.read` |
+| `/admin/site-audio` | صوت الموقع والتذكيرات | `audio.read` |
+| `/admin/memory` | مكتبة الوسائط والذاكرة | `media.read` |
 
 ### النشر
 
@@ -82,12 +79,12 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/social` | مركز النشر الاجتماعي | `social.manage` |
-| `/admin/social/written-studio` | مصنع المنشورات المكتوبة | `social.manage` |
+| `/admin/social` | مركز النشر الاجتماعي | `social.read` |
+| `/admin/social/written-studio` | مصنع المنشورات المكتوبة | `social.read` |
 | `/admin/video/control-centre` | مواعيد النشر | `video.read` للعرض؛ التغييرات `video.manage` |
-| `/admin/omnis/push` | حملات الإشعارات | `system.manage` |
+| `/admin/omnis/push` | حملات الإشعارات | `system.read` |
 | `/admin/analytics` | تحليلات المنصة | `analytics.read` |
-| `/admin/seo` | تحسين الظهور | `site.metadata.manage` |
+| `/admin/seo` | تحسين الظهور | `site.metadata.read` |
 
 ### عالم الأطفال
 
@@ -95,10 +92,10 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/kids` | محتوى الأطفال | `kids.manage` |
-| `/admin/kids/games` | الألعاب | `kids.manage` |
-| `/admin/kids/levels` | المستويات | `kids.manage` |
-| `/admin/kids/assets` | الأصول | `kids.manage` |
+| `/admin/kids` | محتوى الأطفال | `kids.read` |
+| `/admin/kids/games` | الألعاب | `kids.read` |
+| `/admin/kids/levels` | المستويات | `kids.read` |
+| `/admin/kids/assets` | الأصول | `kids.read` |
 
 ### التشغيل
 
@@ -108,12 +105,12 @@
 |---|---|---|
 | `/admin` | لوحة التحكم | `dashboard.view` |
 | `/admin/queues` | مركز الطوابير | `dashboard.view` |
-| `/admin/health` | صحة النظام | `system.manage` |
-| `/admin/notifications` | التنبيهات | `notifications.manage` |
-| `/admin/reminders` | التذكيرات | `notifications.manage` |
-| `/admin/automation` | التشغيل الآلي | `system.manage` |
-| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.manage` |
-| `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
+| `/admin/health` | صحة النظام | `system.read` |
+| `/admin/notifications` | التنبيهات | `notifications.read` |
+| `/admin/reminders` | التذكيرات | `notifications.read` |
+| `/admin/automation` | التشغيل الآلي | `system.read` |
+| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.read` |
+| `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
 
 ### النظام
 
@@ -122,12 +119,12 @@
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin/audit` | سجل التدقيق | `audit.read` |
-| `/admin/release` | مركز الإصدار | `release.manage` |
-| `/admin/android` | إصدار أندرويد | `android.manage` |
+| `/admin/release` | مركز الإصدار | `release.read` |
+| `/admin/android` | إصدار أندرويد | `android.read` |
 | `/admin/users` | المستخدمون والأدوار | `users.read` |
-| `/admin/security` | أمن لوحة الإدارة | `security.manage` |
-| `/admin/settings` | إعدادات الإدارة | `settings.manage` |
-| `/admin/secrets` | متغيرات التشغيل والأسرار | `settings.manage` |
+| `/admin/security` | أمن لوحة الإدارة | `security.read` |
+| `/admin/settings` | إعدادات الإدارة | `settings.read` |
+| `/admin/secrets` | متغيرات التشغيل والأسرار | `settings.read` |
 
 ### أدوات البناء
 
@@ -135,15 +132,15 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/omnis` | مركز القيادة والتحكم | `system.manage` |
-| `/admin/omnis/project` | مستكشف المشروع | `system.manage` |
-| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.manage` |
-| `/admin/omnis/pages` | منشئ الصفحات | `system.manage` |
-| `/admin/omnis/workflows` | مصمم سير العمل | `system.manage` |
-| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.manage` |
-| `/admin/omnis/agents` | وكلاء أومنيس | `system.manage` |
-| `/admin/omnis/code` | مركز تطوير الكود | `system.manage` |
-| `/admin/omnis/experience` | تجربة الموقع | `system.manage` |
+| `/admin/omnis` | مركز القيادة والتحكم | `system.read` |
+| `/admin/omnis/project` | مستكشف المشروع | `system.read` |
+| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.read` |
+| `/admin/omnis/pages` | منشئ الصفحات | `system.read` |
+| `/admin/omnis/workflows` | مصمم سير العمل | `system.read` |
+| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.read` |
+| `/admin/omnis/agents` | وكلاء أومنيس | `system.read` |
+| `/admin/omnis/code` | مركز تطوير الكود | `system.read` |
+| `/admin/omnis/experience` | تجربة الموقع | `system.read` |
 
 ## 2. نطاق الأدوار
 
@@ -154,7 +151,7 @@
 | `content_manager` | المحتوى والمعرفة والمكتبة والمصادر والأطفال والأقسام والوسائط والتحليلات وسجل التدقيق؛ لا تمنحه المصفوفة صلاحيات النشر الاجتماعي أو إدارة النظام/الأمن. |
 | `editor` | تحرير المحتوى ونشره ضمن مسارات التحرير المسموحة، دون حذف المحتوى أو صلاحيات النظام الحساسة. |
 | `video_manager` | إدارة الفيديو والوسائط وحذف عمليات الفيديو والتحليلات وسجل التدقيق. |
-| `social_manager` | إدارة النشر الاجتماعي وتنفيذه عبر `social.manage` و`social.publish`، دون صلاحيات إدارة أو حذف موارد توليد الفيديو. |
+| `social_manager` | إدارة النشر الاجتماعي وتنفيذه عبر `social.read` و`social.publish`، دون صلاحيات إدارة أو حذف موارد توليد الفيديو. |
 | `moderator` | المحتوى والمكتبة ومحتوى الأطفال والتحليلات وسجل التدقيق. |
 | `seo_manager` | إدارة بيانات الموقع العامة (SEO والصفحة الرئيسية وروابط التواصل) والمحتوى والتحليلات وسجل التدقيق؛ دون صلاحيات إعدادات النظام والأمن. |
 | `analyst` | القراءة التحليلية وسجل التدقيق فقط. |
@@ -171,7 +168,7 @@
 | التدقيق والإعدادات | `/admin/audit`, `/admin/settings` | `admin_audit_events`, `admin_settings`, `admin_rate_limits` | أحداث الإدارة تضاف عبر خدمة التدقيق؛ لا تسجل الرموز أو كلمات المرور أو مفاتيح السر. |
 | المحتوى والمعرفة | `/admin/content`, `/admin/library`, `/admin/editorial`, `/admin/knowledge` | `content_library`, `content_revisions`, `articles`, `stories`, `hadiths`, `duas`, `prophets`, `companions`, `scholars` | تُراجع صلاحية القراءة/التعديل/النشر مستقلة، ولا يكفي إخفاء الرابط من القائمة. |
 
-| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/studio`, `/admin/video/studio/curated`, `/admin/video/clips`, `/admin/video/templates`, `/admin/video/qa`, `/admin/video/performance`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
+| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/studio`, `/admin/video/studio/curated`, `/admin/video/clips`, `/admin/video/templates`, `/admin/video/quality`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
 | سجل المنصات التاريخي | غير ظاهر في التنقل | `social_publish_queue`, `social_sync_jobs`, `social_platform_credentials` | سجلات للقراءة والتدقيق فقط؛ لا مهام نشر جديدة ولا سياسات قراءة عامة لبيانات OAuth. |
 | الأطفال والألعاب | `/admin/kids` وما يتفرع عنها | `kids_content`, `kids_games`, `kids_game_levels`, `kids_game_questions`, `kids_game_results` وجداول التقدم والنتائج | تعديلات اللعب ونتائج الأطفال تُفحص بعقود الاختبار وسياسات RLS الخاصة بالمجال. |
 | الصوت | `/admin/audio`, `/admin/site-audio` | `site_audio_assets` ومصادر الصوت | تُختبر روابط الأصول وحالات فشل التحميل؛ لا تُعرض حالة نجاح وهمية عند فشل القراءة. |

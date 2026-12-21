@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
@@ -192,7 +192,7 @@ async function restoreGeneratedAssetPointer(requestId: string, prepared: Prepare
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireAdminApi('video.manage');
+    const auth = await requireAdminApi('video.read');
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const { id } = await context.params;
     if (!VIDEO_REQUEST_ID_PATTERN.test(id)) return NextResponse.json({ error: 'Video request not found' }, { status: 404 });
@@ -201,7 +201,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     );
     const item = result?.[0];
     if (!item) return NextResponse.json({ error: 'Video request not found' }, { status: 404 });
-    const kidsAuth = await requireAdminApi('kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.read');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     if (!canViewVideoRequestRow(item, canManageKids)) {
       return NextResponse.json({ error: 'Video request not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -252,7 +252,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       );
     }
     if (audience.audience === 'kids') {
-      const kidsAuth = await requireAdminApi('kids.manage');
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok) {
         return NextResponse.json({ error: kidsAuth.error }, { status: kidsAuth.status, headers: { 'Cache-Control': 'no-store' } });
       }
@@ -327,7 +327,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     // audit log first, then removes the links and the request. The generated file in
     // Cloudinary is left in place so the removal stays reversible.
     if (body.force === true) {
-      const ownerAuth = await requireAdminApi('security.manage');
+      const ownerAuth = profilePermission(auth.profile, 'security.manage');
       if (!ownerAuth.ok) return NextResponse.json({ error: ownerAuth.error }, { status: ownerAuth.status, headers: { 'Cache-Control': 'no-store' } });
       if (ownerAuth.profile.role !== 'admin' && ownerAuth.profile.role !== 'super_admin') {
         const reason = 'الحذف الإجباري متاح للمالك فقط.';
@@ -442,7 +442,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     const audience = resolveVideoRequestAudience(current.content);
     if (!audience.ok) return NextResponse.json({ error: 'بيانات جمهور الطلب غير صالحة؛ تم منع الحذف.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
     if (audience.audience === 'kids') {
-      const kidsAuth = await requireAdminApi('kids.manage');
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok || kidsAuth.profile.id !== auth.profile.id) {
         return NextResponse.json({ error: kidsAuth.ok ? 'Unauthorized' : kidsAuth.error }, { status: kidsAuth.ok ? 401 : kidsAuth.status, headers: { 'Cache-Control': 'no-store' } });
       }

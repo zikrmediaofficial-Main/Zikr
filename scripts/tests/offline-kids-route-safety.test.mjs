@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { getBlockedKidsRoutes, getPublishedKidsRoutes, isValidOfflineDatasetCount, resolveOfflineDatasetMinimum } from "../lib/offline-kids-route-safety.mjs";
 
 const previousRows = [
@@ -69,9 +70,9 @@ assert.deepEqual(
   ["/kids/current-approved-story", "/kids/current-double--hyphen", "/kids/current-game"],
   "newly published and approved Kids slugs must be added to the offline route manifest while unapproved stories stay excluded",
 );
-const exporter = readFileSync("scripts/export-offline-content.mjs", "utf8");
+const exporter = stripComments(readFileSync("scripts/export-offline-content.mjs", "utf8"));
 const serviceWorker = readFileSync("public/sw.js", "utf8");
-const offlinePack = readFileSync("src/lib/offline-pack.ts", "utf8");
+const offlinePack = stripComments(readFileSync("src/lib/offline-pack.ts", "utf8"));
 assert.ok(offlinePack.includes("resolveSafeOfflineRoute(route, origin)"), "client offline route filtering must use the same-origin validator");
 assert.ok(serviceWorker.includes('route.includes("\\\\")'), "service worker must reject raw backslashes before URL normalization");
 assert.ok(serviceWorker.includes("/%(?:2f|5c)/i.test(route)"), "service worker must reject encoded slash and backslash route separators");
@@ -149,7 +150,7 @@ assert.equal(isValidOfflineDatasetCount("kids", 0), true,
 assert.equal(isValidOfflineDatasetCount("articles", 0), false,
   "the offline verifier must continue rejecting empty non-Kids datasets");
 assert.equal(isValidOfflineDatasetCount("kids", -1), false);
-const offlineVerifier = readFileSync("scripts/verify-offline-content.mjs", "utf8");
+const offlineVerifier = stripComments(readFileSync("scripts/verify-offline-content.mjs", "utf8"));
 assert.ok(offlineVerifier.includes("isValidOfflineDatasetCount(name, definition.count)"),
   "offline verification must allow zero only for the Kids dataset");
 assert.match(exporter, /const apiKey = \(serviceRoleKey \|\| process\.env\.SUPABASE_ANON_KEY/,
@@ -182,9 +183,9 @@ assert.deepEqual(
   getPublishedKidsRoutes(committedKidsRows),
   "the committed offline manifest must include exactly the public Kids detail routes in the committed dataset",
 );
-const kidsValidationSource = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
-const clientRouteSafetySource = readFileSync("src/lib/offline-route-safety.ts", "utf8");
-const serverRouteSafetySource = readFileSync("scripts/lib/offline-kids-route-safety.mjs", "utf8");
+const kidsValidationSource = stripComments(readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8"));
+const clientRouteSafetySource = stripComments(readFileSync("src/lib/offline-route-safety.ts", "utf8"));
+const serverRouteSafetySource = stripComments(readFileSync("scripts/lib/offline-kids-route-safety.mjs", "utf8"));
 const canonicalTypeBlock = kidsValidationSource.match(/export const KIDS_CONTENT_TYPES = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
 const clientTypeBlock = clientRouteSafetySource.match(/const SAFE_KIDS_CONTENT_TYPES = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? "";
 const serverTypeBlock = serverRouteSafetySource.match(/const SAFE_KIDS_CONTENT_TYPES = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? "";
@@ -195,7 +196,7 @@ assert.deepEqual(readStringSet(clientTypeBlock), readStringSet(canonicalTypeBloc
 assert.deepEqual(readStringSet(serverTypeBlock), readStringSet(canonicalTypeBlock),
   "server offline export route safety must use exactly the supported Kids content types");
 
-const offlinePackSource = readFileSync("src/lib/offline-pack.ts", "utf8");
+const offlinePackSource = stripComments(readFileSync("src/lib/offline-pack.ts", "utf8"));
 const mergedRoutesStart = offlinePackSource.indexOf("function mergedRoutes");
 const mergedRoutesEnd = offlinePackSource.indexOf("async function fetchSupplementalRouteInventory", mergedRoutesStart);
 const mergedRoutesBody = offlinePackSource.slice(mergedRoutesStart, mergedRoutesEnd);
@@ -217,7 +218,7 @@ const hydrateBody = offlinePackSource.slice(hydrateStart);
 assert.match(hydrateBody, /isOfflineRouteInventoryComplete\(routeInventory, completion\.cachedRoutes\)/,
   "hydration must refresh when its cached route inventory contains stale extra routes");
 
-assert.match(readFileSync("scripts/export-offline-content.mjs", "utf8"),
+assert.match(stripComments(readFileSync("scripts/export-offline-content.mjs", "utf8")),
   /from '\.\/lib\/offline-kids-route-safety\.mjs'/,
   "the manually refreshed offline snapshot must use the Kids route revocation policy");
 

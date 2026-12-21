@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join } from "node:path";
 import { GAME_REGISTRY, type GameId } from "../../src/lib/games/registry";
 import { KIDS_GAME_ASSET_MANIFEST } from "../../src/lib/games/asset-manifest";
@@ -9,9 +10,9 @@ assert.deepEqual(Object.keys(KIDS_GAME_ASSET_MANIFEST).sort(), [...ids].sort(),
   "asset manifest must cover exactly the canonical game registry");
 const artworkPath = "src/features/kids/components/games/kids-game-art.tsx";
 const artwork = readFileSync(artworkPath, "utf8");
-const toneSource = readFileSync("src/lib/games/tone-feedback.ts", "utf8");
+const toneSource = stripComments(readFileSync("src/lib/games/tone-feedback.ts", "utf8"));
 const motionCss = readFileSync("src/features/kids/components/games/kids-game-motion.css", "utf8");
-const gameKit = readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8");
+const gameKit = stripComments(readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8"));
 const knownEvents = ["start", "move", "jump", "collect", "success", "miss", "gameOver"];
 for (const id of ids) {
   const entry = KIDS_GAME_ASSET_MANIFEST[id];

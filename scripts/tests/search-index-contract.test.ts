@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { isPublicSearchResultType } from "../../src/features/search/services/search-contract";
 import { mapPublicSearchRows } from "../../src/features/search/public-search-results";
 
-const migration = readFileSync(
+const migration = stripSqlComments(readFileSync(
   "supabase/migrations/20261030043335_arabic_full_text_search_v2.sql",
   "utf8",
-);
-const migration2 = readFileSync("supabase/migrations/20261030044153_arabic_search_surahs_and_content_library.sql", "utf8");
-const migration3 = readFileSync("supabase/migrations/20261030090000_article_tags_and_english_search.sql", "utf8");
-const search = readFileSync("src/features/search/services/search.ts", "utf8");
-const navigation = readFileSync("src/components/layout/mobile-nav.tsx", "utf8");
+));
+const migration2 = stripSqlComments(readFileSync("supabase/migrations/20261030044153_arabic_search_surahs_and_content_library.sql", "utf8"));
+const migration3 = stripSqlComments(readFileSync("supabase/migrations/20261030090000_article_tags_and_english_search.sql", "utf8"));
+const search = stripComments(readFileSync("src/features/search/services/search.ts", "utf8"));
+const navigation = stripComments(readFileSync("src/components/layout/mobile-nav.tsx", "utf8"));
 
 for (const table of [
   "articles", "hadiths", "duas", "quran_ayahs",
@@ -45,7 +46,7 @@ assert.ok(search.includes("mapPublicSearchRows(rows)"));
 assert.equal(isPublicSearchResultType("content"), true, "approved content-library search results must be retained");
 assert.equal(isPublicSearchResultType("ayah"), true, "Quran ayah results from the current search implementation must remain supported");
 assert.equal(isPublicSearchResultType("admin"), false, "unknown result types must be rejected");
-const searchResults = readFileSync("src/features/search/public-search-results.ts", "utf8");
+const searchResults = stripComments(readFileSync("src/features/search/public-search-results.ts", "utf8"));
 assert.ok(searchResults.includes("isPublicSearchResultType(type)"));
 assert.deepEqual(
   mapPublicSearchRows([
@@ -56,7 +57,7 @@ assert.deepEqual(
   ]),
   [{ id: "ok", type: "content", labelAr: "مادة", title: "مادة منشورة", subtitle: "مكتبة ذِكر", href: "/content/item" }],
 );
-const searchRoute = readFileSync("src/app/api/search/route.ts", "utf8");
+const searchRoute = stripComments(readFileSync("src/app/api/search/route.ts", "utf8"));
 const cachedResponse = searchRoute.slice(searchRoute.indexOf("if (cached &&"), searchRoute.indexOf("if (cached)"));
 const uncachedResponse = searchRoute.slice(searchRoute.indexOf("const outcome = await searchPage"), searchRoute.indexOf("} catch (error)"));
 assert.match(searchRoute, /const SEARCH_CACHE_HEADERS = \{[\s\S]*?["']Cache-Control["']\s*:\s*["']public, max-age=60, stale-while-revalidate=300["']/);

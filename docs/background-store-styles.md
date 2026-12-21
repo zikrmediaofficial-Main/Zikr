@@ -889,3 +889,203 @@ written into it. A thin vertical is a line, not a field of edges, and a push mag
 The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
 
 One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
+
+## The eye and the checks fail differently (decided 21 Dec, from two draws in one morning)
+
+Two plates were refused in one session for two different reasons, and neither check could have caught the other's
+failure. They belong together, because together they are the argument for keeping a person in the loop rather than
+replacing it with a threshold.
+
+**`clay-city-dawn` passed every number and was the wrong material.** Its first draw measured flat 0.082, bandStd
+32.4, warm 0.049/0.044, lamp 204 against frame 130, palette clean - all five clay checks - and came back as a
+plaster and terracotta diorama: smooth walls, repeated roof tiles, brick courses, clean masonry. What the checks
+measure is flatness, band structure, luminance, palette and edge content. None of them reads texture. A plasticine
+model and a plaster model of the same room have the same numbers, so there is no honest new threshold to write.
+
+**`shadow-city-night` had the right composition and failed the light.** Its first draw was refused by
+`groundIsLit` and `groundIsWarm` at ground p95 152 and warm-lit 0.12: the amber screen came back dim and murky, so
+a correct skyline read as a dark room rather than a lit paper screen. The checks caught that one, because a shadow
+plate's screen is the thing those two checks exist to hold, and the redraw measured p95 227 and warm-lit 0.268.
+
+So the rule is two-sided and neither side replaces the other. **A plate that passes every check is still looked at,
+and a draw that reads like the wrong substance is refused regardless of its numbers; a plate that reads right and
+fails a check is still refused by the check.** A refusal by eye is reported with its reason like any other.
+
+The prompt fix that came out of the clay case generalises to every drawn family: **name the wrong materials, not
+only the right one.** The first prompt said plasticine and pressed thumbprints; the redraw said "nothing that looks
+like plaster, styrofoam, stone or real roof tiles", listed slab edges, gouges and roofs pressed over a form rather
+than tiled, and closed the empty corner with roofs instead of sky. Naming only the right material leaves the model
+free to drift to the nearest photoreal neighbour, which is what it did.
+
+## A cell can be impossible on its composition, not its prompt
+
+`shadow-bridge-dusk` was drawn twice and refused twice, and the second refusal was not a wording problem.
+
+The first draw had the composition right - a cut arch with a balustrade, a tower with lit windows, two poplars,
+a river with ripple bands, a boat - and failed **groundIsWarm at warm-lit 0.222** (ground p95 232, dark 0.761):
+the screen was bright but cream rather than amber. The prompt was rewritten to name the wrong colours as well as
+the right ones (honey amber and warm ochre; never cream, white, pale) and the second draw failed **groundIsLit at
+p95 161 and groundIsWarm at 0.246** (dark 0.722, bright 0.08): warmer, and dimmer.
+
+The two checks pull against each other on this composition. `groundIsLit` wants a large lit area; `groundIsWarm`
+wants that area amber rather than cream, and an amber screen loses brightness as it gains colour. A bridge seen
+from the bank spends its upper half on a black arch, a tower and two poplars and its whole lower half on a dark
+river, which leaves a lit screen smaller than any town or mosque plate has. There is no wording that adds lit
+area to a composition that has removed it.
+
+So the cell is recorded as one that needs **a different composition, not a better prompt**: the bridge in
+daylight rather than at dusk, a narrower river, or a viewpoint that puts more lit ground in frame. A third draw
+written the same way would fail the same way, and the branch was dropped rather than pushed through.
+
+This is the general form of the clay lesson read from the other end. There, naming the material in the prompt
+turned a refusal into an instruction. Here the refusal is the picture's shape, and the instruction belongs to the
+composition before the prompt is written.
+
+## A flat family is not a broken family: the paper push, counted
+
+Three paper plates were refused their push in one afternoon - `paper-valley-morning` at 29.2%, `paper-shore-dusk`
+and `paper-field-morning` under the 50% floor - and three refusals in a row is where a check starts to look wrong
+for a style. So the family was counted rather than argued about.
+
+Of the eighteen paper-cut plates already in the store, **sixteen carry a push and pass it**. The floor is not
+hostile to cut paper. What separates the three refusals from those sixteen is the composition, not the material:
+all three are banded landscapes - a horizon, a sky band and a wide field of one tone - where a push magnifies the
+layers without moving an edge, so most pixels shift a little and few shift much. The sixteen that pass carry dense
+cut detail across the frame, grass and branches and roofs, and a push has something to magnify.
+
+The rule this leaves: **a paper plate takes a push when its frame is dense with cut edges, and sways when it is a
+band.** Nothing changes in the check. `paper-valley-morning`, `paper-shore-dusk` and `paper-field-morning` stay on
+sway, and a film that wants movement from one of them wants a different plate rather than a different move.
+
+**A naming fault found while counting, and fixed.** Those three plates had been entered under family `paper`, a
+family of their own, while the nineteen older ones carry `paper-cut`. Nothing failed, because the checker gives
+`paper` and `paper-cut` the same tests, but the count above first read "paper 0 of 3" as though the style could not
+push at all. The six scene rows are retagged to `paper-cut`. A family name that differs by a hyphen is still a
+different family to every script that groups by it.
+
+## An object mid-use, not merely present
+
+Three plates drawn on 21 December read better than the rest and the reason is the same in all three: each carries
+one object that implies a person and catches them **in the middle of doing something**. The cave mouth has a fire
+ring with a folded blanket beside it and two pots stacked by the wall. The treehouse has a bucket hanging on its
+pulley and a barrow half full of leaves, stopped mid-job. The bakery has flour sacks stacked against the wall and a
+hand cart half loaded, with the door standing open and warm light on the step.
+
+The distinction is the rule. **A barrel is scenery; a barrel with the tap running is a person who has just left.**
+A fence is scenery. A bucket on its rope, a cart half loaded, a door standing open, a pot still on the fire - those
+are the frames a caption can belong to, and they are what makes a plate read as somewhere a film can stand rather
+than as a picture of somewhere.
+
+So every new plate carries one object mid-use, named in the prompt before the draw rather than hoped for after it.
+The three above were named, and all three came back with the object doing its job.
+
+## Never reset a branch onto main
+
+A branch that is behind main gets **rebased**, or re-cut from main with its files re-applied. It does not get
+`git reset --hard origin/main`.
+
+On 21 December a plate branch was cut fifteen commits back, and resetting it onto main's head staged **114 files
+including twenty deletions** - the reversal of those fifteen commits, admin workflows and clay-series scripts among
+them. `reset --hard` does not fast-forward anything: it makes the branch's tree equal main's tree and then stages
+the difference as changes, which is exactly backwards when the branch's own commits are the thing worth keeping.
+The reset was caught by reading the staged file list, but a safety that depends on somebody looking is not a safety.
+
+Two habits, both cheap:
+
+- Before committing after any reset or rebase, run `git diff --cached --name-only | wc -l` and read the list. A diff
+  that touches `.github/workflows`, `docs/admin` or `scripts/clay-series` is wrong and the branch is stale.
+- To rebuild a stale plate branch: cut a fresh branch from `origin/main`, copy the plate files and prompts in, and
+  re-run the pipeline there. The store regenerates from the table, so nothing has to be replayed by hand.
+
+## The dark floor: the reading that separates a plate from the film art
+
+Three store clay plates were put beside three masters from the clay films at the same size. Two could cut
+into a film and one could not - the one that could not read chalky. Every statistic tried first failed to
+say why:
+
+| picture | lower-third mean | luma std | p5 | p95 |
+| --- | --- | --- | --- | --- |
+| film town-street | 80.7 | 34.4 | 24 | 137 |
+| film desert-valley | 87.6 | 39.2 | 43 | 164 |
+| film interior-room | 67.5 | 39.2 | 14 | 142 |
+| store street-day | 134.4 | 48.3 | 33 | 192 |
+| store cave-dusk | 74.1 | 54.0 | 18 | 192 |
+| store mountain-dawn | 102.3 | 48.9 | 55 | 209 |
+
+Contrast is not the problem: every store plate has a **wider** range than every master. Lower-third
+luminance is not the problem either - the plate the eye liked best has the brightest lower third of the six,
+because a bright lower third with a hard shadow across it reads as lit rather than washed.
+
+The reading that holds is **p5, the value the darkest five per cent of the frame sits at**. The films bottom
+out at 14 to 43. The two plates that cut in reach 18 and 33. The chalky one bottoms out at 55: there is no
+deep shadow anywhere in it. That is what "nothing dark in it" means when an eye says it, and it is a number
+a check can hold.
+
+So `check-plate.mjs` measures p5 and refuses above **45** - but only for the families the rule governs, and
+the exemptions are decisions rather than oversights:
+
+- **clay and painted: enforced.** Clay is the only family whose medium is the films' own, so a clay plate is
+  the one that can cut into a clay film. 5 of 44 clay plates and 9 of 31 painted are above the floor today.
+- **ink-wash and paper-cut: recorded, not enforced.** Ink on paper and cut paper are their own media with
+  their own value ranges; a dry ink wash is light by construction (11 of 21 above the floor). Redrawing them
+  to a clay film's key would be redrawing a different art form, and the films do not use those media.
+- **promo: recorded.** A ground behind type is not a place.
+- **kids and shadow: exempt.** 20 of 24 kids plates are above the floor because kids plates are bright
+  daylight by design; shadow plates are mostly black and pass trivially. A rule that refuses 20 of 24 of a
+  family is measuring the wrong property for that family, and the exemption is written next to the rule.
+
+One claim that was tested and did not survive: that the prompts had been drifting toward the film key as the
+incident and edges rules went in. By commit date, 31% of plates drawn before 21 December fail the floor and
+29% drawn on it do - no trend. Three plates that happened to line up with recency were not a family.
+
+## What the dark floor is a proxy for, and where it stops working
+
+The floor is **p5 <= 45**, and it is not the property anyone cares about. The property is: will a caption
+read over this plate? p5 was standing in for that, and it works for media that can put a real black in the
+frame - clay, painted, and cut paper.
+
+It does not work for a paper medium. An ink wash is mostly paper at 230-plus, so its fifth percentile is set
+by the paper and not by the drawing. `ink-wash-harbour-dawn` was redrawn with an explicit deep-black clause
+and moved from p5 66 to 61: still above the floor, because reaching 45 would need about a twentieth of the
+frame near-black, which is a woodblock rather than an ink wash. The family's readings say the same thing -
+water-dawn 114, shore-overcast 104, sky-day 70.
+
+So: **the floor stays for the media that can meet it, and the paper mediums are judged on the thing we
+actually care about.** Until the caption-legibility detector stops measuring the scrim's own ramp, the three
+ink-wash plates that would actually fail behind type are held out of rotation in `emit-picker-store.mjs`
+(`NOT_IN_ROTATION`), with the reason written beside each one, rather than redrawn or deleted.
+
+The honest acceptance test, when the detector is ready, is legibility on the composite - the plate, the
+scrim and the type together - for every family, and then p5 can retire to being a diagnostic. Nobody should
+re-derive a p5 floor for ink-wash in the meantime; that experiment has been run twice and the answer is the
+medium, not the prompt.
+## A snapshot of a measurement is not the measurement
+
+The catalogue records, per clip, the hash of the plate file the motion numbers were measured on
+(`storage.plateSha256`). The picker's store is emitted from the catalogue, so the emitter already refuses to
+admit a clip whose recorded hash is not the file's - but the emitter runs when somebody runs it, and the
+catalogue that sits in the repo is a snapshot. Redraw a plate in place and the snapshot goes on describing
+the picture that was there before, the store keeps picking it, and every check in CI is looking somewhere
+else.
+
+So `check-plate-shas.mjs` recomputes both layers: every scene row's hash against its file, and the
+catalogue's hash for **every clip the picker's store admits**, against the same file. It also refuses when
+the store and the catalogue name two different paths for one plate, because a hash of the wrong file agrees
+with itself.
+
+The test runs the guard against a doctored copy of the catalogue with one hash replaced, and requires the
+refusal. A guard that has never refused anything is a claim, not a check.
+
+## The store is on the site, and not on Cloudinary, and the record says why
+
+At 21:20 the store was asked for "saved on Cloudinary and on the site". The site half is satisfied: the
+plates are in the repository and ship with it. The Cloudinary half is not, and it is not an oversight -
+176 of 185 plates carry `cloudinary: null`. Since that request the project moved films off Cloudinary onto
+the release as the credits ran out, so publishing 176 plates would spend credits against a newer decision
+to satisfy an older sentence.
+
+What makes this safe rather than merely convenient is that nothing reads the field: no file under `src`
+loads the catalogue or the picker store, and the only consumer, the render job, opens the repo file. So a
+null here is a delivery copy for a consumer that does not exist yet, not a broken image on a page anyone
+can open. The field gets filled when something reads it. It should be said out loud to the owner once, with
+the reason, rather than left for him to find an empty column and guess.

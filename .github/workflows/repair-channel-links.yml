@@ -1,0 +1,152 @@
+name: ZIKR Repair Channel Links
+
+# The channel-first repair pass. scripts/jobs/repair-channel-links.ts has existed since 13 December
+# and nothing dispatched it: refresh-published-links.yml runs a different script (the row-first one),
+# which is why its name reads like this job's entry point and is not. So the class split that decides
+# the repair pass could not be produced, and 820 was quoted for three days as if it were a measurement.
+# This is the entry point, and it is the only thing this workflow adds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        # No default on purpose. A rehearsal and a rewrite of descriptions already published on the
+        # channel must not be one keystroke apart: the operator states which one this is.
+        description: "dry reads the channel and reports; live rewrites published descriptions"
+        required: true
+        type: choice
+        options: [dry, live]
+      quota_units:
+        description: "YouTube quota units THIS run may spend (50 per description edit, max 10000)"
+        required: true
+        type: string
+        default: "9000"
+      confirmation:
+        description: "Type REPAIR_CHANNEL_LINKS to authorize rewriting published descriptions"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # Two live passes at once would spend the same quota twice and disagree about the same
+  # descriptions. Not cancelled in progress either: a half-finished pass is resumable, but only if
+  # it is allowed to record what it did.
+  group: zikr-repair-channel-links
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    # The live path rewrites descriptions on his channel, so it runs from main only. A dry run reads
+    # and writes nothing, and is allowed from main too - there is no reason to rehearse other code
+    # against the live channel.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      REPAIR_LINK_MODE: ${{ inputs.mode }}
+      REPAIR_LINK_QUOTA_UNITS: ${{ inputs.quota_units }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Require typed confirmation before rewriting published descriptions
+        if: inputs.mode == 'live'
+        shell: bash
+        env:
+          REPAIR_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "${REPAIR_CONFIRMATION}" = "REPAIR_CHANNEL_LINKS" || {
+            echo "::error::Rewriting published descriptions requires typed confirmation REPAIR_CHANNEL_LINKS." >&2
+            exit 1
+          }
+
+      - name: Validate the credentials this job needs
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          test -z "$missing" || {
+            echo "::error::Missing required secret(s):$missing" >&2
+            exit 1
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      - name: Repair channel links
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          # The mode the script will actually read, printed before it runs, so the log and the
+          # summary both say which one this was even if the run dies half way through.
+          echo "Mode: ${REPAIR_LINK_MODE}. Budget for this run: ${REPAIR_LINK_QUOTA_UNITS} quota units."
+          pnpm exec tsx scripts/jobs/repair-channel-links.ts | tee /tmp/repair-channel-links.log
+
+      - name: Summarise what the run did
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log=/tmp/repair-channel-links.log
+          # The mode this run actually used, not the mode the workflow was configured for. A live run
+          # must never be readable afterwards as a rehearsal, and a rehearsal must never read as a
+          # rewrite that found nothing to do.
+          {
+            echo "### Repair channel links"
+            echo ""
+            echo "**Mode: ${REPAIR_LINK_MODE}** - budget ${REPAIR_LINK_QUOTA_UNITS} quota units"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$log" ]; then
+            split=$(grep -o '\[repair-channel-links\] candidates by class: {.*}' "$log" | tail -1 || true)
+            final=$(grep -o '\[repair-channel-links\] {.*}' "$log" | tail -1 || true)
+            {
+              echo '```'
+              [ -n "$split" ] && echo "${split}"
+              [ -n "$final" ] && echo "${final}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # The run must record what it did in the same act as doing it. A pass that stops on the
+          # quota ceiling prints the summary it reached; a pass that dies without one has told us
+          # nothing, and a green run must not be able to mean that.
+          grep -q '\[repair-channel-links\] {' "$log" 2>/dev/null || {
+            echo "::error::the pass ended without printing its summary, so what it did is unknown" >&2
+            exit 1
+          }
