@@ -1,0 +1,57 @@
+name: ZIKR Free-tier Budget Guard
+
+# The budget is judged here, on its own schedule, and it is the only place a budget failure
+# blocks anything.
+#
+# It used to block the release as well, inside release-finalization.yml. On 21 December 2026
+# that cost a red run on a deploy that had already succeeded: release 50748736479 shipped
+# 9b8efa93, its deploy job was green end to end, production served the approved commit, and the
+# run was red because the guard judged the PREVIOUS complete UTC day (collect-free-tier-usage.mjs,
+# previousUtcDay) and that day was over budget. It stopped nothing and it made red mean something
+# other than "the deploy failed".
+#
+# So the numbers still get read, and a critical row still fails a run - here, where failing is
+# the whole point and nobody has to work out which half of the pipeline it is about.
+on:
+  schedule:
+    # 04:17 UTC, after the previous UTC day has closed and its figures have settled.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-tier-budget
+  cancel-in-progress: false
+
+jobs:
+  budget:
+    name: Previous UTC day against the free-plan caps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          # Nothing is installed here, so there is nothing to cache.
+          package-manager-cache: false
+
+      - name: Collect the previous UTC day and judge it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
+          node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md | tee /tmp/free-tier.md
+          cat /tmp/free-tier.md >> "$GITHUB_STEP_SUMMARY"
+          # Name the day independently of the render, so the failure line always says which day
+          # these figures describe.
+          node -e 'const u=require("/tmp/free-tier-usage.json");const notes=Object.values(u.services||{}).map((s)=>s&&s.note).filter(Boolean);console.log("Measured: "+[...new Set(notes)].join("; "))'
+          # The render above names the day each row measured. This call is the verdict: a critical
+          # row exits 2, and with set -e that fails the job, so the scheduled run goes red and the
+          # scheduled-workflow alarm sees it.
+          node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical
