@@ -962,3 +962,19 @@ family of their own, while the nineteen older ones carry `paper-cut`. Nothing fa
 `paper` and `paper-cut` the same tests, but the count above first read "paper 0 of 3" as though the style could not
 push at all. The six scene rows are retagged to `paper-cut`. A family name that differs by a hyphen is still a
 different family to every script that groups by it.
+
+## An object mid-use, not merely present
+
+Three plates drawn on 21 December read better than the rest and the reason is the same in all three: each carries
+one object that implies a person and catches them **in the middle of doing something**. The cave mouth has a fire
+ring with a folded blanket beside it and two pots stacked by the wall. The treehouse has a bucket hanging on its
+pulley and a barrow half full of leaves, stopped mid-job. The bakery has flour sacks stacked against the wall and a
+hand cart half loaded, with the door standing open and warm light on the step.
+
+The distinction is the rule. **A barrel is scenery; a barrel with the tap running is a person who has just left.**
+A fence is scenery. A bucket on its rope, a cart half loaded, a door standing open, a pot still on the fire - those
+are the frames a caption can belong to, and they are what makes a plate read as somewhere a film can stand rather
+than as a picture of somewhere.
+
+So every new plate carries one object mid-use, named in the prompt before the draw rather than hoped for after it.
+The three above were named, and all three came back with the object doing its job.
