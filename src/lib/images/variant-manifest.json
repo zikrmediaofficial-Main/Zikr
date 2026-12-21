@@ -1127,6 +1127,34 @@
     "width": 1280,
     "height": 720
   },
+  "/kids/games/scene-letter-table.webp": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2560,
+    "height": 1440
+  },
+  "/kids/games/scene-memory-room.webp": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2560,
+    "height": 1440
+  },
   "/kids/games/scene-moon-sky.webp": {
     "widths": [
       320,
@@ -1156,6 +1184,48 @@
     "height": 1440
   },
   "/kids/games/scene-night-garden.webp": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2560,
+    "height": 1440
+  },
+  "/kids/games/scene-quiz-corner.webp": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2560,
+    "height": 1440
+  },
+  "/kids/games/scene-verse-niche.webp": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2560,
+    "height": 1440
+  },
+  "/kids/games/scene-wudu-court.webp": {
     "widths": [
       320,
       390,
