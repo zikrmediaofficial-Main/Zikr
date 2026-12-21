@@ -488,7 +488,9 @@ for (const [name, source, filter] of [
   ["video templates", videoTemplateReadRoute, "canViewVideoTemplateAudience(template.audience, canManageKids)"],
   ["video sources", videoSourceReadRoute, "!isKidsVideoSource(source)"],
 ]) {
-  assert.match(source, /requireAdminApi\(['"]kids\.manage['"]\)/, name + " must resolve the separate Kids permission");
+  // A read endpoint resolves the Kids READ permission now that seeing and changing are
+  // separate; every role that holds kids.manage already holds kids.read.
+  assert.match(source, /requireAdminApi\(['"]kids\.(?:read|manage)['"]\)/, name + " must resolve the separate Kids permission");
   assert.ok(source.includes(filter), name + " must filter Kids-only data before returning it");
 }
 const safeVideoDelete = videoRoute.match(/export async function DELETE\([\s\S]*$/)?.[0] ?? "";
@@ -746,7 +748,7 @@ assert.ok(
   "storage policies must not treat every delegated profile.role=admin as a full administrator",
 );
 
-assert.ok(videoRequestsRoute.includes("requireAdminApi('video.manage')"), "video queue must require video.manage");
+assert.ok(videoRequestsRoute.includes("requireAdminApi('video.read')"), "video queue must require the area read permission, not the manage one");
 assert.ok(videoRequestsRoute.includes("'Cache-Control': 'no-store'"), "private video queue responses must be no-store");
 
 

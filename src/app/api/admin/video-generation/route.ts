@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const VIDEO_REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  const auth = await requireAdminApi('video.manage');
+  const auth = await requireAdminApi('video.read');
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   // The newest 500 rows, six columns, not the whole row.
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       content: unknown;
     }>>(`/rest/v1/video_generation_requests?select=${select}&order=created_at.desc&limit=500${sinceFilter}`);
 
-    const kidsAuth = profilePermission(auth.profile, 'kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.read');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     const items = (rows ?? []).filter((row) => canViewVideoRequestRow(row, canManageKids));
     const counts = { total: items.length, pending: 0, processing: 0, completed: 0, failed: 0 };

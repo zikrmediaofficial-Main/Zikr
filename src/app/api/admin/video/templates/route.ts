@@ -74,10 +74,10 @@ async function getVersion(versionId: string) {
 }
 
 export async function GET() {
-  const auth = await requireAdminApi("video.manage");
+  const auth = await requireAdminApi("video.read");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { "Cache-Control": "no-store" } });
 
-  const kidsAuth = profilePermission(auth.profile, 'kids.manage');
+  const kidsAuth = profilePermission(auth.profile, 'kids.read');
   const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
 
   try {

@@ -234,7 +234,7 @@ for (const previouslyRegisteredAsset of [
 assert.match(visualCatalogMigration, /REVOKE ALL ON FUNCTION public\.admin_create_video_template_version/);
 assert.match(visualCatalogMigration, /GRANT EXECUTE ON FUNCTION public\.admin_create_video_template_version/);
 
-assert.match(api, /requireAdminApi\("video\.manage"\)/);
+assert.match(api, /requireAdminApi\("video\.read"\)/, "the template GET must ask for the area read permission");
 const templateGetHandler = api.slice(api.indexOf("export async function GET"), api.indexOf("export async function POST"));
 assert.match(templateGetHandler, /if \(!auth\.ok\)[\s\S]*?Cache-Control[\s\S]*?no-store/, "template GET auth failures must be no-store");
 assert.match(templateGetHandler, /status: 500[\s\S]*?Cache-Control[\s\S]*?no-store/, "template GET failures must be no-store");
@@ -242,7 +242,7 @@ assert.match(templateGetHandler, /status: 500[\s\S]*?Cache-Control[\s\S]*?no-sto
 for (const action of ["create-version", "approve-version", "activate-version", "preview-version"]) {
   assert.ok(api.includes(action), `template API action ${action} missing`);
 }
-assert.match(templateGetHandler, /requireAdminApi\("kids\.manage"\)/, "Kids templates and previews must be hidden from general-only video managers");
+assert.match(templateGetHandler, /requireAdminApi\("kids\.(?:read|manage)"\)/, "Kids templates and previews must be hidden from general-only video managers");
 const templatePostHandler = api.slice(api.indexOf("export async function POST"));
 assert.equal(templatePostHandler.split('requireAdminApi("kids.manage")').length - 1, 4, "Every Kids template mutation and preview must require kids.manage");
 for (const [action, nextAction] of [

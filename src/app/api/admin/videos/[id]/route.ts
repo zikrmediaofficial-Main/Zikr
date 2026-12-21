@@ -192,7 +192,7 @@ async function restoreGeneratedAssetPointer(requestId: string, prepared: Prepare
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireAdminApi('video.manage');
+    const auth = await requireAdminApi('video.read');
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const { id } = await context.params;
     if (!VIDEO_REQUEST_ID_PATTERN.test(id)) return NextResponse.json({ error: 'Video request not found' }, { status: 404 });
@@ -201,7 +201,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     );
     const item = result?.[0];
     if (!item) return NextResponse.json({ error: 'Video request not found' }, { status: 404 });
-    const kidsAuth = profilePermission(auth.profile, 'kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.read');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     if (!canViewVideoRequestRow(item, canManageKids)) {
       return NextResponse.json({ error: 'Video request not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
