@@ -44,7 +44,14 @@ assert.doesNotMatch(probe, /console\.log\(/, "and it must not write at console.l
 // second half on 19 December and the entry point was renamed with it, so a search for the old name
 // reported "the probe must be called" about a probe that was being called on every request.
 const callSite = worker.search(/const probe = startApiProbe\(url, request\);/);
-const handler = worker.search(/return finish\(await \(openNextWorker as \{ fetch/);
+// Found by the call, not by the wrapper around it. The dispatch used to be written inline as
+// `return finish(await (openNextWorker as { fetch }).fetch(...))`; it now runs inside
+// withResponseSource and its result reaches finish through withSourceHeader. The invariant is the
+// same in both shapes - the handler's result is what finish() closes the probe around - so the check
+// looks for the dispatch, then for the finish() that comes after it, rather than for one expression.
+const dispatch = worker.search(/\(openNextWorker as \{ fetch: ExportedHandlerFetchHandler \}\)\.fetch\(request, env, ctx\)/);
+assert.ok(dispatch !== -1, "the OpenNext handler dispatch must still exist");
+const closes = dispatch === -1 ? -1 : worker.indexOf("return finish(", dispatch);
+assert.ok(closes > dispatch, "the dispatch must be wrapped so its probe closes");
 assert.ok(callSite !== -1, "the probe must be called");
-assert.ok(handler !== -1, "the OpenNext handler dispatch must still exist, wrapped so its probe closes");
-assert.ok(callSite < handler, "the probe must be called BEFORE the handler, so a killed invocation still leaves its line");
+assert.ok(callSite < dispatch, "the probe must be called BEFORE the handler, so a killed invocation still leaves its line");
