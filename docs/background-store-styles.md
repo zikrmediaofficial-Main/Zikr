@@ -889,3 +889,30 @@ written into it. A thin vertical is a line, not a field of edges, and a push mag
 The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
 
 One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
+
+## The eye and the checks fail differently (decided 21 Dec, from two draws in one morning)
+
+Two plates were refused in one session for two different reasons, and neither check could have caught the other's
+failure. They belong together, because together they are the argument for keeping a person in the loop rather than
+replacing it with a threshold.
+
+**`clay-city-dawn` passed every number and was the wrong material.** Its first draw measured flat 0.082, bandStd
+32.4, warm 0.049/0.044, lamp 204 against frame 130, palette clean - all five clay checks - and came back as a
+plaster and terracotta diorama: smooth walls, repeated roof tiles, brick courses, clean masonry. What the checks
+measure is flatness, band structure, luminance, palette and edge content. None of them reads texture. A plasticine
+model and a plaster model of the same room have the same numbers, so there is no honest new threshold to write.
+
+**`shadow-city-night` had the right composition and failed the light.** Its first draw was refused by
+`groundIsLit` and `groundIsWarm` at ground p95 152 and warm-lit 0.12: the amber screen came back dim and murky, so
+a correct skyline read as a dark room rather than a lit paper screen. The checks caught that one, because a shadow
+plate's screen is the thing those two checks exist to hold, and the redraw measured p95 227 and warm-lit 0.268.
+
+So the rule is two-sided and neither side replaces the other. **A plate that passes every check is still looked at,
+and a draw that reads like the wrong substance is refused regardless of its numbers; a plate that reads right and
+fails a check is still refused by the check.** A refusal by eye is reported with its reason like any other.
+
+The prompt fix that came out of the clay case generalises to every drawn family: **name the wrong materials, not
+only the right one.** The first prompt said plasticine and pressed thumbprints; the redraw said "nothing that looks
+like plaster, styrofoam, stone or real roof tiles", listed slab edges, gouges and roofs pressed over a form rather
+than tiled, and closed the empty corner with roofs instead of sky. Naming only the right material leaves the model
+free to drift to the nearest photoreal neighbour, which is what it did.
