@@ -168,9 +168,19 @@ for (const record of records) {
   const png = PNG.sync.read(readFileSync(image));
   const passing = [];
   const failing = [];
+  const refused = [];
   for (const box of record.boxes) {
     const sample = measureBox(png, box);
-    if (!sample) continue;
+    if (!sample) {
+      refused.push({ label: box.label, why: "the box falls outside the image" });
+      continue;
+    }
+    // A box with no glyph is not a number: it is a capture that did not read the element, and it is
+    // printed and counted rather than turned into a 1:1 entry in the baseline.
+    if (sample.noGlyph) {
+      refused.push({ label: box.label, why: `no glyph in the box (one colour, rgb(${sample.bg.join(",")}))` });
+      continue;
+    }
     const entry = { label: box.label, text: box.text ?? "", ratio: Number(sample.ratio.toFixed(2)), fg: sample.fg, bg: sample.bg, width: record.width };
     (entry.ratio < FLOOR ? failing : passing).push(entry);
   }
@@ -180,8 +190,11 @@ for (const record of records) {
   else delete pages[record.route];
   if (failing.length) belowFloor[record.route] = failing;
   else delete belowFloor[record.route];
+  for (const item of refused) console.log(`[contrast:capture] ${record.route} @${record.width}px: refused ${item.label} - ${item.why}`);
   summary.push({
     route: record.route,
+    refused: refused.length,
+    refusedDetail: refused,
     width: record.width,
     scrollWidth: record.scrollWidth ?? record.width,
     measured: passing.length + failing.length,

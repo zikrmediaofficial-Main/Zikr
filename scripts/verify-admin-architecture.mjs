@@ -43,8 +43,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/studio", "استوديو الفيديو", "video.read"],
     ["/admin/video/library", "مكتبات الفيديو", "video.read"],
     ["/admin/video/templates", "استوديو القوالب", "video.read"],
-    ["/admin/video/qa", "ضبط الجودة", "video.read"],
-    ["/admin/video/performance", "أداء الهوك", "video.read"],
+    ["/admin/video/quality", "الجودة والأداء", "video.read"],
     ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.read"],
     ["/admin/audio", "مركز الصوت", "audio.read"],
     ["/admin/audio/quran", "تلاوات القرآن", "audio.read"],
@@ -223,19 +222,23 @@ for (const canonicalPath of [
   "src/app/(ar)/admin/video/studio/page.tsx",
   "src/app/(ar)/admin/video/library/page.tsx",
   "src/app/(ar)/admin/video/templates/page.tsx",
-  "src/app/(ar)/admin/video/qa/page.tsx",
-  "src/app/(ar)/admin/video/performance/page.tsx",
+  "src/app/(ar)/admin/video/quality/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);
 }
+// A tab is not a room. Every address that became a tab of another page keeps working as an alias,
+// and it has to land on the tab that carries its function: an alias that renders nothing, or that
+// lands on the wrong tab, is a page that stopped working while still answering 200.
 for (const [aliasPath, target] of [
   ["src/app/(ar)/admin/video/clips/page.tsx", "/admin/video/library?tab=clips"],
   ["src/app/(ar)/admin/video/studio/curated/page.tsx", "/admin/video/library?tab=curated"],
+  ["src/app/(ar)/admin/video/qa/page.tsx", "/admin/video/quality?tab=checks"],
+  ["src/app/(ar)/admin/video/performance/page.tsx", "/admin/video/quality?tab=performance"],
 ]) {
   const page = read(aliasPath);
   if (!page.includes("redirect(") || !page.includes(target)) {
-    failures.push("video library alias must redirect to " + target + ": " + aliasPath);
+    failures.push("video alias must redirect to " + target + ": " + aliasPath);
   }
 }
 

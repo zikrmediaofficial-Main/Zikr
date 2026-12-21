@@ -74,8 +74,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       // The five doors #276 folded into the studio (sources, scripts, voices, visuals, assets)
       // are panels there now, so they are not separate entries here.
       { href: "/admin/video/templates", label: "استوديو القوالب", permission: "video.read", icon: "layout-template" },
-      { href: "/admin/video/qa", label: "ضبط الجودة", permission: "video.read", icon: "shield-check" },
-      { href: "/admin/video/performance", label: "أداء الهوك", permission: "video.read", icon: "bar-chart-3" },
+      { href: "/admin/video/quality", label: "الجودة والأداء", permission: "video.read", icon: "shield-check" },
       { href: "/admin/omnis/video-pipeline", label: "خط إنتاج الفيديو", permission: "system.read", icon: "clapperboard" },
       { href: "/admin/audio", label: "مركز الصوت", permission: "audio.read", icon: "volume-2" },
       { href: "/admin/audio/quran", label: "تلاوات القرآن", permission: "audio.read", icon: "headphones" },
