@@ -45,3 +45,16 @@ assert.ok(migration.includes("mark_video_clip_library_used"), "clip usage counte
 assert.ok(migration.includes("grant execute on function public.mark_video_clip_library_used(uuid) to service_role"), "clip usage RPC must be service-role-only");
 
 console.log("Clip library admin contract passed: step-up, bounded input, provenance-based registration status, CAS approval, audit, Cloudinary checks, navigation and schema separation.");
+
+// The error classifier must say WHAT is missing. It used to test the message against a regex that included
+// the table's own name, so a missing column (PGRST204) was answered with "the table is not enabled" while the
+// same route's GET was serving rows from that table. Two predicates, two messages.
+assert.ok(route.includes("function missingClipColumn("), "a missing column must be classified separately from a missing table");
+assert.ok(route.includes("Could not find the '([^']+)' column"), "PGRST204 must be parsed for the column name");
+assert.ok(route.includes("PGRST204"), "the PostgREST column code must be recognised");
+assert.ok(route.includes("PGRST205"), "the PostgREST missing-table code must be recognised");
+assert.ok(route.includes("missingColumnResponse("), "a missing column must answer with its own message");
+assert.ok(!/isMissingClipTable[\s\S]{0,120}video_clip_library\|PGRST205/.test(route),
+  "the table classifier must not treat the table's own name as proof that the table is missing");
+assert.ok(route.indexOf("missingClipColumn(error)") < route.indexOf("isMissingClipTable(error)"),
+  "a missing column must be checked before a missing table");
