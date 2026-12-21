@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  assertPublishRowsAgree,
-  mergePublishedCatalogRefresh,
-} from "@/features/videos/services/video-publish-approval";
+import { mergePublishedCatalogRefresh } from "@/features/videos/services/video-publish-approval";
 
 /**
  * The negative test for the catalog write-back, written as the thing that would have caught
@@ -79,56 +76,9 @@ assert.throws(
   "a refresh that produces a row with no master must fail",
 );
 
-// 5. The four copies of one artifact, in the place a publish pass checks them.
-const agreeing = {
-  queueVideoUrl: NEW_MASTER,
-  requestVideoUrl: NEW_MASTER,
-  catalogVideoUrl: NEW_MASTER,
-  catalogGeneratedVideoUrl: NEW_MASTER,
-};
-assert.doesNotThrow(() => assertPublishRowsAgree(agreeing), "four agreeing copies must publish");
-
-// 6. Each of the four has been wrong separately today. Each one alone must stop the publish.
-for (const field of ["queueVideoUrl", "requestVideoUrl", "catalogVideoUrl", "catalogGeneratedVideoUrl"] as const) {
-  assert.throws(
-    () => assertPublishRowsAgree({ ...agreeing, [field]: OLD_MASTER }),
-    /master URL disagrees across rows/,
-    `${field} disagreeing with the others must stop the publish`,
-  );
-  assert.throws(
-    () => assertPublishRowsAgree({ ...agreeing, [field]: null }),
-    /master URL is missing/,
-    `${field} missing must stop the publish`,
-  );
-}
-
-// 7. The approval is no longer bound to a URL-derived fingerprint here. On 2026-12-21 the media
-//    archive moved the masters to the GitHub release and the rows were reconciled to the release
-//    URL, which moved the derived fingerprint while the film had not changed; four due rows were
-//    then refused by this comparison. The binding is the file's digest now, checked against the
-//    bytes the row would publish (scripts/tests/master-file-digest.test.ts), so a stale hash on
-//    either row is history rather than a refusal.
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ ...agreeing }),
-  "a fingerprint from before a host move must not stop the publish of the same film",
-);
-
-// 8. The QA verdict on the queue row is a copy taken at enqueue time and never refreshed. A
-//    re-render that fails leaves the queue row saying "passed" for a render that no longer exists.
-assert.throws(
-  () => assertPublishRowsAgree({ ...agreeing, requestQaStatus: "blocked", queueQaStatus: "passed" }),
-  /QA verdict disagrees/,
-  "a queue row carrying an earlier render's verdict must stop the publish",
-);
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ ...agreeing, requestQaStatus: "passed", queueQaStatus: "passed" }),
-  "agreeing verdicts must publish",
-);
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ ...agreeing }),
-  "a row with no verdict at all is not a disagreement; the approval check owns that case",
-);
+// Catalog identity coverage lives in publish-rows-agree-across-hosts.test.ts, which exercises
+// streamed legacy bytes, render-time digests, fetch failures and real content differences.
 
 console.log(
-  "video catalog write-back: a stale master, fingerprint or QA verdict fails at the render, and disagreeing copies stop the publish",
+  "video catalog write-back: stale master and QA state fail at the render, catalog identity is tested separately",
 );

@@ -1,74 +1,154 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
-import { assertPublishRowsAgree, masterFileIdentity } from "../../src/features/videos/services/video-publish-approval";
+import { assertPublishRowsAgree } from "../../src/features/videos/services/video-publish-approval";
 
-// The real row from 2026-12-21, copied from the gate's own refusal message: the queue and the request
-// still name the Cloudinary render, the catalog and its generated field name the archived copy on the
-// GitHub release, and the two files are byte-identical (12,674,653 bytes, sha256 b56423f96f2ad8c5...).
-// The audit learned the release host on 2026-12-20 (393d34ef) and this gate did not, so this row was
-// refused at the 06:00Z slot with "the master URL disagrees across rows".
-const cloud = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797753904/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4";
-const release = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4";
+const queue = "https://res.cloudinary.com/dcuveyab9/video/upload/v1/render/film-render.mp4";
+const request = "https://res.cloudinary.com/dcuveyab9/video/upload/v1/request/film-request.mp4";
+const catalog = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/archive/catalog-copy.mp4";
+const generated = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/archive/generated-copy.mp4";
 const snapshot = { requestQaStatus: "passed", queueQaStatus: "passed" };
+const sameBytes = "same film bytes";
+const differentSameSizeBytes = "diff film bytes";
+const longerBytes = "a longer different film";
 
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, ...snapshot }),
-  "one file on two approved hosts is one master",
-);
+function fetchFrom(files: Map<string, string>, calls: string[] = []) {
+  return async (input: string | URL | Request) => {
+    const url = String(input);
+    calls.push(url);
+    const bytes = files.get(url);
+    return bytes ? new Response(bytes, { status: 200 }) : new Response(null, { status: 404 });
+  };
+}
 
-assert.doesNotThrow(
+const allFiles = new Map([
+  [queue, sameBytes],
+  [request, sameBytes],
+  [catalog, sameBytes],
+  [generated, sameBytes],
+]);
+
+// Legacy rows have no digest on either side. Names and hosts differ, so the gate streams each unique
+// URL and compares the actual bytes. Equal content passes even when every URL string is different.
+const fetchCalls: string[] = [];
+await assert.doesNotReject(() => assertPublishRowsAgree({
+  queueVideoUrl: queue,
+  requestVideoUrl: request,
+  catalogVideoUrl: catalog,
+  catalogGeneratedVideoUrl: generated,
+  ...snapshot,
+  fetchImpl: fetchFrom(allFiles, fetchCalls),
+}));
+assert.equal(fetchCalls.length, 4, "each distinct legacy URL is streamed once");
+
+// Render-time/catalog digests avoid downloading large files on new rows.
+const digest = createHash("sha256").update(sameBytes).digest("hex");
+const mustNotFetch = async () => { throw new Error("recorded digests should avoid a download"); };
+await assert.doesNotReject(() => assertPublishRowsAgree({
+  queueVideoUrl: queue,
+  requestVideoUrl: request,
+  catalogVideoUrl: catalog,
+  catalogGeneratedVideoUrl: generated,
+  queueSha256: digest,
+  requestSha256: digest,
+  catalogSha256: digest,
+  catalogGeneratedSha256: digest,
+  ...snapshot,
+  fetchImpl: mustNotFetch,
+}));
+
+// When only one side recorded a sha, fetch only the other URL and compare against that sha.
+const oneSideCalls: string[] = [];
+await assert.doesNotReject(() => assertPublishRowsAgree({
+  queueVideoUrl: queue,
+  requestVideoUrl: queue,
+  catalogVideoUrl: catalog,
+  catalogGeneratedVideoUrl: catalog,
+  queueSha256: digest,
+  ...snapshot,
+  fetchImpl: fetchFrom(new Map([[catalog, sameBytes]]), oneSideCalls),
+}));
+assert.deepEqual(oneSideCalls, [catalog]);
+
+await assert.rejects(
   () => assertPublishRowsAgree({
-    queueVideoUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1797739021/auto-adhkar-evening-16-eac91d5c8cfc9bb0.mp4",
-    requestVideoUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1797739021/auto-adhkar-evening-16-eac91d5c8cfc9bb0.mp4",
-    catalogVideoUrl: "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4",
-    catalogGeneratedVideoUrl: "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4",
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: catalog,
+    catalogGeneratedVideoUrl: catalog,
     ...snapshot,
+    fetchImpl: fetchFrom(new Map([[queue, sameBytes], [catalog, longerBytes]])),
   }),
-  "an archive tag is not a different film",
+  /different size/,
+  "real byte-length differences are reported specifically",
 );
 
-assert.equal(masterFileIdentity("https://res.cloudinary.com/x/video/upload/v1/prophets-clay/saleh-ep5.mp4"), "saleh-ep5");
-assert.equal(masterFileIdentity("https://github.com/o/r/releases/download/tag/saleh-ep5-0b9514b0.mp4"), "saleh-ep5");
-
-assert.equal(masterFileIdentity("https://evil.example/auto-7ad2822c-b56423f96f2ad8c5.mp4"), null);
-assert.throws(
+await assert.rejects(
   () => assertPublishRowsAgree({
-    queueVideoUrl: cloud,
-    requestVideoUrl: cloud,
-    catalogVideoUrl: "https://evil.example/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4",
-    catalogGeneratedVideoUrl: "https://evil.example/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4",
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: catalog,
+    catalogGeneratedVideoUrl: catalog,
     ...snapshot,
+    fetchImpl: fetchFrom(new Map([[queue, sameBytes], [catalog, differentSameSizeBytes]])),
   }),
-  "an unapproved host is refused rather than matched by name",
+  /different sha/,
+  "same-sized but different file content is reported as a sha difference",
 );
 
-assert.throws(
+await assert.rejects(
   () => assertPublishRowsAgree({
-    queueVideoUrl: cloud,
-    requestVideoUrl: cloud,
-    catalogVideoUrl: "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-morning-17-0c3d458ac98a0af1.mp4",
-    catalogGeneratedVideoUrl: "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-morning-17-0c3d458ac98a0af1.mp4",
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: catalog,
+    catalogGeneratedVideoUrl: catalog,
     ...snapshot,
+    fetchImpl: fetchFrom(new Map([[queue, sameBytes]])),
   }),
-  "different films are refused even when both hosts are ours",
+  (error: Error) => error.message.includes("could not fetch " + catalog),
+  "an unavailable URL is named rather than described as a mismatch",
 );
 
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: cloud, catalogGeneratedVideoUrl: cloud, ...snapshot }),
-  "four identical URLs pass",
+await assert.rejects(
+  () => assertPublishRowsAgree({
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: catalog,
+    catalogGeneratedVideoUrl: catalog,
+    queueSha256: "a".repeat(64),
+    catalogSha256: "b".repeat(64),
+    ...snapshot,
+    fetchImpl: mustNotFetch,
+  }),
+  /different sha/,
+  "conflicting recorded digests fail without downloading",
 );
 
-// The fingerprint pair used to be compared here and it was a hash of the master URL, so a host move
-// refused a film that had not changed: 14c2c009 at 16:00Z on 2026-12-21. The approval is bound to the
-// file's digest now, checked against the bytes the row would publish, and the stored hashes are
-// history. What still refuses here is the QA verdict, which is about the render rather than the host.
-assert.doesNotThrow(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, ...snapshot }),
-  "a stale fingerprint pair no longer refuses; the digest check decides",
-);
-assert.throws(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, requestQaStatus: "passed", queueQaStatus: "failed" }),
-  "a QA disagreement still refuses",
+await assert.rejects(
+  () => assertPublishRowsAgree({
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: queue,
+    catalogGeneratedVideoUrl: queue,
+    queueSha256: digest,
+    requestSha256: digest,
+    catalogSha256: digest,
+    catalogGeneratedSha256: digest,
+    requestQaStatus: "passed",
+    queueQaStatus: "failed",
+  }),
+  /QA verdict disagrees/,
+  "the independent QA-verdict gate remains in force",
 );
 
-console.log("publish-rows-agree-across-hosts: ok");
+await assert.rejects(
+  () => assertPublishRowsAgree({
+    queueVideoUrl: queue,
+    requestVideoUrl: queue,
+    catalogVideoUrl: queue,
+    catalogGeneratedVideoUrl: null,
+  }),
+  /missing from catalogGenerated/,
+);
+
+console.log("publish-rows-agree-across-hosts: content identity uses recorded hashes or streamed bytes");

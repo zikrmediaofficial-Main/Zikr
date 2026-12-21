@@ -1076,30 +1076,50 @@ export function mergePublishedCatalogRefresh(input: {
  * precondition is that all four agree.
  */
 /**
- * The hosts a master may live on, and nothing else.
- *
- * `res.cloudinary.com` is where the render lands. `github.com` is where the media archive keeps the
- * finished film, and the catalog has pointed there since 2026-12-20. Both are ours; anything else is
- * a URL we cannot vouch for, and a name match on a host we do not control is not an identity.
+ * The media hosts accepted by the existing publishing path. The catalog gate now identifies files by
+ * recorded or measured content, not by their URL host or filename.
  */
 const APPROVED_MASTER_HOSTS = new Set(["res.cloudinary.com", "github.com"]);
 
 function hostOf(url: string): string {
   try {
-    return new URL(url).host;
+    return new URL(url).hostname.toLowerCase();
   } catch {
     return "";
   }
 }
 
+type MasterBytes = { sha256: string; bytes: number };
+
+async function hashMasterUrl(url: string, fetchImpl: typeof fetch): Promise<MasterBytes | null> {
+  if (!APPROVED_MASTER_HOSTS.has(hostOf(url))) return null;
+  try {
+    const response = await fetchImpl(url);
+    if (!response.ok || !response.body) return null;
+    const hash = createHash("sha256");
+    const reader = response.body.getReader();
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        hash.update(value);
+        bytes += value.byteLength;
+      }
+    }
+    return bytes > 0 ? { sha256: hash.digest("hex"), bytes } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * What file this URL names, or null when the URL is not one we can identify.
- *
- * The stem is the file name without its directory, without the archive's trailing hash tag, and
- * without the extension: `auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4` and
- * `auto-adhkar-evening-16-eac91d5c8cfc9bb0.mp4` are one film, and `saleh-ep5-0b9514b0.mp4` under
- * `prophets-clay/` is `saleh-ep5`. A name with no stem at all is null, which refuses rather than
- * guesses.
+ * The stem of a master file on an approved media host, with every trailing archive hash tag
+ * stripped. The render is `...-eac91d5c8cfc9bb0.mp4` and the archive adds its own on top,
+ * `...-eac91d5c8cfc9bb0-427498ee.mp4`, so stripping once would leave the two names different.
+ * Returns null for any URL that is not on an approved host or has no usable stem: a name on some
+ * other host is not evidence of the same bytes. Kept alongside the content-identity gate below
+ * because `sameMasterFile` and the catalog publication policy still match by stem.
  */
 export function masterFileIdentity(url: string): string | null {
   if (!APPROVED_MASTER_HOSTS.has(hostOf(url))) return null;
@@ -1112,9 +1132,6 @@ export function masterFileIdentity(url: string): string | null {
   const base = pathname.split("/").filter(Boolean).pop() ?? "";
   if (!base) return null;
   const withoutExtension = base.replace(/\.[A-Za-z0-9]+$/, "");
-  // Strip every trailing hash tag, not one: the render is `...-eac91d5c8cfc9bb0.mp4` and the archive
-  // adds its own on top, `...-eac91d5c8cfc9bb0-427498ee.mp4`. Stripping once would leave the render's
-  // tag on one name and remove only the archive's on the other, so the two would look different.
   let stem = withoutExtension;
   for (;;) {
     const next = stem.replace(/-[0-9a-f]{8,16}$/i, "");
@@ -1146,78 +1163,112 @@ export function sameMasterFile(queuedVideoUrl: string, requestVideoUrl: string):
   return queuedIdentity !== null && requestIdentity !== null && queuedIdentity === requestIdentity;
 }
 
-export function assertPublishRowsAgree(input: {
+/**
+ * Confirm that the four row references identify one film. Prefer a digest already recorded on the
+ * render or catalog master. For pre-recorded rows, stream and hash each distinct URL once. URL and
+ * filename equality are locations/names, not evidence that the files are the same film.
+ *
+ * One fast path stays from the stem-based gate: when every URL already names the same file on an
+ * approved host (the 2026-12-20 archive move, where the copies differ only by host and archive
+ * tag), agreement by stem is accepted without downloading each copy. The approval itself is bound
+ * to the bytes by digest in verifyApprovedMasterBytes, checked by the caller.
+ */
+export async function assertPublishRowsAgree(input: {
   queueVideoUrl: string | null;
   requestVideoUrl: string | null;
   catalogVideoUrl: string | null;
   catalogGeneratedVideoUrl: string | null;
+  queueSha256?: string | null;
+  requestSha256?: string | null;
+  catalogSha256?: string | null;
+  catalogGeneratedSha256?: string | null;
+  queueBytes?: number | null;
+  requestBytes?: number | null;
+  catalogBytes?: number | null;
+  catalogGeneratedBytes?: number | null;
   requestQaStatus?: string | null;
   queueQaStatus?: string | null;
-}): void {
-  const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
-  const masters = {
-    queue: normalize(input.queueVideoUrl),
-    request: normalize(input.requestVideoUrl),
-    catalog: normalize(input.catalogVideoUrl),
-    catalogGenerated: normalize(input.catalogGeneratedVideoUrl),
-  };
-  const missing = Object.entries(masters).filter(([, value]) => !value).map(([key]) => key);
+  fetchImpl?: typeof fetch;
+}): Promise<void> {
+  const refs = [
+    { name: "queue", url: input.queueVideoUrl, sha256: input.queueSha256, bytes: input.queueBytes },
+    { name: "request", url: input.requestVideoUrl, sha256: input.requestSha256, bytes: input.requestBytes },
+    { name: "catalog", url: input.catalogVideoUrl, sha256: input.catalogSha256, bytes: input.catalogBytes },
+    { name: "catalogGenerated", url: input.catalogGeneratedVideoUrl, sha256: input.catalogGeneratedSha256, bytes: input.catalogGeneratedBytes },
+  ].map((ref) => ({
+    ...ref,
+    url: typeof ref.url === "string" ? ref.url.trim() : "",
+    sha256: typeof ref.sha256 === "string" && /^[a-f0-9]{64}$/i.test(ref.sha256.trim()) ? ref.sha256.trim().toLowerCase() : "",
+    bytes: Number.isSafeInteger(ref.bytes) && Number(ref.bytes) > 0 ? Number(ref.bytes) : null,
+  }));
+  const missing = refs.filter((ref) => !ref.url).map((ref) => ref.name);
   if (missing.length > 0) {
-    throw new Error(
-      "Refusing to publish: the master URL is missing from " + missing.join(", ") +
-        ". Four copies of one artifact, and a publish that reads an empty one goes out wrong.",
-    );
+    throw new Error("Refusing to publish: the master URL is missing from " + missing.join(", ") + ".");
   }
-  const distinct = new Set(Object.values(masters));
-  if (distinct.size !== 1) {
-    // Two hosts, one file. The media archive moved finished films to the GitHub release on
-    // 2026-12-20, and the audit learned the release host that day (393d34ef, "the audit learns the
-    // release host, so a release film is never unavailable") while this gate did not. So every row
-    // whose catalog had moved and whose queue row had not was refused from 2026-12-20 onward with
-    // "the master URL disagrees across rows", which reads like corruption and is a host change.
-    //
-    // The four copies agree when they name the same file, not when they spell the same URL: a
-    // Cloudinary URL and a release URL for one artifact differ in host and in an archive tag
-    // (`-427498ee`, `-f5eb9cb6`) and in nothing else. Identity is the file's stem on an approved
-    // host. A URL on any other host is not accepted here, because "some other host has a file with
-    // the same name" is not evidence of the same bytes.
-    const identities = Object.entries(masters).map(([key, value]) => [key, masterFileIdentity(value)] as const);
-    const unknown = identities.filter(([, identity]) => identity === null).map(([key]) => key);
-    const identitySet = new Set(identities.map(([, identity]) => identity));
-    if (unknown.length > 0 || identitySet.size !== 1) {
-      throw new Error(
-        "Refusing to publish: the master URL disagrees across rows — " +
-          Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
-          (unknown.length > 0
-            ? ". " + unknown.join(", ") + " is not on an approved media host, so the file cannot be matched by name."
-            : ". The four rows name different files, not one file on two hosts.") +
-          " Refresh the catalog row from the render before publishing it.",
-      );
+
+  // Fast path (main's stem rule): one file named on two approved hosts after the archive move.
+  // Recorded digests, when present, must still not contradict each other on this path.
+  const recordedDigests = new Set(refs.map((ref) => ref.sha256).filter(Boolean));
+  if (recordedDigests.size <= 1) {
+    const identities = refs.map((ref) => masterFileIdentity(ref.url));
+    if (identities.every((identity) => identity !== null) && new Set(identities).size === 1) {
+      const normalizeQa = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
+      const requestQaFast = normalizeQa(input.requestQaStatus).toLowerCase();
+      const queueQaFast = normalizeQa(input.queueQaStatus).toLowerCase();
+      if (requestQaFast && queueQaFast && requestQaFast !== queueQaFast) {
+        throw new Error(
+          "Refusing to publish: the QA verdict disagrees — request=" + requestQaFast + " queue=" + queueQaFast +
+            ". The queue row is describing an earlier render; refresh it from the request before publishing.",
+        );
+      }
+      return;
     }
-    console.info(
-      "[publish-approval] the four master URLs differ by host and agree by file: " +
-        Object.entries(masters).map(([key, value]) => key + "=" + hostOf(value)).join(", ") +
-        " -> " + [...identitySet][0] +
-        ". The media archive moved the file on 2026-12-20 and the queue row has not been reconciled yet.",
-    );
   }
-  // The approval fingerprint used to be compared here, and it was a hash of the master URL.
-  // On 2026-12-21 that comparison refused four due rows whose only change was the host the film
-  // lived on: the media archive moved the masters to the GitHub release, the rows were reconciled
-  // to the release URL, and the fingerprint derived from that URL moved with it while the stored
-  // approval did not. The URL half of this function was taught to match by file identity in #1598;
-  // the fingerprint could not be, because it is derived from the URL it describes.
-  //
-  // So the approval is no longer bound to a URL at all. What the row is about to publish is
-  // verified against the bytes the approval describes, by digest, in verifyApprovedMasterBytes
-  // (src/features/videos/services/master-file-digest.ts), before this function's caller decides.
-  // The stored approvalSnapshotHash values stay on the rows as history and are no longer compared.
-  // The QA verdict is copied onto the queue row at enqueue time and nothing refreshes it, so a
-  // re-render leaves the queue row vouching for a render that no longer exists. On 2026-12-13
-  // queue row a194a874 carried a 07:04 "passed" verdict for five and a half hours after its
-  // re-render had failed rights and visuals, and it did no harm only because the publisher
-  // happened to read the request row instead. That is an implementation detail, not a guard, so
-  // the disagreement is refused here rather than left to which row a code path selects.
+
+  const byUrl = new Map<string, { names: string[]; sha256: string; bytes: number | null }>();
+  for (const ref of refs) {
+    const previous = byUrl.get(ref.url);
+    if (!previous) {
+      byUrl.set(ref.url, { names: [ref.name], sha256: ref.sha256, bytes: ref.bytes });
+      continue;
+    }
+    previous.names.push(ref.name);
+    if (previous.sha256 && ref.sha256 && previous.sha256 !== ref.sha256) {
+      throw new Error("Refusing to publish: different sha recorded for " + previous.names.join(" and ") + ".");
+    }
+    if (previous.bytes !== null && ref.bytes !== null && previous.bytes !== ref.bytes) {
+      throw new Error("Refusing to publish: different size recorded for " + previous.names.join(" and ") + ".");
+    }
+    if (!previous.sha256) previous.sha256 = ref.sha256;
+    if (previous.bytes === null) previous.bytes = ref.bytes;
+  }
+
+  const fetchImpl = input.fetchImpl ?? fetch;
+  for (const [url, file] of byUrl) {
+    if (file.sha256) continue;
+    const fetched = await hashMasterUrl(url, fetchImpl);
+    if (!fetched) {
+      throw new Error("Refusing to publish: could not fetch " + url + " to verify the film identity.");
+    }
+    if (file.bytes !== null && file.bytes !== fetched.bytes) {
+      throw new Error("Refusing to publish: different size for " + file.names.join(" and ") + ".");
+    }
+    file.sha256 = fetched.sha256;
+    file.bytes = fetched.bytes;
+  }
+
+  const files = [...byUrl.values()];
+  const sizes = new Set(files.map((file) => file.bytes).filter((size): size is number => size !== null));
+  if (sizes.size > 1) {
+    throw new Error("Refusing to publish: different size recorded or measured across the film sources.");
+  }
+  const digests = new Set(files.map((file) => file.sha256));
+  if (digests.size > 1) {
+    throw new Error("Refusing to publish: different sha across the film sources.");
+  }
+  // The approval fingerprint is checked elsewhere. This comparison settles only whether the queue,
+  // generation request and catalog rows point to the same bytes; QA status remains an independent gate.
+  const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
   const requestQa = normalize(input.requestQaStatus).toLowerCase();
   const queueQa = normalize(input.queueQaStatus).toLowerCase();
   if (requestQa && queueQa && requestQa !== queueQa) {

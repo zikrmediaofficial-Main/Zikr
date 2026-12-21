@@ -437,12 +437,36 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
     const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
       ? rows[0].metadata as Record<string, unknown>
       : {};
+    // The queue file is already checked against the approval here. Use that measured digest as the
+    // queue-side identity, then let the catalog gate compare the remaining URL references. This
+    // avoids downloading the large queued film twice on older rows without a recorded master sha.
+    const masterBytes = await verifyApprovedMasterBytes({
+      videoUrl: item.video_url,
+      requestContent,
+      allowFilenameTag: true,
+    });
+    const requestMediaStorage = requestContent?.mediaStorage && typeof requestContent.mediaStorage === "object" && !Array.isArray(requestContent.mediaStorage)
+      ? requestContent.mediaStorage as Record<string, unknown>
+      : {};
+    const catalogMaster = catalogMetadata.master && typeof catalogMetadata.master === "object" && !Array.isArray(catalogMetadata.master)
+      ? catalogMetadata.master as Record<string, unknown>
+      : {};
+    const catalogVideoUrl = typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null;
+    const catalogGeneratedVideoUrl = typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null;
+    const recordedCatalogUrl = typeof catalogMaster.url === "string" ? catalogMaster.url : null;
     try {
-      assertPublishRowsAgree({
+      await assertPublishRowsAgree({
         queueVideoUrl: item.video_url,
         requestVideoUrl: request.video_url,
-        catalogVideoUrl: typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null,
-        catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
+        catalogVideoUrl,
+        catalogGeneratedVideoUrl,
+        queueSha256: masterBytes.ok ? masterBytes.digest.sha256 : null,
+        requestSha256: typeof requestMediaStorage.sha256 === "string" ? requestMediaStorage.sha256 : null,
+        catalogSha256: catalogVideoUrl === recordedCatalogUrl && typeof catalogMaster.sha256 === "string" ? catalogMaster.sha256 : null,
+        catalogGeneratedSha256: catalogGeneratedVideoUrl === recordedCatalogUrl && typeof catalogMaster.sha256 === "string" ? catalogMaster.sha256 : null,
+        requestBytes: Number.isSafeInteger(requestMediaStorage.bytes) ? Number(requestMediaStorage.bytes) : null,
+        catalogBytes: catalogVideoUrl === recordedCatalogUrl && Number.isSafeInteger(catalogMaster.bytes) ? Number(catalogMaster.bytes) : null,
+        catalogGeneratedBytes: catalogGeneratedVideoUrl === recordedCatalogUrl && Number.isSafeInteger(catalogMaster.bytes) ? Number(catalogMaster.bytes) : null,
         requestQaStatus: (() => {
           const qa = requestContent?.automatedVideoQa;
           return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
@@ -458,16 +482,8 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
       };
     }
-    // What the four rows say about where the film lives is settled. This is the other question: is
-    // the file at that URL the file the approval describes? Answered by digest, not by URL, because
-    // a URL is a location and the approval is about a film. The compatibility door is open for rows
-    // approved before any digest was recorded, and it fails closed: a name that carries no digest,
-    // or bytes that do not match the name they carry, is a refusal with its own reason.
-    const masterBytes = await verifyApprovedMasterBytes({
-      videoUrl: item.video_url,
-      requestContent,
-      allowFilenameTag: true,
-    });
+    // The gate above answers whether every row points to the same film. This check separately
+    // answers whether the approved content is the film the queue will upload.
     if (!masterBytes.ok) {
       console.warn("[social-publishing] The published file does not match the approved film:", item.id, masterBytes.reason);
     }
