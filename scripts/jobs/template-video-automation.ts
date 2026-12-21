@@ -7349,9 +7349,23 @@ export async function recoverPendingVideoSocialQueueEnqueues(
  * persists the snapshot so approval can proceed, and a genuine failure queues a fresh
  * render only when nothing was ever published for that request.
  */
+/**
+ * How many rows one revalidation run may measure.
+ *
+ * Derived, not round. The factory's own daily ceiling is four films - two quran, two adhkar - plus whatever
+ * programmes, stories or episodes are placed, and the worker dispatches this pass up to four times a day, so a
+ * run that measures twenty covers roughly five days of production. The population that had no recorded
+ * measurement on 21 December was ten, so one run drains it with a day's headroom.
+ *
+ * The old cap was ten, which is the number that made it look adequate: it was exactly the backlog that day, so
+ * a run would have measured nine of ten rows and left the newest - the one due that evening - unmeasured, with
+ * nothing in the log to say so. A limit that happens to equal the backlog is not a limit, it is a coincidence.
+ */
+export const P08_REVALIDATION_MAX_ROWS = 20;
+
 export async function revalidateLegacyRendersWithP08(
-  limit = 3,
-): Promise<{ checked: number; passed: number; requeued: number; failed: number; needsReplacement: number }> {
+  limit = P08_REVALIDATION_MAX_ROWS,
+): Promise<{ checked: number; passed: number; requeued: number; failed: number; needsReplacement: number; leftBehind: boolean }> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
     video_url: string | null;
@@ -7360,12 +7374,25 @@ export async function revalidateLegacyRendersWithP08(
     template_version: string | null;
     category: string | null;
   }>>(
-    "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
+    // A candidate is a row with no recorded measurement of its file, and that is one condition rather than
+    // two: a row with no snapshot at all, a row whose videoTechnicalQa is a refusal record (criterion,
+    // measuredAt, p08Refused, and no media), and a row whose snapshot carries no durationSeconds all answer
+    // null to this path. The older filter asked only for `videoTechnicalQa=is.null`, so a refusal record - an
+    // object that exists - was invisible to the pass, and those rows could never be measured at all.
+    "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null" +
+      "&content->videoTechnicalQa->media->>durationSeconds=is.null" +
       // A film the owner has accepted as it stands is not screened again: the screen would refuse it a
       // second time and, before the placement guard below existed, put it straight back in the queue.
       "&content->ownerAcceptance=is.null&content->p08Refusal=is.null" +
-      "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+      // One row more than the cap is read, and never processed: it costs one row of JSON and it is the only
+      // way this run can say whether it drained the set or stopped at its limit. A pass that processes its
+      // limit silently is how ten rows became a surprise on 21 December.
+      "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" +
+      String(Math.max(1, Math.min(P08_REVALIDATION_MAX_ROWS, limit)) + 1),
   );
+  const cap = Math.max(1, Math.min(P08_REVALIDATION_MAX_ROWS, limit));
+  const batch = (rows ?? []).slice(0, cap);
+  const leftBehind = (rows ?? []).length > cap;
   let checked = 0;
   // The P08 screen measures the caption geometry the FACTORY drew, so a film the factory did not draw
   // cannot be screened by it. A handmade episode carries no `render` block and no composition, which is
@@ -7381,7 +7408,7 @@ export async function revalidateLegacyRendersWithP08(
   let requeued = 0;
   let failed = 0;
   let needsReplacement = 0;
-  for (const row of rows ?? []) {
+  for (const row of batch) {
     if (!row?.id || !row.video_url || !row.updated_at) continue;
     checked += 1;
     // A produced episode is screened for everything that can be measured on a finished file - duration,
@@ -7403,6 +7430,13 @@ export async function revalidateLegacyRendersWithP08(
       // The envelope comes from what the row declares. A row that declares nothing is measured
       // against the ordinary envelope and says so, rather than being quietly filed as a short.
       const envelope = envelopeForRender(row);
+      const previousQa = row.content && typeof row.content.videoTechnicalQa === "object" &&
+          row.content.videoTechnicalQa !== null && !Array.isArray(row.content.videoTechnicalQa)
+        ? row.content.videoTechnicalQa as Record<string, unknown>
+        : null;
+      const supersededRefusal = previousQa && !(previousQa.media && typeof previousQa.media === "object")
+        ? previousQa
+        : null;
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
         excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
@@ -7417,12 +7451,23 @@ export async function revalidateLegacyRendersWithP08(
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
-          "&content->videoTechnicalQa=is.null",
+          // The guard is the same condition as the select, deliberately. A widened select against an
+          // unchanged guard finds the row, matches zero rows on the write, and reports "stale" - a silent
+          // no-op that reads exactly like a pass that never ran.
+          "&content->videoTechnicalQa->media->>durationSeconds=is.null",
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Prefer: "return=representation" },
           body: JSON.stringify({
-            content: { ...(row.content ?? {}), videoTechnicalQa: snapshot, videoTechnicalQaStatus: "passed" },
+            content: {
+              ...(row.content ?? {}),
+              // A refusal record is evidence, not a measurement. When a real measurement replaces one, the
+              // note that says why the film was refused is kept rather than overwritten: this pass is allowed
+              // to measure a row it has never measured, not to erase the record of a refusal.
+              ...(supersededRefusal ? { videoTechnicalQaSuperseded: supersededRefusal } : {}),
+              videoTechnicalQa: snapshot,
+              videoTechnicalQaStatus: "passed",
+            },
             updated_at: new Date().toISOString(),
           }),
         },
@@ -7440,7 +7485,8 @@ export async function revalidateLegacyRendersWithP08(
             " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
             " class=" + String(snapshot.envelope?.lengthClass ?? "undeclared") +
             " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
-            " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
+            " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none") +
+            " supersededRefusal=" + (supersededRefusal ? "kept" : "none"),
         );
       }
     } catch (error) {
@@ -7537,7 +7583,16 @@ export async function revalidateLegacyRendersWithP08(
       await rm(temp, { recursive: true, force: true }).catch(() => undefined);
     }
   }
-  return { checked, passed, requeued, failed, needsReplacement };
+  // What this run left behind, said out loud. A row still without a measurement after a pass is the fact a
+  // reader needs, and the count is the difference between "the backlog is drained" and "the cap was hit".
+  console.log(
+    "[template-video] P08 revalidation: checked " + String(checked) + ", passed " + String(passed) +
+      ", requeued " + String(requeued) + ", failed " + String(failed) +
+      ", " + (leftBehind
+        ? "and more rows still have no recorded duration - the next run takes the next " + String(cap)
+        : "and every row with no recorded duration has now been measured"),
+  );
+  return { checked, passed, requeued, failed, needsReplacement, leftBehind };
 }
 
 
@@ -7659,7 +7714,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
   // Pre-gate renders are measured before any new row is claimed. A failure here must
   // never stop the queue, so it is contained and logged.
   try {
-    const p08Revalidation = await revalidateLegacyRendersWithP08(3);
+    const p08Revalidation = await revalidateLegacyRendersWithP08(P08_REVALIDATION_MAX_ROWS);
     if (p08Revalidation.checked > 0) {
       console.info("[template-video] P08 revalidation of pre-gate renders:", JSON.stringify(p08Revalidation));
     }

@@ -9,9 +9,29 @@ const end = worker.indexOf("export async function processTemplateVideoQueue(");
 assert.ok(end > start, "the pass must be defined next to the queue processor");
 const block = worker.slice(start, end);
 
+// The candidate condition is "no recorded measurement of the file", not "no videoTechnicalQa object". A row
+// whose videoTechnicalQa is a refusal record - criterion, measuredAt, p08Refused, no media - carries an object
+// and was invisible to this pass, so two queued long-form films with real 285-second files could never be
+// measured at all. The same condition has to sit in the write guard: a widened select against an unchanged
+// guard finds the row, matches zero rows on the update, and reports "stale", which reads like a pass that
+// never ran.
+const MEASUREMENT_MISSING = "content->videoTechnicalQa->media->>durationSeconds=is.null";
 assert.ok(
-  block.includes("content->videoTechnicalQa=is.null"),
-  "only rows with no verified P08 snapshot may be measured",
+  block.includes(MEASUREMENT_MISSING),
+  "only rows with no recorded file measurement may be measured",
+);
+assert.equal(
+  block.split(MEASUREMENT_MISSING).length - 1,
+  2,
+  "the candidate condition and the write guard are the same condition, or the write silently matches nothing",
+);
+assert.ok(
+  !block.includes("&content->videoTechnicalQa=is.null"),
+  "the old object-presence filter is gone: a refusal record is an object with no measurement in it",
+);
+assert.ok(
+  block.includes("videoTechnicalQaSuperseded"),
+  "a refusal record a measurement replaces is kept, not overwritten: the pass measures, it does not erase evidence",
 );
 assert.ok(
   block.includes("createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {"),
@@ -71,8 +91,14 @@ assert.ok(
 assert.ok(block.includes('status: "pending"'), "a genuinely rejected unpublished render is queued again");
 assert.ok(!block.includes('status: "failed"'), "the pass must never bury a render in a terminal failure");
 
-const call = worker.indexOf("await revalidateLegacyRendersWithP08(3)");
+const call = worker.indexOf("await revalidateLegacyRendersWithP08(P08_REVALIDATION_MAX_ROWS)");
 assert.ok(call > end, "the queue processor must run the pass");
+// The cap was ten, which was exactly the backlog on 21 December: a run would have measured nine of ten and
+// left the newest - the row due that evening - unmeasured, with nothing in the log to say so. The cap is now a
+// named, derived number and the run reports whether it drained the set.
+assert.ok(worker.includes("export const P08_REVALIDATION_MAX_ROWS"), "the cap is a named number with a derivation beside it");
+assert.ok(block.includes("leftBehind"), "a run must say whether it left rows unmeasured");
+assert.ok(block.includes("+ 1"), "one row more than the cap is read, so a drained set is distinguishable from a capped one");
 const callBlock = worker.slice(Math.max(0, call - 500), call + 500);
 assert.ok(callBlock.includes("catch (error)"), "a revalidation failure must never stop the render queue");
 
