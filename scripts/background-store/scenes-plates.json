@@ -938,6 +938,78 @@
       "repoPath": "media/background-store/scenes/clay-niche-dawn-sway.mp4"
     },
     {
+      "id": "clay-niche-dusk-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-niche-dusk.jpg",
+        "plateSha256": "abeb6437ad8e7e7c132e575e85ddb52025979e1572b8e57415df4867cb64642e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 402687,
+      "sha256": "ba50f445c0110af23f5e108f430e706fe1bd04b4e2b632b4cbedb9afa2f7af51",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.428,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-niche-dusk-push.mp4"
+    },
+    {
+      "id": "clay-niche-dusk-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-niche-dusk.jpg",
+        "plateSha256": "abeb6437ad8e7e7c132e575e85ddb52025979e1572b8e57415df4867cb64642e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 185458,
+      "sha256": "1716cf11e57833757f64d5e90ed48523dfa633db55bff6f27600a8c9e5d2b9be",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.35,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.446,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-niche-dusk-sway.mp4"
+    },
+    {
       "id": "clay-prayer-corner-dusk-push",
       "topic": "dua",
       "family": "clay",
@@ -6408,6 +6480,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-ruins-lantern-night-sway.mp4"
+    },
+    {
+      "id": "painted-shelf-night-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shelf-night.jpg",
+        "plateSha256": "71283d6c8277bee2d50720f5798c2c92e79703bbb162af24cb9df020e6e467ea",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 475008,
+      "sha256": "b2b2ac3eaeb37c8f418eba7867c5cac836ebce75bc8d53f9cb44557b7885a630",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.48,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-shelf-night-push.mp4"
+    },
+    {
+      "id": "painted-shelf-night-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-shelf-night.jpg",
+        "plateSha256": "71283d6c8277bee2d50720f5798c2c92e79703bbb162af24cb9df020e6e467ea",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 236126,
+      "sha256": "fccf8aa02b7384837d3fb3f5c284f452d92bfbd0a70c7367ccebbe73b97fcf68",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.11,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.401,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-shelf-night-sway.mp4"
     },
     {
       "id": "painted-shore-moonlight-push",

@@ -132,6 +132,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-niche-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/clay-niche-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-niche-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-prayer-corner-dusk-sway",
       "family": "clay",
       "register": null,
@@ -792,6 +802,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-shelf-night-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "hadith",
+      "path": "media/background-store/plates/painted-shelf-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-shelf-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
+    },
+    {
       "id": "painted-steps-night-push",
       "family": "painted",
       "register": "naturalistic",
@@ -1342,13 +1362,17 @@
         "clay-ablution-step-dusk-push",
         "clay-doorway-night-push",
         "clay-jug-alcove-night-push",
-        "clay-prayer-corner-dusk-sway"
+        "clay-niche-dusk-push"
       ]
     },
     {
       "id": "fam-clay-dua-2",
       "topic": "dua",
-      "plateIds": ["clay-rooftop-terrace-dusk-sway", "clay-well-dawn-push"]
+      "plateIds": [
+        "clay-prayer-corner-dusk-sway",
+        "clay-rooftop-terrace-dusk-sway",
+        "clay-well-dawn-push"
+      ]
     },
     {
       "id": "fam-clay-general-1",
@@ -1535,6 +1559,11 @@
         "painted-ruins-lantern-night-pan",
         "painted-street-lantern-night-pan"
       ]
+    },
+    {
+      "id": "fam-painted-hadith-1",
+      "topic": "hadith",
+      "plateIds": ["painted-shelf-night-push", "painted-well-night-sway"]
     },
     {
       "id": "fam-painted-quran-1",
