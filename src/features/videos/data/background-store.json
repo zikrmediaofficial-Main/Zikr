@@ -232,6 +232,16 @@
       "motionScore": 0.75
     },
     {
+      "id": "clay-window-seat-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/clay-window-seat-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-window-seat-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "general-courtyard-painted-push",
       "family": "painted",
       "register": "poster",
@@ -1303,13 +1313,17 @@
         "adhkar-room-niche-sway",
         "clay-shelf-beads-morning-push",
         "clay-stairs-lamp-dusk-push",
-        "set-02-town-street"
+        "clay-window-seat-morning-push"
       ]
     },
     {
       "id": "fam-clay-adhkar-2",
       "topic": "adhkar",
-      "plateIds": ["set-08-interior-room", "set-10-well-palms"]
+      "plateIds": [
+        "set-02-town-street",
+        "set-08-interior-room",
+        "set-10-well-palms"
+      ]
     },
     {
       "id": "fam-clay-dua-1",

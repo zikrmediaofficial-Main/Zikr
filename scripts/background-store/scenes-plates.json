@@ -1658,6 +1658,78 @@
       "repoPath": "media/background-store/scenes/clay-window-lamp-night-sway.mp4"
     },
     {
+      "id": "clay-window-seat-morning-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-window-seat-morning.jpg",
+        "plateSha256": "b87bd0d76d9f5e17eaf4cbe38aa758736923b29014f5f620a084b78d461f0079",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 344125,
+      "sha256": "748c623341a575800e1a3718ed1e8870e0a3d32a8f12ea0fa5881bd2e85202b5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.13,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.296,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-window-seat-morning-push.mp4"
+    },
+    {
+      "id": "clay-window-seat-morning-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-window-seat-morning.jpg",
+        "plateSha256": "b87bd0d76d9f5e17eaf4cbe38aa758736923b29014f5f620a084b78d461f0079",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 154632,
+      "sha256": "e0f19cedc004183016338c0778c4b1d1780b48d07777f05ce8cf8356ad6ec4b5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.98,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-window-seat-morning-sway.mp4"
+    },
+    {
       "id": "general-courtyard-painted-push",
       "topic": "general",
       "family": "painted",
