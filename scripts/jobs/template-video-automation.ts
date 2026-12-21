@@ -138,6 +138,11 @@ import {
   creditFactsForQueue,
   endCardCreditAnchors,
 } from "../../src/features/videos/services/end-card-credit";
+import {
+  approvalAuthorship,
+  automatedPassMayReplaceApproval,
+  preservedApprovalNote,
+} from "../../src/features/videos/services/approval-precedence";
 import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
@@ -7792,6 +7797,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               description: request.description ?? "",
               content: request.content,
               renderDurationMs: rendered.renderDurationMs,
+              templateVersion: request.template_version ?? null,
             }),
           )
         : null;
@@ -7806,7 +7812,15 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         try {
           await patchProcessingRequestWithLease({
             content: retry.content,
-            status: retry.exhausted ? "failed" : "retry_wait",
+            // An approved film is not sent to a terminal failure on an automated pass's word: the pass's
+            // verdict is a note on the row, and the row rests where it was placed.
+            status: retry.approvalPreserved
+              ? retry.exhausted
+                ? "completed"
+                : "retry_wait"
+              : retry.exhausted
+                ? "failed"
+                : "retry_wait",
             generation_attempts: (request.generation_attempts ?? 0) + 1,
             render_duration_ms: rendered.renderDurationMs,
             next_retry_at: retry.exhausted
@@ -7911,10 +7925,26 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             ...request.content,
             ...(isKidsVideo ? { kidsVideoQaStatus: "blocked" } : {}),
             ...(autoApproval ? autoApprovalContentPatch(autoApproval, qaReviewedAt) : {}),
-            approvalStatus: "qa_failed",
-            approvalReviewerId: null,
-            approvalReviewedAt: null,
-            approvalSnapshotHash: null,
+            // A QA pass may flag an approval a person made; it may not revoke it. When the row already
+            // carries one this pass did not write, the status, its reviewer and its timestamp stay as the
+            // person left them, and the checklist below records what the pass found.
+            ...(automatedPassMayReplaceApproval(request.content)
+              ? {
+                  approvalStatus: "qa_failed",
+                  approvalReviewerId: null,
+                  approvalReviewedAt: null,
+                  approvalSnapshotHash: null,
+                }
+              : {
+                  autoApprovalApprovalPreserved: preservedApprovalNote({
+                    authorship: approvalAuthorship(request.content) === "none"
+                      ? "unattributed"
+                      : (approvalAuthorship(request.content) as "owner" | "factory" | "unattributed"),
+                    gate: "qualityReview",
+                    reason: `the automated QA checklist blocked this render: ${missingQaChecks.join(", ") || "unnamed check"}`,
+                    at: qaReviewedAt,
+                  }),
+                }),
             qualityReview: {
               ...qaChecks,
               reviewedAt: qaReviewedAt,
