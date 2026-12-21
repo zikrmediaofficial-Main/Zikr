@@ -889,3 +889,27 @@ written into it. A thin vertical is a line, not a field of edges, and a push mag
 The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
 
 One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
+
+## A cell can be impossible on its composition, not its prompt
+
+`shadow-bridge-dusk` was drawn twice and refused twice, and the second refusal was not a wording problem.
+
+The first draw had the composition right - a cut arch with a balustrade, a tower with lit windows, two poplars,
+a river with ripple bands, a boat - and failed **groundIsWarm at warm-lit 0.222** (ground p95 232, dark 0.761):
+the screen was bright but cream rather than amber. The prompt was rewritten to name the wrong colours as well as
+the right ones (honey amber and warm ochre; never cream, white, pale) and the second draw failed **groundIsLit at
+p95 161 and groundIsWarm at 0.246** (dark 0.722, bright 0.08): warmer, and dimmer.
+
+The two checks pull against each other on this composition. `groundIsLit` wants a large lit area; `groundIsWarm`
+wants that area amber rather than cream, and an amber screen loses brightness as it gains colour. A bridge seen
+from the bank spends its upper half on a black arch, a tower and two poplars and its whole lower half on a dark
+river, which leaves a lit screen smaller than any town or mosque plate has. There is no wording that adds lit
+area to a composition that has removed it.
+
+So the cell is recorded as one that needs **a different composition, not a better prompt**: the bridge in
+daylight rather than at dusk, a narrower river, or a viewpoint that puts more lit ground in frame. A third draw
+written the same way would fail the same way, and the branch was dropped rather than pushed through.
+
+This is the general form of the clay lesson read from the other end. There, naming the material in the prompt
+turned a refusal into an instruction. Here the refusal is the picture's shape, and the instruction belongs to the
+composition before the prompt is written.
