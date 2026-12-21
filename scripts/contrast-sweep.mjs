@@ -613,6 +613,7 @@ for (const target of SWEEP_TARGETS) {
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
   const unverified = [];
+  const noGlyph = [];
   const agreed = [];
   const disagreements = [];
   // Every element measured, keyed, so the gate can compare the same element across two builds
@@ -636,6 +637,13 @@ for (const target of SWEEP_TARGETS) {
     // ratio is a number about two different places on the page. It is not a pass and it is not
     // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
     // this is the shape that rolled back a good deploy: the correct ink against the page paper.
+    if (sample.noGlyph) {
+      // The sampler found one colour in the box: no glyph reached the screenshot. That is a third
+      // state - not a pass, not a failure - and it is printed with the rest of the unread elements
+      // so the run says what it could not read instead of quietly leaving it out.
+      noGlyph.push({ idx: box.idx, text: meta.text, section: meta.section, bg: sample.bg, coverage: Number(sample.coverage.toFixed(2)) });
+      return false;
+    }
     if (sample.verified === false || sample.lowCoverage) {
       // Two ways a box is not a reading: the ink the browser declared is not in it, or the colour
       // it did find is a sliver rather than the surface (the rounded-button case, 2026-12-17).
@@ -818,6 +826,8 @@ for (const target of SWEEP_TARGETS) {
     hiddenElements: (stamped.hidden ?? []).length,
     hiddenDetail: (stamped.hidden ?? []).slice(0, 20),
     unverifiedElements: unverified.length,
+    noGlyphElements: noGlyph.length,
+    noGlyphDetail: noGlyph.slice(0, 20),
     unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
     belowNormal,
@@ -856,6 +866,11 @@ for (const target of SWEEP_TARGETS) {
   if ((stamped.hidden ?? []).length > 0) {
     // Counted, never silently zero: hidden content is where a defect would otherwise go to die.
     console.log(`[contrast] ${path}: ${stamped.hidden.length} element(s) not measured (hidden) - inside a closed details, [hidden] or aria-hidden, named in the artifact`);
+  }
+  if (noGlyph.length > 0) {
+    // Named, not counted away: a box with no glyph is a box the capture could not read, and the
+    // person reading the run needs to see which ones before deciding the page is fine.
+    console.log(`[contrast] ${path}: ${noGlyph.length} box(es) held no glyph, so nothing was measured - not a pass and not a failure; named in the artifact`);
   }
   if (unverified.length > 0) {
     console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, or did not carry one surface, named in the artifact`);
