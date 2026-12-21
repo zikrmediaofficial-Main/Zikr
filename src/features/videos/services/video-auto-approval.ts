@@ -47,7 +47,18 @@ export type AutoApprovalDecision =
   | { approved: false; gate: AutoApprovalGateId; record: AutoApprovalRecord; reason: string };
 
 export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v2";
-/** The ceiling the factory films at, and the floor under it. Both are the owner's numbers, not mine. */
+/**
+ * The ceiling the factory films at, and the floor under it.
+ *
+ * These are a measurement, not an instruction. On 17 December a views reading across twenty factory films put
+ * length first: films of 25 seconds or less had a median of 28.5 views, films longer than 25 a median of 3.0,
+ * and that day's own batch differed in length alone - 30, 41 and 49 seconds against 345, 120 and 72 views.
+ * The window below is that evidence turned into a threshold (commit 666ea3af, PR #938).
+ *
+ * It said "the owner's numbers, not mine" until 21 December, and nothing supported that: no message, no
+ * instruction, and a search of the memory vault returned nothing. A comment that manufactures his authority
+ * for a number he never gave is how a measurement becomes a briefing, so it now says what it is.
+ */
 export const AUTO_FILM_MIN_SECONDS = 25;
 export const AUTO_FILM_MAX_SECONDS = 30;
 /** A frame this dark is a poster frame a viewer swipes past; the shipped card films measured 3.8. */
