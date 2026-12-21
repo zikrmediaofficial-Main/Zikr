@@ -1075,3 +1075,17 @@ with itself.
 
 The test runs the guard against a doctored copy of the catalogue with one hash replaced, and requires the
 refusal. A guard that has never refused anything is a claim, not a check.
+
+## The store is on the site, and not on Cloudinary, and the record says why
+
+At 21:20 the store was asked for "saved on Cloudinary and on the site". The site half is satisfied: the
+plates are in the repository and ship with it. The Cloudinary half is not, and it is not an oversight -
+176 of 185 plates carry `cloudinary: null`. Since that request the project moved films off Cloudinary onto
+the release as the credits ran out, so publishing 176 plates would spend credits against a newer decision
+to satisfy an older sentence.
+
+What makes this safe rather than merely convenient is that nothing reads the field: no file under `src`
+loads the catalogue or the picker store, and the only consumer, the render job, opens the repo file. So a
+null here is a delivery copy for a consumer that does not exist yet, not a broken image on a page anyone
+can open. The field gets filled when something reads it. It should be said out loud to the owner once, with
+the reason, rather than left for him to find an empty column and guess.
