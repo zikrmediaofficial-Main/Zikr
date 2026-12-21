@@ -130,6 +130,13 @@ jobs:
       VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'false' }}
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
+      # The queue gateway is off until the repository variable QUEUE_GATEWAY_URL is set, and this
+      # line is why turning it on is a variable rather than a second commit. While the variable is
+      # unset it expands to an empty string, queueStoreMode() trims and tests for a non-empty value,
+      # so it stays on Supabase and the factory behaves exactly as it does today. Turning it on is
+      # setting the variable to the Worker URL; turning it off is deleting it. The secret that goes
+      # with it is scoped to the step that runs the queue, like every other secret in this job.
+      QUEUE_GATEWAY_URL: ${{ vars.QUEUE_GATEWAY_URL }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
       # The publishing cadence is four films a day, so one window may seed four. This is the
       # ceiling, not the target: the daily target lives in the admin setting
@@ -323,6 +330,11 @@ jobs:
           ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
           ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # Read from the environment on purpose: readConfig() looks in admin_secrets first, and that
+          # lookup is a Supabase request that answers 402 once the project is restricted - so a job
+          # carrying only the URL would throw inside its first gateway call while looking up the
+          # secret it needs to make that call.
+          QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
         run: pnpm background:jobs
 
       - name: Print run summary
