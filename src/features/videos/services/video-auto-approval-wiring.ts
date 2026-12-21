@@ -87,6 +87,10 @@ export type RenderFacts = {
     motionShare: number | null;
     /** The kind of film the row declares itself to be; absent is unknown, measured as a short. */
     lengthClass?: RenderLengthClass;
+    /** The row's category; quran films are measured against their own window. */
+    category?: string;
+    /** A span cut out of a chapter, held to the recitation floor; a whole chapter is not. */
+    quranSpan?: boolean;
   };
   platforms?: readonly { platform: string; limit: number }[];
 };
@@ -107,6 +111,8 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
     firstFrameLuma: firstFrameLuma ?? -1,
     motionShare: motionShare ?? -1,
     lengthClass: facts.media.lengthClass ?? ("unknown" as RenderLengthClass),
+    category: facts.media.category,
+    quranSpan: facts.media.quranSpan,
   };
   const decision = evaluateAutoApproval({
     verses: facts.verses,
@@ -156,8 +162,17 @@ export function factsFromRenderContent(input: {
   renderDurationMs: number;
   /** The row's template version, one of the two things `renderLengthClass` reads the class from. */
   templateVersion?: string | null;
+  /** The row's category, which decides which duration envelope the media gate applies. */
+  category?: string | null;
 }): RenderFacts {
   const content = input.content;
+  // Whether the row is a span or a whole chapter is read from the row itself, not from the category: a
+  // window writes quranWindow and the two cut points, a chapter writes neither. The quran floor depends on
+  // that difference, so it is measured here rather than assumed from "quran".
+  const quranSpan =
+    (content.quranWindow !== null && typeof content.quranWindow === "object") ||
+    typeof content.audioStartMs === "number" ||
+    typeof content.audioEndMs === "number";
   const verseCheck = content.autoApprovalVerseCheck && typeof content.autoApprovalVerseCheck === "object"
     ? (content.autoApprovalVerseCheck as Record<string, unknown>)
     : {};
@@ -204,6 +219,8 @@ export function factsFromRenderContent(input: {
       firstFrameLuma: number(measurements.firstFrameLuma),
       motionShare: number(measurements.motionShare),
       lengthClass: renderLengthClass({ template_version: input.templateVersion ?? null, content }),
+      ...(input.category ? { category: input.category } : {}),
+      ...(quranSpan ? { quranSpan: true } : {}),
     },
   };
 }

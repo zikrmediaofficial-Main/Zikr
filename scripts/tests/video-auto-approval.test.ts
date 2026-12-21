@@ -98,4 +98,74 @@ assert.equal(evaluateAutoApproval(caseOf({ copy: { title: "" } })).approved, fal
 assert.equal(black.record.gates.length, 4);
 assert.ok(black.record.gates.some((gate) => gate.id === "verses" && gate.ok));
 
-console.log("video-auto-approval: eleven refusals named, and one film approved with every measurement recorded");
+// --- the quran window, which is not the shorts envelope ---
+//
+// On 2026-12-21 one quran film was refused from both sides of the same rule: its first render measured
+// 33.4 seconds and its second 10.0. The 25-30s window is a views measurement about shorts, and a quran film
+// carries a recitation floor of its own that puts it past that window by construction.
+
+const spanFirstAttempt = evaluateAutoApproval(
+  caseOf({ media: { category: "quran", quranSpan: true, seconds: 33.4 } }),
+);
+assert.equal(spanFirstAttempt.approved, true, "33.4 seconds of recitation clears the quran span floor and sits under its ceiling");
+const spanSecondAttempt = evaluateAutoApproval(
+  caseOf({ media: { category: "quran", quranSpan: true, seconds: 10 } }),
+);
+assert.equal(spanSecondAttempt.approved, false, "10.0 seconds of recitation is not a film, and the floor is the reason");
+assert.equal(!spanSecondAttempt.approved && spanSecondAttempt.gate, "media");
+assert.match(!spanSecondAttempt.approved ? spanSecondAttempt.reason : "", /10\.0s long/);
+const spanThreshold = spanSecondAttempt.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
+assert.match(spanThreshold, /quran span 30-135s/, "the refusal records the window it was measured against, not the shorts one");
+
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { category: "quran", quranSpan: true, seconds: 100 } })).approved,
+  true,
+  "a hundred seconds of recitation is a quran film, and the shorts ceiling has nothing to say about it",
+);
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { category: "quran", quranSpan: true, seconds: 140 } })).approved,
+  false,
+  "past the 135 ceiling it is refused: the quran window has a ceiling too",
+);
+
+// A whole chapter is the surah, not a passage somebody chose: Al-Ikhlas is 25.4 seconds and Al-Kawthar
+// 26.6, and a floor written for a passage would refuse three bundled chapters for their length.
+const wholeShortChapter = evaluateAutoApproval(
+  caseOf({ media: { category: "quran", seconds: 25.4 } }),
+);
+assert.equal(wholeShortChapter.approved, true, "a whole short chapter is a film, and the span floor does not apply to it");
+const chapterThreshold = wholeShortChapter.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
+assert.match(chapterThreshold, /quran chapter up to 135s/, "and the record says which rule it passed");
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { category: "quran", seconds: 140 } })).approved,
+  false,
+  "a chapter still has a ceiling",
+);
+
+// The envelope is chosen by the film's own facts, so nothing leaks: a shorts film at 33.4 seconds is still
+// refused, and a span flag with no quran category does not open the quran window.
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { seconds: 33.4 } })).approved,
+  false,
+  "the 25-30s window still holds for every other category",
+);
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { quranSpan: true, seconds: 33.4 } })).approved,
+  false,
+  "a span flag alone does not open the quran window: the category does",
+);
+
+// A quran chapter past the render ceiling is long-form by the row's own declaration, and the long-form
+// envelope wins: the two classes the render already uses, applied in the same order here.
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { category: "quran", lengthClass: "long", seconds: 231 } })).approved,
+  true,
+  "a long-form quran chapter is measured against the long-form ceiling",
+);
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { lengthClass: "long", seconds: 301 } })).approved,
+  false,
+  "and the long-form ceiling is still a ceiling",
+);
+
+console.log("video-auto-approval: twelve refusals named, the quran window is its own, and one film approved with every measurement recorded");

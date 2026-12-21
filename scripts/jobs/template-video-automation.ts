@@ -108,6 +108,7 @@ import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaul
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
+import { QURAN_MIN_NARRATION_SECONDS, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
 import {
   TRUE_PEAK_CEILING_DBFS,
   TRUE_PEAK_MEASUREMENT_MARGIN_DB,
@@ -2952,7 +2953,25 @@ export async function seedAutomatedVideoRequests(
       const bundledAudioUrl = bundledQuranAudioUrl(surahId);
       // A window with measured timings becomes a film of those ayahs. A chapter without timings stays one
       // film: the splitter never estimates a boundary, so there is nothing to split it on.
-      const filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });
+      let filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });
+      // A span whose own recitation cannot clear the floor is never seeded as a span: it would render, the
+      // gate would refuse it for the length it was cut to, and the row would stop as a failure after three
+      // attempts instead of never being asked for. The number below is the plan's own measured span, the
+      // same one the render cuts on, so the door and the gate judge the same seconds.
+      //
+      // What is left for that chapter is the whole chapter, which is a film whatever its length: Al-Ikhlas
+      // is 25.4 seconds and Al-Kawthar 26.6, and a floor written for a passage has no business refusing a
+      // surah for being the length it is. So the span is refused and the chapter is filmed whole - the
+      // short-surah rule, applied where the plan is made. On 21 December it is not an edge case: the longest
+      // two-ayah span in any of the fourteen chapters with measured timings is 26.7s, so every span the
+      // window switch can plan today falls under the floor and every one of them becomes a chapter film.
+      if (filmPlan.kind === "window" && !quranSpanFitsFloor(filmPlan.durationSeconds).ok) {
+        console.warn(
+          `[video-worker] ${key}: the planned span ${quranWindowId(filmPlan.window)} measures ${filmPlan.durationSeconds.toFixed(1)}s, ` +
+          `under the ${QURAN_MIN_NARRATION_SECONDS}s recitation floor; surah ${surahId} is filmed whole instead of as a span.`,
+        );
+        filmPlan = { kind: "chapter" };
+      }
       const filmWindow = filmPlan.kind === "window" ? filmPlan.window : null;
       const cardText = filmWindow
         ? quranAyahWindowCardText({ surahNameAr: surahContent.surahName, fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah })
@@ -7858,6 +7877,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               content: request.content,
               renderDurationMs: rendered.renderDurationMs,
               templateVersion: request.template_version ?? null,
+              // The category picks the duration envelope: a quran film is measured from its recitation
+              // floor to the render ceiling, not against the 25-30s shorts envelope it can never meet.
+              category: request.category,
             }),
           )
         : null;
