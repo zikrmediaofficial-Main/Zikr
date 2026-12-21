@@ -649,6 +649,25 @@ export function ZikrRunnerGame({
             transform: "translate(-50%,-50%)",
           }}
         >
+          {/*
+            The shadow is what keeps the avatar off the road, now that the road is a photograph rather than a
+            flat ground band: the crate and the stone sit close to the road in value, and darkening the road
+            to separate them is how a night scene turns into mud. The shadow rides with the character, so it
+            lifts on a jump and lands with it.
+          */}
+          <div
+            aria-hidden="true"
+            className="absolute left-1/2 -translate-x-1/2 rounded-[50%]"
+            style={{
+              bottom: -6,
+              width: 56,
+              height: 14,
+              background: "radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, rgba(0,0,0,.32) 45%, rgba(0,0,0,0) 75%)",
+              filter: "blur(2px)",
+              opacity: model.playerY < RUNNER_GROUND - 15 ? 0.45 : 1,
+              transition: "opacity 120ms linear",
+            }}
+          />
           <KidCharacter state={characterState} size={72} />
           <div
             aria-hidden="true"
