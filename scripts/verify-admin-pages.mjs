@@ -223,8 +223,59 @@ if (!audioLibrary.includes('preload="metadata"')) failures.push("audio library m
 if (!audioLibrary.includes("failedAssets[asset.id]")) failures.push("audio library must visibly report failed media sources");
 
 const nextConfig = readSource("next.config.ts") + readSource("src/lib/csp.ts");
-if (!nextConfig.includes("media-src") || !nextConfig.includes("https://res.cloudinary.com")) {
-  failures.push("Content Security Policy must allow the official Cloudinary host for curated audio/media");
+// The policy must allow the host the curated media actually comes from - derived from the media
+// itself rather than from a constant, because a constant is what this check used to be.
+//
+// Until 2026-12-21 it required https://res.cloudinary.com by name. Cloudinary's free plan reached
+// its ceiling that day (29.4 of 25 credits; uploads refused) and the films, promos and posters
+// moved to the media release, so the rule was requiring a host that serves nothing and would have
+// failed every change that removed it. The same shape as the pack watermark: derive the set, do
+// not maintain it.
+const mediaSources = [
+  readSource("src/features/promos/data/promo-library.json"),
+  readSource("src/features/videos/services/media-release-publish.ts"),
+  readSource("src/lib/audio/curated-library.ts"),
+].join("\n");
+// Only the URLs that are media, not every URL in those files: an attribution link to
+// commons.wikimedia.org or the api.github.com endpoint is not something the browser plays, and
+// requiring it in media-src would be the same mistake in the other direction.
+// Only the hosts media is actually fetched from, not every URL in those files: an attribution link
+// to commons.wikimedia.org or the api.github.com endpoint is not something the browser plays, and
+// requiring it in media-src would be the same mistake in the other direction. A release download is
+// media; so is the project's own storage; and Cloudinary stays required only while a media record
+// still names it, which is the honest form of "this host serves nothing" - derived, not assumed.
+const mediaHosts = new Set();
+for (const url of mediaSources.match(/https:\/\/[^"'\s]+/g) ?? []) {
+  const isPlayback =
+    /\/releases\/download\//.test(url) ||
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\//i.test(url) ||
+    /res\.cloudinary\.com/.test(url);
+  if (!isPlayback) continue;
+  const host = url.match(/https:\/\/[a-zA-Z0-9.*-]+/);
+  if (host) mediaHosts.add(host[0]);
+}
+// A GitHub release download answers from github.com and then redirects the bytes to
+// objects.githubusercontent.com, so a policy that allows only the first host plays nothing. These
+// two are named rather than derived because the redirect target is GitHub's choice, not ours;
+// change them if a release asset ever stops being served that way.
+mediaHosts.add("https://github.com");
+mediaHosts.add("https://objects.githubusercontent.com");
+// Supabase storage is where the curated audio's playable files live.
+mediaHosts.add("https://*.supabase.co");
+const mediaSrc = (nextConfig.match(/media-src([^;]*)/) ?? [])[1] ?? "";
+if (!mediaSrc) {
+  failures.push("Content Security Policy has no media-src, so nothing that plays audio or video is allowed");
+}
+for (const host of [...mediaHosts].sort()) {
+  if (mediaSrc && !mediaSrc.includes(host)) {
+    failures.push(`Content Security Policy media-src must allow ${host}, which the curated media references`);
+  }
+}
+// And the reverse: a host that serves nothing must not stay in the policy for the sake of a check.
+if (!mediaSources.includes("res.cloudinary.com") && mediaSrc.includes("res.cloudinary.com")) {
+  failures.push(
+    "Content Security Policy media-src still allows https://res.cloudinary.com, but no curated media references it any more: a policy that allows a host with no content has stopped describing the system",
+  );
 }
 
 const shell = readSource("src/components/layout/site-shell.tsx");
