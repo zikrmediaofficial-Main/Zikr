@@ -745,6 +745,18 @@ draw by is the compositional one: a shadow plate whose centre is open ground wil
 with cuts reaching the edges carries both moves. Neither is refused; the second is worth drawing when the cell
 allows it, because it can be used twice.
 
+**21 Dec, and this is the reference plate: `shadow-city-dusk` pushes at 83.3 per cent with a sway at 83.3.** It was
+drawn to the rule written the same morning - a feature has to OCCUPY a third to a half of the upper two-thirds, not
+merely cross it - and it is the first shadow cell to clear the push floor after two in a row were refused at 25 per
+cent (`painted-dunes-stars`, a starry sky) and 33.3 per cent (`shadow-mosque-dawn`, whose minaret crossed the upper
+half but filled about a sixth of the width). What makes the city work is that the upper half is *full*: roofs
+stepping down from the left, two domes, a crenellated gate tower, a bare tree and three birds, so there is no even
+field left for a push to fail on. Point at this plate when the question is why the rule needed an amount in it.
+
+The other half of the same batch, `painted-water-dawn`, is recorded for a different reason: the arch at the right
+with two stacks behind it gives the eye three depths, and the wet sand carrying the sky is what makes it read as a
+painting rather than a picture. It pushes at 100 per cent and sways at 87.5.
+
 ## Style seven: clay (the store's share of an existing style)
 
 Clay is not a new style and this section does not restate it. The production style lives in
