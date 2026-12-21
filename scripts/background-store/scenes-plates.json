@@ -8968,6 +8968,78 @@
       "repoPath": "media/background-store/scenes/shadow-gate-dawn-sway.mp4"
     },
     {
+      "id": "shadow-interior-dusk-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
+        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 455114,
+      "sha256": "d5b5c73a8d6dfb0ee494d023b0826888ae834f9e3a3e201d1a606827099b9701",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.38,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.617,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-interior-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-interior-dusk-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
+        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212712,
+      "sha256": "010eac5ee341184e8dda28d20647cb0e88671f89a0bf85b0c1aaa00d744117ab",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 10.85,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.617,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-interior-dusk-sway.mp4"
+    },
+    {
       "id": "shadow-interior-rain-push",
       "topic": "general",
       "family": "shadow",

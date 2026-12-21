@@ -1222,6 +1222,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "shadow-interior-dusk-push",
+      "family": "shadow",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/shadow-interior-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-interior-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "shadow-interior-rain-push",
       "family": "shadow",
       "register": null,
@@ -1685,6 +1695,7 @@
       "topic": "dua",
       "plateIds": [
         "shadow-city-dusk-push",
+        "shadow-interior-dusk-push",
         "shadow-lattice-lamp-night-push",
         "shadow-mosque-dawn-sway"
       ]
