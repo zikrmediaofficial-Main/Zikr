@@ -35,10 +35,30 @@ const placement = (over: Record<string, unknown> = {}) => ({
   approver: "main agent, under the owner's standing calendar",
   approvedAt: "2026-12-18T07:00:00.000Z",
   fileSha256: FILM_SHA,
+  manifestPath: "scripts/clay-series/manifests/saleh.json",
   audience: "general" as const,
   targets: ["youtube", "facebook"] as ("youtube" | "facebook")[],
   ...over,
 });
+
+// 0. A placement names the manifest its film was built from, or it is not placed: without it the verse gate
+//    cannot be told which cards to check, and a placement that cannot be checked is the failure this field
+//    exists to stop.
+{
+  assert.throws(
+    () => buildManualEpisodeQueueRow(placement({ manifestPath: undefined })),
+    (error: unknown) => error instanceof ManualEpisodePlacementError && error.reason === "manifest_missing",
+  );
+  assert.throws(
+    () => buildManualEpisodeQueueRow(placement({ manifestPath: "manifests/saleh.json" })),
+    (error: unknown) => error instanceof ManualEpisodePlacementError && error.reason === "manifest_missing",
+  );
+  const row = buildManualEpisodeQueueRow(placement());
+  assert.equal(
+    (row.metadata as { manualEpisodeApproval?: { manifestPath?: string } }).manualEpisodeApproval?.manifestPath,
+    "scripts/clay-series/manifests/saleh.json",
+  );
+}
 
 // 0. A placement names its targets, in both directions.
 {
