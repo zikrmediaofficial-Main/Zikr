@@ -1,0 +1,21 @@
+{
+  "floor": 45,
+  "note": "Plates above the dark floor when the rule landed on 21 December 2026. This list may only shrink: redraw a plate and remove it here in the same commit.",
+  "plates": [
+    "clay-landscape-day.jpg",
+    "clay-mosque-dawn.jpg",
+    "clay-mosque-morning.jpg",
+    "clay-mountain-dawn.jpg",
+    "clay-mountain-day.jpg",
+    "painted-bakery-dawn.jpg",
+    "painted-courtyard-morning.jpg",
+    "painted-desert-morning.jpg",
+    "painted-garden-dusk.jpg",
+    "painted-harbour-morning.jpg",
+    "painted-interior-morning.jpg",
+    "painted-mountain-dusk.jpg",
+    "painted-object-day.jpg",
+    "painted-water-dawn.jpg",
+    "painted-well-morning.jpg"
+  ]
+}
