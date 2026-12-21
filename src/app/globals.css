@@ -720,10 +720,29 @@ footer {
 .mushaf-footer {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 4px;
   font-size: 11px;
   color: #7a5f22;
+}
+
+/* The credit sits on the folio's line at the start edge, the way a printed page
+   puts its marginalia beside the page number rather than in a row of its own: a
+   row of its own is 28px of a phone page, which is the height the page-turn row
+   needed. It is the first thing to give way when the line is tight. */
+.mushaf-credit {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: #8a7443;
+}
+
+/* A leaf with no credit keeps its folio in the middle of the foot. */
+.mushaf-footer > .mushaf-page-number:only-child {
+  margin-inline: auto;
 }
 
 .mushaf-page-number {
