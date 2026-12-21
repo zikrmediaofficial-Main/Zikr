@@ -12,34 +12,63 @@ import type { SocialPublishQueueItem } from "./social-publishing";
  * The publisher is the last place every film passes through, so the same gate runs here, on the
  * row's own manifest, immediately before the platform call.
  *
- * Two rules shape this file:
+ * Three rules shape this file:
  *
- * 1. Fail closed, never silent. verseGateRefusalForItem never throws: every failure - no manifest
- *    named, a path outside the manifests directory, a manifest not in the checkout, the gate
- *    refusing, the gate not running - comes back as a reason string, and a reason blocks the row.
- *    A throw would be caught by the worker's outer handler and retried; a reason blocks it and says
- *    why.
- * 2. The check that counts happens at the moment of publishing, not in an earlier sweep. A row that
+ * 1. Two different noes. "The gate ran and refused this film" and "the gate could not run" are not
+ *    the same answer and must not become the same row. A refusal is a content verdict: the film is
+ *    wrong, a person fixes the manifest, and the row must not retry itself forever. A gate that
+ *    could not run - no python3 on the runner, the twenty second timeout, a manifest absent from
+ *    the checkout - is a broken instrument: retrying costs nothing and burning the row costs a
+ *    film. So a refusal is terminal and an unavailable gate holds the row and retries it, with the
+ *    reason written down. The distinction is carried as a verdict, not as prose in an error string.
+ * 2. Fail closed, never silent. checkVerseGateForItem never throws: every path returns a verdict.
+ *    A throw would be caught by the worker's outer handler and retried without a written reason.
+ * 3. The check that counts happens at the moment of publishing, not in an earlier sweep. A row that
  *    becomes due between the sweep and the claim is checked here, and a sweep that failed changes
  *    nothing about this call.
  *
  * publishRowThroughVerseGate is the seam the acceptance test uses: it takes the gate and the
- * publish callback as parameters, so a test can force a refusal and observe that publish was never
- * called - without a database, a platform, or a mock framework.
+ * publish callback as parameters, so a test can force each verdict and observe that publish was
+ * never called - without a database, a platform, or a mock framework.
  */
 
 export const CLAY_MANIFEST_PREFIX = "scripts/clay-series/manifests/";
 export const CLAY_CONTENT_TYPE = "clay_video";
 
+/**
+ * What the gate says about one row.
+ *
+ * - allow: the manifest passed, or the row is not clay and has no manifest to check.
+ * - refuse: the gate ran and the verses on the cards are not the ayahs they name. Content verdict.
+ * - unavailable: the gate could not be run, so nothing was decided about the content.
+ */
+export type VerseGateVerdict =
+  | { verdict: "allow" }
+  | { verdict: "refuse"; reason: string }
+  | { verdict: "unavailable"; reason: string };
+
+/**
+ * What execFile hands back on failure. `code` is the errno string for a spawn failure (ENOENT) and
+ * the numeric exit status for a process that ran and failed, so it is typed as either rather than
+ * as NodeJS.ErrnoException, which only allows the string.
+ */
+export type GateProcessError = {
+  message?: string;
+  code?: string | number;
+  killed?: boolean;
+  signal?: string;
+};
+
 export type VerseGateRefusal = {
   ok: false;
   providerCallSkipped: true;
-  verseGateBlocked: true;
+  verseGateBlocked?: true;
+  verseGateUnavailable?: true;
   error: string;
 };
 
 export type VerseGatePublishOutcome<T> =
-  | { attempted: false; result: VerseGateRefusal }
+  | { attempted: false; held: boolean; result: VerseGateRefusal }
   | { attempted: true; result: T };
 
 export function isClayVerseGatedRow(item: Pick<SocialPublishQueueItem, "content_type">): boolean {
@@ -58,7 +87,40 @@ export function clayManifestPathForItem(item: Pick<SocialPublishQueueItem, "meta
   return typeof path === "string" ? path.trim() : "";
 }
 
-export function runVerseGate(manifestAbsolutePath: string): Promise<{ ok: boolean; reason: string }> {
+/**
+ * Read what the gate process said.
+ *
+ * The gate prints `REFUSED: <reason> on <card>` per refused card and exits non-zero; anything else
+ * that goes wrong is the gate failing to run, not the gate judging a film. That single line is the
+ * whole difference between a terminal row and a held one, so it is decided here, in one place, and
+ * tested directly rather than inferred at the call site.
+ */
+export function classifyGateRun(
+  error: GateProcessError | null,
+  stdout: string,
+  stderr: string,
+): VerseGateVerdict {
+  if (!error) return { verdict: "allow" };
+  const lines = `${stderr}\n${stdout}`
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const refused = lines.find((line) => line.startsWith("REFUSED"));
+  if (refused) return { verdict: "refuse", reason: refused };
+  if (error.killed || error.signal === "SIGTERM") {
+    return { verdict: "unavailable", reason: "the verse gate did not finish within 20 seconds" };
+  }
+  if (error.code === "ENOENT") {
+    return { verdict: "unavailable", reason: "python3 is not available on this runner, so the verse gate could not run" };
+  }
+  const last = lines[lines.length - 1];
+  return {
+    verdict: "unavailable",
+    reason: last || error.message || "the verse gate exited without saying why",
+  };
+}
+
+export function runVerseGate(manifestAbsolutePath: string): Promise<VerseGateVerdict> {
   return new Promise((resolve) => {
     execFile(
       process.env.PYTHON_BIN || "python3",
@@ -70,67 +132,81 @@ export function runVerseGate(manifestAbsolutePath: string): Promise<{ ok: boolea
       ],
       { cwd: process.cwd(), timeout: 20_000, maxBuffer: 1 << 20 },
       (error, stdout, stderr) => {
-        if (!error) {
-          resolve({ ok: true, reason: "" });
-          return;
-        }
-        const lines = String(stderr || stdout || "")
-          .trim()
-          .split("\n")
-          .filter(Boolean);
-        // Name the reason, not the traceback: the gate prints "REFUSED: <reason> on <card>" per card
-        // and a summary line after it. Prefer the first REFUSED line, then the last line, then the
-        // process error when the gate produced no output at all.
-        const text =
-          lines.find((line) => line.startsWith("REFUSED")) ||
-          lines[lines.length - 1] ||
-          (error as NodeJS.ErrnoException).code ||
-          "the gate failed without a message";
-        resolve({ ok: false, reason: text });
+        resolve(classifyGateRun((error as GateProcessError | null) ?? null, String(stdout ?? ""), String(stderr ?? "")));
       },
     );
   });
 }
 
-/** Returns null when this row may publish, or the reason it may not. Never throws. */
-export async function verseGateRefusalForItem(
+/** What the gate says about this row. Never throws. */
+export async function checkVerseGateForItem(
   item: Pick<SocialPublishQueueItem, "content_type" | "metadata">,
-): Promise<string | null> {
-  if (!isClayVerseGatedRow(item)) return null;
+): Promise<VerseGateVerdict> {
+  if (!isClayVerseGatedRow(item)) return { verdict: "allow" };
   const manifestPath = clayManifestPathForItem(item);
   if (!manifestPath) {
-    return "Verse gate held: this row does not name the manifest its film was built from, so its verse cards cannot be checked.";
+    // Nothing was decided about the verses: the row does not say which manifest to check. Held
+    // rather than failed, because the fix is a placement that names its manifest, not a film.
+    return {
+      verdict: "unavailable",
+      reason: "the row does not name the manifest its film was built from, so its verse cards cannot be checked",
+    };
   }
   if (!manifestPath.startsWith(CLAY_MANIFEST_PREFIX) || manifestPath.includes("..")) {
-    return `Verse gate held: the manifestPath «${manifestPath}» is not a path under ${CLAY_MANIFEST_PREFIX}.`;
+    return {
+      verdict: "unavailable",
+      reason: `the manifestPath «${manifestPath}» is not a path under ${CLAY_MANIFEST_PREFIX}`,
+    };
   }
   const absolute = join(process.cwd(), manifestPath);
   try {
     await access(absolute);
   } catch {
-    return `Verse gate held: the manifest «${manifestPath}» is not in this checkout.`;
+    return { verdict: "unavailable", reason: `the manifest «${manifestPath}» is not in this checkout` };
   }
-  const result = await runVerseGate(absolute);
-  return result.ok ? null : `Verse gate refused this film: ${result.reason}`;
+  return runVerseGate(absolute);
+}
+
+/**
+ * The old shape, kept for the sweep: null when the row may publish, otherwise the reason it may not.
+ *
+ * A refusal and an unavailable gate both stop the row here, and the sweep only writes a reason, so
+ * the two are the same answer at this layer. The publish path uses checkVerseGateForItem, which
+ * keeps them apart.
+ */
+export async function verseGateRefusalForItem(
+  item: Pick<SocialPublishQueueItem, "content_type" | "metadata">,
+): Promise<string | null> {
+  const outcome = await checkVerseGateForItem(item);
+  if (outcome.verdict === "allow") return null;
+  return outcome.verdict === "refuse" ? `Verse gate refused this film: ${outcome.reason}` : `Verse gate held: ${outcome.reason}.`;
 }
 
 /**
  * Run the gate, then the platform call - and only if the gate allowed it.
  *
- * `attempted` is kept separate from `result` on purpose: "the gate refused and we never tried" and
- * "we tried and the platform said no" are different rows in a queue history - one needs a person,
- * the other needs a retry - and a caller that only received a result could not tell them apart.
+ * `attempted` and `held` are kept separate from `result` on purpose: "the gate refused the film",
+ * "the gate could not run" and "we tried and the platform said no" are three different rows in a
+ * queue history. The first needs a person, the second needs a retry, the third needs the platform.
  */
 export async function publishRowThroughVerseGate<T>(
   item: Pick<SocialPublishQueueItem, "content_type" | "metadata">,
   publish: () => Promise<T>,
-  gate: (row: Pick<SocialPublishQueueItem, "content_type" | "metadata">) => Promise<string | null> = verseGateRefusalForItem,
+  gate: (row: Pick<SocialPublishQueueItem, "content_type" | "metadata">) => Promise<VerseGateVerdict> = checkVerseGateForItem,
 ): Promise<VerseGatePublishOutcome<T>> {
-  const refusal = await gate(item);
-  if (refusal) {
+  const outcome = await gate(item);
+  if (outcome.verdict === "refuse") {
     return {
       attempted: false,
-      result: { ok: false, providerCallSkipped: true, verseGateBlocked: true, error: refusal },
+      held: false,
+      result: { ok: false, providerCallSkipped: true, verseGateBlocked: true, error: `Verse gate refused this film: ${outcome.reason}` },
+    };
+  }
+  if (outcome.verdict === "unavailable") {
+    return {
+      attempted: false,
+      held: true,
+      result: { ok: false, providerCallSkipped: true, verseGateUnavailable: true, error: `Verse gate could not check this film: ${outcome.reason}.` },
     };
   }
   return { attempted: true, result: await publish() };

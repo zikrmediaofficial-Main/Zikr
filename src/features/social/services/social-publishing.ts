@@ -129,6 +129,13 @@ type PlatformResult = {
   providerCallSkipped?: boolean;
   videoCatalogApprovalBlocked?: boolean;
   videoCatalogPublicationPending?: boolean;
+  /** The publish-path verse gate refused this row: no platform call was made and the reason is in `error`. */
+  verseGateBlocked?: boolean;
+  /**
+   * The publish-path verse gate could not run, so nothing was decided about the film. Held and
+   * retried with the reason on the row - never counted as a failure of the film.
+   */
+  verseGateUnavailable?: boolean;
   /**
    * The film was handed to the person instead of published: it is sitting in their
    * TikTok inbox as a draft. It is a delivered result (so the same film is never
@@ -2837,14 +2844,23 @@ export async function processSocialPublishItem(
   for (const result of results) {
     // Automated QA deferrals are not provider failures; keep them out of the
     // permanent per-platform result ledger so a corrected render can be retried.
-    if (result.approvalBlocked) continue;
+    if (result.approvalBlocked || result.verseGateUnavailable) continue;
     mergedResults[result.platform] = result;
   }
 
   const allResults = platforms.map(platform => mergedResults[platform]).filter((result): result is PlatformResult => Boolean(result));
   const successes = allResults.filter(result => result.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0);
-  const failures = results.filter(result => !result.ok && !result.approvalBlocked);
+  const failures = results.filter(result => !result.ok && !result.approvalBlocked && !result.verseGateUnavailable);
   const approvalDeferredPlatforms = results.filter(result => result.approvalBlocked).map(result => result.platform);
+  // A gate that could not run is a broken instrument, not a verdict on the film. It defers like an
+  // approval hold: the row keeps its place and its attempts, and the reason is written on it. A
+  // gate that REFUSED the film is a different thing entirely and stays a failure. See
+  // verse-gate-publish.ts for where the two are told apart.
+  const verseGateUnavailablePlatforms = results.filter(result => result.verseGateUnavailable === true).map(result => result.platform);
+  const verseGateUnavailableReasons = results
+    .filter(result => result.verseGateUnavailable === true)
+    .map(result => result.error)
+    .filter((value): value is string => typeof value === "string" && value.length > 0);
   const deferredFailures = failures.filter(failure =>
     failure.platform === "facebook_reels" && isFacebookReelsCooldownDeferredError(failure.error),
   );
@@ -2906,7 +2922,7 @@ export async function processSocialPublishItem(
   const videoCatalogApprovalBlocked = results.some(result => result.videoCatalogApprovalBlocked === true);
   const videoCatalogPublicationPending = results.some(result => result.videoCatalogPublicationPending === true);
   const videoCatalogApprovalReason = results.find(result => result.videoCatalogApprovalBlocked === true || result.videoCatalogPublicationPending === true)?.error ?? null;
-  const hasDeferredTargets = unavailablePlatforms.length > 0 || approvalDeferredPlatforms.length > 0 || deferredFailures.length > 0;
+  const hasDeferredTargets = unavailablePlatforms.length > 0 || approvalDeferredPlatforms.length > 0 || verseGateUnavailablePlatforms.length > 0 || deferredFailures.length > 0;
   const shouldRetry = shouldScheduleSocialPublishRetry({
     facebookReelsNextAllowedAt,
     hasDeferredTargets,
@@ -3023,6 +3039,7 @@ export async function processSocialPublishItem(
   if (videoCatalogApprovalReason) errorMessages.push(videoCatalogApprovalReason);
   if (unavailablePlatforms.length) errorMessages.push("Waiting for channel configuration: " + unavailablePlatforms.join(", "));
   if (approvalDeferredPlatforms.length) errorMessages.push("Approval revalidation held publishing for: " + approvalDeferredPlatforms.join(", "));
+  if (verseGateUnavailableReasons.length) errorMessages.push("Verse gate could not check this film, so it was held rather than failed: " + verseGateUnavailableReasons.join("; "));
   const publishedVideoUrl = persistedStatus === "published"
     ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
     : null;
