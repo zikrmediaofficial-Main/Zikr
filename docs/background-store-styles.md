@@ -1241,3 +1241,22 @@ The hook/poster frame takes the **top 1080x608** of a 1080x1920 film, and the ca
 Those are not in conflict - they are one composition rule: **the subject belongs in the upper band and the
 lower third stays quiet.** A plate that is empty sky on top and busy at the bottom fails the poster and the
 caption at the same time, which is the one shape to refuse on sight.
+
+## How much black the floor costs: three draws of one plate
+
+The floor is p5 <= 45, which is about **five per cent of the frame below luminance 45**. Three draws of the same
+paper-cut mosque, changing only the proportion of near-black card the prompt asked for:
+
+| near-black share | p5 | what it cost |
+| --- | --- | --- |
+| 3.5% - the arch interiors only, original prompt | 48 | fails by 3 |
+| 6.7% - prompt asked for "about a tenth" | 25 | passes; the smallest black that clears |
+| 19.7% - prompt asked for "a fifth" | 22 | passes; 13 points of black for 3 points of p5 |
+
+So: **ask for a tenth, never a fifth.** The curve is steep at the bottom and flat at the top - the first three
+points of black are worth twenty-three points of p5, and the next thirteen are worth three. Anything above the
+tenth is paid on that plate forever to buy margin against a test.
+
+And the number is **provisional**, because p5 is a proxy for caption legibility, not the thing itself. When the
+caption detector measures the composite - plate, scrim and type together - that becomes the acceptance test and
+this floor retires to a diagnostic. Until then, draw to the measured minimum rather than to headroom.

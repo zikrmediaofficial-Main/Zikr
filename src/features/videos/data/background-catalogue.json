@@ -37504,7 +37504,7 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 3.51,
+        "medianDiff": 4.12,
         "changingPairs": 100,
         "recipe": "push on paper-cut-mosque-day.jpg"
       },
@@ -37543,16 +37543,16 @@
         "repo": {
           "path": "media/background-store/plates/paper-cut-mosque-day.jpg"
         },
-        "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+        "plateSha256": "249a3d32841dc08fe08539f9cf71143dcf42295417ecb69cabdc767c23be30ef",
         "plateHashSource": "recipe",
         "clip": {
           "path": "media/background-store/scenes/paper-cut-mosque-day-push.mp4",
-          "sha256": "6098d30019e1ede14bfed2b50dd049ea7c6a27a7e739340a8b3827cc42bb48b4",
-          "bytes": 488017
+          "sha256": "c16350843a41dbb382964690806bea7be4fd714c9bb28f21b60de94a5f3cf077",
+          "bytes": 521904
         },
         "recipe": {
           "plate": "media/background-store/plates/paper-cut-mosque-day.jpg",
-          "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+          "plateSha256": "249a3d32841dc08fe08539f9cf71143dcf42295417ecb69cabdc767c23be30ef",
           "move": "push",
           "breath": 0.016,
           "grain": 4,
@@ -37571,9 +37571,9 @@
       "kind": "video",
       "category": "procedural",
       "family": "paper-cut",
-      "subject": "mosque",
-      "mood": "reflective",
-      "timeOfDay": "day",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
       "topic": "general",
       "pickerId": "paper-cut-mosque-day-sway",
       "orientation": "vertical",
@@ -37597,7 +37597,7 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 6.05,
+        "medianDiff": 7.85,
         "changingPairs": 95.8,
         "recipe": "sway-gentle on paper-cut-mosque-day.jpg"
       },
@@ -37636,16 +37636,16 @@
         "repo": {
           "path": "media/background-store/plates/paper-cut-mosque-day.jpg"
         },
-        "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+        "plateSha256": "249a3d32841dc08fe08539f9cf71143dcf42295417ecb69cabdc767c23be30ef",
         "plateHashSource": "recipe",
         "clip": {
           "path": "media/background-store/scenes/paper-cut-mosque-day-sway.mp4",
-          "sha256": "a418a90f90e0329482d85c5e37a647d39080fb28cd45ed5c68b345737f0910df",
-          "bytes": 214534
+          "sha256": "17165be7a86e0c99a8042bc1232ae722409f3e596e66a1e047b3f8af1eb0bb78",
+          "bytes": 217121
         },
         "recipe": {
           "plate": "media/background-store/plates/paper-cut-mosque-day.jpg",
-          "plateSha256": "5c4d20772909088d2c97f85def4329b64e8d222e6a0a58e9c065b3ccc568024a",
+          "plateSha256": "249a3d32841dc08fe08539f9cf71143dcf42295417ecb69cabdc767c23be30ef",
           "move": "sway-gentle",
           "breath": 0.014,
           "grain": 4,
