@@ -2591,13 +2591,24 @@ jobs:
       # rollback path treats as the only target it is allowed to touch. A deploy that cannot say
       # which versions it left is a deploy nothing can verify later, so this fails rather than
       # warns - the site is already live either way, and the failure is the record of that.
+      # Runs whether the deploy succeeded or not. It was `success()`-only, and on 2026-12-21 the
+      # job failed at the contrast fixture before reaching it, so the one run that most needed a
+      # record of what it left serving left none: production answered a stale commit field, nobody
+      # could say which version held traffic, and two people spent an hour on a question this step
+      # exists to answer. A deploy that leaves an unknown version serving and does not say so is
+      # the same defect as the branches that could not verify their deploy.
       - name: Record the Worker versions this deploy left serving
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The step's own failure policy depends on the job's state: on a green deploy an
+          # unreadable version is an error, because the post-deploy check pins its target to it;
+          # on a red one it is a warning, because the run already has a reason and a second red
+          # annotation would hide it.
+          JOB_STATUS: ${{ job.status }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p /tmp/deploy-versions
           read_version() {
             name="$1"
@@ -2607,8 +2618,17 @@ jobs:
           public_version=$(read_version zikr)
           admin_version=$(read_version zikr-admin)
           if [ -z "$public_version" ] || [ -z "$admin_version" ]; then
-            echo "::error::Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}'). The post-deploy check cannot pin its target without them."
-            exit 1
+            message="Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}')."
+            if [ "${JOB_STATUS}" = "success" ]; then
+              echo "::error::${message} The post-deploy check cannot pin its target without them."
+              exit 1
+            fi
+            echo "::warning::${message} Recorded as unreadable: this run is already red, and the point of this step on a red run is to say what it left serving."
+            jq -n --arg sha "$GITHUB_SHA" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{sha: $sha, publicVersionId: null, adminVersionId: null, unreadable: true, recordedAt: $at}' \
+              > /tmp/deploy-versions/deploy-versions.json
+            cat /tmp/deploy-versions/deploy-versions.json
+            exit 0
           fi
           jq -n --arg sha "$GITHUB_SHA" --arg pub "$public_version" --arg adm "$admin_version" \
                 --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -2616,7 +2636,7 @@ jobs:
             > /tmp/deploy-versions/deploy-versions.json
           cat /tmp/deploy-versions/deploy-versions.json
       - uses: actions/upload-artifact@v7
-        if: success()
+        if: ${{ !cancelled() }}
         with:
           name: deploy-versions
           path: /tmp/deploy-versions/deploy-versions.json
