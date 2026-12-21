@@ -153,7 +153,11 @@
     "articles:catalogue": "node scripts/bake-article-catalogue.mjs",
     "gate:steps:check": "node scripts/verify-shared-gate-steps.mjs",
     "video:media:divergence": "tsx scripts/jobs/check-video-media-divergence.ts",
+<<<<<<< HEAD
     "video:catalog-gate:fingerprint": "node scripts/ci/generate-video-catalog-gate-fingerprint.mjs"
+=======
+    "verify:sweep": "node scripts/verify-sweep.mjs"
+>>>>>>> 7352df7e (chore(ci): run every verify script and report only what is new since main)
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
