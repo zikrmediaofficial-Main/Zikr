@@ -317,23 +317,30 @@ jobs:
         if: env.GEMINI_AUDIO_SMOKE_TEST == 'true'
         run: pnpm exec tsx scripts/verify-gemini-audio.ts
 
-      - name: Verify Supabase data-plane access
+      # The queue no longer leaves through the REST gateway, so a REST probe here would fail the run
+      # before the worker starts and prove nothing about the path it uses. From 2026-12-21 the project
+      # answers 402 exceed_egress_quota to every /rest/v1 call while the IPv4 pooler still answers
+      # psql, so the connection this step must prove is the one the writes actually use.
+      - name: Verify database access
         shell: bash
         env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: |
           set -euo pipefail
-          response_file="$(mktemp)"
-          status="$(curl -sS -o "$response_file" -w '%{http_code}' \
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set, so the queue Postgres path cannot connect." >&2; exit 1; }
+          rows="$(psql "$SUPABASE_DB_URL" -tAc 'select count(*) from public.quran_ayahs')" || {
+            echo "::error::The database did not answer psql over SUPABASE_DB_URL, so QUEUE_BACKEND=postgres cannot work in this run." >&2
+            exit 1
+          }
+          echo "database quran_ayahs rows: ${rows:-0}"
+          # Informational only, so the log still says what the old path is doing. It must not decide
+          # the run: no call in this workflow depends on the REST gateway any more.
+          rest_status="$(curl -sS -o /dev/null -w '%{http_code}' \
             -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            "$SUPABASE_URL/rest/v1/quran_ayahs?select=id&limit=1")"
-          echo "Supabase REST quran_ayahs HTTP status: $status"
-          if [[ "$status" != "200" ]]; then
-            echo "Supabase data-plane authentication/configuration failed:" >&2
-            head -c 500 "$response_file" >&2 || true
-            exit 1
-          fi
+            "$SUPABASE_URL/rest/v1/quran_ayahs?select=id&limit=1" || true)"
+          echo "Supabase REST quran_ayahs HTTP status: ${rest_status:-none} (informational; the queue does not use it)"
 
 
       - name: Run autonomous queue
@@ -359,6 +366,12 @@ jobs:
           # carrying only the URL would throw inside its first gateway call while looking up the
           # secret it needs to make that call.
           QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
+          # Every table this worker touches is in the queue boundary, so the queue goes straight to
+          # Postgres instead of the REST gateway that answers 402. run-background-jobs.ts registers
+          # the pg driver at startup (installQueueBackend) and SUPABASE_DB_URL is the pooler form the
+          # daily resource workflow already runs psql against, so this is the whole switch.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: pnpm background:jobs
 
       - name: Print run summary
