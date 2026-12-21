@@ -8680,6 +8680,78 @@
       "repoPath": "media/background-store/scenes/shadow-city-dusk-sway.mp4"
     },
     {
+      "id": "shadow-city-morning-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-morning.jpg",
+        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 353341,
+      "sha256": "275e3511609e806c728a53fbc49220c7bd2779a04e4a399a1ed324a00e8617ce",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.79,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.66,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-city-morning-push.mp4"
+    },
+    {
+      "id": "shadow-city-morning-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-morning.jpg",
+        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 170104,
+      "sha256": "40238b64e30c746bae6b7c0c46dd8c8345cd5a70f154ecbea56bda0147ab238a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.03,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.67,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-morning-sway.mp4"
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "topic": "general",
       "family": "shadow",

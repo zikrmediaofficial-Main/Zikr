@@ -1182,6 +1182,16 @@
       "motionScore": 0.833
     },
     {
+      "id": "shadow-city-morning-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-city-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-city-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "family": "shadow",
       "register": null,
@@ -1699,39 +1709,44 @@
       "plateIds": [
         "shadow-bridge-dawn-sway",
         "shadow-cave-rain-sway",
-        "shadow-courtyard-dusk-push",
-        "shadow-field-haze-sway"
+        "shadow-city-morning-sway",
+        "shadow-courtyard-dusk-push"
       ]
     },
     {
       "id": "fam-shadow-general-2",
       "topic": "general",
       "plateIds": [
+        "shadow-field-haze-sway",
         "shadow-forest-dusk-push",
         "shadow-interior-rain-push",
-        "shadow-market-lamp-sway",
-        "shadow-mosque-rain-push"
+        "shadow-market-lamp-sway"
       ]
     },
     {
       "id": "fam-shadow-general-3",
       "topic": "general",
       "plateIds": [
+        "shadow-mosque-rain-push",
         "shadow-mountain-dawn-sway",
         "shadow-room-rain-push",
-        "shadow-ruins-overcast-sway",
-        "shadow-shore-rain-sway"
+        "shadow-ruins-overcast-sway"
       ]
     },
     {
       "id": "fam-shadow-general-4",
       "topic": "general",
       "plateIds": [
+        "shadow-shore-rain-sway",
         "shadow-sky-rain-sway",
         "shadow-street-dusk-sway",
-        "shadow-tent-haze-sway",
-        "shadow-water-lamp-sway"
+        "shadow-tent-haze-sway"
       ]
+    },
+    {
+      "id": "fam-shadow-general-5",
+      "topic": "general",
+      "plateIds": ["shadow-water-lamp-sway", "shadow-water-overcast-push"]
     },
     {
       "id": "general-desert-day",
