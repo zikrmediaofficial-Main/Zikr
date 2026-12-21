@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "topic": "fixture",
+  "renderedAt": "2026-12-21",
+  "scenes": [
+    {
+      "id": "fixture-plate-with-no-recipe-push",
+      "topic": "adhkar",
+      "family": "paper-cut",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/fixture-plate-with-no-recipe.jpg",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 516700,
+      "sha256": "90ab5ef4a566ead00befcadca1290f5e53a6d4705053f212747997c1467e4022",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.432,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/fixture-plate-with-no-recipe-push.mp4"
+    }
+  ],
+  "note": "One row naming a plate that has neither a prompt file nor an entry in prompts/unrecorded.json. The ingest must refuse it and write nothing. Used by scripts/tests/background-store.test.ts."
+}
