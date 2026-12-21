@@ -23,13 +23,27 @@ const requiredContracts = [
   ["The final Quran surah must be present", "payload[113]?.id === 114"],
   ["The Arabic loading shell must not count as completed content", "جاري تحميل المحتوى القرآني"],
   ["Rendered body content must be validated separately", "check.expectedContent && !check.expectedContent.test(extractText(body))"],
-  ["A short published dua gets a detail-page production smoke check", 'path: "/dua/zikr-dua-expansion-14"'],
+  ["A short published dua gets a detail-page production smoke check", 'label: `short published dua detail (${shortDuaSlug})`'],
+  ["The short-dua fixture is resolved from the catalog instead of pinned", "const shortDuaSlug = await resolveShortPublishedDuaSlug();"],
+  ["An English-locale dua detail check follows the same resolved slug", 'label: `English-locale published dua remains readable (${shortDuaSlug})`'],
   ["Published article detail fallback is covered by production smoke", 'path: "/library/how-to-read-hadith-carefully"'],
 ];
 
 for (const [description, token] of requiredContracts) {
   assert.ok(smoke.includes(token), description);
 }
+
+// A retired row must never be pinned again: migration 20261213120000 folded
+// zikr-dua-expansion-14 into -01 and set published=false, which turned both pinned checks
+// into 404s and made every release red on content the site was right to stop serving.
+assert.ok(
+  !smoke.includes('path: "/dua/zikr-dua-expansion-14"') && !smoke.includes('path: "/en/dua/zikr-dua-expansion-14"'),
+  "the production smoke must not pin a dua slug the catalog can retire",
+);
+assert.ok(
+  smoke.includes('const url = `${baseUrl}/api/duas`;') && smoke.includes("row.published !== false"),
+  "the short-dua fixture must come from the published catalog the site itself serves",
+);
 
 assert.ok(
   smoke.includes('const configuredIosAppId = process.env.IOS_ASSOCIATED_DOMAIN_APP_ID?.trim() ?? "";'),
