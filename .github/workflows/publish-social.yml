@@ -321,6 +321,13 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # Publishing a film bumps the public cache version and then asks the Worker to purge the
+          # paths that show it. That request is signed with CACHE_PURGE_SECRET, which the Worker has
+          # (provisioned on every deploy since #1713) and which this workflow never passed to the
+          # process, so every publish logged "CACHE_PURGE_SECRET is not set, so a bumped cache cannot
+          # be purged" and the site kept serving the previous build until someone busted the cache by
+          # hand. The listing that made tonight's films look unpublished was this, not a failed publish.
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
         # The log is kept because the rebuild step below reads the published count from it. Without
         # that count a row published here is never rebuilt: on 2026-12-18 the video catalog row for
         # «تدبر سورة الفاتحة» was published by this workflow at 06:21Z, the site-content workflow's own
@@ -333,6 +340,7 @@ jobs:
       - name: Run automated-QA social queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
