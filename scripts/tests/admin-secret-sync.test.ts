@@ -324,7 +324,7 @@ console.log(
  * paths must run the one hook, and neither route may call the sync itself.
  */
 const readSource = (relativePath: string) =>
-  stripComments(readFileSync(new URL(relativePath, import.meta.url), "utf8");
+  stripComments(readFileSync(new URL(relativePath, import.meta.url), "utf8"));
 
 const callbackSource = readSource("../../src/app/(ar)/auth/callback/route.ts");
 const loginActionSource = readSource("../../src/features/auth/actions.ts");
