@@ -80,7 +80,7 @@ const moduleCatalog = read("src/features/admin/config/modules.ts");
 const moduleKeys = [...moduleCatalog.matchAll(/\{\s*key:\s*"([^"]+)"/g)].map((match) => match[1]);
 const catalog = moduleKeys.map((key) => ({ key }));
 if (catalog.map((module) => module.key).join("|") !== groups.map((group) => group.key).join("|")) {
-  failures.push("ADMIN_MODULES must mirror the seven canonical navigation keys and order");
+  failures.push("ADMIN_MODULES must mirror the canonical navigation keys and order");
 }
 for (const group of groups) {
   const catalogEntry = catalog.find((entry) => entry.key === group.key);
@@ -93,15 +93,15 @@ for (const group of groups) {
   }
 }
 const items = groups.flatMap((group) => group.items);
-if (groups.length !== 7) failures.push("expected exactly seven canonical admin navigation zones");
-for (const label of ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"]) {
+if (groups.length !== 8) failures.push("expected exactly eight canonical admin navigation zones");
+for (const label of ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام", "أدوات البناء"]) {
   if (!groups.some((group) => group.label === label)) failures.push("missing canonical admin navigation zone: " + label);
 }
 const routeInventorySection = docs.split("## 1. جرد المسارات والصلاحيات")[1]?.split("## 2. نطاق الأدوار")[0] ?? "";
 const documentedGroups = [...routeInventorySection.matchAll(/^### (.+)$/gm)].map((match) => match[1].trim());
-const canonicalGroupLabels = ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"];
+const canonicalGroupLabels = ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام", "أدوات البناء"];
 if (documentedGroups.join("|") !== canonicalGroupLabels.join("|")) {
-  failures.push("admin governance headings must match the seven canonical navigation zones in the same order");
+  failures.push("admin governance headings must match the canonical navigation zones in the same order");
 }
 if (!items.length) failures.push("no canonical navigation items were parsed");
 if (items.some((item) => !item.label.trim() || !item.permission.trim())) failures.push("navigation item has an empty label or permission");
