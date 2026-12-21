@@ -86,6 +86,30 @@ export const AUTO_FILM_MAX_SECONDS = 30;
  */
 export const QURAN_FILM_MIN_SECONDS = 30;
 export const QURAN_FILM_MAX_SECONDS = MEDIA_MAX_DURATION_SECONDS;
+/**
+ * The length class a row declares at the door, from the length it intends to be.
+ *
+ * The media gate reads a row's class and, when the row declares none, measures it against the shorts
+ * envelope and says so. That default was the whole of the defect on 21 December: two finished 35-second
+ * films were refused four times each as "35.3s long" against "25-30s (the row declares no length class, so
+ * the shorts envelope applies)". Nothing about those films was wrong; the gate was answering a question the
+ * row had declined to answer, and the default was wrong. So the writer states the fact and the gate has
+ * nothing left to guess.
+ *
+ * The threshold is the short envelope of the row's own category, because that is the number the class is
+ * about: a quran film is long-form past the 135 the render applies to a short-format render, and every other
+ * film is long-form past the 25-30 the approval gate measures shorts against. Null means the intended length
+ * is unknown, and an unknown length is a refusal at the writer - not a row the gate has to classify.
+ */
+export function declaredLengthClass(
+  intendedSeconds: number,
+  category: string | undefined,
+): "long" | "short" | null {
+  if (!Number.isFinite(intendedSeconds) || intendedSeconds <= 0) return null;
+  const shortEnvelopeSeconds = category === "quran" ? QURAN_FILM_MAX_SECONDS : AUTO_FILM_MAX_SECONDS;
+  return intendedSeconds > shortEnvelopeSeconds ? "long" : "short";
+}
+
 /** A frame this dark is a poster frame a viewer swipes past; the shipped card films measured 3.8. */
 export const AUTO_FILM_MIN_FIRST_FRAME_LUMA = 12;
 /** Below this share of moving frames a film measures as a still. */
