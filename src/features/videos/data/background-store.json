@@ -1112,6 +1112,16 @@
       "motionScore": 1
     },
     {
+      "id": "shadow-gate-dawn-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/shadow-gate-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-gate-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "shadow-interior-rain-push",
       "family": "shadow",
       "register": null,

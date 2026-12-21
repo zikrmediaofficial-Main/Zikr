@@ -8176,6 +8176,78 @@
       "repoPath": "media/background-store/scenes/shadow-forest-dusk-sway.mp4"
     },
     {
+      "id": "shadow-gate-dawn-push",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-gate-dawn.jpg",
+        "plateSha256": "f444aed31dad511211e5ef92d05a1d4a7380bb04a0f278b914744887a23389ee",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 317868,
+      "sha256": "8808deaa486e62ad927dba4f75088ae04d2f16a47f21680c3d63ed4940dab6ef",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.04,
+        "changingPairs": 50,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.678,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-gate-dawn-push.mp4"
+    },
+    {
+      "id": "shadow-gate-dawn-sway",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-gate-dawn.jpg",
+        "plateSha256": "f444aed31dad511211e5ef92d05a1d4a7380bb04a0f278b914744887a23389ee",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168016,
+      "sha256": "a7a87055060bc403798cb161b559826d0598985324b36be0529fbf9bb3ba3070",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.64,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.682,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-gate-dawn-sway.mp4"
+    },
+    {
       "id": "shadow-interior-rain-push",
       "topic": "general",
       "family": "shadow",
