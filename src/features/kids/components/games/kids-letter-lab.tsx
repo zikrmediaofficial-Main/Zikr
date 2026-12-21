@@ -242,7 +242,7 @@ export function KidsLetterLabGame({
 
   return (
     <KidsGameStage
-      theme="library"
+      theme="letters"
       ariaLabel={isEnglish ? "Arabic letter lab" : "مختبر الحروف العربية"}
     >
       <KidsGameHeader

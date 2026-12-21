@@ -13,7 +13,12 @@ export type KidsWorldTheme =
   | "dawn"
   | "oasis"
   | "library"
-  | "sea";
+  | "sea"
+  | "memory"
+  | "wudu"
+  | "verse"
+  | "quiz"
+  | "letters";
 
 const THEME_STYLES: Record<KidsWorldTheme, CSSProperties> = {
   garden: { backgroundImage: "linear-gradient(160deg,rgba(16,60,58,.74),rgba(7,28,38,.9)),url('/kids/games/scene-night-garden.webp')" },
@@ -23,6 +28,18 @@ const THEME_STYLES: Record<KidsWorldTheme, CSSProperties> = {
   oasis: { backgroundImage: "linear-gradient(160deg,rgba(23,79,74,.72),rgba(7,19,30,.9)),url('/kids/games/scene-mosque-courtyard.webp')" },
   library: { backgroundImage: "linear-gradient(160deg,rgba(59,43,72,.76),rgba(8,9,18,.92)),url('/kids/games/scene-night-garden.webp')" },
   sea: { backgroundImage: "linear-gradient(160deg,rgba(21,81,106,.72),rgba(6,19,29,.9)),url('/kids/games/scene-moon-sky.webp')" },
+  // ZIKR Runner has no theme here on purpose. Its world is drawn - a playfield panel with its own hills and
+  // ground - so a backdrop theme for it would be a picture nothing shows. If the runner ever stops drawing
+  // its own world, give it a theme then, not before.
+
+  // Five worlds for the five games that used to share three photographs. Each is drawn for what the child
+  // is doing - pairing, washing, ordering, answering, learning letters - and they are deliberately unlike
+  // each other at a glance, because five games on three pictures is the alikeness the owner complained about.
+  memory: { backgroundImage: "linear-gradient(160deg,rgba(28,38,72,.55),rgba(8,12,28,.82)),url('/kids/games/scene-memory-room.webp')" },
+  wudu: { backgroundImage: "linear-gradient(160deg,rgba(66,58,34,.45),rgba(14,20,20,.78)),url('/kids/games/scene-wudu-court.webp')" },
+  verse: { backgroundImage: "linear-gradient(160deg,rgba(24,32,62,.55),rgba(7,10,22,.82)),url('/kids/games/scene-verse-niche.webp')" },
+  quiz: { backgroundImage: "linear-gradient(160deg,rgba(16,48,48,.55),rgba(6,16,18,.82)),url('/kids/games/scene-quiz-corner.webp')" },
+  letters: { backgroundImage: "linear-gradient(160deg,rgba(52,60,38,.42),rgba(18,24,16,.75)),url('/kids/games/scene-letter-table.webp')" },
 };
 
 const STARS = [
