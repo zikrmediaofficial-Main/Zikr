@@ -330,6 +330,18 @@ export function recitationSidecarUrl(videoUrl: string | null | undefined, storag
   }
 }
 
+/**
+ * Why this hashes the media instead of reading the row's film_hash.
+ *
+ * film_hash is not a digest of the film's bytes: it is filmContentHash(resolveFilmIdentity({category,
+ * content, description})) - a dedupe key over the row's identity fields, which is why a master and its
+ * row carry different values (Badr: 59e485c3 for the file, 7a740c46 on the row, measured 2026-12-21).
+ * A rights check anchored to that field would be anchored to a description. This one hashes what is
+ * served at video_url and compares the sidecar against that, so the check follows the media.
+ *
+ * Do not "fix" this by reading the stored value: the stored value changes whenever the description
+ * changes, and the sidecar is a claim about bytes.
+ */
 export async function checkFilmRecitation(input: Parameters<typeof inspectRecitationSource>[0] & {
   videoUrl: string | null;
   storageUrl: string;
