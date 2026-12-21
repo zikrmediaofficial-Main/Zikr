@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join } from "node:path";
 
 // Who can write a video_generation_requests row, by name.
@@ -119,7 +120,7 @@ for (const entry of KNOWN_WRITERS) {
 
 // The shared insert must stay shared: the studio route must create through the
 // service rather than posting to the table itself.
-const studioRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+const studioRoute = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.ok(
   studioRoute.includes("await createVideoGenerationRequest({"),
   "the studio must create its request through the shared service, not with its own insert",

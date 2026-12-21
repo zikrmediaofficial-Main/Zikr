@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { assertCompleteVideoMediaAuditInventory, isBlockingVideoMediaAuditOutcome, VIDEO_MEDIA_AUDIT_SOCIAL_QUEUE_LIMIT } from "../../src/features/videos/services/video-media-audit-outcome";
 import { supabaseServerAdminExactCount } from "../../src/lib/supabase/admin-rest";
 import { test } from "node:test";
@@ -31,7 +32,7 @@ assert.throws(
 assert.equal(VIDEO_MEDIA_AUDIT_SOCIAL_QUEUE_LIMIT, 1000, "the social queue audit cap must match Supabase max_rows");
 const supabaseConfig = readFileSync("supabase/config.toml", "utf8");
 assert.match(supabaseConfig, /max_rows\s*=\s*1000/);
-const mediaAuditScript = readFileSync("scripts/jobs/audit-video-media.ts", "utf8");
+const mediaAuditScript = stripComments(readFileSync("scripts/jobs/audit-video-media.ts", "utf8"));
 assert.ok(mediaAuditScript.includes("resolveLatestConfirmedYoutubeQueueState"), "media audit must resolve the latest publication/deletion event, not the first successful row");
 assert.ok(mediaAuditScript.includes("resolveYoutubeCatalogReference"), "media audit must reconcile catalog ID changes only when the prior ID has a matching confirmed deletion");
 assert.ok(mediaAuditScript.includes("reconcileYoutubeFallbackMetadata"), "media audit must clear catalog fallback metadata after an explicit YouTube deletion");
@@ -380,18 +381,18 @@ assert.equal(
   "internal video playback must prefer the finished render over its source clip",
 );
 
-const socialPublisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const socialPublisher = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 assert.ok(socialPublisher.includes("shouldRestorePurgedPublishedVideo(row)"), "confirmed YouTube sync must consult the prior-publication and QA recovery gate");
 assert.ok(socialPublisher.includes("published: true"), "eligible late YouTube fallback sync must restore the previously public catalog row");
 
 
-const generalVideoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
+const generalVideoService = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
 const generalVideoDetailStart = generalVideoService.indexOf("export async function getVideoBySlug");
 const generalVideoDetailEnd = generalVideoService.indexOf("function hasPassedKidsVideoQa", generalVideoDetailStart);
 assert.ok(generalVideoDetailStart >= 0 && generalVideoDetailEnd > generalVideoDetailStart);
 assert.match(generalVideoService.slice(generalVideoDetailStart, generalVideoDetailEnd), /cache: "no-store"/, "public video details must not remain cached after moderation or publication changes");
-const kidsVideoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
-const kidsVideoSocialDetailService = readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8");
+const kidsVideoService = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
+const kidsVideoSocialDetailService = stripComments(readFileSync("src/features/social/services/kids-video-social-detail.ts", "utf8"));
 const kidsListStart = kidsVideoService.indexOf("export async function getKidsGeneratedVideos");
 const kidsListEnd = kidsVideoService.indexOf("export async function getKidsGeneratedVideoBySlug", kidsListStart);
 assert.ok(kidsListStart >= 0 && kidsListEnd > kidsListStart, "Kids video list query must remain in its dedicated service");

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 // A story request with no published source used to be accepted, attempted three
 // times, and land on the panel as «فاشل» hours later with "a selected, published
 // source is required". That reads as a system fault when it is a content gap, and
 // the one useful fact - which story needs a source - was buried under a retry
 // count. The refusal now happens at submission and names the request.
-const route = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+const route = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 
 assert.match(
   route,

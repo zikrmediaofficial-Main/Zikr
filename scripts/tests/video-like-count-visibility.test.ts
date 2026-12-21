@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
-const migration = readFileSync(
-  "supabase/migrations/20261116195000_video_like_counts_public_visibility.sql",
-  "utf8",
-);
-const route = readFileSync("src/app/api/videos/[videoId]/like/route.ts", "utf8");
-const originalSummaryMigration = readFileSync(
-  "supabase/migrations/20261106214309_secure_video_like_count_summary.sql",
-  "utf8",
-);
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261116195000_video_like_counts_public_visibility.sql", "utf8"));
+const route = stripComments(readFileSync("src/app/api/videos/[videoId]/like/route.ts", "utf8"));
+const originalSummaryMigration = stripSqlComments(readFileSync("supabase/migrations/20261106214309_secure_video_like_count_summary.sql", "utf8"));
 
 assert.match(migration, /drop policy if exists "Public can read video like totals"/i);
 assert.match(

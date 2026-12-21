@@ -6,6 +6,7 @@ import {
 import { parseVideoPublishDefaults } from "../../src/features/videos/services/video-publish-defaults";
 import { parseVideoAutomationDefaults } from "../../src/features/videos/services/video-automation-defaults";
 import { readFileSync, readdirSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   isVideoTemplateAssetAllowedForAudience,
   parseVideoTemplateConfig,
@@ -132,7 +133,7 @@ assert.equal(videoTemplateScene("andalusian-arch"), "emerald");
 assert.equal(videoTemplateScene("midnight-skyline"), "night");
 assert.equal(videoTemplateScene("oasis-dawn"), "dawn");
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 const videoQaVerifier = read("scripts/verify-video-qa.mjs");
 assert.ok(
   videoQaVerifier.includes(`CURRENT_VIDEO_RENDERER_VERSION = "${CURRENT_VIDEO_RENDERER_VERSION}"`),
@@ -336,9 +337,9 @@ console.log("✅ Video Template Studio and automated binding contracts passed.")
 
 // Audio defaults: a row he edits, read by the runner, validated before it can reach a render.
 {
-  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
-  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
-  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  const registry = stripComments(readFileSync("src/features/admin/config/settings-registry.ts", "utf8"));
+  const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
+  const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
   assert.ok(registry.includes('key: "video_audio_defaults"'), "the audio default must be a registered admin setting");
   assert.ok(runner.includes("video_audio_defaults"), "the background-jobs runner must read the audio default");
   assert.ok(runner.includes("process.env.VIDEO_AUDIO_DEFAULTS"), "the runner must hand the audio default to the worker");
@@ -364,8 +365,8 @@ assert.equal(parseVideoAudioDefaults({ quranReciter: "not-a-reciter" }), null,
 
 // Publishing default: a row he owns, with the environment as the fallback.
 {
-  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
-  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  const registry = stripComments(readFileSync("src/features/admin/config/settings-registry.ts", "utf8"));
+  const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
   assert.ok(registry.includes('key: "video_publish_defaults"'), "the publish default must be a registered admin setting");
   assert.ok(runner.includes("video_publish_defaults"), "the runner must read the publish default row");
   assert.ok(
@@ -381,8 +382,8 @@ assert.equal(parseVideoPublishDefaults(null), null);
 
 // Automation defaults: programme, promo cadence, timezone and publish cutoff.
 {
-  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
-  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  const registry = stripComments(readFileSync("src/features/admin/config/settings-registry.ts", "utf8"));
+  const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
   assert.ok(registry.includes('key: "video_automation_defaults"'), "the automation defaults must be a registered admin setting");
   for (const envKey of [
     "process.env.DAILY_VIDEO_PROGRAM = automationDefaults.program",
@@ -433,7 +434,7 @@ assert.equal(
 // The workflow must not carry the dead renderer-version line.
 const workflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
 assert.ok(!workflow.includes("VIDEO_TEMPLATE_VERSION"), "the workflow must not set a value no code reads");
-const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const workerSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(
   workerSource.includes("const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;"),
   "the renderer version stays pinned in code so QA measures the render that ships",

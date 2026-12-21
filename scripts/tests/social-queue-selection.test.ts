@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 import { buildDueSocialQueueClaimFilter, buildSocialPublishLeaseFilter, buildVideoSocialQueueUpdateFilter, mergeUniqueSocialPublishCandidates, requireSocialQueueRows, scanSocialQueueCandidatePages, SOCIAL_QUEUE_CANDIDATE_SCAN_MAX_ROWS, selectEligibleSocialPublishItems, validateStoredSocialTargetPlatforms } from "../../src/features/social/services/social-queue-selection";
 import { buildStaleSocialPublishRecoveryFilter } from "../../src/features/social/services/social-publish-recovery-policy";
@@ -400,7 +401,7 @@ assert.throws(
   "stale recovery must reject a row version that is not older than the cutoff",
 );
 
-const socialPublisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const socialPublisher = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 assert.match(
   socialPublisher,
   /buildStaleSocialPublishRecoveryFilter\(item\.id, staleBefore, item\.updated_at\)/,
@@ -452,7 +453,7 @@ assert.equal(
   "2026-11-13T01:30:00.124Z",
   "a row updated in the same millisecond must still receive a strictly newer CAS token",
 );
-const adminRoute = readFileSync("src/app/api/admin/social/route.ts", "utf8");
+const adminRoute = stripComments(readFileSync("src/app/api/admin/social/route.ts", "utf8"));
 assert.ok(adminRoute.includes('id=eq.${encodeURIComponent(item.id)}&status=eq.${encodeURIComponent(item.status)}'));
 assert.ok(adminRoute.includes('Prefer: "return=representation"'));
 assert.ok(adminRoute.includes("if (Array.isArray(updated) && updated[0]) affected += 1"));
@@ -483,7 +484,7 @@ assert.equal(
   "video queue reconciliation must fail closed when updated_at is unavailable",
 );
 
-const templateVideoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const templateVideoWorker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(
   templateVideoWorker.includes("select=id,status,target_platforms,metadata,updated_at"),
   "video social queue lookup must read the revision used by compare-and-set",

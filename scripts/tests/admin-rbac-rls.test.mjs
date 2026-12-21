@@ -75,7 +75,7 @@ const writtenSocialRoute = stripComments(readFileSync(resolve(process.cwd(), "sr
 const writtenStudioPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"), "utf8"));
 const writtenStudioClient = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"), "utf8"));
 const videoRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/videos/[id]/route.ts"), "utf8"));
-const videoRequestsRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"))));
+const videoRequestsRoute = stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"));
 const videoGenerationRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/route.ts"), "utf8"));
 const videoAutomation = stripComments(readFileSync(resolve(process.cwd(), "src/features/videos/services/video-automation.ts"), "utf8"));
 const systemActions = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8"));
@@ -713,8 +713,8 @@ assert.ok(
     !storageWritePolicyMigration.includes("CREATE POLICY video_assets_admin_insert"),
   "authenticated clients must not mint video upload capabilities directly through Storage RLS; video uploads use the audited server-signed capability",
 );
-const videoUploadRouteForStorage = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"))));
-const genericStoragePresignRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"))));
+const videoUploadRouteForStorage = stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"));
+const genericStoragePresignRoute = stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"));
 assert.match(videoUploadRouteForStorage, /requireAdminStepUpApi\(['"]video\.manage['"]/);
 assert.match(videoUploadRouteForStorage, /runPostCommitAudit/);
 assert.match(videoUploadRouteForStorage, /purpose:\s*['"]video['"]/);
