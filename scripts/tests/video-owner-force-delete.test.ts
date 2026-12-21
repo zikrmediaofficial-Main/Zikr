@@ -9,7 +9,7 @@ const forceStart = route.indexOf("if (body.force === true)");
 assert.ok(forceStart > 0, "force branch must exist");
 const forceBranch = route.slice(forceStart, forceStart + 6000);
 
-assert.match(forceBranch, /requireAdminApi\('security\.manage'\)/);
+assert.match(forceBranch, /profilePermission\(auth\.profile, 'security\.manage'\)/);
 assert.match(forceBranch, /ownerAuth\.profile\.role !== 'admin' && ownerAuth\.profile\.role !== 'super_admin'/);
 assert.match(forceBranch, /forceReason\.length < 3/);
 // Snapshot before any delete call.

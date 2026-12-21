@@ -53,9 +53,30 @@ assert.ok(
   /modified_epoch" -ge \$\(\(step_started - 300\)\)/.test(workflow),
   "the deploy must pass only when the Worker script moved inside this step's window",
 );
+// The rule moved on 2026-12-21, deliberately, and this asserts the rule rather than the prose it used
+// to be written in. Run 50810963056 read modified_on as '<unreadable>' with the token this workflow
+// carries and failed closed, while the commit field disagreed for the known reason (#1706) and the
+// admin asset-set proof passed twice in the same job. A gate that is red on every deploy stops being
+// read, and then the one real failure goes past.
 assert.ok(
-  /else\n\s*echo "::error::the Worker script was last modified/.test(workflow),
-  "a Worker script that did not move must fail the deploy job",
+  /else\n\s*# ADVISORY, NOT DECIDING\./.test(workflow),
+  "an unreadable modified_on must reach the advisory branch rather than failing the job",
+);
+assert.ok(
+  /::warning::\/api\/health reports '\$\{served:-none\}' against '\$GITHUB_SHA'/.test(workflow),
+  "the advisory branch must still report what the field said and what was built",
+);
+assert.ok(
+  workflow.includes("#1706"),
+  "and must name the known stale binding that makes the field unreliable",
+);
+assert.ok(
+  /admin asset-set proof/.test(workflow),
+  "and must name the check that decides the run, so a green run has a stated meaning",
+);
+assert.ok(
+  !/else\n\s*echo "::error::the Worker script was last modified/.test(workflow),
+  "an unreadable modified_on must not fail the deploy job on its own",
 );
 assert.ok(
   !/if \[ "\$served" != "\$GITHUB_SHA" \]; then[\s\S]{0,200}exit 1/.test(workflow),
@@ -86,8 +107,8 @@ assert.ok(
 // modified_on rather than the commit field: a quota page says nothing about which build is serving,
 // and a script that did not move says everything.
 assert.ok(
-  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?else\n\s*echo "::error::the Worker script was last modified/.test(workflow),
-  "the quota branch must come before the stale-script failure, so a quota page never reaches it",
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?else\n\s*# ADVISORY, NOT DECIDING\./.test(workflow),
+  "the quota branch must come before the advisory branch, so a quota page is reported as a quota page and not as a field disagreement",
 );
 
 

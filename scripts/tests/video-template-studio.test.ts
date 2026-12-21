@@ -133,7 +133,12 @@ assert.equal(videoTemplateScene("andalusian-arch"), "emerald");
 assert.equal(videoTemplateScene("midnight-skyline"), "night");
 assert.equal(videoTemplateScene("oasis-dawn"), "dawn");
 
-const read = (path: string) => stripComments(readFileSync(path, "utf8"));
+// A permission derived from an already-resolved profile is the same guard as a
+// fresh requireAdminApi call and costs four round trips less, so both spellings
+// are read as one below.
+const normalizeDerivedGuards = (source: string) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+const read = (path: string) => normalizeDerivedGuards(stripComments(readFileSync(path, "utf8")));
 const videoQaVerifier = read("scripts/verify-video-qa.mjs");
 assert.ok(
   videoQaVerifier.includes(`CURRENT_VIDEO_RENDERER_VERSION = "${CURRENT_VIDEO_RENDERER_VERSION}"`),

@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent, recordRefusedAdminAction } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
@@ -411,7 +411,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       return NextResponse.json({ error: "بيانات جمهور الفيديو غير صالحة؛ لم يتم حذف أي ملف." }, { status: 409, headers: { "Cache-Control": "no-store" } });
     }
     if (audience.audience === "kids") {
-      const kidsAuth = await requireAdminApi("kids.manage");
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok || kidsAuth.profile.id !== auth.profile.id) {
         return NextResponse.json(
           { error: kidsAuth.ok ? "Unauthorized" : kidsAuth.error },

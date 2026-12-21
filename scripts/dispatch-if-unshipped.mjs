@@ -13,7 +13,7 @@
  */
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
-import { decideDispatch } from "./lib/dispatch-decision.mjs";
+import { decideDispatch, holdGapMessage } from "./lib/dispatch-decision.mjs";
 
 const REPO = process.env.GITHUB_REPOSITORY ?? "zikrmediaofficial-Main/Zikr";
 const API = "https://api.github.com";
@@ -192,6 +192,7 @@ if (!decision.dispatch) {
   // was off all afternoon and every run said success. So a hold that leaves a real gap carries a
   // warning annotation, where the run list shows it, and a hold with nothing to do stays quiet.
   const gapRemains = Boolean(served && main && served !== main);
+  const gapMessage = holdGapMessage({ served, main, reason: decision.reason, newestDeploy: runs[0] });
   if (gapRemains) {
     console.log(`::warning title=Served-commit dispatch held::${decision.reason}`);
   }
@@ -201,6 +202,13 @@ if (!decision.dispatch) {
       ? `### Served-commit dispatch: HELD with production behind main\n\nProduction serves \`${served.slice(0, 8)}\`, main is \`${main.slice(0, 8)}\`. Nothing was dispatched.`
       : "### Served-commit dispatch: hold";
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${headline}\n\n${decision.reason}\n`);
+  }
+  // A hold that leaves production behind main FAILS the run. The ceiling is the right decision and
+  // stays; the silence was the defect. See holdGapMessage in scripts/lib/dispatch-decision.mjs for
+  // why this is a red run rather than a tracking issue.
+  if (gapMessage) {
+    console.error(`::error title=Production is behind main and no deploy was dispatched::${gapMessage}`);
+    process.exit(1);
   }
   process.exit(0);
 }

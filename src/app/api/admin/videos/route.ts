@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { getAllVideoRequests } from '@/features/videos/services/video-automation';
 import { supabaseServerAdminCount } from '@/lib/supabase/server';
 import { canViewVideoRequestRow } from '@/features/videos/services/video-audience-visibility';
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { 'Cache-Control': 'no-store' } });
     }
-    const kidsAuth = await requireAdminApi('kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.manage');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     // Review finding P2: paginated reads with an exact total so older requests stay reachable.
     const url = new URL(request.url);

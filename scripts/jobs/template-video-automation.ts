@@ -9,7 +9,7 @@ import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/serv
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
-import { uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
+import { mediaFallbackRecord, storeGeneratedFilm, uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
@@ -149,6 +149,7 @@ import {
   automatedPassMayReplaceApproval,
   preservedApprovalNote,
 } from "../../src/features/videos/services/approval-precedence";
+import { captionLevels, differingPixels, evaluateClipCaption, type GrayFrame as ClipCaptionGrayFrame } from "../../src/features/videos/services/clip-caption-gate";
 import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
@@ -298,21 +299,51 @@ async function isVideoGenerationPaused(signal?: AbortSignal): Promise<boolean> {
  * Supabase remains the database/queue only; generated public videos are never
  * staged in Supabase Storage where Cloudinary and Meta reads consume Egress.
  */
-async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: string, signal?: AbortSignal) {
+/**
+ * Store one rendered film and say where its bytes went.
+ *
+ * The release is the destination and Cloudinary is the fallback, and the order is the whole change:
+ * this used to POST to Cloudinary first and unconditionally, so every film reached the metered
+ * account before anything else was tried and a missing Cloudinary credential threw before the
+ * release was ever attempted. The Cloudinary upload now lives inside the fallback, so a
+ * release-only environment stores films with no Cloudinary configuration at all.
+ */
+async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal?: AbortSignal) {
   if (await isVideoGenerationPaused(signal)) throw new Error("Video generation is paused by the administrator; upload was blocked before storage.");
   throwIfVideoLeaseAborted(signal);
+  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_PROVIDER_VIDEO_BYTES) {
+    throw new Error("Generated MP4 must be between 1 byte and 50 MiB before storage.");
+  }
+  const safeKey = storageKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "video";
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const publicId = "auto-" + safeKey + "-" + digest;
+  const stored = await storeGeneratedFilm({
+    uploadToRelease: () => publishGeneratedFilmToMediaRelease(bytes, publicId, signal),
+    uploadToCloudinary: () => uploadToCloudinary(bytes, publicId, signal),
+    onReleaseFailure: (reason) => {
+      console.error(
+        "[video-worker] MEDIA RELEASE UPLOAD FAILED: this film is published on Cloudinary instead. Reason:",
+        reason,
+      );
+    },
+  });
+  return {
+    secureUrl: stored.secureUrl,
+    publicId,
+    bytes: stored.bytes,
+    posterUrl: stored.posterUrl,
+    releaseFallback: stored.releaseFallback,
+  };
+}
+
+/** The fallback: the metered account, used only when the release could not take the film. */
+async function uploadToCloudinary(bytes: Uint8Array, publicId: string, signal?: AbortSignal) {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error("Cloudinary video upload is not configured; refusing to use Supabase Storage as a fallback.");
   }
-  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_PROVIDER_VIDEO_BYTES) {
-    throw new Error("Generated MP4 must be between 1 byte and 50 MiB before Cloudinary upload.");
-  }
-  const safeKey = storageKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "video";
-  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const publicId = "auto-" + safeKey + "-" + digest;
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(bytes)], { type: "video/mp4" }), publicId + ".mp4");
   form.append("public_id", publicId);
@@ -341,20 +372,7 @@ async function uploadGeneratedVideoToCloudinary(bytes: Uint8Array, storageKey: s
       !delivery.pathname.includes("/" + cloudName + "/video/upload/")) {
     throw new Error("Cloudinary returned an unexpected generated-video delivery URL.");
   }
-  const metered = { secureUrl: payload.secure_url, publicId, bytes: payload.bytes ?? bytes.byteLength, posterUrl: null as string | null };
-  // The release is the destination, Cloudinary the fallback: a film that is ready must not be held
-  // because the release is briefly unreachable, but every film that can go to the release does.
-  const released = await publishGeneratedFilmToMediaRelease(bytes, publicId, signal).catch((error) => {
-    console.warn("[video-worker] Media release upload failed; publishing on Cloudinary instead:", error);
-    return null;
-  });
-  if (!released) return metered;
-  return {
-    secureUrl: released.videoUrl,
-    publicId,
-    bytes: released.bytes,
-    posterUrl: released.posterUrl,
-  };
+  return { secureUrl: payload.secure_url, bytes: payload.bytes ?? bytes.byteLength };
 }
 /**
  * The hook frame of a rendered film, cropped 16:9 from the top.
@@ -790,7 +808,7 @@ async function captureGeneratedScene(input: {
       console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape, or the request carried no theme to tag it with.");
       return;
     }
-    const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
+    const uploaded = await storeGeneratedVideo(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
     // The hash is the identity: the same scene regenerated twice stays one row.
     await supabaseServerAdminRequest("/rest/v1/video_clip_library?on_conflict=content_hash", {
       method: "POST",
@@ -1863,7 +1881,12 @@ export function makeAss(
     ? contentText(request as GeneratedRequest).trim()
     : "";
   const clipReferenceLine = adhkarClipDhikr ? text.trim() : "";
-  const referenceSize = Math.max(18, Math.round(verseSize * 0.62));
+  // The citation is the smallest thing on screen and it carries the authority of the reference, so it
+  // needs the full 4.5:1 rather than the large-text allowance. Measured on rendered frames 2026-12-21:
+  // at 0.62 of the verse size it read 5.15:1 on the night plate and 3.63:1 on the shore plate - under
+  // the floor on the plate a viewer actually squints at. Size before black: the scrim is a picture and
+  // the citation is text.
+  const referenceSize = Math.max(24, Math.round(verseSize * 0.85));
   // The dhikr sits above the citation rather than beside it: the citation is what the band's bottom edge is
   // for, and the dhikr has 900 px of clear frame above it to grow into.
   const referenceLineHeight = clipReferenceLine ? Math.round(referenceSize * 1.7) : 0;
@@ -4362,6 +4385,130 @@ async function assertPlayableOutput(outputPath: string, expectedWidth: number, e
 }
 
 /**
+ * The clip's caption, checked the way the renderer can answer about itself.
+ *
+ * The pixel detector that used to sit here tried to rediscover, from a picture, a fact the renderer
+ * already had: that it wrote a caption and drew it. Swept across four rendered frames on 2026-12-21 it
+ * found no setting that located the type on both captioned frames and returned null on both bare scrims,
+ * which is what a detector looking at something other than glyphs does.
+ *
+ * Two cheaper questions replace it, and neither one guesses:
+ *
+ * 1. Is there a caption, and did it reach the frame? The ASS handed to ffmpeg carries a Dialogue line with
+ *    non-empty text; the burn is the ass link in the filter chain that just ran; and the same frame
+ *    rendered from the same chain without that link differs. A caption that never landed is then a failed
+ *    assertion where it happened, rather than something a viewer sees on a published clip.
+ *
+ * 2. Can it be read where it was drawn? The ink and the picture directly behind it, in the caption's own
+ *    pixels, against the floor its size calls for. The mask comes from the differential, so the ratio is
+ *    computed only where the caption changed the frame - a ratio over a band that is mostly photograph is
+ *    a measurement of the photograph.
+ *
+ * The probe frames are rendered from the same chain at the caption's own midpoint, so what the ratio
+ * measures is the glyph against the scrim and the plate behind it, which is what a viewer reads.
+ */
+async function assertClipCaptionReadable(options: {
+  assPath: string;
+  backgroundPath: string;
+  backgroundInputFlags: string[];
+  filter: string;
+  width: number;
+  height: number;
+  temp: string;
+  signal?: AbortSignal;
+}): Promise<{ ratio: number; inkPixels: number; differingPixels: number; at: number }> {
+  const ass = await readFile(options.assPath, "utf8");
+  const cues = assCaptionCues(ass);
+  if (cues.length === 0) {
+    throw new Error("clip rejected at render: the caption track has no Dialogue line with text in it, so this clip has nothing to read.");
+  }
+  const at = Number(((cues[0].start + cues[0].end) / 2).toFixed(2));
+  const fontSizePx = assVerseFontSize(ass) ?? 35;
+  // The chain without the caption, built from the chain that ran: the burn is the only difference between
+  // the two frames, so whatever they differ by is the caption.
+  const withoutAss = options.filter
+    .split(",")
+    .filter((link) => !link.startsWith("ass="))
+    .join(",");
+  if (withoutAss === options.filter) {
+    throw new Error("clip rejected at render: the filter chain has no ass link, so the caption was never burned and there is nothing to check.");
+  }
+  const renderFrame = async (chain: string, name: string): Promise<ClipCaptionGrayFrame> => {
+    const out = path.join(options.temp, name + ".gray");
+    await execFileAsync(
+      "ffmpeg",
+      // -ss goes AFTER the input: seeking a looped still before it produced a frame with no caption on
+      // it at all - 0 differing pixels against the same frame without the ass link - and a probe that
+      // reads a bare frame would report a missing caption on every clip. After the input it decodes to
+      // the caption's own moment, and the plate sits at the same zoom the shipped frame does.
+      ["-v", "error", "-y", ...options.backgroundInputFlags, "-ss", at.toFixed(2),
+       "-frames:v", "1", "-vf", chain, "-f", "rawvideo", "-pix_fmt", "gray", out],
+      { maxBuffer: 32 * 1024 * 1024, signal: options.signal },
+    );
+    const bytes = new Uint8Array(await readFile(out));
+    await rm(out, { force: true });
+    const expected = options.width * options.height;
+    if (bytes.length < expected) {
+      throw new Error("clip caption probe frame " + name + " came back short: " + bytes.length + " of " + expected + " bytes.");
+    }
+    return { width: options.width, height: options.height, gray: bytes.subarray(0, expected) };
+  };
+  const withCaption = await renderFrame(options.filter, "clip-caption-with");
+  const withoutCaption = await renderFrame(withoutAss, "clip-caption-without");
+  const differing = differingPixels(withCaption, withoutCaption);
+  const levels = captionLevels(withCaption, withoutCaption);
+  const verdict = evaluateClipCaption({
+    captionText: cues[0].text,
+    differingPixels: differing,
+    inkLevel: levels.inkLevel,
+    backgroundLevel: levels.backgroundLevel,
+    fontSizePx,
+  });
+  if (!verdict.ok) {
+    throw new Error("clip rejected at render: " + String(verdict.reason) + ". Measured at " + at.toFixed(2) + "s over " + String(levels.inkPixels) + " caption pixels.");
+  }
+  console.log(
+    "[template-video] caption " + String(verdict.ratio) + ":1 at " + at.toFixed(2) + "s over " + String(levels.inkPixels) +
+    " ink pixels of " + String(differing) + " changed, floor " + String(verdict.floor) + ":1 for " + String(fontSizePx) + "px type",
+  );
+  return { ratio: Number(verdict.ratio), inkPixels: levels.inkPixels, differingPixels: differing, at };
+}
+
+/** The Dialogue lines in an ASS file that carry text, with their times. */
+function assCaptionCues(ass: string): Array<{ start: number; end: number; text: string }> {
+  const cues: Array<{ start: number; end: number; text: string }> = [];
+  for (const line of ass.split("\n")) {
+    if (!line.startsWith("Dialogue:")) continue;
+    const parts = line.slice("Dialogue:".length).split(",");
+    if (parts.length < 10) continue;
+    const start = assTimeToSeconds(parts[1]);
+    const end = assTimeToSeconds(parts[2]);
+    const text = parts.slice(9).join(",").replace(/\{[^}]*\}/g, "").trim();
+    if (start === null || end === null || !text) continue;
+    cues.push({ start, end, text });
+  }
+  cues.sort((a, b) => a.start - b.start);
+  return cues;
+}
+
+/** "0:00:03.50" to seconds. */
+function assTimeToSeconds(value: string): number | null {
+  const match = /^(\d+):(\d{2}):(\d{2})\.(\d{1,2})$/.exec(value.trim());
+  if (!match) return null;
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4].padEnd(2, "0")) / 100;
+}
+
+/** The verse style's font size, which is the size the floor is chosen from. */
+function assVerseFontSize(ass: string): number | null {
+  for (const line of ass.split("\n")) {
+    if (!line.startsWith("Style: Verse,")) continue;
+    const size = Number(line.split(",")[2]);
+    return Number.isFinite(size) ? size : null;
+  }
+  return null;
+}
+
+/**
  * Score the end card of the finished master, not the poster.
  *
  * The poster is frame 0, and the three unreadable masters were unreadable at 24.7
@@ -5556,6 +5703,22 @@ const assPath = temp + "/captions.ass";
     }
     await assertAudibleAudio(outputPath, signal);
     const endCardInk = await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
+    // A clip is the form that publishes without a human reading it first, so its caption is checked on the
+    // frame rather than assumed from the layout.
+    if (look.clip) {
+      await assertClipCaptionReadable({
+        assPath,
+        backgroundPath,
+        backgroundInputFlags: aiVideoPath || animatedBackground
+          ? ["-stream_loop", "-1", "-i", backgroundPath]
+          : ["-loop", "1", "-framerate", "30", "-i", backgroundPath],
+        filter,
+        width,
+        height,
+        temp,
+        signal,
+      });
+    }
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 
@@ -5616,7 +5779,7 @@ const assPath = temp + "/captions.ass";
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
-    const uploadedMedia = await uploadGeneratedVideoToCloudinary(bytes, storageKey, signal);
+    const uploadedMedia = await storeGeneratedVideo(bytes, storageKey, signal);
     throwIfVideoLeaseAborted(signal);
     request.content = {
       ...request.content,
@@ -5699,6 +5862,7 @@ const assPath = temp + "/captions.ass";
     return {
       videoUrl: uploadedMedia.secureUrl,
       posterUrl: uploadedMedia.posterUrl ?? null,
+      releaseFallback: uploadedMedia.releaseFallback ?? null,
       scene,
       durationSeconds: renderedDurationSeconds,
       renderDurationMs,
@@ -5718,6 +5882,7 @@ export function buildAutomatedVideoQaChecklist(
   rendered: {
     videoUrl: string;
     posterUrl?: string | null;
+    releaseFallback?: { reason: string; at: string } | null;
     scene: string;
     renderDurationMs: number;
     sourceHash: string;
@@ -6126,6 +6291,7 @@ async function registerGeneratedVideoOnSite(
   rendered: {
     videoUrl: string;
     posterUrl?: string | null;
+    releaseFallback?: { reason: string; at: string } | null;
     scene: string;
     durationSeconds: number;
     renderDurationMs: number;
@@ -6186,6 +6352,11 @@ async function registerGeneratedVideoOnSite(
       generatedVideoUrl: rendered.videoUrl,
       videoUrl: rendered.videoUrl,
       thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
+      // A fallback is a fact about this film, not a log line: the row says which host it was meant
+      // for and why it is on the other one.
+      mediaFallback: rendered.releaseFallback
+        ? mediaFallbackRecord(rendered.releaseFallback.reason, rendered.releaseFallback.at)
+        : null,
       contentHash: rendered.contentHash,
       sourceHash: rendered.sourceHash,
       renderDurationSeconds: rendered.durationSeconds,
@@ -6288,6 +6459,9 @@ async function registerGeneratedVideoOnSite(
     generatedVideoUrl: rendered.videoUrl,
     videoUrl: rendered.videoUrl,
     thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
+    mediaFallback: rendered.releaseFallback
+      ? mediaFallbackRecord(rendered.releaseFallback.reason, rendered.releaseFallback.at)
+      : null,
     caption: request.description ?? "",
     // The caption track is built from these two, never from the description: the transcript then carries
     // the same string the card draws, with the attribution under it.

@@ -7,7 +7,15 @@ import { stripComments } from "./lib/source-code.mjs";
 // Routes and server actions are code: an assertion that a route requires a permission has to read
 // the call, and a comment that names it must not satisfy the check. The permission matrix below is
 // a Markdown table, where matching the literal row IS the rule, so that read stays raw.
-const readSource = (file) => stripComments(readFileSync(file, "utf8"));
+// A permission a route derives from a profile it has ALREADY resolved is the same
+// guard as a fresh requireAdminApi call and costs four sequential round trips
+// less, so the checks below read both forms as one. Normalising here keeps every
+// assertion below in the single dialect it was written in instead of teaching a
+// dozen patterns a second spelling.
+const DERIVED_GUARD = /profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g;
+const withDerivedGuards = (source) =>
+  source.replace(DERIVED_GUARD, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+const readSource = (file) => withDerivedGuards(stripComments(readFileSync(file, "utf8")));
 
 const root = process.cwd();
 const apiRoot = join(root, "src/app/api/admin");
@@ -358,6 +366,22 @@ for (const file of routeFiles) {
     const match = handlers[i];
     const end = handlers[i + 1]?.index ?? source.length;
     const block = source.slice(match.index, end);
+    // One resolution per request. A guard call costs four sequential round trips
+    // (createClient, auth.getUser, the profiles row, the role assignment), so a
+    // handler that asks twice pays eight for one answer. A second permission is a
+    // lookup on the profile the first call returned: profilePermission(...).
+    // Step-up guards are deliberately fresh and are not counted here.
+    const resolutions = (block.match(/\bawait\s+requireAdminApi\s*\(/g) || []).length;
+    if (resolutions > 1) {
+      failures.push(
+        route +
+          " " +
+          match[1] +
+          ": the handler resolves the admin session " +
+          resolutions +
+          " times. Resolve once and derive the second permission from that profile with profilePermission(...); each extra resolution is four sequential round trips on one request.",
+      );
+    }
     if (route === "src/app/api/admin/social/written/route.ts" && match[1] === "GET") {
       if (
         !block.includes('requireAdminApi("kids.manage")') ||

@@ -29,7 +29,7 @@ export const CLAY_MANIFESTS: ClayManifestEntry[] = [
   },
   {
     "manifestPath": "scripts/clay-series/manifests/ismail.json",
-    "filmSha256": "6222e8fc224568239d8fb91869bcce4774cb95874a8b2f24428058a3d9307d30",
+    "filmSha256": "6705e16c984bbba89e71994549cf6dc94fc8a488058c59e9acba91473c6dbad8",
   },
   {
     "manifestPath": "scripts/clay-series/manifests/lut.json",

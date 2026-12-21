@@ -3,7 +3,7 @@
   "series": "قصص الأنبياء بالصلصال",
   "series_ar": "أنبياء الله",
   "title_ar": "أنبياء الله — الحلقة ٨: إسماعيل عليه السلام | صادق الوعد",
-  "out": "/downloads/ismail-episode-v2-narr-peak.mp4",
+  "out": "/downloads/ismail-episode-v3-narr-peak.mp4",
   "fps": 24,
   "size": [
     1080,
@@ -83,17 +83,18 @@
         [
           "n",
           1
-        ],
-        [
-          "n",
-          2
         ]
       ]
     },
     {
       "img": "clay-sets/set-05-desert-valley-e7cbe495.png",
       "cam": "right",
-      "items": []
+      "items": [
+        [
+          "n",
+          2
+        ]
+      ]
     },
     {
       "img": "ismail-01-valley.png",
@@ -180,11 +181,6 @@
       ]
     },
     {
-      "img": "ismail-01-valley-crop.png",
-      "cam": "in",
-      "items": []
-    },
-    {
       "img": "ismail-04-slope.png",
       "cam": "right",
       "items": [
@@ -267,8 +263,8 @@
   },
   "gap_after": "narration",
   "piece_seconds": 60,
-  "film_sha256": "6222e8fc224568239d8fb91869bcce4774cb95874a8b2f24428058a3d9307d30",
-  "release_asset": "ismail-ep8-6222e8fc.mp4",
+  "film_sha256": "6705e16c984bbba89e71994549cf6dc94fc8a488058c59e9acba91473c6dbad8",
+  "release_asset": "ismail-ep8-6705e16c.mp4",
   "narration_sha256": {
     "1": "9db3a337fdbe8f0cb9616b6fae3cc6466991f762e780555ea7e960d5ac51bc5c",
     "2": "289c25b940a8cff39c357a03e0b497ee0a454167b1a65f2ec98d741b31bcfa66",
@@ -284,6 +280,7 @@
     "provenance": "Rebuilt 21 Dec from the film's own build artefacts in /tmp/ep/work-ismail: timeline.json for the segment boundaries and images, captions.ass for the narration lines and the verse cards. It is not re-derived from the script prose.",
     "built": "The film exists: /downloads/ismail-episode-v1-peak.mp4, 54,996,290 B, sha256 a4e7ee88..., 322.64s, uploaded to media-archive-2026-12-20 as ismail-ep8-a4e7ee88.mp4.",
     "episode_number": "The title card reads الحلقة الثامنة, taken from the film's own caption file and from docs-episodes-ismail.md, which states episode 8.",
-    "row": "No social_publish_queue row exists for this film as of 21 Dec. The row must be created through /api/admin/video/manual-episode (payload at /downloads/ismail-placement-release.json) so the resolver can find this manifest by film sha; it is not hand-inserted."
+    "row": "No social_publish_queue row exists for this film as of 21 Dec. The row must be created through /api/admin/video/manual-episode (payload at /downloads/ismail-placement-release.json) so the resolver can find this manifest by film sha; it is not hand-inserted.",
+    "rule_card_fix": "21 Dec: narration line 2 was on segment 1 in the reconstruction, leaving segment 2 empty, which collapsed the series rule card to a zero-length event so it never drew. Line 2 is back on segment 2 and the declared-but-empty shot is removed. Proven: the timeline is row-for-row identical to the build with the empty row dropped, and the re-cut's scene cuts match the old film's at every boundary within a fortieth of a second."
   }
 }

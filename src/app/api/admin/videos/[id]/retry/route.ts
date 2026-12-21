@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { resolveVideoRequestAudience } from '@/features/videos/services/video-audience-visibility';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
@@ -44,7 +44,7 @@ export async function POST(
       );
     }
     if (audience.audience === 'kids') {
-      const kidsAuth = await requireAdminApi('kids.manage');
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok) {
         return NextResponse.json(
           { error: kidsAuth.error },
