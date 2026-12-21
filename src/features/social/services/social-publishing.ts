@@ -3039,7 +3039,15 @@ export async function processSocialPublishItem(
   if (videoCatalogApprovalReason) errorMessages.push(videoCatalogApprovalReason);
   if (unavailablePlatforms.length) errorMessages.push("Waiting for channel configuration: " + unavailablePlatforms.join(", "));
   if (approvalDeferredPlatforms.length) errorMessages.push("Approval revalidation held publishing for: " + approvalDeferredPlatforms.join(", "));
-  if (verseGateUnavailableReasons.length) errorMessages.push("Verse gate could not check this film, so it was held rather than failed: " + verseGateUnavailableReasons.join("; "));
+  if (verseGateUnavailableReasons.length) {
+    errorMessages.push("Verse gate could not check this film, so it was held rather than failed: " + verseGateUnavailableReasons.join("; "));
+    // A held row that only appears in its own error_message is not visible enough to be noticed in
+    // three weeks' time, so the hold is also a metadata key the admin queue counts. The sweep writes
+    // the same key; a row that passes is cleared below rather than carrying a stale hold.
+    publishMetadata.verseGateHold = { reason: verseGateUnavailableReasons.join("; "), at: new Date().toISOString() };
+  } else if ("verseGateHold" in publishMetadata) {
+    delete publishMetadata.verseGateHold;
+  }
   const publishedVideoUrl = persistedStatus === "published"
     ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
     : null;
