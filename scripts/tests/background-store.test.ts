@@ -7,7 +7,9 @@
  * because that is what a 30-second film actually asks for.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   BACKGROUND_MOTION_FLOOR,
@@ -95,6 +97,29 @@ function main() {
       "every family that was passed over says why",
     );
   }
+
+  // The recipe is part of the plate. A plate whose prompt is not beside it cannot be redrawn, varied or fixed,
+  // so every plate is either paired with a prompt file or carries a recorded gap - and the ingest refuses one
+  // that has neither. The fixture below is that case, and the assertion is that the ingest refuses it and
+  // writes nothing, because a gate nobody has seen refuse is a gate we are guessing about.
+  const promptDir = "scripts/background-store/prompts";
+  const unrecorded = JSON.parse(readFileSync(path.join(promptDir, "unrecorded.json"), "utf8")).plates ?? {};
+  const unpaired = store.plates
+    .map((plate) => path.basename(plate.path, path.extname(plate.path)))
+    .filter((name) => !existsSync(path.join(promptDir, `${name}.txt`)) && !(name in unrecorded));
+  assert.deepEqual(unpaired, [], "every plate carries its recipe or a recorded gap");
+
+  const cataloguePath = "src/features/videos/data/background-catalogue.json";
+  const catalogueBefore = readFileSync(cataloguePath, "utf8");
+  const refused = spawnSync(
+    process.execPath,
+    ["scripts/background-store/ingest-scenes.mjs", "--table", "scripts/background-store/fixtures/scene-without-recipe.json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(refused.status, 1, "the ingest refuses a plate with no recipe");
+  assert.match(refused.stderr, /REFUSED - 1 row\(s\) name a plate with no recipe/);
+  assert.match(refused.stderr, /fixture-plate-with-no-recipe: no scripts\/background-store\/prompts\//);
+  assert.equal(readFileSync(cataloguePath, "utf8"), catalogueBefore, "and writes nothing when it refuses");
 
   console.log(`background-store: ${store.plates.length} plates, ${store.sequences.length} sequences, coverage ${coverage.map((entry) => `${entry.topic}:${entry.sequences}`).join(" ")}`);
 }
