@@ -26,6 +26,21 @@
 -- remaining seven seconds are somewhere else - unmeasured, and the next thing to measure rather
 -- than guess at. Do not read this migration as "search fixed".
 --
+-- CORRECTION, measured after the first draft of this comment, and it matters: the 8x above was
+-- measured with to_tsquery('simple','zzzqqq'), a single-lexeme query. The function does not pass a
+-- single lexeme - it passes the expanded multi-form tsquery from query_terms, up to thirteen forms
+-- ORed per word - and under THAT predicate the same arm still costs 4,232 ms inside the function
+-- (Index Scan using quran_ayahs_surah_id_idx, 37.1 ms per loop, 114 loops, from EXPLAIN (ANALYZE,
+-- BUFFERS) of the whole body with this change in place). So the isolated number does not transfer,
+-- and the honest statement of this migration's value is: it removes the OR that made a single
+-- bitmap scan impossible, and the remaining cost of that arm is the multi-form tsquery, which is a
+-- different problem.
+--
+-- The rest of the body, same plan, for zzzqqq: articles Seq Scan 711 ms (177 rows, the
+-- greatest(char_length(...)) >= 1800 filter plus two ORed normalized columns), capped_ids 501 ms,
+-- content_library Seq Scan 125 ms, prophets 58 ms. Those are the next candidates in that order,
+-- and articles is the cheapest real win of the four.
+--
 -- What this does NOT do, and both were considered and measured:
 --
 -- 1. It creates no index. The obvious second fix was a partial index on hadiths(book_id) WHERE
