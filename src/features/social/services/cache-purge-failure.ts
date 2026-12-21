@@ -56,6 +56,22 @@ export async function recordCachePurgeFailure(input: { paths: readonly string[];
   });
 }
 
+/**
+ * Retire the record once a purge works.
+ *
+ * The row is written only on failure, so without this a single 403 holds the stall guard - and every
+ * Quality Gate that runs it - for the full 24-hour window, even after the purge is fixed. A purge
+ * that succeeded is the evidence the stored failure is history; the guard reads a record with no
+ * `at`/`error` as not live and closes its own issue.
+ */
+export async function clearCachePurgeFailure(clearedAt: Date = new Date()): Promise<void> {
+  await supabaseServerAdminRequest(`/rest/v1/admin_settings?key=eq.${CACHE_PURGE_FAILURE_KEY}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ value: { clearedAt: clearedAt.toISOString() }, updated_at: clearedAt.toISOString() }),
+  });
+}
+
 export async function readCachePurgeFailure(): Promise<unknown> {
   const rows = await supabaseServerAdminRequest<Array<{ value?: unknown }>>(
     `/rest/v1/admin_settings?key=eq.${CACHE_PURGE_FAILURE_KEY}&select=value&limit=1`,
