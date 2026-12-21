@@ -246,20 +246,9 @@ export function fullFrameScrimBoxes(input: { width: number; height: number; look
   // The falloff below the safe line is longer than the rise above it: it has to disappear into a bright
   // picture, and a short tail on a bright plate reads as a soft band with an edge of its own.
   const falloffBottom = Math.min(height, band.bottom + Math.round(height * 0.1));
-  // A SMALL, TIGHT LIFT BEHIND THE CITATION ONLY.
-  //
-  // Measured on rendered frames 2026-12-21 with the citation at 0.74 of the verse size: it read 6.10:1
-  // on the night plate and 4.30:1 on the shore plate - still under the 4.5 a small line needs, and the
-  // shore plate is the one a viewer squints at. Size alone nearly did it, so this adds the last of it
-  // over the citation's own rows rather than over the band: a tenth of the frame's height at the foot
-  // of the band, not a darker picture.
-  const citationTop = Math.max(scrimTop, band.bottom - Math.round(height * 0.055));
-  const citationOpacity = Math.min(0.9, look.scrimOpacity + 0.22);
   return [
     ...scrimRamp(width, featherTop, scrimTop, 0, look.scrimOpacity),
     `drawbox=x=0:y=${scrimTop}:w=${width}:h=${Math.max(0, band.bottom - scrimTop)}:color=black@${look.scrimOpacity}:t=fill`,
-    ...scrimRamp(width, Math.max(0, citationTop - feather), citationTop, look.scrimOpacity, citationOpacity),
-    `drawbox=x=0:y=${citationTop}:w=${width}:h=${Math.max(0, band.bottom - citationTop)}:color=black@${citationOpacity}:t=fill`,
-    ...scrimRamp(width, band.bottom, falloffBottom, citationOpacity, 0),
+    ...scrimRamp(width, band.bottom, falloffBottom, look.scrimOpacity, 0),
   ];
 }
