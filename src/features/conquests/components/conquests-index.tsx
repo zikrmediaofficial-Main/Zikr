@@ -8,9 +8,11 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Castle } from "lucide-react";
 import { getConquests } from "@/features/conquests/services/conquests";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 export async function ConquestsIndex() {
   const conquests = await getConquests();
+  const locale = await getRequestLocale();
 
   return (
     <div className="space-y-8 text-right" dir="rtl">
@@ -67,7 +69,7 @@ export async function ConquestsIndex() {
                 )}
 
                 <div className="pt-1 text-xs text-brand-gold/55 transition-colors group-hover:text-brand-gold/90">
-                  اقرأ السجل ←
+                  {locale === "en" ? "Read the record →" : "اقرأ السجل ←"}
                 </div>
               </Card>
             </Link>

@@ -302,7 +302,7 @@ export default function OfflineLibraryClient() {
   const number = (value: number) => value.toLocaleString(copy.numberLocale);
   const [manifest, setManifest] = useState<Manifest>(null);
   const [discoveredRoutes, setDiscoveredRoutes] = useState<string[]>([]);
-  const [status, setStatus] = useState<string>(COPY.ar.scanning);
+  const [status, setStatus] = useState<string>(copy.scanning);
   const [isHydrating, setIsHydrating] = useState(false);
   const [cachedRoutes, setCachedRoutes] = useState(0);
   const [failedRoutes, setFailedRoutes] = useState<string[]>([]);
