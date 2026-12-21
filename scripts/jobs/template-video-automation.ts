@@ -35,6 +35,7 @@ import {
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
+import { clearStaleApprovalVerdictOnRequeue } from "../../src/features/social/services/social-publish-recovery-policy";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
 import { filmContentHash } from "../../src/features/videos/providers/film-content-hash";
 import { resolveFilmIdentity } from "../../src/features/videos/services/film-identity";
@@ -7044,7 +7045,7 @@ export async function queueSocialItems(
           error_message: null,
           updated_at: buildNextRowVersionUpdatedAt(existing.updated_at),
           metadata: {
-            ...(existing.metadata ?? {}),
+            ...clearStaleApprovalVerdictOnRequeue(existing.metadata),
             masterReconciledAt: new Date().toISOString(),
             masterReconciledFrom: masterMismatch.queueVideoUrl,
             masterReconciledTo: masterMismatch.requestVideoUrl,
@@ -7133,7 +7134,7 @@ export async function queueSocialItems(
               error_message: null,
               updated_at: buildNextRowVersionUpdatedAt(latest.updated_at),
               metadata: {
-                ...(latest.metadata ?? {}),
+                ...clearStaleApprovalVerdictOnRequeue(latest.metadata),
                 authBlocked: false,
                 nextRetryAt: null,
               },
