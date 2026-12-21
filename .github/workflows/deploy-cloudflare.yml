@@ -1276,8 +1276,12 @@ jobs:
             sleep $((attempt * 15))
           done
           if [ -n "$refused" ]; then
-            echo "::warning::the admin data probe was refused before it reached the Worker (HTTP $refused), so it could not tell whether this deploy can read its data. The deploy is not failed for that: the post-deploy guard re-probes once the edge stops refusing."
-            exit 0
+            # WAS: a warning and exit 0. A deploy that cannot show the admin Worker reads its own
+            # data has not been verified, and green there is the defect this step exists to stop.
+            # The probe is refused by the edge (1027, Bot Fight Mode, a 5xx) rather than by the
+            # Worker, so the run says which: the deploy shipped, and whether it works is unknown.
+            echo "::error::the admin data probe was refused before it reached the Worker (HTTP $refused), so this deploy cannot be called verified: nothing showed the admin Worker can read its data. Re-run the probe, or re-dispatch once the edge stops refusing."
+            exit 1
           fi
           echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
           exit 1
@@ -1579,12 +1583,16 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
             fi
           elif [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+            # WAS: a warning and exit 0. A quota page means the health endpoint never reached our
+            # Worker, so this run cannot show its upload landed - and a green run that cannot show
+            # that is the whole defect this file is being fixed for. The deploy steps above may well
+            # have shipped; that is exactly why the run has to say it could not tell.
+            echo "::error::this deploy cannot be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), the account's daily Worker allowance, so the request never reached our Worker. The upload steps above succeeded; whether the edge serves this build is unknown until the allowance resets. Re-dispatch then."
             {
               echo ""
-              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+              echo "**Deploy not verified** - the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself may have succeeded; this run cannot say."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            exit 1
           else
             # ADVISORY, NOT DECIDING. Two reasons, both measured on 2026-12-21.
             #
@@ -1999,6 +2007,10 @@ jobs:
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
             age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const d = (Date.now() - Date.parse(b.measuredAt)) / 86400000; console.log(Math.round(d * 10) / 10)' 2>/dev/null || echo "unknown")
             echo "::warning::No contrast-baseline artifact. The net falls back to the committed reference, measured ${age} day(s) ago; pages whose element counts moved since then come back unmeasured rather than judged, so a green net here judges less than its page count suggests."
+            # GREEN, BUT NOT CLEAN. The deploy happened; the measurement was degraded. The run keeps
+            # its colour and loses the implication of coverage: the line below is collected by the
+            # "Measurement coverage" step at the end and printed where a person looks.
+            echo "COVERAGE: contrast net fell back to the committed reference, measured ${age} day(s) ago - pages whose element counts moved since then were not judged" >> /tmp/measurement-coverage.txt
             {
               echo ""
               echo "**Contrast reference is the committed file**, measured ${age} day(s) ago. No fresh baseline artifact was available."
@@ -2185,6 +2197,7 @@ jobs:
           if [ ! -f /tmp/deployed-contrast.json ]; then
             if [ -f /tmp/contrast-scope-empty ]; then
               echo "::notice::No page was in scope for this commit, so the contrast net had nothing to assert. That is not a clean measurement."
+              echo "COVERAGE: no page was in scope for this commit, so the contrast net asserted nothing - that is not a clean measurement" >> /tmp/measurement-coverage.txt
               exit 0
             fi
             echo "::error::The deployed sweep wrote no artifact and no scope decision explains it. The net cannot vouch for anything it did not measure."
@@ -2297,6 +2310,7 @@ jobs:
               exit 1
             fi
             echo "::notice::ADMIN SURFACE UNMEASURED. $1"
+            echo "COVERAGE: the admin surface was not measured - $1" >> /tmp/measurement-coverage.txt
             exit 0
           }
           if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
@@ -2500,8 +2514,12 @@ jobs:
           main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2>/dev/null || true)
           read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           if [ -z "$served" ]; then
-            echo "::warning::Could not read the served commit from $base/api/health at $read_at, so this step cannot say where production is after the rollback or cancellation. That is not a pass."
-            exit 0
+            # WAS: a warning and exit 0, with the text "That is not a pass" - which is right, and
+            # which the exit code contradicted. After a rollback or a cancellation the only thing
+            # worth reporting is where production actually is, and a run that cannot say has not
+            # finished its job.
+            echo "::error::could not read the served commit from $base/api/health at $read_at, so this run cannot say where production is after the rollback or cancellation. That is not a pass, and it is not reported as one."
+            exit 1
           fi
           echo "production serves ${served:0:8} at $read_at (this run: ${GITHUB_SHA:0:8}, main: ${main:0:8})"
           {
@@ -2824,6 +2842,26 @@ jobs:
   # mid-run by the next deploy. Twenty hours spends one sweep a day, leaves four hours of slack
   # before the next is due, and keeps the reference within a day of the site. Change the number
   # with the sweep duration and the deploy rate in hand, not by taste.
+      # A green deploy must not imply a complete measurement. Each step that had to degrade what it
+      # measured writes one line to /tmp/measurement-coverage.txt; this prints them together, in the
+      # place a person reads after a deploy, and says plainly when there was nothing to report.
+      - name: Measurement coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Measurement coverage"
+            echo ""
+            if [ -s /tmp/measurement-coverage.txt ]; then
+              echo "This deploy shipped, and these measurements did not happen as intended:"
+              echo ""
+              sed 's/^COVERAGE: /- /' /tmp/measurement-coverage.txt
+            else
+              echo "Every measurement this run was meant to take, it took."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   baseline:
     needs: [freshness, deploy]
     # always(): a deploy that fails its contrast net is exactly when a fresh baseline is worth
