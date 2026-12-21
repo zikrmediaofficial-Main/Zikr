@@ -2015,12 +2015,26 @@ export function makeAss(
     maxDurationSeconds,
   });
   const textPages = captionTrack.pages;
-  // The last page holds until the video ends. The panel is the verse's backdrop, not an end
-  // card, so a page that ended before the video did left the master finishing on an empty box:
-  // measured on the 2026-12-13 master, ink inside the panel at 24.3s and none at 24.5s against a
-  // 25.71s runtime. Scripture should not leave the screen before the video does.
+  // Whether this film has an end card - a stretch of its last seconds that belongs to the card and not to the
+  // verse. Today the only card is the quran licence block, so the category is the only proxy for it; it is
+  // named once, here, so that a card added for another category moves the caption timing and the credits
+  // together instead of leaving a guard that says "quran" while a film collides anyway.
+  const endCardPresent = category === "quran";
+  // The last page holds until the film's last frame that belongs to the verse. The panel is the verse's
+  // backdrop, not an end card, so a page that ended before the video did left the master finishing on an
+  // empty box: measured on the 2026-12-13 master, ink inside the panel at 24.3s and none at 24.5s against
+  // a 25.71s runtime. Scripture should not leave the screen before the verse does.
+  //
+  // On a quran film the last frame that belongs to the verse is where the end card begins, not where the
+  // film ends. Holding the page to `duration` stretched the closing ayah across the three-second card and
+  // onto the licence lines: on the 2026-12-21 master the recitation's last word lands at 41.4s, the audio
+  // is digitally silent from 43.5s, and the verse was still drawn at 44.2s on top of "Quran data provided
+  // by Quran Foundation", because the caption block and `creditY` share the safe band's bottom. The card
+  // is a different moment in the film, and the verse does not belong on it.
   const captionCues = captionTrack.cues.map((cue, index, cues) =>
-    index === cues.length - 1 ? { ...cue, end: Math.max(cue.end, duration) } : cue);
+    index === cues.length - 1
+      ? { ...cue, end: Math.max(cue.end, lastVerseFrameSeconds({ durationSeconds: duration, endCardPresent })) }
+      : cue);
   const bodyFont = composition.fontFamily;
   // A continuation page has to say which ayah it continues, the way a mushaf marks the verse on the
   // page it runs onto. Without it, page ten of a long ayah reads as the start of a new verse.
@@ -2110,7 +2124,7 @@ export function makeAss(
   // description or its credits, and the description is collapsed on a phone. The sentence is
   // the one Connected Apps v1.1 prescribes, word for word, and the reciter is the separate
   // credit §3.1 asks for. Only Quran content carries it.
-  if (category === "quran") {
+  if (endCardPresent) {
     const endCardCredit = assEscape(
       "Quran data provided by Quran Foundation",
     );
@@ -2183,7 +2197,6 @@ export function makeAss(
  * covers the bottom 35% of the frame, so the block moves up to the bottom of the band that interface
  * leaves clear; a credit placed there and left at the bottom edge is not small, it is hidden.
  */
-const END_CARD_SECONDS = 3;
 /**
  * How far above the safe line a clip's caption block is anchored.
  *

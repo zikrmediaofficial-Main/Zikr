@@ -11,6 +11,31 @@
  * frame rather than from the style block, because the style block is what was wrong.
  */
 
+/**
+ * How long the end card lasts, and therefore which frame the verse stops on.
+ *
+ * The card is the film's last seconds: the licence lines, and a moment that is not the verse's. The verse
+ * holds until the card begins - see lastVerseFrameSeconds for why that is not the same as the film's end.
+ */
+export const END_CARD_SECONDS = 3;
+
+/**
+ * The last frame a verse belongs on: the frame the end card begins, or the film's end when there is no card.
+ *
+ * This replaced "hold the last page until the video ends", which was right when no film had a card: on the
+ * 2026-12-13 master the verse vanished at 24.5s against a 25.71s runtime and the film finished on an empty
+ * panel. Every quran film now ends on a three-second card, and holding the page to the film's length dragged
+ * the closing ayah across it and onto the licence lines - on the 2026-12-21 master the recitation's last word
+ * lands at 41.4s and the audio is digitally silent from 43.5s, while the verse was still drawn at 44.2s on
+ * top of "Quran data provided by Quran Foundation", because the caption block and the credit share the safe
+ * band's bottom. The rule is narrowed, not deleted: a film without a card still holds its verse to the end.
+ */
+export function lastVerseFrameSeconds(input: { durationSeconds: number; endCardPresent: boolean }): number {
+  return input.endCardPresent
+    ? Math.max(0.6, input.durationSeconds - END_CARD_SECONDS)
+    : input.durationSeconds;
+}
+
 /** The floor: 1.25% of the frame height, measured as ink on the rendered frame. */
 export const END_CARD_MIN_INK_FRACTION = 0.0125;
 
