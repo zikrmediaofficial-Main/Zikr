@@ -190,3 +190,49 @@ export async function fetchPostStatus(input: {
     publiclyAvailablePostId: Array.isArray(ids) && ids.length > 0 ? String(ids[0]) : undefined,
   };
 }
+
+/**
+ * The draft flow: the film is uploaded to the creator's TikTok inbox and they
+ * finish the post in the app.
+ *
+ * It is a different scope (`video.upload`), a different endpoint, and a different
+ * terminal state from Direct Post. It carries no caption, no privacy level and no
+ * interaction settings, because those are chosen in TikTok's editing flow. The
+ * only success it reports is `SEND_TO_USER_INBOX`: sent and waiting, not published.
+ *
+ * Until the app passes the Direct Post audit, this is the only path that can put a
+ * film in front of anyone at all, and it is the one that leaves the final decision
+ * with the account owner, which is what TikTok's guidelines ask for.
+ */
+export const TIKTOK_DRAFT_SCOPE = "video.upload";
+export const TIKTOK_DRAFT_SENT_STATUS = "SEND_TO_USER_INBOX";
+
+export async function initDraftUpload(input: {
+  accessToken: string;
+  totalBytes: number;
+  fetchImpl?: typeof fetch;
+}): Promise<TikTokInitResult> {
+  const { chunkSize, count } = planChunks(input.totalBytes);
+  const parsed = await tiktokJson<{
+    data?: { publish_id?: string; upload_url?: string };
+    error?: { code?: string; message?: string };
+  }>(
+    "/v2/post/publish/inbox/video/init/",
+    input.accessToken,
+    {
+      source_info: {
+        source: "FILE_UPLOAD",
+        video_size: input.totalBytes,
+        chunk_size: chunkSize,
+        total_chunk_count: count,
+      },
+    },
+    input.fetchImpl,
+  );
+  const publishId = parsed.data?.publish_id;
+  const uploadUrl = parsed.data?.upload_url;
+  if (!publishId || !uploadUrl) {
+    throw new Error(`TikTok refused the draft: ${parsed.error?.code ?? "unknown"} ${parsed.error?.message ?? ""}`.trim());
+  }
+  return { publishId, uploadUrl };
+}

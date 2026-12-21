@@ -81,7 +81,11 @@ assert.match(
   /const statusPriority: SocialQueueStatus\[\] = \["partial", "queued", "failed"\];/,
   "the publisher never selects a retired row",
 );
-assert.match(publisher, /"queued" \| "processing" \| "published" \| "partial" \| "failed" \| "retired";/, "the status union knows retired");
+assert.match(
+  publisher,
+  /"queued" \| "processing" \| "published" \| "awaiting_creator" \| "partial" \| "failed" \| "retired";/,
+  "the status union knows retired, and the inbox state a delivered draft leaves behind",
+);
 assert.match(publisher, /async function retireUndeliverableQueueRows\(\)/, "the sweep exists");
 assert.match(publisher, /await retireUndeliverableQueueRows\(\);\s*\n\s*await recoverStaleSocialPublishItems\(\);/, "and runs before the candidate query, in the same claim");
 assert.match(
