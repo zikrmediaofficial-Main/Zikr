@@ -5724,6 +5724,78 @@
       "repoPath": "media/background-store/scenes/kids-rooftop-night-sway.mp4"
     },
     {
+      "id": "kids-shore-dawn-push",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-dawn.jpg",
+        "plateSha256": "aff91a0a1256a30560c1a400acc4448eb1059f2d8be9d2c2aee332955f88ffb1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 472200,
+      "sha256": "ada55421984ba1c82fe2799c249c7b131243179fe3e11200a855a81535595c73",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.162,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-shore-dawn-push.mp4"
+    },
+    {
+      "id": "kids-shore-dawn-sway",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-shore-dawn.jpg",
+        "plateSha256": "aff91a0a1256a30560c1a400acc4448eb1059f2d8be9d2c2aee332955f88ffb1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 218302,
+      "sha256": "fd40ecdae202ef126fe31a1282a9d9050649982da5babc58f4382693a6f3b2fa",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.5,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.166,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-shore-dawn-sway.mp4"
+    },
+    {
       "id": "kids-shore-morning-pan",
       "topic": "kids",
       "family": "kids",

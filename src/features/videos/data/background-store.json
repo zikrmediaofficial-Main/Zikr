@@ -772,6 +772,16 @@
       "motionScore": 0.833
     },
     {
+      "id": "kids-shore-dawn-push",
+      "family": "kids",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/kids-shore-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-shore-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-shore-morning-pan",
       "family": "kids",
       "register": null,
@@ -1833,6 +1843,11 @@
       "id": "fam-ink-wash-quran-1",
       "topic": "quran",
       "plateIds": ["ink-wash-field-noon-push", "ink-wash-orchard-morning-push"]
+    },
+    {
+      "id": "fam-kids-dua-1",
+      "topic": "dua",
+      "plateIds": ["kids-forest-dusk-push", "kids-shore-dawn-push"]
     },
     {
       "id": "fam-kids-general-1",
