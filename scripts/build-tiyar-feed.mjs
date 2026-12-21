@@ -378,7 +378,7 @@ const teaserCards = [
     text: "دعاء الجمعة لليوم والتوفيق",
     source: "مقطع ٠:١٥ من حلقة ٢:٠٧",
     poster:
-      "https://res.cloudinary.com/dcuveyab9/video/upload/f_auto,q_auto,w_780/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
+      "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
     href: "https://www.youtube.com/watch?v=IvZuszCG9Lw",
     external: true,
     teaserSeconds: 15,
