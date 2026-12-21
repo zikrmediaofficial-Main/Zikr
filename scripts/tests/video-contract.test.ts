@@ -116,9 +116,9 @@ assert.ok(envExample.includes("VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template
   productionVideoWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"'),
   "local environment template and production workflow must keep the same reviewed provider order");
 const cloudinaryUploadSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
-assert.ok(cloudinaryUploadSource.includes("uploadGeneratedVideoToCloudinary") &&
+assert.ok(cloudinaryUploadSource.includes("async function uploadToCloudinary(") &&
   cloudinaryUploadSource.includes("refusing to use Supabase Storage as a fallback"),
-  "the worker must continue to fail closed when Cloudinary is not configured");
+  "the worker must continue to fail closed when Cloudinary is not configured, in the fallback that uses it");
 const videoCatalog = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
 const videoDetailPage = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
