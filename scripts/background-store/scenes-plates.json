@@ -1594,15 +1594,15 @@
       "timeOfDay": "dawn",
       "recipe": {
         "plate": "media/background-store/plates/clay-mountain-dawn.jpg",
-        "plateSha256": "99f8739e14d49c8005b4b4f4da01d680752bd7747a65651723425254087ea4ae",
+        "plateSha256": "42aa09bf875cca05ec24836f03d54d07833ed03a331cba98849e0fd0553bc3f6",
         "move": "push",
         "breath": 0.016,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 447752,
-      "sha256": "f01eae99abf0818471f422bc65b241df8329c717e4516d9372cbc18f34b2cbf1",
+      "bytes": 464399,
+      "sha256": "b69d4c4e1d91564c9a6d6e37c0b0ffbd79ee527c8c8704455fa14ab7ee864b36",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -1610,12 +1610,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 3.16,
+        "medianDiff": 3.66,
         "changingPairs": 100,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.376,
+        "meanSaturation": 0.432,
         "floor": 0.08
       },
       "refusal": null,
@@ -1630,15 +1630,15 @@
       "timeOfDay": "dawn",
       "recipe": {
         "plate": "media/background-store/plates/clay-mountain-dawn.jpg",
-        "plateSha256": "99f8739e14d49c8005b4b4f4da01d680752bd7747a65651723425254087ea4ae",
+        "plateSha256": "42aa09bf875cca05ec24836f03d54d07833ed03a331cba98849e0fd0553bc3f6",
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 221843,
-      "sha256": "ef760480bfb8eb3e1f56c503d4642774a86fb0db25e09358e88089a5288f6ab2",
+      "bytes": 221304,
+      "sha256": "fe245eb1484be3e50a12089dacf6655e90037cbcf4e4395cd1457e2e51b6932f",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -1646,12 +1646,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 5.02,
+        "medianDiff": 5.95,
         "changingPairs": 95.8,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.389,
+        "meanSaturation": 0.451,
         "floor": 0.08
       },
       "refusal": null,
