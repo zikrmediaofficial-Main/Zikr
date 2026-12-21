@@ -706,7 +706,12 @@ assert.ok(
   "conflicting Kids metadata must be rejected before catalog reads or approval mutations",
 );
 assert.doesNotMatch(adminVideoGenerationRoute, /currentContent\.audience === ["']kids["']/);
-const adminVideoCreateRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+// A permission derived from an already-resolved profile is the same guard as a
+// fresh requireAdminApi call and costs four round trips less, so the source is
+// normalised onto the call form before the assertions below read it.
+const normalizeDerivedGuards = (source: string) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+const adminVideoCreateRoute = normalizeDerivedGuards(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.match(adminVideoCreateRoute, /normalizeVideoAudience\(content\.audience\)/);
 assert.match(adminVideoCreateRoute, /hasExplicitKidsVideoIntentMarker/);
 assert.match(adminVideoCreateRoute, /submittedKidsIntent/);

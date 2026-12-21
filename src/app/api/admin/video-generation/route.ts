@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canViewVideoRequestRow, isKidsVideoContentMarker, normalizeVideoAudience } from "@/features/videos/services/video-audience-visibility";
 import { recordRefusedAdminAction } from "@/features/admin/services/audit";
-import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
 import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       content: unknown;
     }>>(`/rest/v1/video_generation_requests?select=${select}&order=created_at.desc&limit=500${sinceFilter}`);
 
-    const kidsAuth = await requireAdminApi("kids.manage");
+    const kidsAuth = profilePermission(auth.profile, 'kids.manage');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     const items = (rows ?? []).filter((row) => canViewVideoRequestRow(row, canManageKids));
     const counts = { total: items.length, pending: 0, processing: 0, completed: 0, failed: 0 };
@@ -119,7 +119,7 @@ export async function PATCH(request: NextRequest) {
     // library row through the same atomic approval, and writes an audit entry. The
     // automated gates and the rights rules are unchanged; nothing automated can produce it.
     if (action === 'owner_approve') {
-      const ownerAuth = await requireAdminApi('security.manage');
+      const ownerAuth = profilePermission(auth.profile, 'security.manage');
       if (!ownerAuth.ok) return NextResponse.json({ error: ownerAuth.error }, { status: ownerAuth.status });
       if (ownerAuth.profile.role !== 'admin' && ownerAuth.profile.role !== 'super_admin') {
         return NextResponse.json({ error: 'اعتماد المالك متاح للمالك فقط.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
@@ -312,7 +312,7 @@ export async function PATCH(request: NextRequest) {
       // Kids requests still require the Kids management permission even though
       // this endpoint intentionally refuses manual approval for Kids publication.
       if (audience === 'kids') {
-        const kidsAuth = await requireAdminApi("kids.manage");
+        const kidsAuth = profilePermission(auth.profile, 'kids.manage');
         if (!kidsAuth.ok) {
           return NextResponse.json(
             { error: kidsAuth.error },
