@@ -66,7 +66,7 @@ assert.match(staleQueue, /The queue row is the stale side/);
 assert.match(staleQueue, /queue=https:\/\/res\.cloudinary\.com\//);
 assert.match(staleQueue, /catalog=https:\/\/github\.com\//);
 
-const staleCatalog = blockedReason(evaluateVideoCatalogPublication(input(morningArchive, morningRender, morningRequest)));
+const staleCatalog = blockedReason(evaluateVideoCatalogPublication(input(morningArchive, musaRender, morningRequest)));
 assert.match(staleCatalog, /The catalog is the stale side/);
 
 const untrusted = blockedReason(
