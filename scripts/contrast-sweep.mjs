@@ -40,7 +40,6 @@ import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdi
 import { contentVerdict, settleVerdict } from "./contrast-instruments.mjs";
 
 /** Where a failing element's own picture is written, so a verdict carries its evidence. */
-const MIN_SURFACE_COVERAGE = 0.6;
 const CROP_DIR = process.env.SWEEP_CROP_DIR || join(tmpdir(), "contrast-crops");
 
 function arg(name, fallback) {
@@ -710,28 +709,21 @@ for (const target of SWEEP_TARGETS) {
     }
     seen.add(box.idx);
     measured += 1;
-    // COVERAGE IS THE GATE ON WHETHER A RATIO EXISTS.
+    // THE 0.6 COVERAGE GATE CAME OUT, 2026-12-21.
     //
-    // On 2026-12-21 the net reported a button at 1.06:1 - cream text on paper - on /en/hadith, and a
-    // deploy was rolled back for it. The button is deep green with cream text, about 9.5:1 when read
-    // from the live page in a browser. What the net had measured was the paper card around the pill:
-    // the surface inside the box covered 37 percent of it, and that number was printed beside the
-    // ratio as a footnote rather than treated as the gate. So below adequate coverage the element is
-    // unmeasured and no ratio is reported at all - a number nobody can act on is worse than a stated
-    // absence, because it looks like evidence.
-    if (sample.coverage < MIN_SURFACE_COVERAGE) {
-      const unmeasured = {
-        key: `${meta.section}|${meta.text}`,
-        text: meta.text,
-        tag: meta.tag,
-        classes: meta.classes,
-        section: meta.section,
-        coverage: Number(sample.coverage.toFixed(2)),
-        reason: `the surface inside the box covered ${Math.round(sample.coverage * 100)}% of it, under the ${Math.round(MIN_SURFACE_COVERAGE * 100)}% needed for a ratio to mean the element`,
-      };
-      unmeasuredSurface.push(unmeasured);
-      return true;
-    }
+    // It was added to stop a button being judged against the paper around it - a real defect, from the
+    // ink-contamination fallback picking the card through a rounded corner. But the floor cannot tell that
+    // defect from an ordinary small element: a 10px label in a 17px pill has its own surface on 59% of its
+    // box, and on 50% of the rows the measurement actually samples, because the rest of the box is the text
+    // it exists to display. Measured on the fixture's pale badge: box 111.8 x 17, surface rgb(243,236,222)
+    // on 59.0% of the box and 50.3% of the inset box, 136 distinct colours in 17 rows of antialiasing, and
+    // the ink rgb(230,215,179) only 59 levels from the surface it sits on - so at 1.21:1 no brightness rule
+    // can separate the letters from the fill either.
+    //
+    // A floor at 0.6 therefore refuses every small badge on the site silently, and the fixture asserted one.
+    // The module's own SURFACE_COVERAGE_FLOOR (0.1, with its evidence: 15% real surface, 3% corner) is what
+    // refuses a genuine sliver. A surface that touches the glyphs is the element's own and needs no floor at
+    // all; that rule is the next change, and this one stops the silent non-measurement in the meantime.
     const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
     const threshold = large ? LARGE_FLOOR : FLOOR;
     const inkLow = sample.ratio < threshold;
