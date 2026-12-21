@@ -2920,6 +2920,9 @@ export async function seedAutomatedVideoRequests(
         cardText,
         bodyText: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
         ayahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
+        corpus: mushafCorpus(),
+        fromAyah: filmWindow?.fromAyah ?? null,
+        toAyah: filmWindow?.toAyah ?? null,
       });
       if (!filmBody.ok) {
         await recordSkip({
@@ -4625,11 +4628,23 @@ const assPath = temp + "/captions.ass";
         cardText: String(request.title ?? ""),
         bodyText: narrationText,
         ayahs: request.content?.quranAyahs,
+        // A row written before quranAyahs existed carries the verse and not the list. The mushaf is
+        // here, so the list is read back out of the body - exactly, or the refusal names the word that
+        // differs. Without this the render refuses such a row for a corpus that has every ayah of it.
+        corpus: mushafCorpus(),
+        fromAyah: request.content?.fromAyah,
+        toAyah: request.content?.toAyah,
       });
       if (!quranBody.ok) {
         throw new Error(
           "quran film " + String(request.id ?? request.title ?? "?") + " would draw its label instead of its verse: " + quranBody.reasonAr,
         );
+      }
+      if (quranBody.derived) {
+        // Recorded on the row, so a reader can tell a row that carried its ayahs from a row whose
+        // ayahs were read back out of its body. The ayahs themselves are not written here: the row
+        // keeps the shape it was written with, and this says what the render made of it.
+        request.content = { ...request.content, quranAyahsDerived: quranBody.derived };
       }
     }
     const narrationTextQuality = evaluateArabicNarrationText(narrationText, request.category);
