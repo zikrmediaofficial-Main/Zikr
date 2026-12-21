@@ -3,8 +3,9 @@
   "series": "prophets-clay",
   "series_ar": "أنبياء الله",
   "title_ar": "أنبياء الله — الحلقة ٧: لوط عليه السلام | الضيف والصباح",
-  "out": "/downloads/lut-episode-v2-cards.mp4",
+  "out": "/downloads/lut-episode-v3-narr-peak.mp4",
   "fps": 24,
+  "piece_seconds": 60,
   "size": [
     1080,
     1920
@@ -245,6 +246,6 @@
   "card_total_seconds": 81.5,
   "planned_total_seconds": 250.2,
   "card_pace_note": "Card durations are not estimates: 0.0888 s per character is the median pace of the cards that shipped in إبراهيم (measured from ibrahim.json), with a 6.0 s floor for short verses, which is also what إبراهيم used. The first pass used 0.085 s per character counted WITH spaces, which was 4% fast and counted the wrong thing. The two longest cards (هود ٨١ at 125 characters, الأعراف ٨٢ at 105) each got 1.5 s on top, because Uthmani with its diacritics is slower to read than the plain-paced cards إبراهيم shipped with and those are the two a viewer would blame for dragging.",
-  "film_sha256": "201cba9a9490e2afa671c47c65811047a5107249fb90ed41b34159e6bdf2a3c4",
-  "release_asset": "lut-ep1-b4b22a4c.mp4"
+  "film_sha256": "7b6f43333805541470fb6c8bb68ec9c4f94461a70bf8deb9bf46b99ffc255273",
+  "release_asset": "lut-ep7-7b6f4333.mp4"
 }

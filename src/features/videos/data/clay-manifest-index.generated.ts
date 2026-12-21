@@ -33,7 +33,7 @@ export const CLAY_MANIFESTS: ClayManifestEntry[] = [
   },
   {
     "manifestPath": "scripts/clay-series/manifests/lut.json",
-    "filmSha256": "201cba9a9490e2afa671c47c65811047a5107249fb90ed41b34159e6bdf2a3c4",
+    "filmSha256": "7b6f43333805541470fb6c8bb68ec9c4f94461a70bf8deb9bf46b99ffc255273",
   },
   {
     "manifestPath": "scripts/clay-series/manifests/nuh.json",
