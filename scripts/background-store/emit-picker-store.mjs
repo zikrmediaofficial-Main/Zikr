@@ -119,6 +119,31 @@ const dedupedPlates = [...byPath.values()].sort((a, b) => a.id.localeCompare(b.i
 plates.length = 0;
 plates.push(...dedupedPlates);
 
+/**
+ * Plates kept out of the rotation on purpose.
+ *
+ * Not because they are bad pictures - each is a good plate - but because a caption over them is the thing
+ * that fails: an ink wash is mostly paper, so the darkest fifth of the frame sits at 70 to 114 and white
+ * type over it reads as grey on grey. The dark floor is the proxy that found them; the real test is
+ * legibility on the composite, plate plus scrim plus type, and until that detector stops measuring the
+ * scrim's own ramp this list is how the three worst stay out of a film without being deleted.
+ *
+ * A plate named here is dropped from the store and from any sequence that named it. A sequence left with
+ * fewer than two plates is refused with its reason, the same as any other thin sequence, so nothing
+ * disappears silently.
+ */
+const NOT_IN_ROTATION = new Set([
+  "media/background-store/plates/ink-wash-water-dawn.jpg", // p5 114 - the palest plate in the store
+  "media/background-store/plates/ink-wash-shore-overcast.jpg", // p5 104
+  "media/background-store/plates/ink-wash-sky-day.jpg", // p5 70
+]);
+const excludedFromRotation = plates.filter((plate) => NOT_IN_ROTATION.has(plate.path)).map((plate) => plate.id);
+if (excludedFromRotation.length) {
+  const kept = plates.filter((plate) => !NOT_IN_ROTATION.has(plate.path));
+  plates.length = 0;
+  plates.push(...kept);
+}
+
 const byId = new Map(plates.map((p) => [p.id, p]));
 // A sequence names a plate by the id of one of its moves, and which move wins the dedupe above depends on
 // the measurement. A plate re-rendered so its other move scores higher changes the winner and the sequence
@@ -136,6 +161,10 @@ for (const sequence of catalogue.sequences ?? []) {
       resolved.push(id);
       continue;
     }
+    // A plate held out of the rotation loses its slot rather than failing the sequence: the picture is
+    // fine, it just cannot carry a caption. The sequence survives on its remaining plates or is refused
+    // below, on the same two-plate rule as any other.
+    if (NOT_IN_ROTATION.has(clipById.get(id)?.storage?.repo?.path ?? "")) continue;
     const path = clipById.get(id)?.storage?.repo?.path;
     const winner = path ? admittedByPath.get(path) : null;
     if (winner) {
@@ -188,6 +217,9 @@ const emitted = {
 const text = `${JSON.stringify(emitted, null, 2)}\n`;
 
 const topics = [...new Set(sequences.map((s) => s.topic))].sort();
+if (excludedFromRotation.length) {
+  console.log(`  held out of rotation: ${excludedFromRotation.length} plate(s) - ${excludedFromRotation.sort().join(", ")}`);
+}
 console.log(`plates ${plates.length}, sequences ${sequences.length}, topics ${topics.join(" ")}`);
 for (const r of refusals) console.log(`  not admitted: ${r.id} - ${r.reason}`);
 
