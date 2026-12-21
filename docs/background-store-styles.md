@@ -996,3 +996,44 @@ Two habits, both cheap:
   that touches `.github/workflows`, `docs/admin` or `scripts/clay-series` is wrong and the branch is stale.
 - To rebuild a stale plate branch: cut a fresh branch from `origin/main`, copy the plate files and prompts in, and
   re-run the pipeline there. The store regenerates from the table, so nothing has to be replayed by hand.
+
+## The dark floor: the reading that separates a plate from the film art
+
+Three store clay plates were put beside three masters from the clay films at the same size. Two could cut
+into a film and one could not - the one that could not read chalky. Every statistic tried first failed to
+say why:
+
+| picture | lower-third mean | luma std | p5 | p95 |
+| --- | --- | --- | --- | --- |
+| film town-street | 80.7 | 34.4 | 24 | 137 |
+| film desert-valley | 87.6 | 39.2 | 43 | 164 |
+| film interior-room | 67.5 | 39.2 | 14 | 142 |
+| store street-day | 134.4 | 48.3 | 33 | 192 |
+| store cave-dusk | 74.1 | 54.0 | 18 | 192 |
+| store mountain-dawn | 102.3 | 48.9 | 55 | 209 |
+
+Contrast is not the problem: every store plate has a **wider** range than every master. Lower-third
+luminance is not the problem either - the plate the eye liked best has the brightest lower third of the six,
+because a bright lower third with a hard shadow across it reads as lit rather than washed.
+
+The reading that holds is **p5, the value the darkest five per cent of the frame sits at**. The films bottom
+out at 14 to 43. The two plates that cut in reach 18 and 33. The chalky one bottoms out at 55: there is no
+deep shadow anywhere in it. That is what "nothing dark in it" means when an eye says it, and it is a number
+a check can hold.
+
+So `check-plate.mjs` measures p5 and refuses above **45** - but only for the families the rule governs, and
+the exemptions are decisions rather than oversights:
+
+- **clay and painted: enforced.** Clay is the only family whose medium is the films' own, so a clay plate is
+  the one that can cut into a clay film. 5 of 44 clay plates and 9 of 31 painted are above the floor today.
+- **ink-wash and paper-cut: recorded, not enforced.** Ink on paper and cut paper are their own media with
+  their own value ranges; a dry ink wash is light by construction (11 of 21 above the floor). Redrawing them
+  to a clay film's key would be redrawing a different art form, and the films do not use those media.
+- **promo: recorded.** A ground behind type is not a place.
+- **kids and shadow: exempt.** 20 of 24 kids plates are above the floor because kids plates are bright
+  daylight by design; shadow plates are mostly black and pass trivially. A rule that refuses 20 of 24 of a
+  family is measuring the wrong property for that family, and the exemption is written next to the rule.
+
+One claim that was tested and did not survive: that the prompts had been drifting toward the film key as the
+incident and edges rules went in. By commit date, 31% of plates drawn before 21 December fail the floor and
+29% drawn on it do - no trend. Three plates that happened to line up with recency were not a family.
