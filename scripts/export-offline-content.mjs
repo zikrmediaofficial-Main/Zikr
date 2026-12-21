@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { migrationInventory } from './lib/android-pack-freshness.mjs';
+import { scopedMigrationInventory } from './lib/android-pack-freshness.mjs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertCanonicalSupabaseProjectUrl } from './lib/canonical-supabase-project.mjs';
@@ -73,7 +73,12 @@ const supabaseUrl = assertCanonicalSupabaseProjectUrl(rawSupabaseUrl);
 // Migration IDs are labels, not dates; the repo contains future-stamped IDs.
 // Only an export following an actual production coverage check can attest this.
 const required = process.argv.includes('--required');
-const migrations = required ? migrationInventory() : undefined;
+// The watermark covers the tables this export actually reads, not the whole migration history:
+// a migration that never names one of them cannot change a byte of the pack, and demanding a
+// re-export for it turns the guard into ceremony. `datasets` above is the list, so adding a table
+// to the export widens the guard automatically - there is no second list to keep in step.
+const contentTables = [...new Set(datasets.map(([, table]) => table))];
+const migrations = required ? scopedMigrationInventory(contentTables) : undefined;
 if (migrations) {
   const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
   execFileSync('python3', ['scripts/verify-production-migration-coverage.py'], {
