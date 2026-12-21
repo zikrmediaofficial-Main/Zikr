@@ -1,0 +1,108 @@
+/**
+ * A guard that matches source text must not be satisfiable by prose.
+ *
+ * This is the ratchet behind the class, not another instance of it. Three guards in this suite were
+ * fooled in one day by the same trick - writing about the thing instead of doing it:
+ *
+ *   - github-user-agent-everywhere was satisfied by a comment reading "no User-Agent" on a file
+ *     that sent no header;
+ *   - app-timeouts-below-role-limits skipped nine real request timeouts because a comment sat
+ *     between the call and its option;
+ *   - admin-video-retry-step-up stayed green with the real `requireAdminApi('kids.manage')` call
+ *     commented out, because the comment left behind still contained the permission name.
+ *
+ * Each was fixed by reading the file through `stripComments` (`scripts/lib/source-code.mjs`). There
+ * are 186 test files that assert on source text and only a handful were fixed by hand, so this
+ * file holds the rest: every test that asserts a token is present in source it read off disk is an
+ * offender until it strips comments, and the list can only get shorter.
+ *
+ * WHAT COUNTS AS AN OFFENDER
+ *   - a presence assertion over source text: `assert.ok(x.includes(...))`, `assert.match(x, /.../)`,
+ *     `assert.ok(/.../.test(x))`. Presence, not absence: `assert.ok(!x.includes(...))` cannot be
+ *     satisfied by prose, it can only be broken by it.
+ *   - a read of a migration `.sql` file. The stripper understands `//` and `/* *\/`, not `--`, so a
+ *     `--` comment in a migration can still satisfy a migration assertion. Those reads are counted
+ *     so the number cannot look finished while they are still raw.
+ *
+ * WHAT DOES NOT COUNT, and why the exclusion is by rule rather than by list
+ *   - a test that imports `stripComments` is assumed to strip. That is the only way to leave this
+ *     baseline: adopt the stripper. There is no opt-out list, because an opt-out list is how a
+ *     ratchet becomes decoration.
+ *   - files with no presence assertion and no migration read are not offenders at all, so the
+ *     baseline is the honest size of the class rather than the size of the suite.
+ *
+ * FAIL CLOSED IN BOTH DIRECTIONS, as `app-timeouts-baseline.json` does: a new offender is red, and
+ * a recorded offender that has stopped offending is red too, because a baseline entry nobody removes
+ * becomes a permanent exemption. The entry leaves in the change that fixed it.
+ *
+ * KEYED BY THE ASSERTION, NOT THE LINE. A keyed-by-line ratchet reds whenever unrelated lines are
+ * added above an offender, which teaches everyone to rewrite the baseline without reading it. The
+ * line stays in the failure message, where it is useful.
+ */
+import assert from "node:assert/strict";
+import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const TESTS_DIR = "scripts/tests";
+const BASELINE_PATH = "scripts/source-text-guards-baseline.json";
+
+/** A presence assertion over a variable: the subject can be a string read from disk. */
+const PRESENCE = /assert\.(ok|match)\(/;
+const SUBJECT_TEST = /\.includes\(|\.test\(/;
+const NEGATED = /assert\.ok\(\s*!/;
+/** A read of a migration file, whose `--` comments this suite's stripper does not remove. */
+const MIGRATION_READ = /readFileSync\(\s*(?:new URL\()?[^)]*?migrations\/[^)]*?\.sql/;
+
+const offenders = [];
+for (const name of readdirSync(TESTS_DIR).sort()) {
+  if (!/\.(mjs|ts)$/.test(name) || name.includes(".integration")) continue;
+  const path = join(TESTS_DIR, name);
+  const source = readFileSync(path, "utf8");
+  const strips = /stripComments/.test(source);
+  const lines = source.split("\n");
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (MIGRATION_READ.test(line)) {
+      offenders.push({ key: `${path}  migration read: ${trimmed}`, message: `${path}:${index + 1}  reads a migration .sql and asserts on it; -- comments are not stripped` });
+      return;
+    }
+    if (strips) return;
+    if (!PRESENCE.test(line) || NEGATED.test(line) || !SUBJECT_TEST.test(line)) return;
+    offenders.push({
+      key: `${path}  ${trimmed}`,
+      message: `${path}:${index + 1}  asserts a token is present in source text and does not strip comments: ${trimmed.slice(0, 120)}`,
+    });
+  });
+}
+
+if (process.argv.includes("--write-baseline")) {
+  writeFileSync(BASELINE_PATH, JSON.stringify([...new Set(offenders.map((o) => o.key))].sort(), null, 2) + "\n");
+  console.log(`recorded ${offenders.length} offender(s) in ${BASELINE_PATH}`);
+  process.exit(0);
+}
+
+let baseline = [];
+try {
+  baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
+} catch {
+  baseline = [];
+}
+const known = new Set(baseline);
+const offenderKeys = new Set(offenders.map((o) => o.key));
+const added = offenders.filter((o) => !known.has(o.key));
+const fixed = baseline.filter((key) => !offenderKeys.has(key));
+
+const summary = `source-text guards ratchet: ${offenders.length} recorded of ${new Set(offenders.map((o) => o.key.split("  ")[0])).size} file(s), ${fixed.length} fixed since the baseline`;
+console.log(summary);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+
+assert.deepEqual(
+  added,
+  [],
+  `a guard that matches source text without stripping comments can be satisfied by writing about the thing instead of doing it:\n${added.map((o) => o.message).join("\n")}`,
+);
+assert.equal(
+  fixed.length,
+  0,
+  `${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:\n${fixed.join("\n")}`,
+);
