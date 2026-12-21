@@ -619,6 +619,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.pause")
             : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.play")}
         </button>
+        {/* The hint keeps its place where the row has room for it; on a phone the
+            play control takes that place, because the row has to stay one line. */}
+        <span className="hidden text-xs text-brand-cream/40 sm:inline">
+          {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.tap-an-ayah-for-its-tafsir")}
+        </span>
         <button
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
