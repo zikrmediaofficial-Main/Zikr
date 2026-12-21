@@ -1370,8 +1370,25 @@ jobs:
             echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
             exit 1
           fi
-          jq -n --arg v "$CACHE_PURGE_SECRET" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
+          # The secret is trimmed on the way in and the publisher trims on the way out
+          # (publish-cache-retirement.ts), so a trailing newline in the repository secret cannot
+          # become a length mismatch that the Worker reports as "forbidden" - a 403 that looks like
+          # a wrong secret and is really one byte of whitespace.
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          if [ -z "$secret_value" ]; then
+            echo "::error::CACHE_PURGE_SECRET is whitespace only once trimmed, so no purge could ever match it."
+            exit 1
+          fi
+          # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
+          # hardcoded name here is a deploy that provisions a script nobody serves: the binding
+          # lands on a Worker that answers nothing, and every purge keeps getting the old value.
+          worker_name="$(jq -r '.name' wrangler.jsonc)"
+          if [ -z "$worker_name" ] || [ "$worker_name" = "null" ]; then
+            echo "::error::wrangler.jsonc names no worker, so the purge secret has nowhere to go."
+            exit 1
+          fi
+          jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker_name/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
             --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
@@ -1381,7 +1398,34 @@ jobs:
             jq -r '.errors[]?.message' /tmp/purge-secret-response.json
             exit 1
           fi
-          echo "CACHE_PURGE_SECRET is set on the zikr worker, so a publish can purge what it changed."
+          echo "CACHE_PURGE_SECRET is set on the $worker_name worker, so a publish can purge what it changed."
+
+      # The measurement, in the deploy path where a failure is a failed deploy rather than a
+      # mystery on a Tuesday. A publish cannot prove this on its own: it needs the database, and it
+      # only runs when something is due. This posts to the Worker's own purge route with the value
+      # this deploy just wrote and requires 200, which separates "the secret is right" from "the
+      # secret is on the wrong script" without a publish and without Supabase.
+      - name: Purge the cache with the secret this deploy just wrote
+        env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+        run: |
+          set -euo pipefail
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          site="${SITE_URL%/}"
+          code="$(curl -sS -o /tmp/purge-smoke.json -w '%{http_code}' \
+            -X POST "$site/api/internal/cache/purge" \
+            -H 'content-type: application/json' \
+            -H "x-zikr-cache-purge: $secret_value" \
+            -d '{"paths":["/__deploy-purge-smoke"]}')"
+          body="$(head -c 300 /tmp/purge-smoke.json 2>/dev/null || true)"
+          rm -f /tmp/purge-smoke.json
+          case "$code" in
+            200) echo "The cache purge route accepted the secret this deploy wrote (200)." ;;
+            403) echo "::error::The purge route refused the secret this deploy just wrote (403 forbidden). The Worker holds a different value than the one written here - check that wrangler.jsonc's name is the script that serves $site."; exit 1 ;;
+            404) echo "::error::The purge route reported no binding at all (404). The secret did not reach the serving Worker."; exit 1 ;;
+            *) echo "::error::The cache purge smoke test returned HTTP $code: $body"; exit 1 ;;
+          esac
 
       # The /videos page renders the channel's videos from youtube_feed_cache, and
       # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
