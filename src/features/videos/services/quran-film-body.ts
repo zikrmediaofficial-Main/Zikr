@@ -12,10 +12,27 @@
  * and not the same string as the title it sits under.
  */
 
+import { deriveQuranAyahsFromBody, type MushafCorpus } from "./verse-gate";
+
 export type QuranFilmAyah = { ayahNumber: number; text: string };
 
+/**
+ * Where a row's ayahs came from when the row did not carry them.
+ *
+ * A row that carries `quranAyahs` and a row whose ayahs were read back out of its body are not the same
+ * fact, and a reader later has to be able to tell them apart without guessing. So the derivation is
+ * recorded on the row beside the ayahs, naming the field it was read from, the span it matched, and the
+ * file it was matched against.
+ */
+export type QuranFilmBodyDerivation = {
+  from: "textAr";
+  surahId: number;
+  matched: number[];
+  corpus: "public/quran/mushaf-hafs.json";
+};
+
 export type QuranFilmBody =
-  | { ok: true; textAr: string; quranAyahs: QuranFilmAyah[] }
+  | { ok: true; textAr: string; quranAyahs: QuranFilmAyah[]; derived?: QuranFilmBodyDerivation }
   | { ok: false; reasonAr: string };
 
 /**
@@ -44,9 +61,17 @@ export function resolveQuranFilmBody(input: {
   cardText: string;
   bodyText: string;
   ayahs: unknown;
+  /**
+   * The repository's mushaf, so a row written before `quranAyahs` existed can have its ayahs read back
+   * out of the body it already carries. Omitted, a row with no ayahs is refused - which is what every
+   * caller did until 2026-12-21, and why row 2fec6ed1 was refused for a corpus that has the verse.
+   */
+  corpus?: MushafCorpus | null;
+  fromAyah?: unknown;
+  toAyah?: unknown;
 }): QuranFilmBody {
   const surahId = Number(input.surahId);
-  const ayahs = Array.isArray(input.ayahs)
+  let ayahs = Array.isArray(input.ayahs)
     ? input.ayahs
         .map((ayah) => {
           const record = (ayah ?? {}) as Record<string, unknown>;
@@ -54,13 +79,27 @@ export function resolveQuranFilmBody(input: {
         })
         .filter((ayah) => ayah.text.trim().length > 0)
     : [];
+  let derived: QuranFilmBodyDerivation | undefined;
   if (ayahs.length === 0) {
-    return {
-      ok: false,
-      reasonAr:
-        `لا آيات لسورة رقم ${surahId} في المستودع، فلا يمكن تصويرها: نص الفيلم سيكون عنوان البطاقة بدل الآية. ` +
-        `تحتاج الفتحة نصًّا موثوقًا لهذه السورة قبل أن يُكتب الطلب.`,
-    };
+    // The row has no list. Read the list out of the body it does have, exactly, against the mushaf.
+    if (!input.corpus) {
+      return {
+        ok: false,
+        reasonAr:
+          `الصف لا يحمل آيات لسورة رقم ${surahId}، ولم يُمرَّر مصحف ليُشتقّ منها: نص الفيلم سيكون عنوان ` +
+          `البطاقة بدل الآية. تحتاج الفتحة آيات السورة، أو مصحفًا يُشتق منها.`,
+      };
+    }
+    const read = deriveQuranAyahsFromBody({
+      surahId,
+      fromAyah: input.fromAyah,
+      toAyah: input.toAyah,
+      bodyText: typeof input.bodyText === "string" ? input.bodyText : "",
+      corpus: input.corpus,
+    });
+    if (!read.ok) return { ok: false, reasonAr: read.reasonAr };
+    ayahs = read.ayahs;
+    derived = { from: "textAr", surahId, matched: read.matched, corpus: "public/quran/mushaf-hafs.json" };
   }
   const bodyText = typeof input.bodyText === "string" ? input.bodyText.trim() : "";
   const cardText = typeof input.cardText === "string" ? input.cardText.trim() : "";
@@ -81,5 +120,5 @@ export function resolveQuranFilmBody(input: {
         `سُجّل في سبعة أفلام. تحتاج الفتحة آيات السورة لا عنوانها.`,
     };
   }
-  return { ok: true, textAr: bodyText, quranAyahs: ayahs };
+  return { ok: true, textAr: bodyText, quranAyahs: ayahs, ...(derived ? { derived } : {}) };
 }

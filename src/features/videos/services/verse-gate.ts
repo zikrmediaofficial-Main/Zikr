@@ -621,3 +621,126 @@ export async function measureVerseCheck(
     detail: `no verse or hadith is claimed (type ${type || "unknown"}); the row carries its body in ${carried}, ${words(String(content[carried])).length} words`,
   };
 }
+
+/**
+ * The ayahs a row's own card body holds, read out of the mushaf when the row carries no list.
+ *
+ * `resolveQuranFilmBody` refuses a quran row with no `quranAyahs`, and that refusal is right about what
+ * a film needs and wrong about who has it. Every quran row seeded before 2026-12-18 was written without
+ * the array, so on 2026-12-21 row 2fec6ed1 - a film of al-Baqarah 2:13 - was refused with "لا آيات
+ * لسورة رقم 2 في المستودع", which was false: the repository holds all 6236 ayahs, the row held the verse
+ * in `textAr`, and the array was the only thing missing. A message that blames the corpus sends the next
+ * person to the wrong file.
+ *
+ * So the body is read back into ayahs, and the reading is exact or it is a refusal:
+ *
+ *  - every ayah is compared to the row's body word for word with the marks preserved
+ *    (`comparableSourceTextPreservingMarks`), in order, and must begin where the previous one ended;
+ *  - a body that is one letter off is refused and the difference is named - the ayah, the position and
+ *    both words - because "close enough" is how a paraphrase becomes a verse;
+ *  - a body that carries words past the last matched ayah is refused, so a span cannot be declared
+ *    narrow and then draw more than it declares;
+ *  - nothing here decides the ayah window on its own: the row's declared span is the window, and the
+ *    chapter's full range is the window only when the row declares none.
+ */
+export type DerivedQuranAyahs =
+  | { ok: true; ayahs: { ayahNumber: number; text: string }[]; matched: number[] }
+  | { ok: false; reasonAr: string };
+
+export function deriveQuranAyahsFromBody(input: {
+  surahId: number;
+  fromAyah?: unknown;
+  toAyah?: unknown;
+  bodyText: string;
+  corpus: MushafCorpus;
+}): DerivedQuranAyahs {
+  const { corpus } = input;
+  const surahId = Number(input.surahId);
+  if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114) {
+    return { ok: false, reasonAr: `الصف لا يسمّي سورة صحيحة (surahId ${String(input.surahId)})، فلا يمكن اشتقاق آياته من المصحف.` };
+  }
+  const name = getSurahName(surahId) || `السورة ${surahId}`;
+  const ayahCount = corpus.ayahCount(surahId);
+  if (!ayahCount) {
+    return { ok: false, reasonAr: `سورة ${name} (${surahId}) ليست في مصحف المستودع، فلا يمكن اشتقاق آياتها منه.` };
+  }
+  const requestedFrom = Number(input.fromAyah);
+  const requestedTo = Number(input.toAyah);
+  const fromAyah = Number.isInteger(requestedFrom) && requestedFrom > 0 ? requestedFrom : 1;
+  const toAyah = Number.isInteger(requestedTo) && requestedTo > 0 ? requestedTo : ayahCount;
+  if (fromAyah > toAyah || toAyah > ayahCount) {
+    return {
+      ok: false,
+      reasonAr: `نافذة الآيات ${fromAyah}-${toAyah} خارج سورة ${name} (${surahId})، التي فيها ${ayahCount} آية.`,
+    };
+  }
+  const bodyWords = exactWords(input.bodyText);
+  if (!bodyWords.length) {
+    return {
+      ok: false,
+      reasonAr: `الصف لا يحمل نصًّا لسورة ${name} (${surahId}:${fromAyah}-${toAyah})، فلا شيء يُشتق منه.`,
+    };
+  }
+
+  const ayahs: { ayahNumber: number; text: string }[] = [];
+  let cursor = 0;
+  for (let ayahNumber = fromAyah; ayahNumber <= toAyah && cursor < bodyWords.length; ayahNumber += 1) {
+    const raw = corpus.ayah(surahId, ayahNumber);
+    if (raw === null) continue;
+    const displayed = displayedAyahText(surahId, ayahNumber, raw);
+    const target = exactWords(displayed);
+    if (!target.length) continue;
+    if (findWordRun(bodyWords, target, cursor) === cursor) {
+      ayahs.push({ ayahNumber, text: displayed });
+      cursor += target.length;
+    }
+  }
+
+  if (!ayahs.length) {
+    // Name the difference rather than the distance: the ayah that shares the longest opening, the
+    // position where it stops agreeing, and both words. "Does not match" alone sends a reader back to
+    // the corpus; the words send them to the line that is wrong.
+    let best: { ayahNumber: number; agreed: number; got: string; want: string } | null = null;
+    for (let ayahNumber = fromAyah; ayahNumber <= toAyah; ayahNumber += 1) {
+      const raw = corpus.ayah(surahId, ayahNumber);
+      if (raw === null) continue;
+      const target = exactWords(displayedAyahText(surahId, ayahNumber, raw));
+      let agreed = 0;
+      while (agreed < target.length && agreed < bodyWords.length && target[agreed] === bodyWords[agreed]) agreed += 1;
+      if (agreed > 0 && (!best || agreed > best.agreed)) {
+        best = {
+          ayahNumber,
+          agreed,
+          got: bodyWords[agreed] ?? "(nothing - the body ends here)",
+          want: target[agreed] ?? "(nothing - the ayah ends here)",
+        };
+      }
+    }
+    if (best) {
+      return {
+        ok: false,
+        reasonAr:
+          `الصف لا يطابق آية في سورة ${name} (${surahId}:${fromAyah}-${toAyah}): أول اختلاف عند الكلمة ` +
+          `${best.agreed + 1} من الآية ${best.ayahNumber}، في الصف «${snippet(best.got, 40)}» ` +
+          `وفي المصحف «${snippet(best.want, 40)}». لا تُقبل المطابقة التقريبية.`,
+      };
+    }
+    return {
+      ok: false,
+      reasonAr:
+        `الصف لا يطابق آية في سورة ${name} (${surahId}:${fromAyah}-${toAyah}): لا كلمة مشتركة مع أي آية في ` +
+        `النافذة، وأول ما فيه «${snippet(bodyWords.slice(0, 6).join(" "), 60)}».`,
+    };
+  }
+
+  if (cursor < bodyWords.length) {
+    return {
+      ok: false,
+      reasonAr:
+        `الصف يحمل ${bodyWords.length - cursor} كلمة بعد الآية ${ayahs[ayahs.length - 1].ayahNumber} لا تقع في ` +
+        `النافذة ${fromAyah}-${toAyah} من سورة ${name} (${surahId})، فلا تُشتق آياته من نافذة أضيق مما يحمل.`,
+    };
+  }
+
+  return { ok: true, ayahs, matched: ayahs.map(ayah => ayah.ayahNumber) };
+}
