@@ -940,3 +940,25 @@ written the same way would fail the same way, and the branch was dropped rather 
 This is the general form of the clay lesson read from the other end. There, naming the material in the prompt
 turned a refusal into an instruction. Here the refusal is the picture's shape, and the instruction belongs to the
 composition before the prompt is written.
+
+## A flat family is not a broken family: the paper push, counted
+
+Three paper plates were refused their push in one afternoon - `paper-valley-morning` at 29.2%, `paper-shore-dusk`
+and `paper-field-morning` under the 50% floor - and three refusals in a row is where a check starts to look wrong
+for a style. So the family was counted rather than argued about.
+
+Of the eighteen paper-cut plates already in the store, **sixteen carry a push and pass it**. The floor is not
+hostile to cut paper. What separates the three refusals from those sixteen is the composition, not the material:
+all three are banded landscapes - a horizon, a sky band and a wide field of one tone - where a push magnifies the
+layers without moving an edge, so most pixels shift a little and few shift much. The sixteen that pass carry dense
+cut detail across the frame, grass and branches and roofs, and a push has something to magnify.
+
+The rule this leaves: **a paper plate takes a push when its frame is dense with cut edges, and sways when it is a
+band.** Nothing changes in the check. `paper-valley-morning`, `paper-shore-dusk` and `paper-field-morning` stay on
+sway, and a film that wants movement from one of them wants a different plate rather than a different move.
+
+**A naming fault found while counting, and fixed.** Those three plates had been entered under family `paper`, a
+family of their own, while the nineteen older ones carry `paper-cut`. Nothing failed, because the checker gives
+`paper` and `paper-cut` the same tests, but the count above first read "paper 0 of 3" as though the style could not
+push at all. The six scene rows are retagged to `paper-cut`. A family name that differs by a hyphen is still a
+different family to every script that groups by it.

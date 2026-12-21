@@ -506,6 +506,78 @@
       "repoPath": "media/background-store/scenes/clay-courtyard-lamp-night-sway.mp4"
     },
     {
+      "id": "clay-desert-dawn-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-desert-dawn.jpg",
+        "plateSha256": "e68ef0cf1645cd9bca36fed3a45d578825c93a430009993e52ce4509db04b264",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 467767,
+      "sha256": "aca55c855f9eb7c6655a16a8cea350b63a6ab4804f78bba9af60969ffda0f3a7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.33,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.499,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-desert-dawn-push.mp4"
+    },
+    {
+      "id": "clay-desert-dawn-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-desert-dawn.jpg",
+        "plateSha256": "e68ef0cf1645cd9bca36fed3a45d578825c93a430009993e52ce4509db04b264",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 227028,
+      "sha256": "e9eed6c0f166b270ee04dbbe0be8f2612279592f2c76d9d42974c1518a3abeec",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.85,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.51,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-desert-dawn-sway.mp4"
+    },
+    {
       "id": "clay-desert-overcast-push",
       "topic": "general",
       "family": "clay",
@@ -9042,7 +9114,7 @@
     {
       "id": "paper-field-morning-push",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "field",
       "mood": "calm",
       "timeOfDay": "morning",
@@ -9078,7 +9150,7 @@
     {
       "id": "paper-field-morning-sway",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "field",
       "mood": "calm",
       "timeOfDay": "morning",
@@ -9186,7 +9258,7 @@
     {
       "id": "paper-shore-dusk-push",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "water",
       "mood": "calm",
       "timeOfDay": "dusk",
@@ -9222,7 +9294,7 @@
     {
       "id": "paper-shore-dusk-sway",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "water",
       "mood": "calm",
       "timeOfDay": "dusk",
@@ -9258,7 +9330,7 @@
     {
       "id": "paper-valley-morning-push",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "landscape",
       "mood": "calm",
       "timeOfDay": "morning",
@@ -9294,7 +9366,7 @@
     {
       "id": "paper-valley-morning-sway",
       "topic": "general",
-      "family": "paper",
+      "family": "paper-cut",
       "subject": "landscape",
       "mood": "calm",
       "timeOfDay": "morning",

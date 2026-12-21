@@ -1143,7 +1143,7 @@
     },
     {
       "id": "paper-field-morning-sway",
-      "family": "paper",
+      "family": "paper-cut",
       "register": null,
       "topic": "general",
       "path": "media/background-store/plates/paper-field-morning.jpg",
@@ -1163,7 +1163,7 @@
     },
     {
       "id": "paper-shore-dusk-sway",
-      "family": "paper",
+      "family": "paper-cut",
       "register": null,
       "topic": "general",
       "path": "media/background-store/plates/paper-shore-dusk.jpg",
@@ -1173,7 +1173,7 @@
     },
     {
       "id": "paper-valley-morning-sway",
-      "family": "paper",
+      "family": "paper-cut",
       "register": null,
       "topic": "general",
       "path": "media/background-store/plates/paper-valley-morning.jpg",
@@ -1850,17 +1850,14 @@
       "plateIds": [
         "paper-cut-tent-haze-sway",
         "paper-cut-terrace-dusk-sway",
-        "paper-cut-water-rain-push"
+        "paper-cut-water-rain-push",
+        "paper-field-morning-sway"
       ]
     },
     {
-      "id": "fam-paper-general-1",
+      "id": "fam-paper-cut-general-5",
       "topic": "general",
-      "plateIds": [
-        "paper-field-morning-sway",
-        "paper-shore-dusk-sway",
-        "paper-valley-morning-sway"
-      ]
+      "plateIds": ["paper-shore-dusk-sway", "paper-valley-morning-sway"]
     },
     {
       "id": "fam-shadow-dua-1",
