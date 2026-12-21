@@ -32,6 +32,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-cave-dawn-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-cave-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-cave-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-cistern-rain-dusk-push",
       "family": "clay",
       "register": null,
@@ -1629,31 +1639,36 @@
       "id": "fam-clay-general-1",
       "topic": "general",
       "plateIds": [
+        "clay-cave-dawn-push",
         "clay-courtyard-dawn-rain-push",
         "clay-courtyard-lamp-night-sway",
-        "clay-desert-dawn-push",
-        "clay-desert-overcast-push"
+        "clay-desert-dawn-push"
       ]
     },
     {
       "id": "fam-clay-general-2",
       "topic": "general",
       "plateIds": [
+        "clay-desert-overcast-push",
         "clay-market-morning-push",
         "clay-mosque-dawn-sway",
-        "clay-mosque-night-push",
-        "clay-niche-dawn-push"
+        "clay-mosque-night-push"
       ]
     },
     {
       "id": "fam-clay-general-3",
       "topic": "general",
       "plateIds": [
+        "clay-niche-dawn-push",
         "clay-orchard-dusk-push",
         "clay-room-day-push",
-        "clay-street-morning-push",
-        "clay-wall-dawn-push"
+        "clay-street-morning-push"
       ]
+    },
+    {
+      "id": "fam-clay-general-4",
+      "topic": "general",
+      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-hadith-1",

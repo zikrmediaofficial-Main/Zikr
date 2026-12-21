@@ -218,6 +218,78 @@
       "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-sway.mp4"
     },
     {
+      "id": "clay-cave-dawn-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-dawn.jpg",
+        "plateSha256": "0306c4c6217fd8b83dbb10d38e9e6490583c432d27172a080efb3afd96a5fad1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 374168,
+      "sha256": "f2703f153d52355ffd0223ca254880bf5e10248a43346da3ab36e262886be53e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.25,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.468,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-dawn-push.mp4"
+    },
+    {
+      "id": "clay-cave-dawn-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-dawn.jpg",
+        "plateSha256": "0306c4c6217fd8b83dbb10d38e9e6490583c432d27172a080efb3afd96a5fad1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 181942,
+      "sha256": "ce76337a61a4f711d5f809474556482f9c4f4b31c21a55b73f5e5eedd0e2a442",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.88,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.477,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-dawn-sway.mp4"
+    },
+    {
       "id": "clay-cistern-rain-dusk-push",
       "topic": "hadith",
       "family": "clay",
