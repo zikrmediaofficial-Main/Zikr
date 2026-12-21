@@ -36,7 +36,11 @@ export async function GET() {
         (runtime === 'cloudflare-workers' ? 'cloudflare-workers' : (process.env.NODE_ENV ?? 'unknown')),
       // A snapshot fallback is a database fault absorbed by a copy. It is reported here so a
       // failing read is visible instead of being hidden behind a plausible page.
-      hadithFallback: hadithFallbackHealth(),
+      // Module state: these are one isolate's numbers and read 0 on an isolate that has just
+      // started, so the scope is in the body. The Worker answers this path itself (worker.ts) and
+      // carries the same field; this route is what `next dev` serves, where the Worker is not in
+      // the path.
+      hadithFallback: { ...hadithFallbackHealth(), scope: "this isolate only" },
       generatedAt: new Date().toISOString(),
     },
     {
