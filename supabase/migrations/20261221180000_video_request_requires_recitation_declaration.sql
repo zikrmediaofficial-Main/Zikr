@@ -28,7 +28,11 @@
 --     publish gate still holds it.
 --   * Updates. A row created correctly and edited afterwards to remove its declaration is not
 --     refused here; nothing in the repository does that, and a trigger on UPDATE would fire on the
---     worker's own claim and status writes.
+--     worker's own claim and status writes. What would close it: a second trigger on UPDATE OF
+--     content, scoped to the content column specifically rather than to the row, so the worker's
+--     claim and status writes still pass and a rewrite of the declaration does not. Named here so
+--     the next person sees a hole with a fix rather than assuming the guard is complete. It becomes
+--     a real defect the first time a writer starts editing content, and not before.
 --   * The manual episode placement writer sets its declaration at composition (see
 --     src/features/social/services/manual-episode-placement.ts), which refuses before it inserts.
 --     This trigger is the backstop for every other writer, not a replacement for that one.
