@@ -5220,6 +5220,78 @@
       "repoPath": "media/background-store/scenes/kids-playground-day-sway.mp4"
     },
     {
+      "id": "kids-playground-dusk-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-dusk.jpg",
+        "plateSha256": "a3fb8f36c98664f080ce04943d754e11367f8e5bd76035e000972fc8da9a466f",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 561507,
+      "sha256": "aa020b53eabe454f59442b8e5802b565ed9a74755f45d63661cdd432bf3ba99c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.21,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.257,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-playground-dusk-push.mp4"
+    },
+    {
+      "id": "kids-playground-dusk-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-playground-dusk.jpg",
+        "plateSha256": "a3fb8f36c98664f080ce04943d754e11367f8e5bd76035e000972fc8da9a466f",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 247449,
+      "sha256": "a8ede8acc6cdf0f63e4d49505f31ed7802898cc6bd8bd8ab49fe0ffb3bf5bc8f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.92,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.268,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-playground-dusk-sway.mp4"
+    },
+    {
       "id": "kids-rainy-window-push",
       "topic": "kids",
       "family": "kids",
