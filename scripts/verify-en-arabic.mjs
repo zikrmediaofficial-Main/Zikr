@@ -43,8 +43,15 @@ const TOKEN = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
 const UPDATE = process.argv.includes("--update");
 const ARABIC = /[\u0600-\u06FF]/;
 
-/** Strings that are the same in both languages, and are not page copy. */
-const ALWAYS_ALLOWED = new Set(["العربية", "ZIKR | ذِكرٌ"]);
+/**
+ * Strings that are the same in both languages, and are not page copy.
+ *
+ * The wordmark belongs here in every spelling the site renders. It is the brand, not copy: it is
+ * identical on both trees by design, and budgeting it per route means every new English route
+ * starts one string over its budget and is flagged for existing. Measured 2026-12-21: twenty
+ * routes were over budget by exactly 'ذِكرٌ' and nothing else, and /contact by 'Zikr | ذكر'.
+ */
+const ALWAYS_ALLOWED = new Set(["العربية", "ZIKR | ذِكرٌ", "ذِكرٌ", "Zikr | ذكر"]);
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -75,6 +82,29 @@ function arabicStrings(html) {
     .filter((line) => line && ARABIC.test(line) && !ALWAYS_ALLOWED.has(line) && !line.startsWith("©"));
 }
 
+/**
+ * The labels a search result and a browser tab carry, which must be English on an English route.
+ *
+ * The defect this closes shipped on 19 December: /en/stories/<slug> had an English body and an
+ * Arabic <title>, so the tab and the snippet were Arabic on an English page. The page-level fix
+ * landed in #1359; this is the check that stops the next detail route repeating it, because a
+ * body can be English while its metadata comes from the row's Arabic title.
+ */
+function englishMetadata(html) {
+  const pick = (pattern) => {
+    const match = html.match(pattern);
+    return match ? match[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : null;
+  };
+  const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const ogTitle = pick(/property=["']og:title["'][^>]*content=["']([^"']*)["']/i)
+    ?? pick(/content=["']([^"']*)["'][^>]*property=["']og:title["']/i);
+  const description = pick(/name=["']description["'][^>]*content=["']([^"']*)["']/i)
+    ?? pick(/content=["']([^"']*)["'][^>]*name=["']description["']/i);
+  const ogDescription = pick(/property=["']og:description["'][^>]*content=["']([^"']*)["']/i)
+    ?? pick(/content=["']([^"']*)["'][^>]*property=["']og:description["']/i);
+  return { title, ogTitle, description, ogDescription };
+}
+
 async function countFor(route) {
   const url = `${BASE}/en${route ? "/" + route : ""}`;
   try {
@@ -91,7 +121,7 @@ async function countFor(route) {
       return { status: response.status, strings: [], challenged: true };
     }
     if (response.status !== 200) return { status: response.status, strings: [], failed: true };
-    return { status: response.status, strings: arabicStrings(html) };
+    return { status: response.status, strings: arabicStrings(html), metadata: englishMetadata(html) };
   } catch (error) {
     return { status: null, strings: [], failed: true, measurementError: error?.name ?? "request error" };
   }
@@ -169,6 +199,13 @@ for (const result of results) {
   }
   const budget = entry?.budget ?? 0;
   rows.push(`${String(result.count).padStart(4)}  ${result.path}  budget ${budget}`);
+  // The label, not the body: an English route whose <title> or og:title is Arabic is the defect
+  // #1359 fixed for stories, and it is invisible to a body-text count.
+  for (const [field, value] of Object.entries(result.metadata ?? {})) {
+    if (value && ARABIC.test(value)) {
+      problems.push(`${result.path}: ${field} is Arabic on an English route: "${value.slice(0, 80)}"`);
+    }
+  }
   if (result.count > budget) {
     const extra = result.strings.slice(budget, budget + 3).map((s) => `"${s.slice(0, 60)}"`).join(", ");
     problems.push(`${result.path}: ${result.count} Arabic strings, budget ${budget}. New: ${extra}`);
