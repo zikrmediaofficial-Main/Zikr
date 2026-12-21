@@ -99,7 +99,9 @@ function cardFill(classAttrValue) {
   if (classes === null) return { fill: "unknown", why: "className is built at runtime" };
   if (/\bbg-paper\b/.test(classes)) return { fill: "paper", why: "className sets bg-paper" };
   // Any other background utility on the card is an explicit choice, and it is not paper.
-  if (/\bbg-[a-z0-9-]/.test(classes)) return { fill: "dark", why: "className sets its own background" };
+  // Any background utility counts, including an arbitrary value (bg-[#0b1f18]) - a fill this
+  // check cannot see is a fill it would call paper, and that is the fail-closed direction.
+  if (/\bbg-(\[[^\]]+\]|[a-z0-9-]+)/.test(classes)) return { fill: "dark", why: "className sets its own background" };
   return { fill: "paper", why: "Card default fill is bg-paper-raised" };
 }
 
