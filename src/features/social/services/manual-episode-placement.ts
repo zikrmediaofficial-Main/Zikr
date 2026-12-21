@@ -21,8 +21,15 @@
  */
 
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { defaultTargetPlatformsFor } from "@/features/social/services/social-target-platform-defaults";
 
-export type ManualEpisodeTargets = "youtube" | "facebook";
+export type ManualEpisodeTargets = "youtube" | "facebook" | "facebook_reels";
+
+/**
+ * What this route will place. A Reel and a page video are different targets, not different names
+ * for one target: "facebook" publishes to the page and "facebook_reels" to the Reels player.
+ */
+const PLACEMENT_TARGETS: readonly ManualEpisodeTargets[] = ["youtube", "facebook", "facebook_reels"];
 
 export type ManualEpisodePlacement = {
   /** The generation-request row this film belongs to, when there is one. */
@@ -43,6 +50,11 @@ export type ManualEpisodePlacement = {
   privacyStatus?: "public" | "unlisted" | "private";
   containsSyntheticMedia?: boolean;
   targets?: ManualEpisodeTargets[];
+  /**
+   * "vertical" or "landscape". It decides the target set when the caller names none, so the person
+   * placing a film does not have to know that a vertical one goes to Reels.
+   */
+  videoFormat?: "vertical" | "landscape";
   /** Null means "the next publisher tick", which is how the queue treats an unscheduled row. */
   scheduledAt?: string | null;
   publicPath?: string | null;
@@ -160,22 +172,33 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
   }
 
-  // A placement names where the film goes. It used to default to both surfaces when the caller
-  // passed nothing, which is a decision standing where an input belongs: an empty list published to
-  // two platforms nobody asked for, and a list of one was indistinguishable from an omission. An
-  // empty target list is worse than an error when it reaches the row, because the publisher claims
-  // the row, publishes to nothing, and the rebalance pass will not move it - that pass needs at
-  // least one unfinished platform before it acts, so the row sits there looking queued forever.
-  // So the placement is refused here, where a person is standing, and the message names the field.
-  if (!Array.isArray(placement.targets) || placement.targets.length === 0) {
+  // A placement names where the film goes, and this route used to insist that the caller name it -
+  // because an empty list is worse than an error when it reaches the row: the publisher claims the
+  // row, publishes to nothing, and the rebalance pass will not move it, so the row sits there looking
+  // queued forever.
+  //
+  // The rule is now the opposite, and the reason is the bug it caused: this route accepted only
+  // "youtube" and "facebook", while social-target-platform-defaults.ts already says a vertical film
+  // goes to ["youtube", "facebook_reels"]. The two disagreed, so every film placed through the panel
+  // carried "facebook" and published to the page as an ordinary video, never as a Reel - the opposite
+  // of what the two published clay films did. A target list typed here is a second opinion about a
+  // question that file already answers, so an unnamed list is now answered there instead of refused
+  // here, and the answer follows the film's own format.
+  const namedTargets = Array.isArray(placement.targets) ? [...new Set(placement.targets)] : [];
+  if (namedTargets.some((target) => !PLACEMENT_TARGETS.includes(target))) {
     throw new ManualEpisodePlacementError(
-      "targets_missing",
-      "A placement must name at least one target (youtube, facebook); it does not default to both.",
+      "target_unknown",
+      "Only youtube, facebook and facebook_reels are placement targets here.",
     );
   }
-  const targets = [...new Set(placement.targets)];
-  if (targets.some((target) => target !== "youtube" && target !== "facebook")) {
-    throw new ManualEpisodePlacementError("target_unknown", "Only youtube and facebook are placement targets here.");
+  const targets: ManualEpisodeTargets[] = namedTargets.length > 0
+    ? namedTargets
+    : (defaultTargetPlatformsFor("clay_video", { videoFormat: placement.videoFormat ?? "vertical" }) as ManualEpisodeTargets[]);
+  if (targets.length === 0) {
+    throw new ManualEpisodePlacementError(
+      "targets_missing",
+      "A placement must name at least one target (youtube, facebook, facebook_reels), or say whether the film is vertical.",
+    );
   }
 
   const privacyStatus = placement.privacyStatus ?? "public";

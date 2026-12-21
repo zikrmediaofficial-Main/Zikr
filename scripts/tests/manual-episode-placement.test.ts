@@ -41,7 +41,7 @@ const placement = (over: Record<string, unknown> = {}) => ({
   fileSha256: FILM_SHA,
   manifestPath: "scripts/clay-series/manifests/saleh.json",
   audience: "general" as const,
-  targets: ["youtube", "facebook"] as ("youtube" | "facebook")[],
+  targets: ["youtube", "facebook"] as ("youtube" | "facebook" | "facebook_reels")[],
   ...over,
 });
 
@@ -64,23 +64,32 @@ const placement = (over: Record<string, unknown> = {}) => ({
   );
 }
 
-// 0. A placement names its targets, in both directions.
+// 0. A placement's targets come from the film's format unless the caller names them.
 {
-  // Zero targets is not a placement. Refused where the person is standing, with the field named.
-  assert.throws(
-    () => buildManualEpisodeQueueRow(placement({ targets: [] })),
-    (error: unknown) => error instanceof ManualEpisodePlacementError && (error as { reason?: string }).reason === "targets_missing",
-    "a placement with no target is refused",
-  );
-  assert.throws(
-    () => buildManualEpisodeQueueRow(placement({ targets: undefined })),
-    (error: unknown) => error instanceof ManualEpisodePlacementError && (error as { reason?: string }).reason === "targets_missing",
-    "an omitted target list is not a decision either - it is the same refusal",
-  );
+  // The bug this replaces: the route accepted only "youtube" and "facebook" while the defaults file
+  // said a vertical film goes to ["youtube", "facebook_reels"], so every film placed through the panel
+  // went to the page as an ordinary video and never as a Reel. An unnamed list is now the defaults
+  // file's answer, and it follows the format rather than a person's typing.
+  const vertical = buildManualEpisodeQueueRow(placement({ targets: undefined }));
+  assert.deepEqual(vertical.target_platforms, ["youtube", "facebook_reels"], "a vertical film with no typed list is a Reel");
+  assert.equal(vertical.automation_key.endsWith(":facebook_reels+youtube"), true, "the key names the platforms actually placed");
+
+  const landscape = buildManualEpisodeQueueRow(placement({ targets: undefined, videoFormat: "landscape" }));
+  assert.deepEqual(landscape.target_platforms, ["youtube", "facebook"], "a landscape film with no typed list is a page video");
+
+  // An empty list is not a third meaning: it is a caller that named nothing, so it gets the same answer.
+  const empty = buildManualEpisodeQueueRow(placement({ targets: [] }));
+  assert.deepEqual(empty.target_platforms, ["youtube", "facebook_reels"], "an empty list falls back the same way");
+
   const both = buildManualEpisodeQueueRow(placement({ targets: ["youtube", "facebook"] }));
   assert.deepEqual(both.target_platforms, ["youtube", "facebook"], "a placement naming two carries both");
-  // The control that makes the refusal meaningful: one target stays one target. If the old default
-  // were still in place this row would carry two, and a refusal test alone would not notice.
+
+  const reels = buildManualEpisodeQueueRow(placement({ targets: ["facebook_reels"] }));
+  assert.deepEqual(reels.target_platforms, ["facebook_reels"], "the Reels target can finally be named");
+  assert.equal(reels.automation_key.endsWith(":facebook_reels"), true, "the key names the platforms actually placed");
+
+  // The control that makes the derivation meaningful: one named target stays one target, and it is
+  // not widened to two by the defaults.
   const one = buildManualEpisodeQueueRow(placement({ targets: ["facebook"] }));
   assert.deepEqual(one.target_platforms, ["facebook"], "one named target is not widened to two");
   assert.equal(one.automation_key.endsWith(":facebook"), true, "the key names the platforms actually placed");
