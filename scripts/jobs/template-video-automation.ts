@@ -129,6 +129,7 @@ import {
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
 import {
+  applyCopyRepair,
   autoApprovalContentPatch,
   decideFromRender,
   factsFromRenderContent,
@@ -7927,6 +7928,18 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             }),
           )
         : null;
+      // A copy problem is fixable in a way a bad render is not, so the copy gate cuts the first line to fit
+      // instead of discarding the film. The repair is recorded with the original, and it is written onto the
+      // row: the publisher reads the description column, not the record.
+      const copyRepair = autoApproval?.record.gates.find((gate) => gate.id === "copy")?.repaired;
+      const repairedDescription = autoApproval ? applyCopyRepair(request.description ?? "", copyRepair) : null;
+      if (autoApproval && repairedDescription && repairedDescription !== request.description) {
+        console.log(
+          `[template-video] ${request.id}: the first line was ${copyRepair?.originalCharacters} characters; cut to ${copyRepair?.characters} at a word boundary rather than refusing the film.`,
+        );
+        request.description = repairedDescription;
+        request.content = { ...request.content, autoApprovalCopyRepair: copyRepair };
+      }
       // A refusal regenerates, but not forever: the same gate gets three attempts and the third stops
       // the row with the gate and the number that refused it. Per gate, because a film that failed
       // copy twice and verses once has not failed the same thing three times - and a film that failed
@@ -8287,6 +8300,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         scene: rendered.scene,
         render_duration_ms: rendered.renderDurationMs,
         source_hash: rendered.sourceHash,
+        // Only when the copy gate cut the first line: the repaired caption has to reach the column the
+        // publisher reads, and nothing else about the row's description changes.
+        ...(request.content.autoApprovalCopyRepair ? { description: request.description } : {}),
         template_version: rendered.templateVersion,
         provider:
           typeof request.content.aiProvider === "string"

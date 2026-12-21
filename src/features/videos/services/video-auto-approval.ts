@@ -34,6 +34,8 @@ export type AutoApprovalGate = {
   measured: string;
   /** What it was measured against: "every verse matches the mushaf". */
   threshold: string;
+  /** Present when the gate repaired the film instead of refusing it, with the original kept here. */
+  repaired?: AutoApprovalCopyRepair;
 };
 
 export type AutoApprovalRecord = {
@@ -114,8 +116,43 @@ export function declaredLengthClass(
 export const AUTO_FILM_MIN_FIRST_FRAME_LUMA = 12;
 /** Below this share of moving frames a film measures as a still. */
 export const AUTO_FILM_MIN_MOTION_SHARE = 0.5;
-/** The first line has to survive a collapsed description on a phone. */
+/**
+ * The first line has to survive a collapsed description on a phone. This number is a target, not a
+ * measurement.
+ *
+ * It was written on 2026-12-18 in the same commit that created this gate (666ea3af, PR #938), and the only
+ * thing that commit says about it is that it replaced "a 560 figure nobody could locate". No collapsed
+ * description on a phone was ever measured against it, and nothing in the repository records what one
+ * actually shows. Until somebody measures one, it does not get to kill a film: a caption is fixable in a
+ * way a bad render is not, so the copy gate cuts the first line to fit and records what it cut, keeping the
+ * original. On 2026-12-21 three characters over this number discarded two finished 35-second films.
+ */
 export const AUTO_FILM_MAX_FIRST_LINE = 100;
+
+/** What the copy gate changed, and what it changed it from. */
+export type AutoApprovalCopyRepair = {
+  field: "firstLine";
+  original: string;
+  value: string;
+  originalCharacters: number;
+  characters: number;
+};
+
+/**
+ * Cut a line at a word boundary so it fits, or null when it already fits or there is no boundary to cut at.
+ *
+ * Never mid-word, and never to nothing: a caption cut inside a word reads as a mistake and a caption cut to
+ * an empty string is no caption at all, so a line with no boundary inside the limit is left for the gate to
+ * report rather than mangled.
+ */
+export function truncateFirstLineAtWordBoundary(line: string, limit: number): string | null {
+  const text = (line ?? "").trim();
+  if (text.length <= limit) return null;
+  const within = text.slice(0, limit);
+  const lastSpace = within.search(/\s\S*$/u);
+  const cut = lastSpace > 0 ? within.slice(0, lastSpace).trim() : "";
+  return cut.length > 0 ? cut : null;
+}
 
 export type AutoApprovalInput = {
   verses: { state: "match" | "mismatch" | "not_measured"; detail: string };
@@ -186,21 +223,41 @@ function copyGate(copy: AutoApprovalInput["copy"]): AutoApprovalGate {
   if (!copy.title.trim()) problems.push("no title");
   if (!copy.description.trim()) problems.push("no description");
   if (!copy.credit.trim()) problems.push("no credit line");
-  if (firstLine.length > AUTO_FILM_MAX_FIRST_LINE) problems.push(`first line ${firstLine.length} characters`);
+  // The first line is repaired, not judged: the target is unmeasured (see AUTO_FILM_MAX_FIRST_LINE) and a
+  // caption may not kill a film. Only a line with no word boundary inside the limit is refused, because
+  // cutting it there would be the mangling this gate exists to prevent.
+  const overLimit = firstLine.length > AUTO_FILM_MAX_FIRST_LINE;
+  const repairedFirstLine = overLimit ? truncateFirstLineAtWordBoundary(firstLine, AUTO_FILM_MAX_FIRST_LINE) : null;
+  if (overLimit && !repairedFirstLine) {
+    problems.push(`first line ${firstLine.length} characters with no word boundary inside ${AUTO_FILM_MAX_FIRST_LINE}`);
+  }
   const longest = Math.max(copy.description.length, copy.title.length + copy.description.length);
   for (const platform of copy.platforms) {
     if (longest > platform.limit) problems.push(`${platform.platform} cuts at ${platform.limit}`);
   }
+  const repaired: AutoApprovalCopyRepair | undefined = repairedFirstLine
+    ? {
+        field: "firstLine",
+        original: firstLine,
+        value: repairedFirstLine,
+        originalCharacters: firstLine.length,
+        characters: repairedFirstLine.length,
+      }
+    : undefined;
   return {
     id: "copy",
     ok: problems.length === 0,
     measured:
       problems.length === 0
-        ? `title ${copy.title.length} and description ${copy.description.length} characters, credit present, first line ${firstLine.length}`
+        ? repaired
+          ? `title ${copy.title.length} and description ${copy.description.length} characters, credit present, first line cut from ${firstLine.length} to ${repaired.characters} characters at a word boundary (the original is kept in the record)`
+          : `title ${copy.title.length} and description ${copy.description.length} characters, credit present, first line ${firstLine.length}`
         : problems.join(", "),
     threshold:
-      `title, description and credit present; first line at most ${AUTO_FILM_MAX_FIRST_LINE} characters; ` +
+      `title, description and credit present; first line at most ${AUTO_FILM_MAX_FIRST_LINE} characters, and a ` +
+      "first line over it is cut at a word boundary rather than refused; " +
       "the description inside every platform's own cut",
+    ...(repaired ? { repaired } : {}),
   };
 }
 
