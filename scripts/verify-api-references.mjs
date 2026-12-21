@@ -52,9 +52,24 @@ function matchesEndpoint(segments, isPrefix) {
 const sourceFiles = walk(join(root, 'src')).filter((file) => /\.(tsx?|mjs)$/.test(file));
 const seen = new Set();
 
+// A literal that is compared against a pathname is not a call.
+//
+// This check used to treat every string beginning with /api/ as a call site, so a predicate that
+// classifies request paths read as a request: src/lib/auth/access-jwt.ts compared a pathname to
+// "/api/admin" and this reported a missing route handler for a path nothing fetches. The failure was
+// wrong, and it cost a lane an afternoon of looking for a route that was never being called.
+//
+// The test is position, not vocabulary: a literal on either side of a comparison, or the argument of
+// startsWith/endsWith/includes, is being matched against something that already exists at runtime.
+// Everything else keeps the broad treatment it had - including a literal assigned to a variable and
+// fetched later, which is a real call this check should still catch.
+const COMPARED_AGAINST_A_VALUE = /(===|!==|==|!=|startsWith\(|endsWith\(|includes\()\s*$/;
+
 for (const file of sourceFiles) {
   const text = readFileSync(file, 'utf8');
   for (const match of text.matchAll(/["'`](\/api\/[A-Za-z0-9\-_/[\]$.{}:]*)/g)) {
+    const before = text.slice(Math.max(0, match.index - 80), match.index);
+    if (COMPARED_AGAINST_A_VALUE.test(before)) continue;
     // A template literal is checked up to its first interpolation: a prefix that
     // matches an endpoint directory is enough, the rest is a parameter value.
     const raw = match[1];
