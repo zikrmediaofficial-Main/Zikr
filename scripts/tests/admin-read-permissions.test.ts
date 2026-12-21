@@ -234,3 +234,63 @@ function managePermissionsOf(role: Role): string[] {
 }
 
 console.log("admin read permissions: ok");
+
+/**
+ * Every role the application can assign is a role the database will accept.
+ *
+ * This is the same defect as the verifiers, one layer down. `admin_role_assignments.role` carries a
+ * CHECK constraint, and the list in that constraint is a copy of ADMIN_ROLE_PERMISSIONS that nothing
+ * compares to it. On 21 December the copy was missing `video_reader` and the brand-new
+ * `panel_reader`: the panel offered both in its dropdown, the action validated both against the
+ * code, and the insert was refused by the database with 23514 - a failure that names a constraint
+ * and sends whoever reads it to the wrong layer.
+ *
+ * So the copy is read here, out of the migrations that actually define it, and compared to the code.
+ * A role added to ADMIN_ROLE_PERMISSIONS without a migration fails this test; a migration that adds
+ * a role the code does not have fails it too, which is the direction that matters if a role is ever
+ * removed.
+ */
+{
+  const migrationsDir = join("supabase", "migrations");
+  const files = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+
+  // The last migration that defines the constraint wins: `drop constraint ... if exists` followed by
+  // `add constraint` in one file is the shape, so the add is the last mention in that file.
+  let fromDatabase: string[] | null = null;
+  let definingFile = "";
+  for (const file of files) {
+    const sql = readFileSync(join(migrationsDir, file), "utf8");
+    const constraintAt = sql.lastIndexOf("admin_role_assignments_role_check");
+    let block: string | null = null;
+    if (constraintAt !== -1) {
+      block = sql.slice(constraintAt, constraintAt + 900);
+    } else {
+      const createTable = sql.search(/role\s+text\s+NOT\s+NULL\s+CHECK\s*\(/i);
+      if (createTable !== -1) block = sql.slice(createTable, createTable + 400);
+    }
+    if (block) {
+      fromDatabase = [...new Set([...block.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]))];
+      definingFile = file;
+    }
+  }
+
+  assert.ok(
+    fromDatabase,
+    "no migration defines admin_role_assignments.role's CHECK - the comparison below would pass over nothing",
+  );
+
+  const assignableInCode = Object.keys(ADMIN_ROLE_PERMISSIONS)
+    .filter((role) => role !== "user" && role !== "admin")
+    .sort();
+
+  assert.deepEqual(
+    [...fromDatabase!].sort(),
+    assignableInCode,
+    `${definingFile} accepts a different set of roles than ADMIN_ROLE_PERMISSIONS. ` +
+      "The database refusing a role the code offers is a 23514 at the moment somebody tries to use " +
+      "it; the database accepting a role the code has never heard of is a role that grants nothing " +
+      "and looks like a permission problem.",
+  );
+}
