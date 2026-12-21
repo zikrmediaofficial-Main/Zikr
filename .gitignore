@@ -151,3 +151,7 @@ public/content-bundles/article-files.json
 
 # Rendered clips are measurement artefacts, not deliverables: the picker serves plates.
 media/background-store/scenes/
+
+# The build commit: generated on install and before every build, never committed, so a
+# checkout that never ran the generator fails to compile instead of shipping a stale sha.
+src/lib/build-commit.generated.ts
