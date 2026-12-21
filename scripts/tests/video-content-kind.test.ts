@@ -14,6 +14,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+// Source text is read with its comments stripped: a guard that greps raw text can be satisfied by a
+// comment describing the thing instead of the thing itself, which is what
+// scripts/tests/source-text-guards-strip-comments.test.mjs exists to catch.
+import { stripComments } from "../lib/source-code.mjs";
+
 import { labelledContentKinds, readVideoContentKind } from "../../src/features/videos/services/video-content-kind";
 
 // ── the four kinds the data actually holds ──────────────────────────────────────────────────
@@ -49,11 +54,11 @@ for (const empty of [undefined, null, {}, { content_kind: "" }, { content_kind: 
 // ── the two surfaces ──────────────────────────────────────────────────────────────────────
 // The shell renders the badge and the video page passes it. Asserted from source text because the
 // page is a server component that cannot be imported into Node.
-const shell = readFileSync("src/features/sections/components/detail-shell.tsx", "utf8");
+const shell = stripComments(readFileSync("src/features/sections/components/detail-shell.tsx", "utf8"));
 assert.match(shell, /eyebrow\?: string \| null;/, "the shell takes an optional eyebrow");
 assert.match(shell, /\{eyebrow \? \(/, "and renders it only when it is there");
 
-const page = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
+const page = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.match(page, /readVideoContentKind\(video\.metadata\)/, "the video page reads the kind");
 assert.match(page, /eyebrow=\{contentKindLabel\}/, "and passes it to the shell");
 assert.match(page, /readRequestLocaleSlot\(\) === 'en'/, "the label follows the request locale, because the English route wraps this same page");
