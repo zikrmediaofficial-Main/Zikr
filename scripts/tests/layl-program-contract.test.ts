@@ -47,7 +47,7 @@ for (const episode of LAYL_EPISODES) {
   assert.ok(episode.script.length >= 300 && episode.script.length <= 2500, "episode script must fit the narration endpoint");
   const narrationWords = countLaylNarrationWords(episode.script);
   assert.ok(narrationWords > 0 && narrationWords <= LAYL_MAX_NARRATION_WORDS, "episode must fit the preflight two-minute narration budget");
-  assert.ok((narrationWords / 90) * 60 <= 110, "episode must retain at least ten seconds of duration safety margin");
+  assert.ok((narrationWords / 90) * 60 <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
   assert.ok(/^https:\/\//.test(episode.referenceUrl), "each episode must expose an HTTPS source reference");
   assert.ok(episode.referenceLabel.trim().length >= 8, "each episode must name its religious/editorial source");
 }
@@ -74,7 +74,7 @@ assert.ok(approvalApi.includes('/rest/v1/content_publish_queue'), "the Layl appr
 assert.ok(approvalApi.includes('laylSitePublishQueueStatus = "queue_error"'), "post-approval queue errors must be returned as an explicit warning without masking the committed approval");
 assert.ok(approvalApi.includes('laylSitePublishQueueStatus === "queue_error"'), "the approval response must surface a site queue warning when queue creation fails");
 assert.ok(api.includes('visualTheme: "layl"'), "the server must choose the branded Layl mascot scene");
-assert.ok(api.includes("maxDurationSeconds: 120"), "the server must explicitly authorize the dedicated two-minute ceiling");
+assert.ok(api.includes("maxDurationSeconds: LAYL_MAX_DURATION_SECONDS"), "the server must authorize the programme's own ceiling through the constant, not a literal that can drift from it");
 assert.ok(api.includes('platformAudience: "general"'), "Layl episodes must use general platform distribution");
 
 const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
@@ -161,7 +161,7 @@ assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "other", content: { workflow: "layl-program", programId: LAYL_PROGRAM_ID }, verifiedHadyEditorial: false }),
   LAYL_MAX_DURATION_SECONDS,
-  "the QA duration exception must stay a per-class decision: Layl keeps its 120 seconds",
+  "the QA duration exception must stay a per-class decision: Layl keeps its own ceiling",
 );
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "other", content: {}, verifiedHadyEditorial: true }),

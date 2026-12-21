@@ -601,7 +601,7 @@ export async function POST(request: NextRequest) {
       content = {
         ...content,
         programId: LAYL_PROGRAM_ID,
-        maxDurationSeconds: 120,
+        maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
         voiceProfile: "egyptian_male_story",
         visualTheme: "layl",
         visualBackground: episode.visualBackground,

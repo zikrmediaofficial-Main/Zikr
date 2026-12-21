@@ -2497,7 +2497,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
     visualBackground: episode.visualBackground,
     videoFormat: "vertical",
     resolution: "1080x1920",
-    maxDurationSeconds: 120,
+    maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
     platformAudience: "general",
     approvalStatus: "awaiting_automated_review",
     automationKey,
