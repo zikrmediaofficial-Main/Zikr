@@ -8,7 +8,8 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import {
@@ -116,6 +117,24 @@ function main() {
   // at a picture that is no longer there. A redraw is exactly the operation that does this.
   const plateShas = spawnSync("node", ["scripts/background-store/check-plate-shas.mjs"], { encoding: "utf8" });
   assert.equal(plateShas.status, 0, `the plate sha guard refused: ${plateShas.stderr || plateShas.stdout}`);
+
+  // And the same guard refuses a catalogue that has drifted from the file, which is the case the committed
+  // snapshot cannot see on its own: a plate redrawn in place, the store still admitting the old measurement.
+  // Run against a doctored copy, so the assertion is about the guard and not about today's tree.
+  {
+    const doctored = JSON.parse(readFileSync("src/features/videos/data/background-catalogue.json", "utf8"));
+    const firstAdmitted = JSON.parse(readFileSync("src/features/videos/data/background-store.json", "utf8")).plates[0].id;
+    const clip = doctored.clips.find((entry: { pickerId?: string }) => entry.pickerId === firstAdmitted);
+    assert.ok(clip?.storage, "the first admitted plate has a catalogue clip to doctor");
+    clip.storage.plateSha256 = "0".repeat(64);
+    const doctoredPath = path.join(os.tmpdir(), `background-catalogue-doctored-${process.pid}.json`);
+    writeFileSync(doctoredPath, JSON.stringify(doctored));
+    const stale = spawnSync("node", ["scripts/background-store/check-plate-shas.mjs", "--catalogue", doctoredPath], { encoding: "utf8" });
+    unlinkSync(doctoredPath);
+    assert.equal(stale.status, 1, "the guard refuses a catalogue hash that is not the plate's");
+    assert.match(stale.stderr, /admitted clip\(s\) recorded a hash that is not the plate's/, "and says which layer drifted");
+    assert.match(stale.stderr, new RegExp(firstAdmitted), "and names the plate");
+  }
 
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
   assert.match(worker, /pickFilmSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id, \{/, "the render picks a family, then a sequence inside it");
