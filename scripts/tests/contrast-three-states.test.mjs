@@ -17,11 +17,17 @@ assert.match(gate, /FIRST\s+\$\{item\.path\}: never measured before/, "a page wi
 assert.match(gate, /if \(worse\.length\) \{/, "the failing branch is gated on real regressions");
 assert.match(gate, /first sighting only/, "and a run with only first sightings says so instead of failing");
 
-// Coverage: below the floor there is no ratio, and the element is counted separately.
-assert.match(sweep, /MIN_SURFACE_COVERAGE = 0\.6/, "the coverage floor exists");
-assert.match(sweep, /if \(sample\.coverage < MIN_SURFACE_COVERAGE\)/, "and it gates the measurement");
-const coverageBlock = sweep.slice(sweep.indexOf("if (sample.coverage < MIN_SURFACE_COVERAGE)"), sweep.indexOf("const large = meta.fontSize"));
-assert.ok(!/ratio:/.test(coverageBlock), "the low-coverage path must not emit a ratio");
-assert.match(coverageBlock, /return true;/, "and it must not fall through to the below-floor counts");
+// Coverage: the sweep's own 0.6 floor came out on 2026-12-21, because it refused every small badge
+// silently - a 10px label in a 17px pill has its surface on 50% of the rows the measurement samples,
+// and the fixture asserted one. The module's SURFACE_COVERAGE_FLOOR is what refuses a sliver, and the
+// sweep must not carry a second, stricter one.
+assert.ok(!/MIN_SURFACE_COVERAGE/.test(sweep), "the sweep carries no coverage floor of its own");
+assert.match(sweep, /SURFACE_COVERAGE_FLOOR/, "the module's floor is the one that applies");
+assert.match(sweep, /sample\.lowCoverage/, "and a sliver is still refused through it");
+// The three states are still three: a refused sample must not emit a ratio, and must not fall through
+// to the below-floor counts.
+const unverifiedBlock = sweep.slice(sweep.indexOf("if (sample.verified === false || sample.lowCoverage)"), sweep.indexOf("seen.add(box.idx)"));
+assert.ok(!/ratio:/.test(unverifiedBlock), "the refused path must not emit a ratio");
+assert.match(unverifiedBlock, /return false;/, "and it must not fall through to the below-floor counts");
 
 console.log("contrast-three-states: first sighting, below floor and could-not-measure are three names, and only the second fails");
