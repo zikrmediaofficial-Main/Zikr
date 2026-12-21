@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+// Comments stripped before matching: this file asserts that tokens are present in the worker's source,
+// and a comment that names a token satisfies that as well as the code that uses it does. The ratchet in
+// source-text-guards-strip-comments.test.mjs holds every guard to this.
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 
 const start = worker.indexOf("export async function revalidateLegacyRendersWithP08(");
 assert.ok(start >= 0, "the worker must expose the pre-gate revalidation pass");

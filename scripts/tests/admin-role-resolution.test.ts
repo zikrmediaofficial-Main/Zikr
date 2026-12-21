@@ -149,7 +149,7 @@ assert.match(usersAction, /admin\.role !== "super_admin" && \(roleValue === "adm
 assert.match(usersAction, /userId === admin\.id && roleValue !== admin\.role/, "the server action must block self-demotion even from super_admin to admin");
 const roleIntegrationSql = stripComments(readFileSync("scripts/tests/admin-role-update.integration.sql", "utf8"));
 assert.ok(
-  !roleIntegrationSql.split(/\r?\n/).some((line) => line === "DO $" || line === "$;"),
+  !roleIntegrationSql.split(/\r?\n/).some((line: string) => line === "DO $" || line === "$;"),
   "anonymous PL/pgSQL blocks must use paired dollar-quote delimiters",
 );
 const roleIntegrationRunner = stripComments(readFileSync("scripts/tests/admin-role-update.integration.sh", "utf8"));
