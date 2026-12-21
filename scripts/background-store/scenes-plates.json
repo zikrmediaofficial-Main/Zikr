@@ -290,6 +290,78 @@
       "repoPath": "media/background-store/scenes/clay-cave-dawn-sway.mp4"
     },
     {
+      "id": "clay-cave-dusk-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-dusk.jpg",
+        "plateSha256": "1d25c40845fd8eb8d06e7710fd166ccb6a2dcf8f326edd4d0dfc2e9498433ef1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 345654,
+      "sha256": "2e77f59e2f13aa723b63db6f49209b47bc8e14817b376c8955fb7caf18368257",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.28,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.516,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-dusk-push.mp4"
+    },
+    {
+      "id": "clay-cave-dusk-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-dusk.jpg",
+        "plateSha256": "1d25c40845fd8eb8d06e7710fd166ccb6a2dcf8f326edd4d0dfc2e9498433ef1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168146,
+      "sha256": "0a06671cfcd77224f10be1f311f87af66f6cd092f3a97f75c126f7b942844eba",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.05,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.523,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-dusk-sway.mp4"
+    },
+    {
       "id": "clay-cistern-rain-dusk-push",
       "topic": "hadith",
       "family": "clay",
@@ -650,6 +722,78 @@
       "repoPath": "media/background-store/scenes/clay-desert-dawn-sway.mp4"
     },
     {
+      "id": "clay-desert-day-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-desert-day.jpg",
+        "plateSha256": "d60662f8418a630f8d72a0c351e55e04f8f2854a4b1003c2ab025429de8cf5e9",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 389601,
+      "sha256": "b0456cc1f828de1c1c2b459c245496b18a496bed82ffe85365b0ec9d4c1a902e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.1,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.558,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-desert-day-push.mp4"
+    },
+    {
+      "id": "clay-desert-day-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-desert-day.jpg",
+        "plateSha256": "d60662f8418a630f8d72a0c351e55e04f8f2854a4b1003c2ab025429de8cf5e9",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 182873,
+      "sha256": "5378bce0c008ec7fbe9ae82996a5e5f9dbfde672b9d05de2c80d0a1fc72ec947",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.23,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.575,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-desert-day-sway.mp4"
+    },
+    {
       "id": "clay-desert-overcast-push",
       "topic": "general",
       "family": "clay",
@@ -794,6 +938,150 @@
       "repoPath": "media/background-store/scenes/clay-doorway-night-sway.mp4"
     },
     {
+      "id": "clay-field-dawn-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-field-dawn.jpg",
+        "plateSha256": "87da551192191d42b6f67ce4de62f682bc06c2379627db246d2feb7151459183",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 511770,
+      "sha256": "d8b0a8dc2181b29cfb8f53082d145175145dfcbed30dcfa5e314493a7bc3e95a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.44,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-field-dawn-push.mp4"
+    },
+    {
+      "id": "clay-field-dawn-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-field-dawn.jpg",
+        "plateSha256": "87da551192191d42b6f67ce4de62f682bc06c2379627db246d2feb7151459183",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 236998,
+      "sha256": "4adc4217884735e840a5f1a40b7f942ba2791d34d3379cf9db7aa1719ab4803c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.57,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.454,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-field-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-forest-morning-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-forest-morning.jpg",
+        "plateSha256": "bc25619a14c2c9f71aa00a93289009b182e1912bc646226f4406e99e09f1e90f",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 468432,
+      "sha256": "f609ee602e32c305c00dac92b0b98a4214d2e52ad457d57d6ae4a97729f806e9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.28,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-forest-morning-push.mp4"
+    },
+    {
+      "id": "clay-forest-morning-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-forest-morning.jpg",
+        "plateSha256": "bc25619a14c2c9f71aa00a93289009b182e1912bc646226f4406e99e09f1e90f",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 216446,
+      "sha256": "3d99399900217dbe2521ac0d7a2077e590664794eed420400cc90b3262c97959",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.58,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.42,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-forest-morning-sway.mp4"
+    },
+    {
       "id": "clay-jug-alcove-night-push",
       "topic": "dua",
       "family": "clay",
@@ -864,6 +1152,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-jug-alcove-night-sway.mp4"
+    },
+    {
+      "id": "clay-landscape-day-push",
+      "topic": "quran",
+      "family": "clay",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-landscape-day.jpg",
+        "plateSha256": "12331a47aeb9f1c0e84dcfd75a20f7b6253da7556e890c78a2f1100457e56cd0",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 452821,
+      "sha256": "740cda30d146e6dfba4507db2271d9be12a9aaf47dae63c218897e0f4861582a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.52,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.355,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-landscape-day-push.mp4"
+    },
+    {
+      "id": "clay-landscape-day-sway",
+      "topic": "quran",
+      "family": "clay",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-landscape-day.jpg",
+        "plateSha256": "12331a47aeb9f1c0e84dcfd75a20f7b6253da7556e890c78a2f1100457e56cd0",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202535,
+      "sha256": "4ad6143e1b26c0a85a4c3b5b785a3232b0e9d7e3a936442f34233b430bef5db6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.15,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.366,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-landscape-day-sway.mp4"
     },
     {
       "id": "clay-market-morning-push",
@@ -1010,6 +1370,78 @@
       "repoPath": "media/background-store/scenes/clay-mosque-dawn-sway.mp4"
     },
     {
+      "id": "clay-mosque-morning-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mosque-morning.jpg",
+        "plateSha256": "775bcb53028ba27f825dae29588a01f93d4f64845ec03da539d7f47ade23a5b6",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 381555,
+      "sha256": "10bcdeec65e15c1d7c089c939430a6fbe3aaadef1efcc4a7be778b072fd1b88e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.32,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.408,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mosque-morning-push.mp4"
+    },
+    {
+      "id": "clay-mosque-morning-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mosque-morning.jpg",
+        "plateSha256": "775bcb53028ba27f825dae29588a01f93d4f64845ec03da539d7f47ade23a5b6",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 163823,
+      "sha256": "837bd9b2a788fd511fa5a1fa5f6c43bb4446498173abefa9685b99d29271cae8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.57,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.424,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mosque-morning-sway.mp4"
+    },
+    {
       "id": "clay-mosque-night-push",
       "topic": "general",
       "family": "clay",
@@ -1080,6 +1512,150 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-mosque-night-sway.mp4"
+    },
+    {
+      "id": "clay-mountain-dawn-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mountain-dawn.jpg",
+        "plateSha256": "99f8739e14d49c8005b4b4f4da01d680752bd7747a65651723425254087ea4ae",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 447752,
+      "sha256": "f01eae99abf0818471f422bc65b241df8329c717e4516d9372cbc18f34b2cbf1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.16,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.376,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mountain-dawn-push.mp4"
+    },
+    {
+      "id": "clay-mountain-dawn-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mountain-dawn.jpg",
+        "plateSha256": "99f8739e14d49c8005b4b4f4da01d680752bd7747a65651723425254087ea4ae",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 221843,
+      "sha256": "ef760480bfb8eb3e1f56c503d4642774a86fb0db25e09358e88089a5288f6ab2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.02,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.389,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mountain-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-mountain-day-push",
+      "topic": "quran",
+      "family": "clay",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mountain-day.jpg",
+        "plateSha256": "8a016e626e79faa8581827d02da95f66b20976290f410dd926c5b04f510ddc6d",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 421371,
+      "sha256": "eba0d8f7becf780f39cb52a8e7a479ceeefe3cb6dfa5a36da333e421fc011fac",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.85,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.276,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mountain-day-push.mp4"
+    },
+    {
+      "id": "clay-mountain-day-sway",
+      "topic": "quran",
+      "family": "clay",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mountain-day.jpg",
+        "plateSha256": "8a016e626e79faa8581827d02da95f66b20976290f410dd926c5b04f510ddc6d",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 190516,
+      "sha256": "20a0484aeea0e7159ba7d7b842057c815fe76a71d9d577f72c5a9c7862c4cfcd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.38,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.282,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mountain-day-sway.mp4"
     },
     {
       "id": "clay-neighbours-door-dusk-push",
@@ -1514,6 +2090,78 @@
       "repoPath": "media/background-store/scenes/clay-prayer-corner-dusk-sway.mp4"
     },
     {
+      "id": "clay-quiet-room-dawn-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-quiet-room-dawn.jpg",
+        "plateSha256": "501132c2568e30e2bcc9744f4e62d9ce19348b6f36105885e7659d2813815b09",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 363157,
+      "sha256": "466288d65196cea86a76f5576d70ddbf1b8b559b2a99b4fc57c57823674ca87d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.86,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.434,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-quiet-room-dawn-push.mp4"
+    },
+    {
+      "id": "clay-quiet-room-dawn-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-quiet-room-dawn.jpg",
+        "plateSha256": "501132c2568e30e2bcc9744f4e62d9ce19348b6f36105885e7659d2813815b09",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 172031,
+      "sha256": "7dd19450188dbda13adcd489a80a3031e5b7a3164276195845aba2b431a37eaa",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.79,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.441,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-quiet-room-dawn-sway.mp4"
+    },
+    {
       "id": "clay-rooftop-terrace-dusk-push",
       "topic": "dua",
       "family": "clay",
@@ -1944,6 +2592,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-sway.mp4"
+    },
+    {
+      "id": "clay-street-dusk-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-dusk.jpg",
+        "plateSha256": "d09b142a034c1c0862db0347bd4df821063385a3f7caaa6041b583f576fb65f1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 402318,
+      "sha256": "b03b64c5fb5e42fae5daa3e7d074ebbb394915766ae789b3677d25cf4fcff81f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.04,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.414,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-dusk-push.mp4"
+    },
+    {
+      "id": "clay-street-dusk-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-dusk.jpg",
+        "plateSha256": "d09b142a034c1c0862db0347bd4df821063385a3f7caaa6041b583f576fb65f1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 183254,
+      "sha256": "2f99f81dd077a11eb2b87c536028057fb849a62470f2eecbad7e337fe144e81c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.88,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.437,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-dusk-sway.mp4"
     },
     {
       "id": "clay-street-morning-push",
@@ -6840,6 +7560,78 @@
       "repoPath": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4"
     },
     {
+      "id": "painted-desert-morning-push",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-morning.jpg",
+        "plateSha256": "c61bc2fe0c4c73204a787cb818feb6b047122fa26f62a62ede5b2bb2ff6d3e69",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 343317,
+      "sha256": "c87e42212f139d3e40732e98070082976374e7f32b228f478edfe63ea88fc3e2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.81,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.207,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor",
+      "repoPath": "media/background-store/scenes/painted-desert-morning-push.mp4"
+    },
+    {
+      "id": "painted-desert-morning-sway",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "desert",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-desert-morning.jpg",
+        "plateSha256": "c61bc2fe0c4c73204a787cb818feb6b047122fa26f62a62ede5b2bb2ff6d3e69",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 175701,
+      "sha256": "767536cfa2bf98d677c255b136cc6b85c2d7fe585f3a2ed1af553881b45f9a51",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.91,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.208,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-desert-morning-sway.mp4"
+    },
+    {
       "id": "painted-dunes-stars-push",
       "topic": "dua",
       "family": "painted",
@@ -7416,6 +8208,78 @@
       "repoPath": "media/background-store/scenes/painted-interior-morning-sway.mp4"
     },
     {
+      "id": "painted-mountain-dusk-push",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-dusk.jpg",
+        "plateSha256": "5366421a0f3bbdcddf2f9bbed39fb3b8c4691238b368fda3a2eed32e8aa3bd3f",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 384495,
+      "sha256": "be67a82fcd6ef11e4c83bae2527460b258b6b3de1d3a3e9ab743fcc716012325",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.53,
+        "changingPairs": 66.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.165,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-dusk-push.mp4"
+    },
+    {
+      "id": "painted-mountain-dusk-sway",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-dusk.jpg",
+        "plateSha256": "5366421a0f3bbdcddf2f9bbed39fb3b8c4691238b368fda3a2eed32e8aa3bd3f",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 214597,
+      "sha256": "acde2599383642008abb97115188f6bad18e003b5a9d6b03e9e40db4a86705eb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.13,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.165,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-dusk-sway.mp4"
+    },
+    {
       "id": "painted-mountain-window-night-pan",
       "topic": "general",
       "family": "painted",
@@ -7522,6 +8386,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-mountain-window-night-sway.mp4"
+    },
+    {
+      "id": "painted-object-day-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-object-day.jpg",
+        "plateSha256": "c6ba1cb5b3483d49d5d72aa69bd42d4e607e653dfe5f9d486a6a0fcc01e82c89",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 392316,
+      "sha256": "1481647c2a552195aab078f9bf4411729da4d95b91e3c827705f3cb46a2139ea",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.25,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.261,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-object-day-push.mp4"
+    },
+    {
+      "id": "painted-object-day-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-object-day.jpg",
+        "plateSha256": "c6ba1cb5b3483d49d5d72aa69bd42d4e607e653dfe5f9d486a6a0fcc01e82c89",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202899,
+      "sha256": "d67166229d5d4f4308aaa5c17febdc3e05df25440601b2ba0eb6912e59bde1d5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.58,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.268,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-object-day-sway.mp4"
     },
     {
       "id": "painted-orchard-night-push",
@@ -11702,6 +12638,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-shore-rain-sway.mp4"
+    },
+    {
+      "id": "shadow-sky-dusk-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "sky",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-sky-dusk.jpg",
+        "plateSha256": "df0c8cb814a3914dbcb073ecfb6901339859b20daff4c318f5e62847c4709832",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 359531,
+      "sha256": "9bf014e3cb41f36b65180d7252438ccc3bcf4f4035e1711525c4fbf23d17a7a5",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.8,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.677,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-sky-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-sky-dusk-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "sky",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-sky-dusk.jpg",
+        "plateSha256": "df0c8cb814a3914dbcb073ecfb6901339859b20daff4c318f5e62847c4709832",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 187080,
+      "sha256": "5fabf383e5d312759b7d5ef5f0de106b585aa636720c0baf0334fbf9803854b9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.24,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.691,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-sky-dusk-sway.mp4"
     },
     {
       "id": "shadow-sky-rain-push",
