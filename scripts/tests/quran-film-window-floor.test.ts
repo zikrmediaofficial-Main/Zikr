@@ -134,6 +134,30 @@ assert.equal(shortsFilm.approved, false, "the same 33.4 seconds is still refused
 const shortsThreshold = shortsFilm.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
 assert.match(shortsThreshold, /^25-30s/, "and the record still names the shorts envelope");
 
+// --- the seeder refuses the span at the door ---
+
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const planIndex = worker.indexOf("let filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });");
+assert.ok(planIndex > 0, "the seeder still plans the quran film in one place");
+const guardIndex = worker.indexOf('if (filmPlan.kind === "window" && !quranSpanFitsFloor(filmPlan.durationSeconds).ok) {');
+assert.ok(guardIndex > planIndex, "the floor is checked on the plan the seeder just made");
+const bodyIndex = worker.indexOf("const filmBody = resolveQuranFilmBody({", guardIndex);
+assert.ok(
+  guardIndex > 0 && bodyIndex > guardIndex,
+  "and before the row's body is resolved, so a span that cannot reach the floor never becomes a row",
+);
+const guard = worker.slice(guardIndex, bodyIndex);
+assert.match(
+  guard,
+  /filmPlan = \{ kind: "chapter" \};/,
+  "a span that cannot clear the floor is not seeded as a span: the chapter is filmed whole instead",
+);
+assert.match(
+  guard,
+  /filmPlan\.durationSeconds\.toFixed\(1\)/,
+  "the refusal names the span's own measured length, the same seconds the render cuts on",
+);
+
 console.log(
-  "quran-film-window-floor: the floor is a span rule and a whole chapter is measured against the ceiling",
+  "quran-film-window-floor: the floor is a span rule, a whole chapter is measured against the ceiling, and the seeder films the chapter rather than seed a span it cannot fill",
 );
