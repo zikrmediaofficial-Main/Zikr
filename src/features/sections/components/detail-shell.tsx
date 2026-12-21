@@ -100,7 +100,7 @@ export function DetailShell({
               </Link>
             </p>
             {eyebrow ? (
-              <span className="mt-3 inline-flex items-center rounded-full border border-brand-gold/40 bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-brand-gold">
+              <span className="mt-3 inline-flex items-center rounded-full border border-brand-gold/40 bg-black/25 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-[#f7f1e3]">
                 {eyebrow}
               </span>
             ) : null}
