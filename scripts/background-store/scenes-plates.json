@@ -3533,7 +3533,7 @@
       "id": "clay-window-lamp-night-push",
       "topic": "general",
       "family": "clay",
-      "subject": "object",
+      "subject": "interior",
       "mood": "calm",
       "timeOfDay": "night",
       "recipe": {
@@ -3569,8 +3569,8 @@
       "id": "clay-window-lamp-night-sway",
       "topic": "general",
       "family": "clay",
-      "subject": "object",
-      "mood": "reflective",
+      "subject": "interior",
+      "mood": "calm",
       "timeOfDay": "night",
       "recipe": {
         "plate": "media/background-store/plates/clay-window-lamp-night.jpg",
