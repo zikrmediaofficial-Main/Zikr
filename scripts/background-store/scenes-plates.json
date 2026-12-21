@@ -4472,15 +4472,15 @@
       "timeOfDay": "dawn",
       "recipe": {
         "plate": "media/background-store/plates/ink-wash-harbour-dawn.jpg",
-        "plateSha256": "ef37becf2fb2abb02a84a4dd482987e510f376c59570efdf3643eeac3f0cd173",
+        "plateSha256": "4cfbd91bb29c288cf671805ceaac4dd8461f509440d35a96189756e25cd28dfb",
         "move": "push",
         "breath": 0.016,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 424323,
-      "sha256": "c34d72feb13c003a0577abcb2475eb3e9b6a561917b8fe9b8ef15a017fafe54c",
+      "bytes": 391086,
+      "sha256": "642bce27bbd0c8ced13259c116ce986de78c4a12e5af6edfbf9bb772df580ff8",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -4488,12 +4488,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 2.5,
-        "changingPairs": 91.7,
+        "medianDiff": 2.6,
+        "changingPairs": 95.8,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.114,
+        "meanSaturation": 0.111,
         "floor": 0.08
       },
       "refusal": null,
@@ -4508,15 +4508,15 @@
       "timeOfDay": "dawn",
       "recipe": {
         "plate": "media/background-store/plates/ink-wash-harbour-dawn.jpg",
-        "plateSha256": "ef37becf2fb2abb02a84a4dd482987e510f376c59570efdf3643eeac3f0cd173",
+        "plateSha256": "4cfbd91bb29c288cf671805ceaac4dd8461f509440d35a96189756e25cd28dfb",
         "move": "sway-gentle",
         "breath": 0.014,
         "grain": 4,
         "seconds": 5
       },
       "fileSeconds": 5,
-      "bytes": 264339,
-      "sha256": "f2ab3e3b975976f1e048458641909de85e3e97c6bb0373d8972b1a1923277c46",
+      "bytes": 241090,
+      "sha256": "e32ccaf641d63d99d536ecc58ccd8dda85c70645b096d23598568ba4df044183",
       "delivery": {
         "width": 1080,
         "height": 1920,
@@ -4524,12 +4524,12 @@
       },
       "motion": {
         "frames": 25,
-        "medianDiff": 5.62,
+        "medianDiff": 5.61,
         "changingPairs": 95.8,
         "floor": 50
       },
       "chroma": {
-        "meanSaturation": 0.116,
+        "meanSaturation": 0.115,
         "floor": 0.08
       },
       "refusal": null,

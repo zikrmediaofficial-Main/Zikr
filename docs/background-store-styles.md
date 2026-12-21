@@ -1037,3 +1037,25 @@ the exemptions are decisions rather than oversights:
 One claim that was tested and did not survive: that the prompts had been drifting toward the film key as the
 incident and edges rules went in. By commit date, 31% of plates drawn before 21 December fail the floor and
 29% drawn on it do - no trend. Three plates that happened to line up with recency were not a family.
+
+## What the dark floor is a proxy for, and where it stops working
+
+The floor is **p5 <= 45**, and it is not the property anyone cares about. The property is: will a caption
+read over this plate? p5 was standing in for that, and it works for media that can put a real black in the
+frame - clay, painted, and cut paper.
+
+It does not work for a paper medium. An ink wash is mostly paper at 230-plus, so its fifth percentile is set
+by the paper and not by the drawing. `ink-wash-harbour-dawn` was redrawn with an explicit deep-black clause
+and moved from p5 66 to 61: still above the floor, because reaching 45 would need about a twentieth of the
+frame near-black, which is a woodblock rather than an ink wash. The family's readings say the same thing -
+water-dawn 114, shore-overcast 104, sky-day 70.
+
+So: **the floor stays for the media that can meet it, and the paper mediums are judged on the thing we
+actually care about.** Until the caption-legibility detector stops measuring the scrim's own ramp, the three
+ink-wash plates that would actually fail behind type are held out of rotation in `emit-picker-store.mjs`
+(`NOT_IN_ROTATION`), with the reason written beside each one, rather than redrawn or deleted.
+
+The honest acceptance test, when the detector is ready, is legibility on the composite - the plate, the
+scrim and the type together - for every family, and then p5 can retire to being a diagnostic. Nobody should
+re-derive a p5 floor for ink-wash in the meantime; that experiment has been run twice and the answer is the
+medium, not the prompt.
