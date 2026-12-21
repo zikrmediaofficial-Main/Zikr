@@ -218,6 +218,78 @@
       "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-sway.mp4"
     },
     {
+      "id": "clay-cistern-rain-dusk-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+        "plateSha256": "2987b0b6c38e8e52d060fb2f08b642b4f12589eb44a871f38eb1cedd9fe7b8bf",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 402842,
+      "sha256": "dffef0e90d32ce749537c75275266507ff6dd95e84b2e91be0b85ea001c96cc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.324,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-push.mp4"
+    },
+    {
+      "id": "clay-cistern-rain-dusk-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+        "plateSha256": "2987b0b6c38e8e52d060fb2f08b642b4f12589eb44a871f38eb1cedd9fe7b8bf",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 184435,
+      "sha256": "53926a5c6b86e42fca2b2bbc2d2deca2e3dc5d253d1cf953a822dfeedad70e7d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.97,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.34,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "topic": "general",
       "family": "clay",
@@ -2302,6 +2374,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/ink-wash-desert-moon-sway.mp4"
+    },
+    {
+      "id": "ink-wash-field-noon-push",
+      "topic": "quran",
+      "family": "ink-wash",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-field-noon.jpg",
+        "plateSha256": "c61c19504209be5cf45011a97a3e8b823e917a3a7b49b3d63b573b9f4a2d87f9",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 553211,
+      "sha256": "2fca57d06344bc0eded270cbb1cf099968feefe03dcddba5ca311eabf94d88a7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.34,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.2,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-field-noon-push.mp4"
+    },
+    {
+      "id": "ink-wash-field-noon-sway",
+      "topic": "quran",
+      "family": "ink-wash",
+      "subject": "field",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-field-noon.jpg",
+        "plateSha256": "c61c19504209be5cf45011a97a3e8b823e917a3a7b49b3d63b573b9f4a2d87f9",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 258613,
+      "sha256": "d4891a097cd7558b480e46b1d3e87a373850cb1055bf2806be703d46e753bdd0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.82,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.21,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-field-noon-sway.mp4"
     },
     {
       "id": "ink-wash-forest-dawn-push",
@@ -6592,6 +6736,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-courtyard-well-sway.mp4"
     },
     {
+      "id": "paper-cut-doorway-morning-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+        "plateSha256": "0a6288e2d74f21324607b2edf2b1aacddb72864aad2951a41d0459c60c99513e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 375983,
+      "sha256": "77ae1e54a14263555be6774125836b9a168d68e78e27a03c324d895566a4f957",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.37,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.393,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-doorway-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-doorway-morning-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+        "plateSha256": "0a6288e2d74f21324607b2edf2b1aacddb72864aad2951a41d0459c60c99513e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173697,
+      "sha256": "e42b520fa9c1dd4cbe88750647a9a83cfb92afcee945d1e386ac640ea0a21794",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.65,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.389,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-doorway-morning-sway.mp4"
+    },
+    {
       "id": "paper-cut-field-dawn-push",
       "topic": "general",
       "family": "paper-cut",
@@ -6734,6 +6950,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/paper-cut-forest-overcast-sway.mp4"
+    },
+    {
+      "id": "paper-cut-garden-wall-morning-push",
+      "topic": "kids",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+        "plateSha256": "b216c4200b9fe1e08b67d2d385e8ae3c07dd842ecf829c686531478a14a01bb5",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 413785,
+      "sha256": "3889995d09b71e818f46f26299e7f9a3e895ef87ec60bef8fc80d7f1ed66535e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.19,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.405,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-garden-wall-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-garden-wall-morning-sway",
+      "topic": "kids",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+        "plateSha256": "b216c4200b9fe1e08b67d2d385e8ae3c07dd842ecf829c686531478a14a01bb5",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 167346,
+      "sha256": "f89b3d18f047ba8006d05e386294d1dc670be2912dbc4dd8ed1afe1a8b4a2d1d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.62,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.411,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-garden-wall-morning-sway.mp4"
     },
     {
       "id": "paper-cut-market-dusk-push",
@@ -7958,6 +8246,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-forest-dusk-sway.mp4"
+    },
+    {
+      "id": "shadow-gate-dawn-push",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-gate-dawn.jpg",
+        "plateSha256": "f444aed31dad511211e5ef92d05a1d4a7380bb04a0f278b914744887a23389ee",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 317868,
+      "sha256": "8808deaa486e62ad927dba4f75088ae04d2f16a47f21680c3d63ed4940dab6ef",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.04,
+        "changingPairs": 50,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.678,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-gate-dawn-push.mp4"
+    },
+    {
+      "id": "shadow-gate-dawn-sway",
+      "topic": "adhkar",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-gate-dawn.jpg",
+        "plateSha256": "f444aed31dad511211e5ef92d05a1d4a7380bb04a0f278b914744887a23389ee",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 168016,
+      "sha256": "a7a87055060bc403798cb161b559826d0598985324b36be0529fbf9bb3ba3070",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.64,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.682,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-gate-dawn-sway.mp4"
     },
     {
       "id": "shadow-interior-rain-push",

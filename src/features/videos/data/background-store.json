@@ -32,6 +32,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-cistern-rain-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "hadith",
+      "path": "media/background-store/plates/clay-cistern-rain-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-cistern-rain-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "family": "clay",
       "register": null,
@@ -319,6 +329,16 @@
       "path": "media/background-store/plates/ink-wash-desert-moon.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate ink-wash-desert-moon.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "ink-wash-field-noon-push",
+      "family": "ink-wash",
+      "register": null,
+      "topic": "quran",
+      "path": "media/background-store/plates/ink-wash-field-noon.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate ink-wash-field-noon.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -802,6 +822,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-doorway-morning-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-doorway-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "paper-cut-field-dawn-push",
       "family": "paper-cut",
       "register": null,
@@ -819,6 +849,16 @@
       "path": "media/background-store/plates/paper-cut-forest-overcast.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate paper-cut-forest-overcast.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-garden-wall-morning-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "kids",
+      "path": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-garden-wall-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1082,6 +1122,16 @@
       "motionScore": 1
     },
     {
+      "id": "shadow-gate-dawn-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/shadow-gate-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-gate-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "shadow-interior-rain-push",
       "family": "shadow",
       "register": null,
@@ -1290,16 +1340,20 @@
       "id": "fam-clay-hadith-1",
       "topic": "hadith",
       "plateIds": [
+        "clay-cistern-rain-dusk-push",
         "clay-neighbours-door-dusk-push",
         "clay-stall-sacks-morning-push",
-        "clay-water-channel-noon-push",
-        "hadith-trench-night-pan"
+        "clay-water-channel-noon-push"
       ]
     },
     {
       "id": "fam-clay-hadith-2",
       "topic": "hadith",
-      "plateIds": ["set-03-town-gate", "set-11-trench-line"]
+      "plateIds": [
+        "hadith-trench-night-pan",
+        "set-03-town-gate",
+        "set-11-trench-line"
+      ]
     },
     {
       "id": "fam-clay-quran-1",
@@ -1355,6 +1409,11 @@
       "id": "fam-ink-wash-general-5",
       "topic": "general",
       "plateIds": ["ink-wash-street-rain-push", "ink-wash-water-dawn-push"]
+    },
+    {
+      "id": "fam-ink-wash-quran-1",
+      "topic": "quran",
+      "plateIds": ["ink-wash-field-noon-push", "ink-wash-orchard-morning-push"]
     },
     {
       "id": "fam-kids-kids-1",
@@ -1459,34 +1518,38 @@
       "plateIds": [
         "paper-cut-cave-lantern-push",
         "paper-cut-courtyard-well-sway",
-        "paper-cut-field-dawn-push",
-        "paper-cut-forest-overcast-push"
+        "paper-cut-doorway-morning-push",
+        "paper-cut-field-dawn-push"
       ]
     },
     {
       "id": "fam-paper-cut-general-2",
       "topic": "general",
       "plateIds": [
+        "paper-cut-forest-overcast-push",
         "paper-cut-market-dusk-push",
         "paper-cut-mosque-day-push",
-        "paper-cut-mountain-haze-sway",
-        "paper-cut-mountain-path-push"
+        "paper-cut-mountain-haze-sway"
       ]
     },
     {
       "id": "fam-paper-cut-general-3",
       "topic": "general",
       "plateIds": [
+        "paper-cut-mountain-path-push",
         "paper-cut-ruins-dusk-push",
         "paper-cut-shore-lantern-push",
-        "paper-cut-street-dawn-push",
-        "paper-cut-tent-haze-sway"
+        "paper-cut-street-dawn-push"
       ]
     },
     {
       "id": "fam-paper-cut-general-4",
       "topic": "general",
-      "plateIds": ["paper-cut-terrace-dusk-sway", "paper-cut-water-rain-push"]
+      "plateIds": [
+        "paper-cut-tent-haze-sway",
+        "paper-cut-terrace-dusk-sway",
+        "paper-cut-water-rain-push"
+      ]
     },
     {
       "id": "fam-shadow-general-1",
