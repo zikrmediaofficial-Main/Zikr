@@ -140,6 +140,8 @@ for (const token of [
   if (!seoPage.includes(token)) failures.push(`SEO/Admin editor is missing wired control: ${token}`);
 }
 for (const token of [
+  // The save action is the write half: it keeps the manage permission even though the page that
+  // hosts it now opens on site.metadata.read. That difference is the point of the split.
   'requireAdminPermission("site.metadata.manage")',
   'recordAdminAuditEventSafely({',
   'runPostCommitAudit(',
@@ -158,7 +160,7 @@ for (const [label, source] of [["Kids content page", kidsEntryPage]]) {
   if (!source.includes("@/features/admin/components/kids-content-manager")) {
     failures.push(`${label} must render the shared full content manager, not a placeholder route.`);
   }
-  if (!source.includes('requireAdminPermission("kids.manage")')) {
+  if (!source.includes('requireAdminPermission("kids.read")')) {
     failures.push(`${label} must enforce kids.manage before rendering the shared content manager.`);
   }
 }

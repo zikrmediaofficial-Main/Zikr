@@ -7,7 +7,7 @@ import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles"
 export const dynamic = "force-dynamic";
 
 export default async function AudioTtsAdminPage() {
-  await requireAdminPermission("audio.manage");
+  await requireAdminPermission("audio.read");
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">

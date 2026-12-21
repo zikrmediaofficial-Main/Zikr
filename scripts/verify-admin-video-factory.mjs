@@ -321,8 +321,11 @@ for (const adminPage of [
   "src/app/(ar)/admin/audio/quran/page.tsx",
 ]) {
   const source = read(adminPage);
+  // A page renders on a read permission; its actions keep the manage permission. These two audio
+  // pages were the last place still naming audio.manage here, and this check is a second copy of
+  // the same rule - which is why it caught the read/write split.
   const rendersOnRead = source.includes('requireAdminPermission("video.read")');
-  const rendersOnAudio = source.includes('requireAdminPermission("audio.manage")');
+  const rendersOnAudio = source.includes('requireAdminPermission("audio.read")');
   if (!rendersOnRead && !rendersOnAudio) {
     failures.push(`${adminPage} must be protected by its canonical admin permission`);
   }

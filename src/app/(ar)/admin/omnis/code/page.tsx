@@ -27,7 +27,7 @@ async function github(path: string): Promise<unknown | null> {
 }
 
 export default async function OmnisCodeCenterPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const [rawPulls, rawBranches] = await Promise.all([github("/pulls?state=open&per_page=30"), github("/branches?per_page=50")]);
   const pulls: PullSummary[] | null = rawPulls ? summarizePulls(rawPulls) : null;
   const branches: BranchSummary[] | null = rawBranches ? summarizeBranches(rawBranches) : null;

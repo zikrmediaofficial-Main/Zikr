@@ -5,7 +5,7 @@ import { SiteAudioManager } from "@/features/admin/components/site-audio-manager
 export const metadata: Metadata = { title: "إدارة الصوت والأذان | الأدمن" };
 
 export default async function SiteAudioAdminPage() {
-  await requireAdminPermission("audio.manage");
+  await requireAdminPermission("audio.read");
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-7 sm:py-10">
       <div className="mb-7">
