@@ -6808,6 +6808,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-forest-overcast-sway.mp4"
     },
     {
+      "id": "paper-cut-garden-wall-morning-push",
+      "topic": "kids",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+        "plateSha256": "b216c4200b9fe1e08b67d2d385e8ae3c07dd842ecf829c686531478a14a01bb5",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 413785,
+      "sha256": "3889995d09b71e818f46f26299e7f9a3e895ef87ec60bef8fc80d7f1ed66535e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.19,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.405,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-garden-wall-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-garden-wall-morning-sway",
+      "topic": "kids",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+        "plateSha256": "b216c4200b9fe1e08b67d2d385e8ae3c07dd842ecf829c686531478a14a01bb5",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 167346,
+      "sha256": "f89b3d18f047ba8006d05e386294d1dc670be2912dbc4dd8ed1afe1a8b4a2d1d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.62,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.411,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-garden-wall-morning-sway.mp4"
+    },
+    {
       "id": "paper-cut-market-dusk-push",
       "topic": "general",
       "family": "paper-cut",

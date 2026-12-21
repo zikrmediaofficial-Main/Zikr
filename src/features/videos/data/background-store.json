@@ -832,6 +832,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-garden-wall-morning-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "kids",
+      "path": "media/background-store/plates/paper-cut-garden-wall-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-garden-wall-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "paper-cut-market-dusk-push",
       "family": "paper-cut",
       "register": null,
