@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { QUEUE_HOLD_SENTINEL_ISO, planQueueHold, planQueueRelease } from "../../src/features/social/services/queue-hold";
+import { QUEUE_HOLD_SENTINEL_ISO, planQueueHold, planQueueHoldReanchor, planQueueRelease } from "../../src/features/social/services/queue-hold";
 
 // The convention was written on 2026-12-16 (c6d4bcef, #611) and every hold in production drifted
 // to 2027-01-01T00:00:00Z instead. This asserts the documented year, so a hold written with a year
@@ -59,5 +59,32 @@ assert.equal(planQueueRelease({ row: { ...queued, scheduled_at: held.scheduledAt
 
 // A row with no hold record has nothing to release.
 assert.equal(planQueueRelease({ row: queued, scheduledAt: "2026-12-23T06:00:00Z", now }).ok, false, "a row that was never held is not released");
+
+
+
+// A hold written by hand before this module existed: a real reason, a real release condition, and a
+// scheduled_at someone typed. planQueueHold refuses it (already held) and planQueueRelease refuses it
+// (not on the sentinel), so without a re-anchor it sits on a date that comes due.
+const drifted = {
+  id: "b5848683-0000-4000-8000-000000000001",
+  status: "queued",
+  scheduled_at: "2027-01-01T00:00:00+00:00",
+  metadata: { hold: { heldAt: "2026-12-13T10:56:00Z", heldBy: "agent", reason: "notdef glyphs in the rendered Arabic", release: "re-render with a font that carries the glyphs" } },
+};
+
+assert.equal(planQueueHoldReanchor({ row: { ...drifted, metadata: {} }, now }).ok, false, "a row with no hold record is not re-anchored");
+assert.equal(planQueueHoldReanchor({ row: { ...drifted, status: "published" }, now }).ok, false, "a published row is not re-anchored");
+assert.equal(planQueueHoldReanchor({ row: { ...drifted, scheduled_at: QUEUE_HOLD_SENTINEL_ISO }, now }).ok, false, "a row already on the sentinel is not re-anchored");
+
+const reanchored = planQueueHoldReanchor({ row: drifted, now });
+assert.equal(reanchored.ok, true, "a hand-written hold is re-anchored");
+if (reanchored.ok) {
+  assert.equal(reanchored.scheduledAt, QUEUE_HOLD_SENTINEL_ISO, "it lands on the sentinel");
+  const hold = (reanchored.metadata.hold ?? {}) as Record<string, unknown>;
+  assert.equal(hold.reason, "notdef glyphs in the rendered Arabic", "the reason survives untouched");
+  assert.equal(hold.release, "re-render with a font that carries the glyphs", "the release condition survives untouched");
+  assert.equal(hold.heldBy, "agent", "who held it survives untouched");
+  assert.equal(hold.reanchoredFrom, "2027-01-01T00:00:00+00:00", "the date it came from is kept beside them");
+}
 
 console.log("queue-hold: ok");
