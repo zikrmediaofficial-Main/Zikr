@@ -146,14 +146,25 @@ export function cacheablePublicPath(pathname: string): boolean {
  */
 export const READER_COOKIE_PREFIXES = ["sb-", "__session", "__host-sb-"];
 
-export function carriesReaderIdentity(request: Request): boolean {
-  if (request.headers.has("authorization")) return true;
-  const cookie = request.headers.get("cookie");
-  if (!cookie) return false;
-  return cookie.split(";").some((part) => {
+/**
+ * The same rule over a bare Cookie header, for the places that have one rather than a Request.
+ *
+ * A server component sees the request's cookies, not a Request object, and it needs this answer
+ * for the same reason the cache does: a request that carries no reader identity cannot be
+ * looking at a signed-in page, so the page does not have to read the account to find out. One
+ * rule, two shapes, so the two callers can never drift apart.
+ */
+export function carriesReaderIdentityCookie(cookieHeader: string | null | undefined): boolean {
+  if (!cookieHeader) return false;
+  return cookieHeader.split(";").some((part) => {
     const name = (part.split("=")[0] ?? "").trim().toLowerCase();
     if (!name) return false;
     return READER_COOKIE_PREFIXES.some((prefix) => name.startsWith(prefix));
   });
+}
+
+export function carriesReaderIdentity(request: Request): boolean {
+  if (request.headers.has("authorization")) return true;
+  return carriesReaderIdentityCookie(request.headers.get("cookie"));
 }
 

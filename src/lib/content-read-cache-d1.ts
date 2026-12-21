@@ -328,6 +328,13 @@ export const CACHEABLE_CONTENT_PATHS = [
   "/rest/v1/site_settings",
   "/rest/v1/kids_content",
   "/rest/v1/articles",
+  // The reciter list. It is public, it does not depend on the reader, and it is read by three
+  // callers on a request path: /settings, /profile and /api/quran/reciters. Measured on
+  // 2026-12-21 the response is 38 KB and the origin took ~300 ms to answer it, and /settings is
+  // force-dynamic, so every one of its renders paid that read to draw a list the page cannot use
+  // when nobody is signed in. Reciters change when the catalogue changes, not between requests,
+  // so a day of freshness with the same day of stale cover is the right shape.
+  "/rest/v1/quran_reciters",
 ] as const;
 
 /** Test seam only: forget the isolate's write budget. */
