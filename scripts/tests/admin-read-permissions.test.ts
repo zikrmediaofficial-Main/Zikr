@@ -181,4 +181,56 @@ function managePermissionsOf(role: Role): string[] {
   );
 }
 
+// 5. A reader can actually open every page: the role that cannot act holds the gate of every admin
+//    page. This is the difference between "the panel has a reader role" and "a reader can use it" -
+//    a page whose gate the reader lacks renders nothing for them, and nothing in the permission
+//    matrix would say so.
+{
+  // One page a reader does not reach, and the reason is a decision rather than an oversight: the
+  // user list carries every account's email and role. "Can look at the panel" is not the same as
+  // "can look at the people in it", and granting that is a privacy choice, not a mechanical one.
+  // The map fails closed in both directions: an exempt page that no longer needs its exemption is
+  // a failure too, so an exemption cannot outlive the reason for it.
+  const READER_EXEMPT: Record<string, string> = {
+    "src/app/(ar)/admin/users/page.tsx": "the user list carries every account's email and role",
+  };
+  const exemptSeen = new Set<string>();
+  const reader = new Set<string>(ADMIN_ROLE_PERMISSIONS.panel_reader);
+  const root = "src/app/(ar)/admin";
+  const unreachable: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) {
+        walk(path);
+        continue;
+      }
+      if (!/^page\.tsx$/.test(entry)) continue;
+      const source = readFileSync(path, "utf8");
+      const gates = [...source.matchAll(/requireAdminPermission(?:Api)?\(\s*["']([a-z.]+)["']/g)].map((m) => m[1]);
+      if (READER_EXEMPT[path] && gates.every((permission) => reader.has(permission))) {
+        unreachable.push(`${path} is exempt for "${READER_EXEMPT[path]}" but a reader can reach it now - remove the exemption`);
+        continue;
+      }
+      if (READER_EXEMPT[path]) {
+        exemptSeen.add(path);
+        continue;
+      }
+      for (const permission of gates) {
+        if (!reader.has(permission)) unreachable.push(`${path} needs ${permission}`);
+      }
+    }
+  };
+  walk(root);
+  assert.deepEqual(
+    unreachable,
+    [],
+    "panel_reader must hold the gate of every admin page, or the page renders nothing for a reader: " +
+      unreachable.join("; "),
+  );
+  for (const path of Object.keys(READER_EXEMPT)) {
+    assert.ok(exemptSeen.has(path), `${path} is exempt but no longer exists - drop the exemption`);
+  }
+}
+
 console.log("admin read permissions: ok");
