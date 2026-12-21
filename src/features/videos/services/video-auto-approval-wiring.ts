@@ -19,6 +19,7 @@
  */
 import {
   evaluateAutoApproval,
+  type AutoApprovalCopyRepair,
   type AutoApprovalDecision,
   type AutoApprovalInput,
 } from "./video-auto-approval";
@@ -248,6 +249,22 @@ export function autoApprovalContentPatch(decision: AutoApprovalDecision, reviewe
     autoApproval: decision.record,
     autoApprovalRefusal: { gate: decision.gate, reason: decision.reason },
   };
+}
+
+/**
+ * The description with the copy gate's repair applied: the first line replaced, everything after it untouched.
+ *
+ * The gate decides; this is how the repair reaches the row. A repaired caption that stays only in the record
+ * would be a decision nobody published, and the publisher reads the description column.
+ */
+export function applyCopyRepair(
+  description: string,
+  repair: AutoApprovalCopyRepair | null | undefined,
+): string | null {
+  if (!repair) return null;
+  const lines = (description ?? "").split("\n");
+  lines[0] = repair.value;
+  return lines.join("\n");
 }
 
 /**

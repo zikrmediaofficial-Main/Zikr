@@ -732,6 +732,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-dunes-stars-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "dua",
+      "path": "media/background-store/plates/painted-dunes-stars.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-dunes-stars.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.625
+    },
+    {
       "id": "painted-harbour-night-pan",
       "family": "painted",
       "register": "poster",
@@ -830,6 +840,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-street-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "painted-valley-dawn-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "hadith",
+      "path": "media/background-store/plates/painted-valley-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-valley-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
     },
     {
       "id": "painted-water-dawn-push",
@@ -1222,6 +1242,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "shadow-mosque-dawn-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/shadow-mosque-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-mosque-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.75
+    },
+    {
       "id": "shadow-mosque-rain-push",
       "family": "shadow",
       "register": null,
@@ -1585,6 +1615,7 @@
       "topic": "hadith",
       "plateIds": [
         "painted-shelf-night-push",
+        "painted-valley-dawn-sway",
         "painted-water-dawn-push",
         "painted-well-night-sway"
       ]
@@ -1641,7 +1672,11 @@
     {
       "id": "fam-shadow-dua-1",
       "topic": "dua",
-      "plateIds": ["shadow-city-dusk-push", "shadow-lattice-lamp-night-push"]
+      "plateIds": [
+        "shadow-city-dusk-push",
+        "shadow-lattice-lamp-night-push",
+        "shadow-mosque-dawn-sway"
+      ]
     },
     {
       "id": "fam-shadow-general-1",

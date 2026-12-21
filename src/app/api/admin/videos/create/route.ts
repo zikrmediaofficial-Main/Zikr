@@ -6,6 +6,8 @@ import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { estimatedNarrationSeconds } from "@/features/videos/services/render-duration";
+import { declaredLengthClass } from "@/features/videos/services/video-auto-approval";
 import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
 import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
 import { manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
@@ -760,6 +762,28 @@ export async function POST(request: NextRequest) {
         audioMediaAssetOwnerId: auth.profile.id,
       };
     }
+
+    // A row is written with a length class or not at all. The media gate measures a film against the class
+    // its row declares, and a row that declares nothing is measured against the shorts envelope and refused
+    // for being the film it is - which is what happened to two finished 35-second films on 2026-12-21. This
+    // route has no duration field, so the film's own script is its intended length: a create with no script
+    // states no length, and it is refused here, in the form, with a message the person can act on.
+    const declaredScript =
+      typeof content.textAr === "string" ? content.textAr
+        : typeof content.text === "string" ? content.text
+          : typeof body.narration === "string" ? body.narration
+            : "";
+    const declaredLength = declaredLengthClass(estimatedNarrationSeconds(declaredScript) + 0.8, category);
+    if (!declaredLength) {
+      return NextResponse.json(
+        {
+          error:
+            "لم يُحفظ الطلب: لا نص للفيلم ولا مدة مقصودة، فلا يمكن تحديد فئته الزمنية، والفحص الآلي سيقيسه على مظروف لا يخصه. أضف نص الفيلم (أو مدة مقصودة) ثم أعد الإرسال.",
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    content = { ...content, longForm: declaredLength === "long" };
 
     const result = await createVideoGenerationRequest({
       title,

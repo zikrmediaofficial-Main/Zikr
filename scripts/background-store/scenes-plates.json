@@ -5688,6 +5688,78 @@
       "repoPath": "media/background-store/scenes/painted-desert-campfire-night-sway.mp4"
     },
     {
+      "id": "painted-dunes-stars-push",
+      "topic": "dua",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-dunes-stars.jpg",
+        "plateSha256": "ca15568b651418156e41f08f06bfc0054a3b1e5a428df662bf42bfae4f42b5ff",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 372141,
+      "sha256": "26a081199ec83bcbd1cd0f72b7e527a75f427e2aef38ab133209dff61f2ea5f8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.3,
+        "changingPairs": 25,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.564,
+        "floor": 0.08
+      },
+      "refusal": "motion 25% under the 50% floor",
+      "repoPath": "media/background-store/scenes/painted-dunes-stars-push.mp4"
+    },
+    {
+      "id": "painted-dunes-stars-sway",
+      "topic": "dua",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-dunes-stars.jpg",
+        "plateSha256": "ca15568b651418156e41f08f06bfc0054a3b1e5a428df662bf42bfae4f42b5ff",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 191223,
+      "sha256": "9e10b75857e4eb8a96ea59161bec822dcb2d73323d505999428e85905b6f0762",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.36,
+        "changingPairs": 62.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.569,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-dunes-stars-sway.mp4"
+    },
+    {
       "id": "painted-harbour-night-pan",
       "topic": "general",
       "family": "painted",
@@ -6806,6 +6878,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-street-lantern-night-sway.mp4"
+    },
+    {
+      "id": "painted-valley-dawn-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-valley-dawn.jpg",
+        "plateSha256": "86d11fe9d8970132ed267b448f5119dab748025270c62562bf34609c82395288",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 473135,
+      "sha256": "b933ad6d571a4884205ee89eeb772f30da1357de1bbe42529f173bcdfd65a259",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.36,
+        "changingPairs": 54.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.221,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-valley-dawn-push.mp4"
+    },
+    {
+      "id": "painted-valley-dawn-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "landscape",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-valley-dawn.jpg",
+        "plateSha256": "86d11fe9d8970132ed267b448f5119dab748025270c62562bf34609c82395288",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 239941,
+      "sha256": "d3a35c0d1ac8ca291a62b114f573779c8ee6916ceebb60eeefc8a2b893fa83e1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.09,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.225,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-valley-dawn-sway.mp4"
     },
     {
       "id": "painted-water-dawn-push",
@@ -8966,6 +9110,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-market-lamp-sway.mp4"
+    },
+    {
+      "id": "shadow-mosque-dawn-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-mosque-dawn.jpg",
+        "plateSha256": "518c7a6061c3122300bf2b5c6a855af567c4718c810711419a02cb4913c741c4",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 298394,
+      "sha256": "7e6444ccbcfd9b49a5ff4d169b2bdeb88d1c6aa9b5ccbda8c1cc26d70f6d8564",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.75,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.531,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-mosque-dawn-push.mp4"
+    },
+    {
+      "id": "shadow-mosque-dawn-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "mosque",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-mosque-dawn.jpg",
+        "plateSha256": "518c7a6061c3122300bf2b5c6a855af567c4718c810711419a02cb4913c741c4",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 151891,
+      "sha256": "0cd15898a021ed7c839cb39689d915e34231ab6ddeb8f651540d3af044e9d7c6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.4,
+        "changingPairs": 75,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.536,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-mosque-dawn-sway.mp4"
     },
     {
       "id": "shadow-mosque-rain-push",

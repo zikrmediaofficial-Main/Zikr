@@ -2,6 +2,7 @@ import type { FailedVideoItem } from "./run-failure-annotation";
 import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
+import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/services/slot-rearm";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -109,6 +110,7 @@ import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReas
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
 import { QURAN_MIN_NARRATION_SECONDS, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
+import { declaredLengthClass } from "../../src/features/videos/services/video-auto-approval";
 import {
   TRUE_PEAK_CEILING_DBFS,
   TRUE_PEAK_MEASUREMENT_MARGIN_DB,
@@ -128,6 +130,7 @@ import {
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
 import {
+  applyCopyRepair,
   autoApprovalContentPatch,
   decideFromRender,
   factsFromRenderContent,
@@ -231,7 +234,7 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
@@ -2501,11 +2504,22 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
     sourceUrl: episode.referenceUrl,
     text: narration,
   });
+  // The length class, declared at the writer like every other row's. An episode that says nothing about its
+  // length is measured against the 25-30 shorts envelope and refused for being the film it is.
+  const laylLengthClass = declaredLengthClass(
+    Math.max(Number(payload.duration) || 0, estimatedNarrationSeconds(narration) + 0.8),
+    "other",
+  );
+  if (!laylLengthClass) {
+    console.log("[template-video] Layl episode " + episode.number + " states no length, so it declares no length class; not seeded.");
+    return 0;
+  }
   payload.content = {
     ...content,
     contentHash,
     sourceHash: sourceHashValue,
     templateVersion: VIDEO_TEMPLATE_VERSION,
+    longForm: laylLengthClass === "long",
   };
 
   if (engineConfig().dryRun) {
@@ -2643,6 +2657,16 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     templateBindingMode: "specialized",
     templateBindingReason: "dedicated-hady-program-renderer",
   };
+  // Declared here for the same reason as every other row: a Hady episode is minutes long, and a row that says
+  // nothing is measured against the 25-30 shorts envelope and refused for being an episode.
+  const hadyLengthClass = declaredLengthClass(
+    Math.max(120, estimatedNarrationSeconds(script) + 0.8),
+    "other",
+  );
+  if (!hadyLengthClass) {
+    console.log("[template-video] Hady week " + episode.week + " states no length, so it declares no length class; not seeded.");
+    return 0;
+  }
   const contentHash = videoContentHash({ category: "other", sourceId: source.id, text: script, format: "vertical", templateVersion: VIDEO_TEMPLATE_VERSION, language: "ar-EG", style: "calm" });
   const sourceHashValue = sourceHash({ sourceId: source.id, sourceUrl: source.sourceUrl, text: script });
   if (engineConfig().dryRun) {
@@ -2657,11 +2681,11 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
         title: episode.titleAr,
         description: episode.descriptionAr,
         category: "other",
-        content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+        content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
         film_hash: filmHashFor({
           category: "other",
           description: episode.descriptionAr,
-          content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+          content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
         }),
         ...publishSlotStamp(),
         duration: 120,
@@ -3075,7 +3099,6 @@ export async function seedAutomatedVideoRequests(
           // A chapter longer than the short-format envelope IS a long-form film, and it says so on
           // its own row rather than leaving the publish side to infer it from the category. The
           // envelope stays dumb and the film stays honest: envelopeForRender reads this flag.
-          ...((bundledQuranDurationSeconds(surahId) ?? 0) > 135 ? { longForm: true } : {}),
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
@@ -3615,16 +3638,39 @@ export async function seedAutomatedVideoRequests(
     }
     // The narration's own length, at the measured 11 characters a second: the render refuses a film whose
     // audio outgrows its ceiling, and this is the same arithmetic done before the work exists.
-    const estimatedNarrationSeconds = text.trim().length / 11;
-    if (String(payload.category) !== "quran" && estimatedNarrationSeconds > classCeilingSeconds) {
+    const narrationEstimateSeconds = estimatedNarrationSeconds(text);
+    if (String(payload.category) !== "quran" && narrationEstimateSeconds > classCeilingSeconds) {
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
-        reasonAr: `التعليق يحتاج نحو ${estimatedNarrationSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
+        reasonAr: `التعليق يحتاج نحو ${narrationEstimateSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
       });
-      console.log(`[video-worker] ${key}: refused at creation - the narration needs about ${estimatedNarrationSeconds.toFixed(1)}s against a ${classCeilingSeconds}s ceiling.`);
+      console.log(`[video-worker] ${key}: refused at creation - the narration needs about ${narrationEstimateSeconds.toFixed(1)}s against a ${classCeilingSeconds}s ceiling.`);
+      continue;
+    }
+    // Every row declares its length class here, and no row is written without one. The media gate used to
+    // answer "the row declares no length class, so the shorts envelope applies" for every row that said
+    // nothing, and on 21 December that refused two finished 35-second films four times each: nothing about
+    // the films was wrong, the gate was answering a question the row had declined to answer. A default where
+    // a fact is missing is a guess, so the writer states the fact and the gate has nothing left to guess.
+    //
+    // The intended length is the longer of the planned duration and the narration's own arithmetic with the
+    // render's 0.8s tail, and the class comes from the short envelope of the row's category: past 135 for a
+    // quran film, past 25-30 for every other film. A row whose length nobody can state is not written at all,
+    // because a row the gate can only guess at is the defect this replaces.
+    const intendedSeconds = Math.max(plannedSeconds, narrationEstimateSeconds + 0.8);
+    const lengthClass = declaredLengthClass(intendedSeconds, String(payload.category));
+    if (!lengthClass) {
+      await recordSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: `الطلب بلا فئة طول: المدة المقصودة غير معروفة (${Number.isFinite(intendedSeconds) ? intendedSeconds.toFixed(1) : "NaN"} ثانية)، فلا يُعرف أي مظروف زمني يُقاس عليه الفيلم، والصف لا يُنشأ بدل أن يخمّن الفحص.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: refused at creation - the intended length is unknown, so the row has no length class to declare.`);
       continue;
     }
     if (!templateCatalog.candidates.length) {
@@ -3643,7 +3689,7 @@ export async function seedAutomatedVideoRequests(
       style: String(boundContent.templateAssetKey),
     });
     const sourceHashValue = sourceHash({ sourceId: String(content.sourceId ?? ""), sourceUrl: String(content.sourceUrl ?? ""), text });
-    payload.content = { ...boundContent, contentHash, sourceHash: sourceHashValue };
+    payload.content = { ...boundContent, contentHash, sourceHash: sourceHashValue, longForm: lengthClass === "long" };
     if (engineConfig().dryRun) {
       console.log(`[template-video] dry-run planned ${key} (${contentHash.slice(0, 12)})`);
       created += 1;
@@ -7883,6 +7929,18 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             }),
           )
         : null;
+      // A copy problem is fixable in a way a bad render is not, so the copy gate cuts the first line to fit
+      // instead of discarding the film. The repair is recorded with the original, and it is written onto the
+      // row: the publisher reads the description column, not the record.
+      const copyRepair = autoApproval?.record.gates.find((gate) => gate.id === "copy")?.repaired;
+      const repairedDescription = autoApproval ? applyCopyRepair(request.description ?? "", copyRepair) : null;
+      if (autoApproval && repairedDescription && repairedDescription !== request.description) {
+        console.log(
+          `[template-video] ${request.id}: the first line was ${copyRepair?.originalCharacters} characters; cut to ${copyRepair?.characters} at a word boundary rather than refusing the film.`,
+        );
+        request.description = repairedDescription;
+        request.content = { ...request.content, autoApprovalCopyRepair: copyRepair };
+      }
       // A refusal regenerates, but not forever: the same gate gets three attempts and the third stops
       // the row with the gate and the number that refused it. Per gate, because a film that failed
       // copy twice and verses once has not failed the same thing three times - and a film that failed
@@ -8243,6 +8301,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         scene: rendered.scene,
         render_duration_ms: rendered.renderDurationMs,
         source_hash: rendered.sourceHash,
+        // Only when the copy gate cut the first line: the repaired caption has to reach the column the
+        // publisher reads, and nothing else about the row's description changes.
+        ...(request.content.autoApprovalCopyRepair ? { description: request.description } : {}),
         template_version: rendered.templateVersion,
         provider:
           typeof request.content.aiProvider === "string"
@@ -8384,6 +8445,48 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         });
         failed += 1;
         failedItems.push({ id: request.id, reason: message.slice(0, 200) });
+        // A slot that dies at the gate used to end the day one film short with nothing to show for
+        // it: on 2026-12-19 the 08:00 film was refused at 03:22Z and no attempt followed, with two
+        // and a half hours of runway left. The slot gets one more attempt while it is still ahead,
+        // and the run says so, so a lost slot reads as a lost slot rather than as a quiet day.
+        if (terminalStatus !== "retry_wait") {
+          const content = (request.content ?? {}) as Record<string, unknown>;
+          const rearmsSoFar = Number((content.slotRearm as { attempt?: unknown } | undefined)?.attempt ?? 0);
+          const decision = decideSlotRearm({
+            now: new Date(),
+            slotAt: typeof content.programScheduledAt === "string" ? content.programScheduledAt : null,
+            rearmsSoFar,
+          });
+          if (decision.rearm) {
+            try {
+              await patchProcessingRequestWithLease({
+                status: "pending",
+                next_retry_at: null,
+                generation_attempts: 0,
+                content: {
+                  ...content,
+                  slotRearm: {
+                    attempt: Math.min(MAX_SLOT_REARMS, rearmsSoFar + 1),
+                    of: request.automation_key ?? request.id,
+                    at: new Date().toISOString(),
+                    reason: message.slice(0, 200),
+                  },
+                },
+              });
+              console.info(
+                `[video-worker] ${request.automation_key ?? request.id} failed and its slot is still ahead: re-armed ${Math.min(MAX_SLOT_REARMS, rearmsSoFar + 1)} of ${MAX_SLOT_REARMS}, ${decision.minutesLeft} minute(s) of runway left.`,
+              );
+            } catch (rearmError) {
+              console.warn(
+                `[video-worker] ${request.automation_key ?? request.id} failed and could not be re-armed: ${rearmError instanceof Error ? rearmError.message : String(rearmError)}`,
+              );
+            }
+          } else {
+            console.info(
+              `[video-worker] ${request.automation_key ?? request.id} failed; slot not re-armed (${decision.reason}).`,
+            );
+          }
+        }
       } catch (leaseError) {
         if (leaseError instanceof VideoRequestLeaseLostError) {
           skipped += 1;

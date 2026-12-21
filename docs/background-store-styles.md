@@ -844,3 +844,48 @@ This is the third arrival at one lesson, and the third time it is a matter of am
 accent needed at least 0.0005 of the frame and no more than 0.0091, the shadow plate needed dark at 0.30 and bright
 at 0.45, and an interior needs a third to a half of its upper frame occupied. A rule about an amount has to state
 the amount, or the next draw satisfies the words and fails the measurement.
+
+### A pan is a move for a plate with something to carry it, not a way past the floor (decided 21 Dec)
+
+Eighteen of the store's plates admit on sway alone: 13.5% of 133, and 14.5% of the 124 plates whose moves are
+recorded. By family that is shadow 7 of 19 (36.8%), kids 3 of 19, paper-cut 3 of 19, painted 2 of 21, clay 3 of 35
+and ink-wash 0 of 20. None of them is a bad plate. A push is a magnification, so a broad even field has nothing to
+magnify and fails the 50% push floor by construction: a clear night sky and a lit shadow screen are flat fields by
+nature, and the seven shadow plates - `shadow-bridge-dawn`, `shadow-cave-rain`, `shadow-mountain-dawn`,
+`shadow-ruins-overcast`, `shadow-sky-rain`, `shadow-street-dusk`, `shadow-tent-haze` - are the family doing what it
+is made of.
+
+The obvious fix was a third move, a slow drift, and the renderer already had one: `pan-lr` and `pan-wide` are slow
+pans and the pipeline had simply never rendered them. Measured on four sway-only plates - `painted-dunes-stars`,
+`painted-well-night`, `shadow-sky-rain`, `shadow-street-dusk` - both pans cleared **100% frame change** against
+62.5% to 87.5% for the same plates' sways. Cropping the caption band off and measuring the top 70% alone changed
+nothing: still 100% everywhere. The number saturates, because a pan moves every pixel a little.
+
+Then the clips were watched, and that is where the threshold died. The dunes pan moves: the dead tree and the ridge
+line travel across the frame and the eye goes with them. The shadow sky-rain pan is a still picture with a thin
+silhouette sliding along the bottom - three quarters of the frame is an even amber field and nothing in it changes.
+The still-looking one had the **higher** median per-pixel change of the two, 5.19 against 2.82, and the highest of
+the twelve measured was `shadow-street-dusk`'s pan-wide at 10.47 on a plate whose pan also reads as a slide rather
+than a move. So the metric cannot decide this, and anyone who later tries to make it decide has the evidence here.
+
+**The rule: a plate needs one of push, drift or sway above the floor. A pan is admitted where the plate has a
+feature with weight crossing the upper two-thirds - a ridge, a tree, a line of architecture - and where it does not,
+the plate stays on sway and this register says so.** No fourth move until a fourth is needed.
+
+The forward half of the rule is a drawing brief rather than a gate. A shadow cell or a night-sky cell puts one
+feature with weight into the upper half - a minaret, a bird, a bare branch, a cloud edge, a hanging lamp - and the
+family stops producing single-move plates. `painted-dunes-stars` works because the tree is there, not because the
+sky changed. The seven shadow plates already admitted are not redrawn: they sway, and a film built from two of them
+moves one way throughout, which is a variety cost to note, not a defect to fix.
+
+**The amount matters, and the first draft of this rule did not state it.** `shadow-mosque-dawn` was drawn to the
+brief above - a minaret crossing the upper half, a dome edge and two cut birds high in the frame - and its push was
+still refused at **33.3%** against the 50% floor, with the sway admitted at 75%. The minaret crosses the upper
+two-thirds but it is thin, perhaps a sixth of the frame's width, and the rest of that half is still an even amber
+screen. So a feature has to **occupy a third to a half of the upper two-thirds**, not merely cross it: the same
+amount the interior rule already carries, and the fourth time a rule about an amount has failed until the amount was
+written into it. A thin vertical is a line, not a field of edges, and a push magnifies a field.
+
+The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
+
+One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
