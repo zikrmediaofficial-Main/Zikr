@@ -6,6 +6,7 @@ import {
   supabaseServerAnonRequest,
   supabaseServerContentRequest,
 } from "@/lib/supabase/server";
+import { databaseReadsDisabled } from "@/lib/supabase/read-availability";
 import type { Surah, Ayah, Reciter, QuranTafsirSource } from "@/features/quran/types/quran";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import { getServerEnv } from "@/lib/env";
@@ -362,6 +363,9 @@ export async function searchLocalQuran(
   if (!cleanQuery) return [];
 
   if (locale === "en") {
+    // The same condition the content index checks: while the database is not there this read pays
+    // its own failure on top of the index's, which is the cost this function was supposed to avoid.
+    if (databaseReadsDisabled()) return [];
     try {
       const encoded = encodeURIComponent(query.trim().replace(/[%_*]/g, " "));
       const rows = await quranDbRequest<DbAyah[]>(
@@ -378,7 +382,7 @@ export async function searchLocalQuran(
   // catch returned an empty list: verse search silently matched nothing in
   // production. Query the canonical table the same way the English branch does,
   // and keep the local corpus as the fallback for runtimes that do have files.
-  try {
+  if (!databaseReadsDisabled()) try {
     const tsQuery = buildArabicTsQuery(cleanQuery);
     if (tsQuery) {
       // The stored vectors come in two folds and a word can live in only one of them.

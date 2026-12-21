@@ -13,6 +13,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://example.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "test-anon-key";
 
 const rpcCalls: string[] = [];
+const quranCalls: string[] = [];
 const realFetch = globalThis.fetch;
 
 globalThis.fetch = (async (input: any, init?: any) => {
@@ -20,6 +21,10 @@ globalThis.fetch = (async (input: any, init?: any) => {
   if (url.includes("search_public_content")) {
     rpcCalls.push(url);
     throw new Error("stubbed: the index cannot answer");
+  }
+  if (url.includes("quran_ayahs")) {
+    quranCalls.push(url);
+    throw new Error("stubbed: the database cannot answer");
   }
   // Everything else (the Quran's own local read, any other service) is left to fail quietly: this
   // test is about which reads are attempted, not about what they return.
@@ -37,6 +42,10 @@ resetIndexBreaker();
 const first = await searchPage("صلاة", "ar");
 assert.equal(rpcCount(), 1, "the first search must attempt the index read");
 assert.equal(first.local, true, "and must answer from the local corpus when the read fails");
+// The Quran branch issues more than one request per search (two folds and a plain match), so the
+// count after the first search is the baseline rather than a literal.
+const quranAfterFirst = quranCalls.length;
+assert.ok(quranAfterFirst > 0, "the first search must attempt the Quran read too");
 
 // 2. The next search inside the window does not attempt it again.
 const before = rpcCount();
@@ -49,15 +58,30 @@ const beforeThird = rpcCount();
 await searchPage("الصدق", "ar");
 assert.equal(rpcCount(), beforeThird, "the window covers more than one query");
 
+// 3b. The Quran's own verse search reads the same database, and the same condition stops it. Two
+//     reads that cannot succeed is the cost this was meant to remove, so both must be skipped.
+assert.equal(quranCalls.length, quranAfterFirst, "the Quran read is skipped with the index");
+
 // 4. Clearing the breaker makes the next search attempt the read again - which is what happens when
 //    the window expires and the database might be back.
 resetIndexBreaker();
 await searchPage("الرحمة", "ar");
 assert.equal(rpcCount(), beforeThird + 1, "after the window the read is attempted again");
+assert.equal(quranCalls.length, quranAfterFirst * 2, "and so is the Quran read");
+
+// 5. The flag: a deployment that says the database is not there attempts neither read.
+process.env.SEARCH_INDEX_DISABLED = "true";
+resetIndexBreaker();
+const flagged = await searchPage("النور", "ar");
+assert.equal(rpcCount(), beforeThird + 1, "the flag must skip the index read");
+assert.equal(quranCalls.length, quranAfterFirst * 2, "and the Quran read with it");
+assert.equal(flagged.local, true, "and still answer from the local corpus");
+delete process.env.SEARCH_INDEX_DISABLED;
 
 globalThis.fetch = realFetch;
 
 console.log(
   `search-index-breaker: ${rpcCalls.length} index reads attempted across 4 searches, ` +
-    "one per window rather than one per query",
+    "one per window rather than one per query; Quran reads " +
+    `${quranCalls.length} across the same searches`,
 );
