@@ -136,6 +136,19 @@ export function clearRevalidatedSocialApprovalDeferrals(
  * moment something about the row has changed and the previous verdict no longer describes it. A row
  * that is merely sitting blocked keeps its verdict, which is what makes the block visible.
  */
+/**
+ * Reconciling a row's file is half a reconciliation.
+ *
+ * The other half is the verdict written against the old file, and it lives on the same row in two
+ * fields - `videoCatalogApprovalBlocked` and `videoCatalogApprovalReason` - that are copied from the
+ * publication gate's own decision. Neither of them moves when `video_url` does, so a row whose media
+ * was repointed by hand is a row that looks repaired and is never selected: `canAttemptSocialPlatform`
+ * drops it before any gate is consulted, and nothing errors. That is what happened to 94b57dcc,
+ * defe68f3 and ab1963d9 on 2026-12-21, an hour after 14c2c009 taught the same lesson.
+ *
+ * So a repoint is not a PATCH of `video_url`. It is a re-queue: whatever changes the file must also
+ * call this function, or the row keeps a verdict about a file it no longer names.
+ */
 export function clearStaleApprovalVerdictOnRequeue(
   metadataInput: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {
