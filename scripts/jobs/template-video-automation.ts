@@ -2,6 +2,7 @@ import type { FailedVideoItem } from "./run-failure-annotation";
 import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
+import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/services/slot-rearm";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
 // loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
@@ -8444,6 +8445,48 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         });
         failed += 1;
         failedItems.push({ id: request.id, reason: message.slice(0, 200) });
+        // A slot that dies at the gate used to end the day one film short with nothing to show for
+        // it: on 2026-12-19 the 08:00 film was refused at 03:22Z and no attempt followed, with two
+        // and a half hours of runway left. The slot gets one more attempt while it is still ahead,
+        // and the run says so, so a lost slot reads as a lost slot rather than as a quiet day.
+        if (terminalStatus !== "retry_wait") {
+          const content = (request.content ?? {}) as Record<string, unknown>;
+          const rearmsSoFar = Number((content.slotRearm as { attempt?: unknown } | undefined)?.attempt ?? 0);
+          const decision = decideSlotRearm({
+            now: new Date(),
+            slotAt: typeof content.programScheduledAt === "string" ? content.programScheduledAt : null,
+            rearmsSoFar,
+          });
+          if (decision.rearm) {
+            try {
+              await patchProcessingRequestWithLease({
+                status: "pending",
+                next_retry_at: null,
+                generation_attempts: 0,
+                content: {
+                  ...content,
+                  slotRearm: {
+                    attempt: Math.min(MAX_SLOT_REARMS, rearmsSoFar + 1),
+                    of: request.automation_key ?? request.id,
+                    at: new Date().toISOString(),
+                    reason: message.slice(0, 200),
+                  },
+                },
+              });
+              console.info(
+                `[video-worker] ${request.automation_key ?? request.id} failed and its slot is still ahead: re-armed ${Math.min(MAX_SLOT_REARMS, rearmsSoFar + 1)} of ${MAX_SLOT_REARMS}, ${decision.minutesLeft} minute(s) of runway left.`,
+              );
+            } catch (rearmError) {
+              console.warn(
+                `[video-worker] ${request.automation_key ?? request.id} failed and could not be re-armed: ${rearmError instanceof Error ? rearmError.message : String(rearmError)}`,
+              );
+            }
+          } else {
+            console.info(
+              `[video-worker] ${request.automation_key ?? request.id} failed; slot not re-armed (${decision.reason}).`,
+            );
+          }
+        }
       } catch (leaseError) {
         if (leaseError instanceof VideoRequestLeaseLostError) {
           skipped += 1;
