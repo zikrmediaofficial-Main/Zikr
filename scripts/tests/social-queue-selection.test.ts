@@ -445,7 +445,9 @@ assert.equal(
   6,
   // Six queue reads now: the general candidates, stale recovery, the approval-hold pass, the retirement
   // sweep, the finalization sweep, and the approval-hold release scan, which must honour the same cutoff so a
-  // row from before go-live is never retired, closed, or re-offered by this job.
+  // row from before go-live is never retired, closed, or re-offered by this job - and the verse-gate sweep,
+  // which reads clay rows to hold them with a reason before anything is claimed, and must select from the
+  // same window as the pass that publishes them.
   "general queue reads, stale recovery, the approval-hold pass and the retirement sweep must use the shared validated publish cutoff",
 );
 assert.ok(
