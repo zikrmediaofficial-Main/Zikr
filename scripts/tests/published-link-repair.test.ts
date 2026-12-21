@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { repairPublishedDescription } from "../../src/features/social/services/published-link-repair";
+import { classifyDescriptionLinks, repairPublishedDescription } from "../../src/features/social/services/published-link-repair";
 
 const origin = "https://zikrmediaofficial.dpdns.org";
 
@@ -183,3 +183,22 @@ console.log("published-link-repair tests passed");
 }
 
 console.log("published-link-repair: links and nothing else");
+
+// The rehearsal prints the shape of the list, not only a total.
+//
+// 635 candidates became 820 with fifteen new uploads and nobody could say what the other 183 were, because
+// the run printed one number. These three shapes are the classes that number was hiding.
+const classify = (description: string) => classifyDescriptionLinks(description, origin);
+assert.deepEqual(
+  classify(["نص", "", origin + "/videos"].join("\n")),
+  { retiredHost: false, exactDuplicate: false, canonicalLines: 1 },
+  "one canonical line is clean",
+);
+const appLink = classify(["نص", "", "المصدر: " + origin + "/videos", "", origin + "/quran/2/5"].join("\n"));
+assert.equal(appLink.canonicalLines, 2, "two lines carry our origin");
+assert.equal(appLink.exactDuplicate, false, "and neither URL repeats, so the per-origin rule was counting these");
+assert.equal(appLink.retiredHost, false);
+const repeated = classify(["نص", "", origin + "/quran/2/5", "", origin + "/quran/2/5"].join("\n"));
+assert.equal(repeated.exactDuplicate, true, "the same URL twice is the duplicate the repair drops");
+const retired = classify(["نص", "", "https://zikrmediaofficial.vercel.app/quran/2/5"].join("\n"));
+assert.equal(retired.retiredHost, true, "the retired host is its own class");

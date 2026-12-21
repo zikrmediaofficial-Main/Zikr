@@ -250,9 +250,24 @@ assert.ok(
   source.includes("waitUntil") && source.includes(".catch("),
   "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
 );
-assert.ok(
-  source.includes("response.clone()"),
-  "the body is read once: the stored copy must be a clone, or the reader gets an empty page",
+// This asserted the literal "response.clone()", which is a variable name: renaming the binding to
+// `sourced` - a change with no behaviour in it - turned the guard red, and a file that cloned one
+// response and returned another would still have passed. What the rule is about is that the object
+// stored is a clone and the object returned to the reader is the original. So the cloned binding
+// and the returned binding are read out of the source and required to be the same original.
+const cloned = /const\s+(\w+)\s*=\s*(\w+)\.clone\(\)/.exec(source);
+assert.ok(cloned, "the stored copy must be a clone of the response, or the reader gets an empty page");
+const [, copyName, originalName] = cloned;
+assert.notEqual(copyName, originalName, "the clone and the original must be different bindings");
+assert.match(
+  source,
+  new RegExp(`forStorage\\(\\s*${copyName}\\b`),
+  "the clone must be the object handed to the cache",
+);
+assert.match(
+  source,
+  new RegExp(`return\\s+withCacheHeader\\(\\s*${originalName}\\s*,`),
+  "the reader must receive the original response, not the copy that was stored",
 );
 assert.ok(
   source.includes("x-zikr-cache"),
