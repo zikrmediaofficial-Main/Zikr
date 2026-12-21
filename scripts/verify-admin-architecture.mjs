@@ -23,9 +23,7 @@ const navigation = read(navigationPath);
 // is the rebuild's own architecture, not a description of it.
 const CANONICAL_ARCHITECTURE = {
   "المحتوى": [
-    ["/admin/content", "إدارة المحتوى", "content.manage"],
-    ["/admin/library", "مكتبة المحتوى", "library.manage"],
-    ["/admin/editorial", "التحرير والنشر", "knowledge.manage"],
+    ["/admin/content", "المحتوى والمكتبة والتحرير", "content.manage"],
     ["/admin/categories", "التصنيفات", "content.manage"],
     ["/admin/occasions", "المناسبات", "content.manage"],
     ["/admin/relations", "الربط بين المحتوى", "content.manage"],
