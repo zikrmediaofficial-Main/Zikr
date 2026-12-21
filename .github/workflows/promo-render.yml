@@ -169,7 +169,7 @@ jobs:
           sha=$(git rev-parse HEAD)
           compare="${{ github.server_url }}/${{ github.repository }}/compare/main...${branch}?expand=1"
           pr_url=""
-          if GH_TOKEN="${GITHUB_TOKEN}" gh pr create --base main --head "${branch}" \
+          if GH_TOKEN="${GH_TOKEN}" gh pr create --base main --head "${branch}" \
                --title "chore(promos): ${{ inputs.slug }} re-rendered and uploaded" \
                --body "Re-rendered \`${{ inputs.slug }}\` from run ${{ github.run_id }} and uploaded it to the media release. The manifest is the only change; the film is not in the tree. Opened by the render workflow because main does not accept a direct push." \
                > "$RUNNER_TEMP/pr-url.txt" 2> "$RUNNER_TEMP/pr-err.txt"; then
