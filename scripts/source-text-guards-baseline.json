@@ -204,7 +204,6 @@
   "scripts/verify-quran-tafsir-backfill.mjs  10 source assertion(s) read raw",
   "scripts/verify-release-contract.mjs  74 source assertion(s) read raw",
   "scripts/verify-scheduler.mjs  23 source assertion(s) read raw",
-  "scripts/verify-security-hardening.mjs  8 source assertion(s) read raw",
   "scripts/verify-social-publishing.mjs  163 source assertion(s) read raw",
   "scripts/verify-static-shell.mjs  1 source assertion(s) read raw",
   "scripts/verify-video-factory.mjs  60 source assertion(s) read raw",
