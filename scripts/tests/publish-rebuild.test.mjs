@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { decideDeploy, publishedCountFromLog, servesMainTip } from "../ci/rebuild-after-publish.mjs";
+
+const publisherWorkflow = readFileSync(".github/workflows/publish-social.yml", "utf8");
 
 // --- reading the publisher's own count ---------------------------------------
 assert.equal(
@@ -25,10 +28,29 @@ assert.equal(publishedCountFromLog("[publish-site-content] not json"), 0, "a mal
 // --- the deploy decision ------------------------------------------------------
 const clean = [{ id: 1, status: "completed", conclusion: "success" }];
 
+assert.equal(
+  decideDeploy({ published: 0, deploys: clean, servedSha: "a".repeat(40), mainTip: "b".repeat(40), currentSha: "b".repeat(40) }).action,
+  "alarm",
+  "production differing from main is an alarm even when the last completed deploy succeeded and nothing was published",
+);
+const alreadyReportedMainDifference = decideDeploy({
+  published: 0,
+  deploys: clean,
+  servedSha: "a".repeat(40),
+  mainTip: "b".repeat(40),
+  currentSha: "b".repeat(40),
+  previousRun: { id: 101, status: "completed", conclusion: "failure", head_sha: "b".repeat(40), created_at: "2026-12-02T03:00:00Z" },
+});
+assert.equal(alreadyReportedMainDifference.action, "skip", "the same production/main difference is not alarmed on every publisher tick");
+assert.equal(alreadyReportedMainDifference.alreadyReported, true);
+assert.match(alreadyReportedMainDifference.reason, /already reported/);
+assert.match(publisherWorkflow, /permissions:\n\s+# This job reads run history AND dispatches deploy-cloudflare\.yml; actions: read alone breaks the dispatch\.\n\s+actions: write\n\s+contents: read/);
+assert.match(publisherWorkflow, /PUBLISHER_WORKFLOW:\s*publish-social\.yml/);
+
 assert.deepEqual(
   decideDeploy({ published: 0, deploys: clean }).action,
   "skip",
-  "nothing published means nothing to rebuild",
+  "nothing published means nothing to rebuild when production matches main",
 );
 
 assert.equal(
@@ -228,5 +250,5 @@ const redAndBehind = decideDeploy({
   mainTip: "b4d51ec5bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 });
 assert.equal(redAndBehind.action, "alarm", "a red run with production behind main is a real stale site and stays loud");
-assert.match(redAndBehind.reason, /Production serves aaaa1111/, "the alarm must name what production serves");
+assert.match(redAndBehind.reason, /production serves aaaa1111/, "the alarm must name what production serves");
 assert.match(redAndBehind.reason, /main is at b4d51ec5/, "the alarm must name main's tip, so the reader does not have to go and find out");
