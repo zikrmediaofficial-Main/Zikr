@@ -873,3 +873,7 @@ two-thirds but it is thin, perhaps a sixth of the frame's width, and the rest of
 screen. So a feature has to **occupy a third to a half of the upper two-thirds**, not merely cross it: the same
 amount the interior rule already carries, and the fourth time a rule about an amount has failed until the amount was
 written into it. A thin vertical is a line, not a field of edges, and a push magnifies a field.
+
+The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
+
+One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.

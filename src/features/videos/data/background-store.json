@@ -1222,6 +1222,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "shadow-mosque-dawn-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/shadow-mosque-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-mosque-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.75
+    },
+    {
       "id": "shadow-mosque-rain-push",
       "family": "shadow",
       "register": null,
@@ -1637,6 +1647,11 @@
         "paper-cut-terrace-dusk-sway",
         "paper-cut-water-rain-push"
       ]
+    },
+    {
+      "id": "fam-shadow-dua-1",
+      "topic": "dua",
+      "plateIds": ["shadow-lattice-lamp-night-push", "shadow-mosque-dawn-sway"]
     },
     {
       "id": "fam-shadow-general-1",

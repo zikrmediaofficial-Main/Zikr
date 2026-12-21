@@ -8968,6 +8968,78 @@
       "repoPath": "media/background-store/scenes/shadow-market-lamp-sway.mp4"
     },
     {
+      "id": "shadow-mosque-dawn-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-mosque-dawn.jpg",
+        "plateSha256": "518c7a6061c3122300bf2b5c6a855af567c4718c810711419a02cb4913c741c4",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 298394,
+      "sha256": "7e6444ccbcfd9b49a5ff4d169b2bdeb88d1c6aa9b5ccbda8c1cc26d70f6d8564",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.75,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.531,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-mosque-dawn-push.mp4"
+    },
+    {
+      "id": "shadow-mosque-dawn-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "mosque",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-mosque-dawn.jpg",
+        "plateSha256": "518c7a6061c3122300bf2b5c6a855af567c4718c810711419a02cb4913c741c4",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 151891,
+      "sha256": "0cd15898a021ed7c839cb39689d915e34231ab6ddeb8f651540d3af044e9d7c6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.4,
+        "changingPairs": 75,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.536,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-mosque-dawn-sway.mp4"
+    },
+    {
       "id": "shadow-mosque-rain-push",
       "topic": "general",
       "family": "shadow",
