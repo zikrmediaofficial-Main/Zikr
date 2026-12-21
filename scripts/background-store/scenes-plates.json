@@ -1226,6 +1226,78 @@
       "repoPath": "media/background-store/scenes/clay-room-day-sway.mp4"
     },
     {
+      "id": "clay-ruins-dawn-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
+        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 457624,
+      "sha256": "ebe7ee81480a16ad3f2cb86bd78ef9b0350cdc576311dba4c1879c7e9a3c2763",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.49,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.341,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-dawn-push.mp4"
+    },
+    {
+      "id": "clay-ruins-dawn-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
+        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 222956,
+      "sha256": "dbe420d2fed9fa4351558e9ddc414100b634b59ac2ea8d403d3429dd715b4553",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.53,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.351,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-dawn-sway.mp4"
+    },
+    {
       "id": "clay-shelf-beads-morning-push",
       "topic": "adhkar",
       "family": "clay",
@@ -3814,6 +3886,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/kids-classroom-day-sway.mp4"
+    },
+    {
+      "id": "kids-forest-dusk-push",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
+        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 444313,
+      "sha256": "252bfb0a40df2109d699bc58a04d7134f166f80599816123aa0a7532356421ff",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.59,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-dusk-push.mp4"
+    },
+    {
+      "id": "kids-forest-dusk-sway",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
+        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 194266,
+      "sha256": "39628472fc17ccc439c18cca2e931cd33b7245164a388be84c6750273c17eb25",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.64,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.395,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-dusk-sway.mp4"
     },
     {
       "id": "kids-forest-path-pan",

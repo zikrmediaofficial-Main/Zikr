@@ -172,6 +172,16 @@
       "motionScore": 0.958
     },
     {
+      "id": "clay-ruins-dawn-push",
+      "family": "clay",
+      "register": null,
+      "topic": "hadith",
+      "path": "media/background-store/plates/clay-ruins-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-ruins-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-shelf-beads-morning-push",
       "family": "clay",
       "register": null,
@@ -530,6 +540,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-classroom-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
+    },
+    {
+      "id": "kids-forest-dusk-push",
+      "family": "kids",
+      "register": null,
+      "topic": "dua",
+      "path": "media/background-store/plates/kids-forest-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-forest-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "kids-forest-path-pan",
@@ -1450,14 +1470,15 @@
       "plateIds": [
         "clay-cistern-rain-dusk-push",
         "clay-neighbours-door-dusk-push",
-        "clay-stall-sacks-morning-push",
-        "clay-water-channel-noon-push"
+        "clay-ruins-dawn-push",
+        "clay-stall-sacks-morning-push"
       ]
     },
     {
       "id": "fam-clay-hadith-2",
       "topic": "hadith",
       "plateIds": [
+        "clay-water-channel-noon-push",
         "hadith-trench-night-pan",
         "set-03-town-gate",
         "set-11-trench-line"
