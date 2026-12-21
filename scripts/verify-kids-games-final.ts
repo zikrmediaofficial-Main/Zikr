@@ -9,6 +9,13 @@ import { getGoodDeedsRules } from "../src/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "../src/lib/games/mosque-cleanup";
 import { getZikrColoringRules } from "../src/lib/games/zikr-coloring";
 import { KIDS_LEVEL_COUNT, getKidsLevelMeta } from "../src/lib/games/kids-level-system";
+import { stripComments } from "./lib/source-code.mjs";
+
+// Every file this reads is source, and every assertion is that a call, an import or a token is
+// present in it. A comment naming that token is not the token, so the reads strip comments before
+// anything is matched. stripComments keeps every offset and line number, so a failure still points
+// at the line a person will find.
+const readSource = (path) => stripComments(readFileSync(path, "utf8"));
 
 const root = process.cwd();
 
@@ -93,7 +100,7 @@ if (missing.length) throw new Error("Missing rebuilt game files: " + missing.joi
 const stale = legacy.filter(path => existsSync(join(root, path)));
 if (stale.length) throw new Error("Legacy game runtimes still exist: " + stale.join(", "));
 
-const stage = readFileSync(join(root, "src/features/kids/components/games/world-game-stage.tsx"), "utf8");
+const stage = readSource(join(root, "src/features/kids/components/games/world-game-stage.tsx"));
 const gameIds = [
   "zikr-runner", "zikr-memory", "wudu-challenge", "verse-puzzle",
   "zikr-quiz", "mosque-adventure", "zikr-road", "zikr-jump",
@@ -132,27 +139,27 @@ for (const difficulty of ["easy", "normal", "hard"] as const) {
   if (!(coloring.levelCount === KIDS_LEVEL_COUNT && coloring.regionTarget >= 6 && coloring.completionBonus > 0)) throw new Error("Invalid Coloring progression rules for " + difficulty);
 }
 
-if (!readFileSync(join(root, "src/features/kids/components/games/kids-game-kit.tsx"), "utf8").includes("KidCharacter")) throw new Error("Unified character system is missing.");
-if (!readFileSync(join(root, "src/features/kids/components/games/kids-game-kit.tsx"), "utf8").includes("StarToken")) throw new Error("Unified collectible system is missing.");
-if (!readFileSync(join(root, "src/features/kids/components/games/game-shell.tsx"), "utf8").includes("syncQueuedGameResults")) throw new Error("The existing offline result pipeline is no longer connected.");
+if (!readSource(join(root, "src/features/kids/components/games/kids-game-kit.tsx")).includes("KidCharacter")) throw new Error("Unified character system is missing.");
+if (!readSource(join(root, "src/features/kids/components/games/kids-game-kit.tsx")).includes("StarToken")) throw new Error("Unified collectible system is missing.");
+if (!readSource(join(root, "src/features/kids/components/games/game-shell.tsx")).includes("syncQueuedGameResults")) throw new Error("The existing offline result pipeline is no longer connected.");
 
-const shellSource = readFileSync(join(root, "src/features/kids/components/games/game-shell.tsx"), "utf8");
+const shellSource = readSource(join(root, "src/features/kids/components/games/game-shell.tsx"));
 if (!shellSource.includes("getDailyMission") || !shellSource.includes("dailyMissionCompleted")) throw new Error("Daily mission integration is missing.");
 if (!shellSource.includes("elapsedSeconds") || !shellSource.includes("roundTimeSeconds")) throw new Error("Round timing statistics are missing.");
-const artIndexSource = readFileSync(join(root, "src/features/kids/components/games/games-index.tsx"), "utf8");
+const artIndexSource = readSource(join(root, "src/features/kids/components/games/games-index.tsx"));
 if (!artIndexSource.includes("KidsGameArt")) throw new Error("Unique game art is not connected.");
-const missionSource = readFileSync(join(root, "src/lib/games/game-missions.ts"), "utf8");
+const missionSource = readSource(join(root, "src/lib/games/game-missions.ts"));
 if (!missionSource.includes("getDailyMission") || !missionSource.includes("getMissionProgress")) throw new Error("Game mission system is incomplete.");
-const artSource = readFileSync(join(root, "src/features/kids/components/games/kids-game-art.tsx"), "utf8");
+const artSource = readSource(join(root, "src/features/kids/components/games/kids-game-art.tsx"));
 for (const id of gameIds) if (!artSource.includes('case "' + id + '"')) throw new Error("Visual identity missing for " + id);
-const migrationSource = readFileSync(join(root, "supabase/migrations/20261002211738_20261003010000_kids_games_level_catalog.sql"), "utf8");
+const migrationSource = readSource(join(root, "supabase/migrations/20261002211738_20261003010000_kids_games_level_catalog.sql"));
 if (!migrationSource.includes("generate_series(1, 20)") || !migrationSource.includes("array['easy','normal','hard']")) throw new Error("Level catalog migration incomplete.");
-const levelExtensionSource = readFileSync(join(root, "supabase/migrations/20261020224251_kids_games_level_catalog_extend_to_30.sql"), "utf8");
+const levelExtensionSource = readSource(join(root, "supabase/migrations/20261020224251_kids_games_level_catalog_extend_to_30.sql"));
 if (!levelExtensionSource.includes("generate_series(21, 30)") || !levelExtensionSource.includes("'levelCount', 30")) throw new Error("Additive 30-level migration is incomplete.");
 for (const id of gameIds.filter(id => id !== "letter-lab")) {
   if (!migrationSource.includes("('" + id + "'")) throw new Error("Migration catalog missing " + id);
 }
-const letterLabMigration = readFileSync(join(root, "supabase/migrations/20261022090000_add_letter_lab_to_kids_game_catalog.sql"), "utf8");
+const letterLabMigration = readSource(join(root, "supabase/migrations/20261022090000_add_letter_lab_to_kids_game_catalog.sql"));
 for (const token of [
   "'letter-lab'",
   "INSERT INTO public.kids_games",
@@ -164,23 +171,23 @@ for (const token of [
   if (!letterLabMigration.includes(token)) throw new Error("Letter Lab canonical catalog migration missing: " + token);
 }
 
-const letterLabRuntime = readFileSync(join(root, "src/features/kids/components/games/kids-letter-lab.tsx"), "utf8");
+const letterLabRuntime = readSource(join(root, "src/features/kids/components/games/kids-letter-lab.tsx"));
 if (!letterLabRuntime.includes('getKidsLevelMeta("letter-lab"') || !letterLabRuntime.includes("onResult({")) {
   throw new Error("Letter Lab must use canonical level metadata and the shared result submission pipeline.");
 }
-const worldStageSource = readFileSync(join(root, "src/features/kids/components/games/world-game-stage.tsx"), "utf8");
+const worldStageSource = readSource(join(root, "src/features/kids/components/games/world-game-stage.tsx"));
 if (!worldStageSource.includes('case "letter-lab":') || !worldStageSource.includes("<KidsLetterLabGame")) {
   throw new Error("Letter Lab runtime is not connected to the canonical game stage.");
 }
 
-const visuals = readFileSync(join(root, "src/features/kids/components/games/kids-game-visuals.tsx"), "utf8");
+const visuals = readSource(join(root, "src/features/kids/components/games/kids-game-visuals.tsx"));
 for (const id of gameIds) if (!visuals.includes('case "' + id + '"')) throw new Error("Dedicated visual world missing for " + id);
-const kit = readFileSync(join(root, "src/features/kids/components/games/kids-game-kit.tsx"), "utf8");
+const kit = readSource(join(root, "src/features/kids/components/games/kids-game-kit.tsx"));
 for (const scene of ["scene-moon-sky.webp", "scene-mosque-courtyard.webp", "scene-night-garden.webp"]) {
   if (!kit.includes(scene)) throw new Error("High-resolution game background is not connected: " + scene);
 }
 if (kit.includes("aspect-[16/9]") || !kit.includes("min-h-[460px]") || !kit.includes("max-w-5xl") || !kit.includes("overflow-hidden") || !kit.includes("backgroundSize: \"cover\"")) throw new Error("Responsive content-driven game stage contract is incomplete.");
-const tone = readFileSync(join(root, "src/lib/games/tone-feedback.ts"), "utf8");
+const tone = readSource(join(root, "src/lib/games/tone-feedback.ts"));
 if (!tone.includes("this.music?.pause()") || !tone.includes("this.music.play()")) throw new Error("Mute/unmute audio recovery is incomplete.");
 const runtimeFiles: Record<string, string> = {
   "src/features/kids/components/games/kids-action-runner-road.tsx": "zikr-runner,zikr-road",
@@ -189,15 +196,15 @@ const runtimeFiles: Record<string, string> = {
   "src/features/kids/components/games/kids-values-coloring.tsx": "good-deeds,mosque-cleanup,zikr-coloring",
 };
 for (const [path, ids] of Object.entries(runtimeFiles)) {
-  const source = readFileSync(join(root, path), "utf8");
+  const source = readSource(join(root, path));
   for (const id of ids.split(",")) if (!source.includes('<KidsGameWorld gameId="' + id + '" />')) throw new Error("World scene is not mounted for " + id);
 }
-const learning = readFileSync(join(root, "src/features/kids/components/games/kids-learning-games.tsx"), "utf8");
+const learning = readSource(join(root, "src/features/kids/components/games/kids-learning-games.tsx"));
 
-const managedTimeouts = readFileSync(join(root, "src/features/kids/components/games/use-managed-timeouts.ts"), "utf8");
-const runnerRoadSource = readFileSync(join(root, "src/features/kids/components/games/kids-action-runner-road.tsx"), "utf8");
-const adventureSource = readFileSync(join(root, "src/features/kids/components/games/kids-action-adventure.tsx"), "utf8");
-const valuesTimerSource = readFileSync(join(root, "src/features/kids/components/games/kids-values-coloring.tsx"), "utf8");
+const managedTimeouts = readSource(join(root, "src/features/kids/components/games/use-managed-timeouts.ts"));
+const runnerRoadSource = readSource(join(root, "src/features/kids/components/games/kids-action-runner-road.tsx"));
+const adventureSource = readSource(join(root, "src/features/kids/components/games/kids-action-adventure.tsx"));
+const valuesTimerSource = readSource(join(root, "src/features/kids/components/games/kids-values-coloring.tsx"));
 if (!managedTimeouts.includes("useEffect(() => () => clearPendingTimeouts(), [clearPendingTimeouts, resetKey]);")) {
   throw new Error("Shared game timeout manager must cancel callbacks when a round changes or unmounts.");
 }
@@ -258,8 +265,8 @@ for (const marker of [
 ]) {
   if (!learning.includes(marker)) throw new Error("Learning game localization/source-preservation contract missing: " + marker);
 }
-const values = readFileSync(join(root, "src/features/kids/components/games/kids-values-coloring.tsx"), "utf8");
-const coloringRulesSource = readFileSync(join(root, "src/lib/games/zikr-coloring.ts"), "utf8");
+const values = readSource(join(root, "src/features/kids/components/games/kids-values-coloring.tsx"));
+const coloringRulesSource = readSource(join(root, "src/lib/games/zikr-coloring.ts"));
 if (!values.includes("actionSteps")) throw new Error("Good Deeds multi-step interaction missing.");
 const deedCatalog = values.split("const DEEDS: Deed[] = [")[1]?.split("];")[0] ?? "";
 const cleanupItemsCatalog = values.split("const CLEANUP_ITEMS: CleanupItem[] = [")[1]?.split("];")[0] ?? "";
@@ -296,10 +303,10 @@ if (!values.includes('role: "button" as const') || !values.includes("tabIndex: 0
 }
 if (!values.includes("onDragStart") || !values.includes("onDrop")) throw new Error("Mosque Cleanup drag-and-drop interaction missing.");
 if (!values.includes("mixColor")) throw new Error("Color mixing interaction missing.");
-const gameplayMigration = readFileSync(join(root, "supabase/migrations/20261002212922_20261003030000_kids_games_gameplay_visual_catalog.sql"), "utf8");
+const gameplayMigration = readSource(join(root, "supabase/migrations/20261002212922_20261003030000_kids_games_gameplay_visual_catalog.sql"));
 if (!gameplayMigration.includes("gameplayVersion", 0) || !gameplayMigration.includes("visualVersion")) throw new Error("Gameplay/visual catalog migration is incomplete.");
 
-const registry = readFileSync(join(root, "src/lib/games/registry.ts"), "utf8");
+const registry = readSource(join(root, "src/lib/games/registry.ts"));
 if (!registry.includes('difficulties: ["easy", "normal", "hard"] as const')) throw new Error("Registry does not expose all 3 difficulties.");
 // The detail surface is the route file plus the client component it renders. The client moved
 // out of page.tsx into kids-detail-client.tsx on 2026-12-15 so a registered game paints its
@@ -308,8 +315,8 @@ if (!registry.includes('difficulties: ["easy", "normal", "hard"] as const')) thr
 // holds the code, so they read both in render order. Nothing is relaxed: removing the code from
 // both files still fails every assertion below.
 const kidsDetailPage = [
-  readFileSync(join(root, "src/app/(ar)/kids/[slug]/page.tsx"), "utf8"),
-  readFileSync(join(root, "src/app/(ar)/kids/[slug]/kids-detail-client.tsx"), "utf8"),
+  readSource(join(root, "src/app/(ar)/kids/[slug]/page.tsx")),
+  readSource(join(root, "src/app/(ar)/kids/[slug]/kids-detail-client.tsx")),
 ].join("\n");
 if (!kidsDetailPage.includes("const isLegacyGameActivity = content?.type === \"game\" && !gameConfig;")) {
   throw new Error("Legacy kids activities must be distinguished from registry-configured games.");
