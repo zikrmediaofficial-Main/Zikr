@@ -87,10 +87,24 @@ const writeGuards = [
   "src/app/api/admin/video/publish-defaults/route.ts",
   "src/app/api/admin/video/requests/[id]/master/route.ts",
 ];
+// A file that both reads and writes carries both permissions now, so the rule is per
+// handler rather than per file: every mutating handler asks for video.manage and none of
+// them accepts video.read. A file-level check passed only while a GET and a POST in the
+// same file were forced to agree on one permission.
+const HANDLER = /export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g;
 for (const file of writeGuards) {
   const source = read(file);
-  assert.match(source, /video\.manage/, `${file} writes, so it must keep asking for video.manage`);
-  assert.ok(!source.includes("video.read"), `${file} must not accept the read permission for a write`);
+  const marks = [...source.matchAll(HANDLER)];
+  assert.ok(marks.length > 0, `${file} exports no handler`);
+  for (const [index, mark] of marks.entries()) {
+    const body = source.slice(mark.index, marks[index + 1]?.index ?? source.length);
+    if (mark[1] === "GET") {
+      assert.ok(body.includes("video.read"), `${file} GET must ask for video.read`);
+      continue;
+    }
+    assert.match(body, /video\.manage/, `${file} ${mark[1]} writes, so it must keep asking for video.manage`);
+    assert.ok(!body.includes("video.read"), `${file} ${mark[1]} must not accept the read permission for a write`);
+  }
 }
 for (const file of ["src/app/(ar)/admin/system-actions.ts", "src/app/(ar)/admin/omnis/actions.ts"]) {
   const source = read(file);
