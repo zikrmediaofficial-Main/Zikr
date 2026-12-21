@@ -503,8 +503,18 @@ async function main() {
           const removed = [];
           if (videoResult) removed.push(await deleteReleaseAsset({ token, assetId: videoResult.assetId }));
           if (silentResult) removed.push(await deleteReleaseAsset({ token, assetId: silentResult.assetId }));
+          // Which of the two states this leaves matters as much as the error: a release asset with no
+          // row is a film nobody can find, a row with no asset is a card that plays nothing. Say which
+          // files went, which stayed, and whether a row exists - an error alone leaves no evidence.
+          const assetNames = [videoResult?.assetName, silentResult?.assetName].filter(Boolean);
+          const stayed = assetNames.filter((_, index) => !removed[index]);
+          const cleanedUp = assetNames.filter((_, index) => removed[index]);
           stopRelease(slug, "تعذر كتابة سجل الطلب لـ " + slug + ": " + (error instanceof Error ? error.message : String(error)) +
-            (removed.every(Boolean) ? " — تم حذف الملفات المرفوعة." : " — تحذير: تعذر حذف بعض الملفات المرفوعة، راجع الإصدار."));
+            " | الملفات التي رُفعت: " + (assetNames.join(", ") || "لا شيء") +
+            " | حُذفت: " + (cleanedUp.join(", ") || "لا شيء") +
+            (stayed.length
+              ? " | بقيت على الإصدار: " + stayed.join(", ") + " — احذفها يدويًا، لا يوجد سجل يقود إليها."
+              : " | لم يبق ملف على الإصدار، والسجل لم يُكتب: لا أثر لهذا التشغيل على الإصدار."));
           return;
         }
       }
