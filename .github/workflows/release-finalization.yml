@@ -58,6 +58,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
+      # The gates are posted by other workflows on the same commit, and they are queued behind
+      # whatever else is running. On 2026-12-21 the release judged a commit whose gates had not
+      # started yet and went red with "Missing: ci/circleci: ..." - a timing accident reported as
+      # a failed release. Wait for them to exist first; the judgement below is unchanged and a
+      # gate that is red still stops the run immediately.
+      - name: Wait for this commit's gates to be posted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/wait-for-release-gates.mjs --timeout-minutes 25 --interval-seconds 20
+
       - name: Verify the approved main commit and required CI gates
         shell: bash
         env:
