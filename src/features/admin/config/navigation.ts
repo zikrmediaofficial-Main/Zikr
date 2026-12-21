@@ -68,6 +68,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/video", label: "مركز الفيديو والإنتاج", permission: "video.read", icon: "clapperboard" },
       { href: "/admin/video/requests", label: "طلبات الفيديو والطابور", permission: "video.read", icon: "list-todo" },
       { href: "/admin/video/studio", label: "استوديو الفيديو", permission: "video.read", icon: "wand-sparkles" },
+      { href: "/admin/video/types", label: "أنواع الفيديو", permission: "video.read", icon: "layers" },
       // مكتبة الفيديو والمقاطع والمحتوى الموثق صارت صفحة واحدة بثلاثة تبويبات:
       // العنوانان القديمان /admin/video/clips و/admin/video/studio/curated يحوّلان إليها.
       { href: "/admin/video/library", label: "مكتبات الفيديو", permission: "video.read", icon: "library" },

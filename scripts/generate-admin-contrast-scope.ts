@@ -26,6 +26,7 @@ const UNCAPTURED_REASONS: Record<string, string> = {
   "/admin/video/library": "listed for the sweep, no signed-in capture in the baseline yet.",
   "/admin/video/quality": "created 2026-12-21 by the video quality slice; no signed-in capture exists yet.",
   "/admin/video/control-centre": "listed for the sweep, no signed-in capture in the baseline yet.",
+  "/admin/video/types": "created 2026-12-22 by the video types slice; it renders server-side, but no signed-in capture exists yet.",
   "/admin/seerah": "created 2026-12-21 by the admin restructure; it was never added to scripts/contrast-admin-pages.json until now, so no capture could have measured it.",
 };
 

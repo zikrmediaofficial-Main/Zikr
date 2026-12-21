@@ -38,7 +38,8 @@
 // inside /admin/content, so they keep a page that answers with a redirect and stay in the inventory. /en/auth/register: the English sign-up page. /auth/register answered 200 while
 // its English address answered 404, so a reader who had chosen English could not create an account
 // at all. It joins the hand-written English auth set beside /en/auth/login.
-export const EXPECTED_PLATFORM_PAGES = 249;
+// The newest is /admin/video/types: one row per video type, added on 2026-12-22 with the khatmah plan.
+export const EXPECTED_PLATFORM_PAGES = 250;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
@@ -69,7 +70,8 @@ export const EXPECTED_PLATFORM_PAGES = 249;
 // and one disconnect under /api/profile/publish/[provider], and the creator OAuth callback under
 // /api/social/publish/[provider]/callback. Each provider shares the handler rather than getting a
 // route of its own, so three platforms cost three routes and not nine.
-export const EXPECTED_PLATFORM_APIS = 113;
+// The newest is /api/admin/video/types/[slug]: the PATCH that saves one type's plan, look and times.
+export const EXPECTED_PLATFORM_APIS = 114;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
