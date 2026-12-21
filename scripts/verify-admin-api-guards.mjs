@@ -2,6 +2,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import * as ts from "typescript";
+import { stripComments } from "./lib/source-code.mjs";
+
+// Routes and server actions are code: an assertion that a route requires a permission has to read
+// the call, and a comment that names it must not satisfy the check. The permission matrix below is
+// a Markdown table, where matching the literal row IS the rule, so that read stays raw.
+const readSource = (file) => stripComments(readFileSync(file, "utf8"));
 
 const root = process.cwd();
 const apiRoot = join(root, "src/app/api/admin");
@@ -226,14 +232,14 @@ if (
   failures.push("YouTube OAuth documentation must disclose all requested upload, channel-read, and analytics-read scopes.");
 }
 
-const videoPurgeSource = readFileSync(join(apiRoot, "video-purge/route.ts"), "utf8");
+const videoPurgeSource = readSource(join(apiRoot, "video-purge/route.ts"));
 const videoPurgePostStart = videoPurgeSource.indexOf("export async function POST(");
 const videoPurgePost = videoPurgePostStart >= 0 ? videoPurgeSource.slice(videoPurgePostStart) : "";
 if (!videoPurgePost.includes('requireAdminStepUpApi("video.delete",')) {
   failures.push("video purge POST must enforce the configured destructive-action MFA step-up policy");
 }
 
-const videoRetrySource = readFileSync(join(apiRoot, "videos/[id]/retry/route.ts"), "utf8");
+const videoRetrySource = readSource(join(apiRoot, "videos/[id]/retry/route.ts"));
 if (!/requireAdminStepUpApi\s*\(\s*['"]video\.manage['"]\s*,\s*['"]\/admin\/video\/requests['"]\s*\)/.test(videoRetrySource)) {
   failures.push("video retry POST must enforce the configured step-up policy before re-queuing external video generation");
 }
@@ -244,7 +250,7 @@ if (
 ) {
   failures.push("video retry POST must conditionally require kids.manage for Kids requests and bind both guards to the same administrator");
 }
-const legacyVideoRetrySource = readFileSync(join(apiRoot, "videos/[id]/route.ts"), "utf8");
+const legacyVideoRetrySource = readSource(join(apiRoot, "videos/[id]/route.ts"));
 const videoReadRoutes = [
   ["video-generation/route.ts", "canViewVideoRequestRow(row, canManageKids)"],
   ["videos/route.ts", "canViewVideoRequestRow(request, canManageKids)"],
@@ -253,7 +259,7 @@ const videoReadRoutes = [
   ["video-generation/sources/route.ts", "!isKidsVideoSource(source)"],
 ];
 for (const [relativePath, requiredFilter] of videoReadRoutes) {
-  const source = readFileSync(join(apiRoot, relativePath), "utf8");
+  const source = readSource(join(apiRoot, relativePath));
   if (!/requireAdminApi\s*\(\s*['"]kids\.manage['"]\s*\)/.test(source)) {
     failures.push(relativePath + ": Kids-sensitive read endpoint must resolve kids.manage for the same admin session.");
   }
@@ -269,7 +275,7 @@ if (
   failures.push("legacy video retry PATCH must conditionally require kids.manage for Kids requests and bind both guards to the same administrator");
 }
 
-const socialRouteSource = readFileSync(join(apiRoot, "social/route.ts"), "utf8");
+const socialRouteSource = readSource(join(apiRoot, "social/route.ts"));
 const adoptionActionStart = socialRouteSource.indexOf('if (action === "adopt_server_facebook_token")');
 const adoptionActionEnd = socialRouteSource.indexOf('if (action === "release_auth_blocked_queue")', adoptionActionStart);
 const adoptionActionBlock = adoptionActionStart >= 0 && adoptionActionEnd > adoptionActionStart
@@ -293,15 +299,15 @@ if (
 ) {
   failures.push("social token adoption and auth-blocked queue release must require social.publish MFA step-up");
 }
-const facebookOAuthCallbackSource = readFileSync(join(apiRoot, "social/facebook/callback/route.ts"), "utf8");
+const facebookOAuthCallbackSource = readSource(join(apiRoot, "social/facebook/callback/route.ts"));
 if (facebookOAuthCallbackSource.includes("unblockFacebookAuthBlockedQueue")) {
   failures.push("Facebook OAuth callback must store credentials only; queue recovery requires the separate confirmed social.publish action");
 }
-const facebookOAuthConnectSource = readFileSync(join(apiRoot, "social/facebook/connect/route.ts"), "utf8");
+const facebookOAuthConnectSource = readSource(join(apiRoot, "social/facebook/connect/route.ts"));
 if (!facebookOAuthConnectSource.includes('requireAdminStepUpApi("social.publish"')) {
   failures.push("Facebook OAuth connect must require social.publish MFA step-up before beginning a publishing-capable OAuth flow");
 }
-const youtubeOAuthConnectSource = readFileSync(join(apiRoot, "social/youtube/connect/route.ts"), "utf8");
+const youtubeOAuthConnectSource = readSource(join(apiRoot, "social/youtube/connect/route.ts"));
 if (!youtubeOAuthConnectSource.includes('requireAdminStepUpApi("social.publish"')) {
   failures.push("YouTube OAuth connect must require social.publish MFA step-up before beginning a publishing-capable OAuth flow");
 }
@@ -336,7 +342,7 @@ let methodRejectionCount = 0;
 if (!routeFiles.length) failures.push("no admin API route files were discovered");
 
 for (const file of routeFiles) {
-  const source = readFileSync(file, "utf8");
+  const source = readSource(file);
   const route = relative(root, file).split(sep).join("/");
   const handlers = [
     ...source.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s*\(/g),
@@ -455,7 +461,7 @@ const actionFiles = actionRoots
   .flatMap((actionRoot) => walk(actionRoot))
   .filter((file) => /\.(?:ts|tsx)$/.test(file))
   .map((file) => {
-    const source = readFileSync(file, "utf8");
+    const source = readSource(file);
     const discovered = discoverServerActions(file, source);
     return { file, source, ...discovered };
   })
