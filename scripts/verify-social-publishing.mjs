@@ -142,14 +142,14 @@ if (!videoPublishApproval.includes("export function hasCompleteKidsVideoSeriesMe
 }
 if (!videoPublishApproval.includes("inspectVideoQueueItemExternalApproval") ||
     !videoPublishApproval.includes("isAutomatedKidsVideoApprovalRecorded") ||
-    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)")) {
+    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
   failures.push("Kids external social publishing must require matching complete automated QA in both the generation request and public catalog");
 }
 if (!socialPublishingService.includes("buildVideoApprovalSnapshotHashForRequest") ||
-    !socialPublishingService.includes("expectedApprovalSnapshotHash") ||
-    !videoCatalogPolicy.includes("automatedVideoQa.snapshotHash !== expectedApprovalSnapshotHash") ||
-    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)")) {
-  failures.push("the social worker must bind request and catalog automated QA to the current generation-request fingerprint");
+    !socialPublishingService.includes("verifyApprovedMasterBytes") ||
+    !videoCatalogPolicy.includes("masterBytesVerified") ||
+    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
+  failures.push("the social worker must bind the published file to the bytes the approval describes; a fingerprint derived from the master URL refused four due rows on 2026-12-21 after a host move");
 }
 if (!videoGenerator.includes("getYouTubeUploadRefreshToken") ||
     !videoGenerator.includes("getOptionalFacebookPageCredentials") ||

@@ -1,5 +1,6 @@
 import { evaluateVideoCatalogPublication } from "@/features/social/services/video-catalog-publication-policy";
 import { buildVideoApprovalSnapshotHashForRequest } from "@/features/videos/services/video-publish-approval";
+import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
 
 const K = (await import("node:fs")).readFileSync("/home/sandbox/.vault/supabase-secret-api-key-zikr-project-zqtssvlvmkzeeyqghqfk-24b0c0/password", "utf8").trim();
 const U = "https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1";
@@ -24,7 +25,7 @@ const decision = evaluateVideoCatalogPublication({
   requestAudience: (req.content as any)?.audience ?? null,
   queueAudience: queue.metadata?.audience ?? null,
   queueKidsContentQaStatus: queue.metadata?.kidsContentQaStatus ?? null,
-  expectedApprovalSnapshotHash: expected,
+  masterBytesVerified: (await verifyApprovedMasterBytes({ videoUrl: queue.video_url, requestContent: req.content, allowFilenameTag: true })).ok,
   row: { published: video.published, metadata: video.metadata },
 });
 console.log("gate:", JSON.stringify(decision));

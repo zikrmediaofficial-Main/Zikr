@@ -56,6 +56,7 @@ import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/featur
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
+import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
 import {
   buildDueSocialQueueClaimFilter,
   buildSocialPublishLeaseFilter,
@@ -409,8 +410,7 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
     // The four copies of one artifact, checked together before anything is sent. Each has been
     // wrong separately on 2026-12-13: the catalog's videoUrl, its generatedVideoUrl, the request's
     // master and the queue's video_url. A publish reads whichever one its path selects, so the only
-    // safe precondition is that all four agree — and that the fingerprint the catalog carries is
-    // the one this request produced.
+    // safe precondition is that all four name the same film.
     const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
       ? rows[0].metadata as Record<string, unknown>
       : {};
@@ -420,8 +420,6 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         requestVideoUrl: request.video_url,
         catalogVideoUrl: typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null,
         catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
-        requestSnapshotHash: expectedApprovalSnapshotHash,
-        catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
         requestQaStatus: (() => {
           const qa = requestContent?.automatedVideoQa;
           return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
@@ -437,13 +435,27 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
       };
     }
+    // What the four rows say about where the film lives is settled. This is the other question: is
+    // the file at that URL the file the approval describes? Answered by digest, not by URL, because
+    // a URL is a location and the approval is about a film. The compatibility door is open for rows
+    // approved before any digest was recorded, and it fails closed: a name that carries no digest,
+    // or bytes that do not match the name they carry, is a refusal with its own reason.
+    const masterBytes = await verifyApprovedMasterBytes({
+      videoUrl: item.video_url,
+      requestContent,
+      allowFilenameTag: true,
+    });
+    if (!masterBytes.ok) {
+      console.warn("[social-publishing] The published file does not match the approved film:", item.id, masterBytes.reason);
+    }
     return evaluateVideoCatalogPublication({
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       requestAudience: requestContent?.audience,
       queueAudience: item.metadata?.audience,
       queueKidsContentQaStatus: item.metadata?.kidsContentQaStatus,
-      expectedApprovalSnapshotHash,
+      masterBytesVerified: masterBytes.ok,
+      masterBytesReason: masterBytes.ok ? null : masterBytes.reason,
       row: rows[0],
     });
   } catch (error) {
