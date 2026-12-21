@@ -72,6 +72,9 @@ def ground(png):
     return tot / n
 
 
+MAX_CHUNK_SECONDS = 90.0
+
+
 def windows(film, step=5):
     TMP.mkdir(parents=True, exist_ok=True)
     for f in TMP.glob("s*.png"):
