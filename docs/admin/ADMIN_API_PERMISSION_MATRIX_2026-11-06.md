@@ -24,16 +24,16 @@
 | PATCH | `/api/admin/site-audio` | `audio.manage` |
 | POST | `/api/admin/site-audio` | `audio.manage` |
 | POST | `/api/admin/site-audio/upload` | `audio.manage` |
-| GET | `/api/admin/social` | `social.manage` — queue and connection management |
+| GET | `/api/admin/social` | `social.read` — queue and connection management |
 | POST | `/api/admin/social` | `social.manage` + `social.publish` — step-up required for sensitive actions |
-| GET | `/api/admin/social/facebook/callback` | `social.manage`, `social.publish` (MFA step-up) — validates OAuth state and stores the verified Page credential only; it never resumes queued posts |
-| GET | `/api/admin/social/facebook/connect` | `social.manage` + `social.publish` MFA step-up — Page publishing + Insights permissions |
+| GET | `/api/admin/social/facebook/callback` | `social.read`, `social.publish` — validates OAuth state and stores the verified Page credential only; it never resumes queued posts |
+| GET | `/api/admin/social/facebook/connect` | `social.read`, `social.publish` — Page publishing + Insights permissions |
 | PATCH | `/api/admin/social/queue/[id]/text` | `social.publish` — correct the title or description of a row that is still queued, with a compare-and-set and one audit row; MFA step-up. The video, the schedule and the targets are refused by name: changing one of those is a re-placement, not an edit. |
 | GET | `/api/admin/social/tiktok/connect` | `social.publish` MFA step-up — publishing-capable OAuth |
-| GET | `/api/admin/social/written` | `social.manage` — written queue read; conditional `kids.manage` for Kids rows. Social-only managers receive only positively classified general posts; unknown legacy rows are hidden. |
+| GET | `/api/admin/social/written` | `social.read`, `kids.read` — written queue read; the Kids door on this read is `kids.read`. Social-only managers receive only positively classified general posts; unknown legacy rows are hidden. |
 | POST | `/api/admin/social/written` | `social.manage` + `social.publish` — MFA step-up before generation dispatch; `kids.manage` is conditional for explicit Kids or auto source selection |
-| GET | `/api/admin/social/youtube/callback` | `social.manage`, `social.publish` (MFA step-up) — validates upload/read scopes and stores the publishing refresh token |
-| GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
+| GET | `/api/admin/social/youtube/callback` | `social.read`, `social.publish` — validates upload/read scopes and stores the publishing refresh token |
+| GET | `/api/admin/social/youtube/connect` | `social.read`, `social.publish` — publishing-capable OAuth |
 | GET | `/api/admin/video-clips` | `video.read` |
 | PATCH | `/api/admin/video-clips` | `video.manage` — MFA step-up; approve or retire only |
 | POST | `/api/admin/video-clips` | `video.manage` — MFA step-up; clip is created pending |
