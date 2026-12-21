@@ -326,9 +326,19 @@ def arabic_ordinal(n):
 
     Above the series length it refuses by name rather than inventing a word. The boundary is the
     plan's, not the language's: Arabic counts past 31 perfectly well, and the message says so.
+
+    The compound branch is written 20 < n <= LAST_EPISODE while the guard above stops at
+    LAST_EPISODE: if the series ever grows past 39 the tens table needs الأربعون too, and that has
+    to be a decision about the series rather than a patch to that branch.
+
+    Below 1 and anything that is not an integer are their own refusals, because "the series is 31
+    episodes" is a nonsense sentence about 0. Refusal is a ValueError, not a process exit: the
+    caller decides what to print and whether to stop.
     """
     if not isinstance(n, int) or isinstance(n, bool):
-        raise ValueError("no ordinal for episode %s - the series is 31 episodes" % (n,))
+        raise ValueError("%r is not an episode number" % (n,))
+    if n < 1:
+        raise ValueError("%r is not an episode number - the first episode is 1" % (n,))
     if n in _TEENS:
         return _TEENS[n]
     if n in _TENS:
@@ -339,7 +349,7 @@ def arabic_ordinal(n):
         unit = n % 10
         unit_word = "الحادية" if unit == 1 else _ONES[unit]
         return "%s و%s" % (unit_word, _TENS[n - unit])
-    raise ValueError("no ordinal for episode %s - the series is 31 episodes" % (n,))
+    raise ValueError("no ordinal for episode %d - the series is %d episodes" % (n, LAST_EPISODE))
 
 
 def apply_episode_number(spec):
