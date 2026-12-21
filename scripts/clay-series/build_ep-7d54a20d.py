@@ -184,11 +184,13 @@ def ledger_record(work, stage, inputs, outputs):
     that whole class into one comparison, and the refusal names both stages.
     """
     led = ledger_read(work)
-    led["stages"][stage] = {
-        "inputs": {str(k): v for k, v in inputs.items()},
-        "outputs": {str(k): v for k, v in outputs.items()},
-        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-    }
+    # A stage that runs more than once (clips 1-3, then 4-6, then 7-9 on a long episode) must
+    # accumulate what it wrote, not replace it: replacing loses the earlier clips, and concat then
+    # refuses files this build did write. Merge instead, later bytes winning per path.
+    row = led["stages"].setdefault(stage, {"inputs": {}, "outputs": {}})
+    row.setdefault("inputs", {}).update({str(k): v for k, v in inputs.items()})
+    row.setdefault("outputs", {}).update({str(k): v for k, v in outputs.items()})
+    row["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     ledger_path(work).write_text(json.dumps(led, ensure_ascii=False, indent=1))
 
 
@@ -280,6 +282,53 @@ def assert_text_inventory(spec, events, work):
                  "card, nor a declared card: %s"
                  % (len(unexplained), "; ".join("%s «%s»" % (st, tx) for st, tx in unexplained)))
     print("text inventory: %d layer(s), all accounted for by the manifest" % len(events))
+
+
+NUMBER_TOKEN = "{الرقم}"
+
+
+def apply_episode_number(spec):
+    """Put the episode number on the title card, or refuse to write the film.
+
+    The number is not a value anyone types: it is the count of episodes published before this one,
+    resolved at render time from the queue and handed in as spec["episode_number"]. A typed number
+    is true on the day it is typed and stale the moment the schedule moves.
+
+    The failure this replaces was silent. The card read "الحلقة {الرقم}", and ASS reads a braced
+    run as an override block, so the number did not print wrong - it printed nothing, and the card
+    shipped reading "الحلقة" alone. A guard on the rendered text cannot see that, because the text
+    that reached the encoder was the one intended; the substitution has to happen before the file
+    is written, and its absence has to stop the build.
+    """
+    wants = [c for c in spec.get("cards", []) if NUMBER_TOKEN in c.get("text", "")]
+    if not wants:
+        return
+    source = spec.get("episode_number_source")
+    number = spec.get("episode_number")
+    if number in (None, ""):
+        sys.exit("REFUSING: %d card(s) ask for %s but the manifest carries no episode_number. "
+                 "Resolve it from the publish order and set it; a card is not allowed to ship with "
+                 "the token in it, and the token does not print - ASS drops a braced run."
+                 % (len(wants), NUMBER_TOKEN))
+    if source not in ("series_plan", "publish_order"):
+        sys.exit("REFUSING: episode_number is set but episode_number_source is %r, so nothing says "
+                 "where the number came from. A number is either the series plan's assignment or "
+                 "the publish position, and the two disagree for this series." % (source,))
+    try:
+        n = int(number)
+    except (TypeError, ValueError):
+        sys.exit("REFUSING: episode_number %r is not an integer." % (number,))
+    if n < 1:
+        sys.exit("REFUSING: episode_number %d is not a publish position." % n)
+    for c in wants:
+        c["text"] = c["text"].replace(NUMBER_TOKEN, str(n))
+    print("episode number %d substituted into %d card(s), source %s" % (n, len(wants), source))
+
+
+def assert_no_unsubstituted_token(spec):
+    for c in spec.get("cards", []):
+        if NUMBER_TOKEN in c.get("text", ""):
+            sys.exit("REFUSING: a card still carries %s at write time" % NUMBER_TOKEN)
 
 
 def narration_for(spec, key):
@@ -702,6 +751,8 @@ if __name__ == "__main__":
     MANIFEST["path"] = pathlib.Path(sys.argv[1])
     spec = json.loads(MANIFEST["path"].read_text())
     spec = apply_series_constants(spec)
+    apply_episode_number(spec)
+    assert_no_unsubstituted_token(spec)
     cmd = sys.argv[2] if len(sys.argv) > 2 else "audio"
     if cmd == "audio":
         stage_audio(spec)
