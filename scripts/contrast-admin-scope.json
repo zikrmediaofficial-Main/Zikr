@@ -1,44 +1,12 @@
 {
   "theme": "light",
   "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. Every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-capture.mjs measures a screenshot plus the boxes the page reported, taken either from a signed-in capture of the deployed panel or from the branch's own rendering with the service layer fixtured. A route with no capture is listed here as uncaptured with the reason, never omitted.",
-  "measured": 57,
+  "measured": 55,
   "routes": [
     {
       "href": "/admin/content",
       "section": "المحتوى",
-      "label": "إدارة المحتوى",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/library",
-      "section": "المحتوى",
-      "label": "مكتبة المحتوى",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/editorial",
-      "section": "المحتوى",
-      "label": "التحرير والنشر",
+      "label": "المحتوى والمكتبة والتحرير",
       "theme": "light",
       "captured": true,
       "state": "measured",

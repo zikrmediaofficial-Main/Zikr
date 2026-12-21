@@ -105,7 +105,7 @@ assert.doesNotMatch(
 );
 
 
-const libraryAdminSource = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
+const libraryAdminSource = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
 const kidsAdminActionsSource = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 const managedContentActionsSource = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
 assert.doesNotMatch(sitemapSource, /let sitemapCache/, "sitemap entries must not be held in a per-instance cache that ignores content mutations");
