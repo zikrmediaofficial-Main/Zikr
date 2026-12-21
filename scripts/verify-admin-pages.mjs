@@ -271,10 +271,25 @@ for (const host of [...mediaHosts].sort()) {
     failures.push(`Content Security Policy media-src must allow ${host}, which the curated media references`);
   }
 }
-// And the reverse: a host that serves nothing must not stay in the policy for the sake of a check.
+// The reverse case is a NOTE, not a failure, because the premise this rule started with was wrong.
+//
+// It failed when the CSP allowed a host the data files no longer named: "a policy that allows a host
+// with no content has stopped describing the system". That measured the data files and concluded the
+// system. On 2026-12-21, on #1704's tree, the curated manifests no longer named Cloudinary while 119
+// of 149 video_generation_requests and 121 of 200 social_publish_queue rows - published ones among
+// them - still served res.cloudinary.com. Removing the host on that evidence would have taken a
+// working film off the site; the Badr master was one of them.
+//
+// So this asserts what it can see - the hosts named in the data files it reads, enforced by the
+// forward rule above - and prints what it cannot. Removing the host is a deliberate act with its own
+// evidence, not a side effect of a data change: it happens on the day a check over the served rows
+// comes back zero, and that check is the follow-up named here.
 if (!mediaSources.includes("res.cloudinary.com") && mediaSrc.includes("res.cloudinary.com")) {
-  failures.push(
-    "Content Security Policy media-src still allows https://res.cloudinary.com, but no curated media references it any more: a policy that allows a host with no content has stopped describing the system",
+  console.log(
+    "note: the CSP allows https://res.cloudinary.com and the curated data files no longer name it. " +
+      "That is not a failure: the served rows decide. Removing the host needs a check over " +
+      "social_publish_queue and video_generation_requests to report zero first - measured 2026-12-21 " +
+      "at 121 of 200 queue rows and 119 of 149 generation requests, one published request among them.",
   );
 }
 
