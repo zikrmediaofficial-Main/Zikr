@@ -27,6 +27,7 @@ Exit 0 only when every verse in the manifest is the whole ayah it names.
 """
 import argparse
 import json
+import pathlib
 import os
 import re
 import sys
@@ -132,6 +133,76 @@ def parse_range(label):
     return name, a, b
 
 
+ARABIC_LIST_SEP = "،"
+SEPARATORS = ("۝", "…", "...")
+
+
+def parse_list(label):
+    """'الحجر ٢٦، ٢٨' -> [('الحجر', 26), ('الحجر', 28)]; None when the label is not a list.
+
+    A comma in the label means the card quotes more than one ayah. It is not a range: a range is
+    written with a dash and the ayahs are consecutive. A list is each ayah on its own, and the
+    card has to show a reader where one ends and the next begins.
+    """
+    if not label or ARABIC_LIST_SEP not in label:
+        return None
+    cleaned = label
+    for marker in PORTION_MARKERS:
+        cleaned = cleaned.replace(marker, " ")
+    refs = []
+    for part in cleaned.split(ARABIC_LIST_SEP):
+        part = part.strip()
+        if not part:
+            return None
+        digits = "".join(c for c in part if c in ARABIC_DIGITS or c.isdigit())
+        if not digits:
+            return None
+        name = part
+        for c in ARABIC_DIGITS:
+            name = name.replace(c, "")
+        name = re.sub(r"[0-9]", "", name).strip()
+        if not name:
+            # «الحجر ٢٦، ٢٨» names the surah once and lists the ayahs; the second part inherits it
+            if refs:
+                name = refs[-1][0]
+            else:
+                return None
+        number = int("".join(str(ARABIC_DIGITS.index(c)) if c in ARABIC_DIGITS else c for c in digits))
+        refs.append((name, number))
+    return refs if len(refs) > 1 else None
+
+
+def has_visible_separator(text):
+    return any(sep in (text or "") for sep in SEPARATORS)
+
+
+def strip_separators(text):
+    out = text or ""
+    for sep in SEPARATORS:
+        out = out.replace(sep, " ")
+    return out
+
+
+def check_list(text, label, refs, lookup):
+    """A comma list: every member whole, in order, and a gap shown on the card when not consecutive."""
+    rows = []
+    for name, ayah in refs:
+        row = lookup(name, ayah)
+        if row is None:
+            return "unknown_surah_or_ayah", None
+        rows.append(row)
+    members = [normalise(r.get("text_uthmani") or r.get("text_ar") or "") for r in rows]
+    film = normalise(strip_separators(text))
+    expected = " ".join(members).strip()
+    if film != expected:
+        return "text_differs", None
+    numbers = [a for _, a in refs]
+    contiguous = numbers == list(range(numbers[0], numbers[0] + len(numbers)))
+    if not contiguous and not has_visible_separator(text):
+        return "list_without_gap_marker", None
+    return None, None
+
+
 def check(manifest, lookup):
     """lookup(surah_name, ayah) -> dict of canonical texts, or None."""
     problems = []
@@ -143,6 +214,15 @@ def check(manifest, lookup):
         verse = verses[key] or {}
         text = verse.get("text") or ""
         label = verse.get("label")
+        listed = parse_list(label)
+        if listed:
+            if not normalise(text):
+                problems.append({"reason": "empty_text", "key": key, "label": label})
+                continue
+            reason, _ = check_list(text, label, listed, lookup)
+            if reason:
+                problems.append({"reason": reason, "key": key, "label": label})
+            continue
         try:
             name, ayah = parse_reference(label)
         except ValueError:
@@ -198,12 +278,28 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--corpus", help="local corpus file: {names:{name:id}, ayahs:{'surah:ayah':{...}}}")
+    parser.add_argument("--offline", action="store_true",
+                        help="read the canonical text from public/quran/mushaf-hafs.json and the surah "
+                             "names beside this script, so the gate runs with no credentials")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
     manifest = json.load(open(args.manifest))
 
-    if args.corpus:
+    if args.offline:
+        here = pathlib.Path(__file__).resolve().parent
+        names = json.loads((here / "surah-names.json").read_text())
+        rows = json.loads((here.parent.parent / "public/quran/mushaf-hafs.json").read_text())
+        ayahs = {"%d:%d" % (int(r["surah_id"]), int(r["ayah_number"])):
+                 {"text_uthmani": r["text_uthmani"], "text_ar": r["text_ar"], "text_simple": r["text_simple"]}
+                 for r in rows}
+
+        def lookup(name, ayah):
+            surah_id = names.get(name)
+            if surah_id is None:
+                return None
+            return ayahs.get("%d:%d" % (surah_id, ayah))
+    elif args.corpus:
         corpus = json.load(open(args.corpus))
         names = corpus["names"]
         ayahs = corpus["ayahs"]

@@ -80,8 +80,30 @@ def needs_recitation(spec):
     return any(it and it[0] == "q" for seg in spec.get("segments", []) for it in seg.get("items", []))
 
 
+MANIFEST = {"path": None}
+
+
+def verse_gate_check(spec):
+    """Refuse a manifest whose on-screen verses are not the canonical ayahs, before any encode.
+
+    The verse gate existed as a script and was never called by the build, so لوط shipped two cards
+    that cut an ayah with no portion marker. A gate nobody is obliged to call is not a gate.
+    """
+    gate = pathlib.Path(__file__).resolve().parent / "verse_gate.py"
+    if not gate.exists():
+        sys.exit("REFUSING: verse_gate.py is missing beside the builder, so the verse text is unchecked")
+    if MANIFEST["path"] is None:
+        sys.exit("REFUSING: the build does not know which manifest it is building, so the verse gate cannot run")
+    p = subprocess.run([sys.executable, str(gate), "--manifest", str(MANIFEST["path"]), "--offline"],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.exit("REFUSING: the verse gate refused this manifest.\n%s%s"
+                 % ((p.stdout or "")[-2000:], (p.stderr or "")[-1500:]))
+
+
 def gate_check(spec):
     """Run the gate once per build, before any encode."""
+    verse_gate_check(spec)
     if _GATE["done"]:
         return
     if needs_recitation(spec):
@@ -677,7 +699,8 @@ def stage_join(spec):
 
 
 if __name__ == "__main__":
-    spec = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    MANIFEST["path"] = pathlib.Path(sys.argv[1])
+    spec = json.loads(MANIFEST["path"].read_text())
     spec = apply_series_constants(spec)
     cmd = sys.argv[2] if len(sys.argv) > 2 else "audio"
     if cmd == "audio":

@@ -93,6 +93,11 @@ const CHECKS = [
   // stale copy fails here - on a plain `npm test`, before a merge - rather than being noticed later
   // by whoever reads CI. Add a generator to this list when you add one, not "remember to run it".
   "node scripts/generate-approved-sources.mjs --check",
+  "node scripts/generate-clay-manifest-index.mjs --check",
+  // The verse gate's own test. It existed beside the gate and nothing ran it - the same shape as the gate
+  // itself, which the build never called until this change. Its manifest index is what ties a film to the
+  // manifest it was built from, and that module is generated, so it is checked here too.
+  "python3 scripts/clay-series/test_verse_gate.py",
   // Guards the recitation gate itself: an unapproved source, a missing sidecar, a hash that does not
   // match, and - since 2026-12-19 - a manifest that names no source at all, which the gate used to
   // fill in for itself. It runs here because it lived beside the gate and nothing ran it.

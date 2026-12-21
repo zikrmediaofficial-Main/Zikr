@@ -53,6 +53,17 @@ def run(verses, tmp):
 
 
 CASES = [
+    # a comma-separated reference is a list of ayahs, not a range. Each member is validated on its
+    # own, and a list whose members are not consecutive must show a gap on the card.
+    ("a comma list with a gap marker passes",
+     {"a": {"text": IKHLAS[1] + " \u06dd " + IKHLAS[3], "label": "\u0627\u0644\u0625\u062e\u0644\u0627\u0635 \u0661\u060c \u0663"}},
+     0, None),
+    ("a comma list without a gap marker is refused",
+     {"a": {"text": IKHLAS[1] + " " + IKHLAS[3], "label": "\u0627\u0644\u0625\u062e\u0644\u0627\u0635 \u0661\u060c \u0663"}},
+     1, "list_without_gap_marker"),
+    ("a comma list whose member is a fragment is refused",
+     {"a": {"text": IKHLAS[1] + " \u06dd " + IKHLAS[3].split()[0], "label": "\u0627\u0644\u0625\u062e\u0644\u0627\u0635 \u0661\u060c \u0663"}},
+     1, "text_differs"),
     ("the whole ayah passes", {"a": {"text": AYAH, "label": "الأعراف ٧٣"}}, 0, None),
     ("a wrong word is refused", {"a": {"text": AYAH.replace("أَلِيمٌ", "عَظِيمٌ"), "label": "الأعراف ٧٣"}},
      1, "text_differs"),

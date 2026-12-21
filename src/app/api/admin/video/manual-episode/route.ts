@@ -17,6 +17,7 @@ import {
   type ManualEpisodePlacement,
 } from '@/features/social/services/manual-episode-placement';
 import type { AdminRequestFn } from '@/features/social/services/manual-episode-placement';
+import { resolveManifestPathForFilmSha } from '@/features/videos/services/clay-manifest-index';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -111,6 +112,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // The manifest is resolved from the film's own sha256, never read from the body: a hand-typed path is a
+    // field that gets filled with the nearest-looking manifest, and the verse gate would then check cards the
+    // film was not built from and report a pass. One manifest declaring this sha is evidence; none, or two,
+    // refuses rather than guessing.
+    const manifest = resolveManifestPathForFilmSha(fileSha256);
+    if (!manifest.ok) {
+      return jsonError(manifest.message, 422, manifest.reason);
+    }
+
     const placement: ManualEpisodePlacement = {
       requestId: typeof body.requestId === 'string' && body.requestId.trim() ? body.requestId.trim() : null,
       videoUrl,
@@ -120,6 +130,7 @@ export async function POST(request: NextRequest) {
       approver: approver || (guard.profile.display_name ?? '') || (guard.profile.email ?? '') || guard.profile.id,
       approvedAt,
       fileSha256,
+      manifestPath: manifest.manifestPath,
       audience: 'general',
       privacyStatus: body.privacyStatus === 'unlisted' || body.privacyStatus === 'private' ? body.privacyStatus : 'public',
       containsSyntheticMedia: body.containsSyntheticMedia === true,
