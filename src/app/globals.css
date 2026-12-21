@@ -1373,8 +1373,16 @@ footer {
    the worst case is 6.66:1 - 4.56 clears the floor by 0.06, inside the 0.4 the sweep's two
    instruments disagree by, and a badge that clears by a coin toss is not a badge that clears.
    No component below needs to know any of this; it declares .on-dark once. */
+/* 2026-12-21: the 85% scrim was still a badge whose legibility depended on the artwork behind
+   it, and on a slow connection there is no artwork yet. The preview capture measured this pill
+   on /videos at 1.67:1 on rgb(255,255,255) while production measured the same pill at 12.61:1 on
+   black: the thumbnail had not painted, so the pill sat on the paper. A badge that is unreadable
+   in exactly the state a visitor waits in is not covered by "it clears over a mid-grey
+   thumbnail". The fill is solid and the ink is the light gold, so the ratio is the same 9.24:1
+   before the image, during it and after it - the rule the kids pill already carries below. */
 .media-badge-scrim {
-  background-color: rgba(0, 0, 0, 0.85);
+  --surface-gold: 199, 168, 107;
+  background-color: #000;
 }
 
 /* The kids page's "Kids story" pill, which is the one badge that sits inside .kids-room.
@@ -1389,10 +1397,9 @@ footer {
    scrim would range from 6.66:1 over a white thumbnail to 9.24:1 over black. A badge that
    clears by a coin toss is not a badge that clears.
 
-   Scoped to this pill on purpose. The same class string on /videos and /kids/videos is
-   untouched: one class string on three pages is a design decision, and a contrast fix is not
-   where that decision gets made. Those two pages carry the same measurement and want the same
-   rule as their own change. */
+   This rule stays even though .media-badge-scrim above now carries the same fill and ink: the
+   room's `#main-content .kids-room .on-dark` reset is more specific than the bare class and
+   would otherwise put the deep gold back on this pill. */
 #main-content .kids-room .kids-media-badge {
   --surface-gold: 199, 168, 107;
   background-color: #000;
