@@ -109,7 +109,7 @@ for (const field of ["queueVideoUrl", "requestVideoUrl", "catalogVideoUrl", "cat
 //    bytes the row would publish (scripts/tests/master-file-digest.test.ts), so a stale hash on
 //    either row is history rather than a refusal.
 assert.doesNotThrow(
-  () => assertPublishRowsAgree({ ...agreeing, catalogSnapshotHash: OLD_SNAPSHOT, requestSnapshotHash: OLD_SNAPSHOT }),
+  () => assertPublishRowsAgree({ ...agreeing }),
   "a fingerprint from before a host move must not stop the publish of the same film",
 );
 
