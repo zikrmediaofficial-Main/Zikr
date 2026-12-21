@@ -211,3 +211,32 @@ was verified at the frame, whatever its size says.
 permanent second writer to the repository, which is the thing that has already cost this project two
 credential rotations in a day. The handoff file costs one step and no new secret, and it leaves a
 record beside the film of exactly what was built, which the upload can be checked against later.
+
+## The same handoff for code: a lane that cannot push
+
+A lane that can build and test but cannot push ends the same way a film does: work finished, waiting on a credential in another box. Twice on 21 December - the clay lane's films and the taxi lane's patch - and both times the last step was a person relaying a file.
+
+So the same convention applies to a change: **the lane that cannot push writes `<branch>.handoff/` beside its work**, with four files and nothing to decide.
+
+```
+<branch>.handoff/
+  change.patch      the commit, `git format-patch` output, rebased onto the base it names
+  branch.txt        the branch name to push it as, one line
+  base.txt          the sha it was rebased onto, one line
+  body.md           the pull request body, written
+```
+
+Landing it is then one command each, and no judgement:
+
+```
+git checkout -b "$(cat branch.txt)" "$(cat base.txt)"
+git am change.patch
+git push origin "$(cat branch.txt)"
+# create-pull-request base=main head="$(cat branch.txt)" body=body.md
+```
+
+**The base is named, not assumed.** `base.txt` is the sha the patch was rebased onto and re-tested against, so the person landing it can see whether main has moved since and re-run the tests rather than discovering it after the merge.
+
+**The body is written by the lane, not by the relay.** A body written at the point of the work carries what the lane measured and what it could not: on 21 December the taxi patch's own body records that the 50 s hold drove 44.9 m, so its density answer holds and its "0 after twenty seconds" comparison does not. That distinction survives only if the person who measured it writes it down.
+
+A patch whose context belongs to a file that is not in the repository cannot be landed or reviewed - check the patch applies to the named base before writing the handoff, because a handoff that does not apply is a second round trip.
