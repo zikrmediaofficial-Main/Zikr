@@ -9,6 +9,8 @@ import { SettingsHub } from "@/features/settings/components/settings-hub";
 import { ChangePasswordSection } from "@/features/auth/components/change-password-section";
 import { DEFAULT_SETTINGS } from "@/features/settings/services/settings-document";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { t } from "@/lib/i18n/messages";
 
 export const metadata: Metadata = pageMetadata({
   title: "الإعدادات",
@@ -50,6 +52,11 @@ async function readAccountSettings() {
  * visitors get the explanation and the way in, not an empty form that cannot save.
  */
 export default async function SettingsPage() {
+  // The signed-out branch is the page an English visitor actually sees, and it used to be Arabic in
+  // both trees: this route is a generated /en mirror of this component, so hardcoded Arabic here is
+  // an Arabic wall inside an English nav and footer. The copy comes from the catalogue so the two
+  // languages cannot drift apart again.
+  const locale = await getRequestLocale();
   const requestHeaders = await headers();
   const carriesReader = carriesReaderIdentityCookie(requestHeaders.get("cookie"));
 
@@ -70,16 +77,13 @@ export default async function SettingsPage() {
         </>
       ) : (
         <div className="space-y-4 rounded-2xl border border-brand-gold/20 bg-white/60 p-6 text-center">
-          <h1 className="text-2xl font-bold text-brand-gold">الإعدادات</h1>
-          <p className="leading-8 text-brand-cream/70">
-            الإعدادات بتتحفظ في حسابك عشان تلاقيها على أي جهاز. سجّل الدخول الأول، وبعدها
-            هتلاقي كل حاجة هنا وفي صفحة الملف الشخصي.
-          </p>
+          <h1 className="text-2xl font-bold text-brand-gold">{t(locale, "settings.signed-out.title")}</h1>
+          <p className="leading-8 text-brand-cream/70">{t(locale, "settings.signed-out.body")}</p>
           <Link
             href="/auth/login?next=/settings"
             className="inline-flex min-h-11 items-center rounded-full bg-brand-gold px-5 font-semibold text-brand-emeraldDeep"
           >
-            تسجيل الدخول
+            {t(locale, "settings.signed-out.sign-in")}
           </Link>
         </div>
       )}
