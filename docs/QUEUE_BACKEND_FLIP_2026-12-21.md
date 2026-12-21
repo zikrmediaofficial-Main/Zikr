@@ -1,7 +1,26 @@
-# Queue backend flip: what to settle before switching
+# Queue backend flip: the order, and what to settle before switching
 
-Written 2026-12-21T00:10Z, after the D1 mirror was reconciled to exact parity and the
-fallback's claim path was proven with real writes. Nothing here is flipped.
+Written 2026-12-21T00:10Z, revised 00:30Z after review. It records what the flip needs to know
+where whoever performs it will look. Nothing here is flipped.
+
+## The flip order
+
+Do these in this order. The order is the safety, not a formality.
+
+1. **Drain in-flight work on the old backend.** Let running publishes and generations finish, or
+   stop the schedulers that start new ones, so nothing is mid-transition when the store changes.
+2. **Stop the hourly D1 refresh.** It copies Postgres into D1. A mirror must not run in that
+   direction once the store it copies to becomes the store that writes.
+3. **Take the final zero-diff copy.** `repair.py --apply` until the dry run reports missing 0,
+   extra 0, changed 0 on all six queue tables, and `counts21.py` reports 21 of 21 exact.
+4. **Switch both consumers together.** `QUEUE_BACKEND=postgres` plus `SUPABASE_DB_URL` in
+   `publish-social.yml` and `generate-ai-video.yml`, in the same window, so the admin and the
+   publisher never read different stores.
+
+In plain words: **once D1 takes a write, do not restart the old-direction mirror.** And do not
+call a switch back safe without reconciling the transitions D1 wrote while it was live. A mirror
+that resumes after D1 has been live will overwrite those transitions with older Postgres rows,
+because the two stores do not share a version counter.
 
 ## The switch
 
@@ -13,8 +32,7 @@ fallback's claim path was proven with real writes. Nothing here is flipped.
 - `supabase` - the old path.
 - unset - D1 when a gateway URL is configured for the process, Supabase otherwise.
 
-The flip is two lines in both workflow files, `publish-social.yml` and
-`generate-ai-video.yml`:
+The flip is two lines in both workflow files:
 
 ```
 QUEUE_BACKEND: postgres
@@ -32,12 +50,16 @@ short-lived connections per run, so a burst of runs will exhaust session mode lo
 transaction mode would. The transaction pooler is the same host on port **6543**. Move the secret
 to 6543, or confirm the connection count stays low, before the flip rather than during it.
 
-## What is proven, and what is not
+## What the proofs cover, and what they do not
+
+The claimed-row probe proves the **claim operation**: a throwaway row was inserted through the
+gateway, read back, claimed twice (1 row, then 0), deleted, with the table at 139 rows before and
+after. It does not prove the boundary this document is about - the moment two stores can both take
+writes. Nothing measured tonight covers that.
 
 Proven on a runner against the live database: the Postgres connection, a read, and a write inside
-a transaction that rolled back with the row unchanged. Proven on the deployed D1 gateway: a
-throwaway row inserted, read back, claimed twice (1 row then 0 rows), deleted, with the table count
-139 before and after. Proven earlier: the duplicate guard refusing a live film, the gateway secret
+a transaction that rolled back with the row unchanged. Proven on the deployed D1 gateway: the
+claim above. Proven earlier: the duplicate guard refusing a live film, the gateway secret
 enforced, the worker writing every transition.
 
 Not proven: a film rendering through the new path end to end, and a real publish through it. Both
@@ -52,7 +74,7 @@ after a claim, and the verdicts it stores, have been exercised on Postgres only,
 In the order they would bite:
 
 1. A status transition writing a version the next reader does not expect. D1 has no `updated_at`
-   trigger, so the version bump depends on the writer setting it explicitly. The claim does - a
+   trigger, so the version bump depends on the writer setting it explicitly. The claim does - the
    probe claimed the same row twice and the second claim matched zero rows - but the other
    transitions have not been shown to.
 2. A render or a publish that has never run through the new path at all, so the queue would hand
@@ -64,20 +86,26 @@ after a claim.
 
 ## Is the hourly refresh safe while the factory is running?
 
-Yes, and the reason is structural rather than careful. The refresh reads Postgres and writes D1,
-and D1 is not the live store, so a stale copy landing in D1 cannot affect a run that is in
-progress: the worker reads Postgres. Each write also re-reads its rows from Postgres at write
-time, so what lands in D1 is the row as of the write, not as of the earlier diff.
+While D1 is dormant, yes, and the reason is structural rather than careful: the refresh reads
+Postgres and writes D1, and the live worker reads Postgres, so a copy landing in D1 cannot affect
+a run in progress. Each write also re-reads its rows from Postgres at write time, not at diff
+time, so what lands is the row as of the write.
 
-The one case worth a guard is the day D1 becomes the live store, when an unconditional upsert
-would overwrite a newer D1 row with an older Postgres copy. Every statement now carries
+The refresh also carries a write guard:
 
 ```sql
 WHERE excluded.<version> >= <table>.<version>
 ```
 
-so a write is skipped whenever D1 already holds a newer version. The mirror can move a row forward
-only. Verified by compiling one guarded statement per table on D1: six of six compile.
+It is a net, not a version system, and the difference matters. `video_generation_requests`,
+`social_publish_queue`, `videos` and `content_publish_queue` carry a real `updated_at` that moves
+on every write. `video_automation_runs` and `video_branch_skips` do not: the column used there is
+`started_at` and `created_at`, which are stable timestamps that do not move when a row changes
+state. After a D1-side status change on one of those two tables, a mirror row can compare equal
+and the `>=` lets an older Postgres copy over a newer transition. Perfectly normalised timestamps
+do not save that; the column simply is not a version.
+
+That is exactly why stopping the refresh is step 2 of the flip rather than a cleanup afterwards.
 
 Worst-case staleness at the hourly cadence is one hour plus the length of a run.
 
