@@ -34,7 +34,13 @@ if (!registry.includes('supportedAgeGroups: ["3-5", "6-8", "9-12"] as const')) f
 
 if (!index.includes('fetch("/api/kids/games/progress"')) failures.push("games index must retain progress loading");
 if (!index.includes("bestScores")) failures.push("games index must render persisted best scores");
-if (!index.includes("filtered.length")) failures.push("games index must retain filtering/empty-state handling");
+// This asserted the identifier "filtered.length", which the games index stopped using when the
+// rendered list was renamed to listGames - the filtering and the empty state are both still there.
+// Asserting a variable name is what let a rename look like a regression, so this asserts the two
+// behaviours instead: a filter over the game definitions, and an empty-state branch on the list it
+// produces.
+if (!/normalizeKidsGameSearch\(query\)/.test(index)) failures.push("games index must retain its search filter: the query is normalised before it is compared");
+if (!/\.length === 0/.test(index)) failures.push("games index must retain its empty state");
 if (!page.includes("ContentGuide")) failures.push("kids games page must retain the educational safety guide");
 if (!shell.includes("syncQueuedGameResults")) failures.push("game shell must retain offline result synchronization");
 if (!letterLab.includes('getKidsLevelMeta("letter-lab"') || !letterLab.includes("onResult({")) failures.push("Letter Lab must use canonical level metadata and shared result submission.");
