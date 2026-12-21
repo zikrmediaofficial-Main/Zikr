@@ -814,6 +814,9 @@ export async function POST(request: NextRequest) {
     const workerDispatched = await dispatchGitHubWorkflow("generate-ai-video.yml", {
       batch_size: "1",
       urgent: "true",
+      // Who started it, written to the run summary: the runs list labels this and the cron Worker's
+      // dispatch identically, so the origin has to travel with the request.
+      dispatch_origin: "admin-run-now",
     }).then(() => true, (dispatchError) => {
       console.error("[api/admin/videos/create] request saved but immediate worker dispatch failed:", dispatchError);
       return false;
