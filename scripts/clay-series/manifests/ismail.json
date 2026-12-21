@@ -97,7 +97,7 @@
       ]
     },
     {
-      "img": "ismail-01-valley.png",
+      "img": "store:clay-mountain-day-push",
       "cam": "up",
       "items": [
         [
@@ -127,7 +127,7 @@
       ]
     },
     {
-      "img": "ismail-02-foundations.png",
+      "img": "store:clay-ruins-morning-push",
       "cam": "topdown",
       "items": [
         [
@@ -231,7 +231,7 @@
       ]
     },
     {
-      "img": "clay-sets/set-07-open-sky-0f6c425b.png",
+      "img": "store:clay-desert-day-push",
       "cam": "up",
       "items": [
         [

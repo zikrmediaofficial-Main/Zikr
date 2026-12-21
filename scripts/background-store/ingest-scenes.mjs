@@ -78,6 +78,11 @@ for (const row of table.scenes) {
     if (existsSync(recipeOf(plateName))) plateRowsWithRecipe += 1;
     else if (!(plateName in unrecorded)) missingRecipe.push({ id: row.id, plate: plateName });
   }
+  // THE CLOUDINARY FIELD IS UNPOPULATED ON PURPOSE, FOR NOW. Nothing on the site serves a plate from the
+  // catalogue: the only reader is the render job, and it opens the repo file. So `cloudinary: null` is a
+  // delivery copy for a consumer that does not exist yet, not a broken image on a page anyone can open.
+  // It gets filled when something reads it, not before - and not to satisfy the 21:20 request on its own,
+  // because the project has since moved films off Cloudinary to the release as the credits ran out.
   const storage = { cloudinary };
   if (hasFile) storage.repo = { path: repoPath };
   // The hash of the picture this entry serves, recorded where the measurement is recorded: from the
