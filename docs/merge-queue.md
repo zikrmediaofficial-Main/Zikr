@@ -50,6 +50,7 @@ column: anything that says "untriaged" has not been read.
 
 | # | item | head / source | state | waiting on |
 |---|---|---|---|---|
+| #1786 | clay-series: the picker draws from the whole store, not the same ten plates | 6f320ed8 | **queued** | checks running on 6f320ed8; distribution in the body (14 films x 6 general shots = 84 shots, 84 distinct plates, 84 never used, 0 films sharing a world with the one before, coverage 10 of 185 -> 94 of 185). Written for the 00:26 lane. |
 | #675 | fix(ci): the contrast assert is skipped when the sweep did not run | b9064247 | **merged** ceba9a32 | - |
 | #674 | perf(kids): a game page is a file, and its shell renders before hydration | 187f9830 | **merged** 223f5d3c | fourteen routes answered 200 after the deploy; per-route CPU is not measurable from the free-tier analytics |
 | #669 | fix(video): the narrow alignment-artefact guard | b7a9e1db | open | after #674 |
