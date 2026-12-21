@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { listVideoSources, resolveQuranSourceDetail, resolveVideoSource } from "@/features/videos/services/video-sources";
 import { listCuratedVideoSources } from "@/features/videos/data/curated-content";
 import { isKidsVideoSource } from "@/features/videos/services/video-audience-visibility";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const auth = await requireAdminApi("video.manage");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  const kidsAuth = await requireAdminApi("kids.manage");
+  const kidsAuth = profilePermission(auth.profile, 'kids.manage');
   const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
 
   try {

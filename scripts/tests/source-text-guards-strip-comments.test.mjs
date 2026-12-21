@@ -60,8 +60,63 @@ const NEGATED = /assert\.ok\(\s*!/;
 const MIGRATION_PATH = /readFileSync\(\s*(["'`])([^"'`]*migrations\/[^"'`]*\.sql)\1/g;
 const SQL_WRAPPER = "stripSqlComments(";
 
+/**
+ * Whether a file's `stripComments(` really strips.
+ *
+ * The check above finds `stripComments(` before a read, and that was only a naming
+ * convention: a wrapper may shadow the stripper's name and do something else, and the
+ * guard would take it at its word. A file that imports the stripper and calls it plainly
+ * is honest. A file that defines its own `stripComments` must have that definition call
+ * one of the names it imported from the shared module - which, if it shadows the name,
+ * it can only do under an alias.
+ *
+ * One level is enough for this class: the failure the ratchet exists for is prose standing
+ * in for a call, and a wrapper that never reaches the stripper is the same failure one
+ * step removed.
+ */
+function stripperIsHonest(source) {
+  const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*["'][^"']*source-code\.mjs["']/);
+  const importedNames = imported
+    ? imported[1]
+        .split(",")
+        .map((name) => name.trim().split(/\s+as\s+/).pop().trim())
+        .filter(Boolean)
+    : [];
+  const definition =
+    source.match(/(?:const|let|var)\s+stripComments\s*=\s*([\s\S]{0,300}?);\s*\n/) ??
+    source.match(/function\s+stripComments\s*\([^)]*\)\s*\{([\s\S]{0,300}?)\}/);
+  if (!definition) return true; // no local wrapper: the call goes to the import
+  // The wrapper's own body only. A window of a few hundred characters ran past the end of
+  // the definition and found the next honest read in the file, which made a wrapper that
+  // returns its input unchanged look honest.
+  const body = definition[1];
+  return importedNames.some((name) => new RegExp(`\\b${name}\\s*\\(`).test(body));
+}
+
 const offenders = [];
-for (const name of readdirSync(TESTS_DIR).sort()) {
+
+// The rule is only worth having if it can fail. Proved on two sources here rather than
+// trusted, the same way every other guard in this suite was proved against the code it
+// was written for.
+assert.equal(
+  stripperIsHonest('import { stripComments } from "../lib/source-code.mjs";\nstripComments(readFileSync(p, "utf8"));'),
+  true,
+  "a plain call to the imported stripper must count as stripping",
+);
+assert.equal(
+  stripperIsHonest(
+    'import { stripComments as stripJsComments } from "../lib/source-code.mjs";\nconst stripComments = (source) => normalize(source);\nstripComments(readFileSync(p, "utf8"));',
+  ),
+  false,
+  "a wrapper that shadows the name without calling the import must not count as stripping",
+);
+assert.equal(
+  stripperIsHonest(
+    'import { stripComments as stripJsComments } from "../lib/source-code.mjs";\nconst stripComments = (source) => normalize(stripJsComments(source));\nstripComments(readFileSync(p, "utf8"));',
+  ),
+  true,
+  "a wrapper that calls the import under an alias must count as stripping",
+);for (const name of readdirSync(TESTS_DIR).sort()) {
   if (!/\.(mjs|ts)$/.test(name) || name.includes(".integration")) continue;
   const path = join(TESTS_DIR, name);
   const source = readFileSync(path, "utf8");
@@ -74,7 +129,7 @@ for (const name of readdirSync(TESTS_DIR).sort()) {
   const rawSourceReads = [...source.matchAll(/readFileSync\(([^)]*)\)/g)].filter((match) => {
     const arg = match[1];
     const before = source.slice(Math.max(0, match.index - 200), match.index);
-    if (before.includes("stripComments(")) return false;
+    if (before.includes("stripComments(") && stripperIsHonest(source)) return false;
     if (/(?:src|scripts)\/[^"'`]*\.(?:ts|tsx|mjs)/.test(arg)) return true;
     return /const (?:read|readSource) = \([^)]*\) =>\s*$/.test(before) && !before.includes("stripComments(");
   }).length;

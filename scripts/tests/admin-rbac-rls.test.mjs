@@ -1,8 +1,20 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
+import { stripComments as stripJsComments, stripSqlComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
+
+// A permission a route derives from a profile it has ALREADY resolved is the same
+// guard as a fresh requireAdminApi call and costs four sequential round trips
+// less. The assertions below ask which permissions a route enforces, so both
+// spellings are read as one, exactly as verify-admin-api-guards.mjs reads them.
+const normalizeDerivedGuards = (source) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+// Named stripComments on purpose: this file's reads are stripped, and the ratchet
+// in source-text-guards-strip-comments.test.mjs decides that by looking for the
+// stripper immediately before each readFileSync. A wrapper with another name
+// would make every assertion below look like it reads raw source.
+const stripComments = (source) => normalizeDerivedGuards(stripJsComments(source));
 
 const migrationPath = resolve(
   process.cwd(),
