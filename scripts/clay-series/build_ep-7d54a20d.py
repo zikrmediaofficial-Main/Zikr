@@ -42,7 +42,21 @@ def run(args):
 
 
 def dur(path):
-    return float(run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]).strip())
+    """Duration in seconds. A file with no frames reports N/A, and that is zero, not a failure.
+
+    A segment can legitimately be zero length - اسماعيل has two, a card sitting on the boundary
+    between scenes - and ffprobe reports "N/A" for the container duration of a zero-frame file.
+    But "N/A" is also what a truncated file reports, so the frame count decides which one this is.
+    """
+    out = run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]).strip()
+    if out and out != "N/A":
+        return float(out)
+    frames = run([FP, "-v", "error", "-select_streams", "v:0", "-count_frames",
+                  "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(path)]).strip()
+    if frames in ("", "0", "N/A"):
+        return 0.0
+    sys.exit("REFUSING: %s reports no duration but has %s frames, so it is not an empty clip"
+             % (pathlib.Path(path).name, frames))
 
 
 def silence(seconds, out):
@@ -287,6 +301,47 @@ def assert_text_inventory(spec, events, work):
 NUMBER_TOKEN = "{الرقم}"
 
 
+_ONES = {1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة",
+         6: "السادسة", 7: "السابعة", 8: "الثامنة", 9: "التاسعة"}
+_TEENS = {10: "العاشرة", 11: "الحادية عشرة", 12: "الثانية عشرة", 13: "الثالثة عشرة",
+          14: "الرابعة عشرة", 15: "الخامسة عشرة", 16: "السادسة عشرة", 17: "السابعة عشرة",
+          18: "الثامنة عشرة", 19: "التاسعة عشرة"}
+_TENS = {20: "العشرون", 30: "الثلاثون"}
+
+# The series is 31 episodes, so that is where the ordinals stop. The boundary is the plan's,
+# not the language's - Arabic counts past 31 perfectly well - which is why the message says so.
+LAST_EPISODE = 31
+
+
+def arabic_ordinal(n):
+    """The number as a word, because every other card in the series spells it that way.
+
+    Two things in the compound are easy to get wrong and both produce a plausible card rather
+    than a failure, which is why the test walks the range instead of sampling it:
+
+      - the unit takes the feminine compound form: 21 is الحادية والعشرون, not الأولى والعشرون,
+        the same way 11 is الحادية عشرة;
+      - the compound covers both tens. 31 is the last episode of the series, so a function that
+        stopped at 29 refused the film the series ends on.
+
+    Above the series length it refuses by name rather than inventing a word. The boundary is the
+    plan's, not the language's: Arabic counts past 31 perfectly well, and the message says so.
+    """
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise ValueError("no ordinal for episode %s - the series is 31 episodes" % (n,))
+    if n in _TEENS:
+        return _TEENS[n]
+    if n in _TENS:
+        return _TENS[n]
+    if 1 <= n < 10:
+        return _ONES[n]
+    if 20 < n <= LAST_EPISODE:
+        unit = n % 10
+        unit_word = "الحادية" if unit == 1 else _ONES[unit]
+        return "%s و%s" % (unit_word, _TENS[n - unit])
+    raise ValueError("no ordinal for episode %s - the series is 31 episodes" % (n,))
+
+
 def apply_episode_number(spec):
     """Put the episode number on the title card, or refuse to write the film.
 
@@ -321,7 +376,10 @@ def apply_episode_number(spec):
     if n < 1:
         sys.exit("REFUSING: episode_number %d is not a publish position." % n)
     for c in wants:
-        c["text"] = c["text"].replace(NUMBER_TOKEN, str(n))
+        try:
+            c["text"] = c["text"].replace(NUMBER_TOKEN, arabic_ordinal(n))
+        except ValueError as refusal:
+            sys.exit("REFUSING: %s" % refusal)
     print("episode number %d substituted into %d card(s), source %s" % (n, len(wants), source))
 
 
@@ -562,6 +620,47 @@ def encode_in_pieces(silent, audio, captions, piece_seconds, encode, out, fps):
     return pieces
 
 
+TRUE_PEAK_CEILING = -1.0
+
+
+def true_peak_dbfs(path):
+    """Measured true peak of a finished film, read from ebur128.
+
+    ffmpeg writes the loudness summary to stderr, so this cannot use run(). A ceiling that lives in
+    a person's memory at slot time is not a ceiling: three films in one week were limited by hand
+    after the fact, which means the number that decides whether a film may ship was never part of
+    the build that made it.
+    """
+    p = subprocess.run([FF, "-hide_banner", "-nostats", "-i", str(path),
+                        "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    peak = None
+    for line in p.stderr.splitlines():
+        line = line.strip()
+        if line.startswith("Peak:") and line.endswith("dBFS"):
+            peak = float(line.split()[1])
+    if peak is None:
+        sys.exit("REFUSING: could not read a true peak from %s, so the ceiling cannot be checked"
+                 % pathlib.Path(path).name)
+    return peak
+
+
+def assert_under_ceiling(spec, final):
+    """Print the peak every time; refuse to call a film finished when it is over the ceiling."""
+    peak = true_peak_dbfs(final)
+    allow = spec.get("allow_over_ceiling_dbfs")
+    print("true peak %.1f dBFS (ceiling %.1f)" % (peak, TRUE_PEAK_CEILING))
+    if peak <= TRUE_PEAK_CEILING:
+        return
+    if allow is None:
+        sys.exit("REFUSING: %s is written and its true peak is %.1f dBFS, over the %.1f ceiling. "
+                 "Limit it and measure again, or set allow_over_ceiling_dbfs to the measured value "
+                 "to ship it over the ceiling on purpose."
+                 % (pathlib.Path(final).name, peak, TRUE_PEAK_CEILING))
+    print("SHIPPING OVER THE CEILING: allow_over_ceiling_dbfs=%.1f, measured %.1f - the exception "
+          "is recorded, not absent" % (allow, peak))
+
+
 def stage_final(spec):
     global CURRENT_SPEC
     CURRENT_SPEC = spec
@@ -602,6 +701,7 @@ def stage_final(spec):
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "chunks"])
     run([sys.executable, str(mark), str(raw), str(final), spec["series_ar"], "finish"])
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), spec["series_ar"]))
+    assert_under_ceiling(spec, final)
 
 
 def sha256_of(path):
