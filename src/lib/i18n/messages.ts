@@ -550,6 +550,9 @@ export const messages = {
   "seerah.page.read-the-stage": { ar: "اقرأ المرحلة ←", en: "Read the stage →" },
   "seerah.page.source-and-licence": { ar: "المصدر والترخيص", en: "Source and licence" },
   "seerah.page.next-links": { ar: "كل مرحلة مربوطة بآياتها من المصحف، والغزوات والصحابة الموجودين في المنصة بيتوصلوا بها في الخطوة الجاية.", en: "Every stage is linked to its verses in the mushaf, and the battles and companions already on the platform will be joined to it in the next step." },
+  "settings.signed-out.title": { ar: "الإعدادات", en: "Settings" },
+  "settings.signed-out.body": { ar: "الإعدادات بتتحفظ في حسابك عشان تلاقيها على أي جهاز. سجّل الدخول الأول، وبعدها هتلاقي كل حاجة هنا وفي صفحة الملف الشخصي.", en: "Your settings are saved to your account, so they follow you to any device. Sign in first and you will find everything here and on your profile page." },
+  "settings.signed-out.sign-in": { ar: "تسجيل الدخول", en: "Sign in" },
 } as const satisfies Record<string, MessageEntry>;
 
 export type MessageKey = keyof typeof messages;
