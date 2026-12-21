@@ -156,6 +156,13 @@ The cheap version of the check, before any claim about main:
 `git merge-base --is-ancestor <the commit you think fixed it> origin/main`. A local
 merge-base against a stale ref answers a question about the past.
 
+This paragraph was paid for three times in one morning, the third time four minutes after it
+was written, so there is now a mechanism beside it: the Quality Gate's first step merges the
+base branch into the checked-out tree and runs the suite against that, and a branch that does
+not merge cleanly fails there with its own line instead of somewhere inside the suite (#1672).
+Read the gate log's `gate tree: head ... on main ..., N commit(s) behind` before arguing with
+a verdict. The advice above stays for the person; the step is what makes it true.
+
 The clause after it: a merge that cannot deploy has not happened. A red check that does not
 gate the deploy is not a reason to hold a green change, and it is also not a reason to
 pretend the check is fine.
