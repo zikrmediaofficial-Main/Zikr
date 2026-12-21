@@ -53,6 +53,9 @@ def safe_dur(p):
         return None
 
 
+MAX_CHUNK_SECONDS = 90.0
+
+
 def lin(v):
     v = v / 255.0
     return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
@@ -87,7 +90,17 @@ def windows(film, step=5):
             out[-1][1] = b
         else:
             out.append([a, b, k])
-    return out, len(samples)
+    # A window is a chunk, and a chunk has to fit in one encode. A film whose scenes are all dark
+    # comes back as a single run - لوط on 21 December was one 252.9s window - which is one
+    # four-minute encode that no call can finish and that leaves an orphan when it is cut off.
+    # Splitting a run keeps the same mark for every piece, so the pieces are the same film.
+    split = []
+    for a, b, k in out:
+        n = max(1, int(-(-(b - a) // MAX_CHUNK_SECONDS)))
+        span = (b - a) / n
+        for j in range(n):
+            split.append([a + j * span, b if j == n - 1 else a + (j + 1) * span, k])
+    return split, len(samples)
 
 
 def end_card(series_ar, out):
