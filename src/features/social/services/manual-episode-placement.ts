@@ -32,6 +32,8 @@ export type ManualEpisodePlacement = {
   title: string;
   description: string;
   durationSeconds: number;
+  /** The manifest the film was built from. The publish-time verse gate reads the cards from it. */
+  manifestPath: string;
   /** Who approved the episode, and when. A person's name, never "auto" or "system". */
   approver: string;
   approvedAt: string;
@@ -136,6 +138,13 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("file_sha256_invalid", "The approval must name the file by its sha256.");
   }
 
+  const manifestPath = typeof placement.manifestPath === "string" ? placement.manifestPath.trim() : "";
+  if (!manifestPath || !/^scripts\/clay-series\/manifests\/[A-Za-z0-9._-]+\.json$/.test(manifestPath)) {
+    throw new ManualEpisodePlacementError(
+      "manifest_missing",
+      "The placement does not name the manifest the film was built from, so its verse cards cannot be checked at publish.",
+    );
+  }
   const durationSeconds = Number(placement.durationSeconds);
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > MAX_DURATION_SECONDS) {
     throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
@@ -196,6 +205,7 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
         approver,
         approvedAt,
         fileSha256,
+        manifestPath,
         durationSeconds: Math.round(durationSeconds),
         title: Object.fromEntries(targets.map((target) => [target, title])),
         description: Object.fromEntries(targets.map((target) => [target, description])),
