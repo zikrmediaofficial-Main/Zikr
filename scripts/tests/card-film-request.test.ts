@@ -10,7 +10,21 @@
  */
 import assert from "node:assert/strict";
 
-import { buildCardFilmRequest, requestFilmForCard, surahFromCardSources, type CardFilmSource } from "../../src/features/videos/services/card-film-request";
+import { buildCardFilmRequest, requestFilmForCard, surahFromCardSources, targetFilmSeconds, type CardFilmSource } from "../../src/features/videos/services/card-film-request";
+
+// A request's `duration` is the film's length, not the catalogue's. The card rows carry 720/600/420 as
+// their catalogue duration; copying that onto a request would ask for a twelve-minute film to carry a
+// 457-character script. The default is the seeder's own target and clamp.
+assert.equal(targetFilmSeconds({}), 18);
+assert.equal(targetFilmSeconds({ AUTO_VIDEO_SECONDS: "30" }), 30);
+assert.equal(targetFilmSeconds({ AUTO_VIDEO_SECONDS: "600" }), 45, "the seeder clamps to 45, so this does too");
+assert.equal(targetFilmSeconds({ AUTO_VIDEO_SECONDS: "1" }), 10);
+assert.equal(targetFilmSeconds({ AUTO_VIDEO_SECONDS: "not a number" }), 18, "a bad env value falls back rather than producing NaN");
+{
+  const plan = buildCardFilmRequest({ cardSlug: "story-yusuf-patience", source: { id: "curated-story-yusuf", title: "يوسف", category: "story" } });
+  assert.ok(plan.ok);
+  if (plan.ok) assert.ok(Number(plan.payload.duration) <= 45, "a card film is never asked to be twelve minutes long by default");
+}
 
 // The al-asr card declares the surah it narrates in its own sources, so the quran branch does not need a
 // mapping table invented for it.

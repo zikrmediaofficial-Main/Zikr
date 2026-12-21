@@ -22,6 +22,24 @@ import { cardSlugFromContent } from "./catalog-card-link";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/**
+ * The film's target length, the same number and the same clamp the seeders use.
+ *
+ * `duration` on a request is the film's length, not a label: the worker takes `payload.duration` as the
+ * render length and only falls back to the target when it is absent (template-video-automation.ts, the
+ * `Number(payload.duration) || TARGET_VIDEO_SECONDS` pair). The card's own `duration` column is the
+ * catalogue's number for a long-form video - 720 for the two story cards, 600 for adhkar, 420 for the
+ * general messages - and copying it here would ask the renderer for a twelve-minute film to carry a
+ * four-hundred-character script. So the target comes from the same env the seeder reads, clamped the
+ * same way, and a caller that wants something else says so.
+ */
+export function targetFilmSeconds(env: Record<string, string | undefined> = process.env): number {
+  const seconds = Number(env.AUTO_VIDEO_SECONDS ?? 18);
+  // The seeder clamps a NaN straight through, so a typo in AUTO_VIDEO_SECONDS makes every film NaN long.
+  // Here a value that is not a number falls back to the default instead of asking the renderer for NaN.
+  return Math.min(45, Math.max(10, Number.isFinite(seconds) ? seconds : 18));
+}
+
 export type CardFilmSource = {
   /** A corpus row id (uuid) or a curated entry id (`curated-…`); the two are addressed differently. */
   id: string;
@@ -80,7 +98,7 @@ export function buildCardFilmRequest(input: {
       cardSlug: slug,
       automationKey,
     },
-    duration: Number(input.durationSeconds ?? 0) > 0 ? Number(input.durationSeconds) : 600,
+    duration: Number(input.durationSeconds ?? 0) > 0 ? Number(input.durationSeconds) : targetFilmSeconds(),
     status: "pending",
     automation_key: automationKey,
   };
