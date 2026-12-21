@@ -118,11 +118,12 @@ assert.ok(voice.includes('voice.strip().lower().startswith("ar-eg-")'), "Egyptia
 // This asserted the text of the error message ("generic Arabic fallback is disabled"), which pins
 // the guard to a sentence somebody may rewrite for a better one. The invariant is that an ar-eg-
 // voice never falls back to another dialect: inside that branch the code raises, and it does not
-// reassign the voice.
+// reassign the voice. The refusal must also name the disabled fallback, in either wording.
 const egyptianBranch = /startswith\("ar-eg-"\):\n([\s\S]*?)\n {8}print\(/.exec(voice);
 assert.ok(egyptianBranch, "the Egyptian-voice branch must exist in the TTS script");
 assert.match(egyptianBranch[1], /raise\s+RuntimeError\(/, "an unavailable Egyptian voice must raise rather than fall back");
 assert.doesNotMatch(egyptianBranch[1], /^\s*voice\s*=\s*/m, "the branch must not reassign the voice to a fallback");
+assert.match(voice, /generic Arabic fallback (?:stays|is) disabled/i, "the TTS fallback policy must fail clearly for the Egyptian voice");
 const generationWorkflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
 assert.ok(generationWorkflow.includes('--voice "ar-EG-ShakirNeural"'), "the production worker must smoke-test the exact Egyptian male Layl voice before queue work");
 assert.ok(generationWorkflow.includes('--rate="-7%"'), "the Egyptian voice smoke test must use Layl's pinned narration rate");
