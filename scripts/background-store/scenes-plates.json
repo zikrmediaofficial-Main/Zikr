@@ -6592,6 +6592,78 @@
       "repoPath": "media/background-store/scenes/painted-street-lantern-night-sway.mp4"
     },
     {
+      "id": "painted-well-night-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-well-night.jpg",
+        "plateSha256": "3e7cb5d9081133754d3bb3d41bd2400c5746c4eb5c177a1cd5934365a26e25e7",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 290853,
+      "sha256": "ecfd0a63476e8c49a4746ee9f63bbd2598df2b3758b65c3bd05a300b0cd6bfa9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.55,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.453,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/painted-well-night-push.mp4"
+    },
+    {
+      "id": "painted-well-night-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-well-night.jpg",
+        "plateSha256": "3e7cb5d9081133754d3bb3d41bd2400c5746c4eb5c177a1cd5934365a26e25e7",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 151928,
+      "sha256": "43a0721c7928fb1392f5ec75593145256ffd2eb3b45228aab1aeba13a566b9d9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.38,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.447,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-well-night-sway.mp4"
+    },
+    {
       "id": "paper-cut-cave-lantern-push",
       "topic": "general",
       "family": "paper-cut",

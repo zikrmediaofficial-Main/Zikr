@@ -802,6 +802,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-well-night-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "hadith",
+      "path": "media/background-store/plates/painted-well-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-well-night.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "paper-cut-cave-lantern-push",
       "family": "paper-cut",
       "register": null,
