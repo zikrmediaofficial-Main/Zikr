@@ -230,9 +230,12 @@ function withCacheHeader(response: Response, state: "hit" | "miss" | "store-fail
  * A stored response must never carry this header: it was written for one request, and replaying it
  * would tell the next reader a source that request never had. So it is stripped in forStorage(), a
  * hit is labelled "cache" - which is true of the request that got it - and only a fresh render is
- * labelled with what the render actually used, defaulting to "asset" when no read had to fall back.
+ * labelled with what the render actually used, or left alone when nothing fell back.
  */
-function withSourceHeader(response: Response, source: ResponseSource): Response {
+function withSourceHeader(response: Response, source: ResponseSource | undefined): Response {
+  // No source recorded means no read fell back and nothing needs saying. An absent header is honest;
+  // a default would be a label that guesses, which is the habit this header exists to end.
+  if (!source) return response;
   const headers = new Headers(response.headers);
   headers.set(RESPONSE_SOURCE_HEADER, source);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -294,7 +297,7 @@ async function servePublicWithCache(
   if (stored) return withSourceHeader(withCacheHeader(stored, "hit"), "cache");
 
   const response = await withResponseSource(() => handler(request, env, ctx));
-  const sourced = withSourceHeader(response, getResponseSource() ?? "asset");
+  const sourced = withSourceHeader(response, getResponseSource());
   if (!storable(sourced)) return sourced;
 
   // The body can only be read once: store a copy and hand the original to the reader.
@@ -516,7 +519,7 @@ export default {
     const rendered = await withResponseSource(() =>
       (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx),
     );
-    return finish(withSourceHeader(rendered, getResponseSource() ?? "asset"));
+    return finish(withSourceHeader(rendered, getResponseSource()));
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
     const handler = (openNextWorker as { scheduled?: ExportedHandlerScheduledHandler }).scheduled;
