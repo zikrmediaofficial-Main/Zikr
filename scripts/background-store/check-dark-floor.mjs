@@ -15,6 +15,12 @@
  * The baseline may only shrink. That is the whole point of recording it rather than allowing a ceiling:
  * a count that can drift upward is not a ratchet.
  *
+ * ANY PR THAT ADDS OR REPLACES A PLATE REGENERATES THE BASELINE IN THAT SAME PR. On 21 December #1714 landed
+ * two plates above the floor and #1718 landed this ratchet after them with a baseline built from a tree that
+ * did not have them, which turned main red on its own test and failed the next three PRs for a reason none of
+ * them caused. A ratchet that reads a committed snapshot can break a branch purely by batch order, so the
+ * plates and the baseline have to land together.
+ *
  * Scoped by family exactly as check-plate.mjs scopes it: clay and painted are governed; kids and shadow
  * are exempt; ink-wash, paper-cut and promo are recorded and not governed.
  *
