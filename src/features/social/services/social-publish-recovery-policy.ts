@@ -122,6 +122,33 @@ export function clearRevalidatedSocialApprovalDeferrals(
   };
 }
 
+/**
+ * A row that is being re-queued must not inherit the verdict that refused its previous attempt.
+ *
+ * The catalog-approval verdict is written onto the row as metadata and honoured by
+ * canAttemptSocialPlatform, which makes the row unselectable - so a re-queue that changes status,
+ * video_url and scheduled_at while leaving the verdict in place produces a row that looks repaired
+ * and is never a candidate. On 2026-12-21 that is exactly what happened to row 14c2c009: the URL
+ * disagreement was repaired, the row was re-queued for its 16:00Z slot, and videoCatalogApprovalBlocked
+ * stayed true from the 06:04Z refusal, so nothing would have claimed it and nothing would have failed.
+ *
+ * Cleared only where a writer is deliberately re-queuing or reconciling a row, because that is the
+ * moment something about the row has changed and the previous verdict no longer describes it. A row
+ * that is merely sitting blocked keeps its verdict, which is what makes the block visible.
+ */
+export function clearStaleApprovalVerdictOnRequeue(
+  metadataInput: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  const metadata = metadataInput ?? {};
+  return {
+    ...metadata,
+    videoCatalogApprovalBlocked: false,
+    videoCatalogPublicationPending: false,
+    videoCatalogApprovalReason: null,
+    videoCatalogPublicationRetryAt: null,
+  };
+}
+
 export function shouldScheduleSocialPublishRetry(input: {
   facebookReelsNextAllowedAt: string | null;
   hasDeferredTargets: boolean;
