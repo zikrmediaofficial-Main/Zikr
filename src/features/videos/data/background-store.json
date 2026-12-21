@@ -822,6 +822,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-doorway-morning-push",
+      "family": "paper-cut",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-doorway-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.917
+    },
+    {
       "id": "paper-cut-field-dawn-push",
       "family": "paper-cut",
       "register": null,
@@ -1508,34 +1518,38 @@
       "plateIds": [
         "paper-cut-cave-lantern-push",
         "paper-cut-courtyard-well-sway",
-        "paper-cut-field-dawn-push",
-        "paper-cut-forest-overcast-push"
+        "paper-cut-doorway-morning-push",
+        "paper-cut-field-dawn-push"
       ]
     },
     {
       "id": "fam-paper-cut-general-2",
       "topic": "general",
       "plateIds": [
+        "paper-cut-forest-overcast-push",
         "paper-cut-market-dusk-push",
         "paper-cut-mosque-day-push",
-        "paper-cut-mountain-haze-sway",
-        "paper-cut-mountain-path-push"
+        "paper-cut-mountain-haze-sway"
       ]
     },
     {
       "id": "fam-paper-cut-general-3",
       "topic": "general",
       "plateIds": [
+        "paper-cut-mountain-path-push",
         "paper-cut-ruins-dusk-push",
         "paper-cut-shore-lantern-push",
-        "paper-cut-street-dawn-push",
-        "paper-cut-tent-haze-sway"
+        "paper-cut-street-dawn-push"
       ]
     },
     {
       "id": "fam-paper-cut-general-4",
       "topic": "general",
-      "plateIds": ["paper-cut-terrace-dusk-sway", "paper-cut-water-rain-push"]
+      "plateIds": [
+        "paper-cut-tent-haze-sway",
+        "paper-cut-terrace-dusk-sway",
+        "paper-cut-water-rain-push"
+      ]
     },
     {
       "id": "fam-shadow-general-1",

@@ -6736,6 +6736,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-courtyard-well-sway.mp4"
     },
     {
+      "id": "paper-cut-doorway-morning-push",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+        "plateSha256": "0a6288e2d74f21324607b2edf2b1aacddb72864aad2951a41d0459c60c99513e",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 375983,
+      "sha256": "77ae1e54a14263555be6774125836b9a168d68e78e27a03c324d895566a4f957",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.37,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.393,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-doorway-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-doorway-morning-sway",
+      "topic": "general",
+      "family": "paper-cut",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-doorway-morning.jpg",
+        "plateSha256": "0a6288e2d74f21324607b2edf2b1aacddb72864aad2951a41d0459c60c99513e",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 173697,
+      "sha256": "e42b520fa9c1dd4cbe88750647a9a83cfb92afcee945d1e386ac640ea0a21794",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.65,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.389,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-doorway-morning-sway.mp4"
+    },
+    {
       "id": "paper-cut-field-dawn-push",
       "topic": "general",
       "family": "paper-cut",
