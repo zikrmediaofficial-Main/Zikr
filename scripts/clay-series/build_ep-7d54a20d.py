@@ -184,11 +184,13 @@ def ledger_record(work, stage, inputs, outputs):
     that whole class into one comparison, and the refusal names both stages.
     """
     led = ledger_read(work)
-    led["stages"][stage] = {
-        "inputs": {str(k): v for k, v in inputs.items()},
-        "outputs": {str(k): v for k, v in outputs.items()},
-        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-    }
+    # A stage that runs more than once (clips 1-3, then 4-6, then 7-9 on a long episode) must
+    # accumulate what it wrote, not replace it: replacing loses the earlier clips, and concat then
+    # refuses files this build did write. Merge instead, later bytes winning per path.
+    row = led["stages"].setdefault(stage, {"inputs": {}, "outputs": {}})
+    row.setdefault("inputs", {}).update({str(k): v for k, v in inputs.items()})
+    row.setdefault("outputs", {}).update({str(k): v for k, v in outputs.items()})
+    row["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     ledger_path(work).write_text(json.dumps(led, ensure_ascii=False, indent=1))
 
 
