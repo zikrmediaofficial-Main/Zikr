@@ -202,6 +202,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-street-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-street-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-street-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-wall-dawn-push",
       "family": "clay",
       "register": null,
@@ -1042,6 +1052,16 @@
       "motionScore": 0.75
     },
     {
+      "id": "paper-valley-morning-sway",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-valley-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-valley-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.792
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "family": "paper-cut",
       "register": null,
@@ -1441,8 +1461,13 @@
         "clay-mosque-night-push",
         "clay-niche-dawn-push",
         "clay-room-day-push",
-        "clay-wall-dawn-push"
+        "clay-street-morning-push"
       ]
+    },
+    {
+      "id": "fam-clay-general-3",
+      "topic": "general",
+      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-hadith-1",

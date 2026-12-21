@@ -1442,6 +1442,78 @@
       "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-sway.mp4"
     },
     {
+      "id": "clay-street-morning-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-morning.jpg",
+        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 443422,
+      "sha256": "6c7cbf53b8f3d6a8fd1efaeddf1c05d3bf4ec9c85255d6624b62db6839d34add",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.364,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-morning-push.mp4"
+    },
+    {
+      "id": "clay-street-morning-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-morning.jpg",
+        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 192318,
+      "sha256": "d751c8af0aca46f45ff8f02a58363ccbc0b36388c0a9a0e3d0b43620857f73d3",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.13,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.373,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-morning-sway.mp4"
+    },
+    {
       "id": "clay-wall-dawn-push",
       "topic": "general",
       "family": "clay",
@@ -8318,6 +8390,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/paper-room-table-night-sway.mp4"
+    },
+    {
+      "id": "paper-valley-morning-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-valley-morning.jpg",
+        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 427980,
+      "sha256": "fbd24ba15b810699ae22d16841baebb113d22981d5d4e171b8de146309e01f51",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.48,
+        "changingPairs": 29.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": "motion 29.2% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-valley-morning-push.mp4"
+    },
+    {
+      "id": "paper-valley-morning-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-valley-morning.jpg",
+        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 239252,
+      "sha256": "a56e20e76264fac8509f4d462e5f21ab3a11a500e4804e4408e42fca317316e1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.05,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.316,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-valley-morning-sway.mp4"
     },
     {
       "id": "quran-gate-dusk-pull",
