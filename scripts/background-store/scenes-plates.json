@@ -1082,6 +1082,78 @@
       "repoPath": "media/background-store/scenes/clay-field-dawn-sway.mp4"
     },
     {
+      "id": "clay-field-night-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-field-night.jpg",
+        "plateSha256": "04561c4909a8571f9f41d89b96f1be213a9aba17c8af97eeaeba57c2206a1b3a",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 403530,
+      "sha256": "272b814c22bd58f247264bfd75877278ea72234a4c16974a5d38a41fc82f692e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.33,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.515,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-field-night-push.mp4"
+    },
+    {
+      "id": "clay-field-night-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-field-night.jpg",
+        "plateSha256": "04561c4909a8571f9f41d89b96f1be213a9aba17c8af97eeaeba57c2206a1b3a",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 192376,
+      "sha256": "c56f32a580f3fc88bd0f6494f5577ad2e5e270b872bf514eb6e73221dbefa275",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.76,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.532,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-field-night-sway.mp4"
+    },
+    {
       "id": "clay-forest-morning-push",
       "topic": "hadith",
       "family": "clay",
@@ -1440,6 +1512,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-mosque-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-mosque-dusk-push",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mosque-dusk.jpg",
+        "plateSha256": "5116e5f9c027dc1da3a7e4c53bdf18a376fd9ba22067b7e06b10c8c507ba803b",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 369552,
+      "sha256": "44a5c1aaffc352dda8d0aed750bddb0e5e09e09aa972188897e5dd2bf8583bc4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.82,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.336,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mosque-dusk-push.mp4"
+    },
+    {
+      "id": "clay-mosque-dusk-sway",
+      "topic": "adhkar",
+      "family": "clay",
+      "subject": "mosque",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-mosque-dusk.jpg",
+        "plateSha256": "5116e5f9c027dc1da3a7e4c53bdf18a376fd9ba22067b7e06b10c8c507ba803b",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 169238,
+      "sha256": "b7e3d5a2432c6ad6b65596fa864ef54c9491c5ce8b051534807965a18301d7e4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.99,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.357,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-mosque-dusk-sway.mp4"
     },
     {
       "id": "clay-mosque-morning-push",
@@ -7452,6 +7596,78 @@
       "repoPath": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4"
     },
     {
+      "id": "painted-cave-morning-push",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-morning.jpg",
+        "plateSha256": "cfa0d0439230cc190bc4339cbe1a43a89cf676f573ed47acd34c0cec37b91803",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 454651,
+      "sha256": "a0f1feb6472dd53192a9bf1a81e4530e5a4a1953a2987902f3d89646ea2b240b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.252,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-cave-morning-push.mp4"
+    },
+    {
+      "id": "painted-cave-morning-sway",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "cave",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-cave-morning.jpg",
+        "plateSha256": "cfa0d0439230cc190bc4339cbe1a43a89cf676f573ed47acd34c0cec37b91803",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 217415,
+      "sha256": "2f74c5cb44a6ec7dd86375ce877e012d38f2a3c3b802bd05c8d7b906d1dc1eee",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.66,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.263,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-cave-morning-sway.mp4"
+    },
+    {
       "id": "painted-courtyard-morning-push",
       "topic": "general",
       "family": "painted",
@@ -8496,6 +8712,78 @@
       "repoPath": "media/background-store/scenes/painted-mountain-dusk-sway.mp4"
     },
     {
+      "id": "painted-mountain-morning-push",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-morning.jpg",
+        "plateSha256": "4ed98f2dc25143aa37c985a7527924a4b7278c57a35c6f0b869a4e779dc264df",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 668912,
+      "sha256": "462fdb89f7196abd2f7d061e064d16dc6b4a13facb3acf70037d195d269022c0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.47,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.26,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-morning-push.mp4"
+    },
+    {
+      "id": "painted-mountain-morning-sway",
+      "topic": "quran",
+      "family": "painted",
+      "subject": "mountain",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-mountain-morning.jpg",
+        "plateSha256": "4ed98f2dc25143aa37c985a7527924a4b7278c57a35c6f0b869a4e779dc264df",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 307548,
+      "sha256": "6388368d1d86da20bc9b29c94e1324b0d7459459bcf282af027bcd6f3c62e57c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.95,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.262,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-mountain-morning-sway.mp4"
+    },
+    {
       "id": "painted-mountain-window-night-pan",
       "topic": "general",
       "family": "painted",
@@ -8964,6 +9252,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-room-niche-night-sway.mp4"
+    },
+    {
+      "id": "painted-ruins-dusk-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-dusk.jpg",
+        "plateSha256": "6937e15aad42bfe8ea5d184563bc4bb1e7f2aeb658d37dc7ec06d6729473e6e7",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 445076,
+      "sha256": "ec1ae167a24c838cd654d47abd57cb5f0f7167629938037153432f3e72306103",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.27,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.291,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-ruins-dusk-push.mp4"
+    },
+    {
+      "id": "painted-ruins-dusk-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-ruins-dusk.jpg",
+        "plateSha256": "6937e15aad42bfe8ea5d184563bc4bb1e7f2aeb658d37dc7ec06d6729473e6e7",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 231055,
+      "sha256": "3ff5afece80c31da1064af1f8e5d2062e3465f8d10671e24ab9725d22788776b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.17,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.296,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-ruins-dusk-sway.mp4"
     },
     {
       "id": "painted-ruins-lantern-night-pan",

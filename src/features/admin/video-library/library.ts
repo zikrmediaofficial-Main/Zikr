@@ -102,6 +102,9 @@ function episodeRequestFromColumns(row: Record<string, unknown>): EpisodeRequest
       week: row.week ?? null,
       seasonNumber: row.seasonNumber ?? null,
       factorySequence: row.factorySequence ?? null,
+      // The audit lane's measurement, read here so the shelf can say whether the film still exists.
+      masterState: row.masterState ?? null,
+      masterCheckedAt: row.masterCheckedAt ?? null,
     },
   };
 }
@@ -179,6 +182,7 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
         "?select=id,title,status,created_at,workflow:content->>workflow,seriesTitle:content->>seriesTitle" +
         ",episodeNumber:content->>episodeNumber,week:content->>week,seasonNumber:content->>seasonNumber" +
         ",factorySequence:content->>factorySequence" +
+        ",masterState:content->>masterState,masterCheckedAt:content->>masterCheckedAt" +
         "&content->>workflow=in.(" + PROGRAMMES.map((programme) => programme.key).join(",") + ")" +
         "&order=created_at.desc&limit=300",
     ).then((rows) => (Array.isArray(rows) ? rows.map(episodeRequestFromColumns) : rows)).catch((error: unknown) => ({ error } as const)),

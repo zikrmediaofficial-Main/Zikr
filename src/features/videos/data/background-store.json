@@ -152,6 +152,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-field-night-push",
+      "family": "clay",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/clay-field-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-field-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-forest-morning-push",
       "family": "clay",
       "register": null,
@@ -200,6 +210,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-mosque-dawn.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.875
+    },
+    {
+      "id": "clay-mosque-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "adhkar",
+      "path": "media/background-store/plates/clay-mosque-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-mosque-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "clay-mosque-morning-push",
@@ -992,6 +1012,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-cave-morning-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "quran",
+      "path": "media/background-store/plates/painted-cave-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-cave-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-courtyard-morning-push",
       "family": "painted",
       "register": "poster",
@@ -1112,6 +1142,16 @@
       "motionScore": 0.875
     },
     {
+      "id": "painted-mountain-morning-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "quran",
+      "path": "media/background-store/plates/painted-mountain-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-mountain-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-mountain-window-night-pan",
       "family": "painted",
       "register": "poster",
@@ -1150,6 +1190,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-river-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.958
+    },
+    {
+      "id": "painted-ruins-dusk-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "hadith",
+      "path": "media/background-store/plates/painted-ruins-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-ruins-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "painted-ruins-lantern-night-pan",
@@ -1862,24 +1912,29 @@
       "plateIds": [
         "adhkar-room-niche-sway",
         "clay-field-dawn-push",
-        "clay-mountain-dawn-push",
-        "clay-quiet-room-dawn-push"
+        "clay-field-night-push",
+        "clay-mosque-dusk-push"
       ]
     },
     {
       "id": "fam-clay-adhkar-2",
       "topic": "adhkar",
       "plateIds": [
+        "clay-mountain-dawn-push",
+        "clay-quiet-room-dawn-push",
         "clay-shelf-beads-morning-push",
-        "clay-stairs-lamp-dusk-push",
-        "clay-window-seat-morning-push",
-        "set-02-town-street"
+        "clay-stairs-lamp-dusk-push"
       ]
     },
     {
       "id": "fam-clay-adhkar-3",
       "topic": "adhkar",
-      "plateIds": ["set-08-interior-room", "set-10-well-palms"]
+      "plateIds": [
+        "clay-window-seat-morning-push",
+        "set-02-town-street",
+        "set-08-interior-room",
+        "set-10-well-palms"
+      ]
     },
     {
       "id": "fam-clay-dua-1",
@@ -2172,14 +2227,18 @@
       "plateIds": [
         "painted-interior-dusk-push",
         "painted-object-day-push",
-        "painted-shelf-night-push",
-        "painted-valley-dawn-sway"
+        "painted-ruins-dusk-push",
+        "painted-shelf-night-push"
       ]
     },
     {
       "id": "fam-painted-hadith-2",
       "topic": "hadith",
-      "plateIds": ["painted-water-dawn-push", "painted-well-night-sway"]
+      "plateIds": [
+        "painted-valley-dawn-sway",
+        "painted-water-dawn-push",
+        "painted-well-night-sway"
+      ]
     },
     {
       "id": "fam-painted-quran-1",
@@ -2190,9 +2249,10 @@
       "id": "fam-painted-quran-1",
       "topic": "quran",
       "plateIds": [
+        "painted-cave-morning-push",
         "painted-desert-morning-sway",
         "painted-mountain-dusk-sway",
-        "painted-orchard-night-sway"
+        "painted-mountain-morning-push"
       ]
     },
     {
