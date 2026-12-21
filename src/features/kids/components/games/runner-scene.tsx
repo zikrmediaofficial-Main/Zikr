@@ -51,6 +51,7 @@ export function RunnerScene({ theme, distance }: { theme: RunnerSceneTheme; dist
   const p = RUNNER_SCENE_PALETTES[theme];
   const farX = -((distance * 0.12) % 240);
   const nearX = -((distance * 0.35) % 240);
+  const groundX = -((distance * 1) % 80);
   const layer = (x: number, fill: string, top: string, h: number, key: string) => (
     <div key={key} aria-hidden="true" className="absolute inset-x-0" style={{ top, height: h, overflow: "hidden" }}>
       <svg viewBox="0 0 240 160" preserveAspectRatio="none" width="1200" height={h} style={{ position: "absolute", left: 0, transform: "translateX(" + x + "px)" }}>
@@ -61,16 +62,23 @@ export function RunnerScene({ theme, distance }: { theme: RunnerSceneTheme; dist
   return (
     <div aria-hidden="true" className="absolute inset-0" data-runner-theme={theme}>
       {/*
-        The picture is the world, and this layer is the depth in front of it. It used to paint its own
-        opaque sky, its own stars and its own moon disc over the stage, which covered the backdrop the game
-        was given and left two moons waiting for anyone who made the sky transparent. So the sky, the stars,
-        the moon and the ground band are gone; the parallax silhouettes stay, because depth is the thing the
-        picture cannot supply on its own, and the stage's bottom scrim stays, because the touch controls sit
-        over it. A theme whose silhouette colours were picked against its own sky now sits over a photograph,
-        which is why they are all semi-transparent rather than solid.
+        The runner draws its own world: a sky, a moon, hills and a ground band, inside the playfield panel.
+        That is deliberate - it is a drawn game, not a photographic one, and it has no backdrop theme, because
+        a theme entry pointing at a picture the panel hides is a mechanism that looks like wiring and is not.
+        The silhouettes are the depth in front of the sky, kept semi-transparent so a lighter sky reads
+        through them rather than being replaced by them.
       */}
+      <div className="absolute inset-0" style={{ background: p.sky }} />
+      {theme === "stars" && (
+        <div className="absolute inset-0 opacity-80" style={{ backgroundImage: "radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 90px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 150px 20px,#fff,transparent)", backgroundSize: "180px 120px" }} />
+      )}
+      <div className="absolute right-8 top-8 h-14 w-14 rounded-full" style={{ background: p.accent, boxShadow: "0 0 40px " + p.accent + "88, inset -6px -6px 0 rgba(0,0,0,.08)" }} />
       {layer(farX, withAlpha(p.far, 0.55), "34%", 160, "far")}
       {layer(nearX, withAlpha(p.near, 0.7), "48%", 130, "near")}
+      <div className="absolute inset-x-0 bottom-0 h-[26%]" style={{ background: p.ground }}>
+        <div className="absolute inset-x-0 top-0 h-3" style={{ background: p.groundTop, borderRadius: "0 0 14px 14px" }} />
+        <div className="absolute inset-x-0 top-5 h-3 opacity-40" style={{ backgroundImage: "repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 14px,transparent 14px 40px)", backgroundPosition: groundX + "px 0" }} />
+      </div>
     </div>
   );
 }
