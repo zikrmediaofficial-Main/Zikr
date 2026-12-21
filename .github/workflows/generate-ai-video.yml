@@ -130,6 +130,13 @@ jobs:
       VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'false' }}
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
+      # The queue gateway is off until the repository variable QUEUE_GATEWAY_URL is set, and these
+      # two lines are why turning it on is a variable rather than a second commit. While the variable
+      # is unset both expand to empty strings, queueStoreMode() stays on Supabase (it trims and tests
+      # for a non-empty value), and the factory behaves exactly as it did before this change.
+      # Turning it on is setting the variable to the Worker URL; turning it off is deleting it.
+      QUEUE_GATEWAY_URL: ${{ vars.QUEUE_GATEWAY_URL }}
+      QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
       # The publishing cadence is four films a day, so one window may seed four. This is the
       # ceiling, not the target: the daily target lives in the admin setting
