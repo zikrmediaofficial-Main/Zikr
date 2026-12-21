@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+// Comments stripped: these assertions are about what the route, the panel and the sidebar DO. Read
+// raw, a comment that names a guard satisfies the assertion that the guard is there, which is how a
+// test passes over code that no longer has it. Caught by
+// scripts/tests/source-text-guards-strip-comments.test.mjs on 2026-12-21, after this file landed.
+const read = (path) => stripComments(readFileSync(new URL(path, import.meta.url), "utf8"));
 const route = read("../../src/app/api/admin/video-clips/route.ts");
 const page = read("../../src/features/admin/components/video-clips-panel.tsx");
 const client = read("../../src/features/admin/video-studio/components/admin-video-clips-client.tsx");

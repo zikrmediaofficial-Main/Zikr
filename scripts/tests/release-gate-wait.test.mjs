@@ -8,8 +8,14 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+// Comments stripped, because these assertions are about what the workflow and the waiter DO, not
+// about words that appear in them. Read raw, a comment saying a check "must know" a name satisfies
+// the assertion about that name, and the guard passes over a waiter that never mentions it. The
+// repository's own guard for this is scripts/tests/source-text-guards-strip-comments.test.mjs, and
+// it caught this file on 2026-12-21: this test was one of the guards that read source text whole.
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const workflow = read(".github/workflows/release-finalization.yml");
 const waiter = read("scripts/wait-for-release-gates.mjs");
 
