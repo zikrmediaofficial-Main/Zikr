@@ -737,7 +737,10 @@ footer {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 10px;
-  color: #8a7443;
+  /* The folio's own ink: #8a7443 read at 3.58:1 on the leaf's paper, below the
+     4.5:1 floor the contrast sweep holds this page to. The marginalia shares the
+     page number's colour, which is what a printed foot does anyway. */
+  color: #7a5f22;
 }
 
 /* A leaf with no credit keeps its folio in the middle of the foot. */

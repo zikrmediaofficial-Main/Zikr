@@ -605,7 +605,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           type="button"
           onClick={() => void goTo(page.page - 1, "prev")}
           disabled={page.page <= 1 || busy}
-          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:cursor-not-allowed disabled:border-brand-gold/20 disabled:text-[#6f6a5c]"
         >
           {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.previous-page")}
         </button>
@@ -628,7 +628,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
           disabled={page.page >= totalPages || busy}
-          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:cursor-not-allowed disabled:border-brand-gold/20 disabled:text-[#6f6a5c]"
         >
           {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.next-page")}
         </button>
