@@ -28,6 +28,7 @@ import shopData from "./shops.json";
 import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
 import { CAR_BUDGET, carsForRoad } from "./raml-traffic-density";
 import { holdShortDistance, kerbTurnOffset } from "./raml-traffic-rules";
+import { carriagewayUnder, roadsNear } from "@/lib/games/taxi-walkers";
 import { createDamageMarks, type DamageMarks } from "./raml-damage";
 import buildingData from "./buildings.json";
 import {
@@ -1061,7 +1062,15 @@ type StreetActor = {
   lastHitAt?: number;
 };
 
-type WalkerActor = StreetActor & { look: number };
+type WalkerActor = StreetActor & {
+  look: number;
+  /**
+   * The roads this walker could ever stand in: its own, and any within a
+   * pavement's reach of it. Computed once per road at spawn so the per-frame
+   * question is asked of a handful of streets rather than the whole chunk.
+   */
+  guards: ChunkRoad[];
+};
 function roadPointAt(road: ChunkRoad, target: number) {
   let travelled = 0;
   for (let index = 1; index < road.p.length; index += 1) {
@@ -1182,6 +1191,21 @@ export class RamlScene {
   private readonly spot = new THREE.Object3D();
   private carHits = 0;
   private personHits = 0;
+  /**
+   * The last few person contacts, each with where the body stood and whose road
+   * it was standing in. Without the position a contact is only a count, and a
+   * count cannot tell a junction configuration from a second defect elsewhere.
+   */
+  private readonly personContacts: Array<{
+    x: number;
+    z: number;
+    road: string;
+    offset: number;
+    onCarriageway: string | null;
+    speed: number;
+  }> = [];
+  /** Every road the street may be populated on: the set the walkers are held to. */
+  private driveableRoads: ChunkRoad[] = [];
   private actorMs = 0;
   private honkedAt = 0;
   private deepest = 0;
@@ -1543,6 +1567,7 @@ export class RamlScene {
         if (now - (actor.lastHitAt ?? 0) > 500) {
           actor.lastHitAt = now;
           this.personHits += 1;
+          this.logPersonContact(actor, cx, cz);
           const pinned = this.pinnedSince === null ? 0 : (now - this.pinnedSince) / 1000;
           if (contactTakesSpeed(this.state.speed, pinned)) {
             this.state = { ...this.state, speed: this.state.speed * WALKER_CONTACT_SLOW };
@@ -1569,6 +1594,26 @@ export class RamlScene {
     this.actorMs = Math.round((performance.now() - started) * 100) / 100;
   }
 
+  /**
+   * Where a body was when it was touched, and whose road it was standing in.
+   *
+   * The junction configuration is a hypothesis until a contact names it: with
+   * the position and the road under it, the first run either confirms that
+   * hypothesis or finds a second one somewhere else on the map.
+   */
+  private logPersonContact(actor: WalkerActor, x: number, z: number) {
+    if (this.personContacts.length >= 40) this.personContacts.shift();
+    const under = carriagewayUnder(x, z, actor.guards.length ? actor.guards : this.driveableRoads);
+    this.personContacts.push({
+      x: Math.round(x * 10) / 10,
+      z: Math.round(z * 10) / 10,
+      road: actor.road.n ?? "",
+      offset: Math.round(actor.offset * 10) / 10,
+      onCarriageway: under ? under.n ?? "" : null,
+      speed: Math.round(Math.abs(this.state.speed) * 10) / 10,
+    });
+  }
+
   /** What the collision pass did, and what it cost, in numbers. */
   collisionStats() {
     return {
@@ -1579,6 +1624,10 @@ export class RamlScene {
       drawCalls: this.drawCalls,
       damage: Math.round(this.damage * 10) / 10,
       speed: Math.round(this.state.speed * 10) / 10,
+      // The last ten contacts, each with the body's position: the evidence the
+      // junction hypothesis is confirmed or replaced by.
+      personContacts: this.personContacts.slice(-10),
+      personContactsLogged: this.personContacts.length,
     };
   }
 
@@ -1644,13 +1693,37 @@ export class RamlScene {
         .map(ahead)
         .filter((a) => a.ahead > 0 && a.ahead < range && Math.abs(a.lateral) < 14)
         .sort((a, b) => a.ahead - b.ahead);
+    const walkersAhead = near(this.walkerActors);
+    // The split the pedestrian fix is judged by: people in view, and how many of
+    // them are standing in a carriageway. One number alone cannot tell "nobody
+    // near the road" from "people near the road but not being hit", which is
+    // the difference between a fix and a coincidence.
+    const standing = this.walkerActors.map((actor) => {
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const offset = actor.offset + (actor.swerve ?? 0);
+      const x = point.x + nx * offset;
+      const z = point.z + nz * offset;
+      const under = carriagewayUnder(x, z, actor.guards.length ? actor.guards : this.driveableRoads);
+      return {
+        x: Math.round(x * 10) / 10,
+        z: Math.round(z * 10) / 10,
+        road: actor.road.n ?? "",
+        onCarriageway: under ? under.n ?? "" : null,
+      };
+    });
+    const inRoad = standing.filter((walker) => walker.onCarriageway !== null);
     return {
       cars: this.carActors.length,
       walkers: this.walkerActors.length,
+      walkersInView: walkersAhead.length,
+      walkersOnCarriageway: inRoad.length,
+      walkersOnCarriagewayList: inRoad.slice(0, 8),
       carsAhead: near(this.carActors),
-      walkersAhead: near(this.walkerActors),
+      walkersAhead,
       firstCar: near(this.carActors)[0] ?? null,
-      firstWalker: near(this.walkerActors)[0] ?? null,
+      firstWalker: walkersAhead[0] ?? null,
       drawCalls: this.drawCalls,
     };
   }
@@ -1684,6 +1757,9 @@ export class RamlScene {
     this.damage = 0;
     this.hits = 0;
     this.blocked = false;
+    this.personHits = 0;
+    this.carHits = 0;
+    this.personContacts.length = 0;
   }
 
   /** Metres along a road to the point on it nearest (x, z). */
@@ -1713,6 +1789,31 @@ export class RamlScene {
   private populateStreet() {
     this.clearStreet();
     const driveable = this.chunk.roads.filter((road) => road.w >= 6 && roadLength(road) > 40);
+    this.driveableRoads = driveable;
+    // Where a body on this road could stand, and which carriageways that reach:
+    // asked once per road, because the answer depends on the street rather than
+    // on the person.
+    const guardCache = new Map<ChunkRoad, ChunkRoad[]>();
+    const guardsFor = (road: ChunkRoad) => {
+      let found = guardCache.get(road);
+      if (!found) {
+        found = roadsNear(road, driveable) as ChunkRoad[];
+        guardCache.set(road, found);
+      }
+      return found;
+    };
+    // A body at a distance along a road, standing `offset` metres off the
+    // centre-line - the same arithmetic the draw and the contact test use.
+    const standAt = (road: ChunkRoad, distance: number, offset: number) => {
+      const point = roadPointAt(road, distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      return { x: point.x + nx * offset, z: point.z + nz * offset };
+    };
+    const onCarriageway = (road: ChunkRoad, distance: number, offset: number) => {
+      const at = standAt(road, distance, offset);
+      return carriagewayUnder(at.x, at.z, guardsFor(road)) !== null;
+    };
     // Near means near the car, not near the chunk's origin: a street full of
     // traffic two hundred metres behind the player is an empty street.
     const near = driveable
@@ -1792,17 +1893,27 @@ export class RamlScene {
       carCount.total += cars;
 
       for (let k = 0; k < walkers; k += 1) {
+        const distance = (entry.length * (k + 0.5)) / walkers;
+        const offset = (k % 2 === 0 ? 1 : -1) * (entry.road.w / 2 + 1.3);
+        // A person placed on their own pavement at a junction is standing in the
+        // other street's carriageway: the offset is measured from the road the
+        // walker belongs to, and at a junction that line is inside another road.
+        // The position is rejected and the next one on the pavement is tried,
+        // rather than the road being skipped: the street keeps its people, it
+        // loses the three or four metres of pavement that is really a road.
+        if (onCarriageway(entry.road, distance, offset)) continue;
         this.walkerActors.push({
           road: entry.road,
-          distance: (entry.length * (k + 0.5)) / walkers,
+          distance,
           speed: 1.1 + ((roadIndex + k) % 3) * 0.2,
-          offset: (k % 2 === 0 ? 1 : -1) * (entry.road.w / 2 + 1.3),
+          offset,
           length: entry.length,
           look: (roadIndex * 7 + k) % 4,
           direction: k % 2 === 0 ? -1 : 1,
+          guards: guardsFor(entry.road),
         });
+        walkerCount.total += 1;
       }
-      walkerCount.total += walkers;
     });
 
     // People where the camera is looking. The spawner below fills every road
@@ -1826,14 +1937,21 @@ export class RamlScene {
         const sideways = Math.abs(dx * forwardZ - dz * forwardX);
         if (ahead < 4 || ahead > 50 || sideways > 7) continue;
         const side = placedAhead % 2 === 0 ? 1 : -1;
+        const distance = Math.min(entry.length - 0.5, Math.max(0.5, this.distanceAlong(entry.road, mx, mz)));
+        const offset = side * (entry.road.w / 2 + 1.2);
+        // Same test as the spawner: a body the camera is looking at is still a
+        // body, and this group was placed on the pavement by the same rule that
+        // put people in the junction.
+        if (onCarriageway(entry.road, distance, offset)) continue;
         this.walkerActors.push({
           road: entry.road,
-          distance: Math.min(entry.length - 0.5, Math.max(0.5, this.distanceAlong(entry.road, mx, mz))),
+          distance,
           speed: 0.85 + (placedAhead % 3) * 0.2,
-          offset: side * (entry.road.w / 2 + 1.2),
+          offset,
           length: entry.length,
           look: placedAhead % 4,
           direction: side > 0 ? -1 : 1,
+          guards: guardsFor(entry.road),
         });
         placedAhead += 1;
       }
@@ -2056,9 +2174,11 @@ export class RamlScene {
 
   private moveStreet(dt: number) {
     const place = (actor: StreetActor, y: number, scale = 1) => {
+      const isCar = this.carActors.includes(actor);
+      const walker = isCar ? null : (actor as WalkerActor);
+      const from = actor.distance;
       actor.distance += actor.speed * scale * dt * actor.direction;
       if (actor.distance > actor.length || actor.distance < 0) {
-        const isCar = this.carActors.includes(actor);
         if (isCar) {
           this.handOverCar(actor, actor.distance);
         } else {
@@ -2066,6 +2186,21 @@ export class RamlScene {
           // teleporting to the other end of the street.
           actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
           actor.distance = Math.max(0, Math.min(actor.length, actor.distance));
+        }
+      }
+      // A walker stops at the corner rather than stepping off its pavement into
+      // the street that crosses it: the pavement it is walking on ends where
+      // that carriageway begins, and a body in the road is what the taxi hit.
+      if (walker && walker.guards.length && actor.distance !== from) {
+        const ahead = roadPointAt(actor.road, actor.distance);
+        const ax = -Math.sin(ahead.heading);
+        const az = Math.cos(ahead.heading);
+        const offset = actor.offset + (actor.swerve ?? 0);
+        if (carriagewayUnder(ahead.x + ax * offset, ahead.z + az * offset, walker.guards)) {
+          // Held, and turned round: a body that walks into the kerb of a street
+          // it may not cross paces the pavement instead of standing still.
+          actor.distance = from;
+          actor.direction = (actor.direction === 1 ? -1 : 1) as 1 | -1;
         }
       }
       const point = roadPointAt(actor.road, actor.distance);

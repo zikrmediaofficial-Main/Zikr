@@ -285,6 +285,42 @@ export function RamlShiftHud({
         </div>
       ) : null}
 
+      {/* A fare that was lost stays on the panel until somebody boards. The
+          toast above is 2.6 s of wall clock and a driver is looking at the road;
+          this is the line that says the shift did not skip a fare, the player
+          missed one, and which place it was. */}
+      {!report && view.notice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "absolute",
+            top: 200,
+            left: 0,
+            right: 0,
+            display: "flex",
+            justifyContent: "center",
+            padding: "0 12px",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: "94%",
+              padding: "6px 12px",
+              borderRadius: 12,
+              background: "rgba(74, 24, 20, 0.92)",
+              border: "1px solid rgba(255, 122, 102, 0.55)",
+              color: "#ffd9d2",
+              fontSize: 12,
+              fontWeight: 700,
+              textAlign: "center",
+            }}
+          >
+            {view.notice}
+          </div>
+        </div>
+      ) : null}
+
       {report ? <ShiftCard report={report} /> : null}
     </div>
   );
