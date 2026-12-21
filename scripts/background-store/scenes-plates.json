@@ -290,6 +290,78 @@
       "repoPath": "media/background-store/scenes/clay-cistern-rain-dusk-sway.mp4"
     },
     {
+      "id": "clay-city-dawn-push",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-city-dawn.jpg",
+        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 453815,
+      "sha256": "7019ab7beb7f30c0662142b32ae60e42c497059fc7ba2cace8a3dd5c77473fcd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.03,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.305,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-city-dawn-push.mp4"
+    },
+    {
+      "id": "clay-city-dawn-sway",
+      "topic": "dua",
+      "family": "clay",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-city-dawn.jpg",
+        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 197237,
+      "sha256": "2b6396e441ef685161eebd4d6ab8628005c54a9dbb249afbf3880df36fe0b40b",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.27,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.315,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-city-dawn-sway.mp4"
+    },
+    {
       "id": "clay-courtyard-dawn-rain-push",
       "topic": "general",
       "family": "clay",
@@ -648,6 +720,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-jug-alcove-night-sway.mp4"
+    },
+    {
+      "id": "clay-market-morning-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-market-morning.jpg",
+        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 457579,
+      "sha256": "2a6538e56b1fe1c0d9b77ed19528e019cf777a6d1db404bca5bfcf2072c2576c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.37,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.398,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-market-morning-push.mp4"
+    },
+    {
+      "id": "clay-market-morning-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-market-morning.jpg",
+        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 203286,
+      "sha256": "b210e7b2d995e89be66a08b20fd880ca2ae672931cedf007b7916e002adb383c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.21,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.407,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-market-morning-sway.mp4"
     },
     {
       "id": "clay-mosque-dawn-push",
@@ -1010,6 +1154,150 @@
       "repoPath": "media/background-store/scenes/clay-niche-dusk-sway.mp4"
     },
     {
+      "id": "clay-object-dawn-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "object",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-object-dawn.jpg",
+        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 420527,
+      "sha256": "1c040aab7d17770e8c63cef4e7b0a140bf265669d34b9bf9568c0f8b92c9622a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.38,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.421,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-object-dawn-push.mp4"
+    },
+    {
+      "id": "clay-object-dawn-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "object",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-object-dawn.jpg",
+        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202342,
+      "sha256": "c2a6c86531e327939f10276e8116c2998fb026d17bfc7e0dfd6525410ffa3061",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.9,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.436,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-object-dawn-sway.mp4"
+    },
+    {
+      "id": "clay-orchard-dusk-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
+        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 466748,
+      "sha256": "f6682a64e93b611b44ff918acf375f80e0ae59b5d0a090e6ed0bb905f58250c4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-orchard-dusk-push.mp4"
+    },
+    {
+      "id": "clay-orchard-dusk-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
+        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 213676,
+      "sha256": "8b662c9aaaed2fa6642bf65c8d38eede565c7fb9f1033009d8e7830d45ed3b3e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.51,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.513,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-orchard-dusk-sway.mp4"
+    },
+    {
       "id": "clay-prayer-corner-dusk-push",
       "topic": "dua",
       "family": "clay",
@@ -1226,6 +1514,78 @@
       "repoPath": "media/background-store/scenes/clay-room-day-sway.mp4"
     },
     {
+      "id": "clay-ruins-dawn-push",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
+        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 457624,
+      "sha256": "ebe7ee81480a16ad3f2cb86bd78ef9b0350cdc576311dba4c1879c7e9a3c2763",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.49,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.341,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-dawn-push.mp4"
+    },
+    {
+      "id": "clay-ruins-dawn-sway",
+      "topic": "hadith",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
+        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 222956,
+      "sha256": "dbe420d2fed9fa4351558e9ddc414100b634b59ac2ea8d403d3429dd715b4553",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.53,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.351,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-dawn-sway.mp4"
+    },
+    {
       "id": "clay-shelf-beads-morning-push",
       "topic": "adhkar",
       "family": "clay",
@@ -1440,6 +1800,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-sway.mp4"
+    },
+    {
+      "id": "clay-street-morning-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-morning.jpg",
+        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 443422,
+      "sha256": "6c7cbf53b8f3d6a8fd1efaeddf1c05d3bf4ec9c85255d6624b62db6839d34add",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.364,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-morning-push.mp4"
+    },
+    {
+      "id": "clay-street-morning-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "street",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-morning.jpg",
+        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 192318,
+      "sha256": "d751c8af0aca46f45ff8f02a58363ccbc0b36388c0a9a0e3d0b43620857f73d3",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.13,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.373,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-morning-sway.mp4"
     },
     {
       "id": "clay-wall-dawn-push",
@@ -3816,6 +4248,78 @@
       "repoPath": "media/background-store/scenes/kids-classroom-day-sway.mp4"
     },
     {
+      "id": "kids-forest-dusk-push",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
+        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 444313,
+      "sha256": "252bfb0a40df2109d699bc58a04d7134f166f80599816123aa0a7532356421ff",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.59,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.386,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-dusk-push.mp4"
+    },
+    {
+      "id": "kids-forest-dusk-sway",
+      "topic": "dua",
+      "family": "kids",
+      "subject": "forest",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
+        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 194266,
+      "sha256": "39628472fc17ccc439c18cca2e931cd33b7245164a388be84c6750273c17eb25",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.64,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.395,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-forest-dusk-sway.mp4"
+    },
+    {
       "id": "kids-forest-path-pan",
       "topic": "kids",
       "family": "kids",
@@ -4174,6 +4678,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/kids-kite-field-dusk-sway.mp4"
+    },
+    {
+      "id": "kids-market-day-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-market-day.jpg",
+        "plateSha256": "9e071e835985f6d8d46aaf23ec848b4625db172ad7f280fccf6a7af33628067c",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 626415,
+      "sha256": "bcf02662f3c26482622a2a96799633c1397440886d6d749198c5dce1781c5638",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.3,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-market-day-push.mp4"
+    },
+    {
+      "id": "kids-market-day-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-market-day.jpg",
+        "plateSha256": "9e071e835985f6d8d46aaf23ec848b4625db172ad7f280fccf6a7af33628067c",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 252516,
+      "sha256": "53081914a396875590f21a9980656780442c5abb885976031f68cba1727c3173",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.04,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.307,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-market-day-sway.mp4"
     },
     {
       "id": "kids-mosque-courtyard-day-pan",
@@ -5436,6 +6012,78 @@
       "repoPath": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4"
     },
     {
+      "id": "painted-courtyard-morning-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
+        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 456033,
+      "sha256": "1ef57a90dd437e1335179f05c63512f081e5fc27ca27cf57306f8a65a7818988",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.74,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.225,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-courtyard-morning-push.mp4"
+    },
+    {
+      "id": "painted-courtyard-morning-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
+        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202482,
+      "sha256": "8dcec72beb0407dd2dae550c2b8e72518e8c01a31d8de3103c66c247330af794",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.228,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-courtyard-morning-sway.mp4"
+    },
+    {
       "id": "painted-courtyard-night-push",
       "topic": "general",
       "family": "painted",
@@ -5760,6 +6408,78 @@
       "repoPath": "media/background-store/scenes/painted-dunes-stars-sway.mp4"
     },
     {
+      "id": "painted-harbour-morning-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-morning.jpg",
+        "plateSha256": "c6776c948277ba28f6efe5a65542b643efe276e954b694b4e8f1a1081df73adb",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 504434,
+      "sha256": "932269d23f82c404ffa3f8d4f8c235befdf7f44605f633468533c7f4479b9adc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.16,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.231,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-morning-push.mp4"
+    },
+    {
+      "id": "painted-harbour-morning-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-morning.jpg",
+        "plateSha256": "c6776c948277ba28f6efe5a65542b643efe276e954b694b4e8f1a1081df73adb",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 229323,
+      "sha256": "5a1a23a76f9fa06c8d48ba6d008d9aa77b8763cd6270acec8169a4430aa60f46",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.6,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.238,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-morning-sway.mp4"
+    },
+    {
       "id": "painted-harbour-night-pan",
       "topic": "general",
       "family": "painted",
@@ -5866,6 +6586,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-harbour-night-sway.mp4"
+    },
+    {
+      "id": "painted-interior-dusk-push",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
+        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 399090,
+      "sha256": "67b5323249fe9d61fb0844012d52a0ea515ee64f513681fc2007720451affba7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.25,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.32,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-dusk-push.mp4"
+    },
+    {
+      "id": "painted-interior-dusk-sway",
+      "topic": "hadith",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
+        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198480,
+      "sha256": "67522d40c4942eddd265996460e4ad278da86055454ef8c34ec5b416727c8ac7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.11,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.313,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-interior-dusk-sway.mp4"
     },
     {
       "id": "painted-interior-lamp-night-pan",
@@ -8320,6 +9112,150 @@
       "repoPath": "media/background-store/scenes/paper-room-table-night-sway.mp4"
     },
     {
+      "id": "paper-shore-dusk-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
+        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 485002,
+      "sha256": "f757d40d2065aad4f43fcea76709ef687672bacda99b7c76fff556ba287798e0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.93,
+        "changingPairs": 45.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.288,
+        "floor": 0.08
+      },
+      "refusal": "motion 45.8% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-shore-dusk-push.mp4"
+    },
+    {
+      "id": "paper-shore-dusk-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
+        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 256694,
+      "sha256": "cf90673a131535cefa1b945cd72d3b3d903793926722ae0812dc956b03756b3c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.06,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.294,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-shore-dusk-sway.mp4"
+    },
+    {
+      "id": "paper-valley-morning-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-valley-morning.jpg",
+        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 427980,
+      "sha256": "fbd24ba15b810699ae22d16841baebb113d22981d5d4e171b8de146309e01f51",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.48,
+        "changingPairs": 29.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.304,
+        "floor": 0.08
+      },
+      "refusal": "motion 29.2% under the 50% floor",
+      "repoPath": "media/background-store/scenes/paper-valley-morning-push.mp4"
+    },
+    {
+      "id": "paper-valley-morning-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "landscape",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-valley-morning.jpg",
+        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 239252,
+      "sha256": "a56e20e76264fac8509f4d462e5f21ab3a11a500e4804e4408e42fca317316e1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.05,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.316,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-valley-morning-sway.mp4"
+    },
+    {
       "id": "quran-gate-dusk-pull",
       "topic": "quran",
       "family": "paper-cut",
@@ -8608,6 +9544,150 @@
       "repoPath": "media/background-store/scenes/shadow-city-dusk-sway.mp4"
     },
     {
+      "id": "shadow-city-morning-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-morning.jpg",
+        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 353341,
+      "sha256": "275e3511609e806c728a53fbc49220c7bd2779a04e4a399a1ed324a00e8617ce",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.79,
+        "changingPairs": 33.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.66,
+        "floor": 0.08
+      },
+      "refusal": "motion 33.3% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-city-morning-push.mp4"
+    },
+    {
+      "id": "shadow-city-morning-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-morning.jpg",
+        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 170104,
+      "sha256": "40238b64e30c746bae6b7c0c46dd8c8345cd5a70f154ecbea56bda0147ab238a",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.03,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.67,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-morning-sway.mp4"
+    },
+    {
+      "id": "shadow-city-night-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-night.jpg",
+        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 329689,
+      "sha256": "a6a21356cb665c8b15e0e310f06ef43fdcaed0726fa1cb74152782cb64abbbbd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.34,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.611,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-night-push.mp4"
+    },
+    {
+      "id": "shadow-city-night-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-night.jpg",
+        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 163575,
+      "sha256": "a54068f4e5328130d1b2fefef92a12afd24320f12cdb2379947ee2b41a08c766",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.48,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.613,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-night-sway.mp4"
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "topic": "general",
       "family": "shadow",
@@ -8894,6 +9974,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-gate-dawn-sway.mp4"
+    },
+    {
+      "id": "shadow-interior-dusk-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
+        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 455114,
+      "sha256": "d5b5c73a8d6dfb0ee494d023b0826888ae834f9e3a3e201d1a606827099b9701",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.38,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.617,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-interior-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-interior-dusk-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
+        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 212712,
+      "sha256": "010eac5ee341184e8dda28d20647cb0e88671f89a0bf85b0c1aaa00d744117ab",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 10.85,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.617,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-interior-dusk-sway.mp4"
     },
     {
       "id": "shadow-interior-rain-push",
@@ -9972,1014 +11124,6 @@
         "floor": 0.08
       },
       "refusal": null
-    },
-    {
-      "id": "clay-object-dawn-push",
-      "topic": "hadith",
-      "family": "clay",
-      "subject": "object",
-      "mood": "calm",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-object-dawn.jpg",
-        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 420527,
-      "sha256": "1c040aab7d17770e8c63cef4e7b0a140bf265669d34b9bf9568c0f8b92c9622a",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.38,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.421,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-object-dawn-push.mp4"
-    },
-    {
-      "id": "clay-object-dawn-sway",
-      "topic": "hadith",
-      "family": "clay",
-      "subject": "object",
-      "mood": "reflective",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-object-dawn.jpg",
-        "plateSha256": "a026db40e6e62c9331cfc4164856a0570596fd854c99cbbdc868e3a6a61ab527",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 202342,
-      "sha256": "c2a6c86531e327939f10276e8116c2998fb026d17bfc7e0dfd6525410ffa3061",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.9,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.436,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-object-dawn-sway.mp4"
-    },
-    {
-      "id": "shadow-interior-dusk-push",
-      "topic": "dua",
-      "family": "shadow",
-      "subject": "interior",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
-        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 455114,
-      "sha256": "d5b5c73a8d6dfb0ee494d023b0826888ae834f9e3a3e201d1a606827099b9701",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 6.38,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.617,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/shadow-interior-dusk-push.mp4"
-    },
-    {
-      "id": "shadow-interior-dusk-sway",
-      "topic": "dua",
-      "family": "shadow",
-      "subject": "interior",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-interior-dusk.jpg",
-        "plateSha256": "b44b7fcf67770879593ac6d04f0262a1bf5234b9ea636696f80839cdd3033606",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 212712,
-      "sha256": "010eac5ee341184e8dda28d20647cb0e88671f89a0bf85b0c1aaa00d744117ab",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 10.85,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.617,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/shadow-interior-dusk-sway.mp4"
-    },
-    {
-      "id": "clay-city-dawn-push",
-      "topic": "dua",
-      "family": "clay",
-      "subject": "city",
-      "mood": "calm",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-city-dawn.jpg",
-        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 453815,
-      "sha256": "7019ab7beb7f30c0662142b32ae60e42c497059fc7ba2cace8a3dd5c77473fcd",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.03,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.305,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-city-dawn-push.mp4"
-    },
-    {
-      "id": "clay-city-dawn-sway",
-      "topic": "dua",
-      "family": "clay",
-      "subject": "city",
-      "mood": "reflective",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-city-dawn.jpg",
-        "plateSha256": "b8da1b702c777d8f37e3278daab4f0893718ace6ab0ebcbfaea51ace09312825",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 197237,
-      "sha256": "2b6396e441ef685161eebd4d6ab8628005c54a9dbb249afbf3880df36fe0b40b",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 7.27,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.315,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-city-dawn-sway.mp4"
-    },
-    {
-      "id": "painted-interior-dusk-push",
-      "topic": "hadith",
-      "family": "painted",
-      "subject": "interior",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
-        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 399090,
-      "sha256": "67b5323249fe9d61fb0844012d52a0ea515ee64f513681fc2007720451affba7",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.25,
-        "changingPairs": 83.3,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.32,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/painted-interior-dusk-push.mp4"
-    },
-    {
-      "id": "painted-interior-dusk-sway",
-      "topic": "hadith",
-      "family": "painted",
-      "subject": "interior",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/painted-interior-dusk.jpg",
-        "plateSha256": "1f33b72e0d20130cdab434a01aadb58898dcb39628cca69581870224fc541d91",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 198480,
-      "sha256": "67522d40c4942eddd265996460e4ad278da86055454ef8c34ec5b416727c8ac7",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.11,
-        "changingPairs": 83.3,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.313,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/painted-interior-dusk-sway.mp4"
-    },
-    {
-      "id": "shadow-city-night-push",
-      "topic": "dua",
-      "family": "shadow",
-      "subject": "city",
-      "mood": "calm",
-      "timeOfDay": "night",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-city-night.jpg",
-        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 329689,
-      "sha256": "a6a21356cb665c8b15e0e310f06ef43fdcaed0726fa1cb74152782cb64abbbbd",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.34,
-        "changingPairs": 79.2,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.611,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/shadow-city-night-push.mp4"
-    },
-    {
-      "id": "shadow-city-night-sway",
-      "topic": "dua",
-      "family": "shadow",
-      "subject": "city",
-      "mood": "reflective",
-      "timeOfDay": "night",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-city-night.jpg",
-        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 163575,
-      "sha256": "a54068f4e5328130d1b2fefef92a12afd24320f12cdb2379947ee2b41a08c766",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.48,
-        "changingPairs": 87.5,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.613,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/shadow-city-night-sway.mp4"
-    },
-    {
-      "id": "clay-ruins-dawn-push",
-      "topic": "hadith",
-      "family": "clay",
-      "subject": "ruins",
-      "mood": "calm",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
-        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 457624,
-      "sha256": "ebe7ee81480a16ad3f2cb86bd78ef9b0350cdc576311dba4c1879c7e9a3c2763",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.49,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.341,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-ruins-dawn-push.mp4"
-    },
-    {
-      "id": "clay-ruins-dawn-sway",
-      "topic": "hadith",
-      "family": "clay",
-      "subject": "ruins",
-      "mood": "reflective",
-      "timeOfDay": "dawn",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-ruins-dawn.jpg",
-        "plateSha256": "0089fb1e353818231dc525a88a3422001163f08ee2f58eb412886cb4399cd114",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 222956,
-      "sha256": "dbe420d2fed9fa4351558e9ddc414100b634b59ac2ea8d403d3429dd715b4553",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 5.53,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.351,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-ruins-dawn-sway.mp4"
-    },
-    {
-      "id": "kids-forest-dusk-push",
-      "topic": "dua",
-      "family": "kids",
-      "subject": "forest",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
-        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 444313,
-      "sha256": "252bfb0a40df2109d699bc58a04d7134f166f80599816123aa0a7532356421ff",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 2.59,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.386,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/kids-forest-dusk-push.mp4"
-    },
-    {
-      "id": "kids-forest-dusk-sway",
-      "topic": "dua",
-      "family": "kids",
-      "subject": "forest",
-      "mood": "reflective",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/kids-forest-dusk.jpg",
-        "plateSha256": "00f9fbef905f50b4eddfbd56e6e87360a4dc8bab29930e8a52059a3d5c526006",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 194266,
-      "sha256": "39628472fc17ccc439c18cca2e931cd33b7245164a388be84c6750273c17eb25",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.64,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.395,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/kids-forest-dusk-sway.mp4"
-    },
-    {
-      "id": "clay-market-morning-push",
-      "topic": "general",
-      "family": "clay",
-      "subject": "place",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-market-morning.jpg",
-        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 457579,
-      "sha256": "2a6538e56b1fe1c0d9b77ed19528e019cf777a6d1db404bca5bfcf2072c2576c",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.37,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.398,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-market-morning-push.mp4"
-    },
-    {
-      "id": "clay-market-morning-sway",
-      "topic": "general",
-      "family": "clay",
-      "subject": "place",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-market-morning.jpg",
-        "plateSha256": "6ba7b26b24ba6b7c1aef04a02aaa3f25b88b985a4f13c71e808b5efff752bcc1",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 203286,
-      "sha256": "b210e7b2d995e89be66a08b20fd880ca2ae672931cedf007b7916e002adb383c",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 8.21,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.407,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-market-morning-sway.mp4"
-    },
-    {
-      "id": "shadow-city-morning-push",
-      "topic": "general",
-      "family": "shadow",
-      "subject": "city",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-city-morning.jpg",
-        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 353341,
-      "sha256": "275e3511609e806c728a53fbc49220c7bd2779a04e4a399a1ed324a00e8617ce",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 1.79,
-        "changingPairs": 33.3,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.66,
-        "floor": 0.08
-      },
-      "refusal": "motion 33.3% under the 50% floor",
-      "repoPath": "media/background-store/scenes/shadow-city-morning-push.mp4"
-    },
-    {
-      "id": "shadow-city-morning-sway",
-      "topic": "general",
-      "family": "shadow",
-      "subject": "city",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/shadow-city-morning.jpg",
-        "plateSha256": "757be86339034036b407ce662a2aa66826e12dd038277c7da889a37dc019bc72",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 170104,
-      "sha256": "40238b64e30c746bae6b7c0c46dd8c8345cd5a70f154ecbea56bda0147ab238a",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.03,
-        "changingPairs": 83.3,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.67,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/shadow-city-morning-sway.mp4"
-    },
-    {
-      "id": "clay-street-morning-push",
-      "topic": "general",
-      "family": "clay",
-      "subject": "street",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-street-morning.jpg",
-        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 443422,
-      "sha256": "6c7cbf53b8f3d6a8fd1efaeddf1c05d3bf4ec9c85255d6624b62db6839d34add",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.96,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.364,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-street-morning-push.mp4"
-    },
-    {
-      "id": "clay-street-morning-sway",
-      "topic": "general",
-      "family": "clay",
-      "subject": "street",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-street-morning.jpg",
-        "plateSha256": "ddc37f6646618522e0d1528dfdc68e0cba08205668b88fcd611155e246e515cc",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 192318,
-      "sha256": "d751c8af0aca46f45ff8f02a58363ccbc0b36388c0a9a0e3d0b43620857f73d3",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 8.13,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.373,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-street-morning-sway.mp4"
-    },
-    {
-      "id": "paper-valley-morning-push",
-      "topic": "general",
-      "family": "paper",
-      "subject": "landscape",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/paper-valley-morning.jpg",
-        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 427980,
-      "sha256": "fbd24ba15b810699ae22d16841baebb113d22981d5d4e171b8de146309e01f51",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 1.48,
-        "changingPairs": 29.2,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.304,
-        "floor": 0.08
-      },
-      "refusal": "motion 29.2% under the 50% floor",
-      "repoPath": "media/background-store/scenes/paper-valley-morning-push.mp4"
-    },
-    {
-      "id": "paper-valley-morning-sway",
-      "topic": "general",
-      "family": "paper",
-      "subject": "landscape",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/paper-valley-morning.jpg",
-        "plateSha256": "043d897422d41a23f05270a21d38d00b68cef97e79c9e638e0d1fd34ffd0cb49",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 239252,
-      "sha256": "a56e20e76264fac8509f4d462e5f21ab3a11a500e4804e4408e42fca317316e1",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.05,
-        "changingPairs": 79.2,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.316,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/paper-valley-morning-sway.mp4"
-    },
-    {
-      "id": "clay-orchard-dusk-push",
-      "topic": "general",
-      "family": "clay",
-      "subject": "forest",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
-        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 466748,
-      "sha256": "f6682a64e93b611b44ff918acf375f80e0ae59b5d0a090e6ed0bb905f58250c4",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.96,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.493,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-orchard-dusk-push.mp4"
-    },
-    {
-      "id": "clay-orchard-dusk-sway",
-      "topic": "general",
-      "family": "clay",
-      "subject": "forest",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
-        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 213676,
-      "sha256": "8b662c9aaaed2fa6642bf65c8d38eede565c7fb9f1033009d8e7830d45ed3b3e",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 9.51,
-        "changingPairs": 95.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.513,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/clay-orchard-dusk-sway.mp4"
-    },
-    {
-      "id": "painted-courtyard-morning-push",
-      "topic": "general",
-      "family": "painted",
-      "subject": "interior",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
-        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 456033,
-      "sha256": "1ef57a90dd437e1335179f05c63512f081e5fc27ca27cf57306f8a65a7818988",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 4.74,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.225,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/painted-courtyard-morning-push.mp4"
-    },
-    {
-      "id": "painted-courtyard-morning-sway",
-      "topic": "general",
-      "family": "painted",
-      "subject": "interior",
-      "mood": "calm",
-      "timeOfDay": "morning",
-      "recipe": {
-        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
-        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 202482,
-      "sha256": "8dcec72beb0407dd2dae550c2b8e72518e8c01a31d8de3103c66c247330af794",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 6.68,
-        "changingPairs": 100,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.228,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/painted-courtyard-morning-sway.mp4"
-    },
-    {
-      "id": "paper-shore-dusk-push",
-      "topic": "general",
-      "family": "paper",
-      "subject": "water",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
-        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
-        "move": "push",
-        "breath": 0.016,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 485002,
-      "sha256": "f757d40d2065aad4f43fcea76709ef687672bacda99b7c76fff556ba287798e0",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 1.93,
-        "changingPairs": 45.8,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.288,
-        "floor": 0.08
-      },
-      "refusal": "motion 45.8% under the 50% floor",
-      "repoPath": "media/background-store/scenes/paper-shore-dusk-push.mp4"
-    },
-    {
-      "id": "paper-shore-dusk-sway",
-      "topic": "general",
-      "family": "paper",
-      "subject": "water",
-      "mood": "calm",
-      "timeOfDay": "dusk",
-      "recipe": {
-        "plate": "media/background-store/plates/paper-shore-dusk.jpg",
-        "plateSha256": "811758a935934ce9126c6399648db4a35b6be101738d53231d0eb1af851887d6",
-        "move": "sway-gentle",
-        "breath": 0.014,
-        "grain": 4,
-        "seconds": 5
-      },
-      "fileSeconds": 5,
-      "bytes": 256694,
-      "sha256": "cf90673a131535cefa1b945cd72d3b3d903793926722ae0812dc956b03756b3c",
-      "delivery": {
-        "width": 1080,
-        "height": 1920,
-        "fps": 30
-      },
-      "motion": {
-        "frames": 25,
-        "medianDiff": 3.06,
-        "changingPairs": 91.7,
-        "floor": 50
-      },
-      "chroma": {
-        "meanSaturation": 0.294,
-        "floor": 0.08
-      },
-      "refusal": null,
-      "repoPath": "media/background-store/scenes/paper-shore-dusk-sway.mp4"
     }
   ]
 }

@@ -642,6 +642,16 @@
       "motionScore": 0.958
     },
     {
+      "id": "kids-market-day-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-market-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-market-day.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-mosque-courtyard-day-pan",
       "family": "kids",
       "register": null,
@@ -820,6 +830,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-dunes-stars.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.625
+    },
+    {
+      "id": "painted-harbour-morning-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-harbour-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-harbour-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "painted-harbour-night-pan",
@@ -1749,15 +1769,16 @@
       "topic": "general",
       "plateIds": [
         "painted-desert-campfire-night-pan",
+        "painted-harbour-morning-push",
         "painted-harbour-night-pan",
-        "painted-interior-lamp-night-pan",
-        "painted-interior-morning-sway"
+        "painted-interior-lamp-night-pan"
       ]
     },
     {
       "id": "fam-painted-general-4",
       "topic": "general",
       "plateIds": [
+        "painted-interior-morning-sway",
         "painted-mountain-window-night-pan",
         "painted-ruins-lantern-night-pan",
         "painted-street-lantern-night-pan"
