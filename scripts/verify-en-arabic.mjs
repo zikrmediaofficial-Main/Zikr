@@ -147,16 +147,37 @@ async function renderArabicStrings(browser, url, token) {
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
-    // The copy these routes own arrives after hydration; wait for the network to settle, then give
-    // the render one beat. A fixed wait rather than networkidle, which never settles on a page that
-    // streams or polls.
-    await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
-    await page.waitForTimeout(1500);
-    const lines = await page.evaluate(() => document.body?.innerText ?? "");
-    return lines
+    // Wait for the content, not for the load event. The load event fires before the client-side
+    // read that fills these pages has landed, and a count taken then measures a skeleton. Poll the
+    // rendered text until it stops growing, so a page that fills in three waves is counted after
+    // the last one rather than after the first.
+    let text = "";
+    let previousLength = -1;
+    let stable = 0;
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      await page.waitForTimeout(400);
+      text = await page.evaluate(() => {
+        // The main content, not the whole body: the nav and footer are the same on every route, so
+        // counting the body lets a page with an empty main - a compass that needs geolocation, a
+        // puzzle that needs a signed-in child - read as a page with no Arabic rather than a page
+        // that did not render. Measured 2026-12-21: /en/qibla and /en/kids/puzzle rendered 518
+        // characters of body text and an empty main.
+        const main = document.querySelector("main");
+        return (main ?? document.body)?.innerText ?? "";
+      });
+      if (text.length === previousLength) {
+        stable += 1;
+        if (stable >= 3) break;
+      } else {
+        stable = 0;
+        previousLength = text.length;
+      }
+    }
+    const strings = text
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && ARABIC.test(line) && !ALWAYS_ALLOWED.has(line) && !line.startsWith("©"));
+    return { strings, textLength: text.length };
   } finally {
     await context.close();
   }
@@ -227,10 +248,25 @@ if (needsRender.length) {
     for (const result of needsRender) {
       const url = `${BASE}/en${result.path === "/" ? "" : result.path}`;
       try {
-        const strings = await renderArabicStrings(browser, url, TOKEN);
-        result.rendered = true;
-        result.strings = strings;
-        result.count = strings.length;
+        const { strings, textLength } = await renderArabicStrings(browser, url, TOKEN);
+        // A page that renders almost nothing has not been measured, whatever its count is. An empty
+        // body, a spinner and an error boundary all read as "no Arabic" and that zero is the most
+        // dangerous number in this file: it would ratchet a budget down to the size of a broken page.
+        if (textLength < 200) {
+          result.renderFailed = `the rendered main content carried ${textLength} characters, so it is empty or still loading`;
+        } else if (strings.length < result.count) {
+          // Named, not failed: the raw HTML also carries hidden streamed copies and text that the
+          // browser paints as an image, so a lower rendered count is expected on most routes. It is
+          // reported so a route where the difference is large gets looked at.
+          result.renderBelowRaw = result.count;
+          result.rendered = true;
+          result.strings = strings;
+          result.count = strings.length;
+        } else {
+          result.rendered = true;
+          result.strings = strings;
+          result.count = strings.length;
+        }
       } catch (error) {
         result.renderFailed = error?.message ?? String(error);
       }
