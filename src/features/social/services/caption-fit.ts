@@ -1,10 +1,13 @@
 /**
  * Fit a caption out of whole lines.
  *
- * The owner's rule (2026-12-21) is that a caption is 200 characters in total, including spaces,
- * and that anything which does not fit goes in the video's own description. The obvious
- * implementation - cut the finished string at 200 - ends mid-word and mid-sentence, which is worse
- * than a shorter caption that reads, so the fit happens on the line list before it is joined.
+ * A caption is 200 characters in total, including spaces, and anything that does not fit goes in the
+ * video's own description. The 200 is a choice made here, not a number of his: no message from him
+ * sets it, and it sits well under every platform's caption limit (TikTok and Instagram cut at 2200),
+ * so nothing downstream depends on it. It was written down as his rule on 2026-12-21, and it is not.
+ *
+ * The obvious implementation - cut the finished string at 200 - ends mid-word and mid-sentence, which
+ * is worse than a shorter caption that reads, so the fit happens on the line list before it is joined.
  *
  * A line either fits or it moves. Nothing is ever cut, so nothing is ever half a sentence.
  *
