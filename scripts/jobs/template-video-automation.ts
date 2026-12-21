@@ -7858,6 +7858,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               content: request.content,
               renderDurationMs: rendered.renderDurationMs,
               templateVersion: request.template_version ?? null,
+              // The category picks the duration envelope: a quran film is measured from its recitation
+              // floor to the render ceiling, not against the 25-30s shorts envelope it can never meet.
+              category: request.category,
             }),
           )
         : null;

@@ -1,0 +1,139 @@
+/**
+ * Which quran films the floor applies to, and where the seeder refuses a span it cannot fill.
+ *
+ * The quran window has a floor of its own (QURAN_MIN_NARRATION_SECONDS, 30) and the render ceiling above it.
+ * The floor is a floor on a SPAN - a passage somebody chose out of a chapter - and not on a film, because a
+ * whole chapter's length is the surah's: Al-Ikhlas is 25.4 seconds and Al-Kawthar 26.6, and holding those to
+ * a thirty-second floor would refuse three of the bundled chapters for being the length they are.
+ *
+ * So two things have to hold, and both are checked here:
+ *   1. the gate tells a span from a whole chapter by reading the row, not by reading the category: a window
+ *      writes quranWindow and the two cut points, a chapter writes neither;
+ *   2. the seeder refuses a span whose own recitation cannot reach the floor, before a row exists, rather
+ *      than letting the render spend three attempts to be refused for the length it was cut to.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  QURAN_FILM_MAX_SECONDS,
+  QURAN_FILM_MIN_SECONDS,
+} from "../../src/features/videos/services/video-auto-approval";
+import {
+  decideFromRender,
+  factsFromRenderContent,
+} from "../../src/features/videos/services/video-auto-approval-wiring";
+import { QURAN_MIN_NARRATION_SECONDS } from "../../src/features/videos/services/quran-verse-span";
+
+/** The QA snapshot shape the render writes: the film's own reported length, then the picture numbers. */
+const qaFor = (durationSeconds: number) => ({
+  media: { durationSeconds },
+  measurements: { firstFrameLuma: 41, motionShare: 0.85 },
+});
+
+const baseContent = (durationSeconds: number) => ({
+  sourceLabel: "Tanzil",
+  reciterSource: "aqib-azeez-cc0",
+  audioUrl: "bundled-quran://surah/112",
+  autoApprovalVerseCheck: { state: "match", detail: "4 of 4 ayahs matched" },
+  videoTechnicalQa: qaFor(durationSeconds),
+});
+
+// --- the facts the gate reads off the row ---
+
+const spanRow = factsFromRenderContent({
+  title: "سورة الإخلاص، الآيات ١-٢",
+  description: "سورة الإخلاص، الآيات ١-٢ من مصحف ذِكر.",
+  content: {
+    ...baseContent(15.367),
+    quranWindow: { fromAyah: 1, toAyah: 2 },
+    audioStartMs: 0,
+    audioEndMs: 14_510,
+  },
+  renderDurationMs: 15_367,
+  templateVersion: "manual-episode-v1",
+  category: "quran",
+});
+assert.equal(spanRow.media.quranSpan, true, "a row that names a window and its cut points is a span");
+
+const chapterRow = factsFromRenderContent({
+  title: "سورة الإخلاص — الآيات ١-٤",
+  description: "تلاوة كاملة لسورة الإخلاص من مصحف ذِكر.",
+  content: baseContent(25.443),
+  renderDurationMs: 25_443,
+  templateVersion: "manual-episode-v1",
+  category: "quran",
+});
+assert.equal(chapterRow.media.quranSpan, undefined, "a row that names no window is the whole chapter, not a span of it");
+
+// A window that carried no cut points is still a span: the row named the passage it films.
+const windowOnly = factsFromRenderContent({
+  title: "سورة المسد، الآية ٥",
+  description: "سورة المسد، الآية ٥ من مصحف ذِكر.",
+  content: { ...baseContent(10), quranWindow: { fromAyah: 5, toAyah: 5 } },
+  renderDurationMs: 10_000,
+  templateVersion: "manual-episode-v1",
+  category: "quran",
+});
+assert.equal(windowOnly.media.quranSpan, true);
+
+// --- the decisions those rows produce ---
+
+const refusedSpan = decideFromRender(spanRow);
+assert.equal(refusedSpan.approved, false, "15.4 seconds of a chosen passage is under the floor");
+assert.equal(!refusedSpan.approved && refusedSpan.gate, "media");
+assert.match(!refusedSpan.approved ? refusedSpan.reason : "", /15\.4s long/);
+const refusedThreshold =
+  refusedSpan.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
+assert.match(
+  refusedThreshold,
+  new RegExp(`quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s`),
+  "the record names the quran span window, so the refusal can be re-examined against the rule that produced it",
+);
+assert.equal(QURAN_FILM_MIN_SECONDS, QURAN_MIN_NARRATION_SECONDS, "the gate's floor is the recitation floor, not a second number");
+
+const approvedChapter = decideFromRender(chapterRow);
+assert.equal(
+  approvedChapter.approved,
+  true,
+  "Al-Ikhlas filmed whole is 25.4 seconds and is a film: the span floor has nothing to say about it",
+);
+
+// The other film from 2026-12-21: the first attempt measured 33.4 seconds, which the shorts envelope refused
+// and the quran window does not.
+const firstAttempt = decideFromRender(
+  factsFromRenderContent({
+    title: "سورة المسد، الآية ٥",
+    description: "سورة المسد، الآية ٥ من مصحف ذِكر.",
+    content: {
+      ...baseContent(33.4),
+      audioUrl: "bundled-quran://surah/111",
+      quranWindow: { fromAyah: 5, toAyah: 5 },
+      audioStartMs: 34_860,
+      audioEndMs: 39_760,
+    },
+    renderDurationMs: 33_400,
+    templateVersion: "manual-episode-v1",
+    category: "quran",
+  }),
+);
+assert.equal(firstAttempt.approved, true, "33.4 seconds is inside the quran window");
+
+// A non-quran film is still measured against the shorts envelope, so the new window did not loosen anything.
+const shortsFilm = decideFromRender(
+  factsFromRenderContent({
+    title: "ذكر الصباح",
+    description: "ذكر الصباح من أذكار الصباح.",
+    content: baseContent(33.4),
+    renderDurationMs: 33_400,
+    templateVersion: "manual-episode-v1",
+    category: "adhkar",
+  }),
+);
+assert.equal(shortsFilm.approved, false, "the same 33.4 seconds is still refused for an adhkar film");
+const shortsThreshold = shortsFilm.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
+assert.match(shortsThreshold, /^25-30s/, "and the record still names the shorts envelope");
+
+console.log(
+  "quran-film-window-floor: the floor is a span rule and a whole chapter is measured against the ceiling",
+);

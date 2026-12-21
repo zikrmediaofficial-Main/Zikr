@@ -23,7 +23,7 @@ import {
   type FilmAudioProvenance,
 } from "../../media/services/video-audio-source";
 import { type RenderLengthClass } from "./legacy-render-envelope";
-import { MEDIA_MAX_LONG_FORM_SECONDS } from "./video-frame-diversity";
+import { MEDIA_MAX_DURATION_SECONDS, MEDIA_MAX_LONG_FORM_SECONDS } from "./video-frame-diversity";
 
 export type AutoApprovalGateId = "verses" | "audioRights" | "copy" | "media";
 
@@ -46,7 +46,13 @@ export type AutoApprovalDecision =
   | { approved: true; record: AutoApprovalRecord }
   | { approved: false; gate: AutoApprovalGateId; record: AutoApprovalRecord; reason: string };
 
-export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v2";
+/**
+ * The version is bumped whenever a gate measures something different, because a record is only worth keeping
+ * if a reader can tell which rule produced it. v3 is the quran window: a v2 record on a quran film was judged
+ * against the 25-30 second shorts window, and reading it as if it had been judged against the quran one would
+ * say a film passed a rule it never met.
+ */
+export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v3";
 /**
  * The ceiling the factory films at, and the floor under it.
  *
@@ -61,6 +67,25 @@ export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v2";
  */
 export const AUTO_FILM_MIN_SECONDS = 25;
 export const AUTO_FILM_MAX_SECONDS = 30;
+/**
+ * The quran window, which cannot be the shorts one, and where its floor lands.
+ *
+ * The same pipeline requires at least QURAN_MIN_NARRATION_SECONDS of recitation in a quran film, so a film
+ * that satisfies its own floor sits at the shorts ceiling and any tail puts it over: the two rules could not
+ * both be met, and on 21 December one film failed in one direction on its first render (33.4s) and the other
+ * on its second (10.0s). A quran film is measured from its own floor to the ceiling the P08 technical QA
+ * already applies to every render, which is the same 135 the render envelope uses.
+ *
+ * The floor is a floor on a span, not on a film, and that is the short-surah rule. A span is a passage the
+ * seeder chose out of a chapter, and a passage under thirty seconds is the thing QURAN_MIN_NARRATION_SECONDS
+ * exists to refuse: too little recitation to be worth a film. A whole chapter is not a choice, it is the
+ * surah - Al-Ikhlas is 25.4 seconds and Al-Kawthar 26.6 - and holding those to a thirty-second floor would
+ * refuse three of the bundled chapters for being the length they are. So a whole chapter is filmed whole and
+ * measured only against the ceiling, and a span that cannot reach the floor is refused at the seeder rather
+ * than rendered and refused here.
+ */
+export const QURAN_FILM_MIN_SECONDS = 30;
+export const QURAN_FILM_MAX_SECONDS = MEDIA_MAX_DURATION_SECONDS;
 /** A frame this dark is a poster frame a viewer swipes past; the shipped card films measured 3.8. */
 export const AUTO_FILM_MIN_FIRST_FRAME_LUMA = 12;
 /** Below this share of moving frames a film measures as a still. */
@@ -96,6 +121,13 @@ export type AutoApprovalInput = {
     firstFrameLuma: number;
     motionShare: number;
     lengthClass?: RenderLengthClass;
+    /** The row's category, which decides which duration envelope applies: quran has its own. */
+    category?: string;
+    /**
+     * Whether this film is a span cut out of a chapter rather than the chapter itself. A quran span is held
+     * to the recitation floor; a whole chapter is not, because its length is the surah's.
+     */
+    quranSpan?: boolean;
   };
 };
 
@@ -158,13 +190,32 @@ function copyGate(copy: AutoApprovalInput["copy"]): AutoApprovalGate {
  * the shorts window does not apply to it. The picture measurements below still apply to both: a poster
  * frame and a still film are defects in either class.
  */
-function durationEnvelope(lengthClass: RenderLengthClass): { min: number; max: number; words: string } {
+function durationEnvelope(
+  lengthClass: RenderLengthClass,
+  quran?: { span: boolean },
+): { min: number; max: number; words: string } {
   if (lengthClass === "long") {
     return {
       min: 0,
       max: MEDIA_MAX_LONG_FORM_SECONDS,
       words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
     };
+  }
+  if (quran) {
+    // The quran window is not the shorts window and it is not a quality judgement either: the recitation
+    // floor puts a quran film past 25-30s by construction, so the film is measured against the render
+    // ceiling instead. A span is held to the floor; a whole chapter is measured against the ceiling alone.
+    return quran.span
+      ? {
+          min: QURAN_FILM_MIN_SECONDS,
+          max: QURAN_FILM_MAX_SECONDS,
+          words: `quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s (its recitation floor to the render ceiling)`,
+        }
+      : {
+          min: 0,
+          max: QURAN_FILM_MAX_SECONDS,
+          words: `quran chapter up to ${QURAN_FILM_MAX_SECONDS}s (a whole chapter is filmed whole, so the ${QURAN_FILM_MIN_SECONDS}s span floor does not apply)`,
+        };
   }
   return {
     min: AUTO_FILM_MIN_SECONDS,
@@ -177,7 +228,10 @@ function durationEnvelope(lengthClass: RenderLengthClass): { min: number; max: n
 
 function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
   const lengthClass: RenderLengthClass = media.lengthClass ?? "unknown";
-  const envelope = durationEnvelope(lengthClass);
+  const envelope = durationEnvelope(
+    lengthClass,
+    media.category === "quran" ? { span: media.quranSpan === true } : undefined,
+  );
   const problems: string[] = [];
   if (!(media.seconds >= envelope.min && media.seconds <= envelope.max)) {
     problems.push(
