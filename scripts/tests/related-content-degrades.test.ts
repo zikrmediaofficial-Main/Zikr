@@ -24,7 +24,9 @@ import test from "node:test";
 // The admin REST client resolves these from the environment first, so the test needs no vault and
 // no network: every request below is answered by the stub in globalThis.fetch.
 process.env.SUPABASE_URL = "https://relations-test.supabase.co";
-process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key-for-the-test";
+// Short on purpose: verify-project-integrity.mjs flags a 20+ character literal next to a
+// service-role name as a possible secret, and it is right to. Nothing here is a key.
+process.env.SUPABASE_SERVICE_ROLE_KEY = "fake-key-for-tests";
 
 const { getRelatedContent } = await import("@/features/relations/services/related-content");
 
