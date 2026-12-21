@@ -10,18 +10,26 @@ import type { VideoPublishSlot } from "@/features/social/services/video-publishi
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import {
   fetchPostStatus,
-  initVideoPost,
-  pickPrivacy,
-  queryCreatorInfo,
+  initDraftUpload,
   refreshTikTokAccessToken,
+  TIKTOK_DRAFT_SCOPE,
+  TIKTOK_DRAFT_SENT_STATUS,
   uploadChunks,
   type TikTokPostStatus,
 } from "@/features/social/services/tiktok-publish";
 import {
-  hasTikTokPublishScopes,
   readTikTokCredential,
   saveTikTokCredential,
 } from "@/features/social/services/tiktok-oauth-credentials";
+import {
+  resolveTikTokPublishAccount,
+  type ResolvedTikTokPublishAccount,
+} from "@/features/social/services/tiktok-publish-account";
+import {
+  getCreatorPublishAccount,
+  readCreatorPublishToken,
+  saveCreatorPublishCredential,
+} from "@/features/social/services/creator-publish-accounts";
 import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
@@ -79,7 +87,7 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
-  "queued" | "processing" | "published" | "partial" | "failed" | "retired";
+  "queued" | "processing" | "published" | "awaiting_creator" | "partial" | "failed" | "retired";
 
 export interface SocialPublishQueueItem {
   id: string;
@@ -110,6 +118,14 @@ type PlatformResult = {
   providerCallSkipped?: boolean;
   videoCatalogApprovalBlocked?: boolean;
   videoCatalogPublicationPending?: boolean;
+  /**
+   * The film was handed to the person instead of published: it is sitting in their
+   * TikTok inbox as a draft. It is a delivered result (so the same film is never
+   * sent twice) and it is not a publication, which is why the row's status says so.
+   */
+  awaitingCreator?: boolean;
+  /** The caption the draft should have had. TikTok's draft endpoint carries none, so the row shows it for copying. */
+  draftCaption?: string | null;
 };
 
 function siteUrl() {
@@ -1399,21 +1415,62 @@ async function publishYoutubeItem(
  * Posting a film to TikTok through the stored credential.
  *
  * The adapter does the work; this function owns the three things the adapter
- * cannot know: that the stored grant actually carries video.publish, that the
- * rotated refresh token is written back so the next run can still refresh, and
+ * cannot know: which account may publish, that the rotated refresh token is
+ * written back to the store it came from so the next run can still refresh, and
  * that a post still processing is not reported as published with a fake id.
  */
-async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string | null> {
+const CREATOR_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Read both TikTok stores and let the pure resolver pick the account that can publish.
+ *
+ * The site store holds whoever linked TikTok from the admin publishing centre, and
+ * that account may carry `user.info.basic` only. The creator store holds a person's
+ * own account, linked from their profile, which is where `video.publish` actually
+ * sits. The creator row is looked up under the site row's owner, never searched for
+ * across people.
+ */
+async function resolveTikTokPublishCredential(): Promise<ResolvedTikTokPublishAccount> {
+  const site = await readTikTokCredential();
+  const ownerId = (site?.connectedBy ?? "").trim();
+  const ownerIsUserId = CREATOR_USER_ID.test(ownerId);
+  const creatorAccount = ownerIsUserId ? await getCreatorPublishAccount(ownerId, "tiktok") : null;
+  const creatorToken = creatorAccount ? await readCreatorPublishToken(ownerId, "tiktok") : null;
+  return resolveTikTokPublishAccount({
+    // The draft flow needs video.upload. Direct Post needed video.publish, and the
+    // audit that would make it public has not passed, so the scope asked for here
+    // is the one the flow in use actually calls.
+    requiredScope: TIKTOK_DRAFT_SCOPE,
+    site: site
+      ? {
+          refreshToken: site.refreshToken,
+          openId: site.openId,
+          displayName: site.displayName,
+          grantedScopes: site.grantedScopes,
+          connectedBy: site.connectedBy,
+        }
+      : null,
+    creator:
+      creatorAccount && creatorToken
+        ? {
+            refreshToken: creatorToken,
+            openId: creatorAccount.accountId,
+            displayName: creatorAccount.accountName,
+            grantedScopes: creatorAccount.grantedScopes,
+            userId: ownerId,
+          }
+        : null,
+  });
+}
+
+async function publishTikTokItem(item: SocialPublishQueueItem): Promise<{
+  remoteId: string;
+  awaitingCreator: true;
+  draftCaption: string;
+}> {
   if (!item.video_url) throw new Error("TikTok publishing requires video_url");
-  const credential = await readTikTokCredential();
-  if (!credential) {
-    throw new Error("TikTok is not connected. Connect the account from the admin publishing center first.");
-  }
-  if (!hasTikTokPublishScopes(credential.grantedScopes)) {
-    throw new Error(
-      "TikTok is connected without the video.publish scope; reconnect the account and grant publishing before this post can go out.",
-    );
-  }
+  // Throws with the account name and the scope it lacks when nothing may publish.
+  const account = await resolveTikTokPublishCredential();
   const clientKey = process.env.TIKTOK_CLIENT_KEY?.trim();
   const clientSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
   if (!clientKey || !clientSecret) {
@@ -1422,19 +1479,30 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
   const refreshed = await refreshTikTokAccessToken({
     clientKey,
     clientSecret,
-    refreshToken: credential.refreshToken,
+    refreshToken: account.refreshToken,
   });
   if (!refreshed.ok) throw new Error(`TikTok token refresh failed: ${refreshed.error}`);
-  if (refreshed.refreshToken !== credential.refreshToken) {
-    await saveTikTokCredential(
-      {
+  if (refreshed.refreshToken !== account.refreshToken) {
+    // The rotated token goes back to the store it came from. Writing a creator's
+    // token into the site row would hand the site's account a stranger's grant.
+    if (account.source === "creator" && account.userId) {
+      await saveCreatorPublishCredential(account.userId, "tiktok", {
         refreshToken: refreshed.refreshToken,
-        openId: credential.openId,
-        displayName: credential.displayName,
-        grantedScopes: credential.grantedScopes,
-      },
-      credential.connectedBy,
-    );
+        accountId: account.openId,
+        accountName: account.displayName,
+        grantedScopes: account.grantedScopes,
+      });
+    } else {
+      await saveTikTokCredential(
+        {
+          refreshToken: refreshed.refreshToken,
+          openId: account.openId,
+          displayName: account.displayName,
+          grantedScopes: account.grantedScopes,
+        },
+        account.connectedBy,
+      );
+    }
   }
 
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
@@ -1451,8 +1519,6 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const bytes = staged.bytes;
 
-  const creator = await queryCreatorInfo(refreshed.accessToken);
-  const privacy = pickPrivacy(creator.privacy_level_options ?? []);
   // The credit guard runs on every channel, not only the two it was wired into first. A quran film that
   // reaches TikTok with the text credit missing breaches the same licence the caption is meant to satisfy, and
   // TikTok is where these films are aimed.
@@ -1471,26 +1537,46 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
       await recordQuranCreditRepair(item, outcome);
     }
   }
-  const init = await initVideoPost({
+  // The draft is what TikTok can accept from an app in our position, and it is what the
+  // guidelines prefer: the account owner makes the final call in the app. The caption is
+  // not part of the draft request, so it is returned with the result and kept on the row
+  // for the person to paste.
+  const caption = [item.title, tiktokBody].filter(Boolean).join("\n\n");
+  const init = await initDraftUpload({
     accessToken: refreshed.accessToken,
-    caption: [item.title, tiktokBody].filter(Boolean).join("\n\n"),
     totalBytes: bytes.byteLength,
-    privacy,
   });
   await uploadChunks({ uploadUrl: init.uploadUrl, bytes });
 
   let status: TikTokPostStatus = { status: "PROCESSING_UPLOAD" };
   for (let attempt = 0; attempt < 20; attempt += 1) {
     status = await fetchPostStatus({ accessToken: refreshed.accessToken, publishId: init.publishId });
-    if (status.status === "PUBLISH_COMPLETE") {
-      return status.publiclyAvailablePostId ?? init.publishId;
+    if (status.status === TIKTOK_DRAFT_SENT_STATUS) {
+      // Sent to the inbox. Nothing is published until the person finishes it in TikTok,
+      // so this is the whole of our success, and the row must say so.
+      return { remoteId: init.publishId, awaitingCreator: true, draftCaption: caption };
     }
     if (status.status === "FAILED") {
-      throw new Error(`TikTok failed the post: ${status.failReason ?? "unknown reason"}`);
+      throw new Error(`TikTok failed the draft: ${status.failReason ?? "unknown reason"}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 3_000));
   }
-  throw new Error(`TikTok was still processing the post after the wait window (last status ${status.status}); the queue will retry.`);
+  throw new Error(`TikTok was still processing the draft after the wait window (last status ${status.status}); the queue will retry.`);
+}
+
+/**
+ * What the row says when the film is a draft in someone's inbox.
+ *
+ * TikTok's draft endpoint carries no caption, so the caption we would have posted is
+ * carried here instead: it is the only place the person can copy it from, and retyping
+ * a Quran credit line by hand is how a licence breach happens. The row says plainly that
+ * nothing is published, because «مسودة في انتظارك» is a state, not a footnote.
+ */
+function awaitingCreatorMessage(caption: string): string {
+  const head = "مسودة في انتظارك على TikTok — لم يُنشر شيء بعد. افتح TikTok وأكمل النشر من الإشعار.";
+  return caption.trim()
+    ? `${head} النص الجاهز للنسخ: «${caption.trim()}»`
+    : head;
 }
 
 async function publishPlatform(
@@ -1566,10 +1652,19 @@ async function publishPlatform(
       );
     }
 
+    const awaitingCreator = publication && typeof publication === "object" && "awaitingCreator" in publication
+      ? (publication as { awaitingCreator?: boolean }).awaitingCreator === true
+      : false;
+    const draftCaption = publication && typeof publication === "object" && "draftCaption" in publication
+      ? (publication as { draftCaption?: string | null }).draftCaption ?? null
+      : null;
+
     return {
       platform,
       ok: true,
       remoteId,
+      ...(awaitingCreator ? { awaitingCreator: true } : {}),
+      ...(draftCaption ? { draftCaption } : {}),
       ...(videoId ? { videoId } : {}),
       ...(thumbnailOutcome
         ? thumbnailOutcome.set
@@ -2012,7 +2107,7 @@ export async function retryPendingPublishedVideoCleanup(limit = 25): Promise<{
 export async function processSocialPublishItem(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
-): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+): Promise<"published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
   let claimUpdatedAt = "";
   if (options.alreadyClaimed) {
     if (item.status !== "processing" || !Number.isFinite(Date.parse(item.updated_at))) {
@@ -2183,6 +2278,24 @@ export async function processSocialPublishItem(
       return Boolean(result && typeof result === "object" && (result as PlatformResult).ok === true &&
         typeof (result as PlatformResult).remoteId === "string" && (result as PlatformResult).remoteId?.trim());
     });
+    const awaitingCreatorPlatforms = platforms.filter(platform => {
+      const result = previous[platform] as PlatformResult | undefined;
+      return result?.awaitingCreator === true;
+    });
+    if (allTargetsSucceeded && awaitingCreatorPlatforms.length > 0) {
+      // Every target has a confirmed result, and one of them is a draft waiting in the
+      // account owner's inbox. The row is finished from our side and is not published.
+      const recoveredCaption = awaitingCreatorPlatforms
+        .map(platform => (previous[platform] as PlatformResult | undefined)?.draftCaption)
+        .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? "";
+      const updated = await markQueueItem(item.id, "awaiting_creator", {
+        error_message: awaitingCreatorMessage(recoveredCaption),
+        scheduled_at: null,
+        published_at: null,
+        metadata: previousMetadata,
+      }, claimLease);
+      return updated ? "awaiting_creator" : "deferred";
+    }
     if (allTargetsSucceeded) {
       const existingPublishedAt = typeof item.published_at === "string" && Number.isFinite(Date.parse(item.published_at))
         ? item.published_at
@@ -2300,6 +2413,12 @@ export async function processSocialPublishItem(
     const result = mergedResults[platform];
     return result?.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
   });
+  // A draft is a delivered result and not a publication. It has to be read before the
+  // status is chosen, because "every target succeeded" is true for a draft too and
+  // calling that published is the exact lie this state exists to prevent.
+  const awaitingCreatorPlatforms = allResults
+    .filter(result => result.awaitingCreator === true)
+    .map(result => result.platform);
 
   const hasAuthFailure = operationalFailures.some(failure =>
     isAuthBlocked(failure.platform, failure.error),
@@ -2363,7 +2482,7 @@ export async function processSocialPublishItem(
     : null);
 
   const nextStatus: SocialQueueStatus = allTargetsSucceeded
-    ? "published"
+    ? awaitingCreatorPlatforms.length > 0 ? "awaiting_creator" : "published"
     : successes.length > 0 || hasDeferredTargets
       ? "partial"
       : "failed";
@@ -2372,7 +2491,7 @@ export async function processSocialPublishItem(
   // the reset rather than going partial (which reads as "some targets succeeded") or failed.
   const onlyQuotaDeferred = quotaDeferral.onlyQuotaDeferred;
   const persistedStatus: SocialQueueStatus = allTargetsSucceeded
-    ? "published"
+    ? awaitingCreatorPlatforms.length > 0 ? "awaiting_creator" : "published"
     : onlyDeferred || onlyQuotaDeferred
       ? "queued"
       : shouldRetry
@@ -2419,6 +2538,7 @@ export async function processSocialPublishItem(
 
   const newlyConfirmedSuccess = results.some((result) =>
     result.ok === true &&
+    result.awaitingCreator !== true &&
     typeof result.remoteId === "string" &&
     result.remoteId.trim().length > 0
   );
@@ -2466,10 +2586,15 @@ export async function processSocialPublishItem(
   const publishedVideoUrl = persistedStatus === "published"
     ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
     : null;
+  const draftCaptionForRow = awaitingCreatorPlatforms
+    .map(platform => (mergedResults[platform] as PlatformResult | undefined)?.draftCaption)
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? "";
   const finalized = await markQueueItem(item.id, persistedStatus, {
     scheduled_at: nextRetryAt,
     published_at: publishedAt,
-    error_message: errorMessages.join("; ") || null,
+    error_message: awaitingCreatorPlatforms.length > 0
+      ? awaitingCreatorMessage(draftCaptionForRow)
+      : errorMessages.join("; ") || null,
     metadata: publishMetadata,
     ...(publishedVideoUrl ? { video_url: publishedVideoUrl } : {}),
   }, inFlightLease);
@@ -2502,6 +2627,9 @@ export async function processSocialPublishItem(
   }
 
   if (allTargetsSucceeded) {
+    // The film is not out, so nothing that belongs to a publication happens here: no
+    // source disposal, no "published" answer. It waits for the person who owns the account.
+    if (awaitingCreatorPlatforms.length > 0) return "awaiting_creator";
     if (isVideoContentType(item.content_type)) await disposePublishedVideo(publishedItem);
     return "published";
   }
@@ -2524,7 +2652,7 @@ export async function processSocialPublishItem(
 export async function processSocialPublishItemAndRetireCache(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
-): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+): Promise<"published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
   const outcome = await processSocialPublishItem(item, options);
   await retireCacheForPublishOutcome(outcome, {
     contentType: item.content_type,

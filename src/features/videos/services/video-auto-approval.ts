@@ -17,7 +17,11 @@
  * record, the scheduled_at, the queue row - because approval and enqueue have to be one step, or a film is
  * placed and never published.
  */
-import { assertApprovedAudioSource } from "../../media/services/video-audio-source";
+import {
+  TTS_NARRATION_SOURCE_ID,
+  assertFilmAudioRights,
+  type FilmAudioProvenance,
+} from "../../media/services/video-audio-source";
 
 export type AutoApprovalGateId = "verses" | "audioRights" | "copy" | "media";
 
@@ -40,7 +44,7 @@ export type AutoApprovalDecision =
   | { approved: true; record: AutoApprovalRecord }
   | { approved: false; gate: AutoApprovalGateId; record: AutoApprovalRecord; reason: string };
 
-export const AUTO_APPROVAL_VERSION = "2026-12-17-auto-approval-v1";
+export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v2";
 /** The ceiling the factory films at, and the floor under it. Both are the owner's numbers, not mine. */
 export const AUTO_FILM_MIN_SECONDS = 25;
 export const AUTO_FILM_MAX_SECONDS = 30;
@@ -53,7 +57,15 @@ export const AUTO_FILM_MAX_FIRST_LINE = 100;
 
 export type AutoApprovalInput = {
   verses: { state: "match" | "mismatch" | "not_measured"; detail: string };
-  audio: { sourceId: unknown; urls: readonly unknown[] };
+  audio: {
+    sourceId: unknown;
+    urls: readonly unknown[];
+    /**
+     * What the producing step wrote about the audio it made. Absent means nobody recorded it, and that is a
+     * refusal: the gate cannot tell a narration it owns from a recording it has no licence for.
+     */
+    provenance?: FilmAudioProvenance | null;
+  };
   copy: {
     title: string;
     description: string;
@@ -74,12 +86,18 @@ function verseGate(verses: AutoApprovalInput["verses"]): AutoApprovalGate {
 }
 
 function audioGate(audio: AutoApprovalInput["audio"]): AutoApprovalGate {
-  const verdict = assertApprovedAudioSource(audio);
+  const verdict = assertFilmAudioRights(audio);
   return {
     id: "audioRights",
     ok: verdict.ok,
-    measured: verdict.ok ? `source ${verdict.sourceId} in the register, every URL on its host` : verdict.reason,
-    threshold: "the recitation source is in the rights register and every audio URL is on that source's own host",
+    measured: verdict.ok
+      ? verdict.sourceId === TTS_NARRATION_SOURCE_ID
+        ? "the film's audio is narration our voice step produced, so there is no recording to license"
+        : `source ${verdict.sourceId} in the register, every URL on its host`
+      : verdict.reason,
+    threshold:
+      "a film that plays a recording names a source in the rights register and plays only on that source's hosts; " +
+      "a film whose audio our voice step produced passes; a film that records neither is refused",
   };
 }
 

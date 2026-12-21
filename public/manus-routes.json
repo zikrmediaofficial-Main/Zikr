@@ -160,6 +160,9 @@
       "path": "/admin/security/step-up"
     },
     {
+      "path": "/admin/seerah"
+    },
+    {
       "path": "/admin/seo"
     },
     {

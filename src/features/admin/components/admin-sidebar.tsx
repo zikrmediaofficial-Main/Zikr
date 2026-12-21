@@ -43,6 +43,7 @@ import {
   Radio,
   RefreshCw,
   Rocket,
+  Route,
   Search,
   SearchCheck,
   ScrollText,
@@ -104,6 +105,7 @@ const ICONS: Record<string, LucideIcon> = {
   radio: Radio,
   "refresh-cw": RefreshCw,
   rocket: Rocket,
+  route: Route,
   search: Search,
   "search-check": SearchCheck,
   "scroll-text": ScrollText,
@@ -226,19 +228,32 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
         <p className="mt-2 text-[10px] text-ink-faint" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
       </div>
       <nav className="flex-1 overflow-y-auto p-4" aria-label="التنقل الموحد في لوحة الإدارة">
-        {filteredGroups.map((group) => (
-          <section key={group.key} className="mb-5">
-            <GroupHeading group={group} count />
-            <ul className="space-y-1" role="list">
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  {item.caption ? <NavCaption caption={item.caption} /> : null}
-                  <NavItemLink item={item} active={item.href === activeHref} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {filteredGroups.map((group) =>
+          group.key === "home" ? (
+            // المثبت أعلى القائمة: لوحة التحكم صفحة هبوط، لا قسمًا. بلا عنوان ولا عدّاد.
+            <section key={group.key} className="mb-4 border-b border-brand-gold/10 pb-4">
+              <ul className="space-y-1" role="list">
+                {group.items.map((item) => (
+                  <li key={item.href}>
+                    <NavItemLink item={item} active={item.href === activeHref} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <section key={group.key} className="mb-5">
+              <GroupHeading group={group} count />
+              <ul className="space-y-1" role="list">
+                {group.items.map((item) => (
+                  <li key={item.href}>
+                    {item.caption ? <NavCaption caption={item.caption} /> : null}
+                    <NavItemLink item={item} active={item.href === activeHref} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+        )}
         {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-ink-faint">لا توجد صفحة مطابقة للبحث.</p> : null}
       </nav>
       <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-ink-faint" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
@@ -249,7 +264,10 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
 export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname();
   const activeHref = getActiveHref(pathname, groups);
-  const activeGroup = useMemo(() => groups.find((group) => group.items.some((item) => item.href === activeHref)) ?? groups[0], [activeHref, groups]);
+  // المجموعة المثبتة ليست قسمًا: تُعرض كرابط منزل في الصف العلوي، ولا تدخل قائمة الأقسام.
+  const homeGroup = groups.find((group) => group.key === "home");
+  const sections = useMemo(() => groups.filter((group) => group.key !== "home"), [groups]);
+  const activeGroup = useMemo(() => sections.find((group) => group.items.some((item) => item.href === activeHref)) ?? sections[0], [activeHref, sections]);
   // Collapsed by default. This used to open on the active group, so on a phone the
   // first screen of every admin page was a menu instead of the page.
   const [expanded, setExpanded] = useState(false);
@@ -262,10 +280,10 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const filteredMobileGroups = useMemo(() => {
     if (!mobileQuery.trim()) return [];
-    return groups
+    return sections
       .map((group) => ({ ...group, items: group.items.filter((item) => matchesAdminSearch(mobileQuery, item.label, item.href, group.group)) }))
       .filter((group) => group.items.length > 0);
-  }, [groups, mobileQuery]);
+  }, [sections, mobileQuery]);
 
   useEffect(() => setOpen(activeGroup?.group ?? null), [activeGroup?.group]);
   useEffect(() => {
@@ -304,6 +322,9 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
             ▾
           </span>
         </button>
+        {homeGroup?.items.map((item) => (
+          <Link key={item.href} href={item.href} aria-current={item.href === activeHref ? "page" : undefined} className="shrink-0 rounded-xl border border-brand-gold/25 px-3 py-2 text-xs text-brand-gold/80 transition hover:bg-brand-gold/5">{item.label}</Link>
+        ))}
         <Link href="/" className="shrink-0 rounded-xl border border-brand-gold/25 px-3 py-2 text-xs text-brand-gold/80 transition hover:bg-brand-gold/5">عرض الموقع</Link>
       </div>
       {expanded ? (
@@ -318,7 +339,7 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
             <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
             <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-white px-3 py-3 text-sm text-ink outline-none focus:border-brand-gold/40">
               <option value="">اختر مجموعة الإدارة</option>
-              {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
+              {sections.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
             </select>
           </div>
           {mobileQuery.trim() ? (
