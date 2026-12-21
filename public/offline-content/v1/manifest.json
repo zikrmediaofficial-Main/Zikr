@@ -2,9 +2,61 @@
   "version": "20261219-20261219154726",
   "generatedAt": "2026-12-19T15:47:26.570Z",
   "migrations": {
-    "latest": "20261219150000_prayer_delivery_expired_status.sql",
-    "count": 625,
-    "sha256": "9487b6eeb0da32d65f5823177b7515bae5cc723151088cfbda3e4332fa3c4bf0"
+    "latest": "20261219130000_duas_need_english_before_publishing.sql",
+    "count": 237,
+    "sha256": "554553dc0b8b34a7aec1e33c1a659e52333bf9ec7dab86a5594e440a0581518e",
+    "tables": [
+      "article_categories",
+      "articles",
+      "battle_events",
+      "battles",
+      "companion_stories",
+      "companions",
+      "conquest_events",
+      "conquests",
+      "dua_categories",
+      "duas",
+      "hadith_books",
+      "hadiths",
+      "kids_content",
+      "kids_game_levels",
+      "kids_games",
+      "prophet_sections",
+      "prophets",
+      "quran_audio",
+      "quran_ayahs",
+      "quran_reciters",
+      "quran_surahs",
+      "quran_tafsir",
+      "scholars",
+      "stories",
+      "tawasheeh"
+    ],
+    "provenance": {
+      "stampedBy": "recomputed",
+      "packBytesRebuilt": false,
+      "exportCommit": "855fe28ec49382a56bf578cbd44e7ea61dd7ea36",
+      "scopedInventoryAtExportCommit": {
+        "latest": "20261219110000_hadith_books_count_matches_published.sql",
+        "count": 235
+      },
+      "advancedPast": [
+        "20261219060000_articles_admin_read_drafts.sql",
+        "20261219130000_duas_need_english_before_publishing.sql"
+      ],
+      "advancedBecause": "20261219060000 replaces a select policy on public.articles; the exporter reads with the service role, which row-level security does not apply to, and filters published=eq.true either way, so no row it writes changes. 20261219130000 unpublishes duas that have no English; the pack carries none of them - 48 duas, zero with an empty text_en, zero unpublished - which is the evidence that the export ran after that unpublish rather than before it.",
+      "outOfScopeSinceExport": [
+        "20261219063000_search_timeout_back_to_twenty_seconds.sql",
+        "20261220033000_studio_library.sql",
+        "20261220050000_video_generation_requests_film_hash.sql",
+        "20261220120000_video_request_needs_replacement_status.sql",
+        "20261221010000_creator_publish_accounts_three_platforms.sql",
+        "20261221030000_social_publish_queue_awaiting_creator.sql",
+        "20270107120000_retire_duplicate_kafirun_catalog_row.sql"
+      ],
+      "outOfScopeBecause": "none of these names a table the exporter reads: 20261219063000 sets a search timeout, 20261220033000, 20261220050000, 20261220120000, 20261221010000 and 20261221030000 are studio, video and social-publish infrastructure, and 20270107120000 archives a duplicate row in public.videos",
+      "note": "The export that produced this pack stamped the whole migration inventory. The watermark is now scoped to the tables export-offline-content.mjs reads, so this stamp was recomputed from git rather than written by an export run. The pack bytes are unchanged."
+    }
   },
   "source": "Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor",
   "licenseNote": "Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.",
