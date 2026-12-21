@@ -19,22 +19,23 @@
  * Runs in the nightly master-retention workflow, after the purge, so a row that lost its label is
  * found the night it happens.
  */
-const supaUrl = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
-
-if (!supaUrl || !key) {
-  console.error("::error::assert-master-state-labels: SUPABASE_URL and a service key are required; this check cannot run, which is not the same as passing");
-  process.exit(1);
+/**
+ * The filter, as a function, so its failing branch can be exercised with a fixture instead of
+ * waiting for a real unlabelled row to appear in production. A check whose failure has never been
+ * seen is a check nobody knows the behaviour of.
+ */
+export function findUnlabelled(rows) {
+  return rows.filter((row) => !row || typeof row.masterState !== "string" || row.masterState.trim() === "");
 }
 
-const TARGETS = [
+export const TARGETS = [
   { table: "social_publish_queue", column: "video_url", statePath: "metadata" },
   { table: "social_publish_queue", column: "image_url", statePath: "metadata" },
   { table: "video_generation_requests", column: "video_url", statePath: "content" },
   { table: "video_generation_requests", column: "thumbnail_url", statePath: "content" },
 ];
 
-async function rowsPointingAtCloudinary(table, column, statePath) {
+async function rowsPointingAtCloudinary(table, column, statePath, supaUrl, key) {
   const pageSize = 1000;
   const collected = [];
   for (let offset = 0; ; offset += pageSize) {
@@ -60,26 +61,40 @@ async function rowsPointingAtCloudinary(table, column, statePath) {
   return collected;
 }
 
-let problems = 0;
+export async function main(env = process.env, log = console) {
+  const supaUrl = (env.SUPABASE_URL ?? "").replace(/\/$/, "");
+  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_KEY || "";
+  if (!supaUrl || !key) {
+    log.error("::error::assert-master-state-labels: SUPABASE_URL and a service key are required; this check cannot run, which is not the same as passing");
+    return 1;
+  }
+
+  let problems = 0;
 for (const target of TARGETS) {
   try {
-    const rows = await rowsPointingAtCloudinary(target.table, target.column, target.statePath);
-    const unlabelled = rows.filter((row) => !row.masterState);
+    const rows = await rowsPointingAtCloudinary(target.table, target.column, target.statePath, supaUrl, key);
+    const unlabelled = findUnlabelled(rows);
     if (unlabelled.length > 0) {
       problems += unlabelled.length;
-      console.error(`::error::${target.table}.${target.column}: ${unlabelled.length} of ${rows.length} row(s) point at Cloudinary and carry no ${target.statePath}.masterState`);
-      console.error(`  ids: ${unlabelled.slice(0, 25).map((row) => row.id).join(", ")}`);
+      log.error(`::error::${target.table}.${target.column}: ${unlabelled.length} of ${rows.length} row(s) point at Cloudinary and carry no ${target.statePath}.masterState`);
+      log.error(`  ids: ${unlabelled.slice(0, 25).map((row) => row.id).join(", ")}`);
     } else {
-      console.log(`${target.table}.${target.column}: ${rows.length} Cloudinary pointer(s), every one labelled`);
+      log.log(`${target.table}.${target.column}: ${rows.length} Cloudinary pointer(s), every one labelled`);
     }
   } catch (error) {
     problems += 1;
-    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+    log.error(`::error::${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-if (problems > 0) {
-  console.error(`assert-master-state-labels: ${problems} row(s) or read(s) failed. A pointer with no state is a pointer nobody has checked.`);
-  process.exit(1);
+  if (problems > 0) {
+    log.error(`assert-master-state-labels: ${problems} row(s) or read(s) failed. A pointer with no state is a pointer nobody has checked.`);
+    return 1;
+  }
+  log.log("assert-master-state-labels: every Cloudinary pointer in the history tables says whether its master is still there");
+  return 0;
 }
-console.log("assert-master-state-labels: every Cloudinary pointer in the history tables says whether its master is still there");
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  process.exitCode = await main();
+}
