@@ -19,6 +19,7 @@ import {
   sequenceIsUsable,
   topicCoverage,
   usableSequencesForTopic,
+  type BackgroundPlate,
   type BackgroundStore,
 } from "../../src/features/videos/services/background-store";
 
@@ -53,9 +54,39 @@ function main() {
   assert.ok(coverage.length >= 3, "at least three topics are populated");
   for (const entry of coverage) assert.ok(entry.sequences > 0, `${entry.topic} has no usable sequence`);
 
-  const withFlat = { ...store, sequences: [{ id: "bad", topic: "quran", plateIds: ["set-07-open-sky", "set-01-night-sea"] }] };
+  // The unusable fixture is built from plates that are unusable for the reasons the rule names, not from
+  // store ids. It used to borrow set-07-open-sky and set-01-night-sea, and it passed only because
+  // set-07 did not exist in the store: sequenceIsUsable looked the id up, got undefined and returned false.
+  // So the test was demonstrating a missing plate rather than a flat one, and a legitimate addition to the
+  // store could un-assert it - which is what happened when set-07 arrived with a real motion score. The
+  // second id was no better: set-01-night-sea scores above the floor, so neither example was flat.
+  const fixtureFlat: BackgroundPlate = {
+    id: "fixture-flat",
+    topic: "quran",
+    path: "media/background-store/plates/fixture-flat.jpg",
+    cloudinary: null,
+    licence: "Rendered by ZIKR for the test fixture.",
+    motionScore: 0,
+  };
+  const fixtureUnlicensed: BackgroundPlate = {
+    id: "fixture-unlicensed",
+    topic: "quran",
+    path: "media/background-store/plates/fixture-unlicensed.jpg",
+    cloudinary: null,
+    licence: "  ",
+    motionScore: 1,
+  };
+  assert.equal(plateIsUsable(fixtureFlat), false, "a plate under the motion floor is not usable");
+  assert.equal(plateIsUsable(fixtureUnlicensed), false, "a plate with a blank licence is not usable");
+  const withFlat = {
+    ...store,
+    plates: [...store.plates, fixtureFlat, fixtureUnlicensed],
+    sequences: [{ id: "bad", topic: "quran", plateIds: ["fixture-flat", "fixture-unlicensed"] }],
+  };
   assert.equal(sequenceIsUsable(withFlat as BackgroundStore, withFlat.sequences[0]), false);
   assert.equal(usableSequencesForTopic(withFlat as BackgroundStore, "quran").length, 0);
+  // And the fixture cannot be un-asserted by the store growing: the ids it names are synthetic.
+  assert.ok(!store.plates.some((plate) => plate.id === "fixture-flat" || plate.id === "fixture-unlicensed"));
 
   assert.equal(plateIsUsable({ id: "x", topic: "quran", path: "public/x.png", cloudinary: null, licence: "  ", motionScore: 1 }), false);
 
