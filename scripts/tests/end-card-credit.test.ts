@@ -113,3 +113,19 @@ test("a request with no render block says nothing rather than guessing", () => {
   assert.equal(creditFactsForQueue({ textAr: "نص" }), null);
   assert.equal(creditFactsForQueue(null), null);
 });
+
+test("a taller line above the credit is not counted as the credit", () => {
+  // The call to action sits above the credits at 0.92 of the height, and the window for the upper
+  // credit reaches it. Measured on a real render on 2026-12-21 this read 68 px for a credit whose own
+  // line was 29, so the run the anchor sits in is the only one that counts.
+  const cta = Math.round(H * 0.92);
+  const lower = Math.round(H * 0.985);
+  const upper = Math.round(H * 0.955);
+  const gray = frameWithBands([
+    { bottom: cta, rows: 32 },
+    { bottom: lower, rows: 27 },
+    { bottom: upper, rows: 26 },
+  ]);
+  const heights = measureCreditInkHeights({ gray, width: W, height: H, anchors: [lower, upper] });
+  assert.deepEqual(heights, [27, 26]);
+});
