@@ -46,10 +46,15 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
     // The card-driven producer: one request per card, written for the card it names so the publish
     // path can link the film back to it. It refuses a source with no id, a card that does not exist,
     // and a card that already carries a film, and its automation key is `card:<slug>` so a retry is a
-    // no-op. It does not go through createVideoGenerationRequest because that service has no field for
-    // `content.cardSlug`'s companion options (`automation_key`, `duration`) and adding them is a change
-    // to a writer every studio submission uses; until it has them, this file is the door and it is
-    // listed here rather than left to be discovered as a mystery row.
+    // no-op. It does not go through createVideoGenerationRequest because that service writes no
+    // `automation_key` and no `duration`, and adding those to a writer every studio submission uses was
+    // too wide a change to make inside a PR about six card requests.
+    //
+    // WHAT REMOVES THIS ENTRY: createVideoGenerationRequest taking `automationKey` and `durationSeconds`
+    // in its options. The day it does, card-film-request.ts routes through it, this line comes out, and
+    // video-request-writers.test.ts must show one fewer insert site - the count is asserted, so the
+    // removal cannot be done by deleting the line alone. An exception with no expiry is a list that only
+    // grows; this one names the change that ends it, and that change is small enough to be its own PR.
     reason: "requestFilmForCard - the card-driven producer, which writes content.cardSlug so a film can reach the card it was made for",
   },
   {
