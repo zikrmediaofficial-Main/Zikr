@@ -6,6 +6,7 @@ import {
   buildReport,
   computeStatus,
   effectiveLimit,
+  explainFailure,
   loadRegistry,
   renderMarkdown,
   renderTable,
@@ -98,10 +99,53 @@ test("markdown and table renders carry the state and the limit for every row", (
   const report = buildReport(loadRegistry(), { services: { "supabase-database": { used: 250 } } });
   const markdown = renderMarkdown(report);
   const table = renderTable(report);
-  assert.match(markdown, /\| Service \| Plan \| Used \| Limit \| Used % \| State \| Fallback \|/);
+  assert.match(markdown, /\| Service \| Plan \| Measured \| Used \| Limit \| Used % \| State \| Fallback \|/);
   assert.match(markdown, /Supabase database size/);
   assert.match(table, /supabase-database/);
+  assert.match(table, /MEASURED/);
   assert.equal(markdown.split("\n").length >= report.rows.length, true);
+});
+
+// A reader must be able to tell a figure about yesterday from a figure about today
+// without opening the usage JSON. Measured on 21 December: the release was red on
+// 612 Worker terminations that belonged to 20 December, and the only date on screen
+// was the guard's own timestamp, which read as the day it had judged.
+test("the render names what each row measured, and the timestamp says it is when the guard ran", () => {
+  const report = buildReport(loadRegistry(), {
+    recordedAt: "2026-12-21T08:03:52.387Z",
+    services: {
+      "cloudflare-workers-exceeded-resources": {
+        used: 612,
+        note: "invocations terminated for exceeding their limits, UTC day 2026-12-20",
+      },
+      "supabase-database": { used: 250, note: "measured live" },
+    },
+  });
+  const markdown = renderMarkdown(report);
+  const table = renderTable(report);
+  assert.match(markdown, /UTC day 2026-12-20/, "the markdown must print the day the collector measured");
+  assert.match(markdown, /when this check ran, not the day it measured/, "the timestamp must not read as the measured day");
+  assert.match(table, /UTC day 2026-12-20/, "the table must print the day the collector measured");
+  assert.match(table, /measured live/);
+});
+
+test("the failure message names the day and says the window is the previous complete UTC day", () => {
+  const report = buildReport(loadRegistry(), {
+    recordedAt: "2026-12-21T08:03:52.387Z",
+    services: {
+      "cloudflare-workers-exceeded-resources": {
+        used: 612,
+        note: "invocations terminated for exceeding their limits, UTC day 2026-12-20",
+      },
+    },
+  });
+  assert.equal(worstState(report), "critical");
+  const message = explainFailure(report);
+  assert.match(message, /FAILED on 1 critical row/);
+  assert.match(message, /cloudflare-workers-exceeded-resources/);
+  assert.match(message, /UTC day 2026-12-20/);
+  assert.match(message, /previous complete UTC day/);
+  assert.match(message, /not on the day it ran/);
 });
 
 // The CPU guard measures the thing that breaks a request, not the median.

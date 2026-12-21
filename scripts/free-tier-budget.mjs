@@ -163,6 +163,10 @@ export function buildReport(registry, usage = null) {
       fallback: service.fallback ?? "",
       source: service.source,
       status: service.status ?? "active",
+      // What this number measured, in the collector's own words: "UTC day 2026-12-20",
+      // "measured live", "summed across buckets". Without it a reader cannot tell a
+      // figure about yesterday from a figure about today.
+      note: typeof entry === "object" && entry !== null ? entry.note ?? null : null,
     };
   });
 
@@ -182,6 +186,27 @@ export function worstState(report) {
   if (report.rows.some((row) => row.state === "warn")) return "warn";
   if (report.rows.every((row) => row.state === "unknown")) return "unknown";
   return "ok";
+}
+
+/**
+ * The line printed when the guard fails a run.
+ *
+ * A failed guard has to say which day it measured. The Cloudflare figures are
+ * collected for the previous complete UTC day by construction (collect-free-tier-usage.mjs,
+ * previousUtcDay), so a release is judged on the day before it deploys, not on the
+ * day it deploys into. Without that sentence in the failure itself, a reader sees
+ * "critical" and reads it as the site being broken now.
+ */
+export function explainFailure(report) {
+  const blocking = report.rows.filter((row) => row.state === "critical");
+  const rows = blocking.length ? blocking : report.rows.filter((row) => row.state === "warn");
+  const measured = [...new Set(rows.map((row) => row.note).filter(Boolean))];
+  const names = rows.map((row) => `${row.id} at ${formatPercent(row.percent)} of ${formatNumber(row.limit)} ${row.unit}/${row.window}`);
+  return [
+    `free-tier-budget: FAILED on ${rows.length} ${blocking.length ? "critical" : "warn"} row(s): ${names.join("; ")}.`,
+    `Measured: ${measured.length ? measured.join("; ") : "the collector recorded no day"}.`,
+    "The Cloudflare figures cover the previous complete UTC day by construction (collect-free-tier-usage.mjs, previousUtcDay), so this run is judged on the day before it ran, not on the day it ran.",
+  ].join(" ");
 }
 
 /**
@@ -216,26 +241,31 @@ function formatNumber(value) {
 
 export function renderMarkdown(report) {
   const lines = [];
-  lines.push(`Recorded: ${report.recordedAt ?? "no usage recorded"} | alert at ${report.alertThresholdPercent}%`);
+  // The timestamp says when the guard ran. It used to read as the day it judged,
+  // which made a figure about the previous UTC day look like a figure about today.
+  lines.push(
+    `Guard ran: ${report.recordedAt ?? "no usage recorded"} (when this check ran, not the day it measured) | alert at ${report.alertThresholdPercent}%`,
+  );
   lines.push("");
-  lines.push("| Service | Plan | Used | Limit | Used % | State | Fallback |");
-  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+  lines.push("| Service | Plan | Measured | Used | Limit | Used % | State | Fallback |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const row of report.rows) {
     lines.push(
-      `| ${row.name} | ${row.plan} | ${formatNumber(row.used)} ${row.unit} | ${formatNumber(row.limit)} ${row.unit} / ${row.window} | ${formatPercent(row.percent)} | ${row.state} | ${row.fallback} |`,
+      `| ${row.name} | ${row.plan} | ${row.note ?? "—"} | ${formatNumber(row.used)} ${row.unit} | ${formatNumber(row.limit)} ${row.unit} / ${row.window} | ${formatPercent(row.percent)} | ${row.state} | ${row.fallback} |`,
     );
   }
   return lines.join("\n");
 }
 
 export function renderTable(report) {
-  const header = ["SERVICE", "USED", "LIMIT", "USED%", "STATE"];
+  const header = ["SERVICE", "USED", "LIMIT", "USED%", "STATE", "MEASURED"];
   const body = report.rows.map((row) => [
     row.id,
     `${formatNumber(row.used)}`,
     `${formatNumber(row.limit)}/${row.window}`,
     formatPercent(row.percent),
     row.state,
+    row.note ?? "—",
   ]);
   const widths = header.map((cell, index) => Math.max(cell.length, ...body.map((line) => line[index].length)));
   const line = (cells) => cells.map((cell, index) => cell.padEnd(widths[index])).join("  ").trimEnd();
@@ -320,8 +350,12 @@ function main(argv) {
     }
 
     const worst = worstState(report);
-    if (options.failOn === "warn" && (worst === "warn" || worst === "critical")) return 2;
-    if (options.failOn === "critical" && worst === "critical") return 2;
+    const failsOnWarn = options.failOn === "warn" && (worst === "warn" || worst === "critical");
+    const failsOnCritical = options.failOn === "critical" && worst === "critical";
+    if (failsOnWarn || failsOnCritical) {
+      console.error(explainFailure(report));
+      return 2;
+    }
     return 0;
   } catch (error) {
     console.error(`free-tier-budget: ${error.message}`);
