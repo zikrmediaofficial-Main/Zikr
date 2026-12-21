@@ -8536,6 +8536,78 @@
       "repoPath": "media/background-store/scenes/shadow-interior-rain-sway.mp4"
     },
     {
+      "id": "shadow-lattice-lamp-night-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-lattice-lamp-night.jpg",
+        "plateSha256": "7251737d13a2b7dd46cfbd25c26a706d94e371f09d14c7e1ec9ef6db67fa8af0",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 369794,
+      "sha256": "b7c69a2b9490c719716a2ec8103a8589e609056901a6229793587971ba9f6728",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.69,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.469,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-lattice-lamp-night-push.mp4"
+    },
+    {
+      "id": "shadow-lattice-lamp-night-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "interior",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-lattice-lamp-night.jpg",
+        "plateSha256": "7251737d13a2b7dd46cfbd25c26a706d94e371f09d14c7e1ec9ef6db67fa8af0",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 154664,
+      "sha256": "135a6b166534766450e2dc1545da297d9025ba380f112913593193141a5fa828",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 11.41,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.502,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-lattice-lamp-night-sway.mp4"
+    },
+    {
       "id": "shadow-market-lamp-push",
       "topic": "general",
       "family": "shadow",
