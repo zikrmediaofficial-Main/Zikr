@@ -889,3 +889,26 @@ written into it. A thin vertical is a line, not a field of edges, and a push mag
 The drawing instruction, in the words it should be followed with: **the shadow fix is not "add a minaret", it is "fill a third of the upper half with cut shapes"** - a dome and a wall and a bare branch crossing it, not one slender thing standing in a field. `shadow-mosque-dawn` is kept as drawn: it sways at 75%, its dome, arch and basin give the lower half real depth, and its two birds read as distance rather than decoration.
 
 One note on how these rules get written here, because four of them in one night failed the same way. The accent, the shadow proportion, the interior's upper frame and now the pan were each first written as a condition without an amount, and each was refused until the amount was stated. When the next rule is written, the amount goes in the first draft.
+
+## The checks do not see material (decided 21 Dec)
+
+`clay-city-dawn` was drawn twice, and the first draw **passed all five clay checks** - flat 0.082, bandStd 32.4,
+warm 0.049/0.044, lamp 204 against frame 130, palette clean - and was refused by eye. It came back as a plaster and
+terracotta diorama: smooth walls, repeated roof tiles, brick courses, clean masonry. The numbers were green and the
+material was wrong, which is the one failure the checks cannot catch.
+
+What they measure is flatness, band structure, luminance, palette and edge content. None of them reads texture. A
+plasticine model and a plaster model of the same room have the same numbers, and a terracotta roof and a hand-pressed
+clay roof differ in nothing a threshold can see. So the rule is not a new check, because there is no honest one to
+write: **a plate that passes every check is still looked at, and a draw that reads like the wrong substance is
+refused regardless of its numbers.** The refusal is reported with its reason, the same as a refusal by any check.
+
+The prompt fix that worked is worth keeping with the rule, because it generalises to every drawn family: **name the
+wrong materials, not only the right one.** The first prompt said plasticine and pressed thumbprints; the redraw said
+"nothing that looks like plaster, styrofoam, stone or real roof tiles", listed slab edges, gouges, sagging roofs
+pressed over a form rather than tiled, and closed the empty corner with roofs instead of sky. Naming only the right
+material leaves the model free to drift to the nearest photoreal neighbour, which is what it did.
+
+This is the fifth rule tonight that was incomplete until someone used their eyes - after the accent, the shadow
+proportion, the interior's upper frame and the pan - and it is the one that could not have been recovered from a
+test, because the test was passing.
