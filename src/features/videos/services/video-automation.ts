@@ -126,6 +126,18 @@ export type VideoGenerationRequestWriteOptions = {
   status?: string;
   videoUrl?: string | null;
   provider?: string | null;
+  /**
+   * The row's idempotency key. Written only when a caller has one: the column has a partial unique
+   * index, so a retry with the same key is a no-op at the database rather than a second row. The
+   * scheduled automation writes its own key and keeps writing it itself.
+   */
+  automationKey?: string | null;
+  /**
+   * The film's target length in seconds. Omitted by every existing caller, which is why the column is
+   * left alone unless a number is passed: the worker falls back to its own target when `duration` is
+   * absent, and that fallback is the behaviour that was there before this option existed.
+   */
+  durationSeconds?: number | null;
   /** False: write the content exactly as given, with no template version and no derived hashes. */
   deriveMeasurements?: boolean;
   /**
@@ -230,6 +242,8 @@ export async function createVideoGenerationRequest(data: {
             : {}),
           ...(options.videoUrl ? { video_url: options.videoUrl } : {}),
           ...(options.provider ? { provider: options.provider } : {}),
+          ...(options.automationKey ? { automation_key: options.automationKey } : {}),
+          ...(Number(options.durationSeconds) > 0 ? { duration: Math.round(Number(options.durationSeconds)) } : {}),
           status: options.status ?? 'pending',
           error_message: null,
           error_details: null,
