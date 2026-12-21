@@ -250,9 +250,17 @@ assert.ok(
   source.includes("waitUntil") && source.includes(".catch("),
   "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
 );
+// The body can only be read once, so the stored copy must be a clone and the reader must get the
+// original. The response is named for what it is on this path, so assert the relationship between
+// the two rather than the variable's name: whichever response is cloned, that same one is returned.
+const storedClone = source.match(/const copy = (\w+)\.clone\(\);/);
 assert.ok(
-  source.includes("response.clone()"),
+  storedClone,
   "the body is read once: the stored copy must be a clone, or the reader gets an empty page",
+);
+assert.ok(
+  source.includes(`return withCacheHeader(${storedClone[1]}, "miss")`),
+  "the reader must get the original response, not the clone that was stored",
 );
 assert.ok(
   source.includes("x-zikr-cache"),
