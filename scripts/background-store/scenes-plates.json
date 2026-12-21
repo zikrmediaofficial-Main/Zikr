@@ -9184,6 +9184,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-ruins-dusk-sway.mp4"
     },
     {
+      "id": "paper-cut-ruins-noon-push",
+      "topic": "hadith",
+      "family": "paper-cut",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-ruins-noon.jpg",
+        "plateSha256": "42bb8e24426ed018c9ea6a5e84e288e096b8db2423e4409b6944fb9e2a788ec1",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 511599,
+      "sha256": "3f48a3fa83778c421470ccf15162e17d3fbdfcad37bda313a6d8093bbd013c9e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.39,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.237,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-ruins-noon-push.mp4"
+    },
+    {
+      "id": "paper-cut-ruins-noon-sway",
+      "topic": "hadith",
+      "family": "paper-cut",
+      "subject": "ruins",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-ruins-noon.jpg",
+        "plateSha256": "42bb8e24426ed018c9ea6a5e84e288e096b8db2423e4409b6944fb9e2a788ec1",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 242938,
+      "sha256": "0eab60672f4c967c14eacc905ac6a7f4805a1df564193b5c7e87bfd1a0064611",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.06,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.245,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-ruins-noon-sway.mp4"
+    },
+    {
       "id": "paper-cut-shore-lantern-push",
       "topic": "general",
       "family": "paper-cut",
