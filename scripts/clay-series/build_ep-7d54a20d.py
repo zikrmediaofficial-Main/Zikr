@@ -32,6 +32,8 @@ OUT = pathlib.Path("/downloads")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 STORE = ROOT / "src/features/videos/data/background-store.json"
 STORE_PREFIX = "store:"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import store_pick  # noqa: E402  (beside this script, not a package)
 _STORE = {"plates": None}
 
 VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
@@ -484,16 +486,23 @@ def resolve_img(spec, seg, used):
     if not topic:
         sys.exit("REFUSING: a segment has no img and %s names no store_topic, so that shot has no "
                  "picture at all" % spec.get("id", "the film"))
-    spare = [p for pid, p in sorted(store_plates().items())
-             if p.get("topic") == topic and p["path"] not in used]
+    # Unused beats used, and the previous film's world is avoided: see store_pick.py. This used to
+    # take the alphabetically first unused plate of the topic, which meant every film started from
+    # the same place and the same ten plates won every time - 175 of 185 plates were never used.
+    film_id = spec.get("id", "the film")
+    usage = store_pick.load_usage()
+    chosen, remaining = store_pick.pick(
+        store_plates(), topic, used, film_id, usage,
+        previous=store_pick.previous_film_plates(film_id, usage),
+    )
     have = sum(1 for p in store_plates().values() if p.get("topic") == topic)
-    if not spare:
+    if chosen is None:
         sys.exit("REFUSING: %s asks the store for more %r shots than it has plates left: %d %r "
                  "plates in the catalogue, all of them already used in this film"
-                 % (spec.get("id", "the film"), topic, have, topic))
-    pick = spare[0]
-    used.add(pick["path"])
-    return ROOT / pick["path"], "store"
+                 % (film_id, topic, have, topic))
+    used.add(chosen["path"])
+    _STORE.setdefault("picked", []).append(chosen["id"])
+    return ROOT / chosen["path"], "store"
 
 
 def stage_audio(spec):
@@ -953,3 +962,9 @@ if __name__ == "__main__":
         stage_join(spec)
     else:
         stage_audio(spec); stage_clips(spec, 1, len(spec["segments"])); stage_final(spec)
+
+    # The ledger is written once the film has actually been built, not when a manifest mentions a
+    # plate: "used" means a film ran with it. A rebuild of the same film does not double-count.
+    picked = _STORE.get("picked") or []
+    if picked and cmd not in ("audio",):
+        store_pick.record(spec["id"], picked)

@@ -1,0 +1,37 @@
+{
+  "note": "Which films have used which store plate, oldest first. Seeded from the manifests that name a plate explicitly; the build appends to it.",
+  "plates": {
+    "clay-desert-dawn-push": [
+      "ibrahim",
+      "lut"
+    ],
+    "clay-desert-day-push": [
+      "ismail",
+      "nuh"
+    ],
+    "clay-doorway-night-push": [
+      "lut"
+    ],
+    "clay-field-night-push": [
+      "adam"
+    ],
+    "clay-mountain-dawn-push": [
+      "nuh"
+    ],
+    "clay-mountain-day-push": [
+      "ismail"
+    ],
+    "clay-ruins-dawn-push": [
+      "ibrahim"
+    ],
+    "clay-ruins-morning-push": [
+      "ismail"
+    ],
+    "clay-street-dusk-push": [
+      "lut"
+    ],
+    "clay-well-dawn-push": [
+      "badr"
+    ]
+  }
+}
