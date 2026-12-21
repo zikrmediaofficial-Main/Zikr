@@ -149,6 +149,7 @@ import {
   automatedPassMayReplaceApproval,
   preservedApprovalNote,
 } from "../../src/features/videos/services/approval-precedence";
+import { captionLevels, differingPixels, evaluateClipCaption, type GrayFrame as ClipCaptionGrayFrame } from "../../src/features/videos/services/clip-caption-gate";
 import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, lookMotionCycleExpression, type FullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import {
   measureFilmMotion,
@@ -4367,6 +4368,130 @@ async function assertPlayableOutput(outputPath: string, expectedWidth: number, e
 }
 
 /**
+ * The clip's caption, checked the way the renderer can answer about itself.
+ *
+ * The pixel detector that used to sit here tried to rediscover, from a picture, a fact the renderer
+ * already had: that it wrote a caption and drew it. Swept across four rendered frames on 2026-12-21 it
+ * found no setting that located the type on both captioned frames and returned null on both bare scrims,
+ * which is what a detector looking at something other than glyphs does.
+ *
+ * Two cheaper questions replace it, and neither one guesses:
+ *
+ * 1. Is there a caption, and did it reach the frame? The ASS handed to ffmpeg carries a Dialogue line with
+ *    non-empty text; the burn is the ass link in the filter chain that just ran; and the same frame
+ *    rendered from the same chain without that link differs. A caption that never landed is then a failed
+ *    assertion where it happened, rather than something a viewer sees on a published clip.
+ *
+ * 2. Can it be read where it was drawn? The ink and the picture directly behind it, in the caption's own
+ *    pixels, against the floor its size calls for. The mask comes from the differential, so the ratio is
+ *    computed only where the caption changed the frame - a ratio over a band that is mostly photograph is
+ *    a measurement of the photograph.
+ *
+ * The probe frames are rendered from the same chain at the caption's own midpoint, so what the ratio
+ * measures is the glyph against the scrim and the plate behind it, which is what a viewer reads.
+ */
+async function assertClipCaptionReadable(options: {
+  assPath: string;
+  backgroundPath: string;
+  backgroundInputFlags: string[];
+  filter: string;
+  width: number;
+  height: number;
+  temp: string;
+  signal?: AbortSignal;
+}): Promise<{ ratio: number; inkPixels: number; differingPixels: number; at: number }> {
+  const ass = await readFile(options.assPath, "utf8");
+  const cues = assCaptionCues(ass);
+  if (cues.length === 0) {
+    throw new Error("clip rejected at render: the caption track has no Dialogue line with text in it, so this clip has nothing to read.");
+  }
+  const at = Number(((cues[0].start + cues[0].end) / 2).toFixed(2));
+  const fontSizePx = assVerseFontSize(ass) ?? 35;
+  // The chain without the caption, built from the chain that ran: the burn is the only difference between
+  // the two frames, so whatever they differ by is the caption.
+  const withoutAss = options.filter
+    .split(",")
+    .filter((link) => !link.startsWith("ass="))
+    .join(",");
+  if (withoutAss === options.filter) {
+    throw new Error("clip rejected at render: the filter chain has no ass link, so the caption was never burned and there is nothing to check.");
+  }
+  const renderFrame = async (chain: string, name: string): Promise<ClipCaptionGrayFrame> => {
+    const out = path.join(options.temp, name + ".gray");
+    await execFileAsync(
+      "ffmpeg",
+      // -ss goes AFTER the input: seeking a looped still before it produced a frame with no caption on
+      // it at all - 0 differing pixels against the same frame without the ass link - and a probe that
+      // reads a bare frame would report a missing caption on every clip. After the input it decodes to
+      // the caption's own moment, and the plate sits at the same zoom the shipped frame does.
+      ["-v", "error", "-y", ...options.backgroundInputFlags, "-ss", at.toFixed(2),
+       "-frames:v", "1", "-vf", chain, "-f", "rawvideo", "-pix_fmt", "gray", out],
+      { maxBuffer: 32 * 1024 * 1024, signal: options.signal },
+    );
+    const bytes = new Uint8Array(await readFile(out));
+    await rm(out, { force: true });
+    const expected = options.width * options.height;
+    if (bytes.length < expected) {
+      throw new Error("clip caption probe frame " + name + " came back short: " + bytes.length + " of " + expected + " bytes.");
+    }
+    return { width: options.width, height: options.height, gray: bytes.subarray(0, expected) };
+  };
+  const withCaption = await renderFrame(options.filter, "clip-caption-with");
+  const withoutCaption = await renderFrame(withoutAss, "clip-caption-without");
+  const differing = differingPixels(withCaption, withoutCaption);
+  const levels = captionLevels(withCaption, withoutCaption);
+  const verdict = evaluateClipCaption({
+    captionText: cues[0].text,
+    differingPixels: differing,
+    inkLevel: levels.inkLevel,
+    backgroundLevel: levels.backgroundLevel,
+    fontSizePx,
+  });
+  if (!verdict.ok) {
+    throw new Error("clip rejected at render: " + String(verdict.reason) + ". Measured at " + at.toFixed(2) + "s over " + String(levels.inkPixels) + " caption pixels.");
+  }
+  console.log(
+    "[template-video] caption " + String(verdict.ratio) + ":1 at " + at.toFixed(2) + "s over " + String(levels.inkPixels) +
+    " ink pixels of " + String(differing) + " changed, floor " + String(verdict.floor) + ":1 for " + String(fontSizePx) + "px type",
+  );
+  return { ratio: Number(verdict.ratio), inkPixels: levels.inkPixels, differingPixels: differing, at };
+}
+
+/** The Dialogue lines in an ASS file that carry text, with their times. */
+function assCaptionCues(ass: string): Array<{ start: number; end: number; text: string }> {
+  const cues: Array<{ start: number; end: number; text: string }> = [];
+  for (const line of ass.split("\n")) {
+    if (!line.startsWith("Dialogue:")) continue;
+    const parts = line.slice("Dialogue:".length).split(",");
+    if (parts.length < 10) continue;
+    const start = assTimeToSeconds(parts[1]);
+    const end = assTimeToSeconds(parts[2]);
+    const text = parts.slice(9).join(",").replace(/\{[^}]*\}/g, "").trim();
+    if (start === null || end === null || !text) continue;
+    cues.push({ start, end, text });
+  }
+  cues.sort((a, b) => a.start - b.start);
+  return cues;
+}
+
+/** "0:00:03.50" to seconds. */
+function assTimeToSeconds(value: string): number | null {
+  const match = /^(\d+):(\d{2}):(\d{2})\.(\d{1,2})$/.exec(value.trim());
+  if (!match) return null;
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4].padEnd(2, "0")) / 100;
+}
+
+/** The verse style's font size, which is the size the floor is chosen from. */
+function assVerseFontSize(ass: string): number | null {
+  for (const line of ass.split("\n")) {
+    if (!line.startsWith("Style: Verse,")) continue;
+    const size = Number(line.split(",")[2]);
+    return Number.isFinite(size) ? size : null;
+  }
+  return null;
+}
+
+/**
  * Score the end card of the finished master, not the poster.
  *
  * The poster is frame 0, and the three unreadable masters were unreadable at 24.7
@@ -5561,6 +5686,22 @@ const assPath = temp + "/captions.ass";
     }
     await assertAudibleAudio(outputPath, signal);
     const endCardInk = await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
+    // A clip is the form that publishes without a human reading it first, so its caption is checked on the
+    // frame rather than assumed from the layout.
+    if (look.clip) {
+      await assertClipCaptionReadable({
+        assPath,
+        backgroundPath,
+        backgroundInputFlags: aiVideoPath || animatedBackground
+          ? ["-stream_loop", "-1", "-i", backgroundPath]
+          : ["-loop", "1", "-framerate", "30", "-i", backgroundPath],
+        filter,
+        width,
+        height,
+        temp,
+        signal,
+      });
+    }
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 
