@@ -1,3 +1,5 @@
+import { videoCatalogVerdictIsStale } from "@/features/social/services/video-catalog-verdict";
+
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 
 export type SocialPlatformEnvironment = Record<string, string | undefined>;
@@ -16,6 +18,8 @@ export type SocialPlatformMetadata = {
   writtenArticlePublicationBlocked?: unknown;
   writtenArticlePublicationPending?: unknown;
   videoCatalogApprovalBlocked?: unknown;
+  videoCatalogApprovalGateVersion?: unknown;
+  videoCatalogApprovalReason?: unknown;
   videoCatalogPublicationPending?: unknown;
   kidsSourceApprovalBlocked?: unknown;
   kidsSourceApprovalPending?: unknown;
@@ -220,7 +224,11 @@ export function canAttemptSocialPlatform(input: {
   maxAttempts: number;
 }): boolean {
   const { platform, enabledPlatforms, metadata, maxAttempts } = input;
-  if (metadata?.sourceMediaMissing === true || metadata?.videoCatalogApprovalBlocked === true) return false;
+  if (metadata?.sourceMediaMissing === true) return false;
+  // A blocked verdict is a judgement about a file, and it is only authoritative while the gate that
+  // made it is the gate that is running. A row whose verdict predates this gate version is a
+  // candidate again, so the gate re-judges it instead of the row staying skipped forever.
+  if (metadata?.videoCatalogApprovalBlocked === true && !videoCatalogVerdictIsStale(metadata)) return false;
   if (
     metadata?.kidsSourceApprovalBlocked === true ||
     metadata?.writtenArticlePublicationBlocked === true
