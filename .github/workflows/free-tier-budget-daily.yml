@@ -12,6 +12,14 @@ name: ZIKR Free-tier Budget Guard
 #
 # So the numbers still get read, and a critical row still fails a run - here, where failing is
 # the whole point and nobody has to work out which half of the pipeline it is about.
+#
+# Two ways this check could lie, both closed below:
+#   - a run that collects nothing. The collector catches its own errors and writes an empty
+#     payload with a `skipped` list, so it exits 0 on an unreachable Cloudflare and the budget
+#     would find nothing critical in a file with no figures. That is now a red job.
+#   - a run that does not happen. A scheduled workflow that stopped firing looks exactly like
+#     one that ran and found nothing wrong, so this writes a heartbeat and heartbeat-watchdog.yml
+#     fails when it is older than a day plus slack.
 on:
   schedule:
     # 04:17 UTC, after the previous UTC day has closed and its figures have settled.
@@ -46,12 +54,63 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
+
+          # The collector reports a source it could not read in `skipped` and still exits 0, so a
+          # run with no figures would otherwise pass: every row would read "unknown", nothing would
+          # be critical, and the job would go green having measured nothing. Fail instead.
+          node -e '
+            const usage = require("/tmp/free-tier-usage.json");
+            const skipped = usage.skipped ?? [];
+            if (skipped.length) {
+              console.error("::error::The free-tier collector skipped " + skipped.length + " source(s), so this run judged nothing: " + skipped.join(" | "));
+              process.exit(1);
+            }
+            const required = ["cloudflare-workers-requests", "cloudflare-workers-exceeded-resources", "supabase-database"];
+            const missing = required.filter((id) => {
+              const row = (usage.services ?? {})[id];
+              return !row || typeof row.used !== "number" || !Number.isFinite(row.used);
+            });
+            if (missing.length) {
+              console.error("::error::The free-tier usage file has no measured value for: " + missing.join(", ") + ". A budget check that measured nothing is not a passing budget check.");
+              process.exit(1);
+            }
+          '
+
           node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md | tee /tmp/free-tier.md
           cat /tmp/free-tier.md >> "$GITHUB_STEP_SUMMARY"
           # Name the day independently of the render, so the failure line always says which day
           # these figures describe.
           node -e 'const u=require("/tmp/free-tier-usage.json");const notes=Object.values(u.services||{}).map((s)=>s&&s.note).filter(Boolean);console.log("Measured: "+[...new Set(notes)].join("; "))'
-          # The render above names the day each row measured. This call is the verdict: a critical
-          # row exits 2, and with set -e that fails the job, so the scheduled run goes red and the
-          # scheduled-workflow alarm sees it.
+
+          # The verdict: a critical row exits 2, and with set -e that fails the job, so the
+          # scheduled run goes red and the scheduled-workflow alarm sees it.
           node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical
+
+  # The record that this ran at all, written on its own branch by a job that holds the only
+  # write permission here. It runs whatever the budget found, because the question the record
+  # answers is "did this run", not "did it pass".
+  beat:
+    needs: budget
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Write this check's heartbeat
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -eu
+          node scripts/heartbeat.mjs write --name free-tier-budget-daily --conclusion "${{ needs.budget.result }}"
