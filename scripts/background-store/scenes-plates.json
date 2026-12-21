@@ -290,6 +290,78 @@
       "repoPath": "media/background-store/scenes/clay-cave-dawn-sway.mp4"
     },
     {
+      "id": "clay-cave-day-push",
+      "topic": "story",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-day.jpg",
+        "plateSha256": "4a24953fc359b46a3b08eb9520c644ff6d05828494eed2419fad04666e6a11cc",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 370658,
+      "sha256": "f17bad3378d87d5a60cd3a547e1686db380250f942ecc87e79553f835714ce67",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.51,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.468,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-day-push.mp4"
+    },
+    {
+      "id": "clay-cave-day-sway",
+      "topic": "story",
+      "family": "clay",
+      "subject": "cave",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-cave-day.jpg",
+        "plateSha256": "4a24953fc359b46a3b08eb9520c644ff6d05828494eed2419fad04666e6a11cc",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 186436,
+      "sha256": "9db77a50d55b742c63620a4f0a7772ab77b5ba41105795bccea120eea073bbc8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.58,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.48,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-cave-day-sway.mp4"
+    },
+    {
       "id": "clay-cave-dusk-push",
       "topic": "hadith",
       "family": "clay",
@@ -2378,6 +2450,78 @@
       "repoPath": "media/background-store/scenes/clay-ruins-dawn-sway.mp4"
     },
     {
+      "id": "clay-ruins-morning-push",
+      "topic": "story",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-morning.jpg",
+        "plateSha256": "3040d1eb9a5c9f9a8dd420dd3939c7d8c6514a4ef0a5724853311307e1e3b0a7",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 394543,
+      "sha256": "0ad23633dd0f9515cdb4b24e8c247a59010c0688656c92a846f609cce60fdab6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.4,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.489,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-morning-push.mp4"
+    },
+    {
+      "id": "clay-ruins-morning-sway",
+      "topic": "story",
+      "family": "clay",
+      "subject": "ruins",
+      "mood": "reflective",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-ruins-morning.jpg",
+        "plateSha256": "3040d1eb9a5c9f9a8dd420dd3939c7d8c6514a4ef0a5724853311307e1e3b0a7",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 175925,
+      "sha256": "2dcec84677972edee5c1507d72f9b5d0b9fc6b25b8002d28b17afebe7b126a69",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.8,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.501,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-ruins-morning-sway.mp4"
+    },
+    {
       "id": "clay-shelf-beads-morning-push",
       "topic": "adhkar",
       "family": "clay",
@@ -2592,6 +2736,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/clay-stall-sacks-morning-sway.mp4"
+    },
+    {
+      "id": "clay-street-day-push",
+      "topic": "story",
+      "family": "clay",
+      "subject": "street",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-day.jpg",
+        "plateSha256": "a35e7fd1ab9b4bb1627c834bf8aee8d5c2b1f0cac24d633033b2421a8f3004f8",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 427156,
+      "sha256": "7cfec288e301f7108e7a14974c5329fcc960a807bd1c6d69b69fb93681bf34dc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.54,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.51,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-day-push.mp4"
+    },
+    {
+      "id": "clay-street-day-sway",
+      "topic": "story",
+      "family": "clay",
+      "subject": "street",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-street-day.jpg",
+        "plateSha256": "a35e7fd1ab9b4bb1627c834bf8aee8d5c2b1f0cac24d633033b2421a8f3004f8",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 190916,
+      "sha256": "16848ba29a975e035a2a9e49fbfea5fc49248614ad427368c407bf81daf4b145",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.95,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.521,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-street-day-sway.mp4"
     },
     {
       "id": "clay-street-dusk-push",
