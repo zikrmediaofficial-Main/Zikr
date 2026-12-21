@@ -309,7 +309,8 @@ if (
   failures.push("Knowledge service must preserve Supabase query errors instead of silently converting them to empty arrays.");
 }
 
-const libraryPage = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
+// The library is a tab inside /admin/content now, so the rule follows the panel that renders it.
+const libraryPage = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
 for (const token of [
   "const itemsAvailable = !itemsResult.error",
   "const sourcesAvailable = !sourcesResult.error",

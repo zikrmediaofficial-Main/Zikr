@@ -38,9 +38,9 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
     label: "المحتوى",
     icon: "file-text",
     items: [
-      { href: "/admin/content", label: "إدارة المحتوى", permission: "content.manage", icon: "file-text" },
-      { href: "/admin/library", label: "مكتبة المحتوى", permission: "library.manage", icon: "library" },
-      { href: "/admin/editorial", label: "التحرير والنشر", permission: "knowledge.manage", icon: "pen-line" },
+      // المكتبة والسير التحريري تبويبان داخل هذه الصفحة، لا صفحتان منفصلتان:
+      // العنوانان القديمان /admin/library و/admin/editorial يحوّلان إلى التبويب الصحيح.
+      { href: "/admin/content", label: "المحتوى والمكتبة والتحرير", permission: "content.manage", icon: "file-text" },
       { href: "/admin/categories", label: "التصنيفات", permission: "content.manage", icon: "tags" },
       { href: "/admin/occasions", label: "المناسبات", permission: "content.manage", icon: "calendar" },
       { href: "/admin/relations", label: "الربط بين المحتوى", permission: "content.manage", icon: "share-2" },

@@ -78,7 +78,8 @@ assert.doesNotMatch(kidsManager, /لا يغيّر حالة الظهور العا
   "age-review copy must disclose that rejection unpublishes a previously published story");
 assert.match(kidsManager, /content_ar,content_en,updated_at/);
 
-const libraryAdmin = readFileSync("src/app/(ar)/admin/library/page.tsx", "utf8");
+// The library is a tab inside /admin/content now; the writes live in its panel.
+const libraryAdmin = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
 const publicLibrary = readFileSync("src/features/content-library/services/content-library.ts", "utf8");
 const contentDetailPage = readFileSync("src/app/(ar)/library/knowledge/[slug]/page.tsx", "utf8");
 assert.match(publicLibrary, /cache: "force-cache"[\s\S]*revalidate: 1800/, "public library detail reads are cached and require explicit invalidation");

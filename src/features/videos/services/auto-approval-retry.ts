@@ -17,6 +17,11 @@ import {
   type AutoApprovalGateId,
 } from "./video-auto-approval";
 import { autoApprovalContentPatch } from "./video-auto-approval-wiring";
+import {
+  approvalAuthorship,
+  automatedPassMayReplaceApproval,
+  preservedApprovalNote,
+} from "./approval-precedence";
 
 /** Three attempts at the same gate, then the row stops. */
 export const AUTO_APPROVAL_GATE_ATTEMPT_LIMIT = 3;
@@ -51,6 +56,12 @@ export type AutoApprovalRetryPlan = {
   message: string;
   /** The gate-by-gate record, for the row's own detail field. */
   detail: string;
+  /**
+   * True when the row carried an approval this pass did not write. The refusal is then a note beside the
+   * approval: the status fields are untouched, and the caller must not send the row to a terminal failure
+   * on the pass's word alone.
+   */
+  approvalPreserved: boolean;
 };
 
 /**
@@ -72,10 +83,28 @@ export function planAutoApprovalRetry(
     ? `stopped after ${attempt} attempts at the ${decision.gate} gate: ${decision.reason}`
     : `${decision.gate} gate refused this film (attempt ${attempt} of ${AUTO_APPROVAL_GATE_ATTEMPT_LIMIT}): ${decision.reason}`;
   const patched = autoApprovalContentPatch(decision, at);
+  const approvalPreserved = !automatedPassMayReplaceApproval(content);
+  const authorship = approvalAuthorship(content);
+  // An approval this pass did not write is not the pass's to revoke. The record and the refusal are
+  // still written - a finding is evidence - but the status, its reviewer and its timestamp stay as the
+  // person left them, and the note says who they were.
+  const decisionPatch = approvalPreserved
+    ? {
+        autoApproval: patched.autoApproval,
+        autoApprovalRefusal: patched.autoApprovalRefusal,
+        autoApprovalApprovalPreserved: preservedApprovalNote({
+          authorship: authorship === "none" ? "unattributed" : authorship,
+          gate: decision.gate,
+          reason: decision.reason,
+          at,
+          measured: decision.record.gates,
+        }),
+      }
+    : patched;
   return {
     content: {
       ...content,
-      ...patched,
+      ...decisionPatch,
       autoApprovalGateAttempts: nextAttempts,
       ...(exhausted
         ? {
@@ -90,13 +119,16 @@ export function planAutoApprovalRetry(
     },
     attempt,
     exhausted,
-    message,
+    approvalPreserved,
+    message: approvalPreserved ? `${message} (the film's approval stands)` : message,
     detail: JSON.stringify(
       {
         gate: decision.gate,
         attempt,
         limit: AUTO_APPROVAL_GATE_ATTEMPT_LIMIT,
         reason: decision.reason,
+        approvalPreserved,
+        approvalAuthorship: authorship,
         gates: decision.record.gates,
       },
       null,

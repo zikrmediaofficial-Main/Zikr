@@ -46,8 +46,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     icon: "file-text",
     hrefs: [
       "/admin/content",
-      "/admin/library",
-      "/admin/editorial",
       "/admin/categories",
       "/admin/occasions",
       "/admin/relations",
@@ -55,7 +53,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/search",
     ],
     captions: [
-      { before: "/admin/content", label: "المحتوى" },
       { before: "/admin/categories", label: "التنظيم والترتيب" },
       { before: "/admin/search", label: "البحث" },
     ],

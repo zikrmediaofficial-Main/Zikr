@@ -22,7 +22,7 @@ function target(formData: FormData) {
 }
 
 function editorialError(message: string) {
-  redirect(`/admin/editorial?error=${encodeURIComponent(message)}`);
+  redirect(`/admin/content?tab=editorial&error=${encodeURIComponent(message)}`);
 }
 
 const EDITORIAL_RATE_LIMIT_MESSAGE = "تم تجاوز حد العمليات مؤقتًا. انتظر قليلًا ثم أعد المحاولة.";
@@ -120,6 +120,7 @@ export async function changeEditorialReviewStatusAction(formData: FormData) {
   });
 
   revalidatePath("/admin/editorial");
+  revalidatePath("/admin/content");
   revalidatePath("/admin/library");
 }
 
@@ -178,6 +179,7 @@ export async function publishApprovedContentAction(formData: FormData) {
     resourceId: id,
   });
   revalidatePath("/admin/editorial");
+  revalidatePath("/admin/content");
   revalidatePath("/admin/library");
 }
 
@@ -215,5 +217,6 @@ export async function unpublishContentAction(formData: FormData) {
     resourceId: id,
   });
   revalidatePath("/admin/editorial");
+  revalidatePath("/admin/content");
   revalidatePath("/admin/library");
 }

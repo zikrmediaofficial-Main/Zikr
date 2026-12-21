@@ -22,6 +22,8 @@ import {
   assertFilmAudioRights,
   type FilmAudioProvenance,
 } from "../../media/services/video-audio-source";
+import { type RenderLengthClass } from "./legacy-render-envelope";
+import { MEDIA_MAX_LONG_FORM_SECONDS } from "./video-frame-diversity";
 
 export type AutoApprovalGateId = "verses" | "audioRights" | "copy" | "media";
 
@@ -73,7 +75,17 @@ export type AutoApprovalInput = {
     /** Each platform's own ceiling for the caption it will accept. */
     platforms: readonly { platform: string; limit: number }[];
   };
-  media: { seconds: number; firstFrameLuma: number; motionShare: number };
+  /**
+   * `lengthClass` is the row's own declaration of what kind of film it is, read by `renderLengthClass`
+   * and never guessed from the duration: absent is `unknown`, and unknown is measured against the
+   * stricter envelope.
+   */
+  media: {
+    seconds: number;
+    firstFrameLuma: number;
+    motionShare: number;
+    lengthClass?: RenderLengthClass;
+  };
 };
 
 function verseGate(verses: AutoApprovalInput["verses"]): AutoApprovalGate {
@@ -125,10 +137,43 @@ function copyGate(copy: AutoApprovalInput["copy"]): AutoApprovalGate {
   };
 }
 
+/**
+ * The duration envelope for the kind of film this is.
+ *
+ * The 25-30s window is the shorts envelope, and applying it to a long-form episode fails the film for
+ * being the kind of film it is. On 2026-12-20 three long-form films of 113.8s, 118.0s and 156.5s were
+ * refused by it, which reads as a quality judgement and is not one. A long-form film is measured against
+ * the long-form ceiling the technical QA already applies to every render, and the gate says plainly that
+ * the shorts window does not apply to it. The picture measurements below still apply to both: a poster
+ * frame and a still film are defects in either class.
+ */
+function durationEnvelope(lengthClass: RenderLengthClass): { min: number; max: number; words: string } {
+  if (lengthClass === "long") {
+    return {
+      min: 0,
+      max: MEDIA_MAX_LONG_FORM_SECONDS,
+      words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
+    };
+  }
+  return {
+    min: AUTO_FILM_MIN_SECONDS,
+    max: AUTO_FILM_MAX_SECONDS,
+    words:
+      `${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s` +
+      (lengthClass === "unknown" ? " (the row declares no length class, so the shorts envelope applies)" : ""),
+  };
+}
+
 function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
+  const lengthClass: RenderLengthClass = media.lengthClass ?? "unknown";
+  const envelope = durationEnvelope(lengthClass);
   const problems: string[] = [];
-  if (!(media.seconds >= AUTO_FILM_MIN_SECONDS && media.seconds <= AUTO_FILM_MAX_SECONDS)) {
-    problems.push(`${media.seconds.toFixed(1)}s long`);
+  if (!(media.seconds >= envelope.min && media.seconds <= envelope.max)) {
+    problems.push(
+      lengthClass === "long"
+        ? `${media.seconds.toFixed(1)}s long, over the ${MEDIA_MAX_LONG_FORM_SECONDS}s long-form ceiling`
+        : `${media.seconds.toFixed(1)}s long`,
+    );
   }
   if (!(media.firstFrameLuma >= AUTO_FILM_MIN_FIRST_FRAME_LUMA)) {
     problems.push(`first frame luminance ${media.firstFrameLuma.toFixed(1)}`);
@@ -141,10 +186,10 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
     ok: problems.length === 0,
     measured:
       problems.length === 0
-        ? `${media.seconds.toFixed(1)}s, first frame ${media.firstFrameLuma.toFixed(1)}, ${(media.motionShare * 100).toFixed(0)}% of frames move`
+        ? `${media.seconds.toFixed(1)}s${lengthClass === "long" ? " (long-form)" : ""}, first frame ${media.firstFrameLuma.toFixed(1)}, ${(media.motionShare * 100).toFixed(0)}% of frames move`
         : problems.join(", "),
     threshold:
-      `${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s, first frame at least ${AUTO_FILM_MIN_FIRST_FRAME_LUMA} ` +
+      `${envelope.words}, first frame at least ${AUTO_FILM_MIN_FIRST_FRAME_LUMA} ` +
       `luminance, at least ${(AUTO_FILM_MIN_MOTION_SHARE * 100).toFixed(0)}% of frames moving`,
   };
 }
