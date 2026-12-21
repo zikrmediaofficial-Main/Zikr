@@ -63,20 +63,11 @@ export function KidsGameStage({
   children,
   className = "",
   ariaLabel,
-  titleScrim = false,
 }: {
   theme: KidsWorldTheme;
   children: ReactNode;
   className?: string;
   ariaLabel: string;
-  /**
-   * A scrim behind the game's own heading. The heading is not a card - it sits straight on the backdrop -
-   * so a picture that suits the game can still leave the title unreadable, in either direction: dark navy
-   * on a dusk wall, white on a daylight curtain. One rule for every theme rather than tuning each palette
-   * by eye: the band the title sits in is darkened, and the picture is chosen for the game, not for the
-   * heading. Children carry z-10, so this sits under the content and over the picture.
-   */
-  titleScrim?: boolean;
 }) {
   const { isEnglish } = useLanguage();
   return (
@@ -95,13 +86,6 @@ export function KidsGameStage({
         backgroundRepeat: "no-repeat",
       }}
     >
-      {titleScrim && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44"
-          style={{ background: "linear-gradient(180deg, rgba(4,8,16,.74) 0%, rgba(4,8,16,.46) 55%, rgba(4,8,16,0) 100%)" }}
-        />
-      )}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {STARS.map(([left, top, type], index) => (
           <span
@@ -156,16 +140,39 @@ export function KidsGameHeader({
   description,
   themeColor = "text-brand-gold",
   right,
+  scrim = false,
 }: {
   eyebrow: string;
   title: string;
   description: string;
   themeColor?: string;
   right?: ReactNode;
+  /**
+   * One strength, set from the brightest picture of the five, not tuned per palette - a band tuned by eye is
+   * how the heading failed twice, strong on the dusk room and absent on the daylight table. It covers the
+   * subtitle as well as the title, because the smaller line fails first, and it is attached to the header
+   * rather than to a fixed height on the stage: the header does not start at the same place in every game,
+   * so a band measured from the top of the stage missed it entirely.
+   */
+  scrim?: boolean;
 }) {
   const { isEnglish } = useLanguage();
   return (
-    <header className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+    <header
+      className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0"
+      style={
+        scrim
+          ? {
+              // No fade to nothing inside the header: the subtitle sits at the bottom of this block, and a
+              // gradient that reaches zero by the end of the block leaves the smaller line on the bare
+              // picture - which is exactly what the second measurement found. The soft edge is a separate
+              // short fade below the header instead.
+              background:
+                "linear-gradient(180deg, rgba(4,8,16,.92) 0%, rgba(4,8,16,.88) 62%, rgba(4,8,16,.86) 90%, rgba(4,8,16,0) 100%)",
+            }
+          : undefined
+      }
+    >
       <div className="min-w-0 max-w-3xl break-words">
         {/* The eyebrow is a Latin brand strapline with no Arabic equivalent in the data, so the
             Arabic page does not show it: an English line above an Arabic title is the same
