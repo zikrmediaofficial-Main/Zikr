@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const qaModule = readFileSync("src/features/videos/services/video-frame-diversity.ts", "utf8");
-const approval = readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8");
-const adminUi = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const qaModule = stripComments(readFileSync("src/features/videos/services/video-frame-diversity.ts", "utf8"));
+const approval = stripComments(readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8"));
+const adminUi = stripComments(readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8"));
 
 const qaPosition = worker.indexOf("const videoTechnicalQa = await createVideoTechnicalQaSnapshot(");
 const uploadPosition = worker.indexOf("const uploadedMedia = await uploadGeneratedVideoToCloudinary(bytes, storageKey, signal);", qaPosition);

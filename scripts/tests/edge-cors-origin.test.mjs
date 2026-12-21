@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import test from "node:test";
 
 const LIVE_ORIGIN = "https://zikrmediaofficial.dpdns.org";
-const cors = readFileSync("supabase/functions/_shared/cors.ts", "utf8");
+const cors = stripComments(readFileSync("supabase/functions/_shared/cors.ts", "utf8"));
 
 test("the edge functions allow the live site origin, not the retired Vercel host", () => {
   assert.match(
@@ -41,6 +42,6 @@ test("the allow-list is explicit and never a wildcard", () => {
 });
 
 test("the prayer notification worker no longer points its contact at the retired host", () => {
-  const worker = readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8");
+  const worker = stripComments(readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8"));
   assert.ok(!/vercel\.app/.test(worker), "the push contact must not be a mailto at the retired vercel.app domain");
 });

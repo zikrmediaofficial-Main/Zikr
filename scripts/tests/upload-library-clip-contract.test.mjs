@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 const workflow = readFileSync(".github/workflows/upload-library-clip.yml", "utf8");
-const script = readFileSync("scripts/jobs/upload-library-clip.mjs", "utf8");
+const script = stripComments(readFileSync("scripts/jobs/upload-library-clip.mjs", "utf8"));
 
 assert.ok(workflow.includes("actions/checkout@v7"), "workflow must use the repository's pinned checkout version");
 assert.ok(workflow.includes("Ensure FFmpeg and ffprobe are available"), "manual upload must prepare FFmpeg tools before the uploader");

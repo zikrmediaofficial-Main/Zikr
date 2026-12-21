@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
@@ -23,9 +24,9 @@ import {
 import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
-const videoWorkerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const socialWorkerSource = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
-const backgroundJobsSource = readFileSync("scripts/run-background-jobs.ts", "utf8");
+const videoWorkerSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const socialWorkerSource = stripComments(readFileSync("scripts/jobs/social-publishing.ts", "utf8"));
+const backgroundJobsSource = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
 assert.match(videoWorkerSource, /resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/);
 assert.equal(
   (videoWorkerSource.match(/created_at=gte\.\$\{encodeURIComponent\(publishAfter\)\}/g) ?? []).length,
@@ -316,7 +317,7 @@ test("a write that moves the master without the verdict for it throws", () => {
 test("the duplicate-cancel write sends its content", () => {
   // The wiring, not just the rule: the worker's cancel-duplicate patch must carry content, or the rule above
   // would throw at render time instead of the row staying consistent.
-  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
   const cancel = worker.slice(worker.indexOf('error_message: "Duplicate generated content; publication skipped"') - 900);
   assert.match(
     cancel,

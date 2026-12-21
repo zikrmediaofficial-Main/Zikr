@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 /**
  * A kids page must not be able to take a Worker down with it.
@@ -33,10 +34,10 @@ import { readFileSync } from "node:fs";
 // holds the code, so they read both in render order. Nothing is relaxed: removing the code from
 // both files still fails every assertion below.
 const page = [
-  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
-  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8")),
+  stripComments(readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8")),
 ].join("\n");
-const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8");
+const service = stripComments(readFileSync("src/features/kids/services/kids-content.ts", "utf8"));
 
 // 1. A registered game renders from the registry, and it does so before any fetch.
 const registryBranch = page.indexOf("isRegisteredGameId(contentSlug)");

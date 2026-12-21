@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   canReserveVideoPublishAt,
   cairoWallClockToUtc,
@@ -95,7 +96,7 @@ assert.equal(
 
 // The worker must use that conversion, not its own arithmetic, and must take the time of day from the
 // publish time rather than from the quota ordinal.
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.doesNotMatch(worker, /Date\.UTC\(year, month - 1, day, hour - 2, minute\)/, "the flat -2h programme schedule must not come back");
 assert.match(worker, /return cairoWallClockToUtc\(\{ year, month, day, hour, minute \}\)/, "programme rows are scheduled through the publisher's own conversion");
 assert.doesNotMatch(worker, /adhkarType = seriesProgram \? \(slot === 1/, "the morning/evening choice must not read the quota ordinal");

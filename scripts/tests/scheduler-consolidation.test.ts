@@ -12,8 +12,9 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 
 /** Workflows whose schedule was removed and whose starts now come from the watchdog. */
 const WATCHDOG_OWNED = ["publish-social.yml", "publish-site-content.yml", "publish-stall-guard.yml"];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   isAllowedQuranAudioUrl,
   isSafeQuranAudioDownloadPath,
@@ -147,7 +148,7 @@ try {
   }
 }
 
-const nativeBridgeSource = readFileSync("src/components/layout/native-capacitor-bridge.tsx", "utf8");
+const nativeBridgeSource = stripComments(readFileSync("src/components/layout/native-capacitor-bridge.tsx", "utf8"));
 assert.ok(nativeBridgeSource.includes("isAllowedQuranAudioUrl(url)"));
 assert.ok(nativeBridgeSource.includes("isSafeQuranAudioDownloadPath(path)"));
 assert.ok(nativeBridgeSource.includes("stat?."));
@@ -159,11 +160,11 @@ assert.ok(
   "the public native file-write facade must reject paths outside the Quran audio allowlist",
 );
 
-const offlineAudioSource = readFileSync("src/features/quran/services/offline-audio.ts", "utf8");
+const offlineAudioSource = stripComments(readFileSync("src/features/quran/services/offline-audio.ts", "utf8"));
 assert.ok(offlineAudioSource.includes("isAllowedQuranAudioUrl(sourceUrl)"));
 assert.ok(offlineAudioSource.includes("getFileInfo"));
 
-const quranServerSource = readFileSync("src/features/quran/services/quran-server.ts", "utf8");
+const quranServerSource = stripComments(readFileSync("src/features/quran/services/quran-server.ts", "utf8"));
 assert.ok(quranServerSource.includes("isAllowedQuranAudioUrl"));
 assert.ok(quranServerSource.includes("isValidQuranAudioDownloadRequest"));
 

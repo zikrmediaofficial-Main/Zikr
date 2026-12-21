@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 const hook = read("src/features/kids/components/games/use-managed-timeouts.ts");
 const learning = read("src/features/kids/components/games/kids-learning-games.tsx");
 const runnerRoad = read("src/features/kids/components/games/kids-action-runner-road.tsx");

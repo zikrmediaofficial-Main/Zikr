@@ -13,12 +13,13 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const read = (rel) => readFileSync(join(root, rel), "utf8");
+const read = (rel) => stripComments(readFileSync(join(root, rel), "utf8"));
 
 const AR_KIDS_LAYOUT = "src/app/(ar)/kids/[slug]/layout.tsx";
 const EN_KIDS_LAYOUT = "src/app/en/kids/[slug]/layout.tsx";
@@ -99,7 +100,20 @@ test("the English builder names a page from the registry or the published record
   // product's own name, and trimming it to satisfy the brand-once rule would rename his product.
   // The brand-once rule is about page names ("Kids Activities", not "Kids Activities | ZIKR"),
   // because the root template appends the brand. It is not about a product's own name.
-  assert.match(source, /ZIKR Runner/, "the registry name must be kept as it is, brand and all");
+  // This asserted that the literal "ZIKR Runner" appears in the file. It does - in the doc comment
+// above the function. What the rule is about is that the registry's own title is used unchanged, so
+// that is what is asserted now: the title comes straight from the registry entry, and nothing
+// rewrites it to satisfy a brand-once style rule.
+assert.match(
+  source,
+  /title: locale === "ar" \? game\.titleAr : game\.titleEn/,
+  "a game's title must be the registry's own, taken unedited",
+);
+assert.doesNotMatch(
+  source,
+  /game\.title(Ar|En)\s*\.replace\(/,
+  "the registry name must not be rewritten to satisfy a brand rule",
+);
 });
 
 test("the English reciter pages name themselves, the same way kids does", () => {

@@ -79,20 +79,21 @@ assert.ok(!FACEBOOK_REELS_INSIGHT_METRICS.includes("post_impressions_unique" as 
 console.log("Facebook Reels insights permission and metric tests passed.");
 
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 
-const facebookConnect = readFileSync(
+const facebookConnect = stripComments(readFileSync(
   resolve("src/app/api/admin/social/facebook/connect/route.ts"),
   "utf8",
-);
-const facebookCallback = readFileSync(
+));
+const facebookCallback = stripComments(readFileSync(
   resolve("src/app/api/admin/social/facebook/callback/route.ts"),
   "utf8",
-);
-const facebookOAuthPolicy = readFileSync(
+));
+const facebookOAuthPolicy = stripComments(readFileSync(
   resolve("src/features/social/services/facebook-oauth-policy.ts"),
   "utf8",
-);
+));
 assert.match(facebookConnect, /requireAdminApi\("social.manage"\)/);
 // The dialog URL moved into the shared builder when the business-type login configuration landed, so
 // the contract follows it there: the builder names the dialog and asks for the requested permissions on
@@ -114,24 +115,24 @@ assert.doesNotMatch(facebookCallback, /pages_manage_engagement/);
 assert.match(facebookCallback, /page_selection_required/);
 assert.doesNotMatch(facebookCallback, /FACEBOOK_INTEGRATION_RETIRED/);
 
-const videoAutomation = readFileSync(
+const videoAutomation = stripComments(readFileSync(
   resolve("src/features/videos/services/video-automation.ts"),
   "utf8",
-);
+));
 assert.ok(videoAutomation.includes("remoteId: finishData.post_id ?? startData.video_id"));
 assert.ok(videoAutomation.includes("videoId: startData.video_id"));
 
-const socialPublisher = readFileSync(
+const socialPublisher = stripComments(readFileSync(
   resolve("src/features/social/services/social-publishing.ts"),
   "utf8",
-);
+));
 assert.ok(socialPublisher.includes("publishFacebookReelWithIds"));
 assert.ok(socialPublisher.includes("...(videoId ? { videoId } : {})"));
 
-const insightsService = readFileSync(
+const insightsService = stripComments(readFileSync(
   resolve("src/features/social/services/facebook-reels-insights.ts"),
   "utf8",
-);
+));
 assert.ok(insightsService.includes("typeof reel.videoId === \"string\""));
 assert.ok(insightsService.includes("resolveFacebookReelVideoId"));
 assert.ok(insightsService.includes('"/video_reels"'));

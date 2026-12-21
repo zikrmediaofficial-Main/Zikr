@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { readBoundedJsonBody } from "../../src/lib/request/bounded-json-body";
 import {
   SITE_AUDIO_MAX_BYTES,
@@ -178,7 +178,7 @@ assert.ok(primaryPatch.includes("auditRecorded: true"));
 assert.equal(primaryPatch.includes("recordAuditSafely"), false, "the audited primary-switch RPC must not create a duplicate API audit event");
 
 const deleteHandler = adminRoute.slice(deleteStart);
-const uploadIntentMigration = readFileSync("supabase/migrations/20261114000000_site_audio_upload_intents.sql", "utf8");
+const uploadIntentMigration = stripSqlComments(readFileSync("supabase/migrations/20261114000000_site_audio_upload_intents.sql", "utf8"));
 const primaryDeleteGuard = deleteHandler.indexOf("if (asset.is_primary === true)");
 const deletionIntent = deleteHandler.indexOf('.from("site_audio_upload_intents").upsert');
 const rowDelete = deleteHandler.indexOf('.from("site_audio_assets")\n    .delete');

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const button = read("src/features/auth/components/google-oauth-button.tsx");
 const activity = read("android/app/src/main/java/com/zikr/app/MainActivity.java");
 const pkg = JSON.parse(read("package.json"));

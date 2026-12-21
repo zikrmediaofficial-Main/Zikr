@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
 
 const requestBase = {
@@ -56,7 +57,7 @@ for (const broken of [
 }
 
 // The admin action is owner-only, needs an explicit confirm and a reason, and is audited.
-const route = readFileSync("src/app/api/admin/video-generation/route.ts", "utf8");
+const route = stripComments(readFileSync("src/app/api/admin/video-generation/route.ts", "utf8"));
 assert.match(route, /action === 'owner_approve'/);
 assert.match(route, /ownerAuth\.profile\.role !== 'admin' && ownerAuth\.profile\.role !== 'super_admin'/);
 assert.match(route, /body\.confirm !== true/);

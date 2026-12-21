@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 import {
   hexToAss,
@@ -163,10 +164,10 @@ assert.equal(wide.isVertical, false);
 
 // 10. The renderer must read the override off the request itself, or the studio
 // would accept numbers nothing applies.
-const worker = readFileSync(
+const worker = stripComments(readFileSync(
   new URL("../../scripts/jobs/template-video-automation.ts", import.meta.url),
   "utf8",
-);
+));
 assert.ok(
   worker.includes("parseVideoCompositionOverrides(request.content?.composition)"),
   "the render must parse the per-video composition block from the request",
@@ -177,15 +178,15 @@ assert.ok(
 );
 
 // 11. The saved default has to reach the render, and the request has to win over it.
-const registry = readFileSync(
+const registry = stripComments(readFileSync(
   new URL("../../src/features/admin/config/settings-registry.ts", import.meta.url),
   "utf8",
-);
+));
 assert.ok(
   registry.includes('key: "video_look_defaults"') && registry.includes('valueType: "specialized-config"'),
   "the look default must be a registered specialised setting, not an undocumented row",
 );
-const runner = readFileSync(new URL("../../scripts/run-background-jobs.ts", import.meta.url), "utf8");
+const runner = stripComments(readFileSync(new URL("../../scripts/run-background-jobs.ts", import.meta.url), "utf8"));
 assert.ok(runner.includes("video_look_defaults"), "the background-jobs runner must read the look default");
 assert.ok(
   runner.includes("process.env.VIDEO_LOOK_DEFAULTS"),
@@ -199,10 +200,10 @@ assert.ok(
   worker.indexOf("requestedComposition ??") < worker.indexOf("parseVideoCompositionOverrides(lookDefaults)"),
   "a per-video block must be considered before the saved default",
 );
-const route = readFileSync(
+const route = stripComments(readFileSync(
   new URL("../../src/app/api/admin/video/look-defaults/route.ts", import.meta.url),
   "utf8",
-);
+));
 assert.ok(route.includes('requireAdminApi("video.manage")'), "saving a look default needs video.manage");
 assert.ok(route.includes("parseVideoCompositionTuning"), "the route must validate with the renderer's parser");
 assert.ok(route.includes("recordAdminAuditEvent"), "saving a look default must be audited");

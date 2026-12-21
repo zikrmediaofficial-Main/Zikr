@@ -40,6 +40,11 @@ function startsRegex(source, index) {
   let j = index - 1;
   while (j >= 0 && /\s/.test(source[j])) j--;
   if (j < 0) return true;
+  // `<` is a comparison operator in JavaScript and a closing-tag opener in JSX, and `</p>` is far
+  // more common in this repository than `< /regex/`. Reading `</p>` as a regex start swallows the
+  // markup that follows - it did, in adhkar-page.tsx, where it ate a link's href and turned a true
+  // assertion red.
+  if (source[j] === "<") return false;
   if (REGEX_PRECEDING.has(source[j])) return true;
   return REGEX_KEYWORDS.test(source.slice(0, j + 1));
 }

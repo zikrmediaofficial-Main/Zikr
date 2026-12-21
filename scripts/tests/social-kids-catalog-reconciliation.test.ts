@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   buildKidsCatalogDeletionSyncPatch,
   buildKidsCatalogSyncFailureState,
@@ -351,7 +352,7 @@ assert.equal(finalFailure.status, "held");
 assert.equal(finalFailure.attempts, 8);
 assert.equal(finalFailure.manualReconciliationRequired, true);
 
-const service = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const service = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 const reconcilerStart = service.indexOf("export async function reconcilePublishedKidsVideoCatalog");
 const reconcilerEnd = service.indexOf("\nasync function syncYouTubeVideoReferenceToCatalog", reconcilerStart);
 assert.ok(reconcilerStart >= 0 && reconcilerEnd > reconcilerStart, "the catalog reconciler must be present as an isolated service path");
@@ -366,7 +367,7 @@ assert.ok(
 );
 assert.doesNotMatch(reconciler, /publishFacebook|publishToFacebook|publishToYoutube/, "catalog reconciliation must not call external providers");
 
-const socialRoute = readFileSync("src/app/api/admin/social/route.ts", "utf8");
+const socialRoute = stripComments(readFileSync("src/app/api/admin/social/route.ts", "utf8"));
 assert.ok(
   socialRoute.includes("buildKidsCatalogDeletionSyncPatch(item.content_type, item.metadata, existingDeletions[platform])"),
   "a confirmed remote deletion must reopen the Kids catalog mirror for reconciliation",
@@ -391,7 +392,7 @@ assert.ok(
   "catalog-only reconciliation must be independent of the Admin auto-publish and SOCIAL_PUBLISH_ENABLED gates",
 );
 
-const worker = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/social-publishing.ts", "utf8"));
 assert.ok(worker.includes("export async function reconcileKidsCatalogMetadata"), "the social job must expose an isolated catalog-only reconciliation entry point");
 const catalogEntryStart = worker.indexOf("export async function reconcileKidsCatalogMetadata()");
 const catalogEntryEnd = worker.indexOf("export async function syncSocialInsights()", catalogEntryStart);
@@ -406,7 +407,7 @@ const providerQueueStart = worker.indexOf("export async function processSocialPu
 assert.ok(providerQueueStart >= 0, "the provider queue worker must remain independently callable");
 assert.doesNotMatch(worker.slice(providerQueueStart), /reconcilePublishedKidsVideoCatalog\(\)/, "provider queue processing must not own catalog-only reconciliation");
 
-const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
 const processSocialStart = runner.indexOf("async function processSocial(");
 const processSocialEnd = runner.indexOf("async function recordAutomationRun", processSocialStart);
 const processSocial = processSocialStart >= 0 && processSocialEnd > processSocialStart
