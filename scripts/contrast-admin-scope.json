@@ -138,6 +138,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "created 2026-12-21 by the admin restructure; it was never added to scripts/contrast-admin-pages.json until now, so no capture could have measured it.",
       "plannedWidths": [
         1280,
         390
@@ -235,6 +236,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "listed for the sweep, no signed-in capture in the baseline yet.",
       "plannedWidths": [
         1280,
         390
@@ -267,6 +269,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "created 2026-12-21 by the video quality slice; no signed-in capture exists yet.",
       "plannedWidths": [
         1280,
         390
@@ -428,6 +431,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "listed for the sweep, no signed-in capture in the baseline yet.",
       "plannedWidths": [
         1280,
         390
