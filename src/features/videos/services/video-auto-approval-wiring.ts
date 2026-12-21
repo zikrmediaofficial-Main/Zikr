@@ -23,6 +23,7 @@ import {
   type AutoApprovalInput,
 } from "./video-auto-approval";
 import { APPROVED_RECITATION_SOURCES } from "@/features/videos/data/approved-sources.generated";
+import { audioProvenanceFromRecord, type FilmAudioProvenance } from "@/features/media/services/video-audio-source";
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
@@ -77,7 +78,7 @@ export const AUTO_APPROVAL_PLATFORM_LIMITS: readonly { platform: string; limit: 
 /** A film's facts as the render left them. A null measurement was not taken. */
 export type RenderFacts = {
   verses: AutoApprovalInput["verses"];
-  audio: { sourceId: unknown; urls: readonly unknown[] };
+  audio: { sourceId: unknown; urls: readonly unknown[]; provenance?: FilmAudioProvenance | null };
   copy: { title: string; description: string; credit: string };
   media: { seconds: number | null; firstFrameLuma: number | null; motionShare: number | null };
   platforms?: readonly { platform: string; limit: number }[];
@@ -168,6 +169,11 @@ export function factsFromRenderContent(input: {
       // so the check refuses it by name rather than by accident.
       sourceId: resolveDeclaredAudioSourceId(content),
       urls: [content.audioUrl],
+      // What the voice step (or the recitation fetch) wrote onto content.audio when it produced the audio.
+      // Reading it here is the difference between "this film has no licence on the recording it plays" and
+      // "this film plays no recording": on 2026-12-20 the gate could not tell the two apart and refused
+      // three TTS films for not naming a recitation source they do not have.
+      provenance: audioProvenanceFromRecord(content.audio),
     },
     copy: {
       title: input.title,
