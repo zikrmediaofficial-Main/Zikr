@@ -16,7 +16,7 @@ const input = "w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py
 const btn = "rounded-lg border border-brand-gold/30 bg-brand-gold/10 px-3 py-1.5 text-xs font-semibold text-brand-gold";
 
 export default async function ExperiencePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const { ok, error } = await searchParams;
   let setting = parseSiteExperience(null);
   try {

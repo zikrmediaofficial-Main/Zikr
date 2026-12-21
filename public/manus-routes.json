@@ -202,6 +202,9 @@
       "path": "/admin/video/qa"
     },
     {
+      "path": "/admin/video/quality"
+    },
+    {
       "path": "/admin/video/requests"
     },
     {

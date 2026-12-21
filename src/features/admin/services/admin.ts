@@ -10,6 +10,7 @@ import {
   resolveAdminRoleState,
   type AdminRoleUnresolvedReason,
 } from '@/features/admin/services/permissions';
+import { cacheAdminAccess, readCachedAdminAccess } from '@/features/admin/services/admin-access-cache';
 
 export type AdminProfile = {
   id: string;
@@ -60,6 +61,16 @@ async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
 
   if (!user) return { status: 'anonymous' };
 
+  // The session is verified above on every request. What is cached here is the
+  // role it resolved to, which changes only when someone changes it: see
+  // admin-access-cache.ts for why the TTL is the backstop and invalidation is
+  // explicit.
+  const cached = readCachedAdminAccess(user.id);
+  if (cached) {
+    markTiming(timing, 'profile_cached');
+    return { status: 'ok', profile: { ...cached, email: user.email ?? cached.email } };
+  }
+
   const { data: profile, error: profileError } = await timeStep(timing, 'profile', async () => supabase
     .from('profiles')
     .select('id, display_name, role')
@@ -93,10 +104,10 @@ async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
     return { status: 'unavailable', reason: resolution.reason };
   }
 
-  return {
-    status: 'ok',
-    profile: { ...profile, email: user.email, role: resolution.role },
-  };
+  const resolved: AdminProfile = { ...profile, email: user.email, role: resolution.role };
+  cacheAdminAccess(resolved);
+
+  return { status: 'ok', profile: resolved };
 }
 
 export const getAdminAccess = cache(resolveAdminAccess);
@@ -193,4 +204,27 @@ export async function requireAdminPermissionApi(permission: AdminPermission, tim
  */
 export async function requireAdminApi(permission: AdminPermission = 'admin.access', timing?: RouteTiming) {
   return requireAdminPermissionApi(permission, timing);
+}
+
+/**
+ * A second permission for a profile this request has already resolved.
+ *
+ * A route that needs two permissions used to call the guard a second time, and a
+ * guard call resolves the session from scratch: createClient, auth.getUser, the
+ * profiles row and then the role assignment, four sequential round trips. The
+ * second answer is a lookup on the role the first call already returned, so it
+ * needs no resolution of its own, and on a Worker whose authenticated path is
+ * already the expensive one that saving is the whole point.
+ *
+ * The shape matches the guard so callers keep their existing error handling. It
+ * is deliberately NOT for step-up checks: requireAdminStepUpApi is a fresh
+ * authorization on purpose and must keep resolving for itself.
+ */
+export function profilePermission(
+  profile: AdminProfile,
+  permission: AdminPermission,
+): { ok: true; profile: AdminProfile } | { ok: false; status: 403; error: string } {
+  return hasAdminPermission(profile.role, permission)
+    ? { ok: true, profile }
+    : { ok: false, status: 403, error: 'Forbidden' };
 }

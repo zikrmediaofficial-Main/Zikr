@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path) => stripComments(readFileSync(new URL(path, import.meta.url), "utf8"));
 const route = read("../../src/app/api/admin/video-clips/route.ts");
 const page = read("../../src/features/admin/components/video-clips-panel.tsx");
 const client = read("../../src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 const navigation = read("../../src/features/admin/config/navigation.ts");
 const layout = read("../../src/features/admin/config/navigation-layout.ts");
 
-assert.ok(route.includes("requireAdminApi('video.manage')"), "GET must require video.manage");
+assert.ok(route.includes("requireAdminApi('video.read')"), "GET must require the area read permission, not the manage one");
 assert.ok(route.includes("requireAdminStepUpApi('video.manage'"), "writes must require step-up MFA");
 assert.ok(client.includes("redirectToAdminStepUp(data.nextPath)"), "admin writes must complete the Step-Up flow when required");
 assert.ok(route.includes("readBoundedJsonBody(request, MAX_BODY_BYTES)"), "JSON payload must be size-bounded");

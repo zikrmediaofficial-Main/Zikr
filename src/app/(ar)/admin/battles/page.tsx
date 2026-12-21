@@ -73,7 +73,7 @@ async function toggleBattlePublishAction(formData: FormData) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminBattlesPage() {
-  await requireAdminPermission("battles.manage");
+  await requireAdminPermission("battles.read");
 
   const { rows: battles, ok: loaded } = await getAdminBattles();
   const hasBattles = loaded && battles.length > 0;

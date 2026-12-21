@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasExplicitKidsVideoIntentMarker, normalizeVideoAudience } from "@/features/videos/services/video-audience-visibility";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -642,7 +642,7 @@ export async function POST(request: NextRequest) {
     content = { ...content, audience: requestedAudience };
 
     if (requestedAudience === "kids") {
-      const kidsAuth = await requireAdminApi("kids.manage");
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok) {
         return NextResponse.json(
           { error: kidsAuth.error },

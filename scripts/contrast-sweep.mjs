@@ -40,6 +40,7 @@ import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdi
 import { contentVerdict, settleVerdict } from "./contrast-instruments.mjs";
 
 /** Where a failing element's own picture is written, so a verdict carries its evidence. */
+const MIN_SURFACE_COVERAGE = 0.6;
 const CROP_DIR = process.env.SWEEP_CROP_DIR || join(tmpdir(), "contrast-crops");
 
 function arg(name, fallback) {
@@ -257,21 +258,61 @@ const STAMP = () => {
 // Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
 // content above the element between slices cannot leave the sweep measuring a different part of
 // the page than the element it names.
+// Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
+// content above the element between slices cannot leave the sweep measuring a different part of
+// the page than the element it names.
+//
+// The box has to be WHOLLY inside the viewport to be measured, and the topmost element at its
+// centre has to be the element itself.
+//
+// On 2026-12-21 neither was true and the sweep reported 1.06:1 for the "Go to search" button on
+// /en/hadith. The button sits at y=3119 in a 390x844 viewport; `rect.top < band` was satisfied
+// while the box ran far past the bottom, so the crop was taken from coordinates that were not on
+// screen, the sampler read the paper behind the button, and the ratio was attributed to the
+// button. A rendered check of the same element measured 7.95:1. `document.elementFromPoint`
+// returns null outside the viewport, which is the tell: a sample nobody could see was treated as
+// a sample.
+//
+// So a partially visible box is not measured here at all - it is named, and the band pass that
+// scrolls it fully into view measures it later. A box whose topmost element is something else is
+// reported as covered, with the cover named, because that is a finding about the page rather than
+// a ratio about the element.
 const IN_VIEW = ({ band, bottomBand }) => {
   const out = [];
+  const refused = [];
   const height = window.innerHeight;
   for (const el of document.querySelectorAll("[data-sweep-idx]")) {
     const rect = el.getBoundingClientRect();
-    if (rect.top < band || rect.bottom > height - bottomBand) continue;
+    const idx = Number(el.getAttribute("data-sweep-idx"));
+    const insideViewport = rect.top >= 0 && rect.bottom <= height && rect.height > 0;
+    const insideBand = rect.top >= band && rect.bottom <= height - bottomBand;
+    if (!insideBand) {
+      if (rect.top >= band && rect.top < height - bottomBand && !insideViewport) {
+        refused.push({ idx, why: `only ${Math.max(0, Math.round(height - rect.top))}px of ${Math.round(rect.height)}px is inside the ${height}px viewport` });
+      }
+      continue;
+    }
+    const cx = Math.round(rect.x + rect.width / 2);
+    const cy = Math.round(rect.top + rect.height / 2);
+    const top = document.elementFromPoint(cx, cy);
+    if (!top) {
+      refused.push({ idx, why: "the sample point is outside the viewport, so nothing is painted there" });
+      continue;
+    }
+    if (top !== el && !el.contains(top)) {
+      const cover = typeof top.className === "string" && top.className ? `${top.tagName.toLowerCase()}.${top.className.split(/\s+/)[0]}` : top.tagName.toLowerCase();
+      refused.push({ idx, why: `covered by ${cover}` });
+      continue;
+    }
     out.push({
-      idx: Number(el.getAttribute("data-sweep-idx")),
+      idx,
       x: Math.round(rect.x),
       y: Math.round(rect.top),
       w: Math.round(rect.width),
       h: Math.round(rect.height),
     });
   }
-  return out;
+  return { boxes: out, refused };
 };
 
 if (!(await acquireLock())) process.exit(3);
@@ -613,6 +654,10 @@ for (const target of SWEEP_TARGETS) {
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
   const unverified = [];
+  // Boxes the page refused to show us: outside the viewport, or covered by something else. Named
+  // rather than skipped, because a sample nobody could see must never become a ratio.
+  const refusedBoxes = [];
+  const noGlyph = [];
   const agreed = [];
   const disagreements = [];
   // Every element measured, keyed, so the gate can compare the same element across two builds
@@ -622,6 +667,7 @@ for (const target of SWEEP_TARGETS) {
   let belowInk = 0;
   let belowPixels = 0;
   let belowNormal = 0;
+  const unmeasuredSurface = [];
   let belowLarge = 0;
 
   // One element, measured once. A failure is only counted when both instruments agree it is
@@ -636,6 +682,13 @@ for (const target of SWEEP_TARGETS) {
     // ratio is a number about two different places on the page. It is not a pass and it is not
     // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
     // this is the shape that rolled back a good deploy: the correct ink against the page paper.
+    if (sample.noGlyph) {
+      // The sampler found one colour in the box: no glyph reached the screenshot. That is a third
+      // state - not a pass, not a failure - and it is printed with the rest of the unread elements
+      // so the run says what it could not read instead of quietly leaving it out.
+      noGlyph.push({ idx: box.idx, text: meta.text, section: meta.section, bg: sample.bg, coverage: Number(sample.coverage.toFixed(2)) });
+      return false;
+    }
     if (sample.verified === false || sample.lowCoverage) {
       // Two ways a box is not a reading: the ink the browser declared is not in it, or the colour
       // it did find is a sliver rather than the surface (the rounded-button case, 2026-12-17).
@@ -657,6 +710,28 @@ for (const target of SWEEP_TARGETS) {
     }
     seen.add(box.idx);
     measured += 1;
+    // COVERAGE IS THE GATE ON WHETHER A RATIO EXISTS.
+    //
+    // On 2026-12-21 the net reported a button at 1.06:1 - cream text on paper - on /en/hadith, and a
+    // deploy was rolled back for it. The button is deep green with cream text, about 9.5:1 when read
+    // from the live page in a browser. What the net had measured was the paper card around the pill:
+    // the surface inside the box covered 37 percent of it, and that number was printed beside the
+    // ratio as a footnote rather than treated as the gate. So below adequate coverage the element is
+    // unmeasured and no ratio is reported at all - a number nobody can act on is worse than a stated
+    // absence, because it looks like evidence.
+    if (sample.coverage < MIN_SURFACE_COVERAGE) {
+      const unmeasured = {
+        key: `${meta.section}|${meta.text}`,
+        text: meta.text,
+        tag: meta.tag,
+        classes: meta.classes,
+        section: meta.section,
+        coverage: Number(sample.coverage.toFixed(2)),
+        reason: `the surface inside the box covered ${Math.round(sample.coverage * 100)}% of it, under the ${Math.round(MIN_SURFACE_COVERAGE * 100)}% needed for a ratio to mean the element`,
+      };
+      unmeasuredSurface.push(unmeasured);
+      return true;
+    }
     const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
     const threshold = large ? LARGE_FLOOR : FLOOR;
     const inkLow = sample.ratio < threshold;
@@ -732,9 +807,10 @@ for (const target of SWEEP_TARGETS) {
     // surface, so it is left for the pass below, which scrolls it above the band and reads it
     // there. Skipping it outright would lose the bottom of every slice.
     const inView = await page.evaluate(IN_VIEW, { band, bottomBand: BOTTOM_BAND });
-    if (inView.length === 0) continue;
+    refusedBoxes.push(...inView.refused);
+    if (inView.boxes.length === 0) continue;
     const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
-    for (const box of inView) {
+    for (const box of inView.boxes) {
       if (seen.has(box.idx)) continue;
       const meta = metaByIdx.get(box.idx);
       if (!meta) continue;
@@ -759,11 +835,21 @@ for (const target of SWEEP_TARGETS) {
       if (!placed) continue;
       await page.waitForTimeout(120);
       const inView = await page.evaluate(IN_VIEW, { band: 0, bottomBand: BOTTOM_BAND });
-      const box = inView.find((candidate) => candidate.idx === meta.idx);
+      refusedBoxes.push(...inView.refused);
+      const box = inView.boxes.find((candidate) => candidate.idx === meta.idx);
       if (!box) continue;
       const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
       record(box, meta, slice);
     }
+  }
+
+  // A box the page would not show whole is refused by name: the reason travels with the element so
+  // the next reader knows whether the page was covered or the measurement was.
+  for (const item of refusedBoxes) {
+    if (seen.has(item.idx)) continue;
+    const meta = metaByIdx.get(item.idx);
+    if (!meta) continue;
+    unverified.push({ idx: item.idx, text: meta.text, section: meta.section, why: item.why });
   }
 
   // Nothing is dropped in silence: an element no slice read whole is counted and named.
@@ -818,6 +904,12 @@ for (const target of SWEEP_TARGETS) {
     hiddenElements: (stamped.hidden ?? []).length,
     hiddenDetail: (stamped.hidden ?? []).slice(0, 20),
     unverifiedElements: unverified.length,
+    // Elements the net could not measure, kept out of the below counts entirely: a coverage gap is
+    // not a pass and not a failure, and it must never be reported as a ratio.
+    unmeasuredSurfaceElements: unmeasuredSurface.length,
+    unmeasuredSurfaceDetail: unmeasuredSurface.slice(0, 20),
+    noGlyphElements: noGlyph.length,
+    noGlyphDetail: noGlyph.slice(0, 20),
     unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
     belowNormal,
@@ -856,6 +948,11 @@ for (const target of SWEEP_TARGETS) {
   if ((stamped.hidden ?? []).length > 0) {
     // Counted, never silently zero: hidden content is where a defect would otherwise go to die.
     console.log(`[contrast] ${path}: ${stamped.hidden.length} element(s) not measured (hidden) - inside a closed details, [hidden] or aria-hidden, named in the artifact`);
+  }
+  if (noGlyph.length > 0) {
+    // Named, not counted away: a box with no glyph is a box the capture could not read, and the
+    // person reading the run needs to see which ones before deciding the page is fine.
+    console.log(`[contrast] ${path}: ${noGlyph.length} box(es) held no glyph, so nothing was measured - not a pass and not a failure; named in the artifact`);
   }
   if (unverified.length > 0) {
     console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, or did not carry one surface, named in the artifact`);

@@ -31,13 +31,13 @@ for (const icon of icons) {
   );
 }
 
-const adminLayout = stripComments(stripComments(readFileSync("src/app/(ar)/admin/layout.tsx", "utf8")));
+const adminLayout = stripComments(readFileSync("src/app/(ar)/admin/layout.tsx", "utf8"));
 assert.ok(
   adminLayout.includes('manifest: "/admin.webmanifest"'),
   "the admin layout must link the admin manifest, not inherit the public one",
 );
 
-const siteManifest = stripComments(stripComments(readFileSync("src/app/manifest.ts", "utf8")));
+const siteManifest = stripComments(readFileSync("src/app/manifest.ts", "utf8"));
 assert.ok(
   siteManifest.includes("scope: '/'"),
   "the public site manifest must keep the root scope so the two installs stay separate",

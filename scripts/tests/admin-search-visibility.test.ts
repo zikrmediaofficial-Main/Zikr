@@ -71,7 +71,7 @@ test("admin search applies the effective role before issuing service-role reads"
     "src/features/admin/services/platform.ts",
     "utf8",
   ));
-  const pageSource = stripComments(stripComments(readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8")));
+  const pageSource = stripComments(readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8"));
 
   assert.match(platformSource, /searchAdminContent\(query: string, role: AdminRole\)/);
   assert.match(platformSource, /getVisibleAdminSearchSourceKeys\(role\)\.map/);
@@ -108,10 +108,10 @@ test("admin search route admits roles that can access at least one source", () =
     assert.equal(canEnterSearch, canSeeSource, `route access and source visibility must agree for ${role}`);
   }
 
-  const pageSource = stripComments(stripComments(readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8")));
-  const adminSource = stripComments(stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8")));
-  const verifierSource = stripComments(stripComments(readFileSync("scripts/verify-admin-pages.mjs", "utf8")));
-  const governanceVerifierSource = stripComments(stripComments(readFileSync("scripts/verify-admin-governance.mjs", "utf8")));
+  const pageSource = stripComments(readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8"));
+  const adminSource = stripComments(readFileSync("src/features/admin/services/admin.ts", "utf8"));
+  const verifierSource = stripComments(readFileSync("scripts/verify-admin-pages.mjs", "utf8"));
+  const governanceVerifierSource = stripComments(readFileSync("scripts/verify-admin-governance.mjs", "utf8"));
   assert.match(pageSource, /requireAnyAdminPermission\(ADMIN_SEARCH_ACCESS_PERMISSIONS\)/);
   assert.match(adminSource, /permissions\.some\(\(permission\) => hasAdminPermission\(profile\.role, permission\)\)/);
   assert.ok(verifierSource.includes("/requireAnyAdminPermission\\(/"), "the canonical admin page verifier must recognize the any-permission guard");

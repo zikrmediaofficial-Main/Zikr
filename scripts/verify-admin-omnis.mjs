@@ -48,8 +48,12 @@ if (!migration.includes("GRANT EXECUTE ON FUNCTION public.transition_admin_omnis
 if (!migration.includes("valid 40-character commit SHA") || !migration.includes("meaningful test and verification summary")) {
   failures.push("completion must require commit and test evidence");
 }
-if (!navigation.includes('href: "/admin/omnis"') || !navigation.includes('permission: "system.manage"')) failures.push("OMNIS command center must be in canonical admin navigation with system.manage");
-if (!page.includes('requireAdminPermission("system.manage")') || !page.includes("getOmnisExecutionSnapshot") || !page.includes("OMNIS_CENTERS.map")) failures.push("OMNIS page must enforce system.manage and render persisted execution status and the 30-center registry");
+// The door is a read, the switches behind it are the write. This check asserted system.manage for
+// both until the read/write split moved the page and its navigation entry to system.read, which is
+// the point of the split: a reader must be able to see the command centre without being able to act
+// in it. The step-up controls below are still asserted against system.manage, which is where acting lives.
+if (!navigation.includes('href: "/admin/omnis"') || !navigation.includes('permission: "system.read"')) failures.push("OMNIS command center must be in canonical admin navigation with system.read");
+if (!page.includes('requireAdminPermission("system.read")') || !page.includes("getOmnisExecutionSnapshot") || !page.includes("OMNIS_CENTERS.map")) failures.push("OMNIS page must enforce system.read and render persisted execution status and the 30-center registry");
 if (!actions.includes("requireAdminStepUp") || !actions.includes("transition_admin_omnis_task")) {
   failures.push("state changes must require step-up authorization and the row-locked RPC");
 }
@@ -130,7 +134,7 @@ if (!resourceIndex.includes("classifyOmnisResource") || !resourceIndex.includes(
 if (!resourceService.includes('import "server-only"') || !resourceService.includes("/git/trees/") || !resourceService.includes("GITHUB_DISPATCH_TOKEN")) {
   failures.push("Project Explorer index must read the current GitHub tree server-side without exposing credentials");
 }
-if (!explorerPage.includes('requireAdminPermission("system.manage")') || !explorerPage.includes("OMNIS_MODULE_DEPENDENCIES.map") || !explorerPage.includes("analyzeOmnisResourceImpact(resourcePath, index.importGraph)")) {
+if (!explorerPage.includes('requireAdminPermission("system.read")') || !explorerPage.includes("OMNIS_MODULE_DEPENDENCIES.map") || !explorerPage.includes("analyzeOmnisResourceImpact(resourcePath, index.importGraph)")) {
   failures.push("Project Explorer page must require admin permission and use the exact-commit import graph when available");
 }
 if (

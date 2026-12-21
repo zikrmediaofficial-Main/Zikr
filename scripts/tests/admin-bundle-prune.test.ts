@@ -62,7 +62,7 @@ assert.ok(
 // it compiles anything, so the build aborted with "Offline Library page does not
 // render client component" and wrangler never ran. Every source path the
 // offline-content verifier requires must survive the prune.
-const offlineVerifier = stripComments(stripComments(readFileSync("scripts/verify-offline-content.mjs", "utf8")));
+const offlineVerifier = stripComments(readFileSync("scripts/verify-offline-content.mjs", "utf8"));
 const requiredSources = [...offlineVerifier.matchAll(/'(src\/app\/[^']+)'/g)].map((m) => m[1]);
 assert.ok(requiredSources.length > 0, "the offline-content verifier must require source files for this test to mean anything");
 for (const required of requiredSources) {

@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const qaModule = readFileSync("src/features/videos/services/video-frame-diversity.ts", "utf8");
-const approval = readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8");
-const adminUi = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const qaModule = stripComments(readFileSync("src/features/videos/services/video-frame-diversity.ts", "utf8"));
+const approval = stripComments(readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8"));
+const adminUi = stripComments(readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8"));
 
 const qaPosition = worker.indexOf("const videoTechnicalQa = await createVideoTechnicalQaSnapshot(");
-const uploadPosition = worker.indexOf("const uploadedMedia = await uploadGeneratedVideoToCloudinary(bytes, storageKey, signal);", qaPosition);
-assert.ok(qaPosition >= 0 && uploadPosition > qaPosition, "technical QA must run before every Cloudinary write");
+const uploadPosition = worker.indexOf("const uploadedMedia = await storeGeneratedVideo(bytes, storageKey, signal);", qaPosition);
+assert.ok(qaPosition >= 0 && uploadPosition > qaPosition, "technical QA must run before the film is stored anywhere");
 assert.ok(worker.includes("videoTechnicalQaStatus: \"passed\""), "the request must persist the passed P08 state");
 assert.ok(worker.includes("const technicalQaPassed = Boolean("), "approval checklist must validate the P08 report");
 assert.ok(worker.includes("verifyQaSnapshot(technicalQa)"), "approval must reject tampered or unversioned P08 snapshots");

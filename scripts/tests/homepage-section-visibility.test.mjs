@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const home = readFileSync("src/app/(ar)/page.tsx", "utf8");
-const featuredVideos = readFileSync("src/features/home/components/featured-videos.tsx", "utf8");
-const homeVideosApi = readFileSync("src/app/api/home-videos/route.ts", "utf8");
-const catalog = readFileSync("src/lib/navigation/catalog.ts", "utf8");
-const sections = readFileSync("src/app/(ar)/sections/page.tsx", "utf8");
+const home = stripComments(readFileSync("src/app/(ar)/page.tsx", "utf8"));
+const featuredVideos = stripComments(readFileSync("src/features/home/components/featured-videos.tsx", "utf8"));
+const homeVideosApi = stripComments(readFileSync("src/app/api/home-videos/route.ts", "utf8"));
+const catalog = stripComments(readFileSync("src/lib/navigation/catalog.ts", "utf8"));
+const sections = stripComments(readFileSync("src/app/(ar)/sections/page.tsx", "utf8"));
 
 assert.match(home, /const visibleGroups = SITE_CATALOG/, "Home must render the canonical catalogue");
 assert.match(homeVideosApi, /getVideos\(undefined, 4\)/, "Home must surface recent published videos from the canonical video service");
@@ -17,7 +18,7 @@ assert.match(featuredVideos, /featured-videos-heading/, "Home must include a ded
 // and the catalogue must carry the Arabic, so the route stays and the string is
 // translated rather than deleted.
 assert.match(home, /t\(locale, "page\.page\.explore-all-sections"\)/, "Hero must include a clear route to section discovery");
-assert.match(readFileSync("src/lib/i18n/messages.ts", "utf8"), /"page\.page\.explore-all-sections": \{ ar: "استكشف كل أقسام ذِكر"/, "the hero route copy must stay in the catalogue");
+assert.match(stripComments(readFileSync("src/lib/i18n/messages.ts", "utf8")), /"page\.page\.explore-all-sections": \{ ar: "استكشف كل أقسام ذِكر"/, "the hero route copy must stay in the catalogue");
 assert.match(home, /getSectionVisibility/, "Home must consume the persisted administrator visibility settings");
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");
 // The hero carries the approved companion pose; the branded illustration is no
@@ -71,8 +72,8 @@ assert.ok(knowGroup.indexOf("href: '/stories'") < knowGroup.indexOf("href: '/sch
   "stories must appear before scholars in the know section");
 
 // --- the restructured order, and the two defects the restructure had to fix ---
-const homeInteractive = readFileSync("src/features/home/components/home-interactive.tsx", "utf8");
-const androidCard = readFileSync("src/components/platform/android-release-card.tsx", "utf8");
+const homeInteractive = stripComments(readFileSync("src/features/home/components/home-interactive.tsx", "utf8"));
+const androidCard = stripComments(readFileSync("src/components/platform/android-release-card.tsx", "utf8"));
 
 const blockOrder = [
   'aria-label={t(locale, "page.page.home-page")}', // hero
@@ -133,7 +134,7 @@ assert.match(homeVideosApi, /usableThumbnail\(video\)/, "the home video route mu
 // The personal layer is the client's job on a prerendered page: the greeting
 // comes from the clock, the reading card from the mushaf's own stored position,
 // and the wird card from the wird hook. It must not add a second data path.
-const personal = readFileSync("src/features/home/components/home-personal.tsx", "utf8");
+const personal = stripComments(readFileSync("src/features/home/components/home-personal.tsx", "utf8"));
 assert.match(home, /<HomePersonal /, "Home must render the personal layer");
 assert.match(personal, /from '@\/features\/quran\/services\/reading-position'/, "the personal layer reads the mushaf's own position, not a copy");
 assert.match(personal, /useQuranWird/, "the personal layer reuses the wird hook rather than its own progress");

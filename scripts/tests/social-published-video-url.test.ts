@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { test } from "node:test";
 import { youtubeWatchUrlForPublishedQueueRow, YOUTUBE_WATCH_URL_PREFIX } from "../../src/features/social/services/social-published-video-url";
 
@@ -75,7 +76,7 @@ test("only a Cloudinary delivery URL is replaced, so a row that already points e
 });
 
 test("the publish path writes the watch URL with the published status", () => {
-  const source = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+  const source = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
   assert.match(source, /import \{ youtubeWatchUrlForPublishedQueueRow \} from "@\/features\/social\/services\/social-published-video-url"/);
   assert.match(source, /const publishedVideoUrl = youtubeWatchUrlForPublishedQueueRow\(item\.video_url, previous\.youtube\)/);
   assert.match(source, /const publishedVideoUrl = persistedStatus === "published"\s*\n\s*\? youtubeWatchUrlForPublishedQueueRow\(item\.video_url, mergedResults\.youtube\)/);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { deliveredQueueFinalization } from "../../src/features/social/services/social-queue-finalization";
 import { repairPublishedDescription, linkOriginsIn, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
 import { resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
@@ -58,7 +59,7 @@ assert.equal(
   "a row already published is not touched",
 );
 
-const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const publisher = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 assert.match(publisher, /async function finalizeDeliveredQueueRows\(\)/, "the sweep exists");
 assert.match(
   publisher,
@@ -76,7 +77,7 @@ assert.match(
   "and closes a row only if it is still queued at the version it read",
 );
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 
 // 1b. A caption is a repair candidate only when it repeats one exact URL.
 //

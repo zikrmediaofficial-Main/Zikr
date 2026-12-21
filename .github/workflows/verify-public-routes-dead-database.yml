@@ -39,8 +39,8 @@ on:
         default: http://127.0.0.1:9
   # Deliberately not triggered by a push: this is a measurement a person asks for, and a red run on
   # every merge would train people to ignore red. While the restriction is on, dispatch it daily.
-  # schedule:
-  #   - cron: "0 5 * * *"
+  schedule:
+    - cron: "0 5 * * *"
 
 permissions:
   contents: read

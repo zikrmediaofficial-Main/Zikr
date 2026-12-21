@@ -124,13 +124,17 @@ jobs:
           path: ${{ runner.temp }}/promos/*.mp4
           retention-days: 7
 
-      - name: Upload to Cloudinary and write the manifest
+      - name: Upload to the media release and write the manifest
         if: inputs.upload == 'true'
         shell: bash
         env:
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          # The destination is the media release, the same one the films go to, because Cloudinary's
+          # free plan reached its ceiling on 2026-12-21: run 50785996266 rendered, verified and then
+          # stopped at "الرصيد المجاني انتهى: 29.4 من 25 كريت مستخدمة". No paid plan, no upgrade path,
+          # and no retry into a credit wall - so the three Cloudinary secrets are gone from this step
+          # and the token that can write a release asset is here instead.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MEDIA_RELEASE_TAG: media-archive-2026-12-20
           # The uploader refuses before it uploads anything unless it can write the request row
           # that every film must have - "Refusing here is the only order that leaves no such
           # state", in its own words. On 2026-12-19 the first real render died exactly here: the
@@ -143,7 +147,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
-          node scripts/upload-promo-library.mjs --source-dir "$RUNNER_TEMP/promos" --only "${{ inputs.slug }}"
+          node scripts/upload-promo-library.mjs --source-dir "$RUNNER_TEMP/promos" --only "${{ inputs.slug }}" \
+            --release "$MEDIA_RELEASE_TAG" --renderer-commit "${{ github.sha }}"
           if git diff --quiet -- src/features/promos/data/promo-library.json; then
             echo "::error::the upload reported success but the manifest did not change. Either this slug was already uploaded or the write did not happen; both need a person to look."
             exit 1
@@ -164,9 +169,9 @@ jobs:
           sha=$(git rev-parse HEAD)
           compare="${{ github.server_url }}/${{ github.repository }}/compare/main...${branch}?expand=1"
           pr_url=""
-          if GH_TOKEN="${GITHUB_TOKEN}" gh pr create --base main --head "${branch}" \
+          if GH_TOKEN="${GH_TOKEN}" gh pr create --base main --head "${branch}" \
                --title "chore(promos): ${{ inputs.slug }} re-rendered and uploaded" \
-               --body "Re-rendered \`${{ inputs.slug }}\` from run ${{ github.run_id }} and uploaded it to Cloudinary. The manifest is the only change; the film is not in the tree. Opened by the render workflow because main does not accept a direct push." \
+               --body "Re-rendered \`${{ inputs.slug }}\` from run ${{ github.run_id }} and uploaded it to the media release. The manifest is the only change; the film is not in the tree. Opened by the render workflow because main does not accept a direct push." \
                > "$RUNNER_TEMP/pr-url.txt" 2> "$RUNNER_TEMP/pr-err.txt"; then
             pr_url=$(cat "$RUNNER_TEMP/pr-url.txt")
           else

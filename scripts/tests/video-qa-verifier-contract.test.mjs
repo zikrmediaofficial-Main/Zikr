@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const verifier = read("scripts/verify-video-qa.mjs");
 const videoService = read("src/features/videos/services/videos.ts");
 const audiencePolicy = read("supabase/migrations/20261114210000_restrict_public_kids_video_read_to_qa_passed.sql");

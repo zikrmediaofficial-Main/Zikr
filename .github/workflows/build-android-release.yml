@@ -94,6 +94,17 @@ jobs:
       - name: The tiyar feed matches the corpus in this checkout
         run: node scripts/build-tiyar-feed.mjs --check
 
+      # 2026-12-21 - assertFreshAndroidPack existed and nothing called it: the only reference was
+      # its own test. So a release could build from a pack with no migration watermark and report
+      # success, which is how the app came to ship 2,964 of 36,296 hadith rows for eighteen days.
+      # This runs before the pack is built, so it fails before anything expensive happens. It is a
+      # read: no network, no database, no write, no new permission.
+      #
+      # It fails on today's manifest and that is correct - the committed pack was never exported
+      # with the flag that stamps a watermark. Do not soften it to make it pass.
+      - name: The pack's migration watermark is current
+        run: node scripts/check-android-pack-watermark.mjs
+
       - name: Build the in-app data pack
         run: node scripts/build-app-pack.mjs --require-fresh
 

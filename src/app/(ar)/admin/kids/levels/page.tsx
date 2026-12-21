@@ -26,7 +26,7 @@ const displayNumber = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
 
 export default async function KidsLevelsPage() {
-  await requireAdminPermission("kids.manage");
+  await requireAdminPermission("kids.read");
 
   const [levelsCountResult, questionsCountResult, levelsResult, gamesResult, publishedLevelsResult, quizLevelsResult] = await Promise.allSettled([
     supabaseServerAdminCount("kids_game_levels"),

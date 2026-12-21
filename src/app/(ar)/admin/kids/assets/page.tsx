@@ -41,7 +41,7 @@ const roleLabel = (asset: AssetRow) =>
   String(asset.metadata?.asset_role ?? asset.metadata?.game_slug ?? asset.metadata?.game_id ?? "غير محدد");
 
 export default async function KidsAssetsPage() {
-  await requireAdminPermission("kids.manage");
+  await requireAdminPermission("kids.read");
 
   let loaded = true;
   let assets: AssetRow[] = [];

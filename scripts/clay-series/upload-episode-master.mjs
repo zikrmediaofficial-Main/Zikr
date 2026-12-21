@@ -3,7 +3,7 @@
  * Put one hand-cut episode master into this repository's media release and print what it returned.
  *
  * Why this file exists: a handmade film has no way into the catalogue. The factory worker uploads
- * only bytes it rendered itself (`uploadGeneratedVideoToCloudinary` in
+ * only bytes it rendered itself (`uploadToCloudinary` in
  * scripts/jobs/template-video-automation.ts), `upload-library-clip.yml` puts clips into
  * `video_clip_library` rather than an episode master, and `scripts/upload-promo-library.mjs` is the
  * promo library and writes `promo-renderer` rows. So on 2026-12-18 two finished episodes sat on a

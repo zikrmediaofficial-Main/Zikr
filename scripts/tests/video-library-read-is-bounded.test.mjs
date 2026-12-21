@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -13,18 +14,22 @@ import { fileURLToPath } from "node:url";
  * compares to reality is worse than none, because it reads like diligence.
  */
 
-const library = readFileSync(
+const library = stripComments(readFileSync(
   fileURLToPath(new URL("../../src/features/admin/video-library/library.ts", import.meta.url)),
   "utf8",
-);
+));
+// Raw on purpose: the `resource-gate: cost ...` directive is a machine-readable annotation that
+// must be inert at runtime, so it lives in a comment and stripping would remove it. Behaviour is
+// asserted on the stripped reads above and below; the ratchet keeps counting this read rather than
+// excusing it.
 const page = readFileSync(
   fileURLToPath(new URL("../../src/app/(ar)/admin/video/library/page.tsx", import.meta.url)),
   "utf8",
 );
-const panel = readFileSync(
+const panel = stripComments(readFileSync(
   fileURLToPath(new URL("../../src/features/admin/components/video-library-panel.tsx", import.meta.url)),
   "utf8",
-);
+));
 assert.match(panel, /loadVideoLibrary/, "the library tab must be the panel that makes the three reads");
 
 // The episode read selects the six extracted fields, not the column.

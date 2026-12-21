@@ -8,6 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import test from "node:test";
 
 import {
@@ -19,8 +20,8 @@ import {
 
 const CLOUDINARY = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797511403/zikr/hud-v2.mp4";
 const RELEASE = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-hud-v2-4b590d8a.mp4";
-const job = readFileSync("scripts/jobs/content-publishing.ts", "utf8");
-const approval = readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8");
+const job = stripComments(readFileSync("scripts/jobs/content-publishing.ts", "utf8"));
+const approval = stripComments(readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8"));
 
 test("the legacy factory marker still means ZIKR-owned media", () => {
   assert.equal(isZikrOwnedMedia({ generator: "zikr_internal_video_factory" }), true);

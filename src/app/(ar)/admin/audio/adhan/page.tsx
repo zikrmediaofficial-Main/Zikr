@@ -18,7 +18,7 @@ type AdhanRow = {
 };
 
 export default async function AudioAdhanPage() {
-  await requireAdminPermission("audio.manage");
+  await requireAdminPermission("audio.read");
   const adhanRead = await readAdminRows<AdhanRow>(
     "/rest/v1/site_audio_assets?kind=eq.adhan&select=id,title,storage_path,mime_type,size_bytes,is_primary,updated_at&order=is_primary.desc,created_at.desc&limit=100",
   );

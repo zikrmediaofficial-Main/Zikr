@@ -9,6 +9,7 @@ import {
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 // The weekly promo concept set that used to be asserted here was removed on 19 Dec 2026: a promo
 // is rendered from the promo library by tools/promo-renderer, and the end-card rule that set broke
@@ -86,7 +87,7 @@ const promoDailyQuota = calculateDailyVideoQuotaState([
 assert.equal(promoDailyQuota.reservedCount, 3, "pending and completed promotional short videos must consume the daily short-video quota");
 assert.equal(promoDailyQuota.nextSlot, 3, "promotional keys must not corrupt the numeric daily sequence slot");
 
-const schedulerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const schedulerSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 const promoQuotaInventory = schedulerSource.slice(
   schedulerSource.indexOf("const dailyRows"),
   schedulerSource.indexOf("const dailyQuota = calculateDailyVideoQuotaState"),
