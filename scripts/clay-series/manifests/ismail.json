@@ -3,7 +3,7 @@
   "series": "قصص الأنبياء بالصلصال",
   "series_ar": "أنبياء الله",
   "title_ar": "أنبياء الله — الحلقة ٨: إسماعيل عليه السلام | صادق الوعد",
-  "out": "/downloads/ismail-episode-v1.mp4",
+  "out": "/downloads/ismail-episode-v2-narr-peak.mp4",
   "fps": 24,
   "size": [
     1080,
@@ -267,18 +267,18 @@
   },
   "gap_after": "narration",
   "piece_seconds": 60,
-  "film_sha256": "a4e7ee8814354623d071ecc446984c4072aa8871bf5a0270b5c72e3a604f8a53",
-  "release_asset": "ismail-ep8-a4e7ee88.mp4",
+  "film_sha256": "6222e8fc224568239d8fb91869bcce4774cb95874a8b2f24428058a3d9307d30",
+  "release_asset": "ismail-ep8-6222e8fc.mp4",
   "narration_sha256": {
-    "1": "7660d46e8331d67fab59eb2f0ba7d2c3490aa86cb9ab707e5f2103770b2561b4",
-    "2": "adbeee13aff2fb18250f4bceca2ef6320b7c785492b7773d142a6d9279e15ecf",
-    "3": "d66ca26d01fad19895281306bd77cb936892614f256b50669e3b605432edb42c",
-    "4": "1738c7c5ee1f8227ae1d58eee44fde1ce1798174b5d01f9c4954564bea9dfb3d",
-    "5": "fcda3d56339b48c5aeec136e0454db662df3990dd3097714a48ca50b1affbea8",
-    "6": "16198d73324ca50a3e87508f1342d9f24f9a484a967329c4a6a63cf13b4f2ea7",
-    "7": "6eac9c64b1c7b0a0ac6f4a69081be493aba42f60511d45ce5ed42825fa9d3fcc",
-    "8": "a8eb4aa4054678deb1d596284606e6bf542618c725554c8652f3e1990c4f1a06",
-    "9": "9da59a513ce2085e9fdc3ea9fb6b646a32f6e9f6d75feb8ad8c8c71dc97a8e65"
+    "1": "9db3a337fdbe8f0cb9616b6fae3cc6466991f762e780555ea7e960d5ac51bc5c",
+    "2": "289c25b940a8cff39c357a03e0b497ee0a454167b1a65f2ec98d741b31bcfa66",
+    "3": "edb69a3b9a43d70035e10f2fe515af15eb26db740555e3eb39f3f786b03ecfe2",
+    "4": "ed29b6dd7a4bb70ced1b6f4a2cc9cc1c80c4e6adf87b32d419f3db73ce2d5c28",
+    "5": "782ea386c9f60c4ec9ab15a9704ffe9525143e884bd4a55308326a3963cec78d",
+    "6": "9764d779b5e2851defb58a5b18a23259cb18ff6e1c781fe4c239e874bfc6743e",
+    "7": "02a90f776dd86aa5563e7fcc902f8b0a1e19a338e5f604e135ff2cc50953d56d",
+    "8": "7308c21bc7e8d5833aad331d84eed15b0226d299b07d39a0cf6b3ed4dea9f26e",
+    "9": "23fcceb3188479ee75d80a5f5aae65d916b5d7c3310b825c11c3bdd7e6cfbba3"
   },
   "notes": {
     "provenance": "Rebuilt 21 Dec from the film's own build artefacts in /tmp/ep/work-ismail: timeline.json for the segment boundaries and images, captions.ass for the narration lines and the verse cards. It is not re-derived from the script prose.",
