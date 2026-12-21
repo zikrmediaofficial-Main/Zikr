@@ -1,0 +1,7 @@
+{
+  "measuredAt": "2026-12-21",
+  "chunk": "src/features/kids/components/games/taxi/raml/raml.json",
+  "centreLineInside": 54,
+  "sweptCarriageway": 161,
+  "note": "Every one of the 54 is generated infill and none is mapped. scripts/build-osm-chunk.mjs no longer places a block inside a carriageway polygon; these are the blocks it placed before that rule existed, and they leave on the next regeneration of this chunk."
+}

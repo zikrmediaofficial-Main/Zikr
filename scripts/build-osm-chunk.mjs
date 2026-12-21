@@ -236,16 +236,38 @@ function assertStreetsAreClear(chunkBuildings, chunkRoads) {
       const [ax, az] = road.p[index - 1];
       const [bx, bz] = road.p[index];
       const length = Math.hypot(bx - ax, bz - az);
+      if (length === 0) continue;
+      // The carriageway is the polygon, not the line. The centre-line alone let a block eat
+      // two metres of a six-metre street and still pass, because the line it tested was the
+      // only part of the road the block had left alone. So the walk covers both kerbs as well
+      // as the middle: a footprint that reaches into the road fails here, where the map is made.
+      const ux = (bx - ax) / length;
+      const uz = (bz - az) / length;
+      const nx = -uz;
+      const nz = ux;
+      const halfWidth = road.w / 2;
+      const offsets = [-halfWidth, -halfWidth / 2, 0, halfWidth / 2, halfWidth];
       const steps = Math.max(1, Math.ceil(length));
       for (let step = 0; step <= steps; step += 1) {
         const t = step / steps;
         const x = ax + (bx - ax) * t;
         const z = az + (bz - az) * t;
-        for (const building of chunkBuildings) {
-          const xs = building.p.map((point) => point[0]);
-          const zs = building.p.map((point) => point[1]);
-          if (x < Math.min(...xs) || x > Math.max(...xs) || z < Math.min(...zs) || z > Math.max(...zs)) continue;
-          if (!pointInPolygon(x, z, building.p)) continue;
+        let hit = null;
+        for (const offset of offsets) {
+          const ox = x + nx * offset;
+          const oz = z + nz * offset;
+          for (const building of chunkBuildings) {
+            const xs = building.p.map((point) => point[0]);
+            const zs = building.p.map((point) => point[1]);
+            if (ox < Math.min(...xs) || ox > Math.max(...xs) || oz < Math.min(...zs) || oz > Math.max(...zs)) continue;
+            if (!pointInPolygon(ox, oz, building.p)) continue;
+            hit = building;
+            break;
+          }
+          if (hit) break;
+        }
+        if (hit) {
+          const building = hit;
           const name = road.n ?? `${road.c ?? "road"} at ${Math.round(ax)},${Math.round(az)}`;
           // Generated blocks are this build's own doing, so they fail it. A real
           // OSM footprint over a carriageway is the map's existing state: the
@@ -262,7 +284,7 @@ function assertStreetsAreClear(chunkBuildings, chunkRoads) {
   if (mapped.size) {
     const worst = [...mapped.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
     lines.push(
-      `note: ${mapped.size} street(s) have a mapped footprint over the centreline, refused at load by footprints()`,
+      `note: ${mapped.size} street(s) have a mapped footprint inside the carriageway, refused at load by footprints()`,
       ...worst.map(([name, count]) => `  ${name}: ${count} m`),
     );
   }
@@ -273,11 +295,38 @@ function assertStreetsAreClear(chunkBuildings, chunkRoads) {
   const worst = [...generated.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   throw new Error(
     [
-      `this build put a building on a street: ${generated.size} street(s) with a generated block over the centreline`,
-      ...worst.map(([name, count]) => `  ${name}: ${count} m of centreline inside a generated block`),
+      `this build put a building on a street: ${generated.size} street(s) with a generated block inside the carriageway`,
+      ...worst.map(([name, count]) => `  ${name}: ${count} sample(s) inside a generated block`),
       "a car cannot drive through a wall, so this map is not shippable",
       ...lines,
     ].join("\n"),
+  );
+}
+
+/**
+ * Does the segment touch the axis-aligned rectangle, including by running through it?
+ *
+ * A corner-distance test answers "how far is the nearest corner", which is the wrong question:
+ * a segment that enters and leaves the rectangle through opposite edges is at distance zero
+ * from it and far from every corner. This is the test that asks the question the placement
+ * rule needs - does the carriageway cross this footprint - and it covers containment and
+ * touching as well, because an end point inside the rectangle is an intersection.
+ */
+function segmentIntersectsRect(ax, az, bx, bz, x0, x1, z0, z1) {
+  const inside = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+  if (inside(ax, az) || inside(bx, bz)) return true;
+  const crosses = (px, pz, qx, qz, rx, rz, sx, sz) => {
+    const d = (qx - px) * (sz - rz) - (qz - pz) * (sx - rx);
+    if (d === 0) return false;
+    const t = ((rx - px) * (sz - rz) - (rz - pz) * (sx - rx)) / d;
+    const u = ((rx - px) * (qz - pz) - (rz - pz) * (qx - px)) / d;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  };
+  return (
+    crosses(ax, az, bx, bz, x0, z0, x1, z0) ||
+    crosses(ax, az, bx, bz, x1, z0, x1, z1) ||
+    crosses(ax, az, bx, bz, x1, z1, x0, z1) ||
+    crosses(ax, az, bx, bz, x0, z1, x0, z0)
   );
 }
 
@@ -318,21 +367,26 @@ function addInfill(chunkBuildings, roads, half, target) {
   // a half-width up to 8 m and checked only against other buildings, so nothing
   // ever asked whether it had put a block across a road: measured against the
   // shipped chunk, 5.0% of driveable centreline sits inside a footprint.
+  // The carriageway is a POLYGON, not a line: centre-line plus half width. A candidate box
+  // intersects it when the segment comes within road.w/2 + the car's radius + the margin of the
+  // box - and the old test only measured the four corners against the centre-line, which is
+  // blind to the case that actually happened: a road running clean through the middle of a box
+  // leaves every corner far from the line. So the box is grown by the carriageway's half width
+  // and the segment is tested against the rectangle itself, which catches a crossing as a
+  // crossing rather than as four distances.
   const nearRoad = (x0, x1, z0, z1) =>
     driveableRoads.some((road) => {
+      const keepout = road.w / 2 + CAR_RADIUS + ROAD_MARGIN;
+      const ex0 = x0 - keepout;
+      const ex1 = x1 + keepout;
+      const ez0 = z0 - keepout;
+      const ez1 = z1 + keepout;
       for (let index = 1; index < road.p.length; index += 1) {
         const [ax, az] = road.p[index - 1];
         const [bx, bz] = road.p[index];
-        if (Math.max(ax, bx) < x0 - ROAD_KEEPOUT && Math.min(ax, bx) > x1 + ROAD_KEEPOUT) continue;
-        if (Math.max(az, bz) < z0 - ROAD_KEEPOUT && Math.min(az, bz) > z1 + ROAD_KEEPOUT) continue;
-        const distance = distanceToSegment(x0, z0, ax, az, bx, bz);
-        const corners = [
-          distanceToSegment(x1, z1, ax, az, bx, bz),
-          distanceToSegment(x0, z1, ax, az, bx, bz),
-          distanceToSegment(x1, z0, ax, az, bx, bz),
-        ];
-        const nearest = Math.min(distance, ...corners);
-        if (nearest < road.w / 2 + CAR_RADIUS + ROAD_MARGIN) return true;
+        if (Math.max(ax, bx) < ex0 && Math.min(ax, bx) > ex1) continue;
+        if (Math.max(az, bz) < ez0 && Math.min(az, bz) > ez1) continue;
+        if (segmentIntersectsRect(ax, az, bx, bz, ex0, ex1, ez0, ez1)) return true;
       }
       return false;
     });
