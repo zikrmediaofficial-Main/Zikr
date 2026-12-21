@@ -332,6 +332,16 @@
       "motionScore": 1
     },
     {
+      "id": "ink-wash-field-noon-push",
+      "family": "ink-wash",
+      "register": null,
+      "topic": "quran",
+      "path": "media/background-store/plates/ink-wash-field-noon.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate ink-wash-field-noon.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "ink-wash-forest-dawn-push",
       "family": "ink-wash",
       "register": null,
@@ -1379,6 +1389,11 @@
       "id": "fam-ink-wash-general-5",
       "topic": "general",
       "plateIds": ["ink-wash-street-rain-push", "ink-wash-water-dawn-push"]
+    },
+    {
+      "id": "fam-ink-wash-quran-1",
+      "topic": "quran",
+      "plateIds": ["ink-wash-field-noon-push", "ink-wash-orchard-morning-push"]
     },
     {
       "id": "fam-kids-kids-1",

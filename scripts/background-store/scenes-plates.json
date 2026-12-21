@@ -2376,6 +2376,78 @@
       "repoPath": "media/background-store/scenes/ink-wash-desert-moon-sway.mp4"
     },
     {
+      "id": "ink-wash-field-noon-push",
+      "topic": "quran",
+      "family": "ink-wash",
+      "subject": "field",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-field-noon.jpg",
+        "plateSha256": "c61c19504209be5cf45011a97a3e8b823e917a3a7b49b3d63b573b9f4a2d87f9",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 553211,
+      "sha256": "2fca57d06344bc0eded270cbb1cf099968feefe03dcddba5ca311eabf94d88a7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.34,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.2,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-field-noon-push.mp4"
+    },
+    {
+      "id": "ink-wash-field-noon-sway",
+      "topic": "quran",
+      "family": "ink-wash",
+      "subject": "field",
+      "mood": "reflective",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/background-store/plates/ink-wash-field-noon.jpg",
+        "plateSha256": "c61c19504209be5cf45011a97a3e8b823e917a3a7b49b3d63b573b9f4a2d87f9",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 258613,
+      "sha256": "d4891a097cd7558b480e46b1d3e87a373850cb1055bf2806be703d46e753bdd0",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.82,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.21,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/ink-wash-field-noon-sway.mp4"
+    },
+    {
       "id": "ink-wash-forest-dawn-push",
       "topic": "general",
       "family": "ink-wash",
