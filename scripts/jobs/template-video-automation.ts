@@ -2,6 +2,7 @@ import type { FailedVideoItem } from "./run-failure-annotation";
 import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
+import { countsAsRunFailure, shouldRearmSlot } from "../../src/features/videos/services/video-run-outcome";
 import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/services/slot-rearm";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
@@ -7744,6 +7745,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
   let succeeded = 0;
   let failed = 0;
   let skipped = 0;
+  // Rows this run parked in needs_source. Counted apart from `skipped` because that bucket holds
+  // several different reasons, and this one is the only one whose growth means rows are being
+  // written for sources we do not hold.
+  let skippedForSource = 0;
   // The rows this run failed, by id, so the run verdict can name them instead of counting them.
   const failedItems: FailedVideoItem[] = [];
   for (const request of rows || []) {
@@ -8443,13 +8448,28 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           error_message: verdict.summary ?? "Template generation failed",
           error_details: message.slice(0, 2000),
         });
-        failed += 1;
-        failedItems.push({ id: request.id, reason: message.slice(0, 200) });
+        // A row that stopped because its source is missing did not fail: nothing was rendered and
+        // nothing about the pipeline is wrong. Counting it as a failure red-lined a whole run on
+        // 2026-12-21 - one twelve-day-old row with no bundled recitation ended a run that had already
+        // done its work, and every later run would have done the same. It is counted as a skip and
+        // named with its row id and reason, and the row keeps its needs_source state so a person can
+        // still find it. The number of rows parked there is printed at the end of every run, because
+        // the skip column is exactly where a real regression would hide once it stops failing runs.
+        if (!countsAsRunFailure(terminalStatus)) {
+          skipped += 1;
+          skippedForSource += 1;
+          console.warn(
+            `[template-video] Skipped ${request.id} for a missing source (needs_source, not a failure): ${verdict.summary ?? message}`,
+          );
+        } else {
+          failed += 1;
+          failedItems.push({ id: request.id, reason: message.slice(0, 200) });
+        }
         // A slot that dies at the gate used to end the day one film short with nothing to show for
         // it: on 2026-12-19 the 08:00 film was refused at 03:22Z and no attempt followed, with two
         // and a half hours of runway left. The slot gets one more attempt while it is still ahead,
         // and the run says so, so a lost slot reads as a lost slot rather than as a quiet day.
-        if (terminalStatus !== "retry_wait") {
+        if (shouldRearmSlot(terminalStatus)) {
           const content = (request.content ?? {}) as Record<string, unknown>;
           const rearmsSoFar = Number((content.slotRearm as { attempt?: unknown } | undefined)?.attempt ?? 0);
           const decision = decideSlotRearm({
@@ -8496,8 +8516,26 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         await releaseClaimedRowAfterUnrecoverableThrow(request, leaseUpdatedAt, leaseVideoUrl, leaseError);
         throw leaseError;
       }
-      console.error(`[template-video] Failed ${request.id}: ${message}`);
+      if (countsAsRunFailure(terminalStatus)) {
+        console.error(`[template-video] Failed ${request.id}: ${message}`);
+      }
     }
+  }
+  // How many rows sit in needs_source right now, read from the table rather than from this run's own
+  // arithmetic: a number that only ever grows is the signal that rows are being written for sources we
+  // do not hold, and it is the one thing the skip column could otherwise hide.
+  try {
+    const parkedForSource = await supabaseServerAdminCount("video_generation_requests", "status=eq.needs_source");
+    const line = `[video-worker] needs_source: ${parkedForSource} row(s) parked, ${skippedForSource} added by this run.`;
+    if (parkedForSource > 0) {
+      console.warn(`${line} A row lands here when its source is missing; the count must not grow run after run.`);
+    } else {
+      console.log(line);
+    }
+  } catch (countError) {
+    console.warn(
+      `[video-worker] could not count rows parked in needs_source: ${countError instanceof Error ? countError.message : String(countError)}`,
+    );
   }
   return { processed, succeeded, failed, skipped, failedItems };
 }
