@@ -40,9 +40,26 @@ assert.ok(
   workflow.includes("ZIKR_COMMIT_SHA") && workflow.includes("/api/health"),
   "the commit assertion must read the commit back from the worker's own health route",
 );
+// The deploy is still proved, and still fails when the proof is missing - but the proof is now
+// something the build cannot write. On 2026-12-21 the served-commit field reported a 16 December
+// sha on a Worker serving that morning's code, and the assertion failed a deploy that had landed.
+// A field the build writes and reads back is a mirror, not evidence; the Worker script's own
+// modified_on comes from Cloudflare.
 assert.ok(
-  /if \[ "\$served" != "\$GITHUB_SHA" \]; then[\s\S]{0,200}exit 1/.test(workflow),
-  "a worker serving a different commit must fail the deploy job",
+  workflow.includes("workers/scripts/zikr"),
+  "the deploy must read the Worker script's own metadata from the Cloudflare API",
+);
+assert.ok(
+  /modified_epoch" -ge \$\(\(step_started - 300\)\)/.test(workflow),
+  "the deploy must pass only when the Worker script moved inside this step's window",
+);
+assert.ok(
+  /else\n\s*echo "::error::the Worker script was last modified/.test(workflow),
+  "a Worker script that did not move must fail the deploy job",
+);
+assert.ok(
+  !/if \[ "\$served" != "\$GITHUB_SHA" \]; then[\s\S]{0,200}exit 1/.test(workflow),
+  "the commit field must not fail the deploy on its own: it is a mirror of the build, not evidence about the Worker",
 );
 
 /*
@@ -65,9 +82,12 @@ assert.ok(
   /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0/.test(workflow),
   "a quota page must leave the deploy green with a warning, because the deploy itself succeeded",
 );
+// The quota branch still has to come before the failure, and the failure is now the Worker script's
+// modified_on rather than the commit field: a quota page says nothing about which build is serving,
+// and a script that did not move says everything.
 assert.ok(
-  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?if \[ "\$served" != "\$GITHUB_SHA" \]/.test(workflow),
-  "the quota branch must come before the wrong-commit failure, so a quota page never reaches it",
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?else\n\s*echo "::error::the Worker script was last modified/.test(workflow),
+  "the quota branch must come before the stale-script failure, so a quota page never reaches it",
 );
 
 

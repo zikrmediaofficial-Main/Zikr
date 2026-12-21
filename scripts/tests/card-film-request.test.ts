@@ -117,6 +117,11 @@ function fakeStore(options: {
   const post = store.calls.find((call) => call.method === "POST");
   assert.ok(post, "the request is created");
   assert.equal((post!.body?.content as Record<string, unknown>).cardSlug, "story-yusuf-patience");
+  // The row the shared writer posts, not one of our own: the idempotency key, the film's length, and
+  // the hashes a later reader needs all come from createVideoGenerationRequest.
+  assert.equal(post!.body?.automation_key, "card:story-yusuf-patience", "the key reaches the column through the shared writer");
+  assert.equal(post!.body?.duration, 18, "the film's length reaches the column through the shared writer");
+  assert.equal(typeof post!.body?.film_hash, "string", "the shared writer stamps the film hash");
 }
 
 // A card that does not exist is refused before a request is created.

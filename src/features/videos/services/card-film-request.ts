@@ -19,6 +19,7 @@
  */
 
 import { cardSlugFromContent } from "./catalog-card-link";
+import { createVideoGenerationRequest } from "./video-automation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -196,10 +197,26 @@ export async function requestFilmForCard(input: {
     return { status: "exists", cardSlug: slug, automationKey: plan.automationKey };
   }
 
-  const created = await request<Array<{ id: string }>>("/rest/v1/video_generation_requests", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify(plan.payload),
+  // Through the shared writer, not a POST of our own: it applies the studio's checks - the narration
+  // ceiling, the duplicate-film guard, the hashes a later reader needs - which a second door into the
+  // table would skip. That is why this file no longer appears in video-request-writers.test.ts.
+  const created = await createVideoGenerationRequest({
+    title: String(plan.payload.title),
+    description: String(plan.payload.description),
+    category: String(plan.payload.category),
+    content: plan.payload.content as Record<string, unknown>,
+    options: {
+      automationKey: plan.automationKey,
+      durationSeconds: Number(plan.payload.duration),
+      request: request as never,
+    },
   });
-  return { status: "created", cardSlug: slug, automationKey: plan.automationKey, requestId: created?.[0]?.id ?? null };
+  if (!created?.id) {
+    return {
+      status: "refused",
+      cardSlug: slug,
+      reason: "the shared writer refused the row: a duplicate film, a narration that does not fit, or a write failure (the service logs which)",
+    };
+  }
+  return { status: "created", cardSlug: slug, automationKey: plan.automationKey, requestId: created.id };
 }

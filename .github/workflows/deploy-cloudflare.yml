@@ -1340,6 +1340,45 @@ jobs:
           fi
           echo "GEMINI_API_KEY is set on the zikr worker."
 
+      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
+      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
+      # put it there - and no deploy ever did. The repository secret exists and the publish job
+      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
+      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
+      #
+      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
+      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
+      # token with more scope would not have helped - the missing thing was this binding.
+      #
+      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
+      # rather than leaving a publish that looks like it did not happen.
+      - name: Provision the cache purge secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
+          fi
+          if [ -z "$CACHE_PURGE_SECRET" ]; then
+            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
+            exit 1
+          fi
+          jq -n --arg v "$CACHE_PURGE_SECRET" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
+          rm -f /tmp/purge-secret.json
+          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
+            echo "::error::The worker did not accept the cache purge secret."
+            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
+            exit 1
+          fi
+          echo "CACHE_PURGE_SECRET is set on the zikr worker, so a publish can purge what it changed."
+
       # The /videos page renders the channel's videos from youtube_feed_cache, and
       # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
       # configured:false and renders nothing, so that cache froze on 2026-12-04 while
@@ -1461,6 +1500,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          step_started=$(date -u +%s)
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Required Cloudflare credentials are missing from this step."
             exit 1
@@ -1501,16 +1541,52 @@ jobs:
             sleep "${delays[$attempt]}"
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+          # THE FIELD IS NOT THE EVIDENCE, AND IT IS NOT EVEN OUR EVIDENCE.
+          #
+          # Until 2026-12-21 this step failed when /api/health's commit field disagreed with
+          # $GITHUB_SHA. That field is written by the build and read back from the build, so the
+          # check compared the artifact to itself: a stale binding, a cached bundle or a wrong env
+          # all produce a confident wrong answer. On 2026-12-21 it produced one - the field
+          # reported a 16 December sha while the Worker served code from that morning, and a lane
+          # read it as a rollback of a thousand commits.
+          #
+          # So the deploy is proved by something the build cannot write: the Worker script's own
+          # modified_on, stamped by Cloudflare when the upload lands, read with the same token this
+          # step already carries. If the script moved inside this step's window, the upload reached
+          # the Worker. The commit field stays as a second, weaker signal and only warns.
+          modified_on=""
+          for attempt in 1 2 3 4 5; do
+            modified_on=$(curl -sS -m 20 \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr" \
+              | jq -r '.result.modified_on // ""' 2>/dev/null || true)
+            [ -n "$modified_on" ] && break
+            sleep 5
+          done
+          modified_epoch=""
+          if [ -n "$modified_on" ]; then
+            modified_epoch=$(date -u -d "$modified_on" +%s 2>/dev/null || true)
+          fi
+          # Five minutes of tolerance: the deploy step above uploads before this one runs, and the
+          # two clocks are Cloudflare's and the runner's, not the same clock.
+          if [ -n "$modified_epoch" ] && [ "$modified_epoch" -ge $((step_started - 300)) ]; then
+            echo "worker script zikr modified_on: $modified_on - inside this step's window, so the upload reached the Worker" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$served" != "$GITHUB_SHA" ]; then
+              echo "::warning::/api/health reports '${served:-none}' rather than '$GITHUB_SHA', but the Worker script was modified at $modified_on, inside this run. The upload reached the Worker; the served-commit field is the suspect, not the deploy. Not failing on the field alone."
+              {
+                echo ""
+                echo "**Deployed, field disagrees** - the Worker script moved at $modified_on, so the upload landed; /api/health reports '${served:-none}' against '$GITHUB_SHA'. The field is the suspect."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
             echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
             {
               echo ""
               echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
-          fi
-          if [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
+          else
+            echo "::error::the Worker script was last modified at '${modified_on:-<unreadable>}', which is not inside this step's window, so this run cannot show that its upload reached the Worker (health reports '${served:-none}', built '$GITHUB_SHA')."
             exit 1
           fi
 

@@ -7,6 +7,8 @@
  * database.
  */
 
+import { readMasterMeasurement, type MasterMeasurement } from "./master-state";
+
 export const PROGRAMMES = [
   { key: "layl-program", labelAr: "ليل", descriptionAr: "برنامج ليل وحلقاته.", route: "/admin/video/requests" },
   { key: "hady-program", labelAr: "هادي", descriptionAr: "برنامج هادي وحلقاته.", route: "/admin/video/requests" },
@@ -19,6 +21,8 @@ export type ProgrammeKey = (typeof PROGRAMMES)[number]["key"];
 
 export type EpisodeRow = {
   id: string;
+  /** Whether the film behind this row still exists, and when that was measured. */
+  master: MasterMeasurement;
   title: string;
   status: string;
   created_at: string;
@@ -70,6 +74,7 @@ export function toEpisode(request: EpisodeRequest): EpisodeRow | null {
     title: request.title,
     status: request.status,
     created_at: request.created_at,
+    master: readMasterMeasurement(content),
     seriesTitle: readString(content.seriesTitle),
     // هادي numbers its episodes as `week`, not `episodeNumber`; without the fallback its shelf would
     // read "0 episodes" beside eight written scripts.
