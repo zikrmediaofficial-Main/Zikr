@@ -243,3 +243,128 @@ export function assertApprovedAudioSource(input: {
   }
   return { ok: true, sourceId };
 }
+
+/**
+ * What a film's own record says produced its audio.
+ *
+ * The producing step writes `content.audio` when it writes the audio: `kind` says what the film carries
+ * (`arabic_tts_narration` for the voice step, `verified_quran_recitation` for a recording) and `sourceKind`
+ * says where it came from (`arabic_tts`, `quran_ayah_cdn`). That is a value the step emits, not a value a
+ * person types onto a row, which is the only kind of provenance worth reading: a typed declaration is true
+ * today and uncheckable tomorrow, and the next row gets it by copy.
+ */
+export type FilmAudioProvenance = {
+  /** content.audio.kind, as the producing step wrote it. */
+  kind?: unknown;
+  /** content.audio.sourceKind, as the producing step wrote it. */
+  sourceKind?: unknown;
+};
+
+/** The kinds the voice step writes when it generates the narration itself. */
+const TTS_AUDIO_KINDS = new Set(["arabic_tts_narration"]);
+const TTS_SOURCE_KINDS = new Set(["arabic_tts"]);
+
+function provenanceField(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+/**
+ * Whether a film is in the register's scope at all.
+ *
+ * The rule the register enforces is "a film must not play a recording whose rights we cannot show". It is
+ * not "every film must name a recitation source", and the difference is every film whose audio our own
+ * voice step produced: there is no recording to license, so there is nothing for the register to check.
+ * The build-side gate has known this since December - it once refused a Friday dua for having no licence on
+ * audio it does not use - and the publish-side gate never learned it, so it refused TTS films for naming no
+ * recitation source on 2026-12-20 (rows 57c0230e, 1de536df, 78921677).
+ *
+ * The order matters and it fails closed:
+ *  - a declared source id is a recitation, whatever else the row says;
+ *  - a URL on a host the register records, or our own bundled copy, is a recitation even when the row
+ *    declares nothing, because the film is playing one;
+ *  - only then does producer-written TTS provenance take the film out of scope;
+ *  - anything else is unknown, and unknown is refused rather than assumed to be narration.
+ */
+export type FilmAudioScope =
+  | { kind: "recitation"; sourceId: string }
+  | { kind: "narration" }
+  | { kind: "unknown" };
+
+export function filmAudioScope(input: {
+  sourceId: unknown;
+  urls: readonly unknown[];
+  provenance?: FilmAudioProvenance | null;
+}): FilmAudioScope {
+  const sourceId = typeof input.sourceId === "string" ? input.sourceId.trim() : "";
+  if (sourceId) return { kind: "recitation", sourceId };
+
+  const urls = input.urls.filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const registerHosts: string[] = APPROVED_RECITATION_SOURCES.flatMap((source) => {
+    const recorded = ((source as { audioHosts?: readonly string[] }).audioHosts ?? []).map((host) =>
+      String(host).trim().toLowerCase(),
+    );
+    const hosts = [...recorded];
+    try {
+      if (source.sourceUrl) hosts.push(new URL(source.sourceUrl).hostname.toLowerCase());
+    } catch {
+      // A source_url the register cannot parse adds no host; the entry's own audioHosts still apply.
+    }
+    return hosts.filter((host) => host.length > 0);
+  });
+  for (const url of urls) {
+    if (url.startsWith(BUNDLED_QURAN_URL_SCHEME + "://")) return { kind: "recitation", sourceId: "" };
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (registerHosts.some((allowed) => host === allowed || host.endsWith("." + allowed))) {
+      return { kind: "recitation", sourceId: "" };
+    }
+  }
+
+  const kind = provenanceField(input.provenance?.kind);
+  const sourceKind = provenanceField(input.provenance?.sourceKind);
+  if (TTS_AUDIO_KINDS.has(kind) || TTS_SOURCE_KINDS.has(sourceKind)) return { kind: "narration" };
+  return { kind: "unknown" };
+}
+
+/**
+ * The rights check a finished film passes, scoped to the rule the register actually enforces.
+ *
+ * A film whose audio our voice step produced passes: there is no recording and so no licence to show. A film
+ * that plays a recitation goes through the register exactly as before. A film that records neither - no
+ * source id, no producer-written provenance - is refused, because "nobody recorded what this is" is not
+ * evidence that the audio is ours.
+ */
+/** The source id a narration film reports, so a pass always names what it was measured against. */
+export const TTS_NARRATION_SOURCE_ID = "tts-narration";
+
+export function assertFilmAudioRights(input: {
+  sourceId: unknown;
+  urls: readonly unknown[];
+  provenance?: FilmAudioProvenance | null;
+}): ApprovedAudioSourceVerdict {
+  const scope = filmAudioScope(input);
+  if (scope.kind === "narration") return { ok: true, sourceId: TTS_NARRATION_SOURCE_ID };
+  if (scope.kind === "unknown") {
+    return {
+      ok: false,
+      reason:
+        "the film records no audio provenance: nothing on the row says whether its audio is a recording or " +
+        "narration our own voice step produced, so its rights cannot be checked",
+    };
+  }
+  return assertApprovedAudioSource({ sourceId: input.sourceId, urls: input.urls });
+}
+
+/** The provenance block a row carries, read off the record the producing step wrote. */
+export function audioProvenanceFromRecord(value: unknown): FilmAudioProvenance | null {
+  if (!isRecord(value)) return null;
+  const kind = typeof value.kind === "string" ? value.kind : undefined;
+  const sourceKind = typeof value.sourceKind === "string" ? value.sourceKind : undefined;
+  if (!kind && !sourceKind) return null;
+  return { kind, sourceKind };
+}
