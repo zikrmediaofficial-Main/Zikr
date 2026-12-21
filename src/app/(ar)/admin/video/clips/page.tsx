@@ -1,10 +1,6 @@
-import { requireAdminPermission } from '@/features/admin/services/admin';
-import { videoAreaAccess } from '@/features/admin/video-control/video-area-access';
-import { AdminVideoClipsClient } from '@/features/admin/video-studio/components/admin-video-clips-client';
+import { redirect } from "next/navigation";
 
-export const dynamic = 'force-dynamic';
-
-export default async function AdminVideoClipsPage() {
-  const admin = await requireAdminPermission('video.read');
-  return <AdminVideoClipsClient canManage={videoAreaAccess(admin.role).canManage} />;
+// مكتبة المقاطع صارت تبويبًا داخل مكتبات الفيديو. العنوان القديم يبقى ويعمل بالتحويل.
+export default function AdminVideoClipsAlias() {
+  redirect("/admin/video/library?tab=clips");
 }

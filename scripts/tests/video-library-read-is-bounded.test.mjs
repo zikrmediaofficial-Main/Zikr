@@ -21,6 +21,11 @@ const page = readFileSync(
   fileURLToPath(new URL("../../src/app/(ar)/admin/video/library/page.tsx", import.meta.url)),
   "utf8",
 );
+const panel = readFileSync(
+  fileURLToPath(new URL("../../src/features/admin/components/video-library-panel.tsx", import.meta.url)),
+  "utf8",
+);
+assert.match(panel, /loadVideoLibrary/, "the library tab must be the panel that makes the three reads");
 
 // The episode read selects the six extracted fields, not the column.
 const start = library.indexOf("?select=id,title,status,created_at,workflow");
@@ -47,7 +52,14 @@ for (const key of ["workflow", "seriesTitle", "episodeNumber", "week", "seasonNu
 // The declaration is a number the page could send, inside the budget the gate enforces.
 const declared = /resource-gate:\s*cost requests=(\d+) bytes=(\d+)/.exec(page);
 assert.ok(declared, "the library must declare its per-view cost");
-assert.equal(Number(declared[1]), 3, "three reads per view: the scenes, the capture line and the programmes");
+// The library is the first tab of one page now, so the route also pays for the guard the shell runs
+// once for every tab; the three reads that matter are still the panel's, and they are what the
+// library.ts assertions above hold in place.
+assert.equal(
+  Number(declared[1]),
+  4,
+  "four reads per view: the shell's guard, then the panel's scenes, capture line and programmes",
+);
 const bytes = Number(declared[2]);
 const budget = JSON.parse(readFileSync(fileURLToPath(new URL("../resource-budget.json", import.meta.url)), "utf8"));
 assert.ok(bytes <= budget.route.maxBytesPerView, `declared ${bytes} bytes is over the ${budget.route.maxBytesPerView}-byte ceiling`);

@@ -68,9 +68,9 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/video", label: "مركز الفيديو والإنتاج", permission: "video.read", icon: "clapperboard" },
       { href: "/admin/video/requests", label: "طلبات الفيديو والطابور", permission: "video.read", icon: "list-todo" },
       { href: "/admin/video/studio", label: "استوديو الفيديو", permission: "video.read", icon: "wand-sparkles" },
-      { href: "/admin/video/studio/curated", label: "المحتوى الموثق للفيديو", permission: "video.read", icon: "badge-check" },
-      { href: "/admin/video/clips", label: "مكتبة المقاطع الجاهزة", permission: "video.read", icon: "clapperboard" },
-      { href: "/admin/video/library", label: "مكتبة الفيديو", permission: "video.read", icon: "library" },
+      // مكتبة الفيديو والمقاطع والمحتوى الموثق صارت صفحة واحدة بثلاثة تبويبات:
+      // العنوانان القديمان /admin/video/clips و/admin/video/studio/curated يحوّلان إليها.
+      { href: "/admin/video/library", label: "مكتبات الفيديو", permission: "video.read", icon: "library" },
       // The five doors #276 folded into the studio (sources, scripts, voices, visuals, assets)
       // are panels there now, so they are not separate entries here.
       { href: "/admin/video/templates", label: "استوديو القوالب", permission: "video.read", icon: "layout-template" },
