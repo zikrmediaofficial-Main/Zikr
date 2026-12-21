@@ -1018,6 +1018,55 @@ export function mergePublishedCatalogRefresh(input: {
  * on 2026-12-13. A publish reads whichever one its code path happens to select, so the only safe
  * precondition is that all four agree.
  */
+/**
+ * The hosts a master may live on, and nothing else.
+ *
+ * `res.cloudinary.com` is where the render lands. `github.com` is where the media archive keeps the
+ * finished film, and the catalog has pointed there since 2026-12-20. Both are ours; anything else is
+ * a URL we cannot vouch for, and a name match on a host we do not control is not an identity.
+ */
+const APPROVED_MASTER_HOSTS = new Set(["res.cloudinary.com", "github.com"]);
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * What file this URL names, or null when the URL is not one we can identify.
+ *
+ * The stem is the file name without its directory, without the archive's trailing hash tag, and
+ * without the extension: `auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4` and
+ * `auto-adhkar-evening-16-eac91d5c8cfc9bb0.mp4` are one film, and `saleh-ep5-0b9514b0.mp4` under
+ * `prophets-clay/` is `saleh-ep5`. A name with no stem at all is null, which refuses rather than
+ * guesses.
+ */
+export function masterFileIdentity(url: string): string | null {
+  if (!APPROVED_MASTER_HOSTS.has(hostOf(url))) return null;
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const base = pathname.split("/").filter(Boolean).pop() ?? "";
+  if (!base) return null;
+  const withoutExtension = base.replace(/\.[A-Za-z0-9]+$/, "");
+  // Strip every trailing hash tag, not one: the render is `...-eac91d5c8cfc9bb0.mp4` and the archive
+  // adds its own on top, `...-eac91d5c8cfc9bb0-427498ee.mp4`. Stripping once would leave the render's
+  // tag on one name and remove only the archive's on the other, so the two would look different.
+  let stem = withoutExtension;
+  for (;;) {
+    const next = stem.replace(/-[0-9a-f]{8,16}$/i, "");
+    if (next === stem) break;
+    stem = next;
+  }
+  return stem ? stem.toLowerCase() : null;
+}
+
 export function assertPublishRowsAgree(input: {
   queueVideoUrl: string | null;
   requestVideoUrl: string | null;
@@ -1044,10 +1093,35 @@ export function assertPublishRowsAgree(input: {
   }
   const distinct = new Set(Object.values(masters));
   if (distinct.size !== 1) {
-    throw new Error(
-      "Refusing to publish: the master URL disagrees across rows — " +
-        Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
-        ". Refresh the catalog row from the render before publishing it.",
+    // Two hosts, one file. The media archive moved finished films to the GitHub release on
+    // 2026-12-20, and the audit learned the release host that day (393d34ef, "the audit learns the
+    // release host, so a release film is never unavailable") while this gate did not. So every row
+    // whose catalog had moved and whose queue row had not was refused from 2026-12-20 onward with
+    // "the master URL disagrees across rows", which reads like corruption and is a host change.
+    //
+    // The four copies agree when they name the same file, not when they spell the same URL: a
+    // Cloudinary URL and a release URL for one artifact differ in host and in an archive tag
+    // (`-427498ee`, `-f5eb9cb6`) and in nothing else. Identity is the file's stem on an approved
+    // host. A URL on any other host is not accepted here, because "some other host has a file with
+    // the same name" is not evidence of the same bytes.
+    const identities = Object.entries(masters).map(([key, value]) => [key, masterFileIdentity(value)] as const);
+    const unknown = identities.filter(([, identity]) => identity === null).map(([key]) => key);
+    const identitySet = new Set(identities.map(([, identity]) => identity));
+    if (unknown.length > 0 || identitySet.size !== 1) {
+      throw new Error(
+        "Refusing to publish: the master URL disagrees across rows — " +
+          Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
+          (unknown.length > 0
+            ? ". " + unknown.join(", ") + " is not on an approved media host, so the file cannot be matched by name."
+            : ". The four rows name different files, not one file on two hosts.") +
+          " Refresh the catalog row from the render before publishing it.",
+      );
+    }
+    console.info(
+      "[publish-approval] the four master URLs differ by host and agree by file: " +
+        Object.entries(masters).map(([key, value]) => key + "=" + hostOf(value)).join(", ") +
+        " -> " + [...identitySet][0] +
+        ". The media archive moved the file on 2026-12-20 and the queue row has not been reconciled yet.",
     );
   }
   const requestHash = normalize(input.requestSnapshotHash);
