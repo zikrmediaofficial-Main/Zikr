@@ -1059,3 +1059,19 @@ The honest acceptance test, when the detector is ready, is legibility on the com
 scrim and the type together - for every family, and then p5 can retire to being a diagnostic. Nobody should
 re-derive a p5 floor for ink-wash in the meantime; that experiment has been run twice and the answer is the
 medium, not the prompt.
+## A snapshot of a measurement is not the measurement
+
+The catalogue records, per clip, the hash of the plate file the motion numbers were measured on
+(`storage.plateSha256`). The picker's store is emitted from the catalogue, so the emitter already refuses to
+admit a clip whose recorded hash is not the file's - but the emitter runs when somebody runs it, and the
+catalogue that sits in the repo is a snapshot. Redraw a plate in place and the snapshot goes on describing
+the picture that was there before, the store keeps picking it, and every check in CI is looking somewhere
+else.
+
+So `check-plate-shas.mjs` recomputes both layers: every scene row's hash against its file, and the
+catalogue's hash for **every clip the picker's store admits**, against the same file. It also refuses when
+the store and the catalogue name two different paths for one plate, because a hash of the wrong file agrees
+with itself.
+
+The test runs the guard against a doctored copy of the catalogue with one hash replaced, and requires the
+refusal. A guard that has never refused anything is a claim, not a check.
