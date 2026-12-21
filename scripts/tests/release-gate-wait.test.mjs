@@ -39,6 +39,22 @@ assert.ok(waiter.includes("missing.push"), "an unposted gate must be recorded as
 // 4. It is bounded. A wait with no deadline turns a stalled queue into a hung release.
 assert.ok(/TIMEOUT_MINUTES/.test(waiter) && /deadline/.test(waiter), "the wait must have a deadline");
 assert.ok(waiter.includes("gave up after"), "a timeout must say what it was still waiting for");
+// An expired wait must fail the run rather than hand the judgement what it happens to have. A
+// bounded wait that proceeds on timeout is a wait that turns "not yet posted" into "not checked".
+assert.match(
+  waiter,
+  /gave up after[\s\S]{0,300}process\.exit\(1\)/,
+  "an expired wait must exit non-zero, not proceed to the judgement with what it has",
+);
+// And it can never turn a red gate green: the only exit 0 in the file is the all-present-and-green
+// branch, so nothing else can report success.
+const zeroExits = waiter.match(/process\.exit\(0\)/g) ?? [];
+assert.equal(zeroExits.length, 1, "there must be exactly one success exit: the all-green branch");
+const successBlock = waiter.slice(waiter.indexOf("all required gates are posted and green"));
+assert.ok(
+  successBlock.indexOf("process.exit(0)") === successBlock.indexOf("process.exit("),
+  "the success exit must belong to the all-green branch",
+);
 
 // 5. A read that fails is retried, and only the deadline turns it into a failure. The gate check
 //    itself keeps its own hard failure, so a GitHub outage still ends the release rather than
