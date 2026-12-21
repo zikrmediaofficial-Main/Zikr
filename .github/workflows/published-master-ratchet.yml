@@ -1,0 +1,59 @@
+name: ZIKR Published Master Ratchet
+
+# Every published film should record where its master lives, so the film can be re-cut, re-rendered
+# or made into a Short from its own file. On 2026-12-21, 53 of 116 published rows recorded no master
+# and 21 more pointed at a Cloudinary copy that had been deleted. The 21 were repointed to the
+# media-archive release; the 53 are debt from before a master was recorded at publish time.
+#
+# So this is a ratchet, not a clean-state check: scripts/checks/published-master-baseline.json names
+# the recorded debt and the check fails only when the debt grows. A row that gains a master is
+# reported as repaid so the baseline can be tightened by hand.
+#
+# Read-only. It reads the catalog, prints one line, and exits non-zero on new debt.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-published-master-ratchet
+  cancel-in-progress: false
+
+jobs:
+  ratchet:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install production dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Check the published catalog's master debt against the baseline
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/checks/published-master-ratchet.ts
