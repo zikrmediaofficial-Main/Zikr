@@ -3,6 +3,7 @@ import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructu
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
 import { countsAsRunFailure, shouldRearmSlot } from "../../src/features/videos/services/video-run-outcome";
+import { masterRecordFor } from "../../src/features/videos/services/master-record";
 import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/services/slot-rearm";
 // The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
 // happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
@@ -331,7 +332,11 @@ async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal
     throw new Error("Generated MP4 must be between 1 byte and 50 MiB before storage.");
   }
   const safeKey = storageKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "video";
-  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  // One hash, taken once: its first sixteen hex are the publicId suffix and the whole of it is the
+  // master record the catalog carries, so a later repair can say which file this is without
+  // trusting a name. Recomputing it at the catalog write would hash every film a second time.
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const digest = sha256.slice(0, 16);
   const publicId = "auto-" + safeKey + "-" + digest;
   const stored = await storeGeneratedFilm({
     uploadToRelease: () => publishGeneratedFilmToMediaRelease(bytes, publicId, signal),
@@ -349,6 +354,7 @@ async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal
     bytes: stored.bytes,
     posterUrl: stored.posterUrl,
     releaseFallback: stored.releaseFallback,
+    sha256,
   };
 }
 
@@ -6346,6 +6352,9 @@ const assPath = temp + "/captions.ass";
         provider: "cloudinary",
         publicId: uploadedMedia.publicId,
         bytes: uploadedMedia.bytes,
+        // The sha of the bytes this render produced, carried so the catalog write does not have to
+        // re-hash the film to record where its master lives.
+        sha256: uploadedMedia.sha256,
       },
       // The publication gate reads the pin and the visual asset list at the top
       // level of content, so the binding has to land there, not only under render.
@@ -6894,6 +6903,12 @@ async function registerGeneratedVideoOnSite(
     const refreshed: Record<string, unknown> = {
       generatedVideoUrl: rendered.videoUrl,
       videoUrl: rendered.videoUrl,
+      master: masterRecordFor({
+        url: rendered.videoUrl,
+        sha256: (request.content?.mediaStorage as { sha256?: unknown } | undefined)?.sha256,
+        bytes: (request.content?.mediaStorage as { bytes?: unknown } | undefined)?.bytes,
+        recordedAt: new Date().toISOString(),
+      }),
       thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
       // A fallback is a fact about this film, not a log line: the row says which host it was meant
       // for and why it is on the other one.
@@ -7001,6 +7016,15 @@ async function registerGeneratedVideoOnSite(
     videoGenerationRequestId: request.id,
     generatedVideoUrl: rendered.videoUrl,
     videoUrl: rendered.videoUrl,
+    // Where the master lives, recorded in the same write that publishes the row: url, host, the sha
+    // of the bytes and the size. A master recorded afterwards is a master recorded only if someone
+    // remembers, and 53 published rows with no master at all are what that costs.
+    master: masterRecordFor({
+      url: rendered.videoUrl,
+      sha256: (request.content?.mediaStorage as { sha256?: unknown } | undefined)?.sha256,
+      bytes: (request.content?.mediaStorage as { bytes?: unknown } | undefined)?.bytes,
+      recordedAt: now,
+    }),
     thumbnailUrl: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
     mediaFallback: rendered.releaseFallback
       ? mediaFallbackRecord(rendered.releaseFallback.reason, rendered.releaseFallback.at)
