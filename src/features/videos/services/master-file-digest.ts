@@ -140,7 +140,13 @@ export async function releaseAssetDigest(
   try {
     const response = await fetchImpl(
       "https://api.github.com/repos/" + asset.owner + "/" + asset.repo + "/releases/tags/" + encodeURIComponent(asset.tag),
-      { headers: { accept: "application/vnd.github+json" } },
+      {
+        headers: {
+          accept: "application/vnd.github+json",
+          // GitHub refuses a REST call with no User-Agent, and Node's fetch does not always send one.
+          "user-agent": "ZIKR-media-release",
+        },
+      },
     );
     if (!response.ok) {
       releaseDigestCache.set(key, null);
