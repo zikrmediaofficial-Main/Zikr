@@ -63,11 +63,20 @@ export function KidsGameStage({
   children,
   className = "",
   ariaLabel,
+  titleScrim = false,
 }: {
   theme: KidsWorldTheme;
   children: ReactNode;
   className?: string;
   ariaLabel: string;
+  /**
+   * A scrim behind the game's own heading. The heading is not a card - it sits straight on the backdrop -
+   * so a picture that suits the game can still leave the title unreadable, in either direction: dark navy
+   * on a dusk wall, white on a daylight curtain. One rule for every theme rather than tuning each palette
+   * by eye: the band the title sits in is darkened, and the picture is chosen for the game, not for the
+   * heading. Children carry z-10, so this sits under the content and over the picture.
+   */
+  titleScrim?: boolean;
 }) {
   const { isEnglish } = useLanguage();
   return (
@@ -86,6 +95,13 @@ export function KidsGameStage({
         backgroundRepeat: "no-repeat",
       }}
     >
+      {titleScrim && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44"
+          style={{ background: "linear-gradient(180deg, rgba(4,8,16,.74) 0%, rgba(4,8,16,.46) 55%, rgba(4,8,16,0) 100%)" }}
+        />
+      )}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {STARS.map(([left, top, type], index) => (
           <span

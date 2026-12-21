@@ -271,7 +271,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
   }, [combo, complete, levelIndex, matched.length, onHud, score]);
 
   return (
-    <KidsGameStage theme="memory" ariaLabel={(isEnglish ? BRAND_TITLES.memory : t("ar", "features.kids.components.games.kids-learning-games.zikr-memory"))}><KidsGameWorld gameId="zikr-memory" />
+    <KidsGameStage theme="memory" titleScrim ariaLabel={(isEnglish ? BRAND_TITLES.memory : t("ar", "features.kids.components.games.kids-learning-games.zikr-memory"))}><KidsGameWorld gameId="zikr-memory" />
       <KidsGameHeader eyebrow="ZIKR MEMORY" title={(isEnglish ? BRAND_TITLES.memory : t("ar", "features.kids.components.games.kids-learning-games.zikr-memory"))} description={isEnglish ? "Match everyday situations to verified Arabic dhikr." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(matched.length / Math.max(1, cards.length)) * 100} label={isEnglish ? "Pairs " + matched.length / 2 + "/" + pairTarget : "الأزواج " + matched.length / 2 + "/" + pairTarget} /></div>} />
       <div className="px-4 sm:px-6">
         {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Dhikr phrases remain in their verified Arabic wording.</p>}
@@ -451,7 +451,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
   const waterLevel = Math.min(100, Math.round((state.stepIndex / Math.max(1, steps.length)) * 100));
 
   return (
-    <KidsGameStage theme="wudu" ariaLabel={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))}><KidsGameWorld gameId="wudu-challenge" />
+    <KidsGameStage theme="wudu" titleScrim ariaLabel={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))}><KidsGameWorld gameId="wudu-challenge" />
       <KidsGameHeader eyebrow="WUDU CHALLENGE" title={(isEnglish ? BRAND_TITLES.wudu : t("ar", "features.kids.components.games.kids-learning-games.wudu-challenge"))} description={isEnglish ? "Order the verified Arabic wudu steps from the lesson." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={waterLevel} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6">
       {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Step wording remains in the verified Arabic source.</p>}
@@ -639,7 +639,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
   if (!available || !source || !baseWords.length) return <div className="grid min-h-[320px] place-items-center rounded-3xl border border-brand-gold/20 bg-[#071b24] p-6 text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.no-verified-quran-text-is-available-for-th")}</div>;
 
   return (
-    <KidsGameStage theme="verse" ariaLabel={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))}><KidsGameWorld gameId="verse-puzzle" />
+    <KidsGameStage theme="verse" titleScrim ariaLabel={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))}><KidsGameWorld gameId="verse-puzzle" />
       <KidsGameHeader eyebrow="VERSE PUZZLE" title={(isEnglish ? BRAND_TITLES.verse : t("ar", "features.kids.components.games.kids-learning-games.verse-puzzle"))} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       {isEnglish && <p role="note" className="mx-4 mt-3 text-xs leading-6 text-brand-cream/55 sm:mx-6">Quran text is kept in its verified original Arabic wording.</p>}
       <div className="px-4 sm:px-6"><KidsGameHud items={[
@@ -827,7 +827,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
 
   if (!question) {
     return (
-      <KidsGameStage theme="quiz" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}><KidsGameWorld gameId="zikr-quiz" />
+      <KidsGameStage theme="quiz" titleScrim ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}><KidsGameWorld gameId="zikr-quiz" />
         <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "You have finished the current set of verified Arabic questions." : meta.subtitleAr} />
         <div className="mx-4 rounded-[2rem] border border-brand-gold/20 bg-black/20 p-8 text-center sm:mx-6">
           <KidCharacter variant="reader" state={levelIndex === KIDS_LEVEL_COUNT - 1 ? "celebrate" : "think"} size={92} />
@@ -840,7 +840,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   }
 
   return (
-    <KidsGameStage theme="quiz" ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}>
+    <KidsGameStage theme="quiz" titleScrim ariaLabel={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))}>
       <KidsGameWorld gameId="zikr-quiz" />
       <KidsGameHeader eyebrow="ZIKR QUIZ" title={(isEnglish ? BRAND_TITLES.quiz : t("ar", "features.kids.components.games.kids-learning-games.zikr-quiz"))} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6">
