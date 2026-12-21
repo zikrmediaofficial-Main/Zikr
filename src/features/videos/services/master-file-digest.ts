@@ -144,7 +144,7 @@ export async function releaseAssetDigest(
         headers: {
           accept: "application/vnd.github+json",
           // GitHub refuses a REST call with no User-Agent, and Node's fetch does not always send one.
-          "user-agent": "ZIKR-media-release",
+          "User-Agent": "zikr-site/1.0 (+https://zikrmediaofficial.dpdns.org)",
         },
       },
     );
