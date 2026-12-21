@@ -13,7 +13,7 @@
  * describes - a check that cannot be satisfied by editing a string.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "../../src/lib/content-quality";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/g;
@@ -90,18 +90,35 @@ if (shortEnglish.length === 0) {
   console.log(`short English bodies still below ${PUBLIC_CONTENT_THRESHOLDS.article} characters: ${shortEnglish.length} (writing queue; this becomes a hard zero assertion when it empties)`);
 }
 
-const bundle = JSON.parse(
-  readFileSync("public/content-bundles/article-files.json", "utf8")
-) as Row[];
-// The bundle must agree with the files on which bodies exist, and now it agrees by construction
-// because neither side stores the answer: both are read through hasRealEditorialBody.
-const bundlePending = bundle.filter((row) => !hasRealEditorialBody(row.content_en)).length;
-const sourcePending = rows.filter((row) => !hasRealEditorialBody(row.content_en)).length;
-assert.equal(
-  bundlePending,
-  sourcePending,
-  "the shipped bundle disagrees with the source on which articles are pending: rebuild with node scripts/build-content-bundles.mjs"
-);
+// The bundle is generated and gitignored (.gitignore:150, built by scripts/build-content-bundles.mjs),
+// so a fresh clone does not have it. Before this guard the read threw and the whole suite stopped at
+// 88 of 845 in a checkout that had not built its inputs - a lane cloning fresh saw a red suite that
+// said nothing about its own change, which is the trap this file is supposed to be a guard against.
+//
+// CI is not the case that matters here: the gate jobs build their inputs first
+// (scripts/verify-shared-gate-steps.mjs, scripts/verify-suite-jobs-build-their-inputs.mjs). This is
+// for the person running pnpm test in a fresh clone, and the skip says which file was missing and
+// what builds it, so the absence is a step to take rather than a mystery.
+const BUNDLE_PATH = "public/content-bundles/article-files.json";
+const BUNDLE_BUILD = "node scripts/build-content-bundles.mjs";
+const bundleBuilt = existsSync(BUNDLE_PATH);
+if (!bundleBuilt) {
+  console.log(
+    `SKIPPED the bundle-agreement check: ${BUNDLE_PATH} is generated and not committed, and this checkout has not built it. Run ${BUNDLE_BUILD} and run this test again; the checks above and below ran without it.`,
+  );
+}
+if (bundleBuilt) {
+  const bundle = JSON.parse(readFileSync(BUNDLE_PATH, "utf8")) as Row[];
+  // The bundle must agree with the files on which bodies exist, and now it agrees by construction
+  // because neither side stores the answer: both are read through hasRealEditorialBody.
+  const bundlePending = bundle.filter((row) => !hasRealEditorialBody(row.content_en)).length;
+  const sourcePending = rows.filter((row) => !hasRealEditorialBody(row.content_en)).length;
+  assert.equal(
+    bundlePending,
+    sourcePending,
+    "the shipped bundle disagrees with the source on which articles are pending: rebuild with node scripts/build-content-bundles.mjs"
+  );
+}
 
 /**
  * Proportionality, measured against the library rather than against a number someone picked.
