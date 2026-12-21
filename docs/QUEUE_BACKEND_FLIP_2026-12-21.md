@@ -43,6 +43,44 @@ enforced, the worker writing every transition.
 Not proven: a film rendering through the new path end to end, and a real publish through it. Both
 are blocked on renderable content, not on the queue.
 
+## What would bite us if Supabase stopped tomorrow
+
+The claim is proven. Everything downstream of it on D1 is not: no film has rendered through the
+new path on either backend, and no publish has run through it. The transitions the worker writes
+after a claim, and the verdicts it stores, have been exercised on Postgres only, never against D1.
+
+In the order they would bite:
+
+1. A status transition writing a version the next reader does not expect. D1 has no `updated_at`
+   trigger, so the version bump depends on the writer setting it explicitly. The claim does - a
+   probe claimed the same row twice and the second claim matched zero rows - but the other
+   transitions have not been shown to.
+2. A render or a publish that has never run through the new path at all, so the queue would hand
+   out work whose downstream path is untested on both backends.
+3. The publisher's connection pattern against session mode, which is the port note above.
+
+The fallback would serve correct rows and correct claims. The gap starts at the first transition
+after a claim.
+
+## Is the hourly refresh safe while the factory is running?
+
+Yes, and the reason is structural rather than careful. The refresh reads Postgres and writes D1,
+and D1 is not the live store, so a stale copy landing in D1 cannot affect a run that is in
+progress: the worker reads Postgres. Each write also re-reads its rows from Postgres at write
+time, so what lands in D1 is the row as of the write, not as of the earlier diff.
+
+The one case worth a guard is the day D1 becomes the live store, when an unconditional upsert
+would overwrite a newer D1 row with an older Postgres copy. Every statement now carries
+
+```sql
+WHERE excluded.<version> >= <table>.<version>
+```
+
+so a write is skipped whenever D1 already holds a newer version. The mirror can move a row forward
+only. Verified by compiling one guarded statement per table on D1: six of six compile.
+
+Worst-case staleness at the hourly cadence is one hour plus the length of a run.
+
 ## Keeping the D1 fallback fresh
 
 D1 is only worth having if it is hours stale, not a day. The refresh is selective - it diffs
