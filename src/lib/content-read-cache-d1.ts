@@ -38,11 +38,22 @@ export const CONTENT_READ_CACHE_TABLE = "content_read_cache";
 /**
  * How long a stale body may still be served after its freshness expires.
  *
- * Twenty-four hours, so a restriction that starts today is covered by what was read yesterday,
- * and a body that is two days old is allowed to fail rather than stand in for content nobody has
- * checked. This is the ceiling the stale path must never cross.
+ * The bound is the restriction itself, not a round number. Supabase restricts a project that is
+ * over its free-plan quota from 21 December 2026 until the next billing cycle resets on 6 January
+ * 2027, and answers 402 to every request in between. A ceiling shorter than that window buys the
+ * first day and then turns a stale-but-working section into a hard failure for the rest of it,
+ * which is the opposite of what this cache exists for.
+ *
+ * Seventeen days: the sixteen days from 21 December to 6 January, plus a day of slack for the
+ * cycle boundary landing at an hour we do not control. A body is served only while the origin is
+ * failing - the first successful read rewrites the row and freshness restarts - so this ceiling is
+ * never the normal age of content, only the worst case while the origin refuses to answer.
+ *
+ * What it still forbids: nothing is served past this. A cached path whose origin has been down
+ * longer than the restriction lasts is allowed to fail rather than stand in for content nobody
+ * has checked.
  */
-export const CONTENT_READ_CACHE_STALE_MS = 24 * 60 * 60 * 1000;
+export const CONTENT_READ_CACHE_STALE_MS = 17 * 24 * 60 * 60 * 1000;
 
 export type CachedRead = {
   body: string;
