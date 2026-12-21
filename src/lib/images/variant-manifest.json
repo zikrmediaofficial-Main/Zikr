@@ -1238,5 +1238,508 @@
     ],
     "width": 2560,
     "height": 1440
+  },
+  "/video/shows/characters/fathi/fathi-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/fathi/fathi-canon.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1086,
+    "height": 1448
+  },
+  "/video/shows/characters/fathi/fathi-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/fathi/fathi-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/fathi/fathi-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/fathi/fathi-sheet-1400.jpg": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1400,
+    "height": 6742
+  },
+  "/video/shows/characters/fathi/fathi-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/hasan/hasan-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/hasan/hasan-canon-front.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1086,
+    "height": 1448
+  },
+  "/video/shows/characters/hasan/hasan-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/hasan/hasan-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/hasan/hasan-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/hasan/hasan-sheet-1400.jpg": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1400,
+    "height": 6742
+  },
+  "/video/shows/characters/hasan/hasan-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/rajab/rajab-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 940
+  },
+  "/video/shows/characters/rajab/rajab-canon-front.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1086,
+    "height": 1448
+  },
+  "/video/shows/characters/rajab/rajab-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/rajab/rajab-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/rajab/rajab-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/rajab/rajab-sheet-1400.jpg": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1400,
+    "height": 6742
+  },
+  "/video/shows/characters/rajab/rajab-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-blink-two.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-canon-v3.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/ruwad/ruwad-mouths-two.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-sheet-1400.jpg": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1400,
+    "height": 9634
+  },
+  "/video/shows/characters/ruwad/ruwad-turn-two.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/ruwad/ruwad-turnaround-two.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/ruwad/ruwad-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/yasin/yasin-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/yasin/yasin-canon.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1086,
+    "height": 1448
+  },
+  "/video/shows/characters/yasin/yasin-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/yasin/yasin-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/yasin/yasin-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/yasin/yasin-sheet-1400.jpg": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1400,
+    "height": 6742
+  },
+  "/video/shows/characters/yasin/yasin-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
   }
 }
