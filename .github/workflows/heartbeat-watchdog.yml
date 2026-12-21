@@ -61,6 +61,24 @@ jobs:
             echo "stale=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # A daily budget check that has stopped firing looks exactly like one that ran and found
+      # nothing wrong. 26 hours tolerates a late run and catches a missed day.
+      - name: Is the free-tier budget check still running?
+        id: budget
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if node scripts/heartbeat.mjs check --name free-tier-budget-daily --max-age-minutes 1560; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Open an issue while a heartbeat is stale, and close it when it recovers
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
@@ -69,8 +87,12 @@ jobs:
           set -uo pipefail
           title="STALE HEARTBEAT: a scheduled monitor has stopped running"
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
-          if [ "${{ steps.gate.outputs.stale }}" = "true" ]; then
+          stale=""
+          if [ "${{ steps.gate.outputs.stale }}" = "true" ]; then stale="supabase-production-health"; fi
+          if [ "${{ steps.budget.outputs.stale }}" = "true" ]; then stale="${stale:+$stale, }free-tier-budget-daily"; fi
+          if [ -n "$stale" ]; then
             body="The heartbeat watchdog found a stale heartbeat at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Stale: ${stale}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           A monitor that has stopped and a monitor that has found nothing wrong look identical from
           the outside. This issue exists so the difference is visible without opening the Actions tab."

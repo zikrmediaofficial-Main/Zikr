@@ -656,18 +656,39 @@ jobs:
           SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
         run: pnpm production:smoke
 
-      - name: Free-tier budget guard
-        # Always prints the real numbers, so the trend is in the release log even on a
-        # green run. It fails the release when a metric crosses the guard set in
-        # config/free-tier-budget.json (selfCap), which sits below the provider limit.
+      - name: Free-tier budget report
+        # Reported here, judged elsewhere. This step used to run --fail-on critical and fail the
+        # release. Measured 21 December 2026: release 50748736479 deployed 9b8efa93, its deploy job
+        # was green end to end, production served the approved commit, and the run was still RED
+        # because this step judged the PREVIOUS complete UTC day (collect-free-tier-usage.mjs,
+        # previousUtcDay) and that day was over budget. It stopped nothing - the deploy had already
+        # run and shipped - so all it produced was a red run that did not mean "the deploy failed",
+        # which is the one thing this pipeline must never do. It would have done that every day the
+        # previous day was over budget, and today's number (612 terminations against a 50/day
+        # budget) is real and is being worked as the 1102 problem.
+        #
+        # The budget still blocks, on its own schedule, in free-tier-budget-daily.yml, which judges
+        # the same previous UTC day and fails on a critical row. Here the numbers are printed with
+        # the day they measured, so a release log still carries the trend.
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          set -euo pipefail
-          node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
-          node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md --fail-on critical
+          set -uo pipefail
+          if ! node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json; then
+            echo "::warning::Free-tier usage could not be collected; the report is missing and the release is unaffected."
+            exit 0
+          fi
+          node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md | tee /tmp/free-tier.md
+          cat /tmp/free-tier.md >> "$GITHUB_STEP_SUMMARY"
+          # Name the day independently of the render, so a reader always knows which day these
+          # figures describe even if the table format changes.
+          node -e 'const u=require("/tmp/free-tier-usage.json");const notes=Object.values(u.services||{}).map((s)=>s&&s.note).filter(Boolean);console.log("Measured: "+[...new Set(notes)].join("; "))'
+          if ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical > /tmp/free-tier-table.txt 2>&1; then
+            echo "::warning::A free-tier metric is critical for the previous UTC day. This does not block the release; free-tier-budget-daily.yml fails on it."
+            cat /tmp/free-tier-table.txt
+          fi
 
       - name: Release evidence
         env:
