@@ -140,6 +140,22 @@ source text without stripping comments, in a file that came in with an earlier m
 one was fixed rather than merged past: a red in the gate is a red in the gate, whoever put
 it there.
 
+### A lane's `origin/main` is not main, decided on 2026-12-21
+
+Fetch before cutting a branch, and fetch again before diagnosing a red gate. A red on a base
+cut two hours ago is a red about a tree that no longer exists.
+
+On 2026-12-21 two lanes in one morning diagnosed the same defect twice for this reason. One
+read `ZIKR / Quality Gate` red on a branch cut from `2b860d86` and concluded main was red;
+`#1652` had fixed it at `ffd6acc7` and main was green, so the branch it cut was simply older
+than the fix. The other lane's clone sat at `cd267cc7` and had to compare through the API
+rather than a local merge-base. Twice in one morning is a rule, not an accident.
+
+The cheap version of the check, before any claim about main:
+`git fetch origin main && git rev-parse origin/main`, then
+`git merge-base --is-ancestor <the commit you think fixed it> origin/main`. A local
+merge-base against a stale ref answers a question about the past.
+
 The clause after it: a merge that cannot deploy has not happened. A red check that does not
 gate the deploy is not a reason to hold a green change, and it is also not a reason to
 pretend the check is fine.
