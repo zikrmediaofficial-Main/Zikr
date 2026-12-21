@@ -1,0 +1,55 @@
+{
+  "kind": "companion",
+  "slug": "khalid-ibn-walid",
+  "span_note": "صحيح البخاري أحاديث ٣٠٦٣، ٣٠٦٧، ٣٧٥٧ (كتاب المغازي والجهاد).",
+  "bio_ar": "خالد بن الوليد رضي الله عنه، القائد الذي أسلم بعد الحديبية، وأمّره النبي ﷺ في غير موضع، وسمّاه سيفًا من سيوف الله حين أخذ الراية يوم مؤتة بعد مقتل الأمراء الثلاثة. قاد المسلمين في حروب الردة والفتوح، وعُرف بحسن التدبير في القتال. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته، ولا يدخل في تفاصيل المعارك التي لا تُقرأ صفحاتها هنا.",
+  "metadata": {
+    "editorial": true,
+    "references": [
+      {"title_ar": "صحيح البخاري — مغازي خالد ومناقبه", "locator_ar": "أحاديث ٣٠٦٣، ٣٠٦٧، ٣٧٥٧", "url": "https://sunnah.com/bukhari:3757", "source_type": "hadith", "note_ar": "كل رقم مفتوح في جدول الحديث في الموقع نفسه."}
+    ],
+    "source_policy": "hadith_primary",
+    "editorial_scope": "narrative_corpus_cited",
+    "source_verified": true,
+    "editorial_status": "published",
+    "content_depth_version": 2
+  },
+  "verify_sources": ["bukhari:3063", "bukhari:3067", "bukhari:3757"],
+  "stations": [
+    {
+      "order": 1,
+      "title": "مؤتة: الراية بعد ثلاثة",
+      "title_en": "Mu'tah: The Banner After Three",
+      "type": "المغازي",
+      "en": "The Prophet announced the deaths of Zayd, Ja'far and Ibn Rawahah before the news came, and named the one who took the banner after them.",
+      "body": "نعى النبي ﷺ زيدًا وجعفرًا وابن رواحة للناس قبل أن يأتيهم خبرهم، فقال: «أخذ الراية زيد فأُصيب، ثم أخذ جعفر فأُصيب، ثم أخذ ابن رواحة فأُصيب» وعيناه تذرفان، «حتى أخذ سيف من سيوف الله حتى فتح الله عليهم» (صحيح البخاري، حديث ٣٧٥٧). فالثناء هنا جاء بعد الخبر لا قبله، وجاء بلفظ يصف الفعل لا النسب."
+    },
+    {
+      "order": 2,
+      "title": "«عن غير إمرة»",
+      "title_en": "Without Being Appointed",
+      "type": "القيادة",
+      "en": "In the same report, Khalid took the banner without an appointment, and God opened the way through him.",
+      "body": "في حديث أنس بن مالك أن النبي ﷺ قال في خطبته: «أخذ الراية زيد فأُصيب، ثم أخذها جعفر فأُصيب، ثم أخذها عبد الله بن رواحة فأُصيب، ثم أخذها خالد بن الوليد عن غير إمرة ففُتح عليه» (صحيح البخاري، حديث ٣٠٦٣). وفي اللفظ فائدتان: أن الإمارة لم تكن عهدًا مكتوبًا له، وأن الفتح نُسب إلى الله لا إلى الرجل."
+    },
+    {
+      "order": 3,
+      "title": "ردّ العبد: حكم بعد النبي ﷺ",
+      "title_en": "Returning the Slave",
+      "type": "الحكم",
+      "en": "A slave of Ibn Umar's fled to the Romans; after the Muslims prevailed, Khalid returned him.",
+      "body": "قال ابن عمر: أبق عبدٌ له فلحق بالروم، فظهر عليهم المسلمون، فردّه عليه خالد بن الوليد بعد النبي ﷺ (صحيح البخاري، حديث ٣٠٦٧). وفي الحديث عملٌ إداريّ صغير يبيّن أن القائد كان ينفّذ في الأموال والحقوق لا في القتال وحده، وأن الحكم استمرّ بعد النبي ﷺ على ما كان عليه."
+    },
+    {
+      "order": 4,
+      "title": "الدروس: القيادة التي تُذكر بالفعل",
+      "title_en": "Lessons",
+      "type": "الدروس",
+      "en": "What these reports teach about leadership that is described by what it did, not by what it claimed.",
+      "body": "تُقرأ سيرة خالد في هذه المحطات على أنها سيرة رجل عُرف بفعله: أخذ الراية حين سقط حملتها، ونُسب الفتح إلى الله، وأعاد حقًّا لصاحبه بعد النبي ﷺ. وفيها أن القيادة قد تُلتقط في ساعة الحاجة بغير عهد، وأن اللقب الذي أعطاه النبي ﷺ («سيف من سيوف الله») جاء بعد موتٍ رآه النبي ﷺ قبل أن يصل الخبر، فليس شهادةً من الرجل لنفسه. ولا يدخل هذا المدخل في تفاصيل وقائعه في الردة والفتوح، لأنها تحتاج صفحاتها ومصادرها. وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا."
+    }
+  ],
+  "reviewed_against_range": [
+    {"work": "صحيح البخاري", "from": "حديث ٣٠٦٣", "to": "حديث ٣٧٥٧", "reviewed_at": "2026-12-21", "reviewer": "instinct-agent"}
+  ]
+}
