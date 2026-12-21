@@ -35,6 +35,11 @@ on:
         required: false
         default: ""
         type: string
+      dispatch_origin:
+        description: "Who started this run: the cron Worker sets cron-worker, the admin Run Now control sets admin-run-now, a bare API dispatch leaves it empty. Written to the run summary so a person and an automation are distinguishable without inferring from timestamps."
+        required: false
+        default: ""
+        type: string
       alert_self_test:
         description: "Send one forced alert through every configured channel and stop (proof run, no generation)"
         required: false
@@ -170,6 +175,25 @@ jobs:
       VIDEO_AUDIO_BITRATE: "192k"
       VERIFY_VIDEO_RUNTIME_TOOLS: "true"
     steps:
+      # The runs list cannot tell a person from the cron Worker: both arrive as workflow_dispatch,
+      # and on 21 December every run of this workflow sat at :20:25 because the Worker dispatches it
+      # at :17. Reading that pattern is inference; this line makes it a fact on the run's own page.
+      - name: Say who started this run
+        shell: bash
+        env:
+          DISPATCH_ORIGIN: ${{ github.event.inputs.dispatch_origin }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          origin="${DISPATCH_ORIGIN:-}"
+          if [ -z "$origin" ]; then
+            if [ "$EVENT_NAME" = "schedule" ]; then origin="github-schedule"; else origin="unspecified-dispatch"; fi
+          fi
+          echo "dispatch origin: $origin" >> "$GITHUB_STEP_SUMMARY"
+          echo "workflow event: $EVENT_NAME, actor: $ACTOR" >> "$GITHUB_STEP_SUMMARY"
+          echo "[origin] $origin ($EVENT_NAME by $ACTOR)"
+
       - name: Checkout
         uses: actions/checkout@v7
 

@@ -139,7 +139,7 @@ import {
   videoAutoApprovalEnabled,
 } from "../../src/features/videos/services/video-auto-approval-wiring";
 import {
-  assertCreditInkHeights,
+  assertCreditInkHeightsAcrossFrames,
   CREDIT_RULE_VERSION,
   creditFactsForQueue,
   endCardCreditAnchors,
@@ -4526,26 +4526,40 @@ async function assertEndCardReadable(
 ): Promise<{ inkHeights: number[]; floorPx: number } | null> {
   const ass = await readFile(assPath, "utf8");
   const start = endCardTime(ass);
-  const at = start === null ? Math.max(0.1, durationSeconds - 0.6) : Math.min(start + 0.2, Math.max(0.1, durationSeconds - 0.2));
-  const rawPath = path.join(temp, "end-card.gray");
-  await execFileAsync(
-    "ffmpeg",
-    ["-v", "error", "-y", "-ss", at.toFixed(2), "-i", videoPath, "-frames:v", "1",
-     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
-    { maxBuffer: 8 * 1024 * 1024, signal },
-  );
-  const bytes = new Uint8Array(await readFile(rawPath));
+  const last = Math.max(0.1, durationSeconds - 0.2);
+  // Two moments, not one. The credits fade in over 200 ms, so a single frame a fifth of a second into the
+  // card can catch half-opacity lettering and read it as a sliver: on 2026-12-21 that refused a credit
+  // that was there. The card is judged on the best of its frames, because a credit is readable if it is
+  // readable at any moment it is on screen.
+  const moments = start === null
+    ? [Math.max(0.1, durationSeconds - 0.6)]
+    : [
+        Math.min(start + 0.35, last),
+        Math.min(start + END_CARD_SECONDS / 2, last),
+      ].filter((value, index, all) => all.indexOf(value) === index);
   const expected = width * height;
-  if (bytes.length < expected) {
-    throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
+  const frames: Array<{ width: number; height: number; gray: Uint8Array; atSeconds: number }> = [];
+  for (const [index, at] of moments.entries()) {
+    const rawPath = path.join(temp, "end-card-" + index + ".gray");
+    await execFileAsync(
+      "ffmpeg",
+      ["-v", "error", "-y", "-ss", at.toFixed(2), "-i", videoPath, "-frames:v", "1",
+       "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+      { maxBuffer: 8 * 1024 * 1024, signal },
+    );
+    const bytes = new Uint8Array(await readFile(rawPath));
+    if (bytes.length < expected) {
+      throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
+    }
+    frames.push({ width, height, gray: bytes.subarray(0, expected), atSeconds: at });
   }
-  const frame = { width, height, gray: bytes.subarray(0, expected) };
-  assertEndCardHasText(frame, at);
+  assertEndCardHasText(frames[0], frames[0].atSeconds);
   // Present is not the same as readable. The published master of 2026-12-20 carried both credits at
   // 10 px of ink on a 1920-tall frame, and every check that asked whether they were there said yes.
   const anchors = endCardCreditAnchors(ass);
   if (anchors.length === 0) return null;
-  return assertCreditInkHeights({ ...frame, anchors, atSeconds: at });
+  const measured = assertCreditInkHeightsAcrossFrames({ frames, anchors });
+  return { inkHeights: measured.inkHeights, floorPx: measured.floorPx };
 }
 
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
