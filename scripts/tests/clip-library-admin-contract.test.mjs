@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const route = read("../../src/app/api/admin/video-clips/route.ts");
@@ -15,7 +16,7 @@ assert.ok(route.includes("readBoundedJsonBody(request, MAX_BODY_BYTES)"), "JSON 
 assert.ok(route.includes("validateClipRow(candidate)"), "clip metadata must pass shared Cloudinary/rights validation");
 assert.ok(route.includes("status: registration.status") && route.includes("clipRegistrationDecision(sourceKind, reviewer)"),
   "registration must decide the status from provenance, never approve external footage");
-const provenance = readFileSync("src/features/videos/providers/clip-provenance.ts", "utf8");
+const provenance = stripComments(readFileSync("src/features/videos/providers/clip-provenance.ts", "utf8"));
 const ownProvenanceLine = provenance.split("\n").find((line) => line.includes("OWN_PROVENANCE_SOURCE_KINDS = new Set")) || "";
 assert.ok(ownProvenanceLine.includes('"flow_manual"') && ownProvenanceLine.includes('"owned_original"') &&
   !ownProvenanceLine.includes("stock_licensed") && !ownProvenanceLine.includes("other_documented"),

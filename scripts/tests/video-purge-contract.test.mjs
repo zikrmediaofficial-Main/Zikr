@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const route = read("src/app/api/admin/video-purge/route.ts");
 assert.ok(route.includes("readBoundedJsonBody(request)"), "video purge confirmation must use the bounded JSON reader");
 assert.ok(!route.includes("request.json()"), "video purge must not buffer an unbounded request body");
