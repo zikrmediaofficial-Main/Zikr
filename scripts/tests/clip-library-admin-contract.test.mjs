@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path) => stripComments(readFileSync(new URL(path, import.meta.url), "utf8"));
 const route = read("../../src/app/api/admin/video-clips/route.ts");
 const page = read("../../src/features/admin/components/video-clips-panel.tsx");
 const client = read("../../src/features/admin/video-studio/components/admin-video-clips-client.tsx");
