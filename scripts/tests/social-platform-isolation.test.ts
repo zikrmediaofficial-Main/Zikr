@@ -7,7 +7,7 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 import { DEFAULT_SOCIAL_PUBLISH_AFTER, buildFacebookQueueRecoveryFilter, buildFacebookQueueRecoveryPatch, resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { buildYouTubeQueueRecoveryFilter, buildYouTubeQueueRecoveryPatch } from "../../src/features/social/services/youtube-queue-recovery-policy";
 import { hasFacebookPagePublishingTask } from "../../src/features/social/services/facebook-oauth-policy";
-import { buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata } from "../../src/features/social/services/social-publish-recovery-policy";
+import { buildSocialPublishClaimMetadata, SOCIAL_PUBLISH_CLAIMED_BEFORE_PROVIDER, SOCIAL_PUBLISH_PROVIDER_MAY_HAVE_STARTED, buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata } from "../../src/features/social/services/social-publish-recovery-policy";
 import {
   FacebookPageNotConnectedError,
   getFacebookPageCredentials,
@@ -205,6 +205,23 @@ assert.equal(isAmbiguousProviderOutcome("TypeError: fetch failed"), true, "a fet
 assert.equal(isAmbiguousProviderOutcome("ECONNRESET"), true, "a reset provider connection is ambiguous");
 
 const attemptStartedAt = "2026-11-11T10:00:00.000Z";
+const claimPhaseMetadata = buildSocialPublishClaimMetadata(
+  { attempts: 2, platformResults: { facebook: { ok: true, remoteId: "fb-confirmed-1" } }, inFlightPlatforms: ["youtube"] },
+  attemptStartedAt,
+);
+assert.equal(claimPhaseMetadata.socialPublishClaimPhase, SOCIAL_PUBLISH_CLAIMED_BEFORE_PROVIDER);
+assert.equal(claimPhaseMetadata.socialPublishClaimedAt, attemptStartedAt);
+assert.equal("inFlightPlatforms" in claimPhaseMetadata, false, "a new atomic claim clears any stale in-flight marker");
+assert.equal("inFlightStartedAt" in claimPhaseMetadata, false);
+const safePreProviderRecovery = buildStaleSocialPublishRecoveryMetadata(
+  claimPhaseMetadata,
+  ["facebook", "youtube"],
+  "2026-11-11T10:25:00.000Z",
+);
+assert.equal(safePreProviderRecovery.safeToRetryBeforeProvider, true, "the explicit claimed-before-provider phase is safe to requeue without a provider request");
+assert.deepEqual(safePreProviderRecovery.manualReconciliationPlatforms, []);
+assert.equal(safePreProviderRecovery.hasPriorSuccess, true, "a previously confirmed success remains protected from duplicate publication");
+
 const inFlightMetadata = buildSocialPublishInFlightMetadata(
   { attempts: 2, platformResults: { facebook: { ok: true, remoteId: "fb-confirmed-1" } } },
   ["youtube"],
@@ -212,6 +229,14 @@ const inFlightMetadata = buildSocialPublishInFlightMetadata(
 );
 assert.deepEqual(inFlightMetadata.inFlightPlatforms, ["youtube"]);
 assert.equal(inFlightMetadata.inFlightStartedAt, attemptStartedAt);
+assert.equal(inFlightMetadata.socialPublishClaimPhase, SOCIAL_PUBLISH_PROVIDER_MAY_HAVE_STARTED);
+const providerMayHaveStartedRecovery = buildStaleSocialPublishRecoveryMetadata(
+  inFlightMetadata,
+  ["facebook", "youtube"],
+  "2026-11-11T10:25:00.000Z",
+);
+assert.equal(providerMayHaveStartedRecovery.safeToRetryBeforeProvider, false);
+assert.deepEqual(providerMayHaveStartedRecovery.manualReconciliationPlatforms, ["youtube"], "a provider call that may have started must stay held for manual reconciliation");
 
 const interruptedRecovery = buildStaleSocialPublishRecoveryMetadata(
   inFlightMetadata,
@@ -283,6 +308,10 @@ const providerCallPosition = revalidatedPublisherSource.indexOf("const results =
 assert.ok(inFlightMarkerPosition >= 0 && providerCallPosition > inFlightMarkerPosition, "the durable in-flight marker must be written before any provider call");
 assert.match(revalidatedPublisherSource, /buildStaleSocialPublishRecoveryMetadata/, "stale recovery must convert interrupted calls into manual reconciliation");
 assert.match(revalidatedPublisherSource, /normalizeSocialAttemptCount\(metadata\.attempts/, "stale recovery must sanitize persisted retry counters before scheduling a retry");
+assert.match(revalidatedPublisherSource, /buildSocialPublishInFlightMetadata/, "the durable in-flight marker is written before any provider call");
+assert.match(revalidatedPublisherSource, /buildSocialPublishClaimMetadata/, "the pre-provider recovery proof is written atomically with the queue claim");
+assert.match(revalidatedPublisherSource, /recovery\.safeToRetryBeforeProvider/, "only a positively marked pre-provider failure can bypass manual reconciliation");
+assert.match(revalidatedPublisherSource, /const results = await Promise\.all\(runnablePlatforms\.map/, "provider requests begin only after the durable marker");
 assert.match(revalidatedPublisherSource, /normalizeSocialAttemptCount\(previousMetadata\.attempts/, "normal publishing must sanitize persisted retry counters before calculating backoff");
 assert.match(revalidatedPublisherSource, /Failed to recover stale social publish items; refusing to continue with an incomplete queue state/, "stale recovery failures must fail the job instead of silently skipping ambiguous rows");
 assert.match(

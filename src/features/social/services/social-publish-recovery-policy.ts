@@ -2,6 +2,32 @@ import { normalizeSocialPlatformResults, type SocialPlatform } from "./platform-
 
 const SUPPORTED_PLATFORMS: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube"];
 
+export const SOCIAL_PUBLISH_CLAIMED_BEFORE_PROVIDER = "claimed_before_provider" as const;
+export const SOCIAL_PUBLISH_PROVIDER_MAY_HAVE_STARTED = "provider_may_have_started" as const;
+
+/** Durable phase marker written atomically with the processing claim, before provider calls. */
+export function buildSocialPublishClaimMetadata(
+  metadataInput: Record<string, unknown> | null | undefined,
+  claimedAt: string,
+): Record<string, unknown> {
+  if (!Number.isFinite(Date.parse(claimedAt))) {
+    throw new Error("Social publish claim requires a valid claim timestamp.");
+  }
+  const metadata = metadataInput ?? {};
+  const {
+    inFlightPlatforms: _inFlightPlatforms,
+    inFlightStartedAt: _inFlightStartedAt,
+    socialPublishClaimPhase: _socialPublishClaimPhase,
+    socialPublishClaimedAt: _socialPublishClaimedAt,
+    ...rest
+  } = metadata;
+  return {
+    ...rest,
+    socialPublishClaimPhase: SOCIAL_PUBLISH_CLAIMED_BEFORE_PROVIDER,
+    socialPublishClaimedAt: claimedAt,
+  };
+}
+
 function normalizePlatforms(value: unknown): SocialPlatform[] {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter((platform): platform is SocialPlatform =>
@@ -59,6 +85,7 @@ export function buildSocialPublishInFlightMetadata(
   const metadata = metadataInput ?? {};
   return {
     ...metadata,
+    socialPublishClaimPhase: SOCIAL_PUBLISH_PROVIDER_MAY_HAVE_STARTED,
     inFlightPlatforms: platforms,
     inFlightStartedAt: startedAt,
   };
@@ -78,6 +105,8 @@ export function clearSocialPublishInFlightMetadata(
   const {
     inFlightPlatforms: _inFlightPlatforms,
     inFlightStartedAt: _inFlightStartedAt,
+    socialPublishClaimPhase: _socialPublishClaimPhase,
+    socialPublishClaimedAt: _socialPublishClaimedAt,
     ...rest
   } = metadata;
   return {
@@ -176,6 +205,7 @@ export function buildStaleSocialPublishRecoveryMetadata(
   metadata: Record<string, unknown>;
   manualReconciliationPlatforms: SocialPlatform[];
   hasPriorSuccess: boolean;
+  safeToRetryBeforeProvider: boolean;
 } {
   if (!Number.isFinite(Date.parse(recoveredAt))) {
     throw new Error("Stale social publish recovery requires a valid recovery timestamp.");
@@ -183,10 +213,18 @@ export function buildStaleSocialPublishRecoveryMetadata(
   const metadata = metadataInput ?? {};
   const declaredInFlight = normalizePlatforms(metadata.inFlightPlatforms);
   const targetPlatforms = normalizePlatforms(targetPlatformsInput);
-  // A processing row without a usable marker may come from a legacy worker or
-  // a partial write. Assume every target may have reached a provider; a false
-  // manual hold is safer than accidentally publishing a duplicate.
-  const inFlight = declaredInFlight.length > 0 ? declaredInFlight : targetPlatforms;
+  const previousManual = normalizePlatforms(metadata.manualReconciliationPlatforms);
+  const safeToRetryBeforeProvider =
+    metadata.socialPublishClaimPhase === SOCIAL_PUBLISH_CLAIMED_BEFORE_PROVIDER &&
+    declaredInFlight.length === 0 &&
+    !metadata.inFlightStartedAt &&
+    previousManual.length === 0;
+  // The 20-minute recovery assumes every target might have reached a provider when the in-flight marker is absent.
+  // Only the atomic claim-phase marker proves this worker stopped before the provider-call marker was written.
+  // Legacy rows without that proof stay manual: a false hold is safer than an accidental duplicate post.
+  const inFlight = safeToRetryBeforeProvider
+    ? []
+    : declaredInFlight.length > 0 ? declaredInFlight : targetPlatforms;
   const results = normalizeSocialPlatformResults(metadata.platformResults);
   const uncertainPlatforms = inFlight.filter(platform => !isSuccessfulResult(results[platform]));
 
@@ -200,11 +238,14 @@ export function buildStaleSocialPublishRecoveryMetadata(
     };
   }
 
-  const previousManual = normalizePlatforms(metadata.manualReconciliationPlatforms);
-  const manualReconciliationPlatforms = [...new Set([...previousManual, ...uncertainPlatforms])];
+  const manualReconciliationPlatforms = safeToRetryBeforeProvider
+    ? previousManual
+    : [...new Set([...previousManual, ...uncertainPlatforms])];
   const {
     inFlightPlatforms: _inFlightPlatforms,
     inFlightStartedAt: _inFlightStartedAt,
+    socialPublishClaimPhase: _socialPublishClaimPhase,
+    socialPublishClaimedAt: _socialPublishClaimedAt,
     ...rest
   } = metadata;
   const hasPriorSuccess = targetPlatforms.some(platform => isSuccessfulResult(results[platform]));
@@ -221,5 +262,6 @@ export function buildStaleSocialPublishRecoveryMetadata(
     },
     manualReconciliationPlatforms: uncertainPlatforms,
     hasPriorSuccess,
+    safeToRetryBeforeProvider,
   };
 }
