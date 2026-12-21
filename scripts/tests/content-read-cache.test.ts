@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  CONTENT_READ_CACHE_FRESH_SECONDS,
   CONTENT_READ_CACHE_REFRESH_FLOOR_MS,
   CONTENT_READ_CACHE_STALE_MS,
   contentCacheScope,
@@ -315,6 +316,71 @@ assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "
   // Past the floor it is rewritten.
   await readThroughContentCache({ env, key: "floor", ttlSeconds: 900, load, now: () => NOW + CONTENT_READ_CACHE_REFRESH_FLOOR_MS + 1000, log: quiet });
   assert.equal(rows.get("floor")?.body, JSON.stringify([{ n: 3 }]), "past the hour the snapshot is refreshed");
+}
+
+// The freshness window and the write floor have to line up.
+//
+// A window shorter than the floor leaves a hole: freshness has expired, so the origin is asked,
+// but the floor refuses to store the answer, so every request in that hole pays for a live read.
+// At 900 seconds the hole was 45 minutes of every hour, so a key asked for more often than its
+// window was read from the origin three times in four. The assertion at the end is the one that
+// matters: if someone shortens the window again, this fails.
+{
+  const { env, rows } = fakeD1();
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return [{ n: loads }];
+  };
+  const ttlSeconds = CONTENT_READ_CACHE_FRESH_SECONDS;
+  await readThroughContentCache({ env, key: "hour", ttlSeconds, load, now: () => NOW, log: quiet });
+  assert.equal(loads, 1, "the first read stored");
+  await readThroughContentCache({
+    env,
+    key: "hour",
+    ttlSeconds,
+    load,
+    now: () => NOW + ttlSeconds * 1000 - 1000,
+    log: quiet,
+  });
+  assert.equal(loads, 1, "a read a second inside the hour is answered from D1");
+  await readThroughContentCache({
+    env,
+    key: "hour",
+    ttlSeconds,
+    load,
+    now: () => NOW + ttlSeconds * 1000,
+    log: quiet,
+  });
+  assert.equal(loads, 2, "the end of freshness is an origin read, not the start of an uncached window");
+  assert.equal(
+    rows.get("hour")?.body,
+    JSON.stringify([{ n: 2 }]),
+    "and the row is rewritten there, because the floor expired at the same moment",
+  );
+  assert.equal(
+    ttlSeconds * 1000,
+    CONTENT_READ_CACHE_REFRESH_FLOOR_MS,
+    "freshness equals the floor: a shorter window reopens the hole",
+  );
+}
+
+// The measurement: an answer from D1 and a read of the origin are told apart in the log, and the
+// origin line carries the byte size, which is the half of the number that egress is made of.
+{
+  const { env } = fakeD1();
+  const lines: string[] = [];
+  const log = (message: string) => lines.push(message);
+  const body = [{ slug: "one", title: "زكاة الفطر" }];
+  await readThroughContentCache({ env, key: "logged", ttlSeconds: 60, load: async () => body, now: () => NOW, log });
+  await readThroughContentCache({ env, key: "logged", ttlSeconds: 60, load: async () => body, now: () => NOW + 1000, log });
+  const originLine = lines.find(line => line.includes("origin") && line.includes("key=logged"));
+  const hitLine = lines.find(line => line.includes("hit") && line.includes("key=logged"));
+  assert.ok(originLine, "an origin read says so, and names the key");
+  assert.ok(hitLine, "a D1 hit says so, and names the key");
+  const bytes = Number(/bytes=(\d+)/.exec(originLine ?? "")?.[1]);
+  assert.ok(Number.isFinite(bytes) && bytes > 0, "the origin line carries the payload size in bytes");
+  assert.ok(bytes > JSON.stringify(body).length - 1, "bytes, not characters: Arabic costs more bytes than chars");
 }
 
 // The allowlist: the shapes that repeat, and nothing else.

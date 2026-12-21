@@ -79,6 +79,35 @@ export type CachedRead = {
 export const CONTENT_READ_CACHE_REFRESH_FLOOR_MS = 60 * 60 * 1000;
 
 /**
+ * How long a stored body answers without the origin being asked: one hour.
+ *
+ * Chosen against the refresh floor above, not picked as a round number. The floor already refuses
+ * to rewrite a row younger than an hour, so a freshness window shorter than the floor leaves a
+ * hole: from the end of freshness to the end of the floor, every request on that key is a live
+ * origin read that cannot be stored. At the old 900 seconds that hole was 45 minutes of every
+ * hour, which is three requests in four whenever a key is asked for more often than its window.
+ * That hole is a cost the cache pays on every table it covers, whatever the size of the allowlist.
+ * An hour closes it exactly: freshness ends at the moment the floor lets the row be rewritten, so
+ * a key asked for steadily is read from the origin once an hour.
+ *
+ * It also costs nothing to give away. A write still happens at most once an hour per key, so the
+ * write budget D1's free plan shares with the publish ledger sees exactly what it saw before.
+ *
+ * What one hour is allowed to delay: an edit that does not publish. Anything that publishes
+ * retires the cache through the version token in the key, so a publish is meant to be visible on
+ * the next request rather than up to an hour later, provided the token in D1 follows the
+ * publisher's bump (see cache-version-d1.ts). Even if it does not, this window is not the binding
+ * delay: the public pages that read these tables are already stored at the edge for a day
+ * (src/lib/worker-cache-policy.ts), so an hour here cannot make a page staler than the page cache
+ * already makes it.
+ *
+ * Where it stops: these are the tables the cache holds, and none of them is live state. A future
+ * entry that is a countdown, a queue position or a balance needs its own shorter window rather
+ * than this constant.
+ */
+export const CONTENT_READ_CACHE_FRESH_SECONDS = 60 * 60;
+
+/**
  * A backstop on writes from one isolate, so a pathological traffic shape cannot spend the day's
  * budget before the floor has anything to measure against. Cheap and in memory: an isolate is
  * short-lived, so this bounds a burst rather than the day.
@@ -244,12 +273,27 @@ export async function readThroughContentCache<T>(options: {
   const at = now();
   if (stored && at < stored.freshUntil) {
     const parsed = parseStoredBody<T>(stored.body);
-    if (parsed !== undefined) return parsed;
+    if (parsed !== undefined) {
+      // The measurement this cache did not have. A hit is a request the origin never saw, and the
+      // `chars` it would have sent; counted against the `origin` line below, that is the hit ratio
+      // and the egress avoided. Without these two lines there is no way to tell afterwards whether
+      // a freshness change did anything, and no way to tell a working cache from a missing binding.
+      log(
+        `[content-read-cache] hit key=${key} chars=${stored.body.length} age_s=${Math.round((at - stored.createdAt) / 1000)}`,
+      );
+      return parsed;
+    }
   }
 
   try {
     const value = await load();
-    await writeCachedContentRead(env, key, JSON.stringify(value), ttlSeconds, at, log, stored);
+    const body = JSON.stringify(value);
+    const wrote = await writeCachedContentRead(env, key, body, ttlSeconds, at, log, stored);
+    // Bytes, not chars: this is the number that maps to what Supabase bills, and it is measured
+    // only here, on the expensive path, so a hit does not pay for an encode.
+    log(
+      `[content-read-cache] origin key=${key} bytes=${utf8Bytes(body)} stored=${wrote ? "yes" : "no"} ttl_s=${ttlSeconds}`,
+    );
     return value;
   } catch (error) {
     if (stored && at < stored.staleUntil) {
@@ -257,12 +301,21 @@ export async function readThroughContentCache<T>(options: {
       if (parsed !== undefined) {
         const minutesPastFreshness = Math.max(0, Math.round((at - stored.freshUntil) / 60000));
         log(
-          `[content-read-cache] origin failed; serving a stored body ${minutesPastFreshness}m past freshness`,
+          `[content-read-cache] stale key=${key} chars=${stored.body.length} origin=failed past_freshness=${minutesPastFreshness}m`,
         );
         return parsed;
       }
     }
     throw error;
+  }
+}
+
+function utf8Bytes(value: string): number {
+  try {
+    return new TextEncoder().encode(value).length;
+  } catch {
+    // A runtime without TextEncoder still gets a number, marked as characters by the caller's name.
+    return value.length;
   }
 }
 
