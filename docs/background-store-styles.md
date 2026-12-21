@@ -811,3 +811,24 @@ never clear is the same defect as a check that measures its own fixture: it refu
 says nothing true about the picture. So paper-cut plates are **admitted on the sway move alone**, and the store
 records why, in the same way a plate whose push fails keeps its sway. The other families keep the push floor; the
 exemption is paper-cut's because a still paper scene is the family's correct form, not a compromise.
+
+### An interior has to give the camera something to move over (decided 21 Dec)
+
+Four interiors were drawn in one session and three of them lost the push to the same cause, none of them to the
+move. `painted-well-night` measured 33.3% frame change on push against the 50% floor and kept its sway; the two
+before it failed the same way. In each, the upper part of the frame was a single-value wall, and a push is a
+magnification: whatever is not in the frame to be magnified cannot change, so the score measured the composition
+and not the motion. The fix was not more movement in the renderer. It was to put the detail high -
+`clay-window-seat-morning`, with the shelf of jars, the hanging string of beads and the cloth on a hook above the
+window, measured 100% on push and 87.5% on sway.
+
+**The rule for every interior, in every family:** the upper two-thirds of the frame carries pressed or painted
+detail at a density the camera can move over - a third to a half of that area occupied by things with edges
+(shelves, jars, beads, hooks, hanging cloth, sills, lintels, brackets) - and no bare wall spans the top of the
+frame. The bottom third stays quiet on purpose: the caption band covers it (at 1080x1920 the scrim runs y 1344 to
+1920), so detail placed there is not detail the viewer ever sees, and a push over it changes nothing that shows.
+
+This is the third arrival at one lesson, and the third time it is a matter of amount rather than of style: the ink
+accent needed at least 0.0005 of the frame and no more than 0.0091, the shadow plate needed dark at 0.30 and bright
+at 0.45, and an interior needs a third to a half of its upper frame occupied. A rule about an amount has to state
+the amount, or the next draw satisfies the words and fails the measurement.
