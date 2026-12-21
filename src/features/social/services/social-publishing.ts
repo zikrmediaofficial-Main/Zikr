@@ -395,12 +395,30 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
       return { status: "blocked", reason: "The current generation request does not have a complete approval fingerprint." };
     }
 
-    const rows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+    // Ask for the row that IS the output of this generation, not every row that mentions it. A card
+    // that has been given a film carries the request id too - catalog-card-link writes it there on
+    // purpose, because that is how a card remembers its film - and counting it made every linked card
+    // ambiguous: on 2026-12-21 adhkar-morning-evidence and the film's own catalog row both named
+    // 7ad2822c, and the reels leg was refused with "maps to multiple catalog rows" one second after the
+    // card was published. A row that is an output says so: it names the generator that produced it.
+    const outputRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
       "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
         encodeURIComponent(item.content_id) +
-        "&select=published,metadata&limit=2",
+        "&metadata->>generator=not.is.null&select=published,metadata&limit=2",
     );
-    if (!Array.isArray(rows) || rows.length === 0) {
+    let rows: Array<{ published: boolean | null; metadata: unknown }> = Array.isArray(outputRows) ? outputRows : [];
+    if (rows.length === 0) {
+      // A film row written before the marker existed still has to publish. Fall back to the unfiltered
+      // read this gate used before the marker question, so nothing that worked stops working; the
+      // ambiguity check still applies to whatever that read returns.
+      const legacyRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+        "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
+          encodeURIComponent(item.content_id) +
+          "&select=published,metadata&limit=2",
+      );
+      rows = Array.isArray(legacyRows) ? legacyRows : [];
+    }
+    if (rows.length === 0) {
       return { status: "pending", reason: "The video is not registered in the public catalog yet." };
     }
     if (rows.length !== 1) {
