@@ -24,6 +24,7 @@ import {
 } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
+  markClayVerseGateHolds,
   claimPendingSocialPublishItems,
   describeSkippedClaimForNoPlatform,
   describeSocialClaimRejections,
@@ -515,6 +516,16 @@ export async function processSocialPublishQueue(limit = 10) {
     }
   } catch (error) {
     console.error("[social-worker] Video social handoff recovery is unavailable; continuing existing queue processing:", error);
+  }
+  // Early warning for clay rows: the check that counts runs per row at publish time, in
+  // processSocialPublishItemAndRetireCache, so a failure here cannot let an unchecked film through.
+  try {
+    const verseHolds = await markClayVerseGateHolds(Math.max(1, Math.min(5, limit)));
+    if (verseHolds.held > 0) {
+      console.log("[social-worker] Clay rows held by the verse gate:", JSON.stringify(verseHolds));
+    }
+  } catch (error) {
+    console.error("[social-worker] Verse-gate sweep failed; publish-time checks still apply:", error);
   }
   // Say why a video row is being skipped for approval before anything is claimed, so a slot that does not
   // publish leaves a reason in the queue history instead of looking like a row that never ran.

@@ -1,4 +1,9 @@
 import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
+import {
+  isClayVerseGatedRow,
+  publishRowThroughVerseGate,
+  verseGateRefusalForItem,
+} from "@/features/social/services/verse-gate-publish";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
@@ -954,6 +959,62 @@ async function recoverStaleSocialPublishItems() {
     console.error("[social-publishing] Failed to recover stale items:", error);
     throw new Error("Failed to recover stale social publish items; refusing to continue with an incomplete queue state.");
   }
+}
+
+export async function markClayVerseGateHolds(limit = 5): Promise<{ held: number; checked: number }> {
+  const now = new Date().toISOString();
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  const select = "id,content_type,status,scheduled_at,updated_at,metadata";
+  let rows: SocialPublishQueueItem[];
+  try {
+    rows =
+      (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
+        "/rest/v1/social_publish_queue?content_type=eq.clay_video&status=in.(queued,partial)" +
+          `&or=(scheduled_at.is.null,scheduled_at.lte.${encodeURIComponent(now)})` +
+          `&created_at=gte.${createdSince}&metadata->>verseGateHold=is.null` +
+          `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` +
+          String(Math.max(1, Math.min(25, limit * 5))),
+      )) ?? [];
+  } catch (error) {
+    // The sweep is an early warning, not the gate: the per-row check at publish time is what stops an
+    // unchecked film, so a failed sweep costs a written reason, not a queue. Say so loudly enough that
+    // a sweep failing every tick is visible rather than silent.
+    console.error(
+      "[social-publishing] Verse-gate sweep could not run; every clay row will still be checked at publish time:",
+      error,
+    );
+    return { held: 0, checked: -1 };
+  }
+  const clayRows = (Array.isArray(rows) ? rows : []).filter(isClayVerseGatedRow).slice(0, Math.max(1, limit));
+  let held = 0;
+  for (const item of clayRows) {
+    const reason = await verseGateRefusalForItem(item);
+    if (!reason) continue;
+    const metadata = {
+      ...(item.metadata ?? {}),
+      verseGateHold: { reason, at: now },
+    } as SocialPublishQueueItem["metadata"];
+    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
+    if (!filter) continue;
+    try {
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/social_publish_queue?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            error_message: reason,
+            metadata,
+            updated_at: buildNextRowVersionUpdatedAt(item.updated_at),
+          }),
+        },
+      );
+      if (Array.isArray(updated) && updated.length > 0) held += 1;
+    } catch (error) {
+      console.error("[social-publishing] Could not record the verse-gate hold for", item.id, error);
+    }
+  }
+  return { held, checked: clayRows.length };
 }
 
 /**
@@ -1953,16 +2014,23 @@ async function publishPlatform(
         error: "Video catalog publication is pending: " + catalogApproval.reason,
       };
     }
-    const publication =
+    // The verse gate, at the moment of publishing and on this exact row. Not a status written by an
+    // earlier sweep: a row that became due between the sweep and the claim is checked here, and a
+    // sweep that failed changes nothing about this check. A refusal makes no platform call, and
+    // `attempted` keeps that distinguishable from a platform that was called and refused.
+    const gated = await publishRowThroughVerseGate(item, () =>
       platform === "facebook"
         ? item.video_url
-          ? await publishFacebookVideoItem(item, false)
-          : await publishFacebookPost(item)
+          ? publishFacebookVideoItem(item, false)
+          : publishFacebookPost(item)
         : platform === "facebook_reels"
-          ? await publishFacebookVideoItem(item, true)
+          ? publishFacebookVideoItem(item, true)
           : platform === "tiktok"
-            ? await publishTikTokItem(item)
-            : await publishYoutubeItem(item);
+            ? publishTikTokItem(item)
+            : publishYoutubeItem(item),
+    );
+    if (!gated.attempted) return { platform, ...gated.result };
+    const publication = gated.result;
     const remoteId = typeof publication === "string"
       ? publication
       : publication && typeof publication === "object"
