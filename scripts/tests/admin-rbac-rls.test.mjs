@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 
 const migrationPath = resolve(
@@ -8,15 +9,12 @@ const migrationPath = resolve(
   "supabase/migrations/20261030050000_admin_rbac_permission_scope.sql",
 );
 const migration = readFileSync(migrationPath, "utf8");
-const permissionService = readFileSync(resolve(process.cwd(), "src/lib/access/admin-permissions.ts"), "utf8");
+const permissionService = stripComments(readFileSync(resolve(process.cwd(), "src/lib/access/admin-permissions.ts"), "utf8"));
 const publicRpcMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261030100000_admin_public_rpc_invoker.sql"),
   "utf8",
 );
-const userActions = readFileSync(
-  resolve(process.cwd(), "src/features/admin/actions/users.ts"),
-  "utf8",
-);
+const userActions = stripComments(readFileSync(resolve(process.cwd(), "src/features/admin/actions/users.ts"), "utf8"));
 const atomicRoleMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261101170000_admin_atomic_role_update.sql"),
   "utf8",
@@ -58,84 +56,33 @@ const publicReadPolicyMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261008082203_20261008120000_consolidate_duplicate_public_read_policies.sql"),
   "utf8",
 );
-const contentService = readFileSync(
-  resolve(process.cwd(), "src/features/admin/services/content.ts"),
-  "utf8",
-);
+const contentService = stripComments(readFileSync(resolve(process.cwd(), "src/features/admin/services/content.ts"), "utf8"));
 const siteAudioMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261101190000_admin_atomic_site_audio_primary.sql"),
   "utf8",
 );
-const siteAudioRoute = readFileSync(
-  resolve(process.cwd(), "src/app/api/admin/site-audio/route.ts"),
-  "utf8",
-);
+const siteAudioRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/site-audio/route.ts"), "utf8"));
 const rlsEventTriggerMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261106205519_revoke_public_execution_on_rls_auto_enable.sql"),
   "utf8",
 );
-const editorialActions = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/editorial-actions.ts"),
-  "utf8",
-);
-const queuesPage = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/queues/page.tsx"),
-  "utf8",
-);
-const socialRoute = readFileSync(
-  resolve(process.cwd(), "src/app/api/admin/social/route.ts"),
-  "utf8",
-);
-const socialAdminPage = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/social/page.tsx"),
-  "utf8",
-);
-const socialAdminClient = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
-  "utf8",
-);
-const writtenSocialRoute = readFileSync(
-  resolve(process.cwd(), "src/app/api/admin/social/written/route.ts"),
-  "utf8",
-);
-const writtenStudioPage = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"),
-  "utf8",
-);
-const writtenStudioClient = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"),
-  "utf8",
-);
-const videoRoute = readFileSync(
-  resolve(process.cwd(), "src/app/api/admin/videos/[id]/route.ts"),
-  "utf8",
-);
-const videoRequestsRoute = readFileSync(
-  "src/app/api/admin/videos/route.ts",
-  "utf8",
-);
-const videoGenerationRoute = readFileSync(
-  resolve(process.cwd(), "src/app/api/admin/video-generation/route.ts"),
-  "utf8",
-);
-const videoAutomation = readFileSync(
-  resolve(process.cwd(), "src/features/videos/services/video-automation.ts"),
-  "utf8",
-);
-const systemActions = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"),
-  "utf8",
-);
-const adminSettingsRegistry = readFileSync(
-  resolve(process.cwd(), "src/features/admin/config/settings-registry.ts"),
-  "utf8",
-);
+const editorialActions = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/editorial-actions.ts"), "utf8"));
+const queuesPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/queues/page.tsx"), "utf8"));
+const socialRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/social/route.ts"), "utf8"));
+const socialAdminPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/page.tsx"), "utf8"));
+const socialAdminClient = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"), "utf8"));
+const writtenSocialRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/social/written/route.ts"), "utf8"));
+const writtenStudioPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"), "utf8"));
+const writtenStudioClient = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"), "utf8"));
+const videoRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/videos/[id]/route.ts"), "utf8"));
+const videoRequestsRoute = stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"));
+const videoGenerationRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/route.ts"), "utf8"));
+const videoAutomation = stripComments(readFileSync(resolve(process.cwd(), "src/features/videos/services/video-automation.ts"), "utf8"));
+const systemActions = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8"));
+const adminSettingsRegistry = stripComments(readFileSync(resolve(process.cwd(), "src/features/admin/config/settings-registry.ts"), "utf8"));
 // The custom-space form moved into the studio's visuals panel when the five
 // video doors became panels; the system.manage gate had to move with it.
-const videoVisualsPanel = readFileSync(
-  resolve(process.cwd(), "src/features/admin/video-studio/panels/visuals-panel.tsx"),
-  "utf8",
-);
+const videoVisualsPanel = stripComments(readFileSync(resolve(process.cwd(), "src/features/admin/video-studio/panels/visuals-panel.tsx"), "utf8"));
 
 function requireMatch(pattern, description) {
   assert.match(migration, pattern, `Missing admin RLS invariant: ${description}`);
@@ -411,10 +358,7 @@ assert.match(
 // unrelated powers. Per-tab gating is narrower on each tab even though more roles reach the
 // hub, so these assertions pin the tab-to-permission mapping one tab at a time: changing a
 // single tab's requirement must fail here.
-const analyticsHub = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/analytics/page.tsx"),
-  "utf8",
-);
+const analyticsHub = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/analytics/page.tsx"), "utf8"));
 assert.match(
   analyticsHub,
   /requireAnyAdminPermission\(TABS\.map\(\(tab\) => tab\.permission\)\)/,
@@ -523,8 +467,8 @@ assert.match(
 );
 const videoDetailReadRoute = videoRoute;
 const videoGenerationReadRoute = videoGenerationRoute;
-const videoTemplateReadRoute = readFileSync(resolve(process.cwd(), "src/app/api/admin/video/templates/route.ts"), "utf8");
-const videoSourceReadRoute = readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/sources/route.ts"), "utf8");
+const videoTemplateReadRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video/templates/route.ts"), "utf8"));
+const videoSourceReadRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/sources/route.ts"), "utf8"));
 for (const [name, source, filter] of [
   ["video list", videoRequestsRoute, "canViewVideoRequestRow(request, canManageKids)"],
   ["video detail", videoDetailReadRoute, "canViewVideoRequestRow(item, canManageKids)"],
@@ -775,14 +719,8 @@ assert.ok(
     !storageWritePolicyMigration.includes("CREATE POLICY video_assets_admin_insert"),
   "authenticated clients must not mint video upload capabilities directly through Storage RLS; video uploads use the audited server-signed capability",
 );
-const videoUploadRouteForStorage = readFileSync(
-  "src/app/api/admin/videos/upload/route.ts",
-  "utf8",
-);
-const genericStoragePresignRoute = readFileSync(
-  "src/app/api/storage/presign/route.ts",
-  "utf8",
-);
+const videoUploadRouteForStorage = stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"));
+const genericStoragePresignRoute = stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"));
 assert.match(videoUploadRouteForStorage, /requireAdminStepUpApi\(['"]video\.manage['"]/);
 assert.match(videoUploadRouteForStorage, /runPostCommitAudit/);
 assert.match(videoUploadRouteForStorage, /purpose:\s*['"]video['"]/);

@@ -28,6 +28,10 @@ export const CLAY_MANIFESTS: ClayManifestEntry[] = [
     "filmSha256": "d3d596682ebda6f0406ed452a543deaaf1f5eba8201e249265a6d4dbe07f9c75",
   },
   {
+    "manifestPath": "scripts/clay-series/manifests/ismail.json",
+    "filmSha256": "a4e7ee8814354623d071ecc446984c4072aa8871bf5a0270b5c72e3a604f8a53",
+  },
+  {
     "manifestPath": "scripts/clay-series/manifests/lut.json",
     "filmSha256": "201cba9a9490e2afa671c47c65811047a5107249fb90ed41b34159e6bdf2a3c4",
   },

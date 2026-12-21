@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const read = (path) => readFileSync(path, "utf8");
+import { stripComments } from "../lib/source-code.mjs";
+
+// Comments out before anything is asserted. Every check below asks whether the route DOES the
+// thing, and a route that merely writes about it - a comment above a disabled call, a doc line
+// naming the permission - used to answer yes. Proved on 2026-12-21 by commenting out the real
+// `requireAdminApi('kids.manage')` call: the file stayed green.
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const route = read("src/app/api/admin/videos/[id]/retry/route.ts");
 const legacyRetryRoute = read("src/app/api/admin/videos/[id]/route.ts");
 const client = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
