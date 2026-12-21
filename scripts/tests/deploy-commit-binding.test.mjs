@@ -76,10 +76,42 @@ assert.match(
   /modified_epoch" -ge \$\(\(step_started - 300\)\)/,
   "the deploy must pass only when the script moved inside this step's window",
 );
+// The rule moved on 2026-12-21, deliberately, and this asserts the rule rather than the wording it
+// used to be written in.
+//
+// Until then a Worker script that did not move failed the deploy job. That is right in principle and
+// wrong with the token this workflow has: run 50810963056 read modified_on as '<unreadable>' across
+// five attempts and failed closed, while the commit field disagreed for the known reason (#1706) and
+// the admin asset-set proof passed twice in the same job. A gate that is red on every deploy is
+// worse than no gate - within a week nobody reads it, and the one real failure goes past.
+//
+// So the assertion is now that the step warns with both values, keeps the reason, and names the
+// check that actually decides the run. Deleting the step is not the fix either: the day someone
+// changes the binding, this is where they should see it.
 assert.match(
   workflow,
+  /else\n\s*# ADVISORY, NOT DECIDING\./,
+  "an unreadable modified_on must reach the advisory branch, not a hard failure",
+);
+assert.match(
+  workflow,
+  /::warning::\/api\/health reports '\$\{served:-none\}' against '\$GITHUB_SHA'/,
+  "the advisory branch must still say what the field reported and what was built",
+);
+assert.match(
+  workflow,
+  /#1706/,
+  "and must name the known stale binding that makes the field unreliable",
+);
+assert.match(
+  workflow,
+  /admin asset-set proof/,
+  "and must name the check that does decide the run, so the next reader knows what green means",
+);
+assert.doesNotMatch(
+  workflow,
   /else\n\s*echo "::error::the Worker script was last modified/,
-  "a Worker script that did not move must fail the deploy job",
+  "an unreadable modified_on must not fail the deploy job on its own",
 );
 assert.doesNotMatch(
   workflow,
