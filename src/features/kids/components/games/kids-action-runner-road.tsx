@@ -545,7 +545,7 @@ export function ZikrRunnerGame({
             ? "mosque"
             : theme === "stars" || theme === "dawn" || theme === "gold"
               ? "night"
-              : "runner"
+              : "garden"
       }
       ariaLabel="ZIKR Runner"
     >

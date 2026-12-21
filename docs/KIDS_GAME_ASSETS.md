@@ -5,7 +5,6 @@
 الألعاب تستخدم خلفيات محلية محسّنة بصيغة WebP، وتضع فوقها تدرجات الألوان الحالية للمحافظة على الهوية البصرية. تم استبدال ملفات PNG الثقيلة بنسخ أخف دون تغيير ألوان الثيمات أو ترتيب عناصر اللعبة:
 
 - `public/kids/games/scene-night-garden.webp`
-- `public/kids/games/scene-runner-road.webp` (ZIKR Runner's own scene: the road it runs on)
 - `public/kids/games/scene-moon-sky.webp`
 - `public/kids/games/scene-mosque-courtyard.webp`
 

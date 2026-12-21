@@ -13,8 +13,7 @@ export type KidsWorldTheme =
   | "dawn"
   | "oasis"
   | "library"
-  | "sea"
-  | "runner";
+  | "sea";
 
 const THEME_STYLES: Record<KidsWorldTheme, CSSProperties> = {
   garden: { backgroundImage: "linear-gradient(160deg,rgba(16,60,58,.74),rgba(7,28,38,.9)),url('/kids/games/scene-night-garden.webp')" },
@@ -24,7 +23,9 @@ const THEME_STYLES: Record<KidsWorldTheme, CSSProperties> = {
   oasis: { backgroundImage: "linear-gradient(160deg,rgba(23,79,74,.72),rgba(7,19,30,.9)),url('/kids/games/scene-mosque-courtyard.webp')" },
   library: { backgroundImage: "linear-gradient(160deg,rgba(59,43,72,.76),rgba(8,9,18,.92)),url('/kids/games/scene-night-garden.webp')" },
   sea: { backgroundImage: "linear-gradient(160deg,rgba(21,81,106,.72),rgba(6,19,29,.9)),url('/kids/games/scene-moon-sky.webp')" },
-  runner: { backgroundImage: "linear-gradient(160deg,rgba(14,28,52,.55),rgba(6,14,26,.78)),url('/kids/games/scene-runner-road.webp')" },
+  // ZIKR Runner has no theme here on purpose. Its world is drawn - a playfield panel with its own hills and
+  // ground - so a backdrop theme for it would be a picture nothing shows. If the runner ever stops drawing
+  // its own world, give it a theme then, not before.
 };
 
 const STARS = [
