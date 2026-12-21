@@ -142,6 +142,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-orchard-dusk-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-orchard-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-orchard-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-prayer-corner-dusk-sway",
       "family": "clay",
       "register": null,
@@ -709,6 +719,16 @@
       "path": "media/background-store/plates/painted-cave-lantern-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-cave-lantern-night.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "painted-courtyard-morning-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-courtyard-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-courtyard-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1440,9 +1460,14 @@
       "plateIds": [
         "clay-mosque-night-push",
         "clay-niche-dawn-push",
-        "clay-room-day-push",
-        "clay-wall-dawn-push"
+        "clay-orchard-dusk-push",
+        "clay-room-day-push"
       ]
+    },
+    {
+      "id": "fam-clay-general-3",
+      "topic": "general",
+      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
     },
     {
       "id": "fam-clay-hadith-1",
@@ -1588,24 +1613,25 @@
       "plateIds": [
         "painted-arcade-night-pan",
         "painted-cave-lantern-night-pan",
-        "painted-courtyard-v1-push",
-        "painted-desert-campfire-night-pan"
+        "painted-courtyard-morning-push",
+        "painted-courtyard-v1-push"
       ]
     },
     {
       "id": "fam-painted-general-3",
       "topic": "general",
       "plateIds": [
+        "painted-desert-campfire-night-pan",
         "painted-harbour-night-pan",
         "painted-interior-lamp-night-pan",
-        "painted-interior-morning-sway",
-        "painted-mountain-window-night-pan"
+        "painted-interior-morning-sway"
       ]
     },
     {
       "id": "fam-painted-general-4",
       "topic": "general",
       "plateIds": [
+        "painted-mountain-window-night-pan",
         "painted-ruins-lantern-night-pan",
         "painted-street-lantern-night-pan"
       ]

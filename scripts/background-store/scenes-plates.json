@@ -1010,6 +1010,78 @@
       "repoPath": "media/background-store/scenes/clay-niche-dusk-sway.mp4"
     },
     {
+      "id": "clay-orchard-dusk-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
+        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 466748,
+      "sha256": "f6682a64e93b611b44ff918acf375f80e0ae59b5d0a090e6ed0bb905f58250c4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.96,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.493,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-orchard-dusk-push.mp4"
+    },
+    {
+      "id": "clay-orchard-dusk-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "forest",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-orchard-dusk.jpg",
+        "plateSha256": "fd3bbac5d36cefd8abc323b1fea30fc1240a0eef5571a11b0c6457adf9d94648",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 213676,
+      "sha256": "8b662c9aaaed2fa6642bf65c8d38eede565c7fb9f1033009d8e7830d45ed3b3e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.51,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.513,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-orchard-dusk-sway.mp4"
+    },
+    {
       "id": "clay-prayer-corner-dusk-push",
       "topic": "dua",
       "family": "clay",
@@ -5434,6 +5506,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-cave-lantern-night-sway.mp4"
+    },
+    {
+      "id": "painted-courtyard-morning-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
+        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 456033,
+      "sha256": "1ef57a90dd437e1335179f05c63512f081e5fc27ca27cf57306f8a65a7818988",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.74,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.225,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-courtyard-morning-push.mp4"
+    },
+    {
+      "id": "painted-courtyard-morning-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "morning",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-courtyard-morning.jpg",
+        "plateSha256": "38c194b871a96aede2473cb5fd1101461018e4ceb9ba9be42c1c9d0a75179f76",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202482,
+      "sha256": "8dcec72beb0407dd2dae550c2b8e72518e8c01a31d8de3103c66c247330af794",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.228,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-courtyard-morning-sway.mp4"
     },
     {
       "id": "painted-courtyard-night-push",
