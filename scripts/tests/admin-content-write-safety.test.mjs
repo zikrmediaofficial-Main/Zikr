@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripSqlComments } from "../lib/source-code.mjs";
 
 const actions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
 const content = readFileSync("src/features/admin/services/content.ts", "utf8");
 const stories = readFileSync("src/features/stories/services/stories.ts", "utf8");
-const hardening = readFileSync("supabase/migrations/20261113190000_harden_admin_managed_content_write_permissions.sql", "utf8");
+const hardening = stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261113190000_harden_admin_managed_content_write_permissions.sql", "utf8")));
 const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 const kidsManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 

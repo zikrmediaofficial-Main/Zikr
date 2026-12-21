@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
 const job = stripComments(readFileSync("scripts/jobs/content-publishing.ts", "utf8"));
 const adminContent = stripComments(readFileSync("src/features/admin/services/content.ts", "utf8"));
@@ -146,7 +146,7 @@ assert.match(
 );
 
 const adminActions = stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8"));
-const activeQueueMigration = readFileSync("supabase/migrations/20261113230000_content_publish_queue_one_active_item.sql", "utf8");
+const activeQueueMigration = stripSqlComments(stripSqlComments(readFileSync("supabase/migrations/20261113230000_content_publish_queue_one_active_item.sql", "utf8")));
 assert.match(activeQueueMigration, /CREATE UNIQUE INDEX IF NOT EXISTS content_publish_queue_one_active_item[\s\S]*?WHERE status IN \('queued', 'processing'\)/,
   "the database must allow at most one queued or processing schedule per content item");
 assert.match(adminContent, /status=in\.\(queued,processing\)/,

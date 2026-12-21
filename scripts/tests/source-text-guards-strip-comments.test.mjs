@@ -50,8 +50,15 @@ const BASELINE_PATH = "scripts/source-text-guards-baseline.json";
 const PRESENCE = /assert\.(ok|match)\(/;
 const SUBJECT_TEST = /\.includes\(|\.test\(/;
 const NEGATED = /assert\.ok\(\s*!/;
-/** A read of a migration file, whose `--` comments this suite's stripper does not remove. */
-const MIGRATION_READ = /readFileSync\(\s*(?:new URL\()?[^)]*?migrations\/[^)]*?\.sql/;
+/**
+ * A read of a migration file, whose `--` comments `stripComments` does not remove.
+ *
+ * Wrapped in `stripSqlComments` it is compliant; that is the whole condition, so the check looks at
+ * the text before the path rather than at the line the path happens to sit on - the read is
+ * routinely written across four lines, and a line-keyed rule would miss or misjudge it.
+ */
+const MIGRATION_PATH = /(["'`])([^"'`]*migrations\/[^"'`]*\.sql)\1/g;
+const SQL_WRAPPER = "stripSqlComments(";
 
 const offenders = [];
 for (const name of readdirSync(TESTS_DIR).sort()) {
@@ -60,12 +67,17 @@ for (const name of readdirSync(TESTS_DIR).sort()) {
   const source = readFileSync(path, "utf8");
   const strips = /stripComments/.test(source);
   const lines = source.split("\n");
+  for (const match of source.matchAll(MIGRATION_PATH)) {
+    const before = source.slice(Math.max(0, match.index - 200), match.index);
+    if (before.includes(SQL_WRAPPER)) continue;
+    const line = source.slice(0, match.index).split("\n").length;
+    offenders.push({
+      key: `${path}  migration read: ${match[2]}`,
+      message: `${path}:${line}  reads ${match[2]} without stripSqlComments, so a -- comment can stand in for the statement`,
+    });
+  }
   lines.forEach((line, index) => {
     const trimmed = line.trim();
-    if (MIGRATION_READ.test(line)) {
-      offenders.push({ key: `${path}  migration read: ${trimmed}`, message: `${path}:${index + 1}  reads a migration .sql and asserts on it; -- comments are not stripped` });
-      return;
-    }
     if (strips) return;
     if (!PRESENCE.test(line) || NEGATED.test(line) || !SUBJECT_TEST.test(line)) return;
     offenders.push({
