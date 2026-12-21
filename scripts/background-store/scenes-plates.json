@@ -8608,6 +8608,78 @@
       "repoPath": "media/background-store/scenes/shadow-city-dusk-sway.mp4"
     },
     {
+      "id": "shadow-city-night-push",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-night.jpg",
+        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 329689,
+      "sha256": "a6a21356cb665c8b15e0e310f06ef43fdcaed0726fa1cb74152782cb64abbbbd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.34,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.611,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-night-push.mp4"
+    },
+    {
+      "id": "shadow-city-night-sway",
+      "topic": "dua",
+      "family": "shadow",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-city-night.jpg",
+        "plateSha256": "c8c8f8fe608bda4887c78dfea948f0f516bf51b10873e7c3100e4f25fc3819b3",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 163575,
+      "sha256": "a54068f4e5328130d1b2fefef92a12afd24320f12cdb2379947ee2b41a08c766",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.48,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.613,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-city-night-sway.mp4"
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "topic": "general",
       "family": "shadow",
