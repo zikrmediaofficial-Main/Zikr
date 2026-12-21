@@ -3,6 +3,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
+import { VIDEO_CATALOG_PUBLICATION_GATE_VERSION } from "@/features/social/services/video-catalog-verdict";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
 import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
 import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
@@ -2227,6 +2228,7 @@ export async function processSocialPublishItem(
       metadata: {
         ...(item.metadata ?? {}),
         videoCatalogApprovalBlocked: true,
+        videoCatalogApprovalGateVersion: VIDEO_CATALOG_PUBLICATION_GATE_VERSION,
         videoCatalogPublicationPending: false,
         videoCatalogApprovalReason: videoCatalogApproval.reason,
         videoCatalogPublicationRetryAt: null,

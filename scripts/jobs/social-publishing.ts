@@ -5,6 +5,7 @@ import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferY
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
+import { videoCatalogVerdictIsStale } from "../../src/features/social/services/video-catalog-verdict";
 import {
   AUTO_DELETE_SAFE_FAILED_AFTER_HOURS,
   AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT,
@@ -465,6 +466,30 @@ export async function processSocialPublishQueue(limit = 10) {
     }
   } catch (error) {
     console.error("[social-worker] Approval-hold pass failed; queue processing continues:", error);
+  }
+  // A row blocked by the video catalog gate is not claimed, so nothing tries it and nothing errors:
+  // on 2026-12-21 three finished films sat in exactly that state and no run could say so. One line per
+  // tick, with the reason and whether the verdict predates the running gate, so a dead row is countable.
+  try {
+    const blockedRows = await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+      "/rest/v1/social_publish_queue?metadata->>videoCatalogApprovalBlocked=eq.true&status=in.(queued,failed,partial)&select=id,metadata&limit=200",
+    );
+    if (blockedRows.length > 0) {
+      const reasons = new Map<string, number>();
+      for (const row of blockedRows) {
+        const recorded = typeof row.metadata?.videoCatalogApprovalReason === "string" && row.metadata.videoCatalogApprovalReason.trim()
+          ? row.metadata.videoCatalogApprovalReason.trim()
+          : "no reason recorded";
+        const label = recorded + (videoCatalogVerdictIsStale(row.metadata) ? " [stale verdict: will be re-judged]" : "");
+        reasons.set(label, (reasons.get(label) ?? 0) + 1);
+      }
+      console.log(
+        "[social-worker] Rows blocked by the video catalog gate: " + blockedRows.length,
+        JSON.stringify([...reasons].map(([reason, count]) => ({ count, reason }))),
+      );
+    }
+  } catch (error) {
+    console.error("[social-worker] Could not count rows blocked by the video catalog gate:", error);
   }
   // Re-slot old due video rows before claiming them. This prevents historical
   // null/past-due rows from bypassing the new per-platform Cairo cadence.

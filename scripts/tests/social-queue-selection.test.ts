@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { VIDEO_CATALOG_GATE_FINGERPRINT } from "../../src/features/social/services/video-catalog-gate-fingerprint.generated";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
@@ -239,11 +240,15 @@ const missingMediaSelection = selectEligibleSocialPublishItems([missingSourceMed
 });
 assert.deepEqual(missingMediaSelection, [], "source-media-missing videos must stay out of the worker queue even when QA approval exists");
 
+// A verdict from the gate that is running: it is authoritative and the row is not retried.
 const catalogBlockedVideo = {
   id: "catalog-blocked-video",
   content_type: "video",
   target_platforms: ["youtube"] as const,
-  metadata: { videoCatalogApprovalBlocked: true },
+  metadata: {
+    videoCatalogApprovalBlocked: true,
+    videoCatalogApprovalGateVersion: VIDEO_CATALOG_GATE_FINGERPRINT,
+  },
 };
 const catalogBlockedSelection = selectEligibleSocialPublishItems([catalogBlockedVideo], {
   enabledPlatforms,
@@ -251,7 +256,29 @@ const catalogBlockedSelection = selectEligibleSocialPublishItems([catalogBlocked
   maxAttemptsFor: () => 5,
   limit: 1,
 });
-assert.deepEqual(catalogBlockedSelection, [], "catalog-blocked videos must not be retried automatically");
+assert.deepEqual(catalogBlockedSelection, [], "a video blocked by the gate that is running must not be retried automatically");
+
+// A verdict from a gate that no longer exists is not a verdict the running gate would give. On
+// 2026-12-21 three finished films were stranded exactly that way: the gate changed, their files did
+// not, and nothing re-judged them. Such a row is a candidate once, so the gate runs; if it blocks
+// again the row is stamped with the running version and the assertion above keeps it out from then on.
+const staleCatalogBlockedVideo = {
+  id: "catalog-blocked-video-old-verdict",
+  content_type: "video",
+  target_platforms: ["youtube"] as const,
+  metadata: { videoCatalogApprovalBlocked: true },
+};
+const staleCatalogBlockedSelection = selectEligibleSocialPublishItems([staleCatalogBlockedVideo], {
+  enabledPlatforms,
+  approvedVideoQueueItemIds: new Set([staleCatalogBlockedVideo.id]),
+  maxAttemptsFor: () => 5,
+  limit: 1,
+});
+assert.equal(
+  staleCatalogBlockedSelection.length,
+  1,
+  "a verdict from an older gate is re-judged once, not skipped forever",
+);
 assert.deepEqual(
   getRetryableSocialPlatforms(["youtube"], catalogBlockedVideo.metadata),
   ["youtube"],

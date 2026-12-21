@@ -116,6 +116,7 @@ export function clearRevalidatedSocialApprovalDeferrals(
     writtenArticlePublicationBlocked: false,
     writtenArticlePublicationPending: false,
     videoCatalogApprovalBlocked: false,
+    videoCatalogApprovalGateVersion: null,
     videoCatalogPublicationPending: false,
     videoCatalogApprovalReason: null,
     videoCatalogPublicationRetryAt: null,
@@ -156,6 +157,7 @@ export function clearStaleApprovalVerdictOnRequeue(
   return {
     ...metadata,
     videoCatalogApprovalBlocked: false,
+    videoCatalogApprovalGateVersion: null,
     videoCatalogPublicationPending: false,
     videoCatalogApprovalReason: null,
     videoCatalogPublicationRetryAt: null,
