@@ -12,8 +12,6 @@
     "/admin/video/control-centre",
     "/admin/video/requests",
     "/admin/video/studio",
-    "/admin/video/studio/curated",
-    "/admin/video/clips",
     "/admin/video/templates",
     "/admin/video/qa",
     "/admin/video/performance",

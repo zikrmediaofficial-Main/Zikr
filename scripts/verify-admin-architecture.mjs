@@ -41,9 +41,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video", "مركز الفيديو والإنتاج", "video.read"],
     ["/admin/video/requests", "طلبات الفيديو والطابور", "video.read"],
     ["/admin/video/studio", "استوديو الفيديو", "video.read"],
-    ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.read"],
-    ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.read"],
-    ["/admin/video/library", "مكتبة الفيديو", "video.read"],
+    ["/admin/video/library", "مكتبات الفيديو", "video.read"],
     ["/admin/video/templates", "استوديو القوالب", "video.read"],
     ["/admin/video/qa", "ضبط الجودة", "video.read"],
     ["/admin/video/performance", "أداء الهوك", "video.read"],
@@ -223,14 +221,22 @@ for (const canonicalPath of [
   "src/app/(ar)/admin/video/page.tsx",
   "src/app/(ar)/admin/video/requests/page.tsx",
   "src/app/(ar)/admin/video/studio/page.tsx",
-  "src/app/(ar)/admin/video/studio/curated/page.tsx",
-  "src/app/(ar)/admin/video/clips/page.tsx",
+  "src/app/(ar)/admin/video/library/page.tsx",
   "src/app/(ar)/admin/video/templates/page.tsx",
   "src/app/(ar)/admin/video/qa/page.tsx",
   "src/app/(ar)/admin/video/performance/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);
+}
+for (const [aliasPath, target] of [
+  ["src/app/(ar)/admin/video/clips/page.tsx", "/admin/video/library?tab=clips"],
+  ["src/app/(ar)/admin/video/studio/curated/page.tsx", "/admin/video/library?tab=curated"],
+]) {
+  const page = read(aliasPath);
+  if (!page.includes("redirect(") || !page.includes(target)) {
+    failures.push("video library alias must redirect to " + target + ": " + aliasPath);
+  }
 }
 
 const hrefs = [...navigation.matchAll(/href:\s*["']([^"']+)["']/g)].map((m) => m[1]);

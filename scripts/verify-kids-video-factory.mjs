@@ -86,7 +86,7 @@ const route = read("src/app/api/admin/videos/create/route.ts");
 if (!route.includes('source.audience === "kids" ? { voiceProfile: "kids_friendly", contentFormat: "series_episode" }')) failures.push("manual series requests must inherit kids voice and episode format");
 if (!route.includes("source.factorySequence")) failures.push("manual series requests must retain the canonical factory sequence");
 
-const page = read("src/app/(ar)/admin/video/studio/curated/page.tsx");
+const page = read("src/features/admin/components/video-curated-panel.tsx");
 if (!page.includes("سلاسل قصص الأطفال") || !page.includes("CURATED_KIDS_STORY_SOURCES")) {
   failures.push("canonical curated video studio page must expose serial children's stories");
 }

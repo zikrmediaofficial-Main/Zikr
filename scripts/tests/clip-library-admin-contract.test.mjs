@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const route = read("../../src/app/api/admin/video-clips/route.ts");
-const page = read("../../src/app/(ar)/admin/video/clips/page.tsx");
+const page = read("../../src/features/admin/components/video-clips-panel.tsx");
 const client = read("../../src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 const navigation = read("../../src/features/admin/config/navigation.ts");
 const layout = read("../../src/features/admin/config/navigation-layout.ts");
@@ -34,8 +34,14 @@ assert.ok(!route.includes("formData()") && !route.includes("readBoundedRequestBy
 assert.ok(page.includes("requireAdminPermission('video.read')"), "page must render on video.read");
 assert.ok(client.includes("/api/admin/video-clips"), "admin UI must use the guarded metadata API");
 assert.ok(client.includes("updateClip(clip.id, \"approve\")") && client.includes("updateClip(clip.id, \"retire\")"), "admin UI must expose review and retirement actions");
-assert.ok(navigation.includes('href: "/admin/video/clips"'), "clip library must be registered in admin navigation");
-assert.ok(layout.includes('"/admin/video/clips"'), "clip library must be placed in the video sidebar");
+// The clip shelf is the second tab of the video libraries page: one door in the sidebar, three rooms.
+const libraryPage = read("../../src/app/(ar)/admin/video/library/page.tsx");
+assert.ok(navigation.includes('href: "/admin/video/library"'), "video libraries must be registered in admin navigation");
+assert.ok(layout.includes('"/admin/video/library"'), "video libraries must be placed in the video sidebar");
+assert.ok(libraryPage.includes('key: "clips"') && libraryPage.includes("<VideoClipsPanel />"),
+  "the clips shelf must be a tab of the video libraries page");
+assert.ok(read("../../src/app/(ar)/admin/video/clips/page.tsx").includes('redirect("/admin/video/library?tab=clips")'),
+  "the old clips address must keep working as a redirect");
 const migration = read("../../supabase/migrations/20261128120000_video_clip_library.sql");
 assert.ok(migration.includes("video_clip_library_cloudinary_public_id_uidx"), "one Cloudinary asset must not be registered more than once");
 assert.ok(migration.includes("enable row level security"), "clip table must enable RLS");
