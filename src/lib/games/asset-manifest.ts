@@ -59,7 +59,7 @@ export const KIDS_GAME_ASSET_MANIFEST: Record<GameId, KidsGameAssetDefinition> =
   "letter-lab": assets("scene-night-garden.webp", [
     prop("target-letter", "الحرف المطلوب", "Target letter"), prop("letter-card", "بطاقة حرف", "Letter card"), prop("round-indicator", "مؤشر الجولة", "Round indicator"),
   ]),
-  "zikr-runner": assets("scene-night-garden.webp", [
+  "zikr-runner": assets("scene-runner-garden.webp", [
     prop("runner-character", "شخصية العداء", "Runner character"), prop("path-marker", "علامة الطريق", "Path marker"), prop("learning-checkpoint", "محطة تعلم", "Learning checkpoint"),
   ]),
   "zikr-memory": assets("scene-moon-sky.webp", [

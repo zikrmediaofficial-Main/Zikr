@@ -59,6 +59,15 @@
     "width": 512,
     "height": 512
   },
+  "/video/shows/layl/kids-cream-640.png": {
+    "widths": [
+      320,
+      390,
+      640
+    ],
+    "width": 640,
+    "height": 640
+  },
   "/video/shows/layl/kids-dark-640.png": {
     "widths": [
       320,
@@ -156,6 +165,100 @@
     "height": 1024
   },
   "/video/shows/layl/layl-playful-full-512.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 512,
+    "height": 512
+  },
+  "/video/shows/layl/layl-pose-hands-full-1024.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828
+    ],
+    "width": 1024,
+    "height": 1024
+  },
+  "/video/shows/layl/layl-pose-hands-full-512.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 512,
+    "height": 512
+  },
+  "/video/shows/layl/layl-pose-listening-1024.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828
+    ],
+    "width": 1024,
+    "height": 1024
+  },
+  "/video/shows/layl/layl-pose-listening-512.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 512,
+    "height": 512
+  },
+  "/video/shows/layl/layl-pose-listening-cream-640.png": {
+    "widths": [
+      320,
+      390,
+      640
+    ],
+    "width": 640,
+    "height": 640
+  },
+  "/video/shows/layl/layl-pose-offering-1024.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828
+    ],
+    "width": 1024,
+    "height": 1024
+  },
+  "/video/shows/layl/layl-pose-offering-512.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 512,
+    "height": 512
+  },
+  "/video/shows/layl/layl-pose-offering-cream-640.png": {
+    "widths": [
+      320,
+      390,
+      640
+    ],
+    "width": 640,
+    "height": 640
+  },
+  "/video/shows/layl/layl-pose-seated-full-1024.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828
+    ],
+    "width": 1024,
+    "height": 1024
+  },
+  "/video/shows/layl/layl-pose-seated-full-512.png": {
     "widths": [
       320,
       390
@@ -1066,222 +1169,18 @@
     "width": 2560,
     "height": 1440
   },
-  "/video/shows/layl/layl-attentive-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-attentive-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-attentive-cream-640.png": {
+  "/kids/games/scene-runner-garden.webp": {
     "widths": [
       320,
       390,
-      640
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
     ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-listening-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-listening-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-listening-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-playful-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-playful-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-playful-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-pose-crouched-full-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-crouched-full-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-pose-hands-full-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-hands-full-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-pose-listening-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-listening-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-pose-listening-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-pose-offering-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-offering-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-pose-offering-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-pose-seated-full-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-seated-full-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-pose-standing-full-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-pose-standing-full-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-resting-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-resting-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-resting-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-reverent-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-reverent-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-reverent-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-serene-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-serene-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-serene-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/layl-teaching-1024.png": {
-    "widths": [],
-    "width": 1024,
-    "height": 1024
-  },
-  "/video/shows/layl/layl-teaching-512.png": {
-    "widths": [],
-    "width": 512,
-    "height": 512
-  },
-  "/video/shows/layl/layl-teaching-cream-640.png": {
-    "widths": [
-      320,
-      390,
-      640
-    ],
-    "width": 640,
-    "height": 640
-  },
-  "/video/shows/layl/kids-cream-640.png": {
-    "widths": [
-      320
-    ],
-    "width": 640,
-    "height": 640
+    "width": 2560,
+    "height": 1440
   }
 }
