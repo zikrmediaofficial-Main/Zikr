@@ -257,21 +257,61 @@ const STAMP = () => {
 // Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
 // content above the element between slices cannot leave the sweep measuring a different part of
 // the page than the element it names.
+// Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
+// content above the element between slices cannot leave the sweep measuring a different part of
+// the page than the element it names.
+//
+// The box has to be WHOLLY inside the viewport to be measured, and the topmost element at its
+// centre has to be the element itself.
+//
+// On 2026-12-21 neither was true and the sweep reported 1.06:1 for the "Go to search" button on
+// /en/hadith. The button sits at y=3119 in a 390x844 viewport; `rect.top < band` was satisfied
+// while the box ran far past the bottom, so the crop was taken from coordinates that were not on
+// screen, the sampler read the paper behind the button, and the ratio was attributed to the
+// button. A rendered check of the same element measured 7.95:1. `document.elementFromPoint`
+// returns null outside the viewport, which is the tell: a sample nobody could see was treated as
+// a sample.
+//
+// So a partially visible box is not measured here at all - it is named, and the band pass that
+// scrolls it fully into view measures it later. A box whose topmost element is something else is
+// reported as covered, with the cover named, because that is a finding about the page rather than
+// a ratio about the element.
 const IN_VIEW = ({ band, bottomBand }) => {
   const out = [];
+  const refused = [];
   const height = window.innerHeight;
   for (const el of document.querySelectorAll("[data-sweep-idx]")) {
     const rect = el.getBoundingClientRect();
-    if (rect.top < band || rect.bottom > height - bottomBand) continue;
+    const idx = Number(el.getAttribute("data-sweep-idx"));
+    const insideViewport = rect.top >= 0 && rect.bottom <= height && rect.height > 0;
+    const insideBand = rect.top >= band && rect.bottom <= height - bottomBand;
+    if (!insideBand) {
+      if (rect.top >= band && rect.top < height - bottomBand && !insideViewport) {
+        refused.push({ idx, why: `only ${Math.max(0, Math.round(height - rect.top))}px of ${Math.round(rect.height)}px is inside the ${height}px viewport` });
+      }
+      continue;
+    }
+    const cx = Math.round(rect.x + rect.width / 2);
+    const cy = Math.round(rect.top + rect.height / 2);
+    const top = document.elementFromPoint(cx, cy);
+    if (!top) {
+      refused.push({ idx, why: "the sample point is outside the viewport, so nothing is painted there" });
+      continue;
+    }
+    if (top !== el && !el.contains(top)) {
+      const cover = typeof top.className === "string" && top.className ? `${top.tagName.toLowerCase()}.${top.className.split(/\s+/)[0]}` : top.tagName.toLowerCase();
+      refused.push({ idx, why: `covered by ${cover}` });
+      continue;
+    }
     out.push({
-      idx: Number(el.getAttribute("data-sweep-idx")),
+      idx,
       x: Math.round(rect.x),
       y: Math.round(rect.top),
       w: Math.round(rect.width),
       h: Math.round(rect.height),
     });
   }
-  return out;
+  return { boxes: out, refused };
 };
 
 if (!(await acquireLock())) process.exit(3);
@@ -613,6 +653,9 @@ for (const target of SWEEP_TARGETS) {
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
   const unverified = [];
+  // Boxes the page refused to show us: outside the viewport, or covered by something else. Named
+  // rather than skipped, because a sample nobody could see must never become a ratio.
+  const refusedBoxes = [];
   const noGlyph = [];
   const agreed = [];
   const disagreements = [];
@@ -740,9 +783,10 @@ for (const target of SWEEP_TARGETS) {
     // surface, so it is left for the pass below, which scrolls it above the band and reads it
     // there. Skipping it outright would lose the bottom of every slice.
     const inView = await page.evaluate(IN_VIEW, { band, bottomBand: BOTTOM_BAND });
-    if (inView.length === 0) continue;
+    refusedBoxes.push(...inView.refused);
+    if (inView.boxes.length === 0) continue;
     const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
-    for (const box of inView) {
+    for (const box of inView.boxes) {
       if (seen.has(box.idx)) continue;
       const meta = metaByIdx.get(box.idx);
       if (!meta) continue;
@@ -767,11 +811,21 @@ for (const target of SWEEP_TARGETS) {
       if (!placed) continue;
       await page.waitForTimeout(120);
       const inView = await page.evaluate(IN_VIEW, { band: 0, bottomBand: BOTTOM_BAND });
-      const box = inView.find((candidate) => candidate.idx === meta.idx);
+      refusedBoxes.push(...inView.refused);
+      const box = inView.boxes.find((candidate) => candidate.idx === meta.idx);
       if (!box) continue;
       const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
       record(box, meta, slice);
     }
+  }
+
+  // A box the page would not show whole is refused by name: the reason travels with the element so
+  // the next reader knows whether the page was covered or the measurement was.
+  for (const item of refusedBoxes) {
+    if (seen.has(item.idx)) continue;
+    const meta = metaByIdx.get(item.idx);
+    if (!meta) continue;
+    unverified.push({ idx: item.idx, text: meta.text, section: meta.section, why: item.why });
   }
 
   // Nothing is dropped in silence: an element no slice read whole is counted and named.
