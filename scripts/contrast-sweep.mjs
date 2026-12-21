@@ -40,6 +40,7 @@ import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdi
 import { contentVerdict, settleVerdict } from "./contrast-instruments.mjs";
 
 /** Where a failing element's own picture is written, so a verdict carries its evidence. */
+const MIN_SURFACE_COVERAGE = 0.6;
 const CROP_DIR = process.env.SWEEP_CROP_DIR || join(tmpdir(), "contrast-crops");
 
 function arg(name, fallback) {
@@ -623,6 +624,7 @@ for (const target of SWEEP_TARGETS) {
   let belowInk = 0;
   let belowPixels = 0;
   let belowNormal = 0;
+  const unmeasuredSurface = [];
   let belowLarge = 0;
 
   // One element, measured once. A failure is only counted when both instruments agree it is
@@ -665,6 +667,28 @@ for (const target of SWEEP_TARGETS) {
     }
     seen.add(box.idx);
     measured += 1;
+    // COVERAGE IS THE GATE ON WHETHER A RATIO EXISTS.
+    //
+    // On 2026-12-21 the net reported a button at 1.06:1 - cream text on paper - on /en/hadith, and a
+    // deploy was rolled back for it. The button is deep green with cream text, about 9.5:1 when read
+    // from the live page in a browser. What the net had measured was the paper card around the pill:
+    // the surface inside the box covered 37 percent of it, and that number was printed beside the
+    // ratio as a footnote rather than treated as the gate. So below adequate coverage the element is
+    // unmeasured and no ratio is reported at all - a number nobody can act on is worse than a stated
+    // absence, because it looks like evidence.
+    if (sample.coverage < MIN_SURFACE_COVERAGE) {
+      const unmeasured = {
+        key: `${meta.section}|${meta.text}`,
+        text: meta.text,
+        tag: meta.tag,
+        classes: meta.classes,
+        section: meta.section,
+        coverage: Number(sample.coverage.toFixed(2)),
+        reason: `the surface inside the box covered ${Math.round(sample.coverage * 100)}% of it, under the ${Math.round(MIN_SURFACE_COVERAGE * 100)}% needed for a ratio to mean the element`,
+      };
+      unmeasuredSurface.push(unmeasured);
+      return true;
+    }
     const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
     const threshold = large ? LARGE_FLOOR : FLOOR;
     const inkLow = sample.ratio < threshold;
@@ -826,6 +850,10 @@ for (const target of SWEEP_TARGETS) {
     hiddenElements: (stamped.hidden ?? []).length,
     hiddenDetail: (stamped.hidden ?? []).slice(0, 20),
     unverifiedElements: unverified.length,
+    // Elements the net could not measure, kept out of the below counts entirely: a coverage gap is
+    // not a pass and not a failure, and it must never be reported as a ratio.
+    unmeasuredSurfaceElements: unmeasuredSurface.length,
+    unmeasuredSurfaceDetail: unmeasuredSurface.slice(0, 20),
     noGlyphElements: noGlyph.length,
     noGlyphDetail: noGlyph.slice(0, 20),
     unverifiedDetail: unverified.slice(0, 20),
