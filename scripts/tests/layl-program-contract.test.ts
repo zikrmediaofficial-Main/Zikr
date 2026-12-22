@@ -186,8 +186,13 @@ assert.equal(
 );
 assert.equal(
   reviewedDurationCeilingSeconds({ category: "story", content: {}, verifiedHadyEditorial: false }),
+  90,
+  "a story is reviewed at the 90 its own constant declares, which the render now also honours",
+);
+assert.equal(
+  reviewedDurationCeilingSeconds({ category: "adhkar", content: {}, verifiedHadyEditorial: false }),
   60,
-  "every other class keeps the 60-second ceiling",
+  "and the classes with no ceiling of their own keep the 60-second standard",
 );
 
 const mascot = readFileSync("public/video/templates/layl.svg", "utf8");

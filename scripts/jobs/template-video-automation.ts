@@ -247,7 +247,8 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds } from "../../src/features/videos/services/duration-ceilings";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
@@ -2851,7 +2852,7 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     audience: "general",
     visualTheme: "calm",
     visualBackground: background,
-    maxDurationSeconds: 135,
+    maxDurationSeconds: HADY_MAX_VIDEO_SECONDS,
     videoFormat: "vertical",
     resolution: "1080x1920",
     publicPath: "/videos",
@@ -4593,7 +4594,7 @@ export async function validateSourceContent(request: GeneratedRequest) {
       textAr: text,
       audience: "general",
       voiceProfile: HADY_SHOW.host.hostVoiceProfile,
-      maxDurationSeconds: 135,
+      maxDurationSeconds: HADY_MAX_VIDEO_SECONDS,
     };
     return;
   }
@@ -5116,11 +5117,10 @@ export function reviewedDurationCeilingSeconds(input: {
   content: Record<string, unknown> | null | undefined;
   verifiedHadyEditorial: boolean;
 }): number {
-  const content = input.content ?? {};
-  if (content.workflow === "layl-program" && content.programId === LAYL_PROGRAM_ID) return LAYL_MAX_DURATION_SECONDS;
-  if (input.verifiedHadyEditorial) return 135;
-  if (input.category === "quran") return QURAN_MAX_VIDEO_SECONDS;
-  return 60;
+  // The numbers are the duration table's, not this function's. It used to hold 180, 135, 300 and 60
+  // as its own literals while the render held 120, 135, 90 and 60 as its own, which is how a layl
+  // film came to be reviewed against one ceiling and rendered against another.
+  return reviewedCeilingSeconds(resolveVideoDurationClass(input));
 }
 
 async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
@@ -5145,15 +5145,11 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   //   quran 90 - a chapter has to stay whole enough to be recognised, and Reels stops at 90.
   //   everything else - autoFilmMaxSeconds(), 30 by default, because length is what ordered the
   //   views on 2026-12-17: 25 seconds or less had a median of 28.5 views against 3.0 above it.
-  const maxDurationSeconds = isHadyProgram
-    ? 135
-    : isLaylProgram
-      ? 120
-      : request.category === "story"
-        ? STORY_AUTO_VIDEO_SECONDS
-        : request.category === "quran"
-          ? QURAN_MAX_VIDEO_SECONDS
-          : autoFilmMaxSeconds();
+  const maxDurationSeconds = renderEnvelopeSeconds(resolveVideoDurationClass({
+    category: request.category,
+    content: request.content as Record<string, unknown> | null | undefined,
+    verifiedHadyEditorial: isHadyProgram,
+  }));
   // Before the gate, not after it: a source corrected since the request was written would
   // otherwise fail the narration comparison forever, and a retry replays the stored text.
   refreshRequestTextFromCuratedSource(request);
@@ -7013,7 +7009,7 @@ async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds()),
+    duration: resolveVideoCatalogDuration(rendered.durationSeconds, renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === "hady-program" }))),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,

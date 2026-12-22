@@ -24,6 +24,7 @@ if (!router.includes("!templateAttempted")) failures.push("template provider mus
 const template = read("scripts/jobs/template-video-automation.ts");
 const templateConfig = read("src/features/videos/services/template-config.ts");
 const durationService = read("src/features/videos/services/render-duration.ts");
+const durationCeilings = read("src/features/videos/services/duration-ceilings.ts");
 for (const scene of ["emerald", "paper", "rose"]) {
   read(`public/video/templates/${scene}.svg`);
   if (!templateConfig.includes('"'+scene+'"')) failures.push(`legacy visual template is not registered: ${scene}`);
@@ -31,7 +32,11 @@ for (const scene of ["emerald", "paper", "rose"]) {
 if (!template.includes("legacySceneAssets") || !template.includes("videoTemplateAssetPath")) {
   failures.push("renderer must resolve legacy scene classes through the shared audience-safe visual asset registry");
 }
-if (!durationService.includes("MAX_AUTO_VIDEO_SECONDS = 60")) failures.push("automated video duration policy must support narrated shorts up to 60 seconds");
+// The ceilings moved into the one table on 2026-12-22, so the policy is read there. This check is
+// about the number, not about which file holds it: 60 is the standard ceiling and every class
+// derives from the table.
+if (!durationCeilings.includes("MAX_AUTO_VIDEO_SECONDS = 60")) failures.push("automated video duration policy must support narrated shorts up to 60 seconds");
+if (!durationService.includes("allowedRenderEnvelopeSeconds")) failures.push("the render must take its allowed ceilings from the duration table rather than a list of its own");
 // The call grew a fourth argument - the floor the FILM must reach, which is the quran recitation floor for a
 // quran film and zero everywhere else. The policy is unchanged: the request's own ceiling in the third position.
 const durationCall = stripComments(template).slice(template.indexOf("resolveRenderDuration("), template.indexOf("resolveRenderDuration(") + 400);

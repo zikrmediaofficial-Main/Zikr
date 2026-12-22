@@ -43,9 +43,11 @@ assert.equal(
   60,
 );
 
-// The other classes are unchanged by this patch.
+// The other classes are unchanged by this patch, except story: its ceiling is its own declared 90
+// since 2026-12-22. It read 60 here before, which was the default falling through because the ceiling
+// function had no story branch - the same defect as the render whitelist that never allowed 90.
 assert.equal(reviewedDurationCeilingSeconds({ category: "quran", content: {}, verifiedHadyEditorial: false }), QURAN_MAX_VIDEO_SECONDS);
-assert.equal(reviewedDurationCeilingSeconds({ category: "story", content: {}, verifiedHadyEditorial: false }), 60);
+assert.equal(reviewedDurationCeilingSeconds({ category: "story", content: {}, verifiedHadyEditorial: false }), 90);
 assert.equal(reviewedDurationCeilingSeconds({ category: "other", content: null, verifiedHadyEditorial: true }), 135);
 
 console.log("reviewed duration ceiling: layl follows the declared format, the other classes are unchanged");
