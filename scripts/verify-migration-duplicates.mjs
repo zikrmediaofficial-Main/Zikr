@@ -37,6 +37,37 @@ const ALLOWED_LEGACY_DUPLICATES = [
 const files = readdirSync(MIGRATIONS_DIR)
   .filter((file) => file.endsWith('.sql'))
   .sort();
+// A version prefix is the key Supabase records an applied migration under, so two files that
+// share one cannot both be recorded: the second to apply fails the schema_migrations primary key,
+// or the tool skips it, depending on the tool. This check compared content hashes only, which
+// cannot see that - on 2026-12-22 two files shared 20261222120000 with different SQL, this check
+// stayed green, and the Quality Gate merged the collision. The version is the filename prefix and
+// a shared namespace across every lane and every day, so it is grouped and asserted here, before
+// the hashes, with the colliding filenames named.
+const VERSION_PREFIX = /^(\d{14})_.*\.sql$/;
+const versions = new Map();
+for (const file of files) {
+  const match = VERSION_PREFIX.exec(file);
+  if (!match) continue;
+  const group = versions.get(match[1]) ?? [];
+  group.push(file);
+  versions.set(match[1], group);
+}
+const versionCollisions = [...versions.entries()].filter(([, group]) => group.length > 1);
+if (versionCollisions.length > 0) {
+  console.error('[migration-duplicates] Two or more migrations share a version prefix:');
+  for (const [version, group] of versionCollisions) {
+    console.error(`--- ${version}`);
+    for (const file of group.sort()) console.error(file);
+  }
+  console.error(
+    'Rename the one that has not been applied yet to a free version and leave the applied one alone. ' +
+      'If the renamed file has already been applied under the shared version, move its schema_migrations row ' +
+      'with it rather than running it again: the version key is what would skip it.',
+  );
+  process.exit(1);
+}
+
 const hashes = new Map();
 
 for (const file of files) {
