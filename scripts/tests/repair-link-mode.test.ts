@@ -89,3 +89,19 @@ test("the run records each description before it overwrites it, from the list it
     "and keeps the file, so it outlives the runner - the version is the repo's business, not this test's",
   );
 });
+
+test("the quota ceiling is read from the registry, not carried here as a second copy", () => {
+  // On 2026-12-22 this script defaulted to 9,000 units a day while config/free-tier-budget.json capped
+  // the project at 8,000. The script won, because the script is the thing that runs, and every run that
+  // day was handed a number from memory on top of that. A default that reads the registry cannot drift.
+  const workflow = readFileSync(".github/workflows/repair-channel-links.yml", "utf8");
+  assert.match(job, /from "\.\.\/\.\.\/src\/features\/ops\/free-tier-budget"/, "the ceiling comes from the registry's own module");
+  assert.match(job, /entry\.id === "youtube-quota-units"/, "and from the entry that names the pool this pass spends");
+  assert.match(job, /effectiveLimit\(service\)/, "the self-cap is the number, not the vendor limit");
+  assert.doesNotMatch(job, /bounded\("REPAIR_LINK_QUOTA_UNITS", 9_000/, "the hardcoded 9,000 default is gone, not left beside the new read");
+  assert.match(job, /is above the ceiling this project set for itself/, "asking for more than the ceiling is refused rather than trimmed");
+  assert.match(job, /has no "youtube-quota-units" entry/, "a missing entry stops the run instead of falling back to a number nobody chose");
+  assert.match(job, /const quotaBudget = quotaBudgetForRun\(\);/, "and the run uses it");
+  assert.doesNotMatch(workflow, /default: "9000"/, "the workflow does not carry its own copy of the number either");
+  assert.match(workflow, /Leave empty to spend the registry ceiling/, "and says what an empty value means");
+});
