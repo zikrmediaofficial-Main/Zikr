@@ -33,5 +33,8 @@ jobs:
       - name: Compare the advertised version with the artefact the download serves
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          # The canonical host's bot rules challenge a scripted client without this header, and a
+          # 403 would read as "the release cannot be read" rather than "the check was refused".
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/verify-app-version-agreement.mjs
