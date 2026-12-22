@@ -22,6 +22,11 @@
  * any change that re-numbers hadiths must re-run this job in the same change, and the migration's
  * own README says so.
  *
+ * A LETTERED NUMBER IS NEVER IN THIS MIRROR. hadith_mirror_rows.hadith_number is an integer, so a
+ * number like 969b cannot be stored here at all - the service skips the mirror for those and reads
+ * the database, which keeps the number as text. Serving the nearest integer instead would answer the
+ * wrong hadith under a number that looks right.
+ *
  * USAGE
  *   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/jobs/warm-hadith-mirror.mjs
  *   Add --dry-run to parse and report without writing.

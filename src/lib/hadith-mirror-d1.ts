@@ -137,6 +137,12 @@ export const HADITH_MIRROR_SCHEMA = [
      coverage_note text,
      mirrored_at integer not null
    )`,
+  // hadith_number is an integer, so a lettered number (969b) cannot be stored here at all. That is a
+  // permanent limit of this table, not a gap to fill later: the service skips the mirror for a
+  // lettered number and goes to the database, which holds it as text. Answering it from the nearest
+  // integer would serve the wrong hadith under the right-looking number. Any re-numbering migration
+  // must re-run scripts/jobs/warm-hadith-mirror.mjs in the same change, or the mirror answers with
+  // the previous numbering - a plausible wrong hadith instead of an honest 503.
   `create table if not exists hadith_mirror_rows (
      book_slug text not null,
      hadith_number integer not null,
