@@ -663,6 +663,7 @@ def render_frame(i, t, shots, plates, faces, openv, seated, standing, man, rndv=
 
 def write_mix(man, shots):
     total = shots[-1]["start"] + shots[-1]["dur"]
+    pathlib.Path(man["out"]).parent.mkdir(parents=True, exist_ok=True)
     mix = np.zeros(int(total * SR) + SR, np.float32)
     for ln in man["lines"]:
         a = read_wav(man["audio"][ln["wav"]])
@@ -785,6 +786,7 @@ def main():
 
     if stills:
         out = pathlib.Path(man["out"]).with_suffix("")
+        out.parent.mkdir(parents=True, exist_ok=True)   # outputs/ is ignored, so a fresh checkout has no such dir
         for still in stills:
             i = int(round(still * FPS))
             fr = render_frame(i, i / FPS, shots, plates, faces, openv, seated, standing, man, rndv, seat)
