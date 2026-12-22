@@ -381,6 +381,40 @@ jobs:
           set -o pipefail
           pnpm content:publish 2>&1 | tee /tmp/publish.log
 
+
+      - name: Run automated-QA social queue
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The worker registers the pg driver at startup, and every table it touches is in the queue
+          # boundary, so the social queue drains over Postgres while the gateway is closed.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
+          ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
+          ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
+          ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # Where the worker records the rows it published, merged into what the site publisher wrote.
+          # The cache step below reads this list; without it a social publish is invisible to the bump.
+          PUBLISHED_ITEMS: /tmp/published-items.json
+        run: pnpm background:jobs
+
+      # AFTER both publishers, not between them. This step read /tmp/published-items.json and printed
+      # "nothing published; cache left alone" on every run, including the run that published a YouTube
+      # upload at 08:02:12Z on 2026-12-22 - because it ran BEFORE the social queue step, and because
+      # only the site publisher wrote that file. Supabase's cache version moved one second after that
+      # publish and D1's stayed at 20 December: two days of films behind a key that never changed.
+      #
+      # It still must not fail the publish. A published film behind a stale cache is recoverable on the
+      # next bump or the TTL; a publish rolled back by its own cache step is not. continue-on-error
+      # keeps that promise, and the script now fails loudly when the file is absent rather than
+      # reporting an absent input as an empty publish.
       # The site publisher rides this workflow, so this workflow owes the cache bump as well as the
       # rebuild. It had the rebuild and not the bump, which means a row published here could be live
       # and invisible: the Worker keys its page cache on content_cache_version, and nothing in this
@@ -403,26 +437,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/ci/refresh-published-pages.mjs
-
-      - name: Run automated-QA social queue
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          # The worker registers the pg driver at startup, and every table it touches is in the queue
-          # boundary, so the social queue drains over Postgres while the gateway is closed.
-          QUEUE_BACKEND: postgres
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
-          ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
-          ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
-          ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-        run: pnpm background:jobs
 
       # The site publisher rides this workflow, so this workflow owes the rebuild when it publishes
       # something. publish-site-content.yml has had this step since the pipeline was written; this

@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
@@ -429,6 +430,46 @@ async function enforceYoutubeUploadQuota(): Promise<void> {
   }
 }
 
+/**
+ * Record what this run published, for the step that bumps the cache.
+ *
+ * The cache step in publish-social.yml reads /tmp/published-items.json and bumps both cache versions
+ * only when that list is non-empty. The site publisher writes it; the social worker did not, and the
+ * cache step ran BEFORE the social queue step anyway - so a run that published a film printed
+ * "[refresh] nothing published; cache left alone" and D1's version stayed at 20 December while
+ * Supabase's moved one second after the 08:02 publish on 22 December. Two days of films behind a
+ * cache key that never changed.
+ *
+ * The list is merged, not replaced: the site publisher's items are in the same file and the bump is
+ * owed for both. A row is recorded by table and id, which is the shape refresh-published-pages.mjs
+ * reads. Nothing here fails a publish: an unwritable file is a lost bump, not a rolled-back film.
+ */
+export function recordPublishedItems(items: ReadonlyArray<{ id: string }>, path = process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json"): number {
+  if (items.length === 0) return 0;
+  let existing: Array<{ table: string; id: string }> = [];
+  try {
+    if (existsSync(path)) {
+      const parsed = JSON.parse(readFileSync(path, "utf8"));
+      if (Array.isArray(parsed)) existing = parsed.filter((entry): entry is { table: string; id: string } => Boolean(entry) && typeof entry === "object");
+    }
+  } catch {
+    existing = [];
+  }
+  const seen = new Set(existing.map((entry) => entry.table + ":" + entry.id));
+  const added = items
+    .filter((item) => item.id)
+    .map((item) => ({ table: "social_publish_queue", id: item.id }))
+    .filter((entry) => !seen.has(entry.table + ":" + entry.id));
+  if (added.length === 0) return 0;
+  try {
+    writeFileSync(path, JSON.stringify([...existing, ...added], null, 2) + "\n");
+  } catch (error) {
+    console.error("[social-worker] Could not record what published for the cache step:", error instanceof Error ? error.message : error);
+    return 0;
+  }
+  return added.length;
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");
@@ -536,15 +577,21 @@ export async function processSocialPublishQueue(limit = 10) {
   let authBlocked = 0;
   let approvalBlocked = 0;
   let failed = 0;
+  const publishedRows: Array<{ id: string }> = [];
 
   for (const item of items) {
     const outcome = await processSocialPublishItemAndRetireCache(item, { alreadyClaimed: true, enabledPlatforms });
-    if (outcome === "published") succeeded += 1;
-    else if (outcome === "deferred") deferred += 1;
+    if (outcome === "published") {
+      succeeded += 1;
+      publishedRows.push({ id: item.id });
+    } else if (outcome === "deferred") deferred += 1;
     else if (outcome === "auth_blocked") authBlocked += 1;
     else if (outcome === "approval_blocked") approvalBlocked += 1;
     else failed += 1;
   }
+
+  const recorded = recordPublishedItems(publishedRows);
+  if (recorded > 0) console.log("[social-worker] Recorded " + recorded + " published row(s) for the cache bump.");
 
   return { processed: items.length, succeeded, deferred, authBlocked, approvalBlocked, failed, enabledPlatforms };
 }
