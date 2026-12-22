@@ -363,14 +363,14 @@ assert.equal(
 // release copy and a Cloudinary render of one film are one master), the fixture has to name a
 // different file for this assertion to be about what it says it is about.
 assert.equal(
-  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url.replace(/\.mp4$/, "-other.mp4"), request: clipRequest, parentRequest }).approved,
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: String(clipRequest.video_url).replace(/\.mp4$/, "-other.mp4"), request: clipRequest, parentRequest }).approved,
   false,
   "the queue row and the request have to name the same file",
 );
 // And the same file behind a cache-busting query is still the same file, which is the case the string
 // comparison got wrong in the other direction.
 assert.equal(
-  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url + "?v=2", request: clipRequest, parentRequest }).approved,
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: String(clipRequest.video_url) + "?v=2", request: clipRequest, parentRequest }).approved,
   true,
   "a query string does not make it a different film",
 );
