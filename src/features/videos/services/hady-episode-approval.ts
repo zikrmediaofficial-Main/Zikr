@@ -55,6 +55,8 @@ import type {
   HadyApprovalAuthority,
   HadyEpisodeApprovalRecord,
   HadyEpisodeMeasurement,
+  HadyEpisodeRecord,
+  HadyEpisodeRefusalRecord,
   HadySegmentVerdict,
 } from "../shows/hady-approval-types";
 import { resolveHadyEpisodeReview } from "./hady-episode-review";
@@ -74,6 +76,8 @@ export type {
   HadyApprovalAuthority,
   HadyEpisodeApprovalRecord,
   HadyEpisodeMeasurement,
+  HadyEpisodeRecord,
+  HadyEpisodeRefusalRecord,
   HadySegmentVerdict,
 } from "../shows/hady-approval-types";
 
@@ -81,12 +85,12 @@ export type HadySeasonTotals = { segments: number; unmeasuredSegments: number; c
 
 export type HadyApprovalVerdict =
   | { approved: true; record: HadyEpisodeApprovalRecord }
-  | { approved: false; week: number; reason: string; measurement: HadyEpisodeMeasurement };
+  | { approved: false; week: number; reason: string; record: HadyEpisodeRefusalRecord; measurement: HadyEpisodeMeasurement };
 
 const TAFSIR_REFUSED =
-  "not wired: measured against the Muyassar, 17 of 24 retellings anchored, but the control against " +
-  "eight unrelated tafsir passages anchored 20 of 24 - a two-word rule that matches any passage " +
-  "proves nothing, so the comparison is left out rather than made to look like coverage";
+  "غير موصول: قيس على التفسير الميسّر فسُند 17 من 24 إعادة حكي، لكن الضابط على ثمانية مقاطع تفسير " +
+  "لا علاقة لها بالآية أسند 20 من 24 — قاعدة بكلمتين تطابق أي مقطع لا تثبت شيئًا، فتُركت المقارنة " +
+  "بدل أن تُقدَّم كأنها تغطية";
 
 function ayahOf(corpus: MushafCorpus, reference: string): { surahId: number; ayahNumber: number; text: string } | null {
   const match = /^quran:(\d+):(\d+)$/.exec(reference);
@@ -125,14 +129,14 @@ export function measureHadyEpisode(input: {
   for (const id of HADY_SEGMENT_ORDER) {
     const segment = segments.find((entry) => entry.id === id);
     if (!segment) {
-      const reason = `week ${week}: the episode has no ${id} segment`;
+      const reason = `الأسبوع ${week}: الحلقة ليس فيها مقطع ${id}`;
       refusals.push(reason);
       verdicts.push({ id, kind: "unmarked", state: "refused", reason });
       continue;
     }
     const mark = markup?.[id];
     if (!mark) {
-      const reason = `week ${week}: ${id} has no markup entry, so nothing on the record says what it rests on`;
+      const reason = `الأسبوع ${week}: ${id} بلا مدخل في الترميز، فلا شيء في السجل يقول على ماذا يقوم`;
       refusals.push(reason);
       verdicts.push({ id, kind: "unmarked", state: "refused", reason });
       continue;
@@ -146,7 +150,7 @@ export function measureHadyEpisode(input: {
     if (mark.kind === "quoted") {
       const verse = ayahOf(corpus, mark.reference);
       if (!verse) {
-        const reason = `week ${week}: ${id} quotes ${mark.reference}, which is not an ayah in the repository's mushaf`;
+        const reason = `الأسبوع ${week}: ${id} يقتبس ${mark.reference}، وليس آية في مصحف المستودع`;
         refusals.push(reason);
         verdicts.push({ id, kind: "quoted", state: "refused", reference: mark.reference, reason });
         continue;
@@ -158,7 +162,7 @@ export function measureHadyEpisode(input: {
         segmentText: segment.text,
       });
       if (quote.status === "flagged") {
-        const reason = `week ${week}: ${id} quotes ${mark.reference} and the check refuses it - ${quote.reason}`;
+        const reason = `الأسبوع ${week}: ${id} يقتبس ${mark.reference} والفحص يرفضه — ${quote.reason}`;
         refusals.push(reason);
         verdicts.push({ id, kind: "quoted", state: "refused", reference: mark.reference, reason: quote.reason });
         continue;
@@ -175,7 +179,7 @@ export function measureHadyEpisode(input: {
     // A retelling names the verse it rests on, and is measured by that verse's own identifying words.
     const verse = ayahOf(corpus, mark.source);
     if (!verse) {
-      const reason = `week ${week}: ${id} rests on ${mark.source}, which is not an ayah in the repository's mushaf`;
+      const reason = `الأسبوع ${week}: ${id} يقوم على ${mark.source}، وليس آية في مصحف المستودع`;
       refusals.push(reason);
       verdicts.push({ id, kind: "retelling", state: "refused", reference: mark.source, reason });
       continue;
@@ -183,7 +187,7 @@ export function measureHadyEpisode(input: {
     if (mark.quoted) {
       const quotedVerse = ayahOf(corpus, mark.quoted.reference);
       if (!quotedVerse) {
-        const reason = `week ${week}: ${id} quotes ${mark.quoted.reference}, which is not an ayah in the repository's mushaf`;
+        const reason = `الأسبوع ${week}: ${id} يقتبس ${mark.quoted.reference}، وليس آية في مصحف المستودع`;
         refusals.push(reason);
         verdicts.push({ id, kind: "retelling", state: "refused", reference: mark.source, reason });
         continue;
@@ -195,7 +199,7 @@ export function measureHadyEpisode(input: {
         segmentText: segment.text,
       });
       if (quote.status === "flagged") {
-        const reason = `week ${week}: ${id} carries a quotation of ${mark.quoted.reference} the check refuses - ${quote.reason}`;
+        const reason = `الأسبوع ${week}: ${id} يحمل اقتباسًا من ${mark.quoted.reference} يرفضه الفحص — ${quote.reason}`;
         refusals.push(reason);
         verdicts.push({ id, kind: "retelling", state: "refused", reference: mark.source, reason: quote.reason });
         continue;
@@ -225,8 +229,8 @@ export function measureHadyEpisode(input: {
     // Unanchored. The story may not be: it is the episode's claim about the verse.
     if (id === "story") {
       const reason =
-        `week ${week}: the story rests on ${mark.source} and shares none of its identifying words ` +
-        `(0 of ${anchor.verseAnchors}), so the episode's claim about the verse cannot be placed`;
+        `الأسبوع ${week}: الحكاية تقوم على ${mark.source} ولا تشترك في أي كلمة من كلماتها المميّزة ` +
+        `(0 من ${anchor.verseAnchors})، فلا يمكن وضع دعوى الحلقة عن الآية`;
       refusals.push(reason);
       verdicts.push({ id, kind: "retelling", state: "refused", reference: mark.source, reason });
       continue;
@@ -242,15 +246,15 @@ export function measureHadyEpisode(input: {
     notMeasured.push({
       id,
       reference: mark.source,
-      why: `shares ${anchor.anchors.length} of the verse's ${anchor.verseAnchors} identifying words; a paraphrase no word-level check reaches`,
+      why: `تشترك في ${anchor.anchors.length} من ${anchor.verseAnchors} من كلمات الآية المميّزة؛ إعادة حكي لا تصل إليها مقارنة كلمة بكلمة`,
     });
   }
 
   if (flagged.length) {
     refusals.push(
-      `week ${week}: the contradiction screen flagged ${flagged.length} clause(s) for a verse this episode recites - ` +
+      `الأسبوع ${week}: أشار فحص التناقض إلى ${flagged.length} جملة في آية تقرأها هذه الحلقة — ` +
         flagged.join(" | ") +
-        " (nothing human reads the screen now, so a flag refuses)",
+        " (لا أحد يقرأ الفحص الآن، فالإشارة ترفض)",
     );
   }
 
@@ -266,29 +270,28 @@ export function measureHadyEpisode(input: {
 
   const unanchoredIds = verdicts.filter((entry) => entry.state === "unanchored").map((entry) => entry.id);
   const summary =
-    `week ${week} (${sourceId}): ${counts.quotedStretches} quoted fragment(s), ${counts.quotedWords} word(s) checked ` +
-    `against the mushaf; ${counts.retellingAnchored} retelling(s) anchored to the verse's own words; ` +
-    `${counts.retellingUnanchored} retelling(s) no word-level check reaches` +
-    (unanchoredIds.length ? ` (${unanchoredIds.join(", ")})` : "") +
-    `; ${counts.craft} segment(s) the show's own voice; the contradiction screen read ${clausesRead} clause(s) and flagged ${flagged.length}` +
-    (flagged.length ? " - refused" : "");
+    `الأسبوع ${week} (${sourceId}): ${counts.quotedStretches} مقطع مقتبس حرفيًا، ${counts.quotedWords} كلمة قوبلت بالمصحف؛ ` +
+    `${counts.retellingAnchored} حكاية مسندة إلى كلمات آيتها؛ ` +
+    `${counts.retellingUnanchored} إعادة حكي لا تصل إليها مقارنة كلمة بكلمة` +
+    (unanchoredIds.length ? ` (${unanchoredIds.join("، ")})` : "") +
+    `؛ ${counts.craft} مقطع بصوت البرنامج؛ قرأ فحص التناقض ${clausesRead} جملة وأشار إلى ${flagged.length}` +
+    (flagged.length ? " — مرفوض" : "");
 
   // The question a reader will ask about the segments above, answered where they are reading it.
   const unmeasuredIds = verdicts.filter((entry) => entry.state === "unanchored").map((entry) => entry.id);
   const limits = unmeasuredIds.length
-    ? `${unanchoredIds.length} of this week's ${counts.segments} segments (${unanchoredIds.join(", ")}) rest on ${sourceId} ` +
-      "in the show's own words, and no word-level check reaches them" +
-      (input.season ? ` - across the season it is ${input.season.unmeasuredSegments} of ${input.season.segments}` : "") +
-      ". They pass no test of their own. The only check that reads them is the contradiction screen: it read " +
-      `${clausesRead} clause(s) of this week` +
-      (input.season ? ` (${input.season.clausesRead} across the season)` : "") +
-      " and flagged none, and an empty flag means it found no clause that contradicts the verse - not that the " +
-      "segment is right. A wrong retelling is caught here only when it contradicts the verse in a clause the " +
-      "screen can see: a wrong claim that negates nothing the verse names passes unread, and nothing in this " +
-      "record claims otherwise."
-    : "Every segment of this week is either a verified quotation, anchored to its verse's own words, or the " +
-      "show's own voice, so the contradiction screen has nothing unmeasured to cover. It read " +
-      `${clausesRead} clause(s) and flagged none; that is a screen, not a certificate.`;
+    ? `${unanchoredIds.length} من ${counts.segments} مقاطع هذا الأسبوع (${unanchoredIds.join("، ")}) تقوم على ${sourceId} ` +
+      "بصوت البرنامج، ولا تصل إليها مقارنة كلمة بكلمة" +
+      (input.season ? ` — وعلى امتداد الموسم ${input.season.unmeasuredSegments} من ${input.season.segments}` : "") +
+      ". لا تجتاز فحصًا خاصًا بها. الفحص الوحيد الذي يقرأها هو فحص التناقض: قرأ " +
+      `${clausesRead} جملة من هذا الأسبوع` +
+      (input.season ? ` (${input.season.clausesRead} على امتداد الموسم)` : "") +
+      " ولم يشر إلى شيء، وخلوّ الإشارات يعني أنه لم يجد جملة تناقض الآية — لا أن المقطع صحيح. " +
+      "إعادة الحكي الخاطئة تُلتقط هنا فقط إذا ناقضت الآية في جملة يراها الفحص: دعوى خاطئة لا تنفي " +
+      "شيئًا مما سمّته الآية تمرّ بلا قراءة، ولا شيء في هذا السجل يدّعي غير ذلك."
+    : "كل مقطع في هذا الأسبوع إمّا اقتباس مُثبت، أو حكاية مسندة إلى كلمات آيتها، أو صوت البرنامج، " +
+      "فليس في الأسبوع جزء لم يُفحص يحتاج فحص التناقض إلى تغطيته. قرأ " +
+      `${clausesRead} جملة ولم يشر إلى شيء؛ وهذا فحص، لا شهادة.`;
 
   return {
     measurement: {
@@ -365,7 +368,24 @@ export function approveHadyEpisodeForRender(input: {
     season: input.season,
   });
   if (refusals.length) {
-    return { approved: false, week: input.week, reason: refusals.join(" | "), measurement };
+    // The refusal is a record, not only a log line. A refused week has to be as visible after the
+    // fact as an approved one, or the panel cannot tell it apart from a seed that never ran.
+    const refused: HadyEpisodeRefusalRecord = {
+      week: input.week,
+      status: "refused",
+      refusedBy: { kind: "gate", gate: HADY_GATE_ID, version: HADY_GATE_VERSION },
+      reviewedAt: input.now.toISOString(),
+      shown: {
+        scriptSha256: hadyScriptSha256(input.segments),
+        artifact:
+          `hady verification gate ${HADY_GATE_ID} v${HADY_GATE_VERSION}: the episode's five segments, ` +
+          "measured one by one against public/quran/mushaf-hafs.json",
+        sourceId: input.sourceId,
+      },
+      reasons: refusals,
+      measured: measurement,
+    };
+    return { approved: false, week: input.week, reason: refusals.join(" | "), record: refused, measurement };
   }
   const human = resolveHadyEpisodeReview(input.humanReviews ?? [], input.week, input.segments, input.sourceId);
   const approvedBy: HadyApprovalAuthority = human.approved
@@ -479,22 +499,32 @@ export function verifyHadyApprovalForRender(input: {
 }
 
 /**
- * The approval record a row carries, if it carries one.
+ * The record a row carries, if it carries one - an approval or a refusal.
  *
  * The seed writes it into `content.hadyReview`; the admin page and any other reader of the row go
  * through here so that "is this a record?" is answered once. Structural on purpose: a row from
  * before this existed has none, and a row whose record is missing its measurements is read as no
  * record at all - an approval nobody can inspect is not one to present.
+ *
+ * A refusal is read the same way as an approval, because the panel has to show it: the state this
+ * function used to return for a refused week was null, which the page rendered as an ordinary row
+ * with no record - indistinguishable from a seed that never fired.
  */
-export function readHadyApprovalRecord(content: unknown): HadyEpisodeApprovalRecord | null {
+export function readHadyApprovalRecord(content: unknown): HadyEpisodeRecord | null {
   if (!content || typeof content !== "object" || Array.isArray(content)) return null;
   const candidate = (content as Record<string, unknown>).hadyReview;
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return null;
   const record = candidate as Record<string, unknown>;
-  if (record.status !== "approved") return null;
-  if (!record.approvedBy || typeof record.approvedBy !== "object") return null;
+  if (record.status !== "approved" && record.status !== "refused") return null;
+  const authority = record.status === "approved" ? record.approvedBy : record.refusedBy;
+  if (!authority || typeof authority !== "object") return null;
   const measured = record.measured;
   if (!measured || typeof measured !== "object") return null;
   if (!(measured as Record<string, unknown>).counts) return null;
-  return record as unknown as HadyEpisodeApprovalRecord;
+  if (record.status === "refused") {
+    const reasons = record.reasons;
+    if (!Array.isArray(reasons) || reasons.length === 0) return null;
+    if (!reasons.every((entry) => typeof entry === "string" && entry.trim().length > 0)) return null;
+  }
+  return record as unknown as HadyEpisodeRecord;
 }

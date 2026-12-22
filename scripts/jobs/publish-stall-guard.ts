@@ -31,6 +31,7 @@ import { loadVideoPublishSlots } from "../../src/features/social/services/video-
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
+import { readDeployShipment, type DeployShipment } from "../../src/features/social/services/deploy-shipment";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -751,6 +752,35 @@ async function sendEmail(subject: string, text: string) {
 
 const STALL_TITLE_PREFIX = "STALL: publishing stopped";
 
+/** A deploy that finished without shipping all three Workers. */
+const DEPLOY_TITLE_PREFIX = "STALL: a deploy did not ship every Worker";
+
+/**
+ * The last completed deploy run, and the conclusions of its three deploy steps.
+ *
+ * Null when the run or its jobs cannot be read: an unreadable deploy is not a shipped one, and it is
+ * not a half deploy either - the guard stays quiet rather than closing an issue on a failed read.
+ */
+async function readLastDeployShipment(): Promise<DeployShipment | null> {
+  try {
+    const runs = await githubFetch("/actions/workflows/deploy-cloudflare.yml/runs?per_page=5");
+    if (!runs) return null;
+    if (!runs.ok) throw new Error("the deploy run list answered HTTP " + runs.status);
+    const listing = (await runs.json()) as { workflow_runs?: Array<{ id?: number; status?: string | null; conclusion?: string | null; created_at?: string | null }> };
+    const last = (listing.workflow_runs ?? []).find((run) => run.status === "completed");
+    if (!last) return null;
+    const jobs = await githubFetch("/actions/runs/" + String(last.id ?? "") + "/jobs?per_page=10");
+    if (!jobs) return null;
+    if (!jobs.ok) throw new Error("the deploy job list answered HTTP " + jobs.status);
+    const jobListing = (await jobs.json()) as { jobs?: Array<{ steps?: Array<{ name?: string | null; conclusion?: string | null; status?: string | null }> }> };
+    const steps = (jobListing.jobs ?? []).flatMap((job) => job.steps ?? []);
+    return readDeployShipment({ run: last, steps });
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy shipment skipped: the deploy run could not be read (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
 function githubEnv() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
   const repo = configured(process.env.GITHUB_REPOSITORY);
@@ -1116,6 +1146,42 @@ async function main() {
       UNREADABLE_TITLE_PREFIX,
     );
     if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
+  }
+
+  // A deploy that finished without shipping all three Workers, as its own named condition.
+  //
+  // The guard used to be satisfied by a secret being present. On 2026-12-22 the purge-secret step
+  // failed, the admin Worker and the cron-trigger Worker were skipped, and nothing said so: the
+  // secret was set, the run was red, and the two facts never met. This reads the run's own record of
+  // its steps instead - a skipped deploy is not a shipped Worker - so a green guard cannot sit
+  // beside a half deploy.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const shipment = await readLastDeployShipment();
+    if (shipment) {
+      if (!shipment.shipped) {
+        const deployBody = [
+          shipment.reason,
+          "",
+          ...shipment.workers.map((entry) => "- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run")),
+          "",
+          "What this means: a Worker that did not deploy is still serving its previous version. The public Worker can ship in the same run, so production can be newer than the admin surface and the cron surface at the same time.",
+          "",
+          "This is not a publishing stall: the queue is untouched. The issue closes itself when a deploy ships all three Workers.",
+        ].join("\n");
+        const deployResult = await openOrUpdateStallIssue(
+          "STALL: a deploy did not ship every Worker" + (shipment.runId ? " (run " + shipment.runId + ")" : ""),
+          deployBody,
+          DEPLOY_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + deployResult);
+      } else {
+        const deployClosed = await closeStallIssues(
+          "The last deploy shipped every Worker: " + shipment.reason + " Closing.",
+          DEPLOY_TITLE_PREFIX,
+        );
+        if (!deployClosed.includes("none open")) console.log("[publish-stall-guard] " + deployClosed);
+      }
+    }
   }
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
