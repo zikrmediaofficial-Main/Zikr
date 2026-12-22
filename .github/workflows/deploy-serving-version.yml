@@ -1,0 +1,112 @@
+name: Deploy serving version
+
+# What version is holding traffic right now, asked directly.
+#
+# Why this exists. On 2026-12-21 a deploy uploaded version 68fb2e92 and /api/health went on
+# answering 49679f94 - the served-commit field, which is a value the build writes and the build
+# reads back, so a stale binding or a cached bundle produces a confident wrong answer. The one
+# step that records the versions a deploy left serving was `success()`-only and the run failed
+# before it, so nothing in the run said which version was live. Three people then argued about
+# it from the same unreliable field.
+#
+# This is the measurement that a cache and a stale binding cannot fake: Cloudflare's own record
+# of which version holds the deployment. It reads two endpoints and writes nothing.
+#
+#   wrangler deployments status --name zikr        the version receiving traffic now
+#   wrangler deployments list   --name zikr        the recent deployments and when they were made
+#
+# No environment, no secret beyond the two Cloudflare credentials the deploy already uses, no
+# concurrency group: it mutates nothing, so two of them cannot disagree.
+on:
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: "Worker to ask about"
+        required: true
+        type: choice
+        options: [zikr, zikr-admin]
+        default: zikr
+      expected_version:
+        description: "Optional version id to compare the serving version against (e.g. from a deploy log)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  serving:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Only the non-secret inputs live at job level: a secret in a workflow or job env block is
+      # readable by every step, and scripts/tests/github-workflow-dispatch-policy.test.ts refuses
+      # it. The two Cloudflare credentials are scoped to the steps that call wrangler.
+      WORKER: ${{ inputs.worker }}
+      EXPECTED: ${{ inputs.expected_version }}
+    steps:
+      - name: Refuse to run without the two Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are both required."
+            exit 1
+          fi
+
+      - name: Which version holds traffic
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deployments status --name "$WORKER" --json > /tmp/status.json 2>/tmp/status.err || {
+            echo "::error::wrangler could not read the deployment for '${WORKER}'."
+            sed -n '1,40p' /tmp/status.err
+            exit 1
+          }
+          serving=$(jq -r 'if type=="array" then (.[0].versions[0].version_id // .[0].version_id) else (.versions[0].version_id // .version_id) end // empty' /tmp/status.json)
+          if [ -z "$serving" ]; then
+            echo "::error::the deployment response named no version id; nothing is recorded rather than a guess."
+            head -c 2000 /tmp/status.json
+            exit 1
+          fi
+          echo "worker ${WORKER} serves version ${serving}"
+          {
+            echo "### Serving version"
+            echo ""
+            echo "- worker: \`${WORKER}\`"
+            echo "- serving version id: \`${serving}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${EXPECTED}" ]; then
+            if [ "$serving" = "$EXPECTED" ]; then
+              echo "the serving version is the one expected: ${EXPECTED}"
+            else
+              echo "::error::worker '${WORKER}' serves ${serving}, not the expected ${EXPECTED}."
+              exit 1
+            fi
+          fi
+
+      - name: The recent deployments, and when they were made
+        if: ${{ !cancelled() }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deployments list --name "$WORKER" --json > /tmp/list.json 2>/tmp/list.err || {
+            echo "::warning::wrangler could not list deployments for '${WORKER}'; the serving version above is still the answer."
+            sed -n '1,40p' /tmp/list.err
+            exit 0
+          }
+          jq -r '.[] | "\(.created_on // .createdOn // "unknown")  \(.versions[0].version_id // .version_id // "?")  \(.author_email // .authorEmail // "")"' /tmp/list.json | head -10
+          {
+            echo ""
+            echo "### Recent deployments"
+            echo ""
+            echo '```'
+            jq -r '.[] | "\(.created_on // .createdOn // "unknown")  \(.versions[0].version_id // .version_id // "?")"' /tmp/list.json | head -10
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

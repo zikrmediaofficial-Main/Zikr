@@ -42,7 +42,7 @@ async function readDefaults(): Promise<VideoCompositionOverrides | null> {
 }
 
 export async function GET() {
-  const auth = await requireAdminApi("video.manage");
+  const auth = await requireAdminApi("video.read");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { "Cache-Control": "no-store" } });
   }

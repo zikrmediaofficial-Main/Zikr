@@ -6,7 +6,7 @@ import AdminSocialClient from "./social-client";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSocialPage() {
-  const admin = await requireAdminPermission("social.manage");
+  const admin = await requireAdminPermission("social.read");
   const canPublish = hasAdminPermission(admin.role, "social.publish");
   const canReviewVideos = hasAdminPermission(admin.role, "video.manage");
   return (

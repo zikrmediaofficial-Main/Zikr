@@ -1,3 +1,5 @@
+import { isMediaReleaseUrl } from "./video-media-contract";
+
 export type VideoRequestClaimCandidate = {
   id: string;
   status: string;
@@ -83,6 +85,25 @@ export function buildStaleVideoRequestRecoveryFilter(
   ].join("&");
 }
 
+/**
+ * A master URL a worker's lease fence can express.
+ *
+ * The fence names the exact video_url the worker holds, so a fence that only accepted a Cloudinary
+ * URL would return null for the row the worker just wrote - a release-born film - and the caller
+ * would report a lost lease instead of finishing its step. The Cloudinary-only predicate stays as
+ * it is for the purge path, which deletes Cloudinary assets and nothing else.
+ */
+export function isFenceableGeneratedMediaUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:") return false;
+    if (isMediaReleaseUrl(value)) return true;
+    return parsed.hostname === "res.cloudinary.com" && parsed.pathname.includes("/video/upload/");
+  } catch {
+    return false;
+  }
+}
+
 export function isGeneratedCloudinaryVideoUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
@@ -103,7 +124,7 @@ export function buildProcessingVideoRequestLeaseFilter(
   const normalizedUpdatedAt = updatedAt?.trim();
   const normalizedVideoUrl = videoUrl?.trim() ?? null;
   if (!normalizedId || timestamp(normalizedUpdatedAt) === null) return null;
-  if (videoUrl !== null && (!normalizedVideoUrl || !isGeneratedCloudinaryVideoUrl(normalizedVideoUrl))) return null;
+  if (videoUrl !== null && (!normalizedVideoUrl || !isFenceableGeneratedMediaUrl(normalizedVideoUrl))) return null;
 
   return [
     `id=eq.${encodeURIComponent(normalizedId)}`,
@@ -144,7 +165,7 @@ export type VideoSocialQueueRecoveryCandidate = {
 export function resolveClaimedLeaseVideoUrl(value: string | null | undefined): string | null {
   const normalized = typeof value === "string" ? value.trim() : "";
   if (!normalized) return null;
-  return isGeneratedCloudinaryVideoUrl(normalized) ? normalized : null;
+  return isFenceableGeneratedMediaUrl(normalized) ? normalized : null;
 }
 
 /**
@@ -212,7 +233,7 @@ export function buildVideoSocialQueueRecoveryClaimFilter(
     !updatedAt ||
     updatedTimestamp === null ||
     !videoUrl ||
-    !isGeneratedCloudinaryVideoUrl(videoUrl) ||
+    !isFenceableGeneratedMediaUrl(videoUrl) ||
     (enqueueStatus !== "pending" && enqueueStatus !== "processing")
   ) {
     return null;
@@ -245,7 +266,7 @@ export function buildVideoSocialQueueRecoveryLeaseFilter(
   if (
     !normalizedId ||
     !normalizedVideoUrl ||
-    !isGeneratedCloudinaryVideoUrl(normalizedVideoUrl) ||
+    !isFenceableGeneratedMediaUrl(normalizedVideoUrl) ||
     timestamp(normalizedUpdatedAt) === null
   ) {
     return null;

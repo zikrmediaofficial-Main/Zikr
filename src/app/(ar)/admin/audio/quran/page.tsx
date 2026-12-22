@@ -8,7 +8,7 @@ import { supabaseServerAdminCount } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export default async function AudioQuranPage() {
-  await requireAdminPermission("audio.manage");
+  await requireAdminPermission("audio.read");
 
   const [recitersRes, audioRows] = await Promise.all([
     readAdminRows<{ id: string; code: string | null; name_ar: string | null }>(

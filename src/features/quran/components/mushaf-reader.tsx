@@ -65,6 +65,18 @@ const formatClock = (seconds: number) => {
 
 type Pending = { page: MushafPage; direction: "next" | "prev" };
 
+/** The smallest type a page may be set at: below this a fifteen-line page stops
+ * being readable on a phone, and the leaf grows past the book's proportion
+ * rather than the reading getting harder. */
+const MUSHAF_MIN_TYPE_PX = 16;
+
+/** A leaf is about 1.41 times as tall as it is wide, which is the shape of the
+ * book in the reader's hand. */
+const MUSHAF_LEAF_RATIO = 1.41;
+
+/** The smallest gap left between the foot of the leaf and the bar below it. */
+const MUSHAF_LEAF_GAP_PX = 16;
+
 /** How many times the memorisation loop replays one ayah before it stops. */
 const AYAH_REPEAT_OPTIONS = [1, 3, 5, 10] as const;
 
@@ -121,6 +133,19 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const stageRef = useRef<HTMLDivElement | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+
+  /** The player sheet sits on the bar rather than under it, so it is read here. */
+  const [barHeight, setBarHeight] = useState(0);
+
+  /** The player is closed until the reader asks for it; open, it covers the page. */
+  const [playerOpen, setPlayerOpen] = useState(false);
+
+  useEffect(() => {
+    const read = () => setBarHeight(bottomBarHeight());
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
   const ayahAudio = useRef<HTMLAudioElement | null>(null);
   const repeatLeftRef = useRef(0);
   const [repeatTarget, setRepeatTarget] = useState<number>(3);
@@ -575,28 +600,49 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           </article>
         ) : null}
       </div>
-
       <div className="mt-4 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => void goTo(page.page - 1, "prev")}
           disabled={page.page <= 1 || busy}
-          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:cursor-not-allowed disabled:border-brand-gold/20 disabled:text-[#6f6a5c]"
         >
           {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.previous-page")}
         </button>
-        <span className="text-xs text-brand-cream/40">{t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.tap-an-ayah-for-its-tafsir")}</span>
+        <button
+          type="button"
+          onClick={() => setPlayerOpen((open) => !open)}
+          aria-expanded={playerOpen}
+          className="rounded-full border border-brand-gold/25 px-3 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60"
+        >
+          {playing
+            ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.pause")
+            : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.play")}
+        </button>
+        {/* The hint keeps its place where the row has room for it; on a phone the
+            play control takes that place, because the row has to stay one line. */}
+        <span className="hidden text-xs text-brand-cream/40 sm:inline">
+          {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.tap-an-ayah-for-its-tafsir")}
+        </span>
         <button
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
           disabled={page.page >= totalPages || busy}
-          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
+          className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:cursor-not-allowed disabled:border-brand-gold/20 disabled:text-[#6f6a5c]"
         >
           {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.next-page")}
         </button>
       </div>
 
-      <div className="mt-4 space-y-3 rounded-2xl border border-brand-gold/20 bg-white p-3 text-sm">
+      {playerOpen ? (
+        /* The player is a sheet over the page rather than a row under it: as a
+           row it cost about 134px of the column, which on a phone is the height
+           the leaf needs to hold a fifteen-line page legibly. It opens on the
+           play control in the page-turn row and closes without moving the page. */
+        <div
+          className="fixed inset-x-0 z-40 max-h-[70vh] space-y-3 overflow-y-auto rounded-t-3xl border-t border-brand-gold/30 bg-white p-4 text-sm shadow-[0_-16px_40px_rgba(14,75,69,0.16)]"
+          style={{ bottom: barHeight }}
+        >
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -730,7 +776,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                 : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.save-offline")}
           </button>
         </div>
-      </div>
+        </div>
+      ) : null}
 
       {selected ? (
         <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-brand-gold/30 bg-white p-5 shadow-[0_-16px_40px_rgba(14,75,69,0.16)]">
@@ -835,10 +882,36 @@ function pageLinesFor(page: number): number[] | undefined {
   return Array.isArray(lengths) && lengths.length > 0 ? lengths : undefined;
 }
 
-/** The foot of the leaf: the page number, as a printed page carries it. */
-function MushafFooter({ page }: { page: number }) {
+/**
+ * The height of a bar pinned to the bottom of the window, or 0 when there is
+ * none. Read from the page rather than assumed: the phone has a tab bar and the
+ * desktop does not, and a leaf sized to ignore it runs under it.
+ */
+function bottomBarHeight(): number {
+  if (typeof window === "undefined") return 0;
+  let node = document.elementFromPoint(Math.round(window.innerWidth / 2), window.innerHeight - 2) as HTMLElement | null;
+  while (node && node !== document.body) {
+    const position = getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom >= window.innerHeight - 1 ? Math.max(0, window.innerHeight - rect.top) : 0;
+    }
+    node = node.parentElement;
+  }
+  return 0;
+}
+
+/**
+ * The foot of the leaf: the page number, as a printed page carries it, and the
+ * credit beside it. A printed page puts its folio and its marginalia on the same
+ * line at the foot, which is why the credit lives here rather than in a row of
+ * its own below the leaf: a row of its own is 28px the page cannot spare on a
+ * phone, and it is what pushed the page-turn row under the tab bar.
+ */
+function MushafFooter({ page, credit }: { page: number; credit?: string }) {
   return (
     <div className="mushaf-footer">
+      {credit ? <span className="mushaf-credit">{credit}</span> : null}
       <span className="mushaf-page-number">{toArabicNumber(page)}</span>
     </div>
   );
@@ -865,6 +938,18 @@ function MushafLineLeaf({
 }) {
   const linesRef = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildLeafRows(page, lines, isEnglish, surahsIndex), [page, lines, isEnglish, surahsIndex]);
+  // The lines of scripture on this leaf, without the surah band or the basmala
+  // row: a printed page holds fifteen of them, and this leaf's own count is what
+  // says how far its type may grow before the page stops being a page.
+  const printedRows = useMemo(() => rows.filter((row) => row.kind === "words").length, [rows]);
+  // The opening leaf is the book's frontispiece: seven short lines under an
+  // ornamental band. Print sets that leaf centred and un-justified instead of
+  // spreading it to the margins, because a line of four or five words justified
+  // across the measure is scattered words rather than a line. Every body leaf
+  // justifies: its own longest line is within a quarter of the measure, and the
+  // sparsest of them (page 604) is at 0.79 of it, so this treatment cannot leak
+  // onto them.
+  const displayLeaf = page.page === 1;
 
   useEffect(() => {
     const element = linesRef.current;
@@ -875,6 +960,39 @@ function MushafLineLeaf({
       frame = 0;
       const available = element.clientWidth;
       if (available <= 0) return;
+      const leaf = element.closest<HTMLElement>(".mushaf-leaf");
+      const stage = leaf?.parentElement ?? null;
+      // Back to the book's own proportion before anything is measured, so the
+      // measurements below are taken against the page shape and not against a
+      // height a previous pass had to grow.
+      leaf?.style.removeProperty("height");
+      // The leaf takes the largest page the screen can hold whole: its width is
+      // whatever the height the screen offers allows at the book's proportion,
+      // measured from where the leaf actually starts and from the bar that is
+      // actually pinned to the bottom of the window. The old rule guessed the
+      // chrome around the leaf at 266px, which left a third of the screen empty
+      // on a desktop.
+      if (leaf && stage) {
+        const leafTop = leaf.getBoundingClientRect().top + window.scrollY;
+        const bar = bottomBarHeight();
+        // Whatever sits below the leaf on the page takes its height off the leaf
+        // too - the page-turn row is 52px the old rule left unaccounted for, and
+        // it is what pushed that row under the bar on a phone. The player is a
+        // sheet over the page when open, so it is not counted here.
+        let below = 0;
+        for (
+          let node = stage.nextElementSibling as HTMLElement | null;
+          node;
+          node = node.nextElementSibling as HTMLElement | null
+        ) {
+          const box = node.getBoundingClientRect();
+          if (box.height > 0) below += box.height + (parseFloat(getComputedStyle(node).marginTop) || 0);
+        }
+        const availableHeight = Math.max(240, window.innerHeight - leafTop - bar - MUSHAF_LEAF_GAP_PX - below);
+        const width = Math.max(180, Math.min(stage.clientWidth, 620, availableHeight / MUSHAF_LEAF_RATIO));
+        leaf.style.width = `${Math.floor(width)}px`;
+        leaf.dataset.mushafAvailableHeight = String(Math.round(availableHeight));
+      }
       element.style.setProperty("--mushaf-fit", "1");
       // Rows are justified, so their boxes always span the leaf: measure them
       // un-justified, where a row's width is the width of its own words.
@@ -896,17 +1014,39 @@ function MushafLineLeaf({
       }
       element.classList.remove("mushaf-lines-measuring");
       if (widest <= 0) return;
-      // The page fills its own width. The bounds keep a page of unusually long
-      // or short lines within reach of the rest of the book's type, and a few
-      // pixels of slack stop a row that measures exactly the leaf from wrapping.
-      const fit = Math.min(1.5, Math.max(0.72, (available - 6) / widest));
-      element.style.setProperty("--mushaf-fit", String(fit));
-      // A line shorter than the leaf is centred, not stretched: on a short page
-      // like Al-Fatiha, spacing a handful of words across the whole width tears
-      // the line apart.
-      for (const { row, width } of widths) {
-        row.classList.toggle("mushaf-line-short", width * fit < available * 0.9);
+      // Two bounds, both read off this leaf: its longest line has to hold
+      // inside the measure, and its own rows have to fit inside the height the
+      // leaf gives them. The leaf's height no longer comes from the text - it is
+      // the book's proportion - so the type is what gives way, which is the way
+      // a printed page is set. Nothing else caps it.
+      const widthFit = (available - 6) / widest;
+      const style = getComputedStyle(element);
+      const lineHeight = parseFloat(style.lineHeight) || 0;
+      const gap = parseFloat(style.rowGap || "0") || 0;
+      const baseFont = parseFloat(style.fontSize) || 0;
+      const totalRows = element.querySelectorAll(".mushaf-line").length;
+      const rowsHeight = totalRows * lineHeight + Math.max(0, totalRows - 1) * gap;
+      // The leaf holds the book's proportion while the type inside it stays
+      // readable. Where it cannot - fifteen lines on a phone - the type wins and
+      // the leaf grows, because a page you cannot read is not a page. The chrome
+      // is everything in the leaf that is not lines: the frame, the page number,
+      // the credit line.
+      if (leaf && baseFont > 0) {
+        // How much height the rows still need at the smallest legible type. The
+        // shortfall is added to the leaf rather than recomputed from its parts,
+        // so this does not depend on knowing how the frame, the footer and the
+        // credit line divide the page between them. It is capped by the space
+        // the screen gave, so the leaf never runs under the bar below it.
+        const room = Number(leaf.dataset.mushafAvailableHeight ?? "0") || Number.POSITIVE_INFINITY;
+        const rowsAtMin = (rowsHeight * MUSHAF_MIN_TYPE_PX) / baseFont;
+        const shortfall = rowsAtMin + 4 - element.clientHeight;
+        if (shortfall > 0.5) leaf.style.height = `${Math.ceil(Math.min(leaf.clientHeight + shortfall, room))}px`;
       }
+      const heightFit = rowsHeight > 0 ? (element.clientHeight - 4) / rowsHeight : Number.POSITIVE_INFINITY;
+      const fit = Math.max(0.6, Math.min(widthFit, heightFit));
+      element.style.setProperty("--mushaf-fit", String(fit));
+      // The display leaf centres its lines in CSS (see .mushaf-lines-display).
+      // Every other leaf justifies, so nothing here may move a body page's rows.
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(fit);
@@ -920,16 +1060,18 @@ function MushafLineLeaf({
     schedule();
     observer.observe(element);
     void document.fonts?.ready.then(schedule);
+    window.addEventListener("resize", schedule);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener("resize", schedule);
     };
-  }, [page.page, lines]);
+  }, [page.page, lines, printedRows]);
 
   return (
     <div className="mushaf-paper">
       <div className="mushaf-frame">
-        <div className="mushaf-lines" ref={linesRef}>
+        <div className={displayLeaf ? "mushaf-lines mushaf-lines-display" : "mushaf-lines"} ref={linesRef}>
           {rows.map((row, index) => {
               if (row.kind === "band") {
                 return (
@@ -972,11 +1114,11 @@ function MushafLineLeaf({
               );
             })}
         </div>
-        <MushafFooter page={page.page} />
+        <MushafFooter
+          page={page.page}
+          credit={t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.page-line-layout-quran-foundation")}
+        />
       </div>
-      <p className="mt-2 text-center text-[11px] leading-5 text-[#8a7443]">
-        {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.page-line-layout-quran-foundation")}
-      </p>
     </div>
   );
 }

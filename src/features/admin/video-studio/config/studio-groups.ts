@@ -53,7 +53,12 @@ export const STUDIO_GROUPS: readonly StudioGroupDef[] = [
     id: "library",
     label: "المكتبة",
     hint: "استخدم ما هو موجود: أفلام ومقاطع ومصادر وقوالب.",
-    tabs: [{ id: "libraries", label: "المكتبات", kind: "library" }],
+    tabs: [
+      // First, because it is the shelf that produces: a series with an approved script and a complete
+      // cast is one press away from an episode, and the door list below is only reading.
+      { id: "series", label: "المسلسلات", kind: "library" },
+      { id: "libraries", label: "المكتبات", kind: "library" },
+    ],
   },
   {
     id: "settings",

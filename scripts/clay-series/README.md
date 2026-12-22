@@ -64,6 +64,16 @@ Every field in the approved list cites its evidence. The decisions, and the sour
 considered and rejected with the reason for each, are in
 `docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md`. Read that before proposing a new reciter.
 
+## The series voice
+
+`SERIES-VOICE.md` is the record of the narrator: the voice, the instructions string verbatim, and the
+hash of that string. The build reads it, compares it to `narr-voice.json` in the narration directory,
+and refuses a mismatch by name. A directory of wavs does not say who spoke them, and the wrong narrator
+sounds exactly like the right one until someone hears the series and notices the man changed - which is
+what happened on 18 December, when لوط and إسماعيل were generated with `Sadaltager` minutes after صالح
+and إبراهيم were generated with `Achird`. A record consulted by whoever remembers to consult it is not
+a control; this one is read by `check_voice()` on every build.
+
 ## The manifests
 
 A manifest is the film: scenes, timings, and the narration strings. `manifests/badr-manifest-v4.json`

@@ -45,16 +45,57 @@ check(
   "the publish dispatch must route tiktok to the adapter",
 );
 check(
-  publishing.includes("hasTikTokPublishScopes(credential.grantedScopes)"),
-  "a credential without video.publish must be refused before any provider call",
+  publishing.includes("await resolveTikTokPublishCredential()"),
+  "the publisher must resolve the account that holds video.publish before any provider call",
 );
 check(
-  publishing.includes("PUBLISH_COMPLETE") && publishing.includes("still processing the post after the wait window"),
-  "a post that is still processing must fail the attempt, not return an id",
+  publishing.includes("still processing the draft after the wait window"),
+  "a draft that is still processing must fail the attempt, not return an id",
 );
 check(
-  publishing.includes("saveTikTokCredential(") && publishing.includes("refreshed.refreshToken !== credential.refreshToken"),
+  publishing.includes("saveTikTokCredential(") && publishing.includes("refreshed.refreshToken !== account.refreshToken"),
   "a rotated refresh token must be written back",
+);
+check(
+  publishing.includes("saveCreatorPublishCredential("),
+  "a rotated creator token must go back to the creator store, not into the site row",
+);
+// That write happens inside the background worker, which is a plain Node process
+// and not a server render. A `server-only` guard on either creator-store module
+// throws on import there and takes the whole publishing job down with it, so the
+// guard belongs on the card that renders the connection, not on the store the
+// worker reads. Pinned here so it is not added back as a tidy-up.
+for (const store of [
+  "src/features/social/services/creator-publish-accounts.ts",
+  "src/features/social/services/creator-tiktok-credentials.ts",
+]) {
+  check(
+    !/^import\s+["']server-only["'];/m.test(readFileSync(store, "utf8")),
+    `${store} must stay Node-safe: the background publishing worker imports it`,
+  );
+}
+// The draft flow, not Direct Post: nothing is sent to a profile, and the row's
+// terminal state is the inbox, not publication.
+const adapter = readFileSync("src/features/social/services/tiktok-publish.ts", "utf8");
+check(
+  adapter.includes("/v2/post/publish/inbox/video/init/"),
+  "the draft must be uploaded through the inbox endpoint",
+);
+check(
+  adapter.includes('TIKTOK_DRAFT_SCOPE = "video.upload"') && adapter.includes('TIKTOK_DRAFT_SENT_STATUS = "SEND_TO_USER_INBOX"'),
+  "the draft scope and its terminal status must be named, not inferred",
+);
+check(
+  !publishing.includes("initVideoPost(") && !publishing.includes("pickPrivacy("),
+  "the publisher must not use the direct-post path while the audit is closed",
+);
+check(
+  publishing.includes("awaiting_creator") && publishing.includes("awaitingCreatorPlatforms"),
+  "a delivered draft must reach the queue state machine, not a label",
+);
+check(
+  publishing.includes("awaitingCreatorMessage("),
+  "the row must carry the caption the person has to paste, since the draft cannot",
 );
 
 // 4. The queue's own constraint allows the fourth target.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "../../src/features/social/services/social-worker-dispatch";
 import { resolve } from "node:path";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getRetryableSocialPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults, parseRequestedSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -272,10 +273,10 @@ assert.equal("inFlightPlatforms" in completedMetadata, false, "completed attempt
 assert.equal("inFlightStartedAt" in completedMetadata, false, "completed attempts must clear the in-flight timestamp");
 assert.deepEqual(completedMetadata.lastAttemptPlatforms, ["youtube"]);
 
-const revalidatedPublisherSource = readFileSync(
+const revalidatedPublisherSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/features/social/services/social-publishing.ts"),
   "utf8",
-);
+));
 
 const inFlightMarkerPosition = revalidatedPublisherSource.indexOf("const inFlightMetadata = buildSocialPublishInFlightMetadata");
 const providerCallPosition = revalidatedPublisherSource.indexOf("const results = await Promise.all(runnablePlatforms.map");
@@ -534,30 +535,30 @@ assert.equal(
   "a Facebook-only block must not prevent an independent YouTube target",
 );
 
-const facebookOAuthCallbackSource = readFileSync(resolve(process.cwd(), "src/app/api/admin/social/facebook/callback/route.ts"), "utf8");
+const facebookOAuthCallbackSource = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/social/facebook/callback/route.ts"), "utf8"));
 assert.match(facebookOAuthCallbackSource, /findFacebookPageAcrossPages/, "Facebook OAuth must inspect paginated Page results");
 assert.match(facebookOAuthCallbackSource, /limit", "100"/, "Facebook OAuth must request the maximum Page-list page size");
 assert.match(facebookOAuthCallbackSource, /searchParams\.set\("after", after\)/, "Facebook OAuth must follow Meta cursor pagination");
 assert.match(facebookOAuthCallbackSource, /page_lookup_incomplete/, "Facebook OAuth must not misreport a bounded incomplete scan as a missing Page");
 assert.match(facebookOAuthCallbackSource, /hasFacebookPagePublishingTask\(selectedPage\.tasks\)/, "OAuth must validate a publish-capable Page task before storing credentials");
 
-const socialPublishQueueSource = readFileSync(
+const socialPublishQueueSource = stripComments(readFileSync(
   resolve("src/features/social/services/social-publishing.ts"),
   "utf8",
-);
+));
 assert.match(socialPublishQueueSource, /select=id,metadata,target_platforms,updated_at/);
 assert.match(socialPublishQueueSource, /requireSocialQueueRows<SocialPublishQueueItem>\(stale, "stale social publish query"\)/);
 assert.match(socialPublishQueueSource, /buildStaleSocialPublishRecoveryFilter\(item\.id, staleBefore, item\.updated_at\)/);
-const adminSocialRoute = readFileSync(
+const adminSocialRoute = stripComments(readFileSync(
   resolve(process.cwd(), "src/app/api/admin/social/route.ts"),
   "utf8",
-);
+));
 assert.match(adminSocialRoute, /normalizeSocialPlatformResults\(item\.metadata\?\.platformResults\)/);
 assert.match(adminSocialRoute, /parseRequestedSocialPlatforms\(body\.platforms\)/, "admin social actions must reject invalid platform filters instead of silently broadening scope");
-const adminSocialClient = readFileSync(
+const adminSocialClient = stripComments(readFileSync(
   resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
   "utf8",
-);
+));
 assert.match(adminSocialRoute, /deleteLocalMemory === true[\s\S]*?status: 400/, "the API must reject the unimplemented destructive local-memory flag");
 assert.doesNotMatch(adminSocialClient, /deleteLocalMemory|localMemoryDeleted|localMemoryFailed/, "the admin UI must not advertise or report local media deletion that the API does not perform");
 assert.match(adminSocialClient, /نسخة الفيديو داخل ZIKR لا تُحذف من هذا الإجراء/, "the admin UI must clearly state that only remote social posts are deleted");
@@ -840,40 +841,51 @@ assert.ok(
   socialPublishWorkflowSource.includes(`SOCIAL_PUBLISH_AFTER: "${DEFAULT_SOCIAL_PUBLISH_AFTER}"`),
   "the production publisher workflow and queue recovery must share the same historical-row cutoff",
 );
+// The credential row is now read over the database connection: the REST read is 402 while the
+// project is over its egress quota, and a lookup that never reached the row read as a dead Facebook
+// page. The property this assertion exists for is unchanged and is asserted here in the new shape:
+// the psql read is guarded, so a failed or empty lookup falls back to `[]` and cannot abort the step
+// before the independent YouTube readiness check runs.
 assert.ok(
-  socialPublishWorkflowSource.includes('if ! facebook_json="$(curl -fsS'),
-  "a Facebook credential API failure must disable Facebook only, not abort the independent YouTube readiness check",
+  socialPublishWorkflowSource.includes(
+    'if ! facebook_json="$(psql "$SUPABASE_DB_URL" -tA -c "$facebook_sql" 2>/dev/null)"',
+  ),
+  "a Facebook credential read failure must disable Facebook only, not abort the independent YouTube readiness check",
 );
 assert.ok(
   socialPublishWorkflowSource.includes("facebook_json='[]'") &&
     socialPublishWorkflowSource.includes("facebook_readiness='false|false'"),
   "an unavailable or malformed Facebook credential response must fail closed for Facebook only",
 );
-// The YouTube read no longer collapses into a boolean: it captures the HTTP status so the failing
-// step can say whether the database did not answer or the token was refused (2026-12-18: a 522 read
-// failure was reported to the owner as invalid_grant). The property this assertion exists for is
-// unchanged and is asserted here in the new shape: the read cannot abort the step - curl's status is
-// captured with `|| true` and defaulted - so a YouTube failure still cannot take Facebook with it.
+// The YouTube read no longer collapses into a boolean: it captures why the read failed so the
+// failing step can say whether the database did not answer or the token was refused (2026-12-18: a
+// 522 read failure was reported to the owner as invalid_grant). That read is over the database
+// connection too now. The property this assertion exists for is unchanged and is asserted here in
+// the new shape: the read sits in an `if` condition, so a failed lookup becomes a captured status
+// and a default rather than an abort, and a YouTube failure still cannot take Facebook with it.
 assert.ok(
-  socialPublishWorkflowSource.includes('youtube_lookup_status="$(curl -sS') &&
-    socialPublishWorkflowSource.includes('youtube_lookup_status="${youtube_lookup_status:-000}"'),
-  "a YouTube credential API failure must disable YouTube only, not abort the independent Facebook readiness check",
+  socialPublishWorkflowSource.includes(
+    'if youtube_json="$(psql "$SUPABASE_DB_URL" -tA -c "$youtube_sql" 2>/dev/null)"',
+  ) &&
+    socialPublishWorkflowSource.includes('youtube_lookup_status=database') &&
+    socialPublishWorkflowSource.includes('if [[ "$youtube_lookup_status" != "200" ]]'),
+  "a YouTube credential read failure must disable YouTube only, not abort the independent Facebook readiness check",
 );
 assert.ok(
   socialPublishWorkflowSource.includes("youtube_json='[]'") &&
     socialPublishWorkflowSource.includes("youtube_scopes_ready=false"),
   "an unavailable or malformed YouTube credential response must fail closed for YouTube only",
 );
-const facebookCredentialsSource = readFileSync(
+const facebookCredentialsSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/features/social/services/facebook-credentials.ts"),
   "utf8",
-);
+));
 assert.match(facebookCredentialsSource, /select=id,target_platforms,metadata,status,updated_at,created_at/);
 assert.match(facebookCredentialsSource, /created_at=gte/);
 assert.match(facebookCredentialsSource, /buildFacebookQueueRecoveryFilter\(item, publishAfter\)/);
 assert.match(facebookCredentialsSource, /if \(!patch \|\| !filter\) continue/);
 
-const templateVideoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const templateVideoWorker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(
   templateVideoWorker.includes("getOptionalFacebookPageCredentials()"),
   "video enqueue must distinguish a missing Facebook connection from credential-store or authorization failures",
@@ -885,10 +897,10 @@ assert.doesNotMatch(
 );
 
 
-const facebookOAuthConnectSource = readFileSync(
+const facebookOAuthConnectSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/app/api/admin/social/facebook/connect/route.ts"),
   "utf8",
-);
+));
 assert.match(
   facebookOAuthConnectSource,
   /requireAdminStepUpApi\("social\.publish"/,
@@ -917,10 +929,10 @@ assert.doesNotMatch(
   /unblockFacebookAuthBlockedQueue/,
   "Facebook OAuth callback must not silently resume previously blocked posts; queue release requires the separate confirmed social.publish action",
 );
-const adminSocialRouteSource = readFileSync(
+const adminSocialRouteSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/app/api/admin/social/route.ts"),
   "utf8",
-);
+));
 const adoptionActionStart = adminSocialRouteSource.indexOf('if (action === "adopt_server_facebook_token")');
 const adoptionActionEnd = adminSocialRouteSource.indexOf('if (action === "release_auth_blocked_queue")', adoptionActionStart);
 const adoptionActionBlock = adoptionActionStart >= 0 && adoptionActionEnd > adoptionActionStart
@@ -1027,10 +1039,10 @@ assert.match(
   /return NextResponse\.json\(\{ ok: true, worker, auditRecorded \}\)/,
   "worker dispatch responses must report whether their audit record was saved",
 );
-const socialClientAuditSource = readFileSync(
+const socialClientAuditSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/app/(ar)/admin/social/social-client.tsx"),
   "utf8",
-);
+));
 assert.ok(
   socialClientAuditSource.includes("payload.auditRecorded === false") &&
     socialClientAuditSource.includes("لا تعِد"),
@@ -1224,10 +1236,10 @@ assert.equal(
   "historical YouTube auth failures before the publish cutoff must remain held",
 );
 
-const youtubeRecoveryServiceSource = readFileSync(
+const youtubeRecoveryServiceSource = stripComments(readFileSync(
   resolve(process.cwd(), "src/features/social/services/youtube-queue-recovery.ts"),
   "utf8",
-);
+));
 assert.match(youtubeRecoveryServiceSource, /status=in\.\(failed,partial\)/, "YouTube recovery must scan only failed or partial queue rows");
 assert.match(youtubeRecoveryServiceSource, /created_at=gte\./, "YouTube recovery must respect the current publish cutoff");
 assert.match(youtubeRecoveryServiceSource, /const pageSize = 250/, "YouTube recovery must page its bounded queue inventory");

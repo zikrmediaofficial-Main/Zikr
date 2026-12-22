@@ -26,10 +26,13 @@ import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { installQueueBackend } from "../lib/install-queue-backend";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
+import { readDeployShipment, type DeployShipment } from "../../src/features/social/services/deploy-shipment";
+import { evaluateDeployLag, planDeployLagPersistence, readDeployLagStateResult, readServedCommit, writeDeployLagState, type DeployLagVerdict } from "../../src/features/social/services/deploy-lag";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -46,6 +49,10 @@ export type StallInput = {
   graceMinutes: number;
   silenceHours: number;
   lastPublishedAt: number;
+  // The most recent scheduled slot at or before now, from the publish schedule. null or absent means
+  // the schedule could not be read this run, and then the deferral rule falls back to the fixed
+  // threshold instead of pretending the calendar was clear.
+  lastSlotAt?: number | null;
 };
 
 /**
@@ -100,10 +107,57 @@ export type StallKind = "publisher_stuck" | "publisher_declining" | "nothing_due
 export const DEFERRAL_SILENCE_HOURS = 6;
 
 /** True when the publisher has declined this row at least once and pushed it forward. */
+function metadataOf(row: { metadata?: unknown }): Record<string, unknown> | null {
+  return row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null;
+}
+
 function carriesDeferral(row: { metadata?: unknown }): boolean {
-  const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as { deferredSlots?: unknown }) : null;
-  const slots = metadata?.deferredSlots;
-  return Array.isArray(slots) && slots.length > 0;
+  const metadata = metadataOf(row);
+  if (!metadata) return false;
+  const slots = metadata.deferredSlots;
+  if (Array.isArray(slots) && slots.length > 0) return true;
+  // The YouTube quota cap declines a row as deferredAt / deferredReason / deferredPlatforms, not as a
+  // deferredSlots history, so a row it declined read as undeferred here and the guard reported "no
+  // reason recorded" about a row whose reason was one field away. Both shapes are deferrals.
+  return typeof metadata.deferredAt === "string" && metadata.deferredAt.trim() !== "";
+}
+
+/**
+ * Why a queued row is not moving, in the row's own words.
+ *
+ * A row blocked for manual reconciliation says so in metadata.manualReconciliationPlatforms, and its
+ * platform results say the remote outcome is unknown. None of that was printed: the guard read
+ * error_message, which is null, and told the reader "no reason recorded on the row" - pointing away
+ * from the cause on the one night it mattered. A stall report that cannot name the block is a mystery
+ * with a timestamp on it.
+ */
+export function queuedRowReason(row: { metadata?: unknown }): string | null {
+  const metadata = metadataOf(row);
+  if (!metadata) return null;
+  const reconciliation = metadata.manualReconciliationPlatforms;
+  if (Array.isArray(reconciliation) && reconciliation.length > 0) {
+    const platforms = reconciliation.map(String).join(", ");
+    const results = metadata.platformResults;
+    let since = "";
+    if (results && typeof results === "object") {
+      for (const value of Object.values(results as Record<string, unknown>)) {
+        const interruptedAt = value && typeof value === "object" ? (value as Record<string, unknown>).interruptedAt : null;
+        if (typeof interruptedAt === "string") { since = " since " + interruptedAt; break; }
+      }
+    }
+    return "blocked for manual reconciliation on " + platforms + since
+      + " (a provider request was in flight when the worker stopped, so the remote outcome is unknown)";
+  }
+  const deferredReason = typeof metadata.deferredReason === "string" ? metadata.deferredReason.trim() : "";
+  if (deferredReason) {
+    const by = typeof metadata.deferredBy === "string" ? metadata.deferredBy : "the publisher";
+    return "deferred by " + by + ": " + deferredReason;
+  }
+  const approval = metadata.approvalDeferredPlatforms;
+  if (Array.isArray(approval) && approval.length > 0) return "waiting for approval on " + approval.map(String).join(", ");
+  const unavailable = metadata.unavailablePlatforms;
+  if (Array.isArray(unavailable) && unavailable.length > 0) return "no usable surface on " + unavailable.map(String).join(", ");
+  return null;
 }
 
 /**
@@ -135,16 +189,17 @@ export function retiredQueuedRows(queued: readonly QueueRow[]): QueueRow[] {
 }
 
 /**
- * How many queued rows carry a deferral history in metadata.deferredSlots.
+ * How many queued rows carry a deferral history.
  *
  * Non-zero means the publisher declined a slot at least once for that row and pushed it forward.
  * lateRows empty beside a non-zero count here is the deferral, not a healthy queue.
+ *
+ * This reads carriesDeferral rather than metadata.deferredSlots directly. It used to duplicate the
+ * check, and when the quota cap began declining rows as deferredAt it kept counting only the old
+ * shape, so the number this function exists to report under-reported the thing it names.
  */
 export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
-  return queued.filter((row) => {
-    const slots = row.metadata?.deferredSlots;
-    return Array.isArray(slots) && slots.length > 0;
-  }).length;
+  return queued.filter((row) => carriesDeferral(row)).length;
 }
 
 /**
@@ -557,7 +612,19 @@ export function evaluateStall(input: StallInput) {
   });
   const silentQueue = waitingRows.length > 0 && silenceMs > input.silenceHours * 3_600_000;
   const deferredRows = input.queued.filter((row) => carriesDeferral(row));
-  const decliningQueue = deferredRows.length > 0 && silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000;
+  // The deferral rule is schedule-relative, because six hours is not a measure of a schedule whose own
+  // gap is wider than that. On 2026-12-22 the four Cairo slots sat at 04:30, 06:00, 16:00 and 18:00Z;
+  // the last publish was 08:02Z, and at 15:01Z the fixed rule reported "publisher declining" while the
+  // guard's own slotCoverage block in the same body printed latestSlotAt 06:00Z, latestSlotState
+  // "covered" and uncoveredSlots []. It measured the schedule, then decided on a number instead.
+  // What the rule asks now: has a scheduled slot come and gone since the last publish?
+  const scheduleKnown = typeof input.lastSlotAt === "number" && Number.isFinite(input.lastSlotAt);
+  const slotPassedSincePublish = scheduleKnown
+    && (!input.lastPublishedAt || (input.lastSlotAt as number) > input.lastPublishedAt);
+  const decliningQueue = deferredRows.length > 0
+    && (scheduleKnown ? slotPassedSincePublish : silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000);
+  // Which rule decided, so the body can say it rather than implying the schedule was consulted.
+  const deferralRule: "schedule" | "fixed_hours" = scheduleKnown ? "schedule" : "fixed_hours";
   const kind: StallKind = lateRows.length > 0
     ? "publisher_stuck"
     : decliningQueue
@@ -572,6 +639,8 @@ export function evaluateStall(input: StallInput) {
     silenceMs,
     stalled: lateRows.length > 0 || silentQueue || decliningQueue,
     kind,
+    deferralRule,
+    lastSlotAt: scheduleKnown ? (input.lastSlotAt as number) : null,
   };
 }
 
@@ -701,6 +770,84 @@ async function sendEmail(subject: string, text: string) {
 }
 
 const STALL_TITLE_PREFIX = "STALL: publishing stopped";
+
+/** A deploy that finished without shipping all three Workers. */
+const DEPLOY_TITLE_PREFIX = "STALL: a deploy did not ship every Worker";
+
+/**
+ * The last completed deploy run, and the conclusions of its three deploy steps.
+ *
+ * Null when the run or its jobs cannot be read: an unreadable deploy is not a shipped one, and it is
+ * not a half deploy either - the guard stays quiet rather than closing an issue on a failed read.
+ */
+async function readLastDeployShipment(): Promise<DeployShipment | null> {
+  try {
+    const runs = await githubFetch("/actions/workflows/deploy-cloudflare.yml/runs?per_page=5");
+    if (!runs) return null;
+    if (!runs.ok) throw new Error("the deploy run list answered HTTP " + runs.status);
+    const listing = (await runs.json()) as { workflow_runs?: Array<{ id?: number; status?: string | null; conclusion?: string | null; created_at?: string | null }> };
+    const last = (listing.workflow_runs ?? []).find((run) => run.status === "completed");
+    if (!last) return null;
+    const jobs = await githubFetch("/actions/runs/" + String(last.id ?? "") + "/jobs?per_page=10");
+    if (!jobs) return null;
+    if (!jobs.ok) throw new Error("the deploy job list answered HTTP " + jobs.status);
+    const jobListing = (await jobs.json()) as { jobs?: Array<{ steps?: Array<{ name?: string | null; conclusion?: string | null; status?: string | null }> }> };
+    const steps = (jobListing.jobs ?? []).flatMap((job) => job.steps ?? []);
+    return readDeployShipment({ run: last, steps });
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy shipment skipped: the deploy run could not be read (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
+/** Production serving a commit that is not main's head. */
+const DEPLOY_LAG_TITLE_PREFIX = "STALL: production is behind main";
+
+/**
+ * Production's own answer about the commit it serves, against main's head.
+ *
+ * The site is asked, not a run: /api/health reports the commit the Worker is running, and main's head
+ * comes from the API. Null when neither can be read - an unreadable pair is not a lag and not a pass,
+ * and it must not clear a lag that is already open.
+ */
+async function readDeployLag(): Promise<{ verdict: DeployLagVerdict; stateUnreadable: boolean; persistenceFailed: boolean; loud: boolean } | null> {
+  try {
+    const origin = (configured(process.env.ZIKR_PUBLIC_ORIGIN) ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
+    const healthResponse = await fetch(origin + "/api/health", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const health = healthResponse.ok ? await healthResponse.json().catch(() => null) : null;
+    const mainResponse = await githubFetch("/commits/main");
+    const mainCommit = mainResponse && mainResponse.ok
+      ? ((await mainResponse.json().catch(() => ({}))) as { sha?: string }).sha ?? null
+      : null;
+    const stateRead = await readDeployLagStateResult();
+    const verdict = evaluateDeployLag({
+      servedCommit: readServedCommit(health),
+      mainCommit: typeof mainCommit === "string" ? mainCommit : null,
+      previous: stateRead.state,
+      now: Date.now(),
+    });
+    // The grace lives in storage so it survives between runs. Only a served commit equal to main's
+    // head clears it; an unreadable pair leaves whatever was there alone. An unreadable STATE STORE
+    // is a third case and must not be read as a fresh start - see planDeployLagPersistence.
+    const plan = planDeployLagPersistence({ verdict, stateReadable: stateRead.readable, hasStoredState: Boolean(stateRead.state) });
+    if (plan.note) console.log((plan.loud ? "::error::" : "::warning::") + "[publish-stall-guard] " + plan.note);
+    let persistenceFailed = false;
+    if (plan.write !== undefined) {
+      if (!(await writeDeployLagState(plan.write))) {
+        persistenceFailed = true;
+        console.log("::error::[publish-stall-guard] the deploy lag state could not be " + (plan.write ? "written" : "cleared") + ", so " + (plan.write ? "this lag's grace can never elapse" : "the next lag would inherit this one's clock") + ". Failing loudly rather than going quiet.");
+      }
+    }
+    return { verdict, stateUnreadable: !stateRead.readable, persistenceFailed, loud: plan.loud };
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy lag skipped: production could not be compared to main (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
 
 function githubEnv() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
@@ -837,11 +984,27 @@ export async function reportCachePurgeFailure(
     "This is not a publishing stall: the queue is fine. The issue closes itself when a later purge succeeds.",
   ].join("\n");
   console.error("[publish-stall-guard] CACHE PURGE FAILING: " + live.error);
-  console.log("::error::The cache purge failed after a publish, so a published change is not visible on the site. " + live.error);
+  // A warning, not an error annotation. This guard does not fail on a stored purge record - the
+  // exit paths are the unreadable queue, the empty slot, the stall verdict and an uncaught throw -
+  // so an ::error:: here was an annotation that looked like a failure while the step stayed green.
+  // On 22 December that line was read as the cause of a red Quality Gate twice: once by a lane
+  // looking at a green run, once by a lane looking at a red run whose real failure was a different
+  // test. It says what it is: a stored record, with its timestamp, reported and not a verdict.
+  console.log(
+    "::warning::The cache purge failed after a publish, so a published change is not visible on the site. " +
+      "Reported from the stored record at " + live.at + "; this guard does not fail on it. " + live.error,
+  );
   return deps.openOrUpdate(CACHE_PURGE_TITLE_PREFIX + " (" + live.at.slice(0, 16) + "Z)", body, CACHE_PURGE_TITLE_PREFIX);
 }
 
 async function main() {
+  // Before the first read, not after it. This guard reads the queue through
+  // supabaseServerAdminRequest, which routes on QUEUE_BACKEND, and the Postgres branch needs a
+  // driver registered by whoever runs it. Without this line the guard took the Supabase path every
+  // hour, which answered 402 exceed_egress_quota, so the guard failed its own runs with "could not
+  // read the publish queue" and filed no stall - blind for as long as the restriction lasts. A
+  // guard that cannot read the queue is not a guard, and the fix is the line the publisher has.
+  await installQueueBackend("[publish-stall-guard]");
   const graceMinutes = nonNegative("STALL_GRACE_MINUTES", 90);
   const silenceHours = positive("STALL_SILENCE_HOURS", 14);
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
@@ -1053,8 +1216,93 @@ async function main() {
     if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
   }
 
+  // A deploy that finished without shipping all three Workers, as its own named condition.
+  //
+  // The guard used to be satisfied by a secret being present. On 2026-12-22 the purge-secret step
+  // failed, the admin Worker and the cron-trigger Worker were skipped, and nothing said so: the
+  // secret was set, the run was red, and the two facts never met. This reads the run's own record of
+  // its steps instead - a skipped deploy is not a shipped Worker - so a green guard cannot sit
+  // beside a half deploy.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const shipment = await readLastDeployShipment();
+    if (shipment) {
+      if (!shipment.shipped) {
+        const deployBody = [
+          shipment.reason,
+          "",
+          ...shipment.workers.map((entry) => "- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run")),
+          "",
+          "What this means: a Worker that did not deploy is still serving its previous version. The public Worker can ship in the same run, so production can be newer than the admin surface and the cron surface at the same time.",
+          "",
+          "This is not a publishing stall: the queue is untouched. The issue closes itself when a deploy ships all three Workers.",
+        ].join("\n");
+        const deployResult = await openOrUpdateStallIssue(
+          "STALL: a deploy did not ship every Worker" + (shipment.runId ? " (run " + shipment.runId + ")" : ""),
+          deployBody,
+          DEPLOY_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + deployResult);
+      } else {
+        const deployClosed = await closeStallIssues(
+          "The last deploy shipped every Worker: " + shipment.reason + " Closing.",
+          DEPLOY_TITLE_PREFIX,
+        );
+        if (!deployClosed.includes("none open")) console.log("[publish-stall-guard] " + deployClosed);
+      }
+    }
+  }
+
+  // Production behind main, as its own named condition.
+  //
+  // Every reading of a deploy's colour failed on 2026-12-22: a red run that had shipped, a green run
+  // that had not, a cancelled run that shipped everything, a half deploy that skipped two Workers,
+  // and a guard green because a secret existed. The fact a person cares about is one line lower -
+  // what the site serves, and whether that is what main holds - so the condition is that difference.
+  // The shipment of the last deploy run is the explanation in the body, not the trigger.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const lag = await readDeployLag();
+    if (lag) {
+      if (lag.verdict.report) {
+        const shipment = await readLastDeployShipment();
+        const lines = [
+          lag.verdict.reason + ".",
+          "",
+          "What the last deploy run did: " + (shipment ? shipment.reason : "the run could not be read"),
+        ];
+        if (shipment) {
+          for (const entry of shipment.workers) {
+            lines.push("- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run"));
+          }
+        }
+        lines.push(
+          "",
+          "This is not a publishing stall: the queue is untouched. Production can serve an older commit while every run is green, and that is the state this names. The issue closes itself when /api/health serves main's head.",
+        );
+        const lagResult = await openOrUpdateStallIssue(
+          "STALL: production is behind main (" + (lag.verdict.servedCommit ?? "unknown").slice(0, 12) + ")",
+          lines.join("\n"),
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + lagResult);
+      } else if (!lag.verdict.behind) {
+        const lagClosed = await closeStallIssues(
+          "Production serves main again: " + lag.verdict.reason + ". Closing.",
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        if (!lagClosed.includes("none open")) console.log("[publish-stall-guard] " + lagClosed);
+      }
+      // A guard that cannot tell how long production has been behind, or cannot store what it found,
+      // must not end green: that is the silence this condition exists to break. The issue above is
+      // still opened when it can be; the exit code carries the part the issue cannot say.
+      if (lag.persistenceFailed || lag.loud) {
+        process.exitCode = 1;
+      }
+    }
+  }
+
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const { lateRows, silenceMs, stalled, kind } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const lastSlotAt = slotCoverage.latestSlotAt ? Date.parse(slotCoverage.latestSlotAt) : null;
+  const { lateRows, silenceMs, stalled, kind, deferralRule } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt, lastSlotAt });
   const retired = retiredQueuedRows(queued);
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
 
@@ -1074,7 +1322,7 @@ async function main() {
     authLookbackHours,
     queuedRows: queued.length,
     retiredRows: retiredRows.length,
-    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
+    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at, reason: queuedRowReason(row) })),
     earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
     deferredQueuedRows: countDeferredQueuedRows(queued),
     retiredQueuedRows: retired.length,
@@ -1084,6 +1332,8 @@ async function main() {
     channels,
     stalled,
     stallKind: kind,
+    deferralRule,
+    lastSlotAt: lastSlotAt ? new Date(lastSlotAt).toISOString() : null,
     authFailures,
     slotCoverage,
   };
@@ -1099,8 +1349,13 @@ async function main() {
   const kindLine = kind === "publisher_stuck"
     ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
     : kind === "publisher_declining"
-      ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
-        + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The slots are being declined, not published."
+      ? deferralRule === "schedule"
+        ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history, and the scheduled slot at "
+          + (report.lastSlotAt ? String(report.lastSlotAt) : "an unreadable time")
+          + " has passed since the last publish at " + (report.lastPublishedAt ?? "an unreadable time")
+          + ". A slot came and went and nothing went out for it. The slots are being declined, not published."
+        : "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
+          + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The publish schedule could not be read this run, so the fixed six-hour threshold applied rather than a slot comparison. The slots are being declined, not published."
     : kind === "nothing_due"
       ? "nothing due - no row is past due, so the publisher was right to publish nothing. "
         + (retired.length > 0
@@ -1253,7 +1508,10 @@ async function main() {
     ...(retired.length
       ? ["Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
       : []),
-    ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
+    ...lateRows.map((row) => {
+      const why = queuedRowReason(row);
+      return "  - " + row.scheduled_at + "  " + (row.title ?? row.id) + "\n    why: " + (why ?? "no reason recorded on the row");
+    }),
     ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
     ...(authFailures.length ? ["Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",

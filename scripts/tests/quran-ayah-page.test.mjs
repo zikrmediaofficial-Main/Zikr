@@ -59,7 +59,12 @@ assert.match(quranServer, /text_en_edition/, "Quran data mapping must preserve e
 
 assert.match(hadithPage, /<ShareButton/, "Hadith detail page must use the functional share control");
 assert.doesNotMatch(hadithPage, /Share2/, "Hadith detail page must not retain an inert share button");
-assert.match(hadithPage, /parsePositiveIntegerRouteSegment\(hadithNumber\)/, "Hadith route IDs must use the shared decimal parser");
+// The hadith segment stopped being a positive integer on 22 December: most of Sahih Muslim's numbers
+// carry a letter (969b, 2243d), so the route reads it through the shared segment rule instead. The
+// contract this line protects is unchanged - the segment must go through one shared rule and must not
+// be coerced - so the assertion follows the rule rather than the function name.
+assert.match(hadithPage, /hadithNumberSegment\(hadithNumber\)/, "Hadith route IDs must use the shared segment rule");
+assert.doesNotMatch(hadithPage, /parsePositiveIntegerRouteSegment/, "the hadith number is text now, not a positive integer");
 assert.doesNotMatch(hadithPage, /Number\(hadithNumber\)|parseInt\(hadithNumber/, "Hadith route must not coerce hexadecimal, exponent, or trailing non-numeric path characters");
 
 assert.match(quranTypes, /surahNumber\?: number/, "Quran search results must retain their canonical surah number");

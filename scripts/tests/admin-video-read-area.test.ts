@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join, relative, resolve } from "node:path";
 import {
   ADMIN_PERMISSIONS,
@@ -7,7 +8,11 @@ import {
   type AdminRole,
 } from "../../src/lib/access/admin-permissions";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+import { aliasRoutes as aliasRoutesOf, assertVideoReadDoor } from "./admin-page-shape.mjs";
+
+// main made this read comment-blind: a guard that matches prose about a guard passes on a file
+// that never calls it. The helper below takes this same read, so it inherits that.
+const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const VIDEO_ROOT = "src/app/(ar)/admin/video";
 
 function pageRoutes(dir: string): string[] {
@@ -53,8 +58,10 @@ const routes = pageRoutes(VIDEO_ROOT);
 assert.ok(routes.length >= 10, `expected the video area to have at least ten pages, found ${routes.length}`);
 for (const route of routes) {
   const source = read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`);
-  assert.match(source, /requireAdminPermission\(["']video\.read["']\)/, `${route} must render on video.read`);
-  assert.doesNotMatch(source, /requireAdminPermission\(["']video\.manage["']\)/, `${route} must not require video.manage to render`);
+  // The room-or-alias rule lives in admin-page-shape.mjs: an alias has to redirect to a page that
+  // renders on video.read, so the door still has a lock behind it. One copy of that rule, because
+  // every conversion has to teach the same shape.
+  assertVideoReadDoor({ route, source, read });
 }
 
 // 4. Every page in the area has a navigation entry, and that entry asks for a permission the
@@ -62,7 +69,8 @@ for (const route of routes) {
 //    Detail routes are reached from their list, so they are exempt from the door check and keep
 //    the read assertion above.
 const navigation = read("src/features/admin/config/navigation.ts");
-for (const route of routes.filter((route) => !route.includes("["))) {
+const aliasRoutes = aliasRoutesOf(routes, read);
+for (const route of routes.filter((route) => !route.includes("[") && !aliasRoutes.has(route))) {
   const entry = new RegExp(`\\{ href: "${route.replace(/[[\]]/g, "\\$&")}", label: "[^"]*", permission: "([^"]+)"`);
   const match = navigation.match(entry);
   assert.ok(match, `${route} has no navigation entry`);
@@ -79,10 +87,24 @@ const writeGuards = [
   "src/app/api/admin/video/publish-defaults/route.ts",
   "src/app/api/admin/video/requests/[id]/master/route.ts",
 ];
+// A file that both reads and writes carries both permissions now, so the rule is per
+// handler rather than per file: every mutating handler asks for video.manage and none of
+// them accepts video.read. A file-level check passed only while a GET and a POST in the
+// same file were forced to agree on one permission.
+const HANDLER = /export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g;
 for (const file of writeGuards) {
   const source = read(file);
-  assert.match(source, /video\.manage/, `${file} writes, so it must keep asking for video.manage`);
-  assert.ok(!source.includes("video.read"), `${file} must not accept the read permission for a write`);
+  const marks = [...source.matchAll(HANDLER)];
+  assert.ok(marks.length > 0, `${file} exports no handler`);
+  for (const [index, mark] of marks.entries()) {
+    const body = source.slice(mark.index, marks[index + 1]?.index ?? source.length);
+    if (mark[1] === "GET") {
+      assert.ok(body.includes("video.read"), `${file} GET must ask for video.read`);
+      continue;
+    }
+    assert.match(body, /video\.manage/, `${file} ${mark[1]} writes, so it must keep asking for video.manage`);
+    assert.ok(!body.includes("video.read"), `${file} ${mark[1]} must not accept the read permission for a write`);
+  }
 }
 for (const file of ["src/app/(ar)/admin/system-actions.ts", "src/app/(ar)/admin/omnis/actions.ts"]) {
   const source = read(file);
@@ -135,7 +157,7 @@ assert.match(requestsClient, /disabled=\{!canManage \|\|/, "the bulk approval is
 assert.match(requestsClient, /\{canManage && request\.status === "failed"/, "retry is not offered to a reader");
 assert.match(requestsClient, /\{canManage && request\.status === "completed"/, "approval is not offered to a reader");
 
-const clipsPage = read("src/app/(ar)/admin/video/clips/page.tsx");
+const clipsPage = read("src/features/admin/components/video-clips-panel.tsx");
 assert.match(clipsPage, /canManage=\{videoAreaAccess\(admin\.role\)\.canManage\}/, "the clips page passes canManage down");
 const clipsClient = read("src/features/admin/video-studio/components/admin-video-clips-client.tsx");
 assert.match(clipsClient, /hidden=\{!canManage\}/, "the clip registration form is not shown to a reader");
@@ -169,7 +191,7 @@ assert.match(
 );
 assert.match(studioPage, /\{canManage \? <PurgeGeneratedVideosControl \/> : null\}/, "the purge control is not shown to a reader");
 
-const libraryPage = read("src/app/(ar)/admin/video/library/page.tsx");
+const libraryPage = read("src/features/admin/components/video-library-panel.tsx");
 for (const control of ["UseAsClipButton", "NextKidsEpisodeButton", "NextLaylEpisodeButton"]) {
   assert.ok(libraryPage.includes(`access.canManage && <${control}`) || libraryPage.includes(`access.canManage ? (\n                  <${control}`), `${control} writes, so a reader must not be offered it`);
 }
@@ -179,7 +201,7 @@ assert.match(libraryPage, /<ReadOnlyNote>/, "the library tells a reader why the 
 //    area once: eight routes, none of them video, one of them (/admin/videos) a route that has never
 //    existed. A sweep that measures a 404 and counts it as coverage is worse than a shorter list.
 const sweepList = JSON.parse(read("scripts/contrast-admin-pages.json")) as { pages: string[] };
-for (const route of routes.filter((route) => !route.includes("["))) {
+for (const route of routes.filter((route) => !route.includes("[") && !aliasRoutes.has(route))) {
   assert.ok(
     sweepList.pages.includes(route),
     `${route} is a video page the contrast sweep does not measure; add it to scripts/contrast-admin-pages.json`,

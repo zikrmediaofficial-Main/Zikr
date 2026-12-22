@@ -27,6 +27,14 @@
  * Free tier is a hard ceiling: the script reads the account's own usage first and refuses to start
  * if it cannot cover the batch. It never upgrades the plan, and it has no code path that could.
  *
+ * 2026-12-21: the ceiling was reached - 29.4 of 25 credits, "no films will be uploaded and the plan
+ * will not be upgraded" - and the promo path was the last thing still pointing at Cloudinary. So
+ * there is a second backend. `--release <id>` uploads the same files to a GitHub release, records
+ * `release_asset` and the file's sha256 in the manifest exactly as the film manifests do, and needs
+ * no Cloudinary credential at all. The order is unchanged and so is the rule: upload, then write
+ * the manifest from what the upload returned. An item with neither a `cloudinary` nor a `release`
+ * block is an item that was not uploaded.
+ *
  * Usage:
  *   CLOUDINARY_CLOUD_NAME=... CLOUDINARY_API_KEY=... CLOUDINARY_API_SECRET=... \
  *     SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
@@ -51,6 +59,7 @@ import { pathToFileURL } from "node:url";
 
 export const MANIFEST_PATH = "src/features/promos/data/promo-library.json";
 const API = "https://api.cloudinary.com/v1_1";
+const RELEASE_REPO = process.env.PROMO_RELEASE_REPO || "zikrmediaofficial-Main/Zikr";
 
 /** What the account says it has used. Throws rather than guessing when the shape is unrecognisable. */
 export function parseUsage(payload) {
@@ -122,10 +131,20 @@ export function mergeUploads(manifest, uploaded, failedSlug, now) {
     const video = uploaded.find((entry) => entry.slug === item.slug && entry.kind === "video");
     const silent = uploaded.find((entry) => entry.slug === item.slug && entry.kind === "silent");
     if (!video) continue;
-    item.cloudinary = {
-      video: { public_id: video.publicId, secure_url: video.secureUrl, bytes: video.bytes },
-      silent: silent ? { public_id: silent.publicId, secure_url: silent.secureUrl, bytes: silent.bytes } : null,
-    };
+    if (video.release) {
+      // The release backend writes its own block and never touches `cloudinary`: an item that has
+      // both would be a claim that the same film is on two hosts, which this run cannot know.
+      item.release = {
+        video: { asset: video.release.asset, bytes: video.release.bytes, sha256: video.release.sha256 },
+        silent: silent ? { asset: silent.release.asset, bytes: silent.release.bytes, sha256: silent.release.sha256 } : null,
+        url: video.secureUrl,
+      };
+    } else {
+      item.cloudinary = {
+        video: { public_id: video.publicId, secure_url: video.secureUrl, bytes: video.bytes },
+        silent: silent ? { public_id: silent.publicId, secure_url: silent.secureUrl, bytes: silent.bytes } : null,
+      };
+    }
     // The row is the film's parent in the queue's own terms; without it the publish path has nothing
     // to reference, and the library shows "uploaded, record not written" rather than "ready".
     if (video.requestId) item.request_id = video.requestId;
@@ -264,8 +283,81 @@ async function uploadOne({ cloud, auth, entry, slug }) {
   return { slug, kind: entry.kind, publicId, secureUrl: payload.secure_url, bytes: Number(payload.bytes ?? bytes.length) };
 }
 
+/**
+ * The same film, on a GitHub release.
+ *
+ * The bytes are hashed here rather than trusted from the manifest, because the manifest is what
+ * this function is about to write: a record that says "this asset is that file" has to come from
+ * the file. The name carries the first eight characters of the hash so two renders of the same slug
+ * cannot overwrite each other silently, which is what a bare `<slug>.mp4` would do.
+ */
+async function uploadToRelease({ token, releaseId, entry, slug }) {
+  const bytes = readFileSync(entry.path);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const assetName = slug + "-" + entry.kind + "-" + sha256.slice(0, 8) + ".mp4";
+  const response = await fetch(
+    "https://uploads.github.com/repos/" + RELEASE_REPO + "/releases/" + releaseId +
+      "/assets?name=" + encodeURIComponent(assetName),
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "video/mp4",
+        "Content-Length": String(bytes.length),
+      },
+      body: bytes,
+    },
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.id) {
+    throw new Error(payload?.message || "release upload failed (HTTP " + response.status + ")");
+  }
+  return {
+    slug,
+    kind: entry.kind,
+    assetId: payload.id,
+    assetName: payload.name ?? assetName,
+    bytes: Number(payload.size ?? bytes.length),
+    sha256,
+    secureUrl: payload.browser_download_url,
+    release: { asset: payload.name ?? assetName, bytes: Number(payload.size ?? bytes.length), sha256 },
+  };
+}
+
+/**
+ * The release is named by tag, the way the film uploader names it, so the promo path and the film
+ * path cannot drift onto different destinations. Created if absent, which is what the film uploader
+ * does too; a release is a public archive, not a resource that needs a decision before it exists.
+ */
+async function resolveReleaseId({ token, tag }) {
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+  const lookup = await fetch(
+    "https://api.github.com/repos/" + RELEASE_REPO + "/releases/tags/" + encodeURIComponent(tag),
+    { headers },
+  );
+  if (lookup.ok) return (await lookup.json()).id;
+  if (lookup.status !== 404) throw new Error("release lookup failed (HTTP " + lookup.status + ")");
+  const created = await fetch("https://api.github.com/repos/" + RELEASE_REPO + "/releases", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ tag_name: tag, name: tag, body: "media archive", draft: false, prerelease: false }),
+  });
+  const payload = await created.json().catch(() => ({}));
+  if (!created.ok || !payload.id) throw new Error(payload?.message || "could not create release " + tag);
+  return payload.id;
+}
+
+async function deleteReleaseAsset({ token, assetId }) {
+  const response = await fetch(
+    "https://api.github.com/repos/" + RELEASE_REPO + "/releases/assets/" + assetId,
+    { method: "DELETE", headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } },
+  );
+  return response.ok;
+}
+
 function parseArgs(argv) {
-  const args = { sourceDir: "public/promos", dryRun: false, only: "", rendererCommit: "", rowsOnly: false };
+  const args = { sourceDir: "public/promos", dryRun: false, only: "", rendererCommit: "", rowsOnly: false, release: "" };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     if (flag === "--dry-run") args.dryRun = true;
@@ -274,6 +366,7 @@ function parseArgs(argv) {
     else if (flag === "--manifest") args.manifest = argv[++index];
     else if (flag === "--only") args.only = argv[++index] ?? "";
     else if (flag === "--renderer-commit") args.rendererCommit = argv[++index] ?? "";
+    else if (flag === "--release") args.release = argv[++index] ?? "";
   }
   return args;
 }
@@ -340,6 +433,98 @@ async function main() {
     writeFileSync(manifestPath + ".tmp", JSON.stringify(next, null, 2) + "\n");
     renameSync(manifestPath + ".tmp", manifestPath);
     console.log("تم. " + done.length + " سجلًا مكتوبًا. الملفات لم تُرفع ولم تُلمس.");
+    return;
+  }
+
+  if (args.release) {
+    const token = (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "").trim();
+    if (!token) {
+      console.error("GH_TOKEN أو GITHUB_TOKEN مطلوبة لوضع --release. لا يوجد مسار بديل.");
+      process.exitCode = 1;
+      return;
+    }
+    const supabaseRelease = supabaseConfig();
+    if (!supabaseRelease) {
+      console.error("SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY مطلوبة: كل فيلم يُرفع يجب أن يُكتب له سجل طلب.");
+      process.exitCode = 1;
+      return;
+    }
+    if (!args.rendererCommit) {
+      console.warn("تنبيه: --renderer-commit غير ممرر، فالسجل سيقول rendererCommit: null بدل اختلاق قيمة.");
+    }
+    let releaseId;
+    try {
+      releaseId = await resolveReleaseId({ token, tag: args.release });
+      console.log("الإصدار: " + args.release + " (" + releaseId + ")");
+    } catch (error) {
+      console.error("تعذر إيجاد أو إنشاء الإصدار " + args.release + ": " + (error instanceof Error ? error.message : String(error)));
+      process.exitCode = 1;
+      return;
+    }
+    const uploadedOnRelease = [];
+    const releaseNow = new Date().toISOString();
+    const releaseBySlug = new Map();
+    for (const entry of plan.uploads) {
+      const current = releaseBySlug.get(entry.slug) ?? {};
+      current[entry.kind] = entry;
+      releaseBySlug.set(entry.slug, current);
+    }
+    const stopRelease = (slug, message) => {
+      const next = mergeUploads(manifest, uploadedOnRelease, slug, releaseNow);
+      writeFileSync(manifestPath + ".tmp", JSON.stringify(next, null, 2) + "\n");
+      renameSync(manifestPath + ".tmp", manifestPath);
+      console.error(message);
+      console.error("رُفع " + uploadedOnRelease.length + " فيلمًا من " + releaseBySlug.size + ". المانيفست يسمّي ما اكتمل فقط.");
+      process.exitCode = 1;
+    };
+    for (const [slug, entries] of releaseBySlug) {
+      const item = (manifest.items ?? []).find((candidate) => candidate.slug === slug);
+      if (!item || !entries.video) continue;
+      let videoResult = null;
+      let silentResult = null;
+      try {
+        videoResult = await uploadToRelease({ token, releaseId, entry: entries.video, slug });
+        if (entries.silent) silentResult = await uploadToRelease({ token, releaseId, entry: entries.silent, slug });
+        console.log("  uploaded " + entries.video.name + " -> " + videoResult.assetName);
+      } catch (error) {
+        stopRelease(slug, "توقف الرفع عند " + (entries.video?.name ?? slug) + ": " + (error instanceof Error ? error.message : String(error)));
+        return;
+      }
+      let requestId = typeof item.request_id === "string" && item.request_id ? item.request_id : null;
+      if (!requestId) {
+        try {
+          requestId = await createRequestRow(
+            supabaseRelease,
+            requestRowPayload(item, videoResult, videoResult.sha256, args.rendererCommit, manifest.version),
+          );
+          console.log("  row " + requestId + " for " + slug);
+        } catch (error) {
+          // No parent, no file: remove what this item uploaded so the failure leaves nothing behind.
+          const removed = [];
+          if (videoResult) removed.push(await deleteReleaseAsset({ token, assetId: videoResult.assetId }));
+          if (silentResult) removed.push(await deleteReleaseAsset({ token, assetId: silentResult.assetId }));
+          // Which of the two states this leaves matters as much as the error: a release asset with no
+          // row is a film nobody can find, a row with no asset is a card that plays nothing. Say which
+          // files went, which stayed, and whether a row exists - an error alone leaves no evidence.
+          const assetNames = [videoResult?.assetName, silentResult?.assetName].filter(Boolean);
+          const stayed = assetNames.filter((_, index) => !removed[index]);
+          const cleanedUp = assetNames.filter((_, index) => removed[index]);
+          stopRelease(slug, "تعذر كتابة سجل الطلب لـ " + slug + ": " + (error instanceof Error ? error.message : String(error)) +
+            " | الملفات التي رُفعت: " + (assetNames.join(", ") || "لا شيء") +
+            " | حُذفت: " + (cleanedUp.join(", ") || "لا شيء") +
+            (stayed.length
+              ? " | بقيت على الإصدار: " + stayed.join(", ") + " — احذفها يدويًا، لا يوجد سجل يقود إليها."
+              : " | لم يبق ملف على الإصدار، والسجل لم يُكتب: لا أثر لهذا التشغيل على الإصدار."));
+          return;
+        }
+      }
+      uploadedOnRelease.push({ ...videoResult, requestId, manifestSha256: videoResult.sha256 });
+      if (silentResult) uploadedOnRelease.push({ slug, kind: "silent", ...silentResult });
+    }
+    const nextRelease = mergeUploads(manifest, uploadedOnRelease, null, releaseNow);
+    writeFileSync(manifestPath + ".tmp", JSON.stringify(nextRelease, null, 2) + "\n");
+    renameSync(manifestPath + ".tmp", manifestPath);
+    console.log("تم. " + uploadedOnRelease.length + " ملفًا على الإصدار " + args.release + " (" + releaseId + ")، والمانيفست مكتوب من رد الرفع.");
     return;
   }
 

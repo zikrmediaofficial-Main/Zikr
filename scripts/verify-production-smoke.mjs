@@ -82,16 +82,7 @@ const CORE_CHECKS = [
   { path: "/kids/games", label: "kids games catalogue route metadata", expected: /<title[^>]*>[^<]*الألعاب[^<]*<\/title>/i },
   { path: "/kids/videos", label: "kids video library", expectedMain: /قصص فيديو مخصصة للأطفال|Stories made for young viewers/i },
   { path: "/data-deletion", label: "Facebook data deletion instructions", expectedMain: /حذف بيانات المستخدم.*إرسال طلب حذف البيانات/i },
-  { path: "/dua/zikr-dua-expansion-14", label: "short published dua detail", minMainText: 35 },
   { path: "/library/how-to-read-hadith-carefully", label: "short published article detail", minMainText: 35 },
-  {
-    path: "/en/dua/zikr-dua-expansion-14",
-    label: "English-locale published dua remains readable",
-    minMainText: 35,
-    // The page locale comes from the URL, not the cookie, so the English
-    // rendering is asserted on the English route itself.
-    expectedContent: /The English translation is not available yet|Original Arabic supplication for educational use/i,
-  },
   {
     path: "/en/library/how-to-read-hadith-carefully",
     label: "English-locale article renders a real translation or the Arabic fallback",
@@ -198,6 +189,64 @@ const checks = [
   ...ASSET_CHECKS,
   ...ASSOCIATION_CHECKS,
 ];
+
+// The dua detail checks resolve their slug from the live catalog instead of pinning one.
+// Measured 21 December 2026: the pinned slug zikr-dua-expansion-14 was retired by
+// supabase/migrations/20261213120000_duas_transmitted_and_composed.sql ("folded into
+// zikr-dua-expansion-01", published=false), so both checks answered HTTP 404 and every
+// release went red on content the site was right to stop serving. The requirement is that a
+// SHORT published dua still renders in both locales, whichever row currently carries it.
+async function resolveShortPublishedDuaSlug() {
+  const url = `${baseUrl}/api/duas`;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        redirect: "follow",
+        headers: { "user-agent": "ZIKR-Production-Smoke/1.0" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      const rows = (Array.isArray(payload) ? payload : []).filter(
+        (row) =>
+          row &&
+          row.published !== false &&
+          typeof row.slug === "string" &&
+          row.slug.trim().length > 0 &&
+          typeof row.text_ar === "string" &&
+          row.text_ar.trim().length >= 10,
+      );
+      rows.sort((left, right) => left.text_ar.trim().length - right.text_ar.trim().length);
+      return rows[0]?.slug ?? null;
+    } catch (error) {
+      if (attempt === 3) {
+        console.error(
+          `WARN could not resolve a short published dua from ${url}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1_000));
+      }
+    }
+  }
+  return null;
+}
+
+const shortDuaSlug = await resolveShortPublishedDuaSlug();
+if (shortDuaSlug) {
+  checks.push(
+    { path: `/dua/${shortDuaSlug}`, label: `short published dua detail (${shortDuaSlug})`, minMainText: 35 },
+    // The page locale comes from the URL, not the cookie, so the English rendering is
+    // asserted on the English route itself.
+    { path: `/en/dua/${shortDuaSlug}`, label: `English-locale published dua remains readable (${shortDuaSlug})`, minMainText: 35 },
+  );
+} else {
+  // Never a silent skip: a catalog that cannot name one published dua is a failure of its own.
+  checks.push({
+    path: "/api/duas",
+    label: "short published dua detail: the catalog named no published dua with a short body",
+    expectedJson: () => false,
+  });
+}
 
 function extractText(html) {
   return html

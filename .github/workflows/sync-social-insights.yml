@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/sync-social-insights.yml"
       - "scripts/jobs/social-publishing.ts"
+      - "scripts/jobs/run-step-summary.ts"
       - "scripts/run-background-jobs.ts"
       - "src/features/social/services/youtube-post-insights.ts"
       - "src/features/social/services/youtube-public-metrics.ts"

@@ -4,7 +4,7 @@ import { AdminSectionHub } from "@/features/admin/components/admin-section-hub";
 export const dynamic = "force-dynamic";
 
 export default async function AudioDashboardPage() {
-  await requireAdminPermission("audio.manage");
+  await requireAdminPermission("audio.read");
   return (
     <AdminSectionHub
       eyebrow="إدارة الصوت"

@@ -170,6 +170,9 @@ export async function requestVideoAutomationRunAction() {
     await dispatchGitHubWorkflow("generate-ai-video.yml", {
       batch_size: String(batchSize),
       urgent: "true",
+      // Who started it, written to the run summary: the runs list labels this and the cron Worker's
+      // dispatch identically, so the origin has to travel with the request.
+      dispatch_origin: "admin-run-now",
     });
 
     const dispatchedAt = new Date().toISOString();

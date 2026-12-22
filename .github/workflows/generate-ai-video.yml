@@ -1,5 +1,10 @@
 name: ZIKR Autonomous AI Video Worker
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Autonomous AI Video Worker"
+
 on:
   # The Worker in workers/cron-trigger dispatches this workflow at 03:17, 09:17, 15:17 and
   # 21:17Z, and it is punctual: measured 2026-12-16, its dispatch landed at 09:20:25Z while the
@@ -35,6 +40,11 @@ on:
         required: false
         default: ""
         type: string
+      dispatch_origin:
+        description: "Who started this run: the cron Worker sets cron-worker, the admin Run Now control sets admin-run-now, a bare API dispatch leaves it empty. Written to the run summary so a person and an automation are distinguishable without inferring from timestamps."
+        required: false
+        default: ""
+        type: string
       alert_self_test:
         description: "Send one forced alert through every configured channel and stop (proof run, no generation)"
         required: false
@@ -47,7 +57,11 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # Write, not read: a rendered film is uploaded to this repository's media release, and GitHub
+  # refuses a release asset upload to a read-only token. Measured on 2026-12-20 - the first run with
+  # the release upload path logged "No GH_TOKEN or GITHUB_TOKEN for the media release" and every
+  # film fell back to Cloudinary.
+  contents: write
   # The queue-failure alert's issue channel opens an issue with this token, so a
   # failed video reaches a person instead of ending as a log line.
   issues: write
@@ -120,8 +134,19 @@ jobs:
       AUTO_VIDEO_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL: "false"
+      # Who approves a finished film: a person, or the four gates. Off unless the repository
+      # variable says otherwise, so an unset or unreadable value fails closed - the predicate
+      # only runs when this is explicitly something other than 0/false/off/no/disabled.
+      VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'false' }}
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
+      # The queue gateway is off until the repository variable QUEUE_GATEWAY_URL is set, and this
+      # line is why turning it on is a variable rather than a second commit. While the variable is
+      # unset it expands to an empty string, queueStoreMode() trims and tests for a non-empty value,
+      # so it stays on Supabase and the factory behaves exactly as it does today. Turning it on is
+      # setting the variable to the Worker URL; turning it off is deleting it. The secret that goes
+      # with it is scoped to the step that runs the queue, like every other secret in this job.
+      QUEUE_GATEWAY_URL: ${{ vars.QUEUE_GATEWAY_URL }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
       # The publishing cadence is four films a day, so one window may seed four. This is the
       # ceiling, not the target: the daily target lives in the admin setting
@@ -155,6 +180,25 @@ jobs:
       VIDEO_AUDIO_BITRATE: "192k"
       VERIFY_VIDEO_RUNTIME_TOOLS: "true"
     steps:
+      # The runs list cannot tell a person from the cron Worker: both arrive as workflow_dispatch,
+      # and on 21 December every run of this workflow sat at :20:25 because the Worker dispatches it
+      # at :17. Reading that pattern is inference; this line makes it a fact on the run's own page.
+      - name: Say who started this run
+        shell: bash
+        env:
+          DISPATCH_ORIGIN: ${{ github.event.inputs.dispatch_origin }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          origin="${DISPATCH_ORIGIN:-}"
+          if [ -z "$origin" ]; then
+            if [ "$EVENT_NAME" = "schedule" ]; then origin="github-schedule"; else origin="unspecified-dispatch"; fi
+          fi
+          echo "dispatch origin: $origin" >> "$GITHUB_STEP_SUMMARY"
+          echo "workflow event: $EVENT_NAME, actor: $ACTOR" >> "$GITHUB_STEP_SUMMARY"
+          echo "[origin] $origin ($EVENT_NAME by $ACTOR)"
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -278,27 +322,30 @@ jobs:
         if: env.GEMINI_AUDIO_SMOKE_TEST == 'true'
         run: pnpm exec tsx scripts/verify-gemini-audio.ts
 
-      - name: Verify Supabase data-plane access
+      # The queue no longer leaves through the REST gateway, so a REST probe here would fail the run
+      # before the worker starts and prove nothing about the path it uses. From 2026-12-21 the project
+      # answers 402 exceed_egress_quota to every /rest/v1 call while the IPv4 pooler still answers
+      # psql, so the connection this step must prove is the one the writes actually use.
+      - name: Verify database access
         shell: bash
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
-          response_file="$(mktemp)"
-          status="$(curl -sS -o "$response_file" -w '%{http_code}' \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            "$SUPABASE_URL/rest/v1/quran_ayahs?select=id&limit=1")"
-          echo "Supabase REST quran_ayahs HTTP status: $status"
-          if [[ "$status" != "200" ]]; then
-            echo "Supabase data-plane authentication/configuration failed:" >&2
-            head -c 500 "$response_file" >&2 || true
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set, so the queue Postgres path cannot connect." >&2; exit 1; }
+          rows="$(psql "$SUPABASE_DB_URL" -tAc 'select count(*) from public.quran_ayahs')" || {
+            echo "::error::The database did not answer psql over SUPABASE_DB_URL, so QUEUE_BACKEND=postgres cannot work in this run." >&2
             exit 1
-          fi
+          }
+          echo "database quran_ayahs rows: ${rows:-0}"
 
 
       - name: Run autonomous queue
         env:
+          # The worker uploads each film's master and poster to the media release, so the job's
+          # token has to reach this step. Scoped here rather than job-level for the same reason the
+          # other secrets are: the CI gate rejects a job-level secret.
+          GH_TOKEN: ${{ github.token }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
@@ -311,6 +358,17 @@ jobs:
           ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
           ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # Read from the environment on purpose: readConfig() looks in admin_secrets first, and that
+          # lookup is a Supabase request that answers 402 once the project is restricted - so a job
+          # carrying only the URL would throw inside its first gateway call while looking up the
+          # secret it needs to make that call.
+          QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
+          # Every table this worker touches is in the queue boundary, so the queue goes straight to
+          # Postgres instead of the REST gateway that answers 402. run-background-jobs.ts registers
+          # the pg driver at startup (installQueueBackend) and SUPABASE_DB_URL is the pooler form the
+          # daily resource workflow already runs psql against, so this is the whole switch.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: pnpm background:jobs
 
       - name: Print run summary
@@ -326,22 +384,46 @@ jobs:
         if: always()
         shell: bash
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           WORKER_STATUS: ${{ job.status }}
           WORKER_RUN_ID: ${{ github.run_id }}
           WORKER_EVENT: ${{ github.event_name }}
         run: |
-          # Best effort: never fail the run because the status note could not be saved.
+          set -euo pipefail
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set; worker outcome cannot be recorded." >&2; exit 1; }
           now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          body="$(printf '{"key":"video_worker_last_run","value":{"status":"%s","runId":"%s","runUrl":"https://github.com/%s/actions/runs/%s","event":"%s","at":"%s"},"updated_at":"%s"}' \
-            "$WORKER_STATUS" "$WORKER_RUN_ID" "$GITHUB_REPOSITORY" "$WORKER_RUN_ID" "$WORKER_EVENT" "$now" "$now")"
-          curl -sS -o /dev/null -w 'admin status note HTTP %{http_code}\n' -X POST \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Content-Type: application/json" \
-            -H "Prefer: resolution=merge-duplicates,return=minimal" \
-            --data "$body" \
-            "$SUPABASE_URL/rest/v1/admin_settings?on_conflict=key" || true
+          if ! written="$(psql "$SUPABASE_DB_URL" -X -q -t -A -v ON_ERROR_STOP=1 \
+            -v worker_status="$WORKER_STATUS" \
+            -v worker_run_id="$WORKER_RUN_ID" \
+            -v github_repository="$GITHUB_REPOSITORY" \
+            -v worker_event="$WORKER_EVENT" \
+            -v recorded_at="$now" <<'SQL'
+          insert into public.admin_settings (key, value, updated_at)
+          values (
+            'video_worker_last_run',
+            jsonb_build_object(
+              'status', :'worker_status',
+              'runId', :'worker_run_id',
+              'runUrl', 'https://github.com/' || :'github_repository' || '/actions/runs/' || :'worker_run_id',
+              'event', :'worker_event',
+              'at', :'recorded_at'
+            ),
+            :'recorded_at'::timestamptz
+          )
+          on conflict (key) do update
+          set value = excluded.value,
+              updated_at = excluded.updated_at
+          returning key;
+          SQL
+          )"; then
+            echo "::error::Postgres failed while recording the worker outcome in admin_settings." >&2
+            exit 1
+          fi
+          if [[ "$written" != "video_worker_last_run" ]]; then
+            echo "::error::The Postgres write did not confirm admin_settings key video_worker_last_run." >&2
+            exit 1
+          fi
+          echo "Recorded worker outcome for the admin dashboard."
 
   # Proof run for the subtitle renderer, not the pipeline. It builds the libass this repository
   # pins, proves the library that actually loads, then draws one caption frame per category and

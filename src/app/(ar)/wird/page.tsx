@@ -61,7 +61,7 @@ export default async function WirdPage() {
         </p>
       </header>
 
-      <WirdDashboard />
+      <WirdDashboard locale={locale} />
     </Container>
   );
 }

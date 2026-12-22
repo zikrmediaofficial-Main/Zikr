@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const ADMIN_LIBRARY = "src/app/(ar)/admin/library/page.tsx";
+const ADMIN_LIBRARY = "src/features/admin/components/content-library-panel.tsx";
 const APP_DIR = "src/app";
 
 /**

@@ -158,6 +158,44 @@ export function clipFrameLook(base: FullFrameLook = DEFAULTS): FullFrameLook {
   return { ...base, clip: true, captionBottomFraction: CLIP_CAPTION_BOTTOM_FRACTION };
 }
 
+/**
+ * The longest film that is watched in the Shorts feed rather than on a watch page.
+ *
+ * YouTube classifies a video by its own format: square or vertical, three minutes or less, uploaded on or
+ * after 15 October 2024, is a Short - there is no separate upload and no way to opt out. A film at or under
+ * a minute is therefore consumed in a feed whose own interface covers the bottom of the frame, and its
+ * caption belongs in the band that interface leaves clear.
+ */
+export const SHORT_FORM_MAX_SECONDS = 60;
+
+/**
+ * The look a film draws with, chosen from the film's own shape.
+ *
+ * A vertical film at or under a minute is drawn with the clip band, because the version most people see is
+ * the one in the Shorts feed. Everything else - a horizontal film, a film over a minute, an episode - keeps
+ * the film band. This is decided at render time, not at publish time, so the file is right on whichever
+ * surface it lands on and needs no second upload to be readable in the feed.
+ *
+ * A clip is always the clip band, whatever its length, because a clip exists only to be published there.
+ */
+export function lookForFilmShape(input: {
+  width: number;
+  height: number;
+  durationSeconds: number;
+  clip?: boolean;
+  base?: FullFrameLook;
+}): FullFrameLook {
+  // The film band is the look the process is configured with, read the same way the rest of the render
+  // path reads it (`fullFrameLook()`), not `DEFAULTS`: resolving it here from the constants would silently
+  // ignore VIDEO_FULL_FRAME_LOOK and draw the look on a build that switched it off.
+  const base = input.base ?? fullFrameLook();
+  const vertical = input.height >= input.width;
+  const seconds = input.durationSeconds;
+  const shortForm =
+    vertical && Number.isFinite(seconds) && seconds > 0 && seconds <= SHORT_FORM_MAX_SECONDS;
+  return input.clip || shortForm ? clipFrameLook(base) : base;
+}
+
 /** Thirty-two slices, so the alpha is interpolated rather than stepped. */
 const SCRIM_SLICES = 32;
 

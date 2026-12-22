@@ -106,14 +106,16 @@ for (const excluded of EXCLUDED) {
       "the English tree must carry the sign-in page at /en/auth/login",
     );
     // /auth is Arabic-only in the generated mirror set, and the pages an English reader can reach
-    // there are written by hand. The set is closed on purpose: the sign-in page, the password
-    // request page it links to, and the page the recovery link lands on. A fourth one has to be
-    // added here deliberately rather than appear as a mirror nobody chose.
+    // there are written by hand. The set is closed on purpose: the sign-up page, the sign-in page,
+    // the password request page it links to, and the page the recovery link lands on. A fifth one
+    // has to be added here deliberately rather than appear as a mirror nobody chose.
+    // /en/auth/register joined the set because /auth/register answered 200 while its English
+    // address answered 404, so a reader who had chosen English could not create an account.
     const englishAuth = readdirSync(join(appDir, "en", "auth")).sort();
     assert.deepEqual(
       englishAuth,
-      ["forgot", "login", "reset"],
-      `English auth carries exactly the three pages a reader can reach, found ${englishAuth.join(", ")}`,
+      ["forgot", "login", "register", "reset"],
+      `English auth carries exactly the four pages a reader can reach, found ${englishAuth.join(", ")}`,
     );
     continue;
   }

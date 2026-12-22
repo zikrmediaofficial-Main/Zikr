@@ -44,7 +44,12 @@ export async function getFallbackRelatedArticles(
         `/rest/v1/articles?select=slug,title_ar,title_en,tags,category_id&published=eq.true&order=created_at.desc&limit=${CANDIDATE_POOL}`,
       )) ?? [];
   } catch (error) {
-    console.error("[relations] fallback candidate lookup failed", error);
+    // Loud and named, for the same reason as the main lookup: a page that quietly lost its rail is
+    // how the rail stops being trusted, and this line is what says which page to re-run.
+    console.error(
+      `[relations] DEGRADED article/${cleanSlug}: the fallback candidate lookup failed, so the page renders without its rail`,
+      error,
+    );
     return [];
   }
 

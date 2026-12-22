@@ -112,6 +112,61 @@ real failure - that is a merge. Any other non-green check is read and named
 before merging. Never merge on the field alone and never hold on the field alone;
 read the check runs, which say which check and why.
 
+### Merging past a red check: three conditions, decided on 2026-12-21
+
+"Read the check and name it" is not the same as "merge on doubt". Without a clause, the
+second becomes the first, and then it becomes "merge". A red check may be merged past only
+when all three of these hold, and the lane merging writes all three down:
+
+1. **The failure is named.** The failing job and step are read, and the log's own words are
+   quoted, not paraphrased. "Red but probably fine" is not a named failure.
+2. **The evidence shows it is not the change.** The failing subject is identified (a route,
+   a file, a lookup) and the diff does not touch it.
+3. **The check is not the one the change touches.** A red check over the thing you changed
+   is a stop, whatever else the evidence says, because that is the only instrument that was
+   looking at your work.
+
+Never merge past a red that could be yours. On 2026-12-21 #1639 (admin video quality, two
+pages into one) was red only on `ZIKR / Static pages match the build`, whose own words were
+`[relations] related content lookup failed Error [AbortError]`, then
+`Error occurred prerendering page "/en/videos/quran-duas-collection"`, then
+`Export encountered an error on /en/videos/[slug]/page ... exiting the build`. The diff
+touched neither the page nor the lookup, and the same check is `skipped` on main's own tip,
+so main had never run it and production was serving the previous commit while it was red on
+a pull request.
+
+The same day the same pull request went red on `ZIKR / Quality Gate` for a guard that read
+source text without stripping comments, in a file that came in with an earlier merge. That
+one was fixed rather than merged past: a red in the gate is a red in the gate, whoever put
+it there.
+
+### A lane's `origin/main` is not main, decided on 2026-12-21
+
+Fetch before cutting a branch, and fetch again before diagnosing a red gate. A red on a base
+cut two hours ago is a red about a tree that no longer exists.
+
+On 2026-12-21 two lanes in one morning diagnosed the same defect twice for this reason. One
+read `ZIKR / Quality Gate` red on a branch cut from `2b860d86` and concluded main was red;
+`#1652` had fixed it at `ffd6acc7` and main was green, so the branch it cut was simply older
+than the fix. The other lane's clone sat at `cd267cc7` and had to compare through the API
+rather than a local merge-base. Twice in one morning is a rule, not an accident.
+
+The cheap version of the check, before any claim about main:
+`git fetch origin main && git rev-parse origin/main`, then
+`git merge-base --is-ancestor <the commit you think fixed it> origin/main`. A local
+merge-base against a stale ref answers a question about the past.
+
+This paragraph was paid for three times in one morning, the third time four minutes after it
+was written, so there is now a mechanism beside it: the Quality Gate's first step merges the
+base branch into the checked-out tree and runs the suite against that, and a branch that does
+not merge cleanly fails there with its own line instead of somewhere inside the suite (#1672).
+Read the gate log's `gate tree: head ... on main ..., N commit(s) behind` before arguing with
+a verdict. The advice above stays for the person; the step is what makes it true.
+
+The clause after it: a merge that cannot deploy has not happened. A red check that does not
+gate the deploy is not a reason to hold a green change, and it is also not a reason to
+pretend the check is fine.
+
 ### After a rebase, fetch before you push
 
 `git push --force-with-lease` refusing with `stale info` means the remote is not

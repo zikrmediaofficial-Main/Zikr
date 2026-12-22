@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasExplicitKidsVideoIntentMarker, normalizeVideoAudience } from "@/features/videos/services/video-audience-visibility";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { estimatedNarrationSeconds } from "@/features/videos/services/render-duration";
+import { declaredLengthClass } from "@/features/videos/services/video-auto-approval";
 import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
 import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
 import { manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
@@ -23,7 +25,7 @@ import {
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
-import { LAYL_EPISODES, LAYL_PROGRAM_ID } from "@/features/videos/data/layl-program";
+import { LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_MAX_DURATION_SECONDS } from "@/features/videos/data/layl-program";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/features/videos/data/kids-story-factory";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
@@ -599,7 +601,7 @@ export async function POST(request: NextRequest) {
       content = {
         ...content,
         programId: LAYL_PROGRAM_ID,
-        maxDurationSeconds: 120,
+        maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
         voiceProfile: "egyptian_male_story",
         visualTheme: "layl",
         visualBackground: episode.visualBackground,
@@ -640,7 +642,7 @@ export async function POST(request: NextRequest) {
     content = { ...content, audience: requestedAudience };
 
     if (requestedAudience === "kids") {
-      const kidsAuth = await requireAdminApi("kids.manage");
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok) {
         return NextResponse.json(
           { error: kidsAuth.error },
@@ -761,6 +763,28 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    // A row is written with a length class or not at all. The media gate measures a film against the class
+    // its row declares, and a row that declares nothing is measured against the shorts envelope and refused
+    // for being the film it is - which is what happened to two finished 35-second films on 2026-12-21. This
+    // route has no duration field, so the film's own script is its intended length: a create with no script
+    // states no length, and it is refused here, in the form, with a message the person can act on.
+    const declaredScript =
+      typeof content.textAr === "string" ? content.textAr
+        : typeof content.text === "string" ? content.text
+          : typeof body.narration === "string" ? body.narration
+            : "";
+    const declaredLength = declaredLengthClass(estimatedNarrationSeconds(declaredScript) + 0.8, category);
+    if (!declaredLength) {
+      return NextResponse.json(
+        {
+          error:
+            "لم يُحفظ الطلب: لا نص للفيلم ولا مدة مقصودة، فلا يمكن تحديد فئته الزمنية، والفحص الآلي سيقيسه على مظروف لا يخصه. أضف نص الفيلم (أو مدة مقصودة) ثم أعد الإرسال.",
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    content = { ...content, longForm: declaredLength === "long" };
+
     const result = await createVideoGenerationRequest({
       title,
       description,
@@ -790,6 +814,9 @@ export async function POST(request: NextRequest) {
     const workerDispatched = await dispatchGitHubWorkflow("generate-ai-video.yml", {
       batch_size: "1",
       urgent: "true",
+      // Who started it, written to the run summary: the runs list labels this and the cron Worker's
+      // dispatch identically, so the origin has to travel with the request.
+      dispatch_origin: "admin-run-now",
     }).then(() => true, (dispatchError) => {
       console.error("[api/admin/videos/create] request saved but immediate worker dispatch failed:", dispatchError);
       return false;

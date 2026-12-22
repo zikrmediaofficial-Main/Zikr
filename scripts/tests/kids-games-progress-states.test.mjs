@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const source = readFileSync("src/features/kids/components/games/games-index.tsx", "utf8");
+const source = stripComments(readFileSync("src/features/kids/components/games/games-index.tsx", "utf8"));
 
 // The saved-progress fetch must expose three states instead of failing silently.
 assert.match(source, /useState<"loading" \| "ready" \| "unavailable">\("loading"\)/);

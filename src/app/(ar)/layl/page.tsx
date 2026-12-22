@@ -8,6 +8,7 @@ import {
   LAYL_PROGRAM_TITLE,
 } from '@/features/videos/data/layl-program';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { LocaleLink as Link } from '@/components/layout/locale-link';
 import { pageMetadata } from '@/lib/site';
 
 // resource-gate: cost requests=0 bytes=96161
@@ -91,6 +92,19 @@ export default async function LaylPage() {
             'The episodes published so far, in order, each with its reference.',
           )}
         </p>
+        {/* The episodes are written and recorded in Arabic, and they stay that way: translating an
+            episode title is not translating the episode. So an English reader is told what they are
+            about to get, and given the way to the Arabic page if that is what they came for. No
+            redirect and no deletion - the page exists in both trees and says which is which. */}
+        {isEnglish ? (
+          <p className="mt-2 text-sm leading-7 text-brand-cream/50">
+            The episodes themselves are in Arabic, titles and audio both.{" "}
+            <Link href="/layl" className="text-brand-gold hover:underline">
+              Read this page in Arabic
+            </Link>
+            .
+          </p>
+        ) : null}
         <ol className="mt-6 grid gap-4 sm:grid-cols-2">
           {LAYL_EPISODES.map((episode) => (
             <li

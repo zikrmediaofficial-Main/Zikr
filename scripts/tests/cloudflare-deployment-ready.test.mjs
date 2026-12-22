@@ -10,8 +10,6 @@ function jsonResponse(body, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-const WORKER = "https://zikr.mediaofficial.workers.dev";
-
 // `triggeredBy` mirrors production: the newest deployment is a secret update that carries no
 // workers/tag annotation at all, because opennextjs-cloudflare cannot forward --tag.
 function deployment({ percentage = 100, id = "dep-1", triggeredBy = "secret" } = {}) {
@@ -21,13 +19,13 @@ function deployment({ percentage = 100, id = "dep-1", triggeredBy = "secret" } =
   };
 }
 
-function route({ commit = SHA, healthStatus = 200, siteStatus = 200, publicStatus = 200, dep = deployment() } = {}) {
+function route({ commit = SHA, healthStatus = 200, siteStatus = 200, dep = deployment() } = {}) {
   return async (url) => {
     const u = String(url);
     if (u.includes("/deployments")) return jsonResponse(dep);
-    if (u === `${WORKER}/api/health`) return { ok: healthStatus < 400, status: healthStatus, json: async () => ({ commit }) };
-    if (u.startsWith(SITE)) return { ok: publicStatus < 400, status: publicStatus, json: async () => ({}) };
-    return { ok: siteStatus < 400, status: siteStatus, json: async () => ({}) };
+    if (u.startsWith(`${SITE}/api/health`)) return { ok: healthStatus < 400, status: healthStatus, json: async () => ({ commit }) };
+    if (u === `${SITE}/`) return { ok: siteStatus < 400, status: siteStatus, json: async () => ({}) };
+    return { ok: false, status: 404, json: async () => ({}) };
   };
 }
 
@@ -50,8 +48,11 @@ test("passes when the Worker serves the approved commit, even though the newest 
     `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/scripts/zikr/deployments`,
     "the API must address the Worker deployments endpoint by account and script name",
   );
-  assert.equal(calls[1], `${WORKER}/api/health`, "the commit must be read from the Worker itself");
-  assert.equal(calls[2], `${WORKER}/`, "the Worker origin must answer after the commit is confirmed");
+  assert.ok(
+    calls[1].startsWith(`${SITE}/api/health`),
+    "the commit must be read from the canonical host production serves, never from the workers.dev mirror the host guard refuses",
+  );
+  assert.equal(calls[2], `${SITE}/`, "the canonical host must answer after the commit is confirmed");
 });
 
 test("rejects an abbreviated or foreign commit served by the Worker instead of accepting a prefix", async () => {
@@ -95,7 +96,7 @@ test("rejects a Worker that answers with an error after the deploy", async () =>
       accountId: ACCOUNT, scriptName: "zikr", apiToken: "t", expectedCommitSha: SHA, siteUrl: SITE,
       fetchImpl, attempts: 2, sleep: noSleep,
     }),
-    /Worker answered HTTP 522/,
+    /site answered HTTP 522/,
   );
 });
 
@@ -128,11 +129,28 @@ test("requires a full 40-hex SHA and an https site URL before any request", asyn
   );
 });
 
-test("a bot-fight 403 from the public domain does not decide the run when the Worker serves the commit", async () => {
-  const result = await waitForCloudflareDeploymentReady({
+test("a 403 on the canonical host is reported as the zone's scripted-client rule, not as a wrong commit", async () => {
+  await assert.rejects(
+    waitForCloudflareDeploymentReady({
+      accountId: ACCOUNT, scriptName: "zikr", apiToken: "t", expectedCommitSha: SHA, siteUrl: SITE,
+      fetchImpl: route({ siteStatus: 403 }), attempts: 2, sleep: noSleep,
+    }),
+    /zone's scripted-client rule and not the Worker/,
+    "a challenge from the zone must say so, because the deploy may be perfectly good",
+  );
+});
+
+test("never asks the workers.dev mirror, which the host guard answers with 404", async () => {
+  const calls = [];
+  const inner = route();
+  await waitForCloudflareDeploymentReady({
     accountId: ACCOUNT, scriptName: "zikr", apiToken: "t", expectedCommitSha: SHA, siteUrl: SITE,
-    fetchImpl: route({ publicStatus: 403 }), attempts: 1, sleep: noSleep,
+    fetchImpl: async (url) => { calls.push(String(url)); return inner(url); },
+    sleep: noSleep,
   });
-  assert.equal(result.publicStatus, "403");
-  assert.equal(result.workerUrl, `${WORKER}/`);
+  assert.deepEqual(
+    calls.filter((url) => url.includes("workers.dev")),
+    [],
+    "src/lib/host-guard.ts refuses every host but the canonical one, so a workers.dev probe can only ever read 404",
+  );
 });

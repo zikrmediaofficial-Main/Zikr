@@ -67,7 +67,7 @@ const facts = factsFromRenderContent({
     reciterSource: "aqib-azeez-cc0",
     audioUrl: "bundled-quran://surah/103",
     autoApprovalVerseCheck: { state: "match", detail: "3 of 3 ayahs matched" },
-    videoTechnicalQa: { measurements: measured },
+    videoTechnicalQa: { media: { durationSeconds: 28 }, measurements: measured },
   },
   renderDurationMs: 28_000,
 });
@@ -94,7 +94,7 @@ const withoutMeasurements = factsFromRenderContent({
     reciterSource: "aqib-azeez-cc0",
     audioUrl: "bundled-quran://surah/103",
     autoApprovalVerseCheck: { state: "match", detail: "3 of 3 ayahs matched" },
-    videoTechnicalQa: { report: { frameCount: 6 } },
+    videoTechnicalQa: { media: { durationSeconds: 28 }, report: { frameCount: 6 } },
   },
   renderDurationMs: 28_000,
 });
@@ -105,6 +105,71 @@ assert.match(
   /not measured at render completion/,
   "a render with no measurement is refused as unmeasured, not as black"
 );
+
+// The film's length is the duration the file reports about itself, not the wall clock the render took.
+// Row 57c0230e is the shape this came from: 113.8s of render time for a film whose QA reports 35.3s.
+const slowRender = factsFromRenderContent({
+  title: "قبل أن تنشر",
+  description: "قبل أن تنشر عبارة منسوبة إلى حديث أو آية، اسأل عن مصدرها.",
+  content: {
+    sourceLabel: "محتوى تحريري أصلي من منصة ذِكر",
+    reciterSource: "aqib-azeez-cc0",
+    audioUrl: "bundled-quran://surah/103",
+    autoApprovalVerseCheck: { state: "match", detail: "no verse is claimed" },
+    videoTechnicalQa: {
+      media: { durationSeconds: 35.3 },
+      measurements: { firstFrameLuma: 24.4, motionShare: 1 },
+    },
+  },
+  renderDurationMs: 113_793,
+});
+assert.equal(slowRender.media.seconds, 35.3, "the QA duration is the film's length");
+const slowRefusal = decideFromRender(slowRender);
+assert.equal(!slowRefusal.approved && slowRefusal.gate, "media");
+assert.match(!slowRefusal.approved ? slowRefusal.reason : "", /35\.3s long/);
+assert.doesNotMatch(
+  !slowRefusal.approved ? slowRefusal.reason : "",
+  /113\.8/,
+  "the render's wall clock must not be reported as the film's length"
+);
+
+// And the same film inside the band passes, however long its render took.
+const inBand = factsFromRenderContent({
+  title: "قبل أن تنشر",
+  description: "قبل أن تنشر عبارة منسوبة إلى حديث أو آية، اسأل عن مصدرها.",
+  content: {
+    sourceLabel: "محتوى تحريري أصلي من منصة ذِكر",
+    reciterSource: "aqib-azeez-cc0",
+    audioUrl: "bundled-quran://surah/103",
+    autoApprovalVerseCheck: { state: "match", detail: "no verse is claimed" },
+    videoTechnicalQa: {
+      media: { durationSeconds: 28 },
+      measurements: { firstFrameLuma: 41, motionShare: 0.85 },
+    },
+  },
+  renderDurationMs: 113_793,
+});
+assert.equal(decideFromRender(inBand).approved, true);
+
+// A row that reports no duration is refused as unmeasured. It does not fall back to the render clock:
+// "we did not measure the film" and "the film is 28.0s" are different facts, and only one of them is true.
+const noDuration = factsFromRenderContent({
+  title: "قبل أن تنشر",
+  description: "قبل أن تنشر عبارة منسوبة إلى حديث أو آية، اسأل عن مصدرها.",
+  content: {
+    sourceLabel: "محتوى تحريري أصلي من منصة ذِكر",
+    reciterSource: "aqib-azeez-cc0",
+    audioUrl: "bundled-quran://surah/103",
+    autoApprovalVerseCheck: { state: "match", detail: "no verse is claimed" },
+    videoTechnicalQa: { measurements: { firstFrameLuma: 41, motionShare: 0.85 } },
+  },
+  renderDurationMs: 28_000,
+});
+assert.equal(noDuration.media.seconds, null, "no reported duration is null, not the render clock");
+const noDurationRefusal = decideFromRender(noDuration);
+assert.equal(!noDurationRefusal.approved && noDurationRefusal.gate, "media");
+assert.match(!noDurationRefusal.approved ? noDurationRefusal.reason : "", /duration not measured/);
+assert.doesNotMatch(!noDurationRefusal.approved ? noDurationRefusal.reason : "", /28\.0s long/);
 
 console.log(
   "video-media-measurements: the frame at 0s and the share that moves are recorded, a gap stays a gap, and the gate reads them"

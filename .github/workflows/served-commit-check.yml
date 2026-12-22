@@ -4,6 +4,18 @@ name: ZIKR Served Commit Check
 # what main holds, so "merged" was read as "shipped" for hours while ten commits sat unshipped.
 # This states the difference on a schedule and fails when it is real, including when the answer
 # cannot be read at all - a quota page or a 5xx is not a match.
+#
+# HOLD-AWARE, 2026-12-22. Until today this failed every half hour for a difference that was
+# deliberate: since 2026-12-16 the owner has held deploys, which was implemented by removing
+# deploy-cloudflare.yml's push trigger, so production sits behind main on purpose. 48 reds a day
+# for a state nobody intends to fix teaches everyone that red is normal, and then the red that
+# matters reads like the others.
+#
+# The hold is not a flag someone has to remember to set. It is whether the deploy workflow has an
+# automatic trigger at all, read out of the checked-out file below: with the push trigger commented
+# out, production being behind main is the state the hold asks for and this reports it as a notice;
+# the moment that line is restored, the same gap is a failure again, which is the whole point of
+# keeping this check. A served commit that cannot be read is never excused by a hold.
 on:
   schedule:
     - cron: "27,57 * * * *"
@@ -27,6 +39,21 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
+      - name: Is a deploy hold in force?
+        id: hold
+        run: |
+          set -euo pipefail
+          # Read the trigger rather than a variable: a variable can be forgotten, and then the check
+          # and the pipeline disagree about whether a deploy is meant to happen. The push trigger is
+          # commented out under "HELD ON PURPOSE, 2026-12-16" in deploy-cloudflare.yml, so an active
+          # push key under `on:` is exactly the statement "a merge deploys again".
+          if awk '/^on:/{inon=1;next} /^[a-z]/{inon=0} inon && /^  push:/{found=1} END{exit !found}' .github/workflows/deploy-cloudflare.yml; then
+            echo "held=false" >> "$GITHUB_OUTPUT"
+            echo "no hold: deploy-cloudflare.yml has an automatic trigger, so a gap is a failure"
+          else
+            echo "held=true" >> "$GITHUB_OUTPUT"
+            echo "hold in force: deploy-cloudflare.yml has no push trigger, so production behind main is deliberate"
+          fi
       - name: Compare the served commit with main
         env:
           # The PAT while one exists, the workflow's own token when none does. An empty
@@ -34,4 +61,7 @@ jobs:
           # the API calls went out unauthenticated; this always hands it a real token.
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
+          # 1 when the deploy workflow has no automatic trigger. The script turns a gap into a
+          # notice in that case and keeps every unreadable answer a failure.
+          DEPLOY_HOLD: ${{ steps.hold.outputs.held == 'true' && '1' || '0' }}
         run: node scripts/check-served-commit.mjs

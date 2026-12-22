@@ -19,11 +19,29 @@
  * Optional: REPO_HEALTH_PR_AGE_DAYS (default 3), REPO_HEALTH_BRANCH_GRACE_DAYS (default 7).
  */
 import { githubIssueChannelAvailable, openOrUpdateIssue } from "./github-issue-channel";
+import { appendStepSummary } from "../lib/guard-step-summary.mjs";
 
 const API = "https://api.github.com/repos/";
 const MAIN_RED_PREFIX = "MAIN RED:";
 const STALE_PR_PREFIX = "PR QUEUE:";
 const ORPHAN_BRANCH_PREFIX = "ORPHAN BRANCHES:";
+
+let failureReported = false;
+const safeWorkflowCommand = (value: string) => String(value)
+  .replace(/%/g, "%25")
+  .replace(/\r/g, "%0D")
+  .replace(/\n/g, "%0A");
+const safeSummaryText = (value: string) => String(value)
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/\|/g, "&#124;")
+  .replace(/[\r\n]+/g, " ");
+function reportFailureSummary(message: string): void {
+  failureReported = true;
+  console.error(`::error::${safeWorkflowCommand(message)}`);
+  appendStepSummary(`\n### Repo health failed\n\n- ${safeSummaryText(message)}\n`);
+}
 
 function env(name: string, fallback: string): string {
   const value = process.env[name]?.trim();
@@ -151,6 +169,9 @@ async function main(): Promise<void> {
 
   // Rule 3. The red run is the alarm; the issue is where a person reads what failed.
   if (health.failing.length > 0) {
+    const names = health.failing.map((run) => run.name);
+    const summaryLine = `main ${health.sha.slice(0, 8)} is red: ${health.failing.length} completed check(s) failed (${names.join(", ")}). Fix the named check failures on main before merging; inspect each check's run output for its specific cause.`;
+    reportFailureSummary(summaryLine);
     const detail = health.failing
       .map((run) => "- " + run.name + (run.html_url ? " - " + run.html_url : ""))
       .join("\n");
@@ -159,7 +180,7 @@ async function main(): Promise<void> {
       title: MAIN_RED_PREFIX + " " + health.sha.slice(0, 8) + " has " + health.failing.length + " failing check(s)",
       body: "`main` at " + health.sha.slice(0, 8) + " is red. Rule 3: a red main blocks every merge until it is fixed.\n\n" + detail,
     });
-    throw new Error("main is red: " + health.failing.map((run) => run.name).join(", "));
+    throw new Error("main is red; see the repo-health step summary for failing check names");
   }
 
   // Rules 1 and 4 are reports. They never fail the run: the habit is the fix, and a
@@ -187,6 +208,10 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
+  if (!failureReported) {
+    reportFailureSummary(`repo-health could not complete: ${message}. Check the reported API or configuration failure and rerun after it is corrected.`);
+  }
   process.exitCode = 1;
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { runPostCommitAudit } from "../../src/features/admin/services/post-commit-audit";
 
 let successfulWrites = 0;
@@ -30,7 +31,7 @@ assert.equal(
   "a logging failure must not rethrow after the business mutation has committed",
 );
 
-const actions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
+const actions = stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8"));
 assert.match(actions, /runPostCommitAudit/);
 assert.equal(
   (actions.match(/await recordContentAuditEvent\(/g) ?? []).length,
@@ -78,13 +79,13 @@ for (const [path, expectedCalls] of postCommitRoutes) {
 console.log("Post-commit admin audit failure contract passed.");
 
 
-const videoGenerationRoute = readFileSync("src/app/api/admin/video-generation/route.ts", "utf8");
+const videoGenerationRoute = stripComments(readFileSync("src/app/api/admin/video-generation/route.ts", "utf8"));
 const videoGenerationDelete = videoGenerationRoute.split("export async function DELETE()")[1]?.split("export async function PATCH")[0] ?? "";
 assert.ok(videoGenerationDelete.includes("VIDEO_GENERATION_DELETE_REQUIRES_REFERENCE_AUDIT"), "legacy video request DELETE must remain disabled until retention references are audited");
 assert.ok(videoGenerationDelete.includes("status: 410"), "disabled video request DELETE must not mutate data");
 assert.ok(!videoGenerationDelete.includes("recordAdminAuditEvent") && !videoGenerationDelete.includes("supabaseServerAdminRequest"), "disabled video request DELETE must not perform or audit a database mutation");
 
-const singleVideoRoute = readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8");
+const singleVideoRoute = stripComments(readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8"));
 const singleVideoDelete = singleVideoRoute.split("export async function DELETE(")[1] ?? "";
 assert.ok(singleVideoDelete.includes("admin_delete_unreferenced_video_generation_request"), "single-row video deletion must use the atomic reference-checking RPC");
 assert.ok(singleVideoDelete.includes("runPostCommitAudit") && singleVideoDelete.includes("recordAdminAuditEvent"), "single-row video deletion must preserve post-commit auditing");
@@ -108,7 +109,7 @@ for (const [path, expectedCalls] of postCommitActions) {
 }
 
 
-const systemActionsForRestore = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
+const systemActionsForRestore = stripComments(readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8"));
 const restoreActionStart = systemActionsForRestore.indexOf("export async function restoreAdminSettingVersionAction");
 const restoreActionEnd = systemActionsForRestore.indexOf("\nexport async function ", restoreActionStart + 1);
 const restoreSettingAction = systemActionsForRestore.slice(restoreActionStart, restoreActionEnd < 0 ? undefined : restoreActionEnd);
@@ -118,8 +119,8 @@ assert.ok(
   "settings rollback must be recorded through the best-effort post-commit audit wrapper",
 );
 
-const adminPagesVerifier = readFileSync("scripts/verify-admin-pages.mjs", "utf8");
+const adminPagesVerifier = stripComments(readFileSync("scripts/verify-admin-pages.mjs", "utf8"));
 assert.ok(adminPagesVerifier.includes("'recordAdminAuditEventSafely({'"), "admin page verifier must accept best-effort post-commit audit wrappers");
 assert.ok(adminPagesVerifier.includes("'runPostCommitAudit('"), "admin page verifier must require the shared post-commit audit guard");
-const adminGovernanceVerifier = readFileSync("scripts/verify-admin-governance.mjs", "utf8");
+const adminGovernanceVerifier = stripComments(readFileSync("scripts/verify-admin-governance.mjs", "utf8"));
 assert.ok(adminGovernanceVerifier.includes("await recordAdminAuditEventSafely"), "admin governance verifier must count safe audit call sites rather than helper internals");

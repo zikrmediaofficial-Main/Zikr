@@ -19,10 +19,12 @@ import path from "node:path";
 
 import { makeAss } from "../jobs/template-video-automation";
 import { resolveVideoComposition } from "../../src/features/videos/services/video-composition";
-import { fullFrameCaptionMargin, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
+import { fullFrameCaptionMargin, lookForFilmShape } from "../../src/features/videos/services/full-frame-look";
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
+/** The fixture film's length. Twelve seconds of a vertical film is a Short, so it is drawn in the clip band. */
+const DURATION_SECONDS = 12;
 const OUT = process.env.CAPTION_POSITION_DIR || "/tmp/caption-position-check";
 
 /**
@@ -76,8 +78,8 @@ function renderFrame(label: string, env: Record<string, string | undefined>): { 
     "سورة الروم",
     "https://quran.com/30",
     null,
-    12,
-    12,
+    DURATION_SECONDS,
+    DURATION_SECONDS,
     composition,
     "quran",
     "general",
@@ -106,7 +108,20 @@ function renderFrame(label: string, env: Record<string, string | undefined>): { 
 const lookOn = renderFrame("look-on", { VIDEO_FULL_FRAME_LOOK: "on" });
 const lookOff = renderFrame("look-off", { VIDEO_FULL_FRAME_LOOK: "off" });
 
-const margin = fullFrameCaptionMargin(HEIGHT, fullFrameLook({ VIDEO_FULL_FRAME_LOOK: "on" }));
+// The margin this film is drawn with, resolved the way the renderer resolves it: the look follows the
+// film's own shape, so a 12-second vertical film is in the clip band and its caption sits at the clip
+// margin, not the film margin. Asserting the film margin here would have measured the wrong band and
+// called a correct render a defect. `fullFrameLook({...})` alone answers the film band only.
+const lookOnResolved = (() => {
+  const previous = process.env.VIDEO_FULL_FRAME_LOOK;
+  process.env.VIDEO_FULL_FRAME_LOOK = "on";
+  const resolved = lookForFilmShape({ width: WIDTH, height: HEIGHT, durationSeconds: DURATION_SECONDS });
+  if (previous === undefined) delete process.env.VIDEO_FULL_FRAME_LOOK;
+  else process.env.VIDEO_FULL_FRAME_LOOK = previous;
+  return resolved;
+})();
+const band = lookOnResolved.clip ? "clip" : "film";
+const margin = fullFrameCaptionMargin(HEIGHT, lookOnResolved);
 const expectedBottom = HEIGHT - margin;
 const tolerance = Math.round(HEIGHT * 0.02);
 
@@ -125,6 +140,6 @@ assert.ok(
 );
 
 console.log(
-  `caption position: look-on bottom ${lookOn.bottom}px (expected ${expectedBottom}px, margin ${margin}px), ` +
+  `caption position: look-on bottom ${lookOn.bottom}px (expected ${expectedBottom}px, ${band} band margin ${margin}px), ` +
     `look-off bottom ${lookOff.bottom}px - the caption follows the switch`,
 );

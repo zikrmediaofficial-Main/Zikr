@@ -3,16 +3,16 @@ import { readFileSync } from "node:fs";
 import { hasEnglishMirror, localizeHref, localizePath } from "../../src/lib/i18n/paths";
 import { loginHrefFor } from "../../src/lib/auth/login-path";
 
-// An English reader clicking Sign in must stay in the English tree. /en/auth/login exists and
-// answers with English chrome; /auth/register does not exist in the English tree and must keep
-// resolving to Arabic rather than being sent to a 404.
+// An English reader clicking Sign in or Create an account must stay in the English tree.
+// /en/auth/login and /en/auth/register both exist and answer with English chrome; before the
+// register mirror existed, an English reader who chose English had no way to sign up at all.
 assert.equal(hasEnglishMirror("/auth/login"), true, "the login page has an English route");
 assert.equal(
   hasEnglishMirror("/en/auth/login?next=%2Fen"),
   true,
   "a prefixed login link with a query is still the login page",
 );
-assert.equal(hasEnglishMirror("/auth/register"), false, "register has no English route");
+assert.equal(hasEnglishMirror("/auth/register"), true, "the register page has an English route");
 assert.equal(hasEnglishMirror("/auth"), false, "the auth root has no English route of its own");
 assert.equal(hasEnglishMirror("/admin/overview"), false, "admin is Arabic only");
 assert.equal(hasEnglishMirror("/en/quran"), true, "ordinary routes keep their mirror");

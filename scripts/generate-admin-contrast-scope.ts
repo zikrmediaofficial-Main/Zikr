@@ -18,6 +18,16 @@ const UNCAPTURED_REASONS: Record<string, string> = {
   "/admin/video/studio": "client-only page: it paints after its own data loads, so a static capture reads an empty shell. Owned by the studio lane.",
   "/admin/site-audio": "client-only page: it paints after its own data loads, so a static capture reads an empty shell.",
   "/admin/omnis/project": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
+  // The four below are not client-only. They render server-side and a capture would read them, but
+  // no signed-in capture of them exists in the baseline: three were listed for the sweep and never
+  // measured, and /admin/video/quality was created on 2026-12-21. They are recorded as a known gap
+  // rather than left as "uncaptured", because "uncaptured" with no reason reads as neither a pass
+  // nor a failure and that is how a screen goes unmeasured for weeks.
+  "/admin/video/library": "listed for the sweep, no signed-in capture in the baseline yet.",
+  "/admin/video/quality": "created 2026-12-21 by the video quality slice; no signed-in capture exists yet.",
+  "/admin/video/control-centre": "listed for the sweep, no signed-in capture in the baseline yet.",
+  "/admin/video/types": "created 2026-12-22 by the video types slice; it renders server-side, but no signed-in capture exists yet.",
+  "/admin/seerah": "created 2026-12-21 by the admin restructure; it was never added to scripts/contrast-admin-pages.json until now, so no capture could have measured it.",
 };
 
 // The contrast sweep measures anonymous pages only, so no admin screen has ever been in
@@ -41,6 +51,17 @@ const routes = ADMIN_NAVIGATION.flatMap((group) =>
     measuredWidths: baseline.widths ?? [],
   })),
 );
+
+// Fail closed. A route with no capture and no reason is the shape that let nineteen English routes
+// sit unmeasured this morning: neither a pass nor a failure, so nothing ever asked again.
+const unreasoned = routes.filter((route) => !route.captured && !UNCAPTURED_REASONS[route.href]);
+if (unreasoned.length > 0) {
+  console.error(
+    "These admin screens have no capture and no recorded reason, so the scope cannot say why they are unmeasured:\n  " +
+      unreasoned.map((route) => route.href).join("\n  "),
+  );
+  process.exit(1);
+}
 
 const scope = {
   theme: "light",

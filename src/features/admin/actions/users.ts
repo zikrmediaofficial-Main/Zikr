@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import { ADMIN_ROLE_PERMISSIONS, type AdminRole } from "@/features/admin/services/permissions";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { invalidateAdminAccess } from "@/features/admin/services/admin-access-cache";
 
 const ASSIGNABLE_ROLES = Object.keys(ADMIN_ROLE_PERMISSIONS) as AdminRole[];
 
@@ -45,6 +46,12 @@ export async function updateUserRoleAuditedAction(formData: FormData) {
       }),
     },
   );
+
+  // The role is now different in the database, so this isolate must stop
+  // answering with the old one on the very next request rather than at the end
+  // of the cache's TTL. A demotion that takes seconds to bite is the one case
+  // where the cache would be worse than no cache.
+  invalidateAdminAccess(userId);
 
   revalidatePath("/admin/users");
   revalidatePath("/admin/security");

@@ -39,6 +39,10 @@
     "budget": 0,
     "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 16 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
+  "/dua": {
+    "budget": 3,
+    "reason": "the Quran verse and the hadith matn this page renders are the content itself and are Arabic in both languages on purpose; two of its three counted strings are that scripture, so a budget of 0 here would machine-translate a verse and a matn. Decided 22 December 2026. The chrome around them is still owed English, and when that chrome moves the budget comes down to what the guard measures then"
+  },
   "/editorial-policy": {
     "budget": 0,
     "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 29 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
@@ -50,6 +54,10 @@
   "/favorites": {
     "budget": 3,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/hadith": {
+    "budget": 17,
+    "reason": "the seventeen strings this route serves, the count the guard measured on 21 December 2026 (run 50728923017), are the hadith text and the chrome around it. Decided 22 December 2026: the Arabic is legitimate on an English page today, because the English hadith translation is the last phase of the rights work and the English that exists stays until that phase executes. This is a decision with a condition rather than a hole - it is re-decided when the English translation phase lands, and the budget is set to what the guard measures then. Note also that the guard filters bracketed routes out at verify-en-arabic.mjs line 73, so this counts the index page and says nothing about whether a single hadith is served in English; that is the rights question, not this budget"
   },
   "/kids/achievements": {
     "budget": 63,
@@ -94,6 +102,10 @@
   "/library": {
     "budget": 216,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/library/knowledge": {
+    "budget": 9,
+    "reason": "the items are translated - title_en and summary_en on all 151 published rows, and the categories are English slugs - and the nine strings the guard counts are the Arabic tags rendered as chips. 68 rows carry at least one tag and there are 75 distinct tags across them, measured in the database on 22 December 2026: no diacritic duplicates, eleven containing a space, longest thirteen characters, a closed vocabulary small enough to gloss rather than budget. The glosses land in #1651 and an unknown tag falls back to the Arabic it already showed; the budget stays at the measured count of the tags themselves so an unglossed new tag still shows up here, and it comes down to what the guard measures once the glosses are live"
   },
   "/wird/memorization": {
     "budget": 57,
@@ -180,7 +192,7 @@
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
   "/zakat": {
-    "budget": 6,
+    "budget": 5,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   }
 }

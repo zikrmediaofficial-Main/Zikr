@@ -16,6 +16,10 @@ import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { pageMetadata, siteConfig } from "@/lib/site";
 import { serializeJsonLd } from "@/lib/json-ld";
+import {
+  OFFICIAL_TIKTOK_URL,
+  OFFICIAL_YOUTUBE_URL,
+} from "@/features/social/services/official-channels";
 import { getRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-static";
@@ -451,7 +455,8 @@ export default async function FounderPage() {
             sameAs: [
               LINKEDIN_URL,
               "https://zikrmediaofficial.dpdns.org",
-              "https://www.youtube.com/@zikrmediaofficial",
+              OFFICIAL_YOUTUBE_URL,
+              OFFICIAL_TIKTOK_URL,
             ],
             worksFor: {
               "@type": "Organization",

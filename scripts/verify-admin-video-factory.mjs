@@ -75,7 +75,7 @@ if (
 const generationGet = generation.match(/export async function GET\([\s\S]*?(?=export async function DELETE|$)/)?.[0] ?? "";
 const generationDelete = generation.match(/export async function DELETE\([\s\S]*?(?=export async function PATCH|$)/)?.[0] ?? "";
 const generationPatch = generation.match(/export async function PATCH\([\s\S]*$/)?.[0] ?? "";
-if (!generationGet.includes("requireAdminApi('video.manage')")) failures.push("video generation GET must require video.manage");
+if (!generationGet.includes("requireAdminApi('video.read')")) failures.push("video generation GET must require video.read");
 if (!generationPatch.includes("requireAdminStepUpApi('video.manage'")) failures.push("video generation PATCH must require video.manage step-up");
 if (!generationDelete.includes("requireAdminStepUpApi('video.delete'")) failures.push("video generation DELETE must require video.delete step-up");
 if (
@@ -118,7 +118,7 @@ if (!socialManagerRole.includes("'social.publish'")) {
 }
 
 const sources = read("src/app/api/admin/video-generation/sources/route.ts");
-if (!sources.includes('requireAdminApi("video.manage")')) failures.push("video source API must require video.manage");
+if (!sources.includes('requireAdminApi("video.read")')) failures.push("video source API must require video.read");
 
 const upload = read("src/app/api/admin/video-generation/narration-upload/route.ts");
 if (!upload.includes('requireAdminStepUpApi("video.manage"')) failures.push("narration upload must require video.manage step-up");
@@ -266,8 +266,7 @@ for (const [href, route] of [
   ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
   ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
   ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
-  ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
-  ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
+  ["/admin/video/quality", "src/app/(ar)/admin/video/quality/page.tsx"],
 ]) {
   if (!hubSurfaces.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
@@ -322,8 +321,11 @@ for (const adminPage of [
   "src/app/(ar)/admin/audio/quran/page.tsx",
 ]) {
   const source = read(adminPage);
+  // A page renders on a read permission; its actions keep the manage permission. These two audio
+  // pages were the last place still naming audio.manage here, and this check is a second copy of
+  // the same rule - which is why it caught the read/write split.
   const rendersOnRead = source.includes('requireAdminPermission("video.read")');
-  const rendersOnAudio = source.includes('requireAdminPermission("audio.manage")');
+  const rendersOnAudio = source.includes('requireAdminPermission("audio.read")');
   if (!rendersOnRead && !rendersOnAudio) {
     failures.push(`${adminPage} must be protected by its canonical admin permission`);
   }
@@ -357,7 +359,7 @@ const templateApi = read("src/app/api/admin/video/templates/route.ts");
 const templateStudio = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 const templateConfig = read("src/features/videos/services/template-config.ts");
 const templateVersion = read("src/features/videos/services/video-template-version.ts");
-if (!templateApi.includes('requireAdminApi("video.manage")')) failures.push("template registry API must require video.manage");
+if (!templateApi.includes('requireAdminApi("video.read")')) failures.push("template registry API must require video.read");
 for (const action of ["create-version", "approve-version", "activate-version", "preview-version"]) {
   if (!templateApi.includes(action)) failures.push(`template registry API action is missing: ${action}`);
 }
@@ -461,7 +463,7 @@ const processingSocialQueueBranch = worker.match(
 )?.[1] ?? "";
 if (!/newlyEnabledTargets\.length\s*>\s*0/.test(processingSocialQueueBranch) ||
     !/queueSupplementalTargets\(newlyEnabledTargets\)/.test(processingSocialQueueBranch) ||
-    !/return\s+["']queued["']/.test(processingSocialQueueBranch) ||
+    !/return\s+\{\s*status:\s*["']queued["']\s*\}/.test(processingSocialQueueBranch) ||
     !worker.includes(":late:${target}") ||
     !/buildVideoSocialQueueUpdateFilter\s*\(\s*existing\.id,\s*existing\.status,\s*existing\.updated_at\s*\)/.test(worker) ||
     !/const\s+latest\s*=\s*await\s+findSocialQueueByAutomationKey\(socialKey,\s*signal\)/.test(worker) ||
@@ -490,7 +492,7 @@ if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplat
 for (const [path, destinations] of [
   ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
   ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
-  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
+  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/quality?tab=checks"]],
 ]) {
   const source = read(path);
   if (source.includes("/admin/video-factory/")) failures.push(`${path} still links into the legacy video-factory tree`);
@@ -508,7 +510,7 @@ for (const route of [
   "/admin/video/studio/curated",
   "/admin/video/clips",
   "/admin/video/templates",
-  "/admin/video/qa",
+  "/admin/video/quality",
   "/data-deletion",
   "/kids/parent-dashboard",
 ]) {
@@ -560,7 +562,8 @@ const videoMediaContract = read("src/features/videos/services/video-media-contra
 if (!contentPublisher.includes("content_publish_queue") ||
     !contentPublisher.includes("inspectVideoQueueItemApproval") ||
     !contentPublisher.includes("!approval.approved") ||
-    !contentPublisher.includes("isApprovedZikrOwnedCloudinaryMedia(metadata)") ||
+    !contentPublisher.includes("isApprovedZikrOwnedMedia(metadata)") ||
+    !contentPublisher.includes("assertPublishedMediaIsReleaseBacked({") ||
     !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
     !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
     !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||

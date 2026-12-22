@@ -10,5 +10,6 @@
   "src/features/profile/services/profile.ts": "Reads the session for the reader's profile. Same reason as favourites.",
   "src/features/settings/services/user-settings.ts": "Reads the session for per-reader settings. Same reason as favourites.",
   "src/features/spiritual-ai/private-items/store.ts": "Reads the session for private items. Same reason as favourites.",
-  "src/lib/auth-enhanced.ts": "Wraps the session client for guards and actions; reachable from the auth tree."
+  "src/lib/auth-enhanced.ts": "Wraps the session client for guards and actions; reachable from the auth tree.",
+  "src/app/(ar)/settings/page.tsx": "Reads next/headers to decide whether there is a reader at all, on a route that is never cached: the page declares dynamic = \"force-dynamic\", cacheablePublicPath() does not admit /settings, and the served response carries cache-control: private, no-cache, no-store with no cf-cache-status. Listed because the guard walks the files of the (ar) tree the page lives in."
 }

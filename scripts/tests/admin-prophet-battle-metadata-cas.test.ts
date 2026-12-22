@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import test from "node:test";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 
 test("prophet and battle metadata writes use updated_at compare-and-set", () => {
   for (const table of ["prophets", "battles"]) {

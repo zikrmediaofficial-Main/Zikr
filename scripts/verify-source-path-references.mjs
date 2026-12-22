@@ -31,12 +31,27 @@ const files = scanRoots.flatMap((dir) => walk(join(root, dir)))
   // Generated artifacts are rewritten by prebuild; their snapshot is not a reference.
   .filter((file) => !/\.generated\.(json|ts)$/.test(file));
 
+// What counts as a reference, and why it is narrower than "a path-shaped string".
+//
+// The first version matched every src/app/... literal in every scanned file, and on 2026-12-21 it
+// reported nine references that were all false positives except three: five were fixture paths
+// inside temporary trees (resource-gate builds its own src/app/page.tsx), one was a candidate list
+// filtered by existsSync, and three were stale keys in a JSON baseline. A check that cannot tell a
+// read from a string is the same defect it exists to catch - it was measuring spelling again.
+//
+// So in code a reference is a literal handed to a reader: readFileSync, readFile, read, readSource
+// or existsSync. In JSON it is a key, because a baseline names files by path and never reads them.
+const READ_CALL = /(?:readFileSync|readFile|readSource|read|existsSync)\(\s*["'`](src\/app\/[A-Za-z0-9\-_/[\]@.]+\.(?:tsx?|mjs|json))["'`]/g;
+const JSON_KEY = /["'`](src\/app\/[A-Za-z0-9\-_/[\]@.]+\.(?:tsx?|mjs|json))["'`]\s*:/g;
+
 for (const file of files) {
   const lines = readFileSync(file, 'utf8').split('\n');
+  const isJson = file.endsWith('.json');
+  const pattern = isJson ? JSON_KEY : READ_CALL;
   lines.forEach((line, index) => {
     // The marker may sit on the line itself or on the line above it.
     if (line.includes('source-path-ok') || (lines[index - 1] ?? '').includes('source-path-ok')) return;
-    for (const match of line.matchAll(/["'`](src\/app\/[A-Za-z0-9\-_/[\]@.]+\.(?:tsx?|mjs|json))["'`]/g)) {
+    for (const match of line.matchAll(pattern)) {
       const candidate = match[1];
       if (candidate.includes('*')) continue;
       if (!existsSync(join(root, candidate))) {

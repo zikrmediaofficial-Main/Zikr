@@ -63,6 +63,36 @@ jobs:
           # or fall back to the last commit, and a gate measuring the wrong range is worse than none.
           fetch-depth: 0
 
+      # Test the merge result, not the branch head.
+      #
+      # Three times on 2026-12-21 a lane read a red gate that was red about a tree main had already
+      # fixed: the branch was cut before the fix landed, and the suite ran against the branch head.
+      # Each one cost a rebase and a round of messages to discover the code was fine. A gate that
+      # tests the tree the merge would produce cannot make that mistake, so this step merges the
+      # base branch into the checked-out tree before anything reads it, and says in the log which
+      # two commits it merged. It is the mechanism; the sentence in AGENTS.md is only the advice.
+      - name: Test the merge result, not the branch head
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          base_sha=$(git rev-parse "origin/${BASE_REF}")
+          behind=$(git rev-list --count "HEAD..origin/${BASE_REF}")
+          echo "gate tree: head ${HEAD_SHA} on ${BASE_REF} ${base_sha}, ${behind} commit(s) behind"
+          if [ "${behind}" = "0" ]; then
+            echo "the checkout already contains ${BASE_REF} at ${base_sha}; nothing to merge"
+            exit 0
+          fi
+          if ! git -c user.name="zikr-gate" -c user.email="gate@zikrmedia.local" merge --no-edit --no-gpg-sign "origin/${BASE_REF}"; then
+            echo "::error::this branch does not merge cleanly into ${BASE_REF} at ${base_sha}, so the gate cannot test a merge that does not apply. Rebase and push."
+            exit 1
+          fi
+          echo "merged ${BASE_REF} at ${base_sha} into ${HEAD_SHA}: the suite below runs against the merge result, not the branch head"
+
       - name: Validate all GitHub Actions workflows
         shell: bash
         run: bash scripts/verify-workflow-syntax.sh
@@ -153,6 +183,15 @@ jobs:
       # 13.1 MiB to 96.1 MiB; the advisory Pages check went red on the PR, nothing required it,
       # and every Pages build and the deploy on that commit failed. This runs here, on the
       # required path, so the size is a gate rather than a surprise.
+      # 2026-12-21 - the gate did not type-check anything. `pnpm check` is `tsc --noEmit`, and it
+      # ran only in branch-push-lint, which is `push` with `branches-ignore: [main]`, so a type
+      # error in src or scripts could merge on a green required pair. #1549 sat red on TS2304 for
+      # a day and this gate said nothing about it. Measured before adding: `pnpm check` on main
+      # at 20baac43 exits 0 with zero errors, so this step starts green rather than turning every
+      # open PR red at once.
+      - name: Type-check src and scripts
+        run: pnpm check
+
       - name: No uploaded file exceeds the host's 25 MiB per-file limit
         run: node scripts/check-upload-asset-sizes.mjs
 
@@ -199,6 +238,15 @@ jobs:
       - name: "Every declared env var, input, output and registry key has a reader"
         run: node scripts/verify-declared-names-have-readers.mjs
 
+
+      # The suite itself is discovered by scripts/run-tests.mjs, but nothing in this repository runs
+      # `pnpm test`, so none of those files has ever run in CI. Wiring the whole suite in is its own
+      # task: it needs the generated content bundles built first, and it has never been measured as a
+      # whole. This step runs the one file whose behaviour the admin dashboard depends on - the
+      # decision behind the video worker banner - so that file at least cannot rot unnoticed.
+      - name: "The video worker health decision, run where the gate can see it"
+        run: pnpm exec tsx scripts/tests/video-worker-health.test.ts
+        timeout-minutes: 3
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
@@ -312,6 +360,16 @@ jobs:
       - name: Verify site-audio upload-intent retention contract against PostgreSQL 17
         shell: bash
         run: bash scripts/tests/site-audio-upload-intents.integration.sh
+        timeout-minutes: 5
+
+      - name: Verify the recitation creation-time guard refuses a row before it exists, against PostgreSQL 17
+        shell: bash
+        run: bash scripts/tests/video-request-recitation-guard.integration.sh
+        timeout-minutes: 5
+
+      - name: Verify the recitation declaration agrees in TypeScript and in SQL against PostgreSQL 17
+        shell: bash
+        run: bash scripts/tests/recitation-guard-drift.integration.sh
         timeout-minutes: 5
 
       - name: Verify social-publish target-platform contract against PostgreSQL 17

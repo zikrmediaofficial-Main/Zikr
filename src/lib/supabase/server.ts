@@ -3,6 +3,14 @@ import { cookies } from "next/headers";
 import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
+import {
+  CONTENT_READ_CACHE_FRESH_SECONDS,
+  contentCacheScope,
+  isCacheableContentPath,
+  isWorkerRuntime,
+  readThroughContentCache,
+} from "@/lib/content-read-cache-d1";
+import { readD1CacheVersion } from "@/lib/cache-version-d1";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -119,6 +127,21 @@ type RestRequestInit = RequestInit & {
   timeoutMs?: number;
   retries?: number;
   next?: { revalidate?: number; tags?: string[] };
+  /**
+   * Set only by the public-content wrapper. It is the whole opt-in for the D1 read cache: a read
+   * that does not carry it is never cached, which is how admin, queue and user-token reads stay
+   * out without any of them being named here.
+   */
+  contentCache?: "public";
+  /**
+   * How long the D1 read cache may answer this read without asking the origin.
+   *
+   * Kept apart from `next.revalidate` on purpose. That value is a directive to Next, and this one
+   * is a decision about our own cache. They happen to agree today, but the cache window has to be
+   * changeable without also changing what Next is told about the same request: a Next directive
+   * that started working would change what a visitor sees, and a cache window cannot.
+   */
+  contentCacheTtlSeconds?: number;
 };
 
 function isRetryableTransportError(error: unknown): boolean {
@@ -240,6 +263,77 @@ function noteFetchCacheProbe(path: string, init?: RestRequestInit) {
  * by the page and by metadata, once per locale. Outside a production build this wrapper is a
  * pass-through and every request behaves exactly as it did before.
  */
+/**
+ * The Worker's bindings, or null anywhere else.
+ *
+ * Only asked for in the Worker: `getCloudflareContext` outside it starts a local workerd instance
+ * with its own SQLite state, and public-asset.ts records what that collision cost the build on
+ * 2026-12-13. A build, a test and the Node renderer therefore never take this path and keep the
+ * behaviour they had.
+ */
+async function workerBindings(): Promise<Record<string, unknown> | null> {
+  if (!isWorkerRuntime()) return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env } = await getCloudflareContext({ async: true });
+    return env as unknown as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The cache scope for this read, or null when it must not be cached.
+ *
+ * The rule lives in content-read-cache-d1.ts so a test can drive it without a Worker: eligibility
+ * is the marker the public-content wrapper sets, never a guess from the key. Admin reads pass the
+ * same service key as public ones, so a key-based rule would have mixed them.
+ */
+function cacheableReadScope(
+  path: string,
+  init: RestRequestInit | undefined,
+  apiKey: string | undefined,
+): "public-service" | "public-anon" | null {
+  // The allowlist first: only the shapes that repeat across visitors are worth a row in D1.
+  if (!isCacheableContentPath(path)) return null;
+  const { serviceKey } = getSupabaseConfig();
+  const { anonKey } = getClientEnv();
+  return contentCacheScope(init, apiKey, { serviceKey, anonKey });
+}
+
+const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = CONTENT_READ_CACHE_FRESH_SECONDS;
+
+/**
+ * Read through the D1 cache, and serve the last good body when the origin refuses.
+ *
+ * The key carries the cache version, so a bump retires every entry rather than waiting out the
+ * TTL, and it carries the role, so an anon read and a service read of the same path are two
+ * entries rather than one that answers for both.
+ */
+async function cachedContentRead<T>(
+  path: string,
+  init: RestRequestInit,
+  apiKey: string | undefined,
+  scope: "public-service" | "public-anon",
+): Promise<T> {
+  const env = await workerBindings();
+  if (!env) return restRequestUncached<T>(path, init, apiKey);
+
+  const ttlSeconds =
+    init.contentCacheTtlSeconds ??
+    init.next?.revalidate ??
+    CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+  const version = (await readD1CacheVersion(env)) ?? "no-version";
+  const key = `content-read|v${version}|${scope}|${path}`;
+
+  return readThroughContentCache<T>({
+    env,
+    key,
+    ttlSeconds,
+    load: () => restRequestUncached<T>(path, init, apiKey),
+  });
+}
+
 async function restRequest<T>(
   path: string,
   init?: RestRequestInit,
@@ -249,6 +343,10 @@ async function restRequest<T>(
   if (method === "GET" && isPerItemRead(path)) {
     const scope = apiKey ? "service" : "anon";
     return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
+  }
+  if (method === "GET") {
+    const scope = cacheableReadScope(path, init, apiKey);
+    if (scope) return cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope);
   }
   return restRequestUncached<T>(path, init, apiKey);
 }
@@ -403,13 +501,30 @@ export const supabaseServerContentRequest = <T>(
     }
     return restRequest<T>(
       path,
-      init ?? { cache: "force-cache", next: { revalidate: 900 } },
+      {
+        cache: "force-cache",
+        next: { revalidate: 900 },
+        ...init,
+        contentCache: "public",
+        contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
+      },
       anonKey,
     );
   }
   return restRequest<T>(
     path,
-    init ?? { cache: "force-cache", next: { revalidate: 900 } },
+    {
+      cache: "force-cache",
+      next: { revalidate: 900 },
+      ...init,
+      // The opt-in for the D1 read cache, set here and nowhere else: this wrapper is the public
+      // corpus read, and a caller's own init cannot take the marker away or give it to another.
+      contentCache: "public",
+      // The cache window, deliberately separate from the Next directive above. One hour, and the
+      // argument for it is in content-read-cache-d1.ts next to the constant: it is the shortest
+      // window that does not reopen the uncached hole the write floor leaves behind it.
+      contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
+    },
     serviceKey,
   );
 };

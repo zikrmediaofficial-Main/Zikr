@@ -35,8 +35,11 @@ do $$
 declare
   v_row public.videos%rowtype;
 begin
+  -- public.videos.id is its own uuid, not the generation request id: the request is carried in
+  -- metadata.videoGenerationRequestId (and mirrored in the slug). Key on it, and the lookup still
+  -- resolves at most one row.
   select * into v_row from public.videos
-   where id = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47'::uuid;
+   where metadata->>'videoGenerationRequestId' = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47';
 
   if not found then
     raise exception 'retire-duplicate: catalog row 6a588c95-8e18-49bf-9c8a-e6dfe7963f47 not found';
@@ -48,7 +51,7 @@ begin
 
   if not exists (
     select 1 from public.videos
-     where id = '036baaef-960d-4437-8b7d-ef418f4e91cc'::uuid
+     where metadata->>'videoGenerationRequestId' = '036baaef-960d-4437-8b7d-ef418f4e91cc'
        and youtube_id = 'vS1j-uGX4sQ'
   ) then
     raise exception 'retire-duplicate: surviving row 036baaef does not carry vS1j-uGX4sQ, refusing to archive the other row';
@@ -58,7 +61,7 @@ end $$;
 update public.videos
    set published = false,
        updated_at = now()
- where id = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47'::uuid
+ where metadata->>'videoGenerationRequestId' = '6a588c95-8e18-49bf-9c8a-e6dfe7963f47'
    and published is distinct from false;
 
 update public.video_generation_requests

@@ -38,11 +38,15 @@ export const APPROVED_RECITATION_SOURCES = [
         68,
         114
       ]
+    ],
+    "audioHosts": [
+      "commons.wikimedia.org",
+      "upload.wikimedia.org"
     ]
   },
   {
     "id": "quran-foundation-abdulbaset-murattal",
-    "name": "AbdulBaset AbdulSamad (murattal), Quran Foundation per-ayah",
+    "name": "Quran Foundation, verses.quran.com (provider; first reciter AbdulBaset murattal)",
     "licence": "Quran Foundation Developer Terms of Service, last updated 2026-11-20",
     "licenceUrl": "https://api-docs.quran.foundation/legal/developer-terms/",
     "sourceUrl": "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
@@ -54,6 +58,12 @@ export const APPROVED_RECITATION_SOURCES = [
         1,
         114
       ]
+    ],
+    "audioHosts": [
+      "verses.quran.com",
+      "everyayah.com",
+      "quranicaudio.com",
+      "download.quranicaudio.com"
     ]
   }
 ] as const;
@@ -67,8 +77,9 @@ export const APPROVED_AUDIO_HOSTS = [
 /** One digest per register field, so a drift can be named rather than described. */
 export const APPROVED_SOURCES_FIELD_DIGESTS = {
   "version": "d4735e3a265e16ee",
-  "sources": "57b8e7a5d2c0022a",
-  "sourceHosts": "649f51cd7637c775"
+  "sources": "9c83dcdcf78df670",
+  "sourceHosts": "649f51cd7637c775",
+  "audioHosts": "4e7329d6ca3188e8"
 } as const;
 
 export type ApprovedRecitationSourceId = (typeof APPROVED_RECITATION_SOURCES)[number]["id"];

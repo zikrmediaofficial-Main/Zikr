@@ -15,6 +15,7 @@ import { VideoApprovalPanel } from "@/features/admin/video-requests/components/v
 import type { VideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
+import { hadyRefusedByGate, HADY_REFUSAL_LABEL } from "@/features/admin/video-requests/refusal-label";
 
 type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source" | "needs_replacement";
 type QueueFilter = "all" | "review" | Status;
@@ -968,6 +969,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
         {!loading && visible.map((request) => {
           const status = request.status as Status;
+          // A gate refusal is stored as `cancelled` because that is the one status nothing downstream
+          // selects, but nobody cancelled it - the gate refused it. The chip says which happened.
+          const refusedByGate = status === "cancelled" && hadyRefusedByGate(request.content);
           return (
             <Card key={request.id} className="border-brand-gold/10 p-5">
               {request.thumbnail_url && (
@@ -1018,8 +1022,14 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                       />
                     )}
                     <h2 className="font-bold text-brand-gold">{request.title}</h2>
-                    <span className={`rounded-full border px-2.5 py-1 text-xs ${STATUS_CLASSES[status] ?? STATUS_CLASSES.failed}`}>
-                      {STATUS_LABELS[status] ?? request.status}
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-xs ${
+                        refusedByGate
+                          ? "border-red-500/25 bg-red-500/10 text-red-300"
+                          : STATUS_CLASSES[status] ?? STATUS_CLASSES.failed
+                      }`}
+                    >
+                      {refusedByGate ? HADY_REFUSAL_LABEL : STATUS_LABELS[status] ?? request.status}
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-brand-cream/55">{request.description || "بدون وصف"}</p>
@@ -1121,9 +1131,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       <section className="grid gap-4 lg:grid-cols-2">
         <Card id="visuals" className="border-brand-gold/10 p-5 scroll-mt-24">
           <h2 className="text-lg font-bold text-brand-gold">العناصر المرئية</h2>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/50">ترتيب مزودي المشاهد قبل السقوط إلى قالب FFmpeg الحتمي.</p>
+          <p className="mt-2 text-sm leading-7 text-brand-cream/50">ترتيب مزودي المشاهد، ثم ينتج الفيلم محرّك العامل نفسه.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {["LTX السريع","Wan","ComfyUI","مزود مرئي مجاني","قالب FFmpeg"].map(item => (
+            {["Wan","مكتبة المقاطع المعتمدة","محرّك العامل · FFmpeg"].map(item => (
               <span key={item} className="rounded-full border border-brand-gold/10 bg-black/15 px-3 py-1.5 text-xs text-brand-cream/70">{item}</span>
             ))}
           </div>

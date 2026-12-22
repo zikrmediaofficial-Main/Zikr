@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripComments } from "../lib/source-code.mjs";
 import {
   buildMemorizationAiRateLimitParams,
   buildPoetryInsightRateLimitParams,
@@ -35,7 +36,7 @@ assert.notEqual(memorizationParams.p_bucket, poetryParams.p_bucket);
 assert.notEqual(memorizationParams.p_actor, buildMemorizationAiRateLimitParams('203.0.113.26', secret).p_actor);
 assert.throws(() => buildMemorizationAiRateLimitParams('203.0.113.25', ''));
 
-const memorizationAction = readFileSync('src/app/(ar)/wird/memorization/actions.ts', 'utf8');
+const memorizationAction = stripComments(readFileSync('src/app/(ar)/wird/memorization/actions.ts', 'utf8'));
 const memorizationLimitIndex = memorizationAction.indexOf('consumeMemorizationAiRateLimit(clientAddress)');
 const audioGeminiIndex = memorizationAction.indexOf('generateGeminiFromAudio(');
 const textGeminiIndex = memorizationAction.indexOf('generateGeminiText(textFallbackPrompt');
@@ -46,13 +47,13 @@ assert.match(memorizationAction, /await headers\(\)/);
 assert.match(memorizationAction, /getTrustedClientAddress\(/);
 assert.match(memorizationAction, /MAX_MEMORIZATION_AUDIO_BYTES/);
 
-const voiceRecorder = readFileSync('src/app/(ar)/wird/memorization/voice-recorder.tsx', 'utf8');
+const voiceRecorder = stripComments(readFileSync('src/app/(ar)/wird/memorization/voice-recorder.tsx', 'utf8'));
 assert.match(voiceRecorder, /recordingBytesRef/);
 assert.match(voiceRecorder, /recordingTooLargeRef/);
 assert.match(voiceRecorder, /MAX_MEMORIZATION_AUDIO_BYTES/);
 assert.match(voiceRecorder, /MEMORIZATION_AUDIO_LIMIT_MESSAGE/);
 
-const poetryRoute = readFileSync('src/app/api/poetry-insight/route.ts', 'utf8');
+const poetryRoute = stripComments(readFileSync('src/app/api/poetry-insight/route.ts', 'utf8'));
 const authIndex = poetryRoute.indexOf('const user = await getSupabaseUser()');
 const poetryBodyReadIndex = poetryRoute.indexOf('readBoundedJsonBody(request, MAX_POETRY_INSIGHT_REQUEST_BYTES)');
 const poetryLimitIndex = poetryRoute.indexOf('consumePoetryInsightRateLimit(user.id)');
@@ -68,7 +69,7 @@ assert.ok(poetryLimitIndex >= 0 && poetryLimitIndex < poetryGeminiIndex, 'poetry
 assert.match(poetryRoute, /status: 429/);
 assert.match(poetryRoute, /status: 503/);
 
-const poetryService = readFileSync('src/features/poetry/services/poetry-insight.ts', 'utf8');
+const poetryService = stripComments(readFileSync('src/features/poetry/services/poetry-insight.ts', 'utf8'));
 assert.match(poetryService, /import ['"]server-only['"]/);
 assert.match(poetryService, /POETRY_SYSTEM_INSTRUCTION/);
 assert.match(poetryService, /generateGeminiText\(prompt, 1500, POETRY_SYSTEM_INSTRUCTION\)/);
@@ -83,7 +84,7 @@ assert.ok(!memorizationAction.includes("audio.type || 'audio/webm'"),
   "unknown upload types must not be silently relabeled as WebM");
 assert.match(memorizationAction, /generateGeminiText\(textFallbackPrompt, 1600, MEMORIZATION_SYSTEM_INSTRUCTION\)/);
 
-const apiHealthSource = readFileSync('src/lib/services/api-health.ts', 'utf8');
+const apiHealthSource = stripComments(readFileSync('src/lib/services/api-health.ts', 'utf8'));
 assert.doesNotMatch(apiHealthSource, /generateGeminiText|generateGeminiFromAudio/,
   'health checks must never trigger live Gemini generation');
 
@@ -91,13 +92,13 @@ assert.doesNotMatch(apiHealthSource, /generateGeminiText|generateGeminiFromAudio
 // saying so is still in the file. Since 2026-12-18 the check asks the models endpoint whether the
 // key answers (a configured-but-revoked key read as healthy for eight hours on 2026-12-16), so the
 // assertion follows the behaviour: whatever the health path calls, it is not a generation call.
-const geminiKeyHealthSource = readFileSync('src/lib/services/gemini-key-health.ts', 'utf8');
+const geminiKeyHealthSource = stripComments(readFileSync('src/lib/services/gemini-key-health.ts', 'utf8'));
 assert.doesNotMatch(geminiKeyHealthSource, /generateGeminiText|generateGeminiFromAudio|generateContent|streamGeminiText/,
   'the health probe must never invoke generation, only the models endpoint');
 assert.match(geminiKeyHealthSource, /\/v1beta\/models/,
   'the probe asks the models endpoint, which costs no generation quota');
 
-const geminiClientSource = readFileSync('src/features/spiritual-ai/services/gemini-client.ts', 'utf8');
+const geminiClientSource = stripComments(readFileSync('src/features/spiritual-ai/services/gemini-client.ts', 'utf8'));
 assert.match(geminiClientSource, /systemInstruction: systemInstruction\.trim\(\)/);
 assert.match(geminiClientSource, /streamGeminiText\([\s\S]*systemInstruction\?: string/);
 const directGeminiRetryStart = geminiClientSource.indexOf('async function callDirectSdk');
@@ -113,7 +114,7 @@ assert.match(audioGeminiRetrySource, /let sawTransientFailure = false/);
 assert.match(audioGeminiRetrySource, /if \(isTransientGeminiError\(err\)\) \{\s*sawTransientFailure = true/);
 assert.match(audioGeminiRetrySource, /if \(sawTransientFailure\) await backoff\(attempt \+ 1\)/,
   'transient audio-generation failures must back off before rotating to the next API key');
-const aiHelpersSource = readFileSync('src/features/spiritual-ai/services/ai.ts', 'utf8');
+const aiHelpersSource = stripComments(readFileSync('src/features/spiritual-ai/services/ai.ts', 'utf8'));
 assert.match(aiHelpersSource, /ISLAMIC_AI_HELPER_SYSTEM_INSTRUCTION/);
 assert.match(aiHelpersSource, /generateGeminiText\(prompt, 1500, ISLAMIC_AI_HELPER_SYSTEM_INSTRUCTION\)/,
   'all retained Islamic AI helper prompts must use the separate provider system instruction');
@@ -134,7 +135,7 @@ assert.doesNotMatch(poetryDocs, /\*\*Authentication:\*\* None/);
 assert.match(apiDocs, /3 evaluations per 10 minutes/);
 assert.match(apiDocs, /maximum 3 MiB/);
 
-const rateLimitService = readFileSync('src/features/spiritual-ai/services/rate-limit.ts', 'utf8');
+const rateLimitService = stripComments(readFileSync('src/features/spiritual-ai/services/rate-limit.ts', 'utf8'));
 assert.match(rateLimitService, /consume_admin_rate_limit/);
 assert.match(rateLimitService, /typeof data !== 'boolean'/, 'shared limiter must fail closed on an invalid RPC response');
 

@@ -1,5 +1,10 @@
 name: ZIKR Publish Slot Scheduler
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Video Publish Scheduler"
+
 # Start generation for each publish slot at (slot time minus the derived lead).
 #
 # Why this exists. The video worker ran on four fixed UTC crons (03/09/15/21), which is not related to
@@ -11,15 +16,18 @@ name: ZIKR Publish Slot Scheduler
 # src/features/videos/services/publish-lead.ts and publish-slot-schedule.ts, with tests, so the screen
 # and the scheduler cannot disagree about it.
 #
-# Disabled until enabled on purpose: the job only runs when the repository variable
-# VIDEO_PUBLISH_SCHEDULER_ENABLED is "true". The four worker crons are still in place, so enabling this
-# before they are retired would generate twice. Retiring them is a separate, deliberate change.
+# Automatic dispatch remains disabled until enabled on purpose. The old job-level gate was
+# `vars.VIDEO_PUBLISH_SCHEDULER_ENABLED == 'true' || inputs.dry_run`; the first step now reports the
+# same gate as a failure instead of leaving the scheduled workflow skipped. The four worker crons are
+# still in place, so enabling live mode before they are retired would generate twice. Retiring them is
+# a separate, deliberate change.
 #
 # What turning it on would actually do, measured on 2026-12-14 so nobody has to rediscover it:
 #   - With the variable set and nothing else changed, nothing dispatches. The script runs in SHADOW mode
-#     unless SCHEDULER_MODE=live, and this workflow does not set it: it reads the settings and the slots,
-#     prints what it would dispatch, and writes no dispatch and no row. Shadow is the default on purpose,
-#     so the scheduler's coverage can be compared with the crons for free before it can cost a video.
+#     unless SCHEDULER_MODE=live; this workflow now sets SCHEDULER_MODE=SHADOW explicitly, and the
+#     decision step fails visibly rather than leaving a scheduled run green while nothing is sent.
+#     Shadow is the default on purpose, so the scheduler's coverage can be compared with the crons
+#     for free before it can cost a video.
 #   - In live mode it dispatches only for slots whose generation-start window is open right now (slot
 #     enabled, weekday matches, now between slot minus lead and the slot). It never generates "everything
 #     unscheduled", and it dispatches one run per slot per date, keyed slotId@date, writing a dispatch row
@@ -38,6 +46,11 @@ on:
     - cron: "7 * * * *"
   workflow_dispatch:
     inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "Decide and print, do not dispatch."
         required: false
@@ -54,11 +67,50 @@ concurrency:
 
 jobs:
   schedule:
-    # The switch that keeps this inert until the worker stamps publish_slot_id and the crons are retired.
-    if: ${{ vars.VIDEO_PUBLISH_SCHEDULER_ENABLED == 'true' || inputs.dry_run }}
+    # Always run the decision step, so a disabled or shadow-only schedule states its reason on the
+    # run page instead of going quiet. It states it as a notice, not a failure: since 2026-12-18
+    # this job failed every ten minutes because SCHEDULER_MODE is deliberately SHADOW, 709 runs and
+    # 30 of the last 30 red, for a hold that was working exactly as written.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # This stays shadow-only until the four worker crons are deliberately retired.
+      SCHEDULER_MODE: "SHADOW"
     steps:
+      - name: Report why the scheduler cannot dispatch
+        env:
+          VIDEO_PUBLISH_SCHEDULER_ENABLED: ${{ vars.VIDEO_PUBLISH_SCHEDULER_ENABLED }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${DRY_RUN:-false}" == "true" ]]; then
+            echo "Manual dry run requested; the scheduler will print decisions without dispatching."
+            exit 0
+          fi
+          reason=""
+          if [[ "${VIDEO_PUBLISH_SCHEDULER_ENABLED:-}" != "true" ]]; then
+            reason="VIDEO_PUBLISH_SCHEDULER_ENABLED is not true; no slots were checked or dispatched."
+          elif [[ "${SCHEDULER_MODE:-SHADOW}" != "live" ]]; then
+            reason="SCHEDULER_MODE=${SCHEDULER_MODE:-SHADOW}; shadow mode only prints would-dispatch decisions and sends no generation runs."
+          fi
+          if [[ -n "$reason" ]]; then
+            # A hold, not a failure. Shadow mode and a disabled flag are deliberate states this file
+            # documents above; failing on them every ten minutes made red mean "the scheduler is
+            # still off", which is how a real red stops being read. The run still says what was not
+            # checked and why, on the summary and on the run page. A scheduler that is enabled, live
+            # and still cannot dispatch is not a hold and fails in the step below.
+            {
+              echo "## Publish Slot Scheduler decision"
+              echo
+              echo "The scheduler did not dispatch."
+              echo "$reason"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Publish Slot Scheduler held::$reason"
+            exit 0
+          fi
+          echo "Publish Slot Scheduler preflight passed: live dispatch is enabled."
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7

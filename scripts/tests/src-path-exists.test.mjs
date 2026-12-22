@@ -48,7 +48,25 @@ for (const file of walk(join(root, "src"))) {
 
 const missing = [];
 const resolved = [];
+
+// A fixture that exercises path detection has to contain paths that do not exist, or it stops
+// testing the thing it exists for. So a file may be named here with the reason it is skipped, and
+// the skip is printed rather than silent: a second exemption is a sentence somebody had to write.
+// The other route - making the fixture strings stop looking like repo paths - was rejected on
+// 2026-12-22 because a fixture with a prefix no scanner would flag tests the exemption and not the
+// detection.
+const EXEMPT = new Map([
+  [
+    "scripts/tests/source-text-guards-strip-comments.test.mjs",
+    "its fixtures are invented src/ paths used to prove the comment-stripping scanner sees a source read; the paths must not exist for the test to mean anything",
+  ],
+]);
 for (const file of files.filter((f) => !f.endsWith("src-path-exists.test.mjs")).sort()) {
+  const relativePath = relative(root, file).split(sep).join("/");
+  if (EXEMPT.has(relativePath)) {
+    console.log(`src-path-exists: skipped ${relativePath} - ${EXEMPT.get(relativePath)}`);
+    continue;
+  }
   const source = readFileSync(file, "utf8");
   const lines = source.split("\n");
   for (let index = 0; index < lines.length; index++) {

@@ -42,6 +42,10 @@ jobs:
       - name: Ask Google whether the stored credential still works
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The probe reads one credential row. Over REST that read is 402 while the project is over
+          # its egress quota, and the probe then reports a credential it could not read as a dead
+          # one. Given the connection, it answers what Google said instead.
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |

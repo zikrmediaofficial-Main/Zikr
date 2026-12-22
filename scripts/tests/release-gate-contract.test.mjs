@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { ANDROID_DEBUG_PATH_FILTERS, CIRCLECI_VALIDATION_PATH_FILTERS, getRequiredPullRequestCheckNames } from "../lib/release-gate-checks.mjs";
 
 const deployWorkflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 const androidReleaseWorkflow = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 const androidRecoveryDispatchWorkflow = readFileSync(".github/workflows/dispatch-android-release-recovery.yml", "utf8");
-const gate = readFileSync("scripts/verify-release-gates.mjs", "utf8");
+const gate = stripComments(readFileSync("scripts/verify-release-gates.mjs", "utf8"));
 
 const androidWorkflowPaths = readFileSync(".github/workflows/android-native-login-test.yml", "utf8");
 const circleValidationPaths = readFileSync(".github/workflows/circleci-config-validation.yml", "utf8");
@@ -228,7 +229,16 @@ assert.ok(gate.includes("process.env.RELEASE_COMMIT_SHA?.trim() || process.env.G
 assert.ok(gate.includes("RELEASE_COMMIT_SHA or GITHUB_SHA"));
 console.log("Release preflight contract passed.");
 
-const readinessIndex = releaseWorkflow.indexOf("node scripts/verify-cloudflare-deployment-ready.mjs");
+// The script, not the exact command line: it is invoked with --import so it carries the CI smoke
+// header the canonical host's scripted-client rule skips on. Pinning the whole command here made a
+// fix to how the check reaches the site look like a missing check.
+const readinessIndex = releaseWorkflow.indexOf("scripts/verify-cloudflare-deployment-ready.mjs");
+assert.ok(
+  releaseWorkflow.includes(
+    "node --import ./scripts/ci-fetch-header.mjs scripts/verify-cloudflare-deployment-ready.mjs",
+  ),
+  "the readiness gate must read the canonical host with the CI smoke header the zone rule skips on",
+);
 const supabaseHealthIndex = releaseWorkflow.indexOf("node scripts/verify-supabase-edge-health.mjs");
 const productionSmokeIndex = releaseWorkflow.indexOf("run: pnpm production:smoke");
 assert.ok(readinessIndex >= 0, "the release must verify the deployed Worker carries the approved commit");
@@ -439,7 +449,7 @@ assert.match(
 // silently leaves real function code undeployed.
 const { classifyFunctionChanges, parseCorsContract } = await import("../verify-deployed-edge-functions.mjs");
 
-const corsContract = parseCorsContract(readFileSync("supabase/functions/_shared/cors.ts", "utf8"));
+const corsContract = parseCorsContract(stripComments(readFileSync("supabase/functions/_shared/cors.ts", "utf8")));
 assert.equal(corsContract.canonicalOrigin, "https://zikrmediaofficial.dpdns.org", "the CORS contract must be read from main's own cors.ts");
 assert.ok(corsContract.knownOrigins.includes(corsContract.canonicalOrigin), "the canonical origin must be inside the allow-list");
 assert.ok(corsContract.knownOrigins.length >= 2, "the allow-list must list the hosts the site is served from");

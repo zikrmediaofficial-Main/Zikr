@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
-const job = readFileSync("scripts/jobs/content-publishing.ts", "utf8");
-const adminContent = readFileSync("src/features/admin/services/content.ts", "utf8");
+const job = stripComments(readFileSync("scripts/jobs/content-publishing.ts", "utf8"));
+const adminContent = stripComments(readFileSync("src/features/admin/services/content.ts", "utf8"));
 const contentUpdate = job.indexOf("const updatedContent = await supabaseServerAdminRequest");
 const missingRowGuard = job.indexOf("if (!updatedRow || typeof updatedRow.updated_at !== \"string\" || !updatedRow.updated_at)");
 const queuePublishedUpdate = job.indexOf('status: "published"', contentUpdate);
@@ -29,15 +30,17 @@ assert.match(job, /inspectVideoQueueItemApproval/,
   "internal video site publication must revalidate the canonical generation request approval snapshot");
 assert.match(job, /metadata\.kidsVideoQaStatus === "passed" && automatedQa\.status === "passed"/,
   "Kids video site publication must require both the dedicated Kids QA gate and the automated QA pass");
-const mediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
+const mediaContract = stripComments(readFileSync("src/features/videos/services/video-media-contract.ts", "utf8"));
 assert.match(mediaContract, /parsed\.pathname\.includes\("\/video\/upload\/"\)/,
   "internal video publication must reject non-video Cloudinary URLs");
-assert.match(job, /isApprovedZikrOwnedCloudinaryMedia\(metadata\)/,
-  "internal video publication must use the canonical ZIKR-owned Cloudinary media predicate");
+assert.match(job, /isApprovedZikrOwnedMedia\(metadata\)/,
+  "internal video publication must use the canonical ZIKR-owned media predicate, on either host");
+assert.match(job, /assertPublishedMediaIsReleaseBacked\(\{/,
+  "internal video publication must refuse a release master published beside a Cloudinary poster");
 assert.match(job, /resolveVideoMediaUrl\(/,
   "scheduled video publication must use the same canonical playable-media resolver as public video routes");
-assert.match(job, /select=id,updated_at,published,youtube_id,metadata/,
-  "scheduled video publication must load the YouTube fallback identifier used by the canonical media resolver");
+assert.match(job, /select=id,updated_at,published,youtube_id,thumbnail_url,metadata/,
+  "scheduled video publication must load the poster and the YouTube fallback identifier the canonical resolvers read");
 assert.match(job, /!hasPlayableMedia/,
   "a video with a known missing Cloudinary master and no confirmed YouTube fallback must not be published");
 
@@ -80,7 +83,7 @@ assert.match(
   "content publication must use the version read before the approval check to prevent stale concurrent updates",
 );
 
-const consoleSource = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
+const consoleSource = stripComments(readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8"));
 assert.match(consoleSource, /activeSchedule\.status === "processing" \? "قيد النشر"/,
   "the Admin content console must distinguish in-flight publication from a future schedule");
 // The console renders this across lines now that the table is the shared one; the assertion is about the
@@ -90,8 +93,8 @@ assert.match(consoleSource, /activeSchedule \? \(\s*<form action=\{cancelContent
 
 console.log("Scheduled content publication row-integrity contracts passed.");
 
-const contentService = readFileSync("src/features/admin/services/content.ts", "utf8");
-const scheduleCancellation = readFileSync("src/features/admin/services/content-schedule-cancellation.ts", "utf8");
+const contentService = stripComments(readFileSync("src/features/admin/services/content.ts", "utf8"));
+const scheduleCancellation = stripComments(readFileSync("src/features/admin/services/content-schedule-cancellation.ts", "utf8"));
 const unpublishStart = contentService.indexOf("if (!published)");
 const cancelSchedule = contentService.indexOf("await cancelActiveContentSchedules(", unpublishStart);
 const updateContent = contentService.indexOf("const updated = await supabaseServerAdminRequest", unpublishStart);
@@ -142,8 +145,8 @@ assert.match(
   "missing queue state must leave content unchanged for manual reconciliation",
 );
 
-const adminActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
-const activeQueueMigration = readFileSync("supabase/migrations/20261113230000_content_publish_queue_one_active_item.sql", "utf8");
+const adminActions = stripComments(readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8"));
+const activeQueueMigration = stripSqlComments(readFileSync("supabase/migrations/20261113230000_content_publish_queue_one_active_item.sql", "utf8"));
 assert.match(activeQueueMigration, /CREATE UNIQUE INDEX IF NOT EXISTS content_publish_queue_one_active_item[\s\S]*?WHERE status IN \('queued', 'processing'\)/,
   "the database must allow at most one queued or processing schedule per content item");
 assert.match(adminContent, /status=in\.\(queued,processing\)/,
@@ -174,7 +177,7 @@ assert.match(
   /table === "articles"[\s\S]*?automationPublicationHold === true/,
   "the admin scheduling action must reject articles that still carry an explicit unpublish hold",
 );
-const kidsActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
+const kidsActions = stripComments(readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8"));
 assert.match(kidsActions, /if \(published \|\| ageAppropriate\) await requireAdminStepUp\("content\.publish", "\/admin\/kids"\)/,
   "publishing Kids content or approving its age suitability must require destructive-action step-up MFA");
 

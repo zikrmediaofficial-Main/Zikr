@@ -148,19 +148,34 @@ export function measureClipTextRows(
     let count = 0;
     let runs = 0;
     let runLength = 0;
-    const closeRun = () => {
-      if (runLength >= 2 && runLength <= MAX_TEXT_RUN_PX) {
-        count += runLength;
-        runs += 1;
+    let runStart = -1;
+    // A stroke of type is enclosed: dark on both sides of the bright core, because the renderer draws an
+    // outline and the glyph is what makes it. A scrim ramp or a lit plate is not - its brightness varies
+    // across the frame, not around a letter. Measured on 2026-12-21: without this test the detector
+    // returned identical rows on a scrimmed frame with the caption burned in and with only the scrim,
+    // which is the proof it was reading the ramp rather than the type.
+    const closeRun = (endColumn: number) => {
+      if (runLength >= 1 && runLength <= MAX_TEXT_RUN_PX) {
+        const before = runStart > 0 ? gray[offset + runStart - 1] : null;
+        const after = endColumn < width ? gray[offset + endColumn] : null;
+        if (before !== null && after !== null && before < floor && after < floor) {
+          count += runLength;
+          runs += 1;
+        }
       }
       runLength = 0;
+      runStart = -1;
     };
     for (let column = 0; column < width; column += 1) {
       const value = gray[offset + column];
-      if (value >= threshold && value >= floor) runLength += 1;
-      else closeRun();
+      if (value >= threshold && value >= floor) {
+        if (runLength === 0) runStart = column;
+        runLength += 1;
+      } else {
+        closeRun(column);
+      }
     }
-    closeRun();
+    closeRun(width);
     pixels += count;
     if (count >= minRowPixels && runs >= MIN_TEXT_RUNS) {
       inkRows.push(row);

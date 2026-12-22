@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { isSiteHiddenVideoMetadata } from "../../src/features/videos/services/video-audience-visibility";
 
 // The marker hides a card without touching the row's published state.
@@ -13,7 +14,7 @@ assert.equal(isSiteHiddenVideoMetadata([{ siteHidden: true }]), false, "an array
 assert.equal(isSiteHiddenVideoMetadata({ siteHidden: "yes" }), false);
 
 // Both public read paths must consult it, or a hidden row stays reachable by slug.
-const videos = readFileSync(new URL("../../src/features/videos/services/videos.ts", import.meta.url), "utf8");
+const videos = stripComments(readFileSync(new URL("../../src/features/videos/services/videos.ts", import.meta.url), "utf8"));
 assert.ok(videos.includes("!isSiteHiddenVideoMetadata(row.metadata)"), "the listing must drop a hidden row");
 assert.ok(
   /if \(rows\.length && isSiteHiddenVideoMetadata\(rows\[0\]\.metadata\)\) return null;/.test(videos),
@@ -23,7 +24,7 @@ assert.ok(
 console.log("Video site-hidden contract passed: the marker hides a card, not the row's published state.");
 
 // A film served from our master keeps its platform link on the page.
-const detail = readFileSync(new URL("../../src/app/(ar)/videos/[slug]/page.tsx", import.meta.url), "utf8");
+const detail = stripComments(readFileSync(new URL("../../src/app/(ar)/videos/[slug]/page.tsx", import.meta.url), "utf8"));
 assert.ok(detail.includes('video.metadata?.playbackSource === "master"'), "the detail page must read the playback marker");
 assert.ok(detail.includes("video.youtubeId && !prefersMasterPlayback"), "the marker must outrank the embed");
 assert.ok(detail.includes("شاهد على يوتيوب"), "the platform link must stay on the page when the master plays");

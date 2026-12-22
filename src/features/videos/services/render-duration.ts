@@ -65,10 +65,13 @@ export const QURAN_MAX_VIDEO_SECONDS = 300;
  * It was 30 until 2026-12-20. The 30 came from a twenty-film views sample on 2026-12-17, and it
  * was being read as a ceiling on the content rather than on the sample. Five prophets episodes
  * carrying 42 to 46 seconds of narration were refused three times each on 2026-12-20 and landed
- * as failures, and the product owner's answer was that 30 is an old number, not a deliberate
- * limit: 60 is what the short-form platforms accept and nothing has to be re-cut for length.
- * 60 is also MAX_AUTO_VIDEO_SECONDS, so the auto cap now sits at the standard ceiling rather
- * than below it, and the clamp in autoFilmMaxSeconds refuses anything longer.
+ * as failures. The cap is now 60, which is MAX_AUTO_VIDEO_SECONDS, the standard ceiling the render
+ * already had, so the auto cap sits at that ceiling rather than below it, and the clamp in
+ * autoFilmMaxSeconds refuses anything longer.
+ *
+ * The 60 is not his either, and this paragraph said it was until 21 December ("the product owner's
+ * answer was that 30 is an old number"). No message from him sets it. It stands on the sample, on the
+ * five episodes that failed at 30, and on the project's own standard ceiling - not on his word.
  */
 export const AUTO_FILM_MAX_SECONDS_DEFAULT = 60;
 
@@ -126,6 +129,13 @@ export function resolveRenderDuration(
   audioDuration: number,
   targetVideoSeconds: number = 18,
   maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS,
+  /**
+   * A floor the FILM must reach, not the audio. A quran film may not be under a minute, and Al-Fatiha's
+   * recitation is 58.8 seconds - so the last frame is held and the audio track is padded with silence for
+   * the difference. That is a render parameter: the recitation itself is untouched, nothing is slowed, and
+   * the alternative was an exception recorded on the first surah of the mushaf.
+   */
+  floorSeconds: number = 0,
 ): number {
   // Only the dedicated, server-authorized programmes may opt into long-form durations.
   // A ceiling below the standard one is honoured as given: that is how the auto films are held to
@@ -144,7 +154,8 @@ export function resolveRenderDuration(
     return target;
   }
 
-  const desired = Math.max(Math.min(target, 10), audioDuration + 0.8);
+  const floor = Number.isFinite(floorSeconds) && floorSeconds > 0 ? floorSeconds : 0;
+  const desired = Math.max(Math.min(target, 10), audioDuration + 0.8, floor);
   if (desired > maxAllowed) {
     // This message is what the operator reads in the saved-videos list when a render
     // is refused, so it is Arabic and it names both numbers instead of a code.

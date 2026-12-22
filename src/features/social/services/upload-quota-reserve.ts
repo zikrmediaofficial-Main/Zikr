@@ -1,9 +1,17 @@
 /**
  * Which queued YouTube uploads the dead-link repair pass must leave quota for.
  *
- * The repair pass spends 50 units per video it edits, out of the same 10,000-unit
- * daily YouTube quota an upload spends 1,600 of. It therefore reserves quota for
- * the uploads still owed before it spends anything.
+ * The repair pass spends 50 units per video it edits out of the 10,000-unit shared daily quota. It
+ * reserves room for the uploads still owed before it spends anything - and that reserve used to be
+ * 1,600 units per upload, on the belief that videos.insert drew on the same pool.
+ *
+ * IT DOES NOT, ANY MORE. Google's own quota calculator (developers.google.com/youtube/data/
+ * determine_quota_cost, read 2026-12-20) states that a project with the YouTube Data API enabled gets
+ * separate daily allowances: 100 search.list calls, 100 videos.insert calls, and 10,000 units shared by
+ * every other method. videos.insert therefore spends ZERO of the shared pool, and reserving 1,600 for
+ * each pending upload reserved a budget uploads never touch: on 20 December 2026 seven owed uploads
+ * reserved 11,600 against a 9,000 budget, so the pass stood down before it could even list the channel.
+ * Three days of zero repairs was the cost of one obsolete constant.
  *
  * The rule used to be "every row in social_publish_queue that is queued or
  * processing and targets YouTube", which was right while the queue held a day's
@@ -23,8 +31,24 @@
  *  - A row that already carries a successful YouTube result is not going to
  *    upload again. Reserving for it reserves for work that has happened.
  */
-export const UPLOAD_QUOTA_UNITS = 1_600;
+/**
+ * What an upload costs the SHARED 10,000-unit pool: nothing, since videos.insert has its own daily
+ * allowance (see the note above). Kept as a named constant rather than deleted so the number has one
+ * home if Google ever folds uploads back into the shared pool.
+ */
+export const UPLOAD_SHARED_QUOTA_UNITS = 0;
+
+/** Held back for the pass's own listing calls and for rounding, whatever the upload side does. */
 export const RESERVE_MARGIN_UNITS = 400;
+
+/**
+ * A ceiling on the whole reserve, so a runaway queue cannot make the pass unreachable again.
+ *
+ * At today's cost of zero this ceiling does not bind - the reserve is the margin - and that is the
+ * point: it exists for the day the per-upload cost stops being zero, which is exactly the change that
+ * caused this. The test drives a non-zero cost through it to prove it binds when it has to.
+ */
+export const UPLOAD_RESERVE_MAX_UNITS = 2_000;
 
 export type QueuedUploadRow = {
   id: string;
@@ -96,7 +120,11 @@ function youtubeResultSucceeded(row: QueuedUploadRow): boolean {
  * A `processing` row is spending quota right now, so it always reserves. A
  * `queued` row reserves when it is due before the current quota day ends.
  */
-export function reserveForUploads(rows: QueuedUploadRow[], now: Date): UploadReserve {
+export function reserveForUploads(
+  rows: QueuedUploadRow[],
+  now: Date,
+  options: { unitsPerUpload?: number; maxUnits?: number } = {},
+): UploadReserve {
   const quotaDayEndsAt = nextQuotaReset(now);
   const ignored: UploadReserve["ignored"] = [];
   let reserving = 0;
@@ -126,10 +154,12 @@ export function reserveForUploads(rows: QueuedUploadRow[], now: Date): UploadRes
     else ignored.push({ id: row.id, reason: "due-after-quota-reset" });
   }
 
+  const unitsPerUpload = Number.isFinite(options.unitsPerUpload) ? Number(options.unitsPerUpload) : UPLOAD_SHARED_QUOTA_UNITS;
+  const maxUnits = Number.isFinite(options.maxUnits) ? Number(options.maxUnits) : UPLOAD_RESERVE_MAX_UNITS;
   return {
     seen: rows.length,
     reserving,
-    reservedForUploads: reserving * UPLOAD_QUOTA_UNITS + RESERVE_MARGIN_UNITS,
+    reservedForUploads: Math.min(Math.max(0, maxUnits), reserving * Math.max(0, unitsPerUpload) + RESERVE_MARGIN_UNITS),
     quotaDayEndsAt: quotaDayEndsAt.toISOString(),
     ignored,
   };

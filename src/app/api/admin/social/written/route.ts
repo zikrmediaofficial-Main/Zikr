@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -38,9 +38,9 @@ function queueCutoff() {
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export async function GET() {
-  const auth = await requireAdminApi("social.manage");
+  const auth = await requireAdminApi("social.read");
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  const kidsAuth = await requireAdminApi("kids.manage");
+  const kidsAuth = profilePermission(auth.profile, 'kids.read');
   if (!kidsAuth.ok && kidsAuth.status !== 403) {
     return NextResponse.json({ error: kidsAuth.error }, { status: kidsAuth.status });
   }
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
     const { category, batchSize: requestedBatchSize } = parsedRequest.value;
     let allowKids = false;
     if (category === "auto" || category === "kids") {
-      const kidsAuth = await requireAdminApi("kids.manage");
+      const kidsAuth = profilePermission(manageAuth.profile, 'kids.manage');
       if (category === "kids" && !kidsAuth.ok) {
         return NextResponse.json({ error: "Kids management permission is required for this category." }, { status: 403 });
       }

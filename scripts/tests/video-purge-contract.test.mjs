@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const route = read("src/app/api/admin/video-purge/route.ts");
 assert.ok(route.includes("readBoundedJsonBody(request)"), "video purge confirmation must use the bounded JSON reader");
 assert.ok(!route.includes("request.json()"), "video purge must not buffer an unbounded request body");
@@ -317,8 +318,13 @@ assert.ok(control.includes("setAuthorized(allowed)"));
 assert.ok(control.includes('value="files"') && control.includes('value="memory"') && control.includes('value="both"'));
 assert.ok(control.includes('JSON.stringify({ confirmation, scope })'));
 assert.ok(control.includes("سجلات الطابور التاريخية"));
-assert.ok(apiGuards.includes('src/app/api/admin/video-purge/route.ts GET'));
-assert.ok(apiGuards.includes('src/app/api/admin/video-purge/route.ts POST'));
+// The verifier's inventory is derived from the route files now instead of a written
+// list, so the honest check is that the handlers it walks for are actually exported:
+// a route the inventory could not see would be a route with no guard audit at all.
+assert.match(apiGuards, /readdirSync|walk\(/, "the guard audit must discover routes from the filesystem, not a list");
+const purgeRoute = read("src/app/api/admin/video-purge/route.ts");
+assert.ok(purgeRoute.includes("export async function GET"), "the purge route must export the GET the audit walks for");
+assert.ok(purgeRoute.includes("export async function POST"), "the purge route must export the POST the audit walks for");
 
 console.log("Generated-video purge contracts passed.");
 

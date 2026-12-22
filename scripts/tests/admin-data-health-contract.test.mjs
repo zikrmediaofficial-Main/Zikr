@@ -12,8 +12,9 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 
 const probe = read("src/features/admin/services/data-health.ts");
 const route = read("src/app/api/admin/data-health/route.ts");
@@ -66,39 +67,61 @@ assert.match(
   "the deploy must fail when the health token secret has no value, instead of sending an empty header",
 );
 assert.match(workflow, /\/api\/admin\/data-health/, "the deploy must call the data-health probe");
-// The probe has three outcomes, not two, and the contract is now the full classification:
-// a Worker that answers badly fails the deploy by name, and an edge refusal (Error 1027, Bot
-// Fight Mode, no connection) does not, because the request never reached the Worker and says
-// nothing about the deploy. The old rule failed both, which is how a platform limit was read as
-// a deploy defect on 2026-12-11.
+// The probe has three outcomes, not two, and the classification moved into a module so it can be
+// proved rather than asserted: scripts/ci/admin-data-probe-verdict.mjs decides from the BODY, and
+// scripts/tests/admin-data-probe-verdict.test.mjs exercises it - the Worker's own JSON, an edge
+// challenge, the hold in force, the hold expired, and a hold date written in the past.
+//
+// What this test pins is that the deploy still asks it and still exits with its answer. The rule it
+// protects is unchanged: a Worker that answers and cannot read its data must not leave the deploy
+// green. The old step compared the status code and called a 503 with the Worker's own
+// {"ok":false,"code":"read_failed"} a refusal by the edge, which is how a read failure was reported
+// as a bot rule on 2026-12-22.
 assert.match(
   workflow,
-  /echo "::error::the admin Worker cannot read its data \(HTTP \$code\)[\s\S]{0,260}exit 1/,
-  "the deploy must still fail the job when the Worker answers and its answer is not a successful read",
+  /node scripts\/ci\/admin-data-probe-verdict\.mjs --kind --code "\$code"/,
+  "the step must ask the verdict module what it saw instead of deciding from the status code itself",
 );
 assert.match(
   workflow,
-  /if \[ -n "\$refused" \]; then[\s\S]{0,400}exit 0/,
-  "a refusal by the edge must be reported and must not fail the deploy",
+  /if \[ "\$kind" = "edge-refused" \]; then[\s\S]{0,60}break/,
+  "a refusal at the edge must end the loop, so a later attempt cannot clear it",
 );
 assert.match(
   workflow,
-  /grep -qiE '<!doctype html>\|error code: \?\[0-9\]\+\|\^error'/,
-  "a refusal must be recognised by the edge's body, because the Worker always answers JSON",
+  /if \[ -n "\$refused" \]; then[\s\S]{0,80}verdict "\$refused"[\s\S]{0,40}exit \$\?/,
+  "the deploy must exit with the verdict, so a refusal still fails it",
 );
 assert.match(
   workflow,
-  /000\|403\|429\|1027\|500\|502\|503\|504\) refused="\$code"; break/,
-  "a refusal code must end the loop, so a later attempt cannot clear it",
+  /verdict "\$code"\n          exit \$\?/,
+  "the deploy must exit with the verdict, so a Worker that answers and cannot read still fails the job",
+);
+// The hold is the owner's decision of 22 December: the Supabase restriction runs to 6 January 2027
+// and nobody here can fix it, so the read failure is a warning with an expiry rather than a deploy
+// that is red for fifteen days. A hold with no date, or a date the step never passes to the
+// verdict, would hold nothing - so both are pinned.
+assert.match(
+  workflow,
+  /ADMIN_DATA_PROBE_HOLD_UNTIL: "2027-01-06"/,
+  "the read failure must be held to a dated day, not indefinitely",
+);
+assert.match(
+  workflow,
+  /--hold-until "\$\{ADMIN_DATA_PROBE_HOLD_UNTIL:-\}"/,
+  "the verdict must be told about the hold, or the hold does nothing",
 );
 
 const probeStep = workflow.slice(workflow.indexOf("Prove the admin Worker can read its data"));
 const guardAt = probeStep.indexOf('if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]');
 const headerAt = probeStep.indexOf("x-zikr-health-token");
-const failAt = probeStep.indexOf('echo "::error::the admin Worker cannot read its data');
+const kindAt = probeStep.indexOf("admin-data-probe-verdict.mjs --kind");
 const refusalAt = probeStep.indexOf('if [ -n "$refused" ]');
+// The last one, not the first: the ok path inside the loop also calls the verdict, and the
+// order that matters is that the refusal is decided before the read-failure verdict runs.
+const finalVerdictAt = probeStep.lastIndexOf('verdict "$code"');
 assert.ok(guardAt >= 0 && guardAt < headerAt, "the step must refuse to run on an empty token before it sends the header");
-assert.ok(headerAt >= 0 && headerAt < failAt, "the probe request must carry the header before the failure check on its answer");
-assert.ok(refusalAt >= 0 && refusalAt < failAt, "a refusal must be decided before the Worker-failure branch can fail the deploy");
+assert.ok(headerAt >= 0 && headerAt < kindAt, "the probe request must carry the header before anything classifies its answer");
+assert.ok(refusalAt >= 0 && refusalAt < finalVerdictAt, "a refusal must be decided before the read-failure verdict can fail the deploy");
 
 console.log("admin-data-health-contract: the probe exists, the panel shows it, and the deploy fails on it");

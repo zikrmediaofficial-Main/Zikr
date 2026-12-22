@@ -1,5 +1,6 @@
 import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
+import { writeRunStepSummary } from "./jobs/run-step-summary";
 import { formatFatalFailureVerdict, formatRunFailureAnnotation, type FailedVideoItem } from "./jobs/run-failure-annotation";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
@@ -10,11 +11,11 @@ import { listOverdueVideoQueueRows, processSocialPublishQueue, reconcileKidsCata
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
 import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
-import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
+import { buildRunNowRequestDeleteFilter, classifyOverdueQueueRow, evaluateBackgroundJobOutcome, evaluateOverdueQueueRows, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
 import { isVideoAutomationEnabled } from "../src/features/videos/services/background-job-settings";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../src/features/videos/services/video-purge-lease";
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
-import { queueStoreMode, registerQueueBackend } from "../src/lib/queue-d1/client";
+import { installQueueBackend } from "./lib/install-queue-backend";
 import { notifyNewQueueFailures } from "./jobs/admin-queue-alerts";
 import { planOccasionReminderDeliveries } from "../src/features/occasions/services/occasion-reminder-delivery";
 import { parseVideoPublishDefaults } from "../src/features/videos/services/video-publish-defaults";
@@ -397,16 +398,30 @@ async function processSocial(settings: VideoAutomationSettings) {
   // the queue and is allowed to read it.
   const overdue = await listOverdueVideoQueueRows();
   if (overdue.length) {
+    const verdicts = evaluateOverdueQueueRows(overdue);
     for (const row of overdue) {
-      console.error(
-        "::error::[background-jobs] social row past due and still " + row.status + ": " + row.id +
-          " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " + row.reason,
+      const named =
+        "[background-jobs] social row past due and still " + row.status + ": " + row.id +
+        " («" + (row.title ?? "untitled") + "», due " + (row.scheduledAt ?? "?") + ") - " +
+        (row.reason || "no reason recorded on the row");
+      // Held and explained rows are named and counted, never hidden and never failed: a row waiting on
+      // an approval is not a job that broke. Only a row with no reason at all is a stall.
+      const verdict = classifyOverdueQueueRow(row);
+      if (verdict === "stall") console.error("::error::" + named);
+      else if (verdict === "held") console.log("::warning::" + named + " [held: approval blocked on the row]");
+      else console.log("::warning::" + named + " [explained by the row's own reason]");
+    }
+    console.log(
+      "[background-jobs] overdue queue verdicts: " +
+        JSON.stringify({ pastDue: overdue.length, held: verdicts.held.length, explained: verdicts.explained.length, stalls: verdicts.stalls.length }),
+    );
+    if (verdicts.shouldFail) {
+      throw new Error(
+        "The social pass left " + verdicts.stalls.length + " row(s) past due by more than 90 minutes with no reason " +
+          "recorded on the row; each one is named above. " + verdicts.held.length + " held for approval and " +
+          verdicts.explained.length + " explained are named and counted, not failed.",
       );
     }
-    throw new Error(
-      "The social pass left " + overdue.length + " row(s) past due by more than 90 minutes and still queued; " +
-        "each one is named above with its own reason.",
-    );
   }
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }
@@ -467,24 +482,8 @@ async function recordAutomationRun(summary: RunAuditSummary, claimAudit: VideoCl
     },
   }, claimAudit.runId);
 }
-/**
- * Point the queue at Postgres, when the run asks for it.
- *
- * The driver is imported here rather than inside the queue client, because the queue client is in
- * the Next server bundle and OpenNext compiles that bundle for Cloudflare: a dynamic import there
- * left an unresolvable relative specifier in a chunk and failed the deploy build, and a static one
- * would put `pg` into the Worker. This file only ever runs under Node, so the import is safe and
- * the Worker never sees it.
- */
-async function installQueueBackend(): Promise<void> {
-  if (queueStoreMode() !== "postgres") return;
-  const { pgRequest, pgExactCount } = await import("../src/lib/queue-pg/client");
-  registerQueueBackend({ request: pgRequest, exactCount: pgExactCount });
-  console.log("[background-jobs] Queue backend: postgres (direct connection, registered by the runner).");
-}
-
 async function main() {
-  await installQueueBackend();
+  await installQueueBackend("[background-jobs]");
   validateRequiredEnv();
   const target = process.env.BACKGROUND_JOB_TARGET ?? "videos";
   const videoSettings = await getVideoAutomationSettings();
@@ -582,7 +581,7 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     ? Number(insights.failed ?? 0)
     : 0;
 
-  console.log("[background-jobs] Summary:", JSON.stringify({
+  const runSummary = {
     target,
     videos,
     sitePublishing,
@@ -592,7 +591,13 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     insightsFailed,
     queueAlerts,
     durationMs: Date.now() - startedAt,
-  }, null, 2));
+  };
+  console.log("[background-jobs] Summary:", JSON.stringify(runSummary, null, 2));
+  // The same summary goes onto the run page. The log is 403 to anyone reading a run without a
+  // token, so a red run used to cost a download to learn what it already knew, and a green run
+  // carried nothing at all: on 2026-12-22 two insights runs said "3 provider failure(s)" and
+  // neither the page nor the annotation could say which provider or what the reads returned.
+  writeRunStepSummary(runSummary);
 
   if (insightsFailed > 0) {
     // The cause goes in the sentence. The run used to say the details were in the worker log,

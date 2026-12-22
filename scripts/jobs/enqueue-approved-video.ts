@@ -77,14 +77,14 @@ async function main() {
     }
     if (!apply) { console.log(`would queue ${id} (${row.category}) for ${scheduledAt ?? "the next safe slot"}`); continue; }
     const outcome = await queueSocialItems(row, row.video_url as string, undefined, scheduledAt ? { scheduledAt } : undefined);
-    if (outcome === "queued") {
+    if (outcome.status === "queued") {
       queued += 1;
       console.log(`queued ${id} (${row.category})`);
       continue;
     }
     // not_required is the worker's own gate refusing the request, and it logs why. Counting it as
     // neither queued nor refused would report a clean run that wrote nothing.
-    refused.push({ id, reason: "the enqueue path declined it; see the worker's own line above" });
+    refused.push({ id, reason: outcome.reason });
     console.log(`declined ${id} (${row.category})`);
   }
   for (const item of refused) console.log(`refused ${item.id}: ${item.reason}`);

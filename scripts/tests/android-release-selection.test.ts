@@ -31,7 +31,14 @@ const service = readFileSync(
   "utf8",
 );
 assert.match(service, /isSupabaseConfigured\(\)/);
-assert.match(service, /if \(error\)[\s\S]*Unable to read Android release setting/);
+// This used to assert the opposite: that a failed setting read throws "Unable to read Android
+// release setting". On 2026-12-22 that throw was what made /api/download/android, /api/app-version
+// and /api/download/android/aab answer 503 for every visitor while the APK sat on GitHub, reachable
+// the whole time. The rule now runs the other way - the read falls back to the seeded default and
+// says so - and the guard follows the rule rather than defending the defect.
+assert.doesNotMatch(service, /throw new Error\("Unable to read Android release setting"\)/);
+assert.match(service, /resolveAndroidReleaseSetting\(/);
+assert.match(service, /android_release pin unreadable, serving auto/);
 assert.match(service, /setting\.mode === "pinned" && setting\.releaseTag/);
 assert.match(service, /getStableReleaseByTag\(setting\.releaseTag\)/);
 assert.match(service, /response\.status === 404/);

@@ -48,6 +48,9 @@ export class FacebookReelsInsightsApiError extends Error {
 
 export type FacebookReelsInsightFailureReason = { code: string; message: string; count: number };
 
+/** One read that succeeded, with the play count it returned: the proof a green run owes. */
+export type FacebookReelsInsightsSample = { videoId: string; plays: number | null };
+
 export type FacebookReelsInsightsSyncResult = {
   configured: boolean;
   reason?: "not_connected" | "permission_missing" | "connection_unavailable";
@@ -57,6 +60,13 @@ export type FacebookReelsInsightsSyncResult = {
   failed: number;
   /** The most common causes behind `failed`, biggest first, at most three. */
   failureReasons?: FacebookReelsInsightFailureReason[];
+  /**
+   * Successful reads whose metrics carried at least one positive number. "No failures" and
+   * "no reads" printed the same summary for a month; this is the count that tells them apart.
+   */
+  readWithValues?: number;
+  /** Up to three successful reads with their play count, so a run can show what it read. */
+  samples?: FacebookReelsInsightsSample[];
 };
 
 export const FACEBOOK_REELS_INSIGHT_METRICS = [
@@ -95,6 +105,19 @@ export function facebookReelId(metadata: Record<string, unknown> | null): string
     : null;
 }
 
+/**
+ * True when the id facebookReelId() returns is the Page post id a Reel was published
+ * under, not a video id. Only rows that stored a real video id can be read directly.
+ */
+export function facebookReelIdIsPostId(metadata: Record<string, unknown> | null): boolean {
+  const results = metadata?.platformResults;
+  if (!isRecord(results)) return false;
+  const reel = results.facebook_reels;
+  if (!isRecord(reel) || reel.ok !== true) return false;
+  const videoId = typeof reel.videoId === "string" ? reel.videoId.trim() : "";
+  return !/^[0-9]{8,20}$/.test(videoId);
+}
+
 export function shouldRefreshFacebookReelsInsights(
   metadata: Record<string, unknown> | null,
   now: number,
@@ -107,7 +130,12 @@ export function shouldRefreshFacebookReelsInsights(
   return !Number.isFinite(timestamp) || now - timestamp >= REFRESH_INTERVAL_MS;
 }
 
-export function resolveFacebookReelVideoIdFromPagePostsPayload(
+/**
+ * Maps a Page post id to the video id of the Reel published under it, from a Page
+ * Reels edge payload. A Reel is a video object: `/{page-id}/posts` does not carry
+ * it, but `/{page-id}/video_reels` returns the video `id` next to its `post_id`.
+ */
+export function resolveFacebookReelVideoIdFromReelsPayload(
   payload: unknown,
   postId: string,
 ): string | null {
@@ -115,50 +143,42 @@ export function resolveFacebookReelVideoIdFromPagePostsPayload(
   const normalize = (value: string) => value.trim().split("_").pop() ?? value.trim();
   const target = normalize(postId);
   for (const row of payload.data) {
-    if (!isRecord(row) || typeof row.id !== "string" || normalize(row.id) !== target) continue;
-    const candidates: unknown[] = [];
-    const attachments = row.attachments;
-    if (isRecord(attachments) && Array.isArray(attachments.data)) {
-      for (const attachment of attachments.data) {
-        if (!isRecord(attachment)) continue;
-        const media = attachment.media;
-        if (isRecord(media)) candidates.push(media.id);
-        const targetObject = attachment.target;
-        if (isRecord(targetObject)) candidates.push(targetObject.id);
-      }
-    }
-    for (const candidate of candidates) {
-      if (typeof candidate === "string" && /^[0-9]{8,}$/.test(candidate.trim())) {
-        return candidate.trim();
-      }
-    }
+    if (!isRecord(row) || typeof row.id !== "string") continue;
+    const videoId = row.id.trim();
+    if (!/^[0-9]{8,}$/.test(videoId)) continue;
+    const rowPostId = typeof row.post_id === "string" ? normalize(row.post_id) : "";
+    if (rowPostId !== "" && rowPostId === target) return videoId;
+    if (normalize(videoId) === target) return videoId;
   }
   return null;
 }
 
-let pagePostVideoIndexCache: {
+let pageReelVideoIndexCache: {
   pageId: string;
-  promise: Promise<Map<string, string | null>>;
+  promise: Promise<Map<string, string>>;
 } | null = null;
 
-async function loadFacebookPagePostVideoIndex(
+// Reels are video objects, not feed posts, so the Page posts edge does not list them and a
+// post id cannot be resolved from it. The Page Reels edge does list them, with the video id
+// and the post id on the same row. 100 per page and 10 pages reaches back about a hundred
+// days of publishing, well past the insights window the sync reads.
+const REEL_INDEX_PAGE_SIZE = 100;
+const REEL_INDEX_MAX_PAGES = 10;
+
+async function loadFacebookPageReelVideoIndex(
   pageId: string,
   pageAccessToken: string,
-): Promise<Map<string, string | null>> {
+): Promise<Map<string, string>> {
   const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION?.trim() || "v26.0";
-  // A post that is in the window but carries no numeric media or target id is recorded as a
-  // null value rather than skipped. "Not in the window" and "in the window with nothing to
-  // resolve" are different answers, and a resolver that cannot tell them apart sends whoever
-  // reads the log to the wrong end of the problem.
-  const index = new Map<string, string | null>();
+  const index = new Map<string, string>();
   let after: string | null = null;
 
-  for (let page = 0; page < 5; page += 1) {
+  for (let page = 0; page < REEL_INDEX_MAX_PAGES; page += 1) {
     const url = new URL(
-      "https://graph.facebook.com/" + version + "/" + encodeURIComponent(pageId) + "/posts",
+      "https://graph.facebook.com/" + version + "/" + encodeURIComponent(pageId) + "/video_reels",
     );
-    url.searchParams.set("fields", "id,attachments{media,target}");
-    url.searchParams.set("limit", "100");
+    url.searchParams.set("fields", "id,post_id,created_time");
+    url.searchParams.set("limit", String(REEL_INDEX_PAGE_SIZE));
     url.searchParams.set("access_token", pageAccessToken);
     if (after) url.searchParams.set("after", after);
     const response = await fetch(url, {
@@ -177,7 +197,7 @@ async function loadFacebookPagePostVideoIndex(
             .slice(0, 220)
         : "No provider message returned.";
       throw new FacebookReelsInsightsApiError({
-        message: "Meta could not list Page posts to resolve historical Reel video IDs (HTTP " + response.status + "): " + providerMessage,
+        message: "Meta could not list Page Reels to resolve Reel video IDs (HTTP " + response.status + "): " + providerMessage,
         code: typeof error.code === "number" ? error.code : undefined,
         subcode: typeof error.error_subcode === "number" ? error.error_subcode : undefined,
         type: typeof error.type === "string" ? error.type : undefined,
@@ -186,10 +206,13 @@ async function loadFacebookPagePostVideoIndex(
     if (isRecord(payload) && Array.isArray(payload.data)) {
       for (const row of payload.data) {
         if (!isRecord(row) || typeof row.id !== "string") continue;
-        const videoId = resolveFacebookReelVideoIdFromPagePostsPayload({ data: [row] }, row.id);
-        const normalizedId = row.id.trim().split("_").pop() ?? row.id.trim();
-        index.set(normalizedId, videoId);
-        index.set(row.id.trim(), videoId);
+        const videoId = row.id.trim();
+        if (!/^[0-9]{8,}$/.test(videoId)) continue;
+        index.set(videoId, videoId);
+        const postId = typeof row.post_id === "string" ? row.post_id.trim() : "";
+        if (!postId) continue;
+        index.set(postId, videoId);
+        index.set(postId.split("_").pop() ?? postId, videoId);
       }
     }
     const paging = isRecord(payload) && isRecord(payload.paging) ? payload.paging : {};
@@ -200,30 +223,36 @@ async function loadFacebookPagePostVideoIndex(
   return index;
 }
 
-async function resolveFacebookReelVideoIdFromPost(
-  postId: string,
+async function getFacebookPageReelVideoIndex(
   pageId: string,
   pageAccessToken: string,
-): Promise<{ videoId: string | null; reason: "not-in-page-post-window" | "in-window-without-a-video-id" | null }> {
-  if (!pagePostVideoIndexCache || pagePostVideoIndexCache.pageId !== pageId) {
-    pagePostVideoIndexCache = {
+): Promise<Map<string, string>> {
+  if (!pageReelVideoIndexCache || pageReelVideoIndexCache.pageId !== pageId) {
+    pageReelVideoIndexCache = {
       pageId,
-      promise: loadFacebookPagePostVideoIndex(pageId, pageAccessToken),
+      promise: loadFacebookPageReelVideoIndex(pageId, pageAccessToken),
     };
   }
-  const cache = pagePostVideoIndexCache;
+  const cache = pageReelVideoIndexCache;
   try {
-    const index = await cache.promise;
-    const normalizedId = postId.trim().split("_").pop() ?? postId.trim();
-    const key = index.has(postId.trim()) ? postId.trim() : index.has(normalizedId) ? normalizedId : null;
-    if (key === null) return { videoId: null, reason: "not-in-page-post-window" as const };
-    const videoId = index.get(key) ?? null;
-    if (!videoId) return { videoId: null, reason: "in-window-without-a-video-id" as const };
-    return { videoId, reason: null };
+    return await cache.promise;
   } catch (error) {
-    pagePostVideoIndexCache = null;
+    pageReelVideoIndexCache = null;
     throw error;
   }
+}
+
+async function resolveFacebookReelVideoId(
+  reelId: string,
+  pageId: string,
+  pageAccessToken: string,
+): Promise<{ videoId: string | null; reason: "not-in-page-reel-window" | null }> {
+  const index = await getFacebookPageReelVideoIndex(pageId, pageAccessToken);
+  const key = reelId.trim();
+  const normalized = key.split("_").pop() ?? key;
+  const videoId = index.get(key) ?? index.get(normalized) ?? null;
+  if (!videoId) return { videoId: null, reason: "not-in-page-reel-window" as const };
+  return { videoId, reason: null };
 }
 
 function safeMetricValue(value: unknown): number | Record<string, number> | null {
@@ -245,6 +274,24 @@ export function parseFacebookReelsInsights(data: GraphInsight[]): Record<string,
     if (value !== null) result[metric.name] = value;
   }
   return result;
+}
+
+const REEL_PLAY_METRICS = ["fb_reels_total_plays", "blue_reels_play_count"] as const;
+
+/** The play count a read returned, or null when the provider sent none of the play metrics. */
+export function facebookReelPlays(metrics: Record<string, number | Record<string, number>>): number | null {
+  for (const name of REEL_PLAY_METRICS) {
+    const value = metrics[name];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+/** True when a read returned any positive number, which is what "real numbers" means here. */
+export function facebookReelMetricsCarryValues(
+  metrics: Record<string, number | Record<string, number>>,
+): boolean {
+  return Object.values(metrics).some((value) => typeof value === "number" && Number.isFinite(value) && value > 0);
 }
 
 async function fetchReelInsights(videoId: string, pageAccessToken: string): Promise<Record<string, number | Record<string, number>>> {
@@ -290,10 +337,10 @@ async function fetchReelInsights(videoId: string, pageAccessToken: string): Prom
 type ExistingFacebookInsightRow = { queue_id: string; captured_at: string };
 
 async function getFacebookReelCandidates(limit: number): Promise<{
-  candidates: Array<{ queueId: string; videoId: string }>;
+  candidates: Array<{ queueId: string; videoId: string; fromPostId: boolean }>;
   nextCursor: SocialInsightsScanCursor | null;
 }> {
-  const candidates: Array<{ queueId: string; videoId: string }> = [];
+  const candidates: Array<{ queueId: string; videoId: string; fromPostId: boolean }> = [];
   const now = Date.now();
   const pageSize = 250;
   const maxRows = 5_000;
@@ -372,7 +419,7 @@ async function getFacebookReelCandidates(limit: number): Promise<{
       const capturedAt = capturedAtByQueueId.get(row.id);
       const timestamp = capturedAt ? Date.parse(capturedAt) : Number.NaN;
       if (Number.isFinite(timestamp) && now - timestamp < REFRESH_INTERVAL_MS) continue;
-      candidates.push({ queueId: row.id, videoId });
+      candidates.push({ queueId: row.id, videoId, fromPostId: facebookReelIdIsPostId(row.metadata) });
       if (candidates.length >= limit || scannedRows >= maxRows) {
         return { candidates, nextCursor };
       }
@@ -424,9 +471,37 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
     return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0 };
   }
 
+  // The Page Reels edge is the only source for a post id -> video id mapping, and Meta's
+  // reference marks it unreadable even though the live API serves it. If it stops answering,
+  // every row that needs it fails on its own inside an otherwise ordinary run: that is exactly
+  // how this broke the first time, twenty-four quiet failures with one repeated cause. So the
+  // edge is checked once, before any row is read, and it fails the run by name with a count.
+  const rowsNeedingVideoIds = candidates.filter((candidate) => candidate.fromPostId).length;
+  if (rowsNeedingVideoIds > 0) {
+    let reelIndex: Map<string, string>;
+    try {
+      reelIndex = await getFacebookPageReelVideoIndex(credential.page_id, credential.page_access_token);
+    } catch (error) {
+      const providerMessage = error instanceof Error ? error.message : "Unknown Page Reels edge error";
+      throw new FacebookReelsInsightsApiError({
+        message: "The Page Reels edge did not answer, so " + rowsNeedingVideoIds + " Facebook Reel rows could not be resolved to a video id. " + providerMessage,
+        code: error instanceof FacebookReelsInsightsApiError ? error.code ?? undefined : undefined,
+        type: "ZikrPageReelsEdgeUnavailable",
+      });
+    }
+    if (reelIndex.size === 0) {
+      throw new FacebookReelsInsightsApiError({
+        message: "The Page Reels edge returned no reels for page " + credential.page_id + ", so " + rowsNeedingVideoIds + " Facebook Reel rows could not be resolved to a video id.",
+        type: "ZikrPageReelsEdgeEmpty",
+      });
+    }
+  }
+
   let fetched = 0;
   let updated = 0;
   let failed = 0;
+  let readWithValues = 0;
+  const samples: FacebookReelsInsightsSample[] = [];
   // Why each item failed, counted by cause. The run fails on any provider failure, and a
   // failure that says only "details are in the log" makes every reader open a log to learn
   // the same one thing seventeen times. The cause is the part that gets fixed.
@@ -437,6 +512,28 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
     const results = await Promise.all(group.map(async (candidate) => {
       try {
         let videoId = candidate.videoId;
+        // A queue row published before the Reels publisher stored a video id only carries
+        // the Page post id. /video_insights on a post id is the deprecated singular statuses
+        // read, so the video id is resolved from the Page Reels edge before insights are asked
+        // for, instead of spending a rejected request to discover it.
+        if (candidate.fromPostId) {
+          const resolution = await resolveFacebookReelVideoId(
+            candidate.videoId,
+            credential.page_id,
+            credential.page_access_token,
+          );
+          if (!resolution.videoId) {
+            console.error(
+              "[social-worker] Facebook Reel post could not be resolved to a video id:",
+              resolution.reason ?? "resolver-returned-nothing",
+              "post=" + candidate.videoId,
+            );
+            throw new Error(
+              "Facebook Reel post " + candidate.videoId + " has no video id in the Page Reels index; insights were not read.",
+            );
+          }
+          videoId = resolution.videoId;
+        }
         let metrics: Record<string, number | Record<string, number>>;
         try {
           metrics = await fetchReelInsights(videoId, credential.page_access_token);
@@ -444,15 +541,13 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
           const providerError = error instanceof FacebookReelsInsightsApiError ? error : null;
           const isPostIdMismatch = providerError?.code === 12 ||
             /singular statuses API is deprecated/i.test(providerError?.message ?? "");
-          if (!isPostIdMismatch) throw error;
-          const resolution = await resolveFacebookReelVideoIdFromPost(
+          if (!isPostIdMismatch || candidate.fromPostId) throw error;
+          const resolution = await resolveFacebookReelVideoId(
             candidate.videoId,
             credential.page_id,
             credential.page_access_token,
           );
           if (!resolution.videoId || resolution.videoId === candidate.videoId) {
-            // Which of the two it is decides where the fix belongs: the listing window, or the
-            // payload the listing returns.
             console.error(
               "[social-worker] Facebook Reel post could not be resolved to a video id:",
               resolution.reason ?? "resolver-returned-the-same-id",
@@ -518,6 +613,17 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
       );
       updated += upserts.length;
     }
+
+    // The read is recorded twice: as a count of reads that came back with a real number, and
+    // as up to three of those reads with the number itself. A run that reports neither can
+    // only be trusted on its failures, and the month this broke was the month it read nothing.
+    for (const result of results) {
+      if (result.error) continue;
+      if (facebookReelMetricsCarryValues(result.metrics)) readWithValues += 1;
+      if (samples.length < 3) {
+        samples.push({ videoId: result.candidate.videoId, plays: facebookReelPlays(result.metrics) });
+      }
+    }
   }
 
   await writeSocialInsightsScanCursor("facebook_reels", nextCursor);
@@ -530,6 +636,8 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
     // The three most common causes, biggest first: enough to say what broke without
     // turning the summary into a log.
     failureReasons: [...failureReasons.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+    readWithValues,
+    samples,
   };
 }
 
@@ -564,4 +672,9 @@ export async function getFacebookPageAudienceSnapshot(): Promise<FacebookPageAud
   } catch {
     return { status: "unavailable", pageName: credential.page_name, followers: null, likes: null, capturedAt: null };
   }
+}
+
+/** The audience snapshot to render when reading it threw. */
+export function unavailableFacebookPageAudienceSnapshot(): FacebookPageAudienceSnapshot {
+  return { status: "unavailable", pageName: null, followers: null, likes: null, capturedAt: null };
 }

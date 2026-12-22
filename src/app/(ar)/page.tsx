@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
 
 import { withTimeout } from "@/lib/with-timeout";
+import { OFFICIAL_TIKTOK_URL } from "@/features/social/services/official-channels";
 // A page names itself and the root template appends " | ZIKR", so the home title carries no
 // brand of its own. Before this the home route declared a canonical and no title at all, which is
 // the one tag every visitor and every crawler sees first.
@@ -173,6 +174,15 @@ export default async function HomePage() {
       url: safeSocialUrl(socialSetting?.youtubeChannelUrl, ['youtube.com', 'youtu.be']),
       descriptionAr: 'شاهد الفيديوهات والتلاوات والمحتوى المرئي.',
       descriptionEn: 'Watch videos, recitations and visual content.',
+    },
+    {
+      // The three publishing platforms sit together. TikTok has no admin setting
+      // yet, so it reads the one official URL rather than a settings row.
+      key: 'tiktok',
+      label: 'TikTok',
+      url: safeSocialUrl(OFFICIAL_TIKTOK_URL, ['tiktok.com']),
+      descriptionAr: 'تابع المقاطع القصيرة على تيك توك.',
+      descriptionEn: 'Follow short videos on TikTok.',
     },
     {
       key: 'instagram',
@@ -701,7 +711,7 @@ export default async function HomePage() {
                 </Link>
               }
             />
-            <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
               {socialChannels.map((channel) => (
                 <a
                   key={channel.key}
