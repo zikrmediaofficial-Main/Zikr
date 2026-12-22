@@ -135,7 +135,11 @@ export function repairDeclarationForRow(input: {
     };
   }
   if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
-    return { kind: "unresolved", reason: "the audio resolves to '" + sourceId + "', which is not in the approved list" };
+    return {
+      kind: "unresolved",
+      code: "source-not-approved",
+      reason: "the audio resolves to '" + sourceId + "', which is not in the approved list",
+    };
   }
 
   const urlChapters = chaptersFromAudioUrls(urls);
