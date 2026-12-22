@@ -19,6 +19,56 @@ assert.equal(sweepExitCode({ failures: 250, emptyPages: [], verdict: { fail: fal
 // A page that rendered nothing is a broken measurement, not a pass.
 assert.equal(sweepExitCode({ failures: 0, emptyPages: ["/en"], verdict: { fail: false } }), 1, "a page with no measurable text fails the run");
 
+// An empty page is unmeasured, not a regression, when the same sweep was refused pages.
+//
+// On 2026-12-22 run 51105379564 took two 503s from the host and found /en/videos with zero text
+// elements; nothing was below the floor. The empty page read as a measured regression, the
+// rollback fired, and production lost the newest code over a page nobody had measured. The
+// property pinned here: with the host already refusing pages, a page that rendered nothing is
+// the refusal wearing a 200 - it fails the run with the unmeasured code and nothing rolls back.
+assert.equal(
+  sweepExitCode({ failures: 0, emptyPages: ["/en/videos"], unreadPages: ["/en/prophets", "/en/ramadan"], verdict: { fail: false } }),
+  2,
+  "an empty page while the host refused pages is unmeasured, not a regression",
+);
+// The same empty page on a sweep the host answered everywhere is still a broken measurement.
+assert.equal(
+  sweepExitCode({ failures: 0, emptyPages: ["/en/videos"], unreadPages: [], verdict: { fail: false } }),
+  1,
+  "an empty page on a sweep that read every other page is still a failure",
+);
+// A below-floor element is a measurement, so it fails whether or not pages were refused.
+assert.equal(
+  sweepExitCode({ failures: 3, emptyPages: ["/en/videos"], unreadPages: ["/en/prophets"], verdict: { fail: false } }),
+  1,
+  "a measured regression fails even when the host also refused pages",
+);
+
+// An empty page is unmeasured, not a regression, when the same sweep was refused pages.
+//
+// On 2026-12-22 run 51105379564 took two 503s from the host and found /en/videos with zero text
+// elements; nothing was below the floor. The empty page read as a measured regression, the
+// rollback fired, and production lost the newest code over a page nobody had measured. The
+// property pinned here: with the host already refusing pages, a page that rendered nothing is
+// the refusal wearing a 200 - it fails the run with the unmeasured code and nothing rolls back.
+assert.equal(
+  sweepExitCode({ failures: 0, emptyPages: ["/en/videos"], unreadPages: ["/en/prophets", "/en/ramadan"], verdict: { fail: false } }),
+  2,
+  "an empty page while the host refused pages is unmeasured, not a regression",
+);
+// The same empty page on a sweep the host answered everywhere is still a broken measurement.
+assert.equal(
+  sweepExitCode({ failures: 0, emptyPages: ["/en/videos"], unreadPages: [], verdict: { fail: false } }),
+  1,
+  "an empty page on a sweep that read every other page is still a failure",
+);
+// A below-floor element is a measurement, so it fails whether or not pages were refused.
+assert.equal(
+  sweepExitCode({ failures: 3, emptyPages: ["/en/videos"], unreadPages: ["/en/prophets"], verdict: { fail: false } }),
+  1,
+  "a measured regression fails even when the host also refused pages",
+);
+
 // The verdict's own reasons (too many unread pages) still fail the run, with their own code.
 //
 // This assertion used to read 1. It was updated on 2026-12-13 because folding "could not
