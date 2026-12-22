@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { WATCHDOG_TARGETS, isStale } from "../check-workflow-heartbeats.mjs";
+import { WATCHDOG_TARGETS, isStale, scheduledFailuresByConclusion } from "../check-workflow-heartbeats.mjs";
 
 const watchdog = readFileSync(".github/workflows/scheduler-watchdog.yml", "utf8");
 
@@ -18,6 +18,7 @@ const cronWorkflows = [
   "supabase-production-health.yml",
   "migration-coverage-full-sweep.yml",
   "audit-video-media.yml",
+  "served-commit-check.yml",
 ];
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));
 const offlineWorkflow = readFileSync(".github/workflows/refresh-offline-content.yml", "utf8");
@@ -49,6 +50,32 @@ assert.equal(isStale(null, 30, now), true, "a workflow that never ran is stale")
 assert.equal(isStale("2026-12-02T18:30:00Z", 30, now), false, "a recent run is fresh");
 assert.equal(isStale("2026-12-02T16:30:00Z", 30, now), true, "an old run is stale");
 assert.equal(isStale("not-a-date", 30, now), true, "an unparseable timestamp is stale");
+
+// Failures are grouped by conclusion, filtered to the rolling window, and reported once per run
+// attempt. A manual failure is not included in a scheduled-workflow report.
+const failureGroups = scheduledFailuresByConclusion(
+  [{ workflow: "served-commit-check.yml" }, { workflow: "publish-social.yml" }],
+  {
+    "served-commit-check.yml": [
+      { id: 81, run_attempt: 1, event: "schedule", status: "completed", conclusion: "failure", created_at: "2026-12-02T01:00:00Z", html_url: "https://example.test/runs/81" },
+      { id: 81, run_attempt: 1, event: "schedule", status: "completed", conclusion: "failure", created_at: "2026-12-02T01:00:00Z" },
+      { id: 82, run_attempt: 1, event: "schedule", status: "completed", conclusion: "timed_out", created_at: "2026-12-02T02:00:00Z" },
+      { id: 83, run_attempt: 1, event: "schedule", status: "completed", conclusion: "success", created_at: "2026-12-02T03:00:00Z" },
+      { id: 84, run_attempt: 1, event: "workflow_dispatch", status: "completed", conclusion: "failure", created_at: "2026-12-02T03:00:00Z" },
+      { id: 85, run_attempt: 1, event: "schedule", status: "in_progress", conclusion: null, created_at: "2026-12-02T03:00:00Z" },
+      { id: 86, run_attempt: 1, event: "schedule", status: "completed", conclusion: "failure", created_at: "2026-12-01T23:59:59Z" },
+    ],
+    "publish-social.yml": [
+      { id: 90, run_attempt: 2, event: "schedule", status: "completed", conclusion: "cancelled", created_at: "2026-12-02T02:30:00Z" },
+    ],
+  },
+  "2026-12-02T00:00:00.000Z",
+);
+assert.deepEqual(failureGroups.map((group) => [group.conclusion, group.runs.map((run) => [run.id, run.streakCount, run.streakStartedAt])]), [
+  ["cancelled", [[90, 1, "2026-12-02T02:30:00Z"]]],
+  ["failure", [[81, 3, "2026-12-01T23:59:59Z"]]],
+  ["timed_out", [[82, 3, "2026-12-01T23:59:59Z"]]],
+], "scheduled failures are grouped by conclusion, deduplicated per run attempt, and carry the consecutive-failure streak");
 
 // The watchdog must only start runs: no writes to contents, no PR comments.
 assert.match(watchdog, /actions: write/);

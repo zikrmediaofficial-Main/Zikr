@@ -52,6 +52,7 @@ export const WATCHDOG_TARGETS = Object.freeze([
   // production had applied it, so the answer it gave was about the day it ran, not about now.
   { workflow: "migration-coverage-full-sweep.yml", name: "Migration coverage sweep", maxGapMinutes: 26 * 60 },
   { workflow: "audit-video-media.yml", name: "Published video media audit", maxGapMinutes: 26 * 60, inputs: { confirmation: "RUN_MEDIA_AUDIT" } },
+  { workflow: "served-commit-check.yml", name: "Production served-commit check", maxGapMinutes: 65 },
 ]);
 
 export function isStale(lastRunAt, maxGapMinutes, now = Date.now()) {
@@ -59,6 +60,62 @@ export function isStale(lastRunAt, maxGapMinutes, now = Date.now()) {
   const startedAt = Date.parse(lastRunAt);
   if (Number.isNaN(startedAt)) return true;
   return now - startedAt > maxGapMinutes * 60_000;
+}
+
+const REPORTABLE_CONCLUSIONS = new Set([
+  "failure",
+  "cancelled",
+  "timed_out",
+  "action_required",
+  "stale",
+  "startup_failure",
+]);
+
+/** One entry per failed scheduled run attempt, grouped by its GitHub conclusion. */
+export function scheduledFailuresByConclusion(targets, runsByWorkflow, since) {
+  const uniqueRuns = new Map();
+  const sinceMs = Date.parse(since);
+  for (const target of targets) {
+    const runs = [...new Map(
+      (runsByWorkflow[target.workflow] ?? [])
+        .filter((run) => run.event === "schedule" && run.status === "completed")
+        .map((run) => [`${run.id}:${run.run_attempt ?? 1}`, run]),
+    ).values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    const inWindowFailures = runs.filter((run) => {
+      const createdMs = Date.parse(run.created_at ?? "");
+      return REPORTABLE_CONCLUSIONS.has(run.conclusion) && Number.isFinite(createdMs) && createdMs >= sinceMs;
+    });
+    if (inWindowFailures.length === 0) continue;
+    const newestFailure = inWindowFailures[0];
+    const newestIndex = runs.findIndex((run) =>
+      String(run.id) === String(newestFailure.id) && (run.run_attempt ?? 1) === (newestFailure.run_attempt ?? 1),
+    );
+    let streakCount = 0;
+    let streakStartedAt = null;
+    for (const run of runs.slice(newestIndex)) {
+      if (!REPORTABLE_CONCLUSIONS.has(run.conclusion)) break;
+      streakCount += 1;
+      streakStartedAt = run.created_at;
+    }
+    for (const run of inWindowFailures) {
+      const key = `${target.workflow}:${run.id}:${run.run_attempt ?? 1}`;
+      if (!uniqueRuns.has(key)) {
+        uniqueRuns.set(key, { ...run, workflow: target.workflow, streakCount, streakStartedAt });
+      }
+    }
+  }
+  const grouped = new Map();
+  for (const run of uniqueRuns.values()) {
+    const group = grouped.get(run.conclusion) ?? [];
+    group.push(run);
+    grouped.set(run.conclusion, group);
+  }
+  return [...grouped.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([conclusion, runs]) => ({
+      conclusion,
+      runs: runs.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    }));
 }
 
 async function api(path, init = {}) {
@@ -92,6 +149,44 @@ async function main() {
       stale.push({ ...target, lastRunAt });
     } else {
       console.log(`ok    ${target.name}: last run ${lastRunAt}`);
+    }
+  }
+
+  const failureWindowStart = new Date(now - 24 * 60 * 60_000).toISOString();
+  const failureRunLists = await Promise.all(WATCHDOG_TARGETS.map(async (target) => {
+    const history = [];
+    for (let page = 1; ; page += 1) {
+      const result = await api(
+        "/repos/" + repository + "/actions/workflows/" + target.workflow +
+          "/runs?per_page=100&exclude_pull_requests=true&event=schedule&page=" + page,
+      );
+      const pageRuns = Array.isArray(result?.workflow_runs) ? result.workflow_runs : [];
+      history.push(...pageRuns);
+      const successBeforeWindow = pageRuns.some((run) =>
+        run.status === "completed" && run.conclusion === "success" && Date.parse(run.created_at ?? "") < Date.parse(failureWindowStart),
+      );
+      if (pageRuns.length < 100 || successBeforeWindow) break;
+    }
+    return [target.workflow, history];
+  }));
+  const failuresByConclusion = scheduledFailuresByConclusion(
+    WATCHDOG_TARGETS,
+    Object.fromEntries(failureRunLists),
+    failureWindowStart,
+  );
+  if (failuresByConclusion.length > 0) {
+    const report = ["## Scheduled workflow failures in the last 24 hours"];
+    for (const group of failuresByConclusion) {
+      report.push(`### ${group.conclusion} (${group.runs.length})`);
+      for (const run of group.runs) {
+        report.push(`- ${run.workflow} run ${run.id}, attempt ${run.run_attempt ?? 1}, ${run.created_at}; ${run.streakCount} consecutive failing run(s) since ${run.streakStartedAt}${run.html_url ? `: ${run.html_url}` : ""}`);
+      }
+    }
+    const text = report.join("\n");
+    console.error(text);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const { appendFileSync } = await import("node:fs");
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${text}\n`);
     }
   }
 
