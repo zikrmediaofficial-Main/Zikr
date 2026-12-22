@@ -837,7 +837,16 @@ export async function reportCachePurgeFailure(
     "This is not a publishing stall: the queue is fine. The issue closes itself when a later purge succeeds.",
   ].join("\n");
   console.error("[publish-stall-guard] CACHE PURGE FAILING: " + live.error);
-  console.log("::error::The cache purge failed after a publish, so a published change is not visible on the site. " + live.error);
+  // A warning, not an error annotation. This guard does not fail on a stored purge record - the
+  // exit paths are the unreadable queue, the empty slot, the stall verdict and an uncaught throw -
+  // so an ::error:: here was an annotation that looked like a failure while the step stayed green.
+  // On 22 December that line was read as the cause of a red Quality Gate twice: once by a lane
+  // looking at a green run, once by a lane looking at a red run whose real failure was a different
+  // test. It says what it is: a stored record, with its timestamp, reported and not a verdict.
+  console.log(
+    "::warning::The cache purge failed after a publish, so a published change is not visible on the site. " +
+      "Reported from the stored record at " + live.at + "; this guard does not fail on it. " + live.error,
+  );
   return deps.openOrUpdate(CACHE_PURGE_TITLE_PREFIX + " (" + live.at.slice(0, 16) + "Z)", body, CACHE_PURGE_TITLE_PREFIX);
 }
 
