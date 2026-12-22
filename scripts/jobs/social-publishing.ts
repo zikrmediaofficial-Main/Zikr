@@ -422,9 +422,9 @@ async function enforceYoutubeUploadQuota(): Promise<void> {
       `the YouTube leg moves to the next quota day while the film's other platforms publish now. ` +
       `The provider allows ${YOUTUBE_PROVIDER_UPLOADS_PER_DAY} uploads a day, so this is our choice, not its limit`,
   });
-  if (deferred.moved > 0 || deferred.keptForSlots > 0) {
+  if (deferred.moved > 0 || deferred.keptForSlots > 0 || deferred.skippedPublished > 0) {
     console.log(
-      `[social-worker] YouTube quota cap: ${used} uploads spent today, ${deferred.moved} backlog row(s) deferred to ${nextDayStart.toISOString()}, ${deferred.keptForSlots} slot(s) still to come left alone.`,
+      `[social-worker] YouTube quota cap: ${used} uploads spent today, ${deferred.moved} backlog row(s) deferred to ${nextDayStart.toISOString()}, ${deferred.keptForSlots} slot(s) still to come left alone, ${deferred.skippedPublished} row(s) already published to YouTube left alone.`,
     );
   }
 }
