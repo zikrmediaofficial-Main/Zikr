@@ -68,7 +68,8 @@ import { getOptionalFacebookPageCredentials } from "../../src/features/social/se
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveQuranChapterSource, resolveQuranPerAyahSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, adhkarSlotCandidates, listCuratedVideoSources, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
+import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, type SeedFilmRow } from "../../src/features/videos/services/film-seed-guard";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import {
   buildMushafCorpus,
@@ -2831,6 +2832,64 @@ function isCairoFriday(value: Date): boolean {
 const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
 const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
 
+/**
+ * The requests that already hold a film with this hash.
+ *
+ * A read, not a write: the guard needs the rows before it can refuse, and the seeder's own insert is
+ * the only place a request is created on this path. Bounded to five because the refusal names one
+ * film and four others cannot change the answer.
+ */
+async function requestsHoldingFilm(filmHash: string, signal?: AbortSignal): Promise<SeedFilmRow[]> {
+  throwIfVideoLeaseAborted(signal);
+  const rows = await supabaseServerAdminRequest<SeedFilmRow[]>(
+    `/rest/v1/video_generation_requests?film_hash=eq.${encodeURIComponent(filmHash)}&select=id,title,status,automation_key&limit=5`,
+    signal ? { signal } : undefined,
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
+/**
+ * The films a category already holds, as film hashes, for the pool walk.
+ *
+ * One read per slot rather than one per candidate: the adhkar pool is a few dozen rows and each
+ * candidate's hash is computed here from the same reader the insert uses, so the walk costs one
+ * bounded query instead of a query per dhikr. A failed film is not in the set - it may be seeded again.
+ */
+async function filmedFilmHashes(category: string, signal?: AbortSignal): Promise<Set<string>> {
+  throwIfVideoLeaseAborted(signal);
+  const rows = await supabaseServerAdminRequest<Array<{ film_hash: string | null; status: string | null }>>(
+    `/rest/v1/video_generation_requests?category=eq.${encodeURIComponent(category)}&film_hash=not.is.null&select=film_hash,status&limit=1000`,
+    signal ? { signal } : undefined,
+  );
+  const filmed = new Set<string>();
+  for (const row of rows ?? []) {
+    if (typeof row.film_hash === "string" && row.film_hash.trim() && isLiveFilmStatus(row.status)) {
+      filmed.add(row.film_hash.trim());
+    }
+  }
+  return filmed;
+}
+
+/**
+ * The film an adhkar candidate would become, read the way the request itself will be read.
+ *
+ * The words live in `textAr` and the source in `sourceId` (a corpus row) or `curatedSourceId` (a
+ * curated entry) - the same split the payload below writes, so the walk and the insert cannot
+ * disagree about which film a dhikr is.
+ */
+function adhkarCandidateFilmHash(row: { id?: unknown; text?: unknown }): string {
+  const id = typeof row.id === "string" ? row.id.trim() : "";
+  const isCorpusRow = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  return filmHashFor({
+    category: "adhkar",
+    description: "",
+    content: {
+      ...(isCorpusRow ? { sourceId: id } : { curatedSourceId: id }),
+      textAr: String(row.text ?? ""),
+    },
+  });
+}
+
 function programScheduledAtForSlot(slot: number, friday = false): string {
   const date = cairoDateKeyFor(new Date());
   const [year, month, day] = date.split("-").map(Number);
@@ -3347,7 +3406,43 @@ export async function seedAutomatedVideoRequests(
         console.warn(`[template-video] No narratable adhkar sources for ${key}; skipping this slot rather than narrating a note.`);
         continue;
       }
-      const row = pool[pickAdhkarSlotIndex(pool as never, day, publishSlot, adhkarType)];
+      // A dhikr that already has a film is not filmed again under a new day's key.
+      //
+      // The rotation hands the same text out again every few days - the pool is a few dozen dhikr and
+      // two slots a day draw from it, the morning branch from morning+any and the evening branch from
+      // evening+any - so `adhkar-evening:9` and `adhkar-morning:5` were two content ids for one film,
+      // and the channel got the same dhikr twice. The walk starts where the rotation says and takes
+      // the first dhikr with no film, so the slot still gets a film: a different one, not the same one
+      // twice. Only when every eligible dhikr has been filmed is the slot left empty, and it says so.
+      const filmedAdhkar = await filmedFilmHashes("adhkar", signal);
+      const adhkarCandidates = adhkarSlotCandidates(pool as never, day, publishSlot, adhkarType);
+      let row: (typeof pool)[number] | undefined;
+      let filmedAtHead = 0;
+      for (const candidateIndex of adhkarCandidates) {
+        const candidate = pool[candidateIndex];
+        if (filmedAdhkar.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
+          filmedAtHead += 1;
+          continue;
+        }
+        row = candidate;
+        break;
+      }
+      if (!row) {
+        await recordSkip({
+          branch: "adhkar",
+          automationKey: key,
+          reasonAr: `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.warn(`[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr already have a film; the slot is left empty rather than filming one of them twice.`);
+        continue;
+      }
+      if (filmedAtHead > 0) {
+        console.info(
+          `[video-worker] ${key}: ${filmedAtHead} dhikr at the head of the rotation already have a film; the slot takes the first one that does not.`,
+        );
+      }
       // The card draws row.text. If that is a sentence about the video rather than the dhikr, fail
       // here, where the request is still a row and nothing has been drawn.
       assertAdhkarCardText(String((row as { text?: unknown }).text ?? ""), key);
@@ -3762,6 +3857,28 @@ export async function seedAutomatedVideoRequests(
     });
     const sourceHashValue = sourceHash({ sourceId: String(content.sourceId ?? ""), sourceUrl: String(content.sourceUrl ?? ""), text });
     payload.content = { ...boundContent, contentHash, sourceHash: sourceHashValue, longForm: lengthClass === "long" };
+    // One film, one row - decided on the film, not on the key.
+    //
+    // Every key this file writes carries the run it belongs to: adhkar-evening:18, quran-khatmah:18:36,
+    // friday-hadith:2026-12-18. The unique index on automation_key therefore dedupes a run, and nothing
+    // deduped the film: the same dhikr, ayah or hadith seeded again on another day, or by the day's other
+    // branch, arrived under a key nothing had seen and minted a fresh content id. Measured on 2026-12-22:
+    // 23 film hashes were carried by 48 requests and 40 titles by more than one content id. The studio
+    // writer has refused a duplicate film since #1425; this insert is the factory's own and had no such
+    // check, which is why the duplicates came from here.
+    const seedFilmHash = filmHashFor(payload);
+    const filmCollision = filmSeedCollision(await requestsHoldingFilm(seedFilmHash, signal), { automationKey: key });
+    if (filmCollision) {
+      await recordSkip({
+        branch: String(payload.category),
+        automationKey: key,
+        reasonAr: filmSeedCollisionReason(filmCollision, { automationKey: key, filmHash: seedFilmHash }),
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(`[video-worker] ${key}: ${describeFilmSeedCollision(filmCollision, seedFilmHash)}.`);
+      continue;
+    }
     if (engineConfig().dryRun) {
       console.log(`[template-video] dry-run planned ${key} (${contentHash.slice(0, 12)})`);
       created += 1;
@@ -3776,7 +3893,7 @@ export async function seedAutomatedVideoRequests(
           ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,
-          film_hash: filmHashFor(payload),
+          film_hash: seedFilmHash,
           provider: "template",
           template_version: VIDEO_TEMPLATE_VERSION,
         }),
