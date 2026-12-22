@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { stripSqlComments } from "../lib/source-code.mjs";
 import { BUNDLED_QURAN_AUDIO } from "../../src/features/videos/services/bundled-quran-audio";
 import { planKhatmahSurahRuns } from "../../src/features/videos/services/quran-khatmah-runs";
 import {
@@ -19,7 +20,9 @@ import {
   QURAN_MIN_NARRATION_SECONDS,
 } from "../../src/features/videos/services/quran-verse-span";
 
-const sql = readFileSync("supabase/migrations/20261222140000_quran_khatmah_run_plan.sql", "utf8");
+// Stripped, because a guard that reads the raw file can be satisfied by writing a `--` comment about the
+// statement instead of writing the statement. The rows have to be real INSERTed rows.
+const sql = stripSqlComments(readFileSync("supabase/migrations/20261222140000_quran_khatmah_run_plan.sql", "utf8"));
 
 type SeededRow = { position: number; surahId: number; surahCount: number; status: string; reason: string | null };
 
