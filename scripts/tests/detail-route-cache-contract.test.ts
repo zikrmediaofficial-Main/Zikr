@@ -327,7 +327,16 @@ assert.match(
 );
 assert.ok(
   source.includes("storePageUnlessUnavailable"),
-  "a render that reports a failure must not be stored, so the store cannot be a bare cache.put",
+  "a render that reports a failure must not be stored for the page TTL, so the store cannot be a bare cache.put",
+);
+// Since 22 December a marked body is stored for a minute rather than never: refusing it outright
+// meant a dark page cost a Worker invocation per visitor, which is the shape that produced the
+// 1102s. The entry must still hand the store a way to shorten the TTL, or the minute is a number
+// nothing reads.
+assert.match(
+  source,
+  /storePageUnlessUnavailable\([^)]*ttlSeconds\)\s*=>\s*forStorage\(\s*stored\s*,\s*url\.pathname\s*,\s*ttlSeconds\s*\)/,
+  "the store's TTL override must reach forStorage, so a card is stored for its own short TTL",
 );
 assert.match(
   source,
