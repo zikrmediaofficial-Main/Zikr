@@ -5,34 +5,33 @@
 // worth exercising directly: an allowlist that quietly widens is a page served to the
 // wrong reader, and no amount of reading the source proves which paths it admits.
 
+import { KIDS_PUBLIC_SLUGS } from "./kids-public-slugs";
+
 /**
- * The kids content families, and only those.
+ * The kids tree is an allowlist of public slugs, and it lives in its own file.
  *
- * /kids/<slug> is one route with a wildcard, so a root with a depth admits every sibling of
- * it as well: parent-dashboard, progress and achievements live at the same depth and render a
- * child's own state. A shared cache holding one of those is a worse bug than the 1102 it
- * would fix, so the kids roots carry a slug allowlist instead of a depth alone. These six
- * prefixes are the content pages: they build from the story, activity and game content and
- * are identical for every reader.
+ * /kids/<slug> is one wildcard route whose siblings include parent-dashboard, progress and
+ * achievements, which render a child's own state. The two mistakes are not comparable: refusing a
+ * public slug costs one uncached page, admitting a private one puts a child's page in a shared
+ * cache and serves it to a stranger. So an unrecognised kids slug is never cached, and a new public
+ * item earns an entry in KIDS_PUBLIC_SLUGS before it earns a cache - enforced by
+ * scripts/tests/kids-public-slugs-match-content.test.ts, which fails in both directions.
+ *
+ * The list this replaced was six slug prefixes (story-, game-, quiz-, activity-, zikr-kids-,
+ * memorize-), which failed the other way: /kids/wudu-steps is a bundled item served to readers and
+ * started with none of the six, so it paid a Worker invocation for every visitor.
  */
-export const KIDS_CONTENT_SLUG_PREFIXES: readonly string[] = [
-  "story-",
-  "game-",
-  "quiz-",
-  "activity-",
-  "zikr-kids-",
-  "memorize-",
-];
 
 /**
  * Prefix roots whose sub-paths are public, reader-independent pages. `maxDepth` is how many
  * path segments may follow the root: /videos/<slug> is one, /hadith/<book>/<number> is two.
  * Anything deeper is not a route this app serves and has no business in a cache.
  *
- * `slugPrefixes` narrows a root further: the first segment has to start with one of them. It
- * exists for the kids tree, where the content pages and the per-child pages are siblings.
+ * `allowedSlugs` narrows a root to an explicit list of first segments. It exists for the kids
+ * tree, where the content pages and the per-child pages are siblings and only one of those
+ * directions is safe to get wrong.
  */
-export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number; slugPrefixes?: readonly string[] }> = [
+export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number; allowedSlugs?: readonly string[] }> = [
   { root: "/hadith/", maxDepth: 2 },
   { root: "/en/hadith/", maxDepth: 2 },
   { root: "/dua/", maxDepth: 1 },
@@ -53,8 +52,9 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   // 10.4 to 28.0 ms of CPU against a 10 ms allowance, which is what served readers a
   // Cloudflare 1102 page instead of a story. They are identical for every reader and change
   // only when the content publishes, so they are exactly what this cache is for.
-  { root: "/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
-  { root: "/en/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
+  // Every one of them is named in KIDS_PUBLIC_SLUGS; a slug that is not named there is not cached.
+  { root: "/kids/", maxDepth: 1, allowedSlugs: KIDS_PUBLIC_SLUGS },
+  { root: "/en/kids/", maxDepth: 1, allowedSlugs: KIDS_PUBLIC_SLUGS },
   // The verse page. /quran was cached as a hub and /quran/<surah>/<ayah> was in no list at all, so
   // every verse page was a Worker render on every visit: measured 2026-12-22, it answered 200 at
   // 18:15 and 503 at 18:28 while its own index kept serving from the asset layer. Two segments is
@@ -127,6 +127,11 @@ export function cacheTtlSeconds(pathname: string): number {
   // A story page keeps the day: its rows change only when something publishes, and a publish
   // retires every entry through the version token, so the TTL is a backstop and not the mechanism.
   if (path.startsWith("/stories/") || path.startsWith("/en/stories/")) return 86_400;
+  // A kids content page keeps an hour. The card it renders when its read fails carries
+  // data-zikr-unavailable and is stored for a minute of its own (worker-cache-store.ts), so this
+  // number is about the page that worked: an hour bounds how stale it can be while costing one
+  // render per colo per hour instead of one per visitor.
+  if (path.startsWith("/kids/") || path.startsWith("/en/kids/")) return 3_600;
   // A verse page keeps six hours, which is the number the edge already holds a content page for
   // during the Supabase restriction (next.config.ts, s-maxage=21600). The verse text cannot drift,
   // but the tafsir on the same page is edited in the database, and a correction should not sit in
@@ -148,15 +153,15 @@ export function normalisePath(pathname: string): string {
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
   if (CACHEABLE_HUBS.includes(path)) return true;
-  for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
+  for (const { root, maxDepth, allowedSlugs } of CACHEABLE_DETAIL_ROOTS) {
     if (!pathname.startsWith(root)) continue;
     const rest = pathname.slice(root.length).split("/").filter(Boolean);
     if (rest.length < 1 || rest.length > maxDepth) continue;
-    if (!slugPrefixes) return true;
-    // The first segment decides: a prefix match admits the content pages, and a sibling at
-    // the same depth that is not one of them stays out of the cache.
+    if (!allowedSlugs) return true;
+    // The first segment decides, and only an exact match admits it: a public content slug is
+    // cached, and an unrecognised sibling - a private screen today, a new page tomorrow - is not.
     const first = rest[0] ?? "";
-    if (slugPrefixes.some((prefix) => first.startsWith(prefix))) return true;
+    if (allowedSlugs.includes(first)) return true;
   }
   return false;
 }
