@@ -49,6 +49,10 @@ export type StallInput = {
   graceMinutes: number;
   silenceHours: number;
   lastPublishedAt: number;
+  // The most recent scheduled slot at or before now, from the publish schedule. null or absent means
+  // the schedule could not be read this run, and then the deferral rule falls back to the fixed
+  // threshold instead of pretending the calendar was clear.
+  lastSlotAt?: number | null;
 };
 
 /**
@@ -608,7 +612,19 @@ export function evaluateStall(input: StallInput) {
   });
   const silentQueue = waitingRows.length > 0 && silenceMs > input.silenceHours * 3_600_000;
   const deferredRows = input.queued.filter((row) => carriesDeferral(row));
-  const decliningQueue = deferredRows.length > 0 && silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000;
+  // The deferral rule is schedule-relative, because six hours is not a measure of a schedule whose own
+  // gap is wider than that. On 2026-12-22 the four Cairo slots sat at 04:30, 06:00, 16:00 and 18:00Z;
+  // the last publish was 08:02Z, and at 15:01Z the fixed rule reported "publisher declining" while the
+  // guard's own slotCoverage block in the same body printed latestSlotAt 06:00Z, latestSlotState
+  // "covered" and uncoveredSlots []. It measured the schedule, then decided on a number instead.
+  // What the rule asks now: has a scheduled slot come and gone since the last publish?
+  const scheduleKnown = typeof input.lastSlotAt === "number" && Number.isFinite(input.lastSlotAt);
+  const slotPassedSincePublish = scheduleKnown
+    && (!input.lastPublishedAt || (input.lastSlotAt as number) > input.lastPublishedAt);
+  const decliningQueue = deferredRows.length > 0
+    && (scheduleKnown ? slotPassedSincePublish : silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000);
+  // Which rule decided, so the body can say it rather than implying the schedule was consulted.
+  const deferralRule: "schedule" | "fixed_hours" = scheduleKnown ? "schedule" : "fixed_hours";
   const kind: StallKind = lateRows.length > 0
     ? "publisher_stuck"
     : decliningQueue
@@ -623,6 +639,8 @@ export function evaluateStall(input: StallInput) {
     silenceMs,
     stalled: lateRows.length > 0 || silentQueue || decliningQueue,
     kind,
+    deferralRule,
+    lastSlotAt: scheduleKnown ? (input.lastSlotAt as number) : null,
   };
 }
 
@@ -1283,7 +1301,8 @@ async function main() {
   }
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const { lateRows, silenceMs, stalled, kind } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const lastSlotAt = slotCoverage.latestSlotAt ? Date.parse(slotCoverage.latestSlotAt) : null;
+  const { lateRows, silenceMs, stalled, kind, deferralRule } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt, lastSlotAt });
   const retired = retiredQueuedRows(queued);
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
 
@@ -1313,6 +1332,8 @@ async function main() {
     channels,
     stalled,
     stallKind: kind,
+    deferralRule,
+    lastSlotAt: lastSlotAt ? new Date(lastSlotAt).toISOString() : null,
     authFailures,
     slotCoverage,
   };
@@ -1328,8 +1349,13 @@ async function main() {
   const kindLine = kind === "publisher_stuck"
     ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
     : kind === "publisher_declining"
-      ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
-        + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The slots are being declined, not published."
+      ? deferralRule === "schedule"
+        ? "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history, and the scheduled slot at "
+          + (report.lastSlotAt ? String(report.lastSlotAt) : "an unreadable time")
+          + " has passed since the last publish at " + (report.lastPublishedAt ?? "an unreadable time")
+          + ". A slot came and went and nothing went out for it. The slots are being declined, not published."
+        : "publisher declining - " + report.deferredQueuedRows + " queued row(s) carry a deferral history and nothing has published for "
+          + (hoursSincePublish ?? "an unknown number of") + " hours, which is at least one full six-hour deferral cycle. The publish schedule could not be read this run, so the fixed six-hour threshold applied rather than a slot comparison. The slots are being declined, not published."
     : kind === "nothing_due"
       ? "nothing due - no row is past due, so the publisher was right to publish nothing. "
         + (retired.length > 0
