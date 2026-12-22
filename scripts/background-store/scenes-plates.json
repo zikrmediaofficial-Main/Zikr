@@ -12496,6 +12496,78 @@
       "repoPath": "media/background-store/scenes/shadow-city-night-sway.mp4"
     },
     {
+      "id": "shadow-corridor-dusk-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-corridor-dusk.jpg",
+        "plateSha256": "c8514ccb544ca873d68bd4a8276cc657ff9f41436714b70185e6c4324476f1c2",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 335977,
+      "sha256": "8881ad14e086974eec7746dbf7dae87bf41c4af409d599150cd8e6ee463a6083",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.13,
+        "changingPairs": 66.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.551,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-corridor-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-corridor-dusk-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-corridor-dusk.jpg",
+        "plateSha256": "c8514ccb544ca873d68bd4a8276cc657ff9f41436714b70185e6c4324476f1c2",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 151674,
+      "sha256": "7c908c6f4e98162ed11dc078cf66bfd9115c21eeec908e5e95b004c2d3280a75",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.75,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.573,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-corridor-dusk-sway.mp4"
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "topic": "general",
       "family": "shadow",
