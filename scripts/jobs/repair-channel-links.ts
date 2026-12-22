@@ -27,7 +27,7 @@
  * job cannot see what earlier runs already spent, so the operator passes the
  * day's remaining allowance; the upload reserve is subtracted from it here.
  */
-import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { queueRequest, queueStoreMode, registerQueueBackend } from "../../src/lib/queue-d1/client";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { reserveForUploads, type QueuedUploadRow } from "../../src/features/social/services/upload-quota-reserve";
@@ -92,6 +92,35 @@ function bounded(name: string, fallback: number, min: number, max: number) {
   return Math.max(min, Math.min(max, Math.floor(value)));
 }
 
+/**
+ * Point the queue calls at Postgres instead of the REST gateway, when the run asks for it.
+ *
+ * On 2026-12-22 this job died at t+1s with `Supabase REST 402: ... exceed_egress_quota`, on the
+ * first statement it makes (`queuedUploadRows`), before the OAuth token and long before any
+ * description edit. The database was serving every other lane at that moment - the mirror, the
+ * seeder and the row reads all went over the pooler - so the thing that was restricted was the REST
+ * gateway, not the data. A pass whose first statement is a REST call cannot start while that is
+ * true, whatever else is right about it.
+ *
+ * The runner can open the connection itself, which is the same shape scripts/run-background-jobs.ts
+ * uses: the driver is imported here, where Node is the only runtime, and registered before the first
+ * queue call. QUEUE_BACKEND decides, and it is set in the workflow so the cutover is a line somebody
+ * can see and revert. With no flag nothing changes and the old path is used.
+ */
+async function installQueueBackend(): Promise<void> {
+  if (queueStoreMode() !== "postgres") return;
+  const { pgRequest, pgExactCount } = await import("../../src/lib/queue-pg/client");
+  registerQueueBackend({ request: pgRequest, exactCount: pgExactCount });
+  console.log("[repair-channel-links] Queue backend: postgres (direct connection, registered by the runner).");
+}
+
+/** Let the step exit once the pass is over instead of waiting on the pool's idle timer. */
+async function closeQueueBackend(): Promise<void> {
+  if (queueStoreMode() !== "postgres") return;
+  const { closeQueuePool } = await import("../../src/lib/queue-pg/client");
+  await closeQueuePool();
+}
+
 async function accessToken(): Promise<string> {
   const clientId = process.env.YOUTUBE_CLIENT_ID?.trim();
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET?.trim();
@@ -113,9 +142,16 @@ async function accessToken(): Promise<string> {
   return payload.access_token;
 }
 
-/** The queue rows that could still spend upload quota, for the reserve calculation. */
+/**
+ * The queue rows that could still spend upload quota, for the reserve calculation.
+ *
+ * Through the queue backend, not the REST gateway: this is the first statement the pass makes, and on
+ * 2026-12-22 it was the one that died on a 402 before anything was read, let alone edited. Registering
+ * a Postgres adapter and then calling the REST client here would have changed nothing - the fix and the
+ * statement it was meant to fix have to be the same statement.
+ */
 async function queuedUploadRows(): Promise<QueuedUploadRow[]> {
-  return supabaseServerAdminRequest<QueuedUploadRow[]>(
+  return queueRequest<QueuedUploadRow[]>(
     "/rest/v1/social_publish_queue?status=in.(queued,processing)&target_platforms=cs.%7Byoutube%7D&select=id,status,scheduled_at,published_at,metadata&limit=200",
   );
 }
@@ -196,6 +232,7 @@ async function updateDescription(token: string, video: Video, description: strin
 }
 
 async function main(): Promise<Summary> {
+  await installQueueBackend();
   const canonicalOrigin = canonicalPublicOrigin();
   // The mode must be stated. It used to be an inverted flag - absence of REPAIR_LINK_DRY_RUN meant a
   // LIVE repair - so a forgotten variable spent real quota on the channel, and the wake prompt that
@@ -371,7 +408,13 @@ async function main(): Promise<Summary> {
   return summary;
 }
 
-main().catch((error) => {
-  console.error("[repair-channel-links] Failed:", error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+main()
+  .then(async (summary) => {
+    await closeQueueBackend();
+    return summary;
+  })
+  .catch(async (error) => {
+    await closeQueueBackend();
+    console.error("[repair-channel-links] Failed:", error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
