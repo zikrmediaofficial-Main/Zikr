@@ -76,7 +76,7 @@ test("a run that never reaches the floor is returned and marked, not dropped", (
   });
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].surahs, [1, 2], "the end of the list is the end of the run");
-  assert.deepEqual(runs[0].reason, { kind: "end-of-mushaf-short", seconds: 20 }, "short is reported with its length, not hidden");
+  assert.deepEqual(runs[0].reason, { kind: "short-cannot-extend", seconds: 20 }, "short is reported with its length, not hidden");
 });
 
 test("a chapter with no bundled recording is a unit of one and is not merged on a guess", () => {
@@ -87,6 +87,15 @@ test("a chapter with no bundled recording is a unit of one and is not merged on 
   });
   assert.deepEqual(runs[0].surahs, [5], "unmeasurable stands alone");
   assert.deepEqual(runs[0].reason, { kind: "no-bundled-recording" }, "the exception names why, so the panel can show it");
+});
+
+test("a measured chapter whose neighbour has no recording is short, not unrecorded", () => {
+  // The real case: Al-Fatiha is 58.8 seconds, and surah 2 has no bundled recording, so the run cannot be
+  // extended. The chapter itself IS bundled, and the reason must say so rather than blame Al-Fatiha.
+  const runs = planKhatmahSurahRuns({ surahIds: [1, 2], durationSecondsOf: measured, floorSeconds: FLOOR });
+  assert.deepEqual(runs[0].surahs, [1]);
+  assert.deepEqual(runs[0].reason, { kind: "short-cannot-extend", seconds: 58.7755 });
+  assert.equal(runs[1].reason.kind, "no-bundled-recording", "the chapter with no recording carries its own reason");
 });
 
 test("the exceptions are countable, and each says why it is one", () => {
