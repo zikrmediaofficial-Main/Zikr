@@ -112,14 +112,34 @@ const order = planNextEpisode({
 assert.equal(order.ok, true);
 if (order.ok) assert.equal(order.episodeNumber, 2, "episode two is next even though five is approved too");
 
-// An episode that already exists is not planned again, so a stale press cannot spend a second render.
-const filmed = planNextEpisode({
+// An episode row at scenario_ready is not a filmed episode. The seeder places one as soon as the
+// script exists, and counting it as filmed refused every series with «معندهاش أي سيناريو مكتوب»
+// while nineteen episodes sat at scenario_ready that had never been generated at all. So the plan
+// names that row instead of inserting a second one - which is what stops a stale press spending a
+// second render.
+const registered = planNextEpisode({
   series,
   scenarios: [scenario({})],
   episodes: [episode({})],
   readiness: completeCast,
 });
-assert.equal(filmed.ok, false, "an episode that is already registered is not the next one");
+assert.equal(registered.ok, true, "an episode row at scenario_ready is planned, not counted as filmed");
+if (registered.ok) {
+  assert.equal(
+    registered.existingEpisodeId,
+    "33333333-3333-4333-8333-333333333333",
+    "the plan names the row that already exists, so the action moves it rather than inserting a duplicate",
+  );
+}
+
+// An episode past scenario_ready has been generated, so it is not planned again.
+const filmed = planNextEpisode({
+  series,
+  scenarios: [scenario({})],
+  episodes: [episode({ status: "queued" })],
+  readiness: completeCast,
+});
+assert.equal(filmed.ok, false, "an episode that is already being generated is not the next one");
 
 // The label reads as digits in Arabic, part and episode both.
 assert.equal(episodeLabel(1, 1), "الجزء ١، الحلقة ١");
