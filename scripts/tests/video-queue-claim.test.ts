@@ -657,7 +657,11 @@ test("social publisher recovers durable video handoffs even while new video gene
   const purgeLock = body.indexOf("if (await isVideoPurgeInProgress())");
   const recovery = body.indexOf("recoverPendingVideoSocialQueueEnqueues(");
   const cleanup = body.indexOf("retryPendingPublishedVideoCleanup(");
-  const claim = body.indexOf("claimPendingSocialPublishItems(limit, enabledPlatforms)");
+  // Anchored on the call, not on its full argument list. It was the full list, and adding a third
+  // argument for the claim-reason logger made the anchor -1, so an order assertion failed for a
+  // reason that had nothing to do with order. What this line is for is "the claim comes after the
+  // recovery and the cleanup", and the call's start says that without pinning its signature.
+  const claim = body.indexOf("claimPendingSocialPublishItems(limit, enabledPlatforms");
   assert.ok(
     start >= 0 && purgeLock >= 0 && recovery > purgeLock && cleanup > recovery && claim > cleanup,
     "the independent social worker must recover handoffs after the purge guard and before cleanup or queue claims",
