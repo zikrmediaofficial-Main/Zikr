@@ -15,6 +15,7 @@
  * a derivation may be trusted: when the audio names one chapter and the row's verse field names another,
  * the row is not under-declared, it is wrong, and neither value can be written as a declaration.
  */
+import { audioProvenanceFromRecord, filmAudioScope } from "../../media/services/video-audio-source";
 import {
   APPROVED_RECITATION_SOURCE_IDS,
   chaptersFromAudioUrls,
@@ -32,11 +33,19 @@ export type RecitationDeclarationRepair =
         recitationSourceId?: string;
         recitationChapters?: number[];
         hasRecitation?: false;
-        recitationDeclarationDerivedFrom: "audio-url" | "no-audio";
+        recitationDeclarationDerivedFrom: "audio-url" | "no-audio" | "narration-provenance";
         recitationDeclarationDerivedAt: string;
       };
     }
-  | { kind: "unresolved"; reason: string };
+  | { kind: "unresolved"; code: RecitationRepairUnresolvedCode; reason: string };
+
+/** Why a row could not be declared. The census groups by this, so a rights gap is not mistaken for a
+ *  classification gap. */
+export type RecitationRepairUnresolvedCode =
+  | "unregistered-audio"
+  | "source-not-approved"
+  | "chapter-disagreement"
+  | "no-chapter";
 
 /** Every audio URL a row records, from its request content and from the queue row's own metadata. */
 export function audioUrlsOfRow(
@@ -99,10 +108,29 @@ export function repairDeclarationForRow(input: {
     };
   }
 
+  // Audio that plays and is not a recitation is a different fact from audio that plays and cannot be
+  // identified. Our own voice step's narration is the first: there is no recording and so no licence, and the
+  // row's provenance says so in a value the producing step wrote. Filing it as unresolved would make the
+  // tightening refuse every narration film that is behaving correctly.
+  const provenance = audioProvenanceFromRecord((content?.audio as Record<string, unknown> | undefined) ?? null)
+    ?? audioProvenanceFromRecord((metadata?.audio as Record<string, unknown> | undefined) ?? null);
+  const scope = filmAudioScope({ sourceId: content?.recitationSourceId, urls, provenance });
+  if (scope.kind === "narration") {
+    return {
+      kind: "write",
+      declaration: {
+        hasRecitation: false,
+        recitationDeclarationDerivedFrom: "narration-provenance",
+        recitationDeclarationDerivedAt: input.now,
+      },
+    };
+  }
+
   const sourceId = recitationSourceFromAudioUrls(urls);
   if (!sourceId) {
     return {
       kind: "unresolved",
+      code: "unregistered-audio",
       reason: "the row's audio does not name a source the register records: " + urls.join(", "),
     };
   }
@@ -120,6 +148,7 @@ export function repairDeclarationForRow(input: {
   ) {
     return {
       kind: "unresolved",
+      code: "chapter-disagreement",
       reason:
         "the audio names chapter " + urlChapters.join(", ") + " but the row's verse field names chapter " +
         fieldChapters.join(", ") + "; one of them is wrong and neither can be written as a declaration",
@@ -129,6 +158,7 @@ export function repairDeclarationForRow(input: {
   if (!chapters || chapters.length === 0) {
     return {
       kind: "unresolved",
+      code: "no-chapter",
       reason: "the audio resolves to '" + sourceId + "' but names no chapter, so the band cannot be checked",
     };
   }

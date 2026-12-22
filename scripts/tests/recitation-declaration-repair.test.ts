@@ -37,6 +37,22 @@ if (bundled.kind === "write") {
   assert.equal(bundled.declaration.recitationDeclarationDerivedAt, now);
 }
 
+// Narration our own voice step produced plays audio and names no registered recitation source. It belongs in
+// "audio that plays and is not a recitation", written as carrying none - not in the unresolved set, which is
+// the set the tightened gate will refuse.
+const narration = repairDeclarationForRow({
+  content: {
+    audio: { kind: "arabic_tts_narration" },
+    audioUrl: "https://storage.example/videos/narration.mp3",
+  },
+  now,
+});
+assert.equal(narration.kind, "write");
+if (narration.kind === "write") {
+  assert.equal(narration.declaration.hasRecitation, false);
+  assert.equal(narration.declaration.recitationDeclarationDerivedFrom, "narration-provenance");
+}
+
 // A URL on a host the register records resolves to that source, and the declaration says where it came from.
 const recorded = repairDeclarationForRow({
   content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },

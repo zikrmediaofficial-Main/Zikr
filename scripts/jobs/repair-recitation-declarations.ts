@@ -35,7 +35,9 @@ type Census = {
   wouldWrite: number;
   written: number;
   /** Rows the repair could not declare, with the reason. These stay undeclared and will be refused. */
-  unresolved: Array<{ queueRow: string; request: string | null; reason: string }>;
+  unresolved: Array<{ queueRow: string; request: string | null; code: string; reason: string }>;
+  /** The unresolved set grouped by why, so a rights gap and a classification gap cannot be confused. */
+  unresolvedByReason: Record<string, number>;
   failed: Array<{ queueRow: string; reason: string }>;
 };
 
@@ -51,6 +53,7 @@ async function main() {
     wouldWrite: 0,
     written: 0,
     unresolved: [],
+    unresolvedByReason: {},
     failed: [],
   };
 
@@ -86,15 +89,18 @@ async function main() {
       continue;
     }
     if (verdict.kind === "unresolved") {
-      census.unresolved.push({ queueRow: film.id, request: requestId, reason: verdict.reason });
+      census.unresolved.push({ queueRow: film.id, request: requestId, code: verdict.code, reason: verdict.reason });
+      census.unresolvedByReason[verdict.code] = (census.unresolvedByReason[verdict.code] ?? 0) + 1;
       continue;
     }
     if (!requestId) {
       census.unresolved.push({
         queueRow: film.id,
         request: null,
+        code: "no-request",
         reason: "the queue row has no generation request, so there is no row to declare on",
       });
+      census.unresolvedByReason["no-request"] = (census.unresolvedByReason["no-request"] ?? 0) + 1;
       continue;
     }
     census.wouldWrite += 1;
