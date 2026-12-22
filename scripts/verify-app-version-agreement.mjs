@@ -20,6 +20,11 @@
  * USAGE
  *   SITE_URL=https://zikrmediaofficial.dpdns.org node scripts/verify-app-version-agreement.mjs
  */
+// The canonical host sits behind the zone's bot rules: a scripted client without the CI header is
+// challenged with a 403, and a 403 here would read as "the release cannot be read" rather than "the
+// check was refused". Loaded first, before anything fetches.
+import "./ci-fetch-header.mjs";
+
 const SITE_URL = (process.env.SITE_URL || "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
 const GITHUB_REPO = process.env.GITHUB_REPOSITORY || "zikrmediaofficial-Main/Zikr";
 // Optional, and used only for the release lookup: an unauthenticated runner shares its rate limit
