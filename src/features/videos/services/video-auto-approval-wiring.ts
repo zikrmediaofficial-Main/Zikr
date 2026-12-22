@@ -26,6 +26,9 @@ import {
 import { APPROVED_RECITATION_SOURCES } from "@/features/videos/data/approved-sources.generated";
 import { audioProvenanceFromRecord, type FilmAudioProvenance } from "@/features/media/services/video-audio-source";
 import { renderLengthClass, type RenderLengthClass } from "./legacy-render-envelope";
+import { attestVideoApprovalChecks, attestationsComplete, describeMissingAttestations } from "./automated-approval-attestation";
+import { createAutomatedVideoQaApproval, type VideoApprovalSnapshot } from "./video-publish-approval";
+import type { VideoMediaFacts } from "./video-frame-diversity";
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
@@ -248,6 +251,57 @@ export function autoApprovalContentPatch(decision: AutoApprovalDecision, reviewe
     approvalReviewedAt: null,
     autoApproval: decision.record,
     autoApprovalRefusal: { gate: decision.gate, reason: decision.reason },
+  };
+}
+
+/**
+ * The patch for an approved film that the publish gate will actually accept.
+ *
+ * `autoApprovalContentPatch` writes `approvalStatus: "approved"` and the predicate's record, and the
+ * publish gate then refuses the row anyway, because it reads `content.qualityReview` and the approval
+ * digest, and the predicate never wrote either. That is the gap that held row 346b9e99 at its 18:00Z
+ * slot on 2026-12-22 with `video_not_approved`: approved by one rule, refused by the other, and no
+ * path between them.
+ *
+ * So the approval is written in the shape the gate reads: the five checks, each from the source that
+ * can attest it, folded into `createAutomatedVideoQaApproval` with the digest of the file being
+ * published. Null when any check has no attestation - the row then keeps its current status and the
+ * caller records which checks are missing, because a film nobody could attest must not be approved by
+ * default and must not sit silently either.
+ */
+export function autoApprovalAttestedPatch(input: {
+  decision: AutoApprovalDecision;
+  reviewedAt: string;
+  snapshot: VideoApprovalSnapshot;
+  media?: VideoMediaFacts | null;
+  captions?: { rendered?: boolean | null; verifiedAt?: string | null } | null;
+}): { patch: Record<string, unknown> | null; missing: string[]; attestations: ReturnType<typeof attestVideoApprovalChecks>["attestations"] } {
+  const attestation = attestVideoApprovalChecks({ decision: input.decision, media: input.media ?? null, captions: input.captions ?? null });
+  if (!attestationsComplete(attestation.checks)) {
+    return { patch: null, missing: attestation.missing, attestations: attestation.attestations };
+  }
+  const approval = createAutomatedVideoQaApproval({
+    snapshot: input.snapshot,
+    checks: attestation.checks,
+    reviewedAt: input.reviewedAt,
+  });
+  if (!approval) {
+    // The digest could not be built - a missing source or content hash, an unknown audience - so the
+    // approval cannot describe the file. Refusing here is the same rule as an unattested check.
+    return {
+      patch: null,
+      missing: ["the approval digest could not be built from this row's source, content and file"],
+      attestations: attestation.attestations,
+    };
+  }
+  return {
+    patch: {
+      ...autoApprovalContentPatch(input.decision, input.reviewedAt),
+      ...approval,
+      autoApprovalAttestations: attestation.attestations,
+    },
+    missing: [],
+    attestations: attestation.attestations,
   };
 }
 
