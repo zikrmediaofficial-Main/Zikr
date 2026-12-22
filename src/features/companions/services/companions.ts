@@ -60,17 +60,23 @@ const STATIC_COMPANION_SLUGS: Record<string, string> = {
   "سعد بن أبي وقاص": "saad-ibn-abi-waqqas",
 };
 
-const STATIC_COMPANION_CATEGORIES: Record<string, string> = {
-  "أبو بكر الصديق": "الخلفاء الراشدون",
-  "عمر بن الخطاب": "الخلفاء الراشدون",
-  "علي بن أبي طالب": "الخلفاء الراشدون",
-  "عثمان بن عفان": "الخلفاء الراشدون",
-  "خالد بن الوليد": "القادة",
-  "سعد بن أبي وقاص": "القادة",
-  "بلال بن رباح": "السابقون إلى الإسلام",
-  "سلمان الفارسي": "السابقون إلى الإسلام",
-  "عبد الله بن عباس": "السابقون إلى الإسلام",
-  "أبو هريرة": "السابقون إلى الإسلام",
+// The category column speaks six slugs (see
+// supabase/migrations/20261217190000_companions_one_category_vocabulary.sql and CATEGORY_LABELS in
+// utils/companions.ts). This list used to hold Arabic labels, so the same category had one spelling
+// in the table and another in the fallback, and nothing compared them. The values are slugs now, and
+// scripts/tests/companions-category-vocabulary.test.ts fails if one of them stops being a known slug
+// or stops matching a category the exported catalogue actually uses.
+export const STATIC_COMPANION_CATEGORIES: Record<string, string> = {
+  "أبو بكر الصديق": "khulafa",
+  "عمر بن الخطاب": "khulafa",
+  "علي بن أبي طالب": "khulafa",
+  "عثمان بن عفان": "khulafa",
+  "خالد بن الوليد": "qada",
+  "سعد بن أبي وقاص": "qada",
+  "بلال بن رباح": "sabiqun",
+  "سلمان الفارسي": "sabiqun",
+  "عبد الله بن عباس": "ulama",
+  "أبو هريرة": "ulama",
 };
 
 const FALLBACK_COMPANIONS: CompanionSummary[] = COMPANIONS.map((companion) => ({
