@@ -47,6 +47,12 @@ export type SelectAutomatedVideoTemplateInput = {
    * original kids fiction passes "original-kids-fiction".
    */
   assetTopic?: string | null;
+  /**
+   * The template a video type names for its films, by slug. It wins only when it is a candidate that
+   * already passed the audience, rights and near-black checks; otherwise the ranking decides as it
+   * always has. Null is the behaviour before the types screen existed.
+   */
+  preferredTemplateSlug?: string | null;
 };
 
 /**
@@ -187,6 +193,26 @@ export function selectAutomatedVideoTemplate(
       tieBreak,
     }];
   });
+
+  // A type can name the template its films are made in. The pin is answered here, before ranking, so
+  // the choice is a fact rather than a weight: if the named template is a candidate that already
+  // passed every eligibility check above, it wins and nothing else is considered. A pin that names no
+  // candidate, or one the audience or the rights rules exclude, changes nothing - the ranking decides
+  // exactly as it did before the setting existed.
+  const pinnedSlug = input.preferredTemplateSlug?.trim().toLowerCase() || null;
+  if (pinnedSlug) {
+    const pinned = ranked.find(({ candidate }) => candidate.slug.trim().toLowerCase() === pinnedSlug);
+    if (pinned) {
+      const { candidate, config } = pinned;
+      return {
+        templateId: candidate.templateId,
+        templateSlug: candidate.slug,
+        templateVersionId: candidate.versionId,
+        templateVersionNumber: candidate.version,
+        config,
+      } as SelectedVideoTemplate;
+    }
+  }
 
   // Prefer templates whose background is registered for this topic on both the
   // public site and social, so the external-publication rights gate accepts the

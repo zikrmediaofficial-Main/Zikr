@@ -271,9 +271,9 @@ export type ControlWiring = "wired" | "stored";
 export const CONTROL_WIRING: Record<"plan" | "template" | "background" | "generationLead" | "publishTimes" | "dailyTarget", ControlWiring> = {
   // The plan is read: the khatmah row walks quran_khatmah_progress and names the next unit.
   plan: "wired",
-  // The template is still chosen per film by the worker from video_template_versions; a per-type default
-  // is the next step, not a current one.
-  template: "stored",
+  // The worker reads studio_type_settings.template_slug and passes it to selectAutomatedVideoTemplate,
+  // which uses it when the slug matches an eligible candidate and ranks as before when it does not.
+  template: "wired",
   // The worker now reads studio_type_settings.background_family and passes it to pickFilmSequence, which
   // uses it when it is eligible for the film's topic and falls back to the rotation when it is not.
   background: "wired",

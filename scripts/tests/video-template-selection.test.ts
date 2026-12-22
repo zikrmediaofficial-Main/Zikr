@@ -50,6 +50,26 @@ assert.deepEqual(
   "The same automation key and catalog snapshot must always select the same template version.",
 );
 
+// A type's own template wins when it is eligible, and changes nothing when it is not. The pin is a
+// fact rather than a weight: the named template is chosen even though the ranking would have preferred
+// the manuscript, and a pin that names nothing eligible leaves the ranking's own answer untouched.
+// The ranking is pushed away from the manuscript by usage, so the pin has something to override.
+const pushedAway = { ...baseInput, usage: [{ templateId: "general-manuscript", category: "quran" }] as VideoTemplateUsage[] };
+const rankedAway = selectAutomatedVideoTemplate(pushedAway);
+assert.ok(rankedAway);
+assert.notEqual(rankedAway.templateId, "general-manuscript", "the ranking must move once the manuscript is used");
+const pinned = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "manuscript-library" });
+assert.ok(pinned);
+assert.equal(pinned.templateId, "general-manuscript", "an eligible pin must win over the ranking");
+const unpinnedUnknown = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "no-such-template" });
+assert.deepEqual(unpinnedUnknown, rankedAway, "a pin that names no candidate must leave the ranking unchanged");
+const pinnedKidsTemplate = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "kids-space" });
+assert.deepEqual(
+  pinnedKidsTemplate,
+  rankedAway,
+  "a pin for another audience must be refused by the same eligibility check as any other candidate",
+);
+
 const balanced = selectAutomatedVideoTemplate({
   ...baseInput,
   usage: [{ templateId: "general-manuscript", category: "quran" }],

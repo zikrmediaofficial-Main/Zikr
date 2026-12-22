@@ -1118,6 +1118,7 @@ function bindAutomatedVideoContent(
   content: Record<string, unknown>,
   category: string,
   automationKey: string,
+  preferredTemplateSlug: string | null = null,
 ): Record<string, unknown> {
   const audience = content.audience === "kids" ? "kids" : "general";
   const assetTopic = resolveVideoAssetTopic({
@@ -1134,6 +1135,7 @@ function bindAutomatedVideoContent(
     category,
     automationKey,
     assetTopic,
+    preferredTemplateSlug,
   });
   if (!selection) {
     throw new Error("No active Template Studio version matches category " + category + " and audience " + audience + ".");
@@ -1359,6 +1361,49 @@ function studioTypeForRequest(request: GeneratedRequest): string | null {
  * film that would otherwise be made.
  */
 let typeBackgroundFamilies: Map<string, string> | null = null;
+
+/**
+ * The template slug each video type asks for, read once per run, and the slug for one request's type.
+ *
+ * Same contract as the background families: a failed read is an empty map and never a throw, and null
+ * means "no setting", which is the behaviour this worker had before the types screen existed.
+ */
+let typeTemplateSlugs: Map<string, string> | null = null;
+
+async function loadTypeTemplateSlugs(): Promise<Map<string, string>> {
+  if (typeTemplateSlugs) return typeTemplateSlugs;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ type_slug: string; template_slug: string | null }>>(
+      "/rest/v1/studio_type_settings?select=type_slug,template_slug",
+    );
+    const map = new Map<string, string>();
+    for (const row of rows ?? []) {
+      if (row.template_slug) map.set(row.type_slug, row.template_slug);
+    }
+    typeTemplateSlugs = map;
+    if (map.size > 0) {
+      console.log(
+        "[video-worker] type templates: " +
+          [...map.entries()].map(([type, slug]) => `${type}=${slug}`).join(", "),
+      );
+    }
+  } catch (error) {
+    console.log(
+      "[video-worker] type templates unreadable, the ranking decides: " +
+        (error instanceof Error ? error.message : String(error)),
+    );
+    typeTemplateSlugs = new Map();
+  }
+  return typeTemplateSlugs;
+}
+
+/** The template slug the request's own type names, or null when it names none. */
+async function typeTemplateSlugFor(category: string, content: Record<string, unknown>): Promise<string | null> {
+  if (content.audience === "kids") return null;
+  const type = STUDIO_TYPE_SLUGS.has(category.trim()) ? category.trim() : null;
+  if (!type) return null;
+  return (await loadTypeTemplateSlugs()).get(type) ?? null;
+}
 
 async function loadTypeBackgroundFamilies(): Promise<Map<string, string>> {
   if (typeBackgroundFamilies) return typeBackgroundFamilies;
@@ -3748,7 +3793,10 @@ export async function seedAutomatedVideoRequests(
     if (!templateCatalog.candidates.length) {
       throw new Error("No active Template Studio catalogue was loaded; refusing to seed a daily automated request.");
     }
-    const boundContent = bindAutomatedVideoContent(templateCatalog, content, String(payload.category), key);
+    // The type's own template, when the types screen names one. A slug that matches no eligible
+    // candidate changes nothing: the ranking decides exactly as it did before the setting existed.
+    const typeTemplateSlug = await typeTemplateSlugFor(String(payload.category), content);
+    const boundContent = bindAutomatedVideoContent(templateCatalog, content, String(payload.category), key, typeTemplateSlug);
     const format = boundContent.videoFormat === "horizontal" ? "horizontal" : "vertical";
     const templateVersion = String(boundContent.templateVersion);
     const contentHash = videoContentHash({
