@@ -1202,6 +1202,16 @@
       "motionScore": 0.958
     },
     {
+      "id": "painted-sky-day-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-sky-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-sky-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.792
+    },
+    {
       "id": "painted-steps-night-push",
       "family": "painted",
       "register": "naturalistic",
@@ -2192,6 +2202,7 @@
       "id": "fam-painted-general-5",
       "topic": "general",
       "plateIds": [
+        "painted-sky-day-sway",
         "painted-street-lantern-night-pan",
         "painted-well-morning-push"
       ]

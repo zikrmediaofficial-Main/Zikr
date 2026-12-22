@@ -9650,6 +9650,78 @@
       "repoPath": "media/background-store/scenes/painted-shore-moonlight-sway.mp4"
     },
     {
+      "id": "painted-sky-day-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-sky-day.jpg",
+        "plateSha256": "431f07f28c862aeaa8157ad6a5e276f495b28f0377a3fefac26220978eaf0c23",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 359502,
+      "sha256": "d34d3f4607ca076bce3ea5b773797a40388a4af5dc73a5cefa75ec6bd6e085d8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.74,
+        "changingPairs": 41.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.252,
+        "floor": 0.08
+      },
+      "refusal": "motion 41.7% under the 50% floor",
+      "repoPath": "media/background-store/scenes/painted-sky-day-push.mp4"
+    },
+    {
+      "id": "painted-sky-day-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-sky-day.jpg",
+        "plateSha256": "431f07f28c862aeaa8157ad6a5e276f495b28f0377a3fefac26220978eaf0c23",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180445,
+      "sha256": "3f1c546db914f4c8e39c62e4633a432f3540dfc47f3939ca87c716441a9159e8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.89,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.261,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-sky-day-sway.mp4"
+    },
+    {
       "id": "painted-steps-night-push",
       "topic": "quran",
       "family": "painted",
