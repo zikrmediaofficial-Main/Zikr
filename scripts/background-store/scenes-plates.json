@@ -7308,6 +7308,78 @@
       "repoPath": "media/background-store/scenes/kids-space-moon-sway.mp4"
     },
     {
+      "id": "kids-stair-morning-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-stair-morning.jpg",
+        "plateSha256": "0206186dec1817a7ed523b506f6fa7f9e7c51bfce0434aab0cec6d5890ba7db4",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 428713,
+      "sha256": "9de69b801d12e1bfcd8ce3103b0938b07a112cc131d586878521782fedd2f2cd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.13,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.282,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-stair-morning-push.mp4"
+    },
+    {
+      "id": "kids-stair-morning-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-stair-morning.jpg",
+        "plateSha256": "0206186dec1817a7ed523b506f6fa7f9e7c51bfce0434aab0cec6d5890ba7db4",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 200557,
+      "sha256": "e4c617d8418720482d2dd8225ba3d4684e524914006b4b680631516044cc222e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.17,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.292,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-stair-morning-sway.mp4"
+    },
+    {
       "id": "kids-treehouse-day-push",
       "topic": "kids",
       "family": "kids",
@@ -8422,6 +8494,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-garden-dusk-sway.mp4"
+    },
+    {
+      "id": "painted-harbour-dawn-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-dawn.jpg",
+        "plateSha256": "a3208e8de2cf625e51edc32ea50d20c11dae41671686f873d86b66a592d4d293",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 474840,
+      "sha256": "238ed644bfb065962ce726cc604b39500e9ecf7ed88e88c252205e5f3243123d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.3,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.241,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-dawn-push.mp4"
+    },
+    {
+      "id": "painted-harbour-dawn-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-harbour-dawn.jpg",
+        "plateSha256": "a3208e8de2cf625e51edc32ea50d20c11dae41671686f873d86b66a592d4d293",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 226364,
+      "sha256": "7eb7ea95ce9fb79a242ec049a9f758a75d583fb98e7e398a19cd03214a4e4838",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.249,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-harbour-dawn-sway.mp4"
     },
     {
       "id": "painted-harbour-morning-push",
@@ -13214,6 +13358,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-lattice-lamp-night-sway.mp4"
+    },
+    {
+      "id": "shadow-market-dusk-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-market-dusk.jpg",
+        "plateSha256": "92365bc446f69817c14e768934a19c1b22163585e64e741b53be8241bd6401a7",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 386537,
+      "sha256": "132feb25e41cea56b09a14bceaf9e92ca15f3f9a568f8cbb1bad4e640fe14140",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.68,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.785,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-market-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-market-dusk-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-market-dusk.jpg",
+        "plateSha256": "92365bc446f69817c14e768934a19c1b22163585e64e741b53be8241bd6401a7",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 180347,
+      "sha256": "9ba03e3c19ed715e3d06b666ac4f3a20d8f33d2a7ae2fe129a373b0a39dab5af",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.59,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.803,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-market-dusk-sway.mp4"
     },
     {
       "id": "shadow-market-lamp-push",

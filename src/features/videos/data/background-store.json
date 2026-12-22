@@ -952,6 +952,16 @@
       "motionScore": 1
     },
     {
+      "id": "kids-stair-morning-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-stair-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-stair-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
+    },
+    {
       "id": "kids-treehouse-day-push",
       "family": "kids",
       "register": null,
@@ -1079,6 +1089,16 @@
       "path": "media/background-store/plates/painted-garden-dusk.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-garden-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "painted-harbour-dawn-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-harbour-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-harbour-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1782,6 +1802,16 @@
       "motionScore": 1
     },
     {
+      "id": "shadow-market-dusk-push",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-market-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-market-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "shadow-market-lamp-sway",
       "family": "shadow",
       "register": null,
@@ -2163,7 +2193,7 @@
         "kids-market-day-push",
         "kids-playground-dusk-push",
         "kids-rooftop-dusk-sway",
-        "kids-treehouse-dusk-push"
+        "kids-stair-morning-push"
       ]
     },
     {
@@ -2246,28 +2276,28 @@
       "plateIds": [
         "painted-courtyard-v1-push",
         "painted-desert-campfire-night-pan",
-        "painted-harbour-morning-push",
-        "painted-harbour-night-pan"
+        "painted-harbour-dawn-push",
+        "painted-harbour-morning-push"
       ]
     },
     {
       "id": "fam-painted-general-4",
       "topic": "general",
       "plateIds": [
+        "painted-harbour-night-pan",
         "painted-interior-lamp-night-pan",
         "painted-interior-morning-sway",
-        "painted-kitchen-night-push",
-        "painted-mountain-window-night-pan"
+        "painted-kitchen-night-push"
       ]
     },
     {
       "id": "fam-painted-general-5",
       "topic": "general",
       "plateIds": [
+        "painted-mountain-window-night-pan",
         "painted-ruins-lantern-night-pan",
         "painted-sky-day-sway",
-        "painted-street-lantern-night-pan",
-        "painted-well-morning-push"
+        "painted-street-lantern-night-pan"
       ]
     },
     {
@@ -2416,26 +2446,27 @@
       "id": "fam-shadow-general-3",
       "topic": "general",
       "plateIds": [
+        "shadow-market-dusk-push",
         "shadow-market-lamp-sway",
         "shadow-mosque-rain-push",
-        "shadow-mountain-dawn-sway",
-        "shadow-room-rain-push"
+        "shadow-mountain-dawn-sway"
       ]
     },
     {
       "id": "fam-shadow-general-4",
       "topic": "general",
       "plateIds": [
+        "shadow-room-rain-push",
         "shadow-ruins-overcast-sway",
         "shadow-shore-rain-sway",
-        "shadow-sky-rain-sway",
-        "shadow-street-dusk-sway"
+        "shadow-sky-rain-sway"
       ]
     },
     {
       "id": "fam-shadow-general-5",
       "topic": "general",
       "plateIds": [
+        "shadow-street-dusk-sway",
         "shadow-tent-haze-sway",
         "shadow-water-lamp-sway",
         "shadow-water-overcast-push"
