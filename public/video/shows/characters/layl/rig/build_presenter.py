@@ -14,11 +14,19 @@ import json, math, os, pathlib, subprocess, sys, wave
 import numpy as np
 from PIL import Image, ImageFilter
 
-# Asset paths in the manifests are repo-relative ("public/..."), so the manifests travel
-# with the drawings instead of pointing at one machine's /downloads. A relative path is
-# resolved against the repository root, found from this file's own location:
+# Asset paths in the manifests are repo-relative ("assets/..." for the rig's drawings), so the
+# manifests travel with the drawings instead of pointing at one machine's /downloads. A relative
+# path is resolved against the repository root, found from this file's own location:
 # <root>/public/video/shows/characters/layl/rig/build_presenter.py
+#
+# The drawings moved out of public/ on 2026-12-22. Every image under public/ has to carry an entry
+# in the image variant manifest because the image loader serves them; a rig's source plates are
+# build inputs, not served pages, so they live in assets/ where nothing scans them.
 ROOT = pathlib.Path(__file__).resolve().parents[6]
+
+# "public/" is kept because a manifest may still point at a served asset; "assets/" is where the
+# drawings are now.
+REPO_RELATIVE_PREFIXES = ("public/", "assets/")
 
 
 def _abs(v):
@@ -27,7 +35,7 @@ def _abs(v):
         return {k: _abs(x) for k, x in v.items()}
     if isinstance(v, list):
         return [_abs(x) for x in v]
-    if isinstance(v, str) and v.startswith("public/"):
+    if isinstance(v, str) and v.startswith(REPO_RELATIVE_PREFIXES):
         return str(ROOT / v)
     return v
 

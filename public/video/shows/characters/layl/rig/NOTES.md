@@ -162,7 +162,7 @@ STILL OPEN
 - No blinks: needs a blink state from this block. Do NOT remeasure the old eye mask to fit.
 - Part Four: no manifest yet. The shot table (F1-F4) is in the 20 Dec shooting script in the
   transcript and has not been recovered in this run - do not invent it.
-- Z6: seated figure at seat line 0.576 (the 4 px taken in the compositor); `public/video/shows/characters/layl/layl-seated-full-1024.png`.
+- Z6: seated figure at seat line 0.576 (the 4 px taken in the compositor); `assets/characters/layl/rig/layl-seated-full-1024.png`.
 
 ## 22 Dec 01:08 - two rules from tonight, and what comes next
 MEASURE THE THING, NOT THE FRAME. When the question is "did the character move", dark-mass centroids
@@ -275,7 +275,7 @@ collar - a hard standing edge - in BOTH the block and the seated body. Cut there
 not at the chest; every cut across continuous cloth shows as a line because any difference in tone or
 width has nowhere to hide.
 
-METHOD (working, public/video/shows/characters/layl/layl-seated-collar-joined-1024.png, framed /downloads/seated-z3a-collar.png):
+METHOD (working, assets/characters/layl/rig/layl-seated-collar-joined-1024.png, framed /downloads/seated-z3a-collar.png):
 1. find the collar row in each file by scanning the vertical centre for where skin gives way to green:
    body row 347, block row 617 on the current assets;
 2. measure the green run width at that row: body 184 px, block 403 px;
@@ -320,7 +320,7 @@ expression on the head (both built and tested at Z4), then the shot render. Head
 Everything so far is stills from a standalone script; the renderer knows only the bust path. Do this
 in order, then render Z3a alone (not the film).
 
-1. CHARACTER = the collar-joined asset (public/video/shows/characters/layl/layl-seated-collar-joined-1024.png), plus the mouth
+1. CHARACTER = the collar-joined asset (assets/characters/layl/rig/layl-seated-collar-joined-1024.png), plus the mouth
    states and the expression states.
 2. MOUTH AND EXPRESSION MASKS ARE IN BLOCK COORDINATES. Inside the joined asset they need the collar
    scale (0.457) AND the collar-join offset - not the scale alone, or the mouth lands up the forehead.

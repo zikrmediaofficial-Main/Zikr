@@ -6,9 +6,9 @@
   "medium": "/downloads/plate-medium-4k.png"
  },
  "character": {
-  "bust": "public/video/shows/characters/layl/layl-resting.png",
-  "seated": "public/video/shows/characters/layl/layl-seated-full.png",
-  "standing": "public/video/shows/characters/layl/layl-standing-full.png",
+  "bust": "assets/characters/layl/rig/layl-resting.png",
+  "seated": "assets/characters/layl/rig/layl-seated-full.png",
+  "standing": "assets/characters/layl/rig/layl-standing-full.png",
   "mouths": {
    "small": "/downloads/presenter-layer/mouth/mouth-small.png",
    "mid": "/downloads/presenter-layer/mouth/mouth-mid.png",
@@ -278,14 +278,14 @@
  "default_char": "neutral",
  "characters": {
   "neutral": {
-   "bust": "public/video/shows/characters/layl/layl-mouth-neutral-1024.png",
+   "bust": "assets/characters/layl/rig/layl-mouth-neutral-1024.png",
    "y_shift": 18.0,
    "mouths": {
-    "small": "public/video/shows/characters/layl/layl-mouth-small-1024.png",
-    "mid": "public/video/shows/characters/layl/layl-mouth-mid-1024.png",
-    "wide": "public/video/shows/characters/layl/layl-mouth-wide-1024.png",
-    "round": "public/video/shows/characters/layl/layl-mouth-round-1024.png",
-    "pressed": "public/video/shows/characters/layl/layl-mouth-pressed-1024.png"
+    "small": "assets/characters/layl/rig/layl-mouth-small-1024.png",
+    "mid": "assets/characters/layl/rig/layl-mouth-mid-1024.png",
+    "wide": "assets/characters/layl/rig/layl-mouth-wide-1024.png",
+    "round": "assets/characters/layl/rig/layl-mouth-round-1024.png",
+    "pressed": "assets/characters/layl/rig/layl-mouth-pressed-1024.png"
    },
    "face": {
     "mouth": [
@@ -297,14 +297,14 @@
     ]
    },
    "expressions": {
-    "happy": "public/video/shows/characters/layl/layl-face-happy-1024.png",
-    "angry": "public/video/shows/characters/layl/layl-face-angry-1024.png",
-    "sad": "public/video/shows/characters/layl/layl-face-sad-1024.png",
-    "afraid": "public/video/shows/characters/layl/layl-face-afraid-1024.png",
-    "look-away": "public/video/shows/characters/layl/layl-face-look-away-1024.png",
-    "neutral": "public/video/shows/characters/layl/layl-face-neutral-1024.png",
-    "thoughtful": "public/video/shows/characters/layl/layl-face-thoughtful-1024.png",
-    "eyes-closed": "public/video/shows/characters/layl/layl-face-eyes-closed-1024.png"
+    "happy": "assets/characters/layl/rig/layl-face-happy-1024.png",
+    "angry": "assets/characters/layl/rig/layl-face-angry-1024.png",
+    "sad": "assets/characters/layl/rig/layl-face-sad-1024.png",
+    "afraid": "assets/characters/layl/rig/layl-face-afraid-1024.png",
+    "look-away": "assets/characters/layl/rig/layl-face-look-away-1024.png",
+    "neutral": "assets/characters/layl/rig/layl-face-neutral-1024.png",
+    "thoughtful": "assets/characters/layl/rig/layl-face-thoughtful-1024.png",
+    "eyes-closed": "assets/characters/layl/rig/layl-face-eyes-closed-1024.png"
    },
    "expr_mask": [
     470,
