@@ -4,17 +4,55 @@
 
 ## What is in the library
 
-Five series, each with episode one written as a two-and-a-half-minute episode: a source card where
-there is a source, a cast, numbered scenes with camera positions, and production notes that name what
-the art department owes.
+Nine series, nineteen written episodes. Every one is at least two minutes of speech on the page and
+ends on a turn.
 
-| Series | Episode one | Length | Sourced to |
-|---|---|---|---|
-| حكايات عم سالم | الرجل والكلب | 13:30 | صحيح البخاري ٢٣٦٣، صحيح مسلم ٢٢٤٤ (approved 20 Dec, unchanged) |
-| ليل | ما تقفلش باب الرجوع | 3:00 ceiling | القرآن الكريم — سورة الزمر، الآية ٥٣ (already written in `layl-program.ts`) |
-| نور وقطتها فلفل | المفتاح مش معايا | 2:30 | invented; no citation claimed |
-| سيف والبحر | المكنة وقفت | 2:30 | invented; no citation claimed |
-| فريق الصف | الدفتر مش هنا | 2:30 | invented; no citation claimed |
+| Series | Episodes written | Sourced to |
+|---|---|---|
+| حكايات عم سالم | 1 — الرجل والكلب (13:30) | صحيح البخاري ٢٣٦٣، صحيح مسلم ٢٢٤٤ (approved 20 Dec, unchanged) |
+| ليل | 1 — ما تقفلش باب الرجوع (in `layl-program.ts`, 8 written) | القرآن الكريم — سورة الزمر، الآية ٥٣ |
+| نور وقطتها فلفل | 3 — المفتاح مش معايا، الخيط المقطوع، تلات عقد | invented; no citation claimed |
+| سيف والبحر | 3 — المكنة وقفت، الشق، شبكة الغريب | invented; no citation claimed |
+| فريق الصف | 3 — الدفتر مش هنا، السوق، بالقلم الرصاص | invented; no citation claimed |
+| باب | 2 — باب السمك، الباب في الورشة (documentary) | invented but not fictionalised; no citation |
+| أول مرة | 2 — أول صوم، أول صلاة في الجامع | البقرة ١٨٣؛ صحيح البخاري ٦٤٥ |
+| سؤال الليل | 2 — إيه اللي بيفضل؟ مين اللي إنت مدين له؟ | الكهف ٤٦؛ النساء ٥٨ |
+| صنايعي | 2 — النجار، الخضري (documentary) | صحيح البخاري ٢٠٧٢؛ صحيح مسلم ١٠١ |
+
+The scripts are files under `content/studio/series/`, one per episode, and they are the same files the
+seeder reads, so the document and the database row cannot say different things.
+
+## Citations: the number comes from sunnah.com, the text from the corpus
+
+Every citation in a new episode was read in full before it went into a script, and then the NUMBER was
+checked outside our own database. That order is not fussiness: the database has a numbering defect and
+anything written from it inherits the defect silently.
+
+Checked on 22 December, reading each page:
+
+| Citation | Read at | Result |
+|---|---|---|
+| صحيح البخاري ٢٠٧٢ | sunnah.com/bukhari:2072 | **resolves** — «ما أكل أحد طعامًا قط خيرًا من أن يأكل من عمل يده…», same text as our row |
+| صحيح البخاري ٦٠١٨ | sunnah.com/bukhari:6018 | **resolves** — neighbour, guest, «فليقل خيرًا أو ليصمت» |
+| صحيح البخاري ١ | sunnah.com/bukhari:1 | **resolves** — the intentions hadith |
+| صحيح مسلم ٢٢٤٤ | sunnah.com/muslim:2244 | **does not resolve** — sunnah has the man and the dog; our row at 2244 is عليّ's hadith on graves and images |
+| صحيح مسلم ١ | our corpus only | **does not resolve** — sunnah's first hadith is the intentions; our row is the muqaddima's «من حدّث عني بحديث يُرى أنه كذب…» |
+| البقرة ١٨٣ | quran.com/2/183 | **resolves** |
+| الكهف ٤٦ | quran.com/18/46 | **resolves** |
+
+So the approved عم سالم episode, which cites مسلم ٢٢٤٤, is **correct** and was not touched: the fault is
+in our `hadiths` table, where the Muslim numbering appears to run over the introduction as well as the
+book, so it drifts from the numbering the world uses. The Bukhari side checks out at every point
+sampled.
+
+The rule that follows, and it holds for every episode after this one: **a hadith number comes from
+sunnah.com, and the text comes from the corpus.** Never the number from the corpus alone. A full audit
+of the table is a separate job.
+
+**Sub-letters exist and are not errors.** sunnah numbers مسلم ٤٧ as `47a` and مسلم ٢٧٦٦ as `2766a` —
+the letter marks a second or third narration of the same hadith. A card that prints «صحيح مسلم ٤٧» is
+not wrong, and nobody should "correct" it later into a number that does not resolve. If the exact
+narration matters, print the letter; if the hadith matters, the parent number is right.
 
 ## The six-minute films are the source, not a competing version
 
@@ -54,6 +92,23 @@ short.
 in the API route, the worker and the seed script now reading the constant, and its contract test
 updated in the same commit. 165 words could never fill two minutes; 280 words cannot fit in 120
 seconds, so both ceilings had to move together.
+
+## A clean sandbox build is not evidence for a missing import
+
+Learned the hard way on 22 December. A literal was changed to a constant in five files, and one of
+them used `LAYL_MAX_DURATION_SECONDS` without importing it. The sandbox could not compile (no
+node_modules) and every file bundled cleanly under esbuild — because **esbuild does not do name
+resolution**: an identifier with no import in scope is emitted as a global reference and the build
+succeeds. So a green esbuild pass says nothing about this class of error, and neither does a
+successful `next build` that never reached the file.
+
+What that means for anyone editing a shared constant across call sites:
+
+- read the import in every file that uses the name, not only the usage — the failing edit had matched
+  an import line that did not exist in the file and silently changed nothing;
+- the proof for this class is `tsc` with the dependency tree present, i.e. the gate, and the change is
+  not done until the gate has run;
+- when the sandbox cannot compile, that goes in the first line of the report, not in a caveat.
 
 ## What production holds tonight
 
