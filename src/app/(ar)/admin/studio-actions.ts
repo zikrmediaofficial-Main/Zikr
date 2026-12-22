@@ -54,23 +54,41 @@ export async function generateSeriesEpisodeAction(formData: FormData) {
   });
   if (!plan.ok) back(plan.reason);
 
-  const inserted = await supabaseServerAdminRequest<Array<{ id: string }>>(
-    "/rest/v1/studio_episodes?on_conflict=series_id,part_number,episode_number&select=id",
-    {
-      method: "POST",
-      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+  // The library row may already exist at scenario_ready - the seeder places it when the script lands.
+  // That row is the episode this press is for, so it is moved to queued rather than duplicated; the
+  // duplicate-insert path below is only for a row that is already queued or further along, which is
+  // the one case where a second render must not start.
+  let episodeId: string | null = null;
+  if (plan.existingEpisodeId) {
+    await supabaseServerAdminRequest<null>(`/rest/v1/studio_episodes?id=eq.${plan.existingEpisodeId}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
-        series_id: plan.seriesId,
         scenario_id: plan.scenario.id,
-        part_number: plan.partNumber,
-        episode_number: plan.episodeNumber,
         status: "queued",
         character_ids: series!.character_ids ?? [],
       }),
-    },
-  );
+    });
+    episodeId = plan.existingEpisodeId;
+  } else {
+    const inserted = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      "/rest/v1/studio_episodes?on_conflict=series_id,part_number,episode_number&select=id",
+      {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+        body: JSON.stringify({
+          series_id: plan.seriesId,
+          scenario_id: plan.scenario.id,
+          part_number: plan.partNumber,
+          episode_number: plan.episodeNumber,
+          status: "queued",
+          character_ids: series!.character_ids ?? [],
+        }),
+      },
+    );
+    episodeId = Array.isArray(inserted) && inserted[0] ? inserted[0].id : null;
+  }
 
-  const episodeId = Array.isArray(inserted) && inserted[0] ? inserted[0].id : null;
   if (!episodeId) {
     back(`«${plan.seriesNameAr}»: ${episodeLabel(plan.partNumber, plan.episodeNumber)} متولدة بالفعل أو بتتولد دلوقتي، فمفيش رندر تاني اتعمل.`);
   }

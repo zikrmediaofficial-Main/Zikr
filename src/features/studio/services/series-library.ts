@@ -80,6 +80,8 @@ export type NextEpisodePlan =
       episodeNumber: number;
       durationSeconds: number;
       preview: string;
+      /** The library row this episode already has at scenario_ready, if the seeder placed one. */
+      existingEpisodeId: string | null;
     }
   | {
       ok: false;
@@ -128,7 +130,15 @@ export function planNextEpisode(input: {
 
   const ownScenarios = input.scenarios.filter((scenario) => scenario.series_id === series.id);
   const ownEpisodes = input.episodes.filter((episode) => episode.series_id === series.id);
-  const filmed = new Set(ownEpisodes.map((episode) => `${episode.part_number}:${episode.episode_number}`));
+  // An episode row is not a filmed episode. The seeder places one at scenario_ready as soon as a
+  // script enters the library, and the press is what turns that row into a render. Counting every row
+  // as filmed made the panel say "every scenario of hers was generated already" while nineteen
+  // episodes sat at scenario_ready that had never been generated at all.
+  const filmed = new Set(
+    ownEpisodes
+      .filter((episode) => episode.status !== "scenario_ready")
+      .map((episode) => `${episode.part_number}:${episode.episode_number}`),
+  );
 
   const approved = ownScenarios
     .filter((scenario) => scenario.status === "approved")
@@ -139,11 +149,17 @@ export function planNextEpisode(input: {
   if (approved.length === 0) {
     const drafts = ownScenarios.filter((scenario) => scenario.status === "draft").length;
     const used = ownScenarios.filter((scenario) => scenario.status === "used").length;
+    // "She has no written scenario" was the message for a series whose every scenario was already
+    // bound to a library row, which reads as a writing gap and is not one. Name the real state.
+    const bound = ownScenarios.filter((scenario) =>
+      filmed.has(`${scenario.part_number}:${scenario.episode_number}`)).length;
     const detail = drafts > 0
       ? `عندها ${drafts} سيناريو مسودة ومفيش سيناريو معتمد، والمسودة مش سكريبت.`
       : used > 0
         ? "كل سيناريوهاتها اتولّدت خلاص."
-        : "معندهاش أي سيناريو مكتوب.";
+        : bound > 0
+          ? `السيناريوهات المكتوبة عندها (${bound}) كلها اتحجزت لحلقات، ومفيش سيناريو جديد لسه.`
+          : "معندهاش أي سيناريو مكتوب.";
     return { ...base, ok: false, reason: `«${series.name_ar}» ${detail}` };
   }
 
@@ -161,6 +177,13 @@ export function planNextEpisode(input: {
     };
   }
 
+  const waiting = ownEpisodes.find(
+    (episode) =>
+      episode.status === "scenario_ready" &&
+      episode.part_number === scenario.part_number &&
+      episode.episode_number === scenario.episode_number,
+  );
+
   return {
     ...base,
     ok: true,
@@ -169,5 +192,6 @@ export function planNextEpisode(input: {
     episodeNumber: scenario.episode_number,
     durationSeconds: 0,
     preview: previewOf(scenario.scenario_body),
+    existingEpisodeId: waiting?.id ?? null,
   };
 }
