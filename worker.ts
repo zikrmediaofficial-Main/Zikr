@@ -18,6 +18,7 @@ import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
 import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
+import { storePageUnlessUnavailable } from "./src/lib/worker-cache-store";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 
@@ -252,8 +253,7 @@ async function servePublicWithCache(
   // The body can only be read once: store a copy and hand the original to the reader.
   const copy = response.clone();
   ctx.waitUntil(
-    cache
-      .put(key, forStorage(copy, url.pathname))
+    storePageUnlessUnavailable(cache, key, copy, stored => forStorage(stored, url.pathname))
       .catch(() => {
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
