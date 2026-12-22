@@ -21,7 +21,7 @@ begin
 end $$;
 
 insert into public.companions (id, name_ar, name_en, slug, bio_ar, bio_en, title_ar, category, order_num, published, metadata)
-values ('03b462b7-5eac-5fad-b3d3-0f6968588865', $n$معاذ بن جبل$n$, $ne$Muadh ibn Jabal$ne$, 'muadh-ibn-jabal', $rbio$معاذ بن جبل رضي الله عنه، من الأنصار، من أعلم الصحابة بالحلال والحرام، بعثه النبي ﷺ إلى اليمن، وأخبر أن القرآن يُستقرأ من أربعة أحدهم معاذ، وأسَرّ إليه بكلمة في حق الله على عباده. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته.$rbio$, $rbe$Muadh ibn Jabal was one of the Ansar, and the Prophet named him among the four from whom the Qur'an should be taken. He was sent to Yemen with Abu Musa, and the reports preserved from him are instructions about teaching with ease and about giving each claim its due.$rbe$, $rt$من علماء الصحابة$rt$, 'ansar', 309, true, '{"editorial":true}'::jsonb)
+values ('03b462b7-5eac-5fad-b3d3-0f6968588865', $n$معاذ بن جبل$n$, $ne$Muadh ibn Jabal$ne$, 'muadh-ibn-jabal', $rbio$معاذ بن جبل رضي الله عنه، من الأنصار، من أعلم الصحابة بالحلال والحرام، بعثه النبي ﷺ إلى اليمن، وأخبر أن القرآن يُستقرأ من أربعة أحدهم معاذ، وأسَرّ إليه بكلمة في حق الله على عباده. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته.$rbio$, $rbe$Muadh ibn Jabal was one of the Ansar, and the Prophet named him among the four from whom the Qur'an should be taken. He was sent to Yemen with Abu Musa, and the reports preserved from him are instructions about teaching with ease and about giving each claim its due.$rbe$, $rt$من علماء الصحابة$rt$, 'ulama', 309, true, '{"editorial":true}'::jsonb)
 on conflict (slug) do nothing;
 
 update public.companions
