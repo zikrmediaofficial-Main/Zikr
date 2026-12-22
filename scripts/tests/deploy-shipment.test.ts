@@ -97,4 +97,23 @@ const markedShipped = readDeployShipment({
 });
 assert.equal(markedShipped?.shipped, true, "and its SHIPPED line is taken at its word");
 
+// The API masks parts of step names, and a literal comparison reported the cron Worker as missing on
+// run 811 - which DID deploy it. The comparison is on letters and digits, so masking cannot hide a
+// deployed Worker.
+const masked = readDeployShipment({
+  run: { id: 51057227040, status: "completed", conclusion: "cancelled" },
+  steps: [
+    { name: "Deploy", conclusion: "success" },
+    { name: "Deploy the admin worker", conclusion: "success" },
+    { name: "Deploy the cron***trigger worker", conclusion: "success" },
+  ],
+});
+assert.equal(masked?.shipped, true, "a masked step name still names the Worker that deployed");
+assert.deepEqual(masked?.missing, []);
+
+// Run 811 is also the case where the run's own conclusion is no help: it was cancelled after the
+// deploys, so the conclusion says nothing about what shipped. The steps do.
+assert.equal(masked?.conclusion, "cancelled", "the run concluded cancelled...");
+assert.equal(masked?.shipped, true, "...and still shipped every Worker");
+
 console.log("deploy shipment: a skipped deploy step is not a shipped Worker");
