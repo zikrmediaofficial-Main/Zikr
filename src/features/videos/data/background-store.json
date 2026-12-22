@@ -162,6 +162,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-forest-dawn-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-forest-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-forest-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-forest-morning-push",
       "family": "clay",
       "register": null,
@@ -1946,25 +1956,29 @@
       "topic": "general",
       "plateIds": [
         "clay-desert-overcast-push",
+        "clay-forest-dawn-push",
         "clay-market-morning-push",
-        "clay-mosque-dawn-sway",
-        "clay-mosque-night-push"
+        "clay-mosque-dawn-sway"
       ]
     },
     {
       "id": "fam-clay-general-3",
       "topic": "general",
       "plateIds": [
+        "clay-mosque-night-push",
         "clay-niche-dawn-push",
         "clay-orchard-dusk-push",
-        "clay-room-day-push",
-        "clay-street-morning-push"
+        "clay-room-day-push"
       ]
     },
     {
       "id": "fam-clay-general-4",
       "topic": "general",
-      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
+      "plateIds": [
+        "clay-street-morning-push",
+        "clay-wall-dawn-push",
+        "clay-window-lamp-night-sway"
+      ]
     },
     {
       "id": "fam-clay-hadith-1",

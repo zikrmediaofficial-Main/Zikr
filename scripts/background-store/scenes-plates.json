@@ -1154,6 +1154,78 @@
       "repoPath": "media/background-store/scenes/clay-field-night-sway.mp4"
     },
     {
+      "id": "clay-forest-dawn-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-forest-dawn.jpg",
+        "plateSha256": "9fb8005426d3708747166ecae3d0c3e608e235567923acb18c45bc6f0cb8dab6",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 395541,
+      "sha256": "e1ea189a67e58837d2103bbfe1e61d1ebf2290700ea23ca8d04edb0abe0763e9",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.14,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.556,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-forest-dawn-push.mp4"
+    },
+    {
+      "id": "clay-forest-dawn-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-forest-dawn.jpg",
+        "plateSha256": "9fb8005426d3708747166ecae3d0c3e608e235567923acb18c45bc6f0cb8dab6",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 175714,
+      "sha256": "c603e11fe2a9922efcfcac260af550e6c44100d04c75db88ba4d657f622ec8b7",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.96,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.578,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-forest-dawn-sway.mp4"
+    },
+    {
       "id": "clay-forest-morning-push",
       "topic": "hadith",
       "family": "clay",
