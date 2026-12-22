@@ -2250,6 +2250,30 @@ jobs:
           sweep_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/deployed-contrast.json)
           echo "verdict=${sweep_kind}" >> "$GITHUB_OUTPUT"
           echo "The sweep's own verdict: ${sweep_kind}." 
+          # WHAT THE SWEEP SAW, IN ONE LINE, FOR THE STEP THAT ACTS ON IT, 2026-12-22.
+          # Run 51105379564 published verdict=fail, and nothing in the run said why: the summary
+          # named the two pages the host refused and left out the one page that actually fired it,
+          # and the rollback message said only "post-deploy check failed on 9fad6c9d". Resolving
+          # that took four steps' logs. The reason is composed here, once, and carried into the
+          # summary, the failing line and the rollback message.
+          sweep_reason=$(node -e '
+            try {
+              const report = require("/tmp/deployed-contrast.json");
+              const pages = report.pages ?? [];
+              const empty = pages.filter((page) => !page.unmeasured && (page.elements ?? 0) < 5).map((page) => page.path);
+              const unread = (report.unmeasured ?? []).map((entry) => entry.path);
+              const below = pages.reduce((total, page) => total + (page.below ?? 0), 0);
+              const parts = [];
+              if (below > 0) parts.push(`${below} element(s) below the floor`);
+              if (empty.length) parts.push(`no measurable text on ${empty.join(", ")}`);
+              if (unread.length) parts.push(`the host refused ${unread.join(", ")}`);
+              process.stdout.write(parts.join("; ") || "no reason recorded");
+            } catch {
+              process.stdout.write("the sweep wrote no artifact");
+            }
+          ')
+          echo "reason=${sweep_reason}" >> "$GITHUB_OUTPUT"
+          echo "The sweep's reason: ${sweep_reason}."
           # A page that navigates under the sweep and crashes it twice is a flake, not a
           # regression, and failing the deploy on it lets one flaky page block every change on
           # a busy night. The sweep records such a page as unmeasured and names it; it fails
@@ -2293,6 +2317,28 @@ jobs:
             SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
             SWEEP_BASELINE="${{ steps.baseline.outputs.path }}" \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+          # THE STEP'S OWN CONCLUSION CARRIES THE VERDICT, 2026-12-22.
+          #
+          # On run 51105379564 the sweep published verdict=fail, the gate above printed "ok: no page
+          # is worse than production", and this step concluded success - so the rollback step fired
+          # on an output while every step in the run read green, and the step after the rollback
+          # truthfully reported that no post-deploy check had failed. Two true statements at
+          # different levels, and the run could not name its own trigger. A red light has to say
+          # what it saw, so the verdict is carried here under this step's own name.
+          #
+          # Neither exit makes a check quieter: fail is a measured regression, unmeasured is a net
+          # that never read the site, and both were already the reasons the run is not clean. What
+          # changes is that the run now says which one it was instead of leaving it in an output.
+          # Every step after this one carries `always()` or `!cancelled()`, so the artifact, the
+          # admin sweep and the rollback still run after either exit.
+          if [ "${sweep_kind}" = "fail" ]; then
+            echo "::error::The deployed contrast sweep measured a regression (verdict=fail): ${sweep_reason}. This step fails so the run names its own trigger; the rollback below fires on the same verdict."
+            exit 1
+          fi
+          if [ "${sweep_kind}" = "unmeasured" ]; then
+            echo "::error::The deployed contrast sweep could not measure the site (verdict=unmeasured): ${sweep_reason}. Nothing here says a page is worse than production, and nothing may be rolled back on it; the run fails because a deploy whose contrast was never read is not contrast-clean."
+            exit 1
+          fi
 
       # A net that read no page is not a net that found nothing. On 2026-12-14 the sweep above was
       # refused on 16 of 16 pages by the zone's scripted-client rule and the run reported success,
@@ -2553,6 +2599,16 @@ jobs:
           # global error boundary). They deploy together, so they roll back together, and this
           # step fails loudly if the second one does not go.
           echo "Post-deploy check failed (the Worker is not answering, or the guard or contrast net failed); rolling both Workers back to the version they served before this deploy."
+          # WHAT FIRED IT, IN THE MESSAGE, 2026-12-22. The message used to name the commit and
+          # nothing else, so a rollback could not say what it had seen even while it was doing it.
+          # This step is the one place that knows which of its four inputs was true, so it says so
+          # in the log and in the version message it writes onto the Worker.
+          cause=""
+          if [ "${{ steps.worker_answers.outcome }}" = "failure" ]; then cause="the Worker did not answer"; fi
+          if [ "${{ steps.guard.outcome }}" = "failure" ]; then cause="${cause:+${cause}; }the post-deploy guard failed"; fi
+          if [ "${{ steps.contrast.outputs.verdict }}" = "fail" ]; then cause="${cause:+${cause}; }the deployed contrast sweep measured a regression: ${{ steps.contrast.outputs.reason }}"; fi
+          if [ "${{ steps.admin_contrast.outputs.verdict }}" = "fail" ]; then cause="${cause:+${cause}; }the admin contrast sweep measured a regression"; fi
+          echo "rolling back because: ${cause:-nothing named a cause, which is itself a defect in this step}"
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
@@ -2578,13 +2634,13 @@ jobs:
             echo "::error::No previous public Worker version was recorded before this deploy, so the rollback has no named target. Refusing to roll back to a version nobody named: the failed change is still live and needs a hand rollback to a version chosen by reading \`wrangler deployments status\`."
             exit 1
           fi
-          npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback ${GITHUB_SHA:0:8}: ${cause:0:80}"
           admin_rollback_ok=0
           if [ -z "$previous_admin" ]; then
             echo "::error::No previous zikr-admin version was recorded before this deploy, so the admin rollback has no named target. The public Worker rolls back and the panel does not, which leaves /admin asking for chunks the public Worker no longer serves; this needs a hand rollback of both."
             exit 1
           fi
-          npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}" && admin_rollback_ok=1
+          npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback ${GITHUB_SHA:0:8}: ${cause:0:80}" && admin_rollback_ok=1
           if [ "$admin_rollback_ok" -ne 1 ]; then
             echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
             exit 1
