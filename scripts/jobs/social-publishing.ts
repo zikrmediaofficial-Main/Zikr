@@ -25,6 +25,8 @@ import {
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   claimPendingSocialPublishItems,
+  describeSkippedClaimForNoPlatform,
+  describeSocialClaimRejections,
   markVideoApprovalHolds,
   processSocialPublishItemAndRetireCache,
   retryPendingPublishedVideoCleanup,
@@ -573,14 +575,25 @@ export async function processSocialPublishQueue(limit = 10) {
   // the case that went unexplained on 2026-12-22: the worker's own overdue alarm named row 5e1e2445
   // in the same run in which the claim took nothing, and no field, log or audit said why. The
   // reasons come from the selection itself, so they cannot drift from the decision they describe.
-  const items = enabledPlatforms.length > 0
-    ? await claimPendingSocialPublishItems(limit, enabledPlatforms, (entry) => {
+  // Every rejection is also an annotation. The plain line above only ever existed in the step log, and
+  // on 2026-12-22 that log answered 403 to the lane that needed it: two due rows sat unclaimed all
+  // evening and the reason was written down somewhere nobody could read. An annotation comes back from
+  // the public API with no token, which is the difference between a written reason and a findable one.
+  const rejections: Array<{ id: string; reason: string; detail?: string }> = [];
+  let items: Awaited<ReturnType<typeof claimPendingSocialPublishItems>> = [];
+  if (enabledPlatforms.length === 0) {
+    console.log(describeSkippedClaimForNoPlatform());
+  } else {
+    items = await claimPendingSocialPublishItems(limit, enabledPlatforms, (entry) => {
+      rejections.push(entry);
       console.log(
-        "[social-worker] not claimed: " + entry.id + " reason " + entry.reason
+        "::warning::[social-worker] not claimed: " + entry.id + " reason " + entry.reason
         + (entry.detail ? " (" + entry.detail + ")" : ""),
       );
-    })
-    : [];
+    });
+  }
+  const rejectionSummary = describeSocialClaimRejections(items.length, rejections);
+  if (rejectionSummary) console.log(rejectionSummary);
   let succeeded = 0;
   let deferred = 0;
   let authBlocked = 0;

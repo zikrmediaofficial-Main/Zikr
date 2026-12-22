@@ -999,6 +999,43 @@ export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number;
   return { held, checked: videoRows.length };
 }
 
+/**
+ * One annotation for a claim that passed rows over, and the reason it is an annotation.
+ *
+ * The per-row reasons are logged where they always were, but a step log answers 403 to a reader without
+ * a token - on 2026-12-22 two due rows sat unclaimed for an evening and the reason existed only there.
+ * An annotation is readable from the public API, so the decision is findable by anyone who can see the
+ * run. GitHub keeps a bounded number of annotations per step, so the count and the reasons are also
+ * folded into one summary: a cap that drops the eleventh row must not make the total look smaller.
+ *
+ * Null when nothing was passed over: a claim that took what it found has nothing to explain.
+ */
+export function describeSocialClaimRejections(
+  claimed: number,
+  rejections: readonly { id: string; reason: string; detail?: string }[],
+): string | null {
+  if (rejections.length === 0) return null;
+  const byReason = new Map<string, number>();
+  for (const entry of rejections) byReason.set(entry.reason, (byReason.get(entry.reason) ?? 0) + 1);
+  const reasons = [...byReason.entries()].map(([reason, count]) => reason + "=" + count).join(", ");
+  const named = rejections.slice(0, 10).map((entry) => entry.id + "=" + entry.reason).join(", ");
+  const rest = rejections.length > 10 ? ", and " + (rejections.length - 10) + " more" : "";
+  return "::notice::[social-worker] claim took " + claimed + " row(s) and passed over " + rejections.length
+    + ": " + reasons + ". Rows: " + named + rest + ".";
+}
+
+/**
+ * The line a run owes when it never reached the claim at all.
+ *
+ * With no enabled platform the claim is not called, so nothing is rejected and nothing is logged: the
+ * run is green and publishes nothing. That is a configuration fact, and it has to say so in its own
+ * name rather than look like a queue that had nothing to do.
+ */
+export function describeSkippedClaimForNoPlatform(): string {
+  return "::warning::[social-worker] No social platform is enabled, so the claim was skipped entirely and no queue row was considered. "
+    + "This run publishes nothing by configuration, not by selection.";
+}
+
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
