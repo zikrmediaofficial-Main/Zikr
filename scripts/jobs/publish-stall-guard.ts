@@ -26,6 +26,7 @@ import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { installQueueBackend } from "../lib/install-queue-backend";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
@@ -899,6 +900,13 @@ export async function reportCachePurgeFailure(
 }
 
 async function main() {
+  // Before the first read, not after it. This guard reads the queue through
+  // supabaseServerAdminRequest, which routes on QUEUE_BACKEND, and the Postgres branch needs a
+  // driver registered by whoever runs it. Without this line the guard took the Supabase path every
+  // hour, which answered 402 exceed_egress_quota, so the guard failed its own runs with "could not
+  // read the publish queue" and filed no stall - blind for as long as the restriction lasts. A
+  // guard that cannot read the queue is not a guard, and the fix is the line the publisher has.
+  await installQueueBackend("[publish-stall-guard]");
   const graceMinutes = nonNegative("STALL_GRACE_MINUTES", 90);
   const silenceHours = positive("STALL_SILENCE_HOURS", 14);
   const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
