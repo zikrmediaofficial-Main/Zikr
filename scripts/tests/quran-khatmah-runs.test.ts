@@ -12,6 +12,7 @@ import test from "node:test";
 
 import { BUNDLED_QURAN_AUDIO } from "../../src/features/videos/services/bundled-quran-audio";
 import {
+  khatmahExceptions,
   khatmahRunIsContiguous,
   khatmahRunTitleParts,
   planKhatmahSurahRuns,
@@ -28,7 +29,7 @@ test("a unit whose whole chapter is under a minute takes the next one with it", 
   const runs = planKhatmahSurahRuns({ surahIds: [108, 109], durationSecondsOf: measured, floorSeconds: FLOOR });
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].surahs, [108, 109]);
-  assert.equal(runs[0].clearsFloor, true);
+  assert.equal(runs[0].reason.kind, "clears-floor");
   assert.ok(runs[0].seconds >= FLOOR);
 });
 
@@ -75,7 +76,7 @@ test("a run that never reaches the floor is returned and marked, not dropped", (
   });
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].surahs, [1, 2], "the end of the list is the end of the run");
-  assert.equal(runs[0].clearsFloor, false, "short is reported, not hidden");
+  assert.deepEqual(runs[0].reason, { kind: "end-of-mushaf-short", seconds: 20 }, "short is reported with its length, not hidden");
 });
 
 test("a chapter with no bundled recording is a unit of one and is not merged on a guess", () => {
@@ -85,7 +86,15 @@ test("a chapter with no bundled recording is a unit of one and is not merged on 
     floorSeconds: FLOOR,
   });
   assert.deepEqual(runs[0].surahs, [5], "unmeasurable stands alone");
-  assert.equal(runs[0].clearsFloor, false);
+  assert.deepEqual(runs[0].reason, { kind: "no-bundled-recording" }, "the exception names why, so the panel can show it");
+});
+
+test("the exceptions are countable, and each says why it is one", () => {
+  const runs = planKhatmahSurahRuns({ surahIds: [5, 108, 109], durationSecondsOf: measured, floorSeconds: FLOOR });
+  const exceptions = khatmahExceptions(runs);
+  assert.equal(exceptions.length, 1, "one chapter has no recording and is the only exception here");
+  assert.deepEqual(exceptions[0].surahs, [5]);
+  assert.equal(exceptions[0].reason.kind, "no-bundled-recording");
 });
 
 test("every run is contiguous, and the title names every surah in it", () => {

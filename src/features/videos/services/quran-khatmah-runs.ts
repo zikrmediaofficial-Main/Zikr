@@ -21,8 +21,16 @@ export type KhatmahSurahRun = {
   surahs: number[];
   /** The measured recitation of the run, from the bundled recordings. */
   seconds: number;
-  /** False when the run ran out of mushaf before reaching the floor. */
-  clearsFloor: boolean;
+  /**
+   * Why this run is the size it is. A bare boolean was not enough: a unit of one because the chapter is long
+   * enough, and a unit of one because there is no recording to measure, look identical in a list and mean
+   * opposite things - one is a film, the other cannot be filmed at all and is an exception to the owner's
+   * "never under a minute" that he never agreed to.
+   */
+  reason:
+    | { kind: "clears-floor" }
+    | { kind: "no-bundled-recording" }
+    | { kind: "end-of-mushaf-short"; seconds: number };
 };
 
 /**
@@ -61,13 +69,19 @@ export function planKhatmahSurahRuns(input: {
       index += 1;
       if (seconds >= floorSeconds) break;
     }
-    runs.push({
-      surahs,
-      seconds,
-      clearsFloor: unmeasurable ? false : seconds >= floorSeconds,
-    });
+    const reason: KhatmahSurahRun["reason"] = unmeasurable
+      ? { kind: "no-bundled-recording" }
+      : seconds >= floorSeconds
+        ? { kind: "clears-floor" }
+        : { kind: "end-of-mushaf-short", seconds };
+    runs.push({ surahs, seconds, reason });
   }
   return runs;
+}
+
+/** The runs that are an exception to the one-minute rule, with the reason they are one. */
+export function khatmahExceptions(runs: readonly KhatmahSurahRun[]): KhatmahSurahRun[] {
+  return runs.filter((run) => run.reason.kind !== "clears-floor");
 }
 
 /** True when every run is contiguous and ascending by exactly one - the invariant the database CHECK enforces. */
