@@ -27,6 +27,7 @@
  */
 import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const VERSION_ROW = "public-pages";
@@ -86,7 +87,11 @@ export function dedupe(paths) {
  * never collide with an earlier bump. The row is written with the service role, so no
  * secret has to be handed to the publisher beyond the Supabase key it already has.
  */
-export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now(), fetchImpl = fetch }) {
+export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now(), fetchImpl = fetch, sqlRunner = null }) {
+  // A publisher running on the database connection bumps the row over it. The REST PATCH below is
+  // 402 for as long as the project is over its egress quota, and a bump that fails leaves the cache
+  // on its old token - the row is the only thing that retires a page.
+  if (sqlRunner) return String(await sqlRunner(now));
   if (!supabaseUrl || !serviceKey) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to bump the cache version");
   const response = await fetchImpl(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/content_cache_version?id=eq.${VERSION_ROW}`, {
     method: "PATCH",
@@ -108,6 +113,31 @@ export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now
     throw new Error(`cache version bump matched no row in content_cache_version (id='${VERSION_ROW}')`);
   }
   return String(rows[0].version);
+}
+
+/**
+ * The same bump as SQL, for the runs that reach the database directly.
+ *
+ * SUPABASE_DB_URL is the IPv4 pooler the daily resource workflow already runs psql against. The
+ * value is the same monotonic clock, written by one statement, so a bump that matched no row still
+ * throws rather than reporting a cache it did not retire.
+ */
+function databaseBumpRunner() {
+  const url = (process.env.SUPABASE_DB_URL ?? "").trim();
+  if (!url || (process.env.QUEUE_BACKEND ?? "").trim().toLowerCase() !== "postgres") return null;
+  return async (now) => {
+    const stamp = Number(now);
+    if (!Number.isFinite(stamp)) throw new Error("cache version bump needs a numeric clock value");
+    const sql =
+      "update public.content_cache_version set version = " +
+      Math.trunc(stamp) +
+      ", updated_at = to_timestamp(" +
+      Math.trunc(stamp) +
+      " / 1000.0) where id = 'public-pages' returning version";
+    const out = execFileSync("psql", [url, "-tAc", sql], { encoding: "utf8" }).trim();
+    if (!out) throw new Error("cache version bump matched no row in content_cache_version (id='public-pages')");
+    return out.split("\n")[0].trim();
+  };
 }
 
 /**
@@ -195,7 +225,7 @@ async function main() {
     paths.push(...pathsForRow(byTable, item.table, rows?.[0]));
   }
 
-  const version = await bumpCacheVersion({ supabaseUrl, serviceKey });
+  const version = await bumpCacheVersion({ supabaseUrl, serviceKey, sqlRunner: databaseBumpRunner() });
   console.log(`[refresh] cache version bumped to ${version}; every cached page re-renders on its next request`);
 
   const warm = await warmPaths({

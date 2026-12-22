@@ -136,6 +136,10 @@ jobs:
         shell: bash
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The YouTube readiness probe reads one credential row. Over REST that read is 402 today,
+          # and the probe then reports credential_lookup_failed - which reads as a dead token nobody
+          # broke. Given the connection, it reads the same row with psql and answers honestly.
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -321,6 +325,10 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # Same switch as the site-content workflow: the publisher registers the pg driver itself,
+          # so this run publishes over the database instead of the REST gateway.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           # Publishing a film bumps the public cache version and then asks the Worker to purge the
           # paths that show it. That request is signed with CACHE_PURGE_SECRET, which the Worker has
           # (provisioned on every deploy since #1713) and which this workflow never passed to the
@@ -340,6 +348,10 @@ jobs:
       - name: Run automated-QA social queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The worker registers the pg driver at startup, and every table it touches is in the queue
+          # boundary, so the social queue drains over Postgres while the gateway is closed.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
