@@ -23,6 +23,22 @@ export const DEPLOY_WORKER_STEPS = [
   { worker: "cron", step: "Deploy the cron-trigger worker" },
 ] as const;
 
+/**
+ * Step names come back from the API masked in places - "Deploy the cron-trigger worker" arrives as
+ * "Deploy the cron***trigger worker", and other steps lose tokens the same way. Comparing the names
+ * literally therefore reported the cron Worker as never deployed on a run that deployed it, which is
+ * the same class of mistake this module exists to catch. So the comparison is on letters and digits
+ * only: masking cannot hide a step, and a differently punctuated name still matches.
+ */
+function normalizeStepName(value: string | null | undefined): string {
+  return (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+export function sameStepName(candidate: string | null | undefined, expected: string): boolean {
+  const normalized = normalizeStepName(candidate);
+  return normalized.length > 0 && normalized === normalizeStepName(expected);
+}
+
 export type DeployWorkerState = {
   worker: string;
   step: string;
@@ -68,7 +84,7 @@ export function readDeployShipment(input: {
   if (!run || (run.status && run.status !== "completed")) return null;
   const steps = input.steps ?? [];
   const workers: DeployWorkerState[] = DEPLOY_WORKER_STEPS.map(({ worker, step }) => {
-    const found = steps.find((candidate) => (candidate.name ?? "").trim() === step);
+    const found = steps.find((candidate) => sameStepName(candidate.name, step));
     const conclusion = found ? (found.conclusion ?? found.status ?? null) : null;
     return { worker, step, conclusion, shipped: conclusion === "success" };
   });

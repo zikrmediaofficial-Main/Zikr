@@ -32,6 +32,7 @@ import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/se
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
 import { readDeployShipment, type DeployShipment } from "../../src/features/social/services/deploy-shipment";
+import { evaluateDeployLag, readDeployLagState, readServedCommit, writeDeployLagState, type DeployLagVerdict } from "../../src/features/social/services/deploy-lag";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -781,6 +782,73 @@ async function readLastDeployShipment(): Promise<DeployShipment | null> {
   }
 }
 
+/** Production serving a commit that is not main's head. */
+const DEPLOY_LAG_TITLE_PREFIX = "STALL: production is behind main";
+
+/**
+ * Production's own answer about the commit it serves, against main's head.
+ *
+ * The site is asked, not a run: /api/health reports the commit the Worker is running, and main's head
+ * comes from the API. Null when neither can be read - an unreadable pair is not a lag and not a pass,
+ * and it must not clear a lag that is already open.
+ */
+async function readDeployLag(): Promise<{ verdict: DeployLagVerdict } | null> {
+  try {
+    const origin = (configured(process.env.ZIKR_PUBLIC_ORIGIN) ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
+    const healthResponse = await fetch(origin + "/api/health", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const health = healthResponse.ok ? await healthResponse.json().catch(() => null) : null;
+    const mainResponse = await githubFetch("/commits/main");
+    const mainCommit = mainResponse && mainResponse.ok
+      ? ((await mainResponse.json().catch(() => ({}))) as { sha?: string }).sha ?? null
+      : null;
+    const previous = await readDeployLagState();
+    const verdict = evaluateDeployLag({
+      servedCommit: readServedCommit(health),
+      mainCommit: typeof mainCommit === "string" ? mainCommit : null,
+      previous,
+      now: Date.now(),
+    });
+    // The grace lives in storage so it survives between runs. Only a served commit equal to main's
+    // head clears it; an unreadable pair leaves whatever was there alone.
+    if (verdict.behind) await writeDeployLagState(verdict.state);
+    else if (verdict.servedCommit && verdict.mainCommit && previous) await writeDeployLagState(null);
+    return { verdict };
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy lag skipped: production could not be compared to main (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
+/**
+ * The last completed deploy run, and the conclusions of its three deploy steps.
+ *
+ * Null when the run or its jobs cannot be read: an unreadable deploy is not a shipped one, and it is
+ * not a half deploy either - the guard stays quiet rather than closing an issue on a failed read.
+ */
+async function readLastDeployShipment(): Promise<DeployShipment | null> {
+  try {
+    const runs = await githubFetch("/actions/workflows/deploy-cloudflare.yml/runs?per_page=5");
+    if (!runs) return null;
+    if (!runs.ok) throw new Error("the deploy run list answered HTTP " + runs.status);
+    const listing = (await runs.json()) as { workflow_runs?: Array<{ id?: number; status?: string | null; conclusion?: string | null; created_at?: string | null }> };
+    const last = (listing.workflow_runs ?? []).find((run) => run.status === "completed");
+    if (!last) return null;
+    const jobs = await githubFetch("/actions/runs/" + String(last.id ?? "") + "/jobs?per_page=10");
+    if (!jobs) return null;
+    if (!jobs.ok) throw new Error("the deploy job list answered HTTP " + jobs.status);
+    const jobListing = (await jobs.json()) as { jobs?: Array<{ steps?: Array<{ name?: string | null; conclusion?: string | null; status?: string | null }> }> };
+    const steps = (jobListing.jobs ?? []).flatMap((job) => job.steps ?? []);
+    return readDeployShipment({ run: last, steps });
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy shipment skipped: the deploy run could not be read (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
 function githubEnv() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
   const repo = configured(process.env.GITHUB_REPOSITORY);
@@ -1180,6 +1248,48 @@ async function main() {
           DEPLOY_TITLE_PREFIX,
         );
         if (!deployClosed.includes("none open")) console.log("[publish-stall-guard] " + deployClosed);
+      }
+    }
+  }
+
+  // Production behind main, as its own named condition.
+  //
+  // Every reading of a deploy's colour failed on 2026-12-22: a red run that had shipped, a green run
+  // that had not, a cancelled run that shipped everything, a half deploy that skipped two Workers,
+  // and a guard green because a secret existed. The fact a person cares about is one line lower -
+  // what the site serves, and whether that is what main holds - so the condition is that difference.
+  // The shipment of the last deploy run is the explanation in the body, not the trigger.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const lag = await readDeployLag();
+    if (lag) {
+      if (lag.verdict.report) {
+        const shipment = await readLastDeployShipment();
+        const lines = [
+          lag.verdict.reason + ".",
+          "",
+          "What the last deploy run did: " + (shipment ? shipment.reason : "the run could not be read"),
+        ];
+        if (shipment) {
+          for (const entry of shipment.workers) {
+            lines.push("- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run"));
+          }
+        }
+        lines.push(
+          "",
+          "This is not a publishing stall: the queue is untouched. Production can serve an older commit while every run is green, and that is the state this names. The issue closes itself when /api/health serves main's head.",
+        );
+        const lagResult = await openOrUpdateStallIssue(
+          "STALL: production is behind main (" + (lag.verdict.servedCommit ?? "unknown").slice(0, 12) + ")",
+          lines.join("\n"),
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + lagResult);
+      } else if (!lag.verdict.behind) {
+        const lagClosed = await closeStallIssues(
+          "Production serves main again: " + lag.verdict.reason + ". Closing.",
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        if (!lagClosed.includes("none open")) console.log("[publish-stall-guard] " + lagClosed);
       }
     }
   }
