@@ -97,8 +97,10 @@ for (const pick of offered) {
     `offered verse ${pick.surahId}:${pick.ayahNumber} must not be refused: it has a measured window`,
   );
 }
+// Al-Fatiha used to be this example; it has measured boundaries now, so the example is the one bundled
+// chapter the alignment gate still refuses - Ash-Sharh, whose fifth ayah the recording did not carry.
 assert.equal(
-  manualQuranFilmRefusal({ surahId: 1, ayahNumber: 1 }),
+  manualQuranFilmRefusal({ surahId: 94, ayahNumber: 1 }),
   MANUAL_QURAN_PATH_UNAVAILABLE_AR,
   "a bundled chapter with no measured boundaries is refused with the timing sentence",
 );

@@ -39,8 +39,9 @@ function main() {
     assert.ok(plan.durationSeconds > 4 && plan.durationSeconds <= 30, `duration ${plan.durationSeconds}`);
   }
 
-  // A chapter with no measured timings is one film, not a guess at a boundary.
-  assert.equal(planQuranFilm({ window: { surahId: 1, fromAyah: 1, toAyah: 2 }, verses: versesOf(1, 7) }).kind, "chapter");
+  // A chapter with no measured timings is one film, not a guess at a boundary. Ash-Sharh is the one
+  // bundled chapter the gate still refuses, so it is the honest example of an unmeasured chapter.
+  assert.equal(planQuranFilm({ window: { surahId: 94, fromAyah: 1, toAyah: 2 }, verses: versesOf(94, 8) }).kind, "chapter");
   // No window asked for is the whole chapter, which is what every slot did until today.
   assert.equal(planQuranFilm({ window: null, verses: versesOf(105, 5) }).kind, "chapter");
   // A window whose verses do not line up with its ayah range is refused rather than half-filled.
