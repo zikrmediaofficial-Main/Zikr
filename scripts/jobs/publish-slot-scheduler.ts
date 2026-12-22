@@ -14,6 +14,11 @@
  */
 import { deriveLeadFromSettingRows } from "../../src/features/videos/services/publish-lead";
 import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
+import {
+  allTypeModes,
+  programmeModeType,
+  typedMinutesForWeekday,
+} from "../../src/features/videos/services/studio-slot-schedule";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_KEY ?? "";
@@ -113,12 +118,67 @@ async function main() {
   );
   const dispatched = new Set(todays.map((row) => slotDispatchKey(row.slot_id, row.slot_date)));
 
-  const plans: PublishSlotPlan[] = slots.map((slot) => ({
-    slotId: slot.id,
-    minuteOfDay: slot.minute_of_day,
-    daysOfWeek: slot.days_of_week,
-    enabled: slot.enabled,
-  }));
+  // What the owner set: a type's own publish times, and how long before them that type wants generation to
+  // start. Both reads fail to nothing, which is the state that leaves every slot on its table minute and the
+  // derived lead - exactly what ran before these tables existed.
+  const [studioSlotRows, typeSettingRows] = await Promise.all([
+    rest<Array<{ type_slug: string | null; weekday: number | null; time_local: string | null; active: boolean | null }>>(
+      "studio_publish_slots?select=type_slug,weekday,time_local,active&active=eq.true",
+    ).catch((error) => {
+      console.warn("[publish-slot-scheduler] could not read studio_publish_slots; every slot keeps its table time:", error instanceof Error ? error.message : error);
+      return [] as Array<{ type_slug: string | null; weekday: number | null; time_local: string | null; active: boolean | null }>;
+    }),
+    rest<Array<{ type_slug: string; generation_lead_minutes: number | null; active: boolean | null }>>(
+      "studio_type_settings?select=type_slug,generation_lead_minutes,active",
+    ).catch((error) => {
+      console.warn("[publish-slot-scheduler] could not read studio_type_settings; every slot keeps the derived lead:", error instanceof Error ? error.message : error);
+      return [] as Array<{ type_slug: string; generation_lead_minutes: number | null; active: boolean | null }>;
+    }),
+  ]);
+  const typedMinutes = typedMinutesForWeekday(
+    studioSlotRows.map((row) => ({
+      type_slug: row.type_slug ?? "",
+      weekday: row.weekday,
+      time_local: row.time_local,
+      active: row.active,
+    })),
+    now.weekday,
+  );
+  const leadByType = new Map<string, number>();
+  for (const row of typeSettingRows) {
+    if (row.active === false) continue;
+    if (typeof row.generation_lead_minutes === "number") leadByType.set(row.type_slug, row.generation_lead_minutes);
+  }
+  const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
+
+  const plans: PublishSlotPlan[] = slots.map((slot, index) => {
+    const base: PublishSlotPlan = {
+      slotId: slot.id,
+      minuteOfDay: slot.minute_of_day,
+      daysOfWeek: slot.days_of_week,
+      enabled: slot.enabled,
+    };
+    const typeSlug = programmeModeType(modes[index] ?? -1);
+    const minutes = typeSlug ? typedMinutes.get(typeSlug) : undefined;
+    if (!typeSlug || minutes === undefined) return base;
+    const typedMinute = minutes[0];
+    if (typedMinute === undefined) {
+      console.log(
+        `[publish-slot-scheduler] type ${typeSlug} has publish times and none on weekday ${now.weekday}; ` +
+          `slot ${index} keeps ${slot.minute_of_day}m and the derived lead of ${lead.minutes}m.`,
+      );
+      return base;
+    }
+    // The larger of the two, never the smaller: a type's own lead may start generation earlier, but it can
+    // never start it later than the queue says a render needs, which is the constraint that keeps a film
+    // ready before its publish time.
+    const effectiveLead = Math.max(lead.minutes, Math.round(leadByType.get(typeSlug) ?? 0));
+    console.log(
+      `[publish-slot-scheduler] slot ${index} makes ${typeSlug}, which publishes at ${String(Math.floor(typedMinute / 60)).padStart(2, "0")}:${String(typedMinute % 60).padStart(2, "0")}; ` +
+        `generation starts ${effectiveLead}m before (its own lead ${leadByType.get(typeSlug) ?? "unset"}, derived ${lead.minutes}).`,
+    );
+    return { ...base, minuteOfDay: typedMinute, leadMinutes: effectiveLead };
+  });
 
   const due = dueDispatches({ slots: plans, leadMinutes: lead.minutes, localNow: now, windowMinutes: TICK_MINUTES, dispatched });
   console.log(
@@ -138,7 +198,7 @@ async function main() {
         await rest("video_publish_slot_dispatches", {
           method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: lead.minutes, reconciled_at: new Date().toISOString(), note: decision.reason }),
+          body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: item.leadMinutes, reconciled_at: new Date().toISOString(), note: decision.reason }),
         });
       }
       continue;
@@ -169,7 +229,7 @@ async function main() {
     await rest("video_publish_slot_dispatches", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-      body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: lead.minutes }),
+      body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: item.leadMinutes }),
     });
     console.log(`[publish-slot-scheduler] dispatched generation for slot ${item.slotId} on ${item.slotDate}`);
   }
