@@ -2338,6 +2338,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           ADMIN_SWEEP_REQUIRED: ${{ secrets.ADMIN_SWEEP_EMAIL != '' && 'true' || 'false' }}
+          # The owner's decision of 22 December: the admin panel does not move and stays shut until
+          # 6 January 2027, and its auth answers 402, so no admin session can be minted for fifteen
+          # days. The date is the year the hold ends, not the year it started - 2026-01-06 is in the
+          # past and would hold nothing.
+          # A gate that cannot measure is not a gate - it is a deploy blocker wearing a verdict's
+          # clothes, and on 22 December it silently stopped three deploys in a row. Held, not
+          # removed: on 7 January the requirement bites again by itself.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: |
           set -euo pipefail
           base="https://zikrmediaofficial.dpdns.org"
@@ -2349,11 +2357,21 @@ jobs:
             # The rollback below reads this, not the step's outcome: an unmeasured panel is not a
             # colour result and must never revert a deploy.
             echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
-            if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ]; then
+            hold_until="${ADMIN_SWEEP_HOLD_UNTIL:-}"
+            today="$(date -u +%Y-%m-%d)"
+            held="false"
+            if [ -n "$hold_until" ] && { [ "$today" \< "$hold_until" ] || [ "$today" = "$hold_until" ]; }; then
+              held="true"
+            fi
+            if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ] && [ "$held" != "true" ]; then
               echo "::error::ADMIN SURFACE UNMEASURED. $1"
               exit 1
             fi
-            echo "::notice::ADMIN SURFACE UNMEASURED. $1"
+            if [ "$held" = "true" ]; then
+              echo "::warning::ADMIN SURFACE UNMEASURED - HELD UNTIL ${hold_until} by the owner's decision of 22 Dec (the panel is shut and its auth answers 402, so no session exists). This deploy proceeds unmeasured; it is NOT a pass. $1"
+            else
+              echo "::notice::ADMIN SURFACE UNMEASURED. $1"
+            fi
             echo "COVERAGE: the admin surface was not measured - $1" >> /tmp/measurement-coverage.txt
             exit 0
           }
