@@ -247,11 +247,11 @@ function storable(response: Response): boolean {
   return true;
 }
 
-function forStorage(response: Response, pathname: string): Response {
+function forStorage(response: Response, pathname: string, ttlSeconds?: number): Response {
   const headers = new Headers(response.headers);
   headers.delete("set-cookie");
   headers.delete("age");
-  headers.set("cache-control", `public, max-age=${cacheTtlSeconds(pathname)}`);
+  headers.set("cache-control", `public, max-age=${ttlSeconds ?? cacheTtlSeconds(pathname)}`);
   headers.set("x-zikr-cache", "miss");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -282,7 +282,7 @@ async function servePublicWithCache(
   // The body can only be read once: store a copy and hand the original to the reader.
   const copy = response.clone();
   ctx.waitUntil(
-    storePageUnlessUnavailable(cache, key, copy, stored => forStorage(stored, url.pathname))
+    storePageUnlessUnavailable(cache, key, copy, (stored, ttlSeconds) => forStorage(stored, url.pathname, ttlSeconds))
       .catch(() => {
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
