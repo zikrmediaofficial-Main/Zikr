@@ -649,7 +649,7 @@ export function inspectVideoClipApproval(input: {
   if (input.request.status !== "completed" || !input.request.video_url) {
     return refuse("\u0627\u0644\u0645\u0642\u0637\u0639 \u0644\u0645 \u064a\u0643\u062a\u0645\u0644 \u062a\u0648\u0644\u064a\u062f\u0647 \u0623\u0648 \u0644\u0645 \u064a\u0639\u062f \u0645\u0644\u0641\u0647 \u0645\u062a\u0627\u062d\u064b\u0627.");
   }
-  if (input.request.video_url.trim() !== input.queuedVideoUrl.trim()) {
+  if (!sameMasterFile(input.queuedVideoUrl, input.request.video_url)) {
     return refuse("\u0645\u0644\u0641 \u0627\u0644\u0645\u0642\u0637\u0639 \u0641\u064a \u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u0645\u062e\u062a\u0644\u0641 \u0639\u0646 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0630\u064a \u062a\u0645 \u062a\u0648\u0644\u064a\u062f\u0647.");
   }
   const content = record(input.request.content);
@@ -750,7 +750,7 @@ export function inspectVideoQueueItemApproval(input: {
   if (input.request.status !== "completed" || !input.request.video_url) {
     return { approved: false, reason: "الفيديو لم يكتمل توليده أو لم يعد ملفه متاحًا.", missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS], approvalStatus: record(input.request.content)?.approvalStatus === "approved" ? "approved" : null };
   }
-  if (input.request.video_url.trim() !== input.queuedVideoUrl.trim()) {
+  if (!sameMasterFile(input.queuedVideoUrl, input.request.video_url)) {
     return { approved: false, reason: "ملف الفيديو في الطابور مختلف عن الملف الذي تمت مراجعته؛ يلزم تحديث الطابور وإعادة المراجعة.", missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS], approvalStatus: typeof record(input.request.content)?.approvalStatus === "string" ? String(record(input.request.content)?.approvalStatus) : null };
   }
 
@@ -1092,6 +1092,28 @@ export function masterFileIdentity(url: string): string | null {
     stem = next;
   }
   return stem ? stem.toLowerCase() : null;
+}
+
+/**
+ * Whether a queue row and a request name the same file, rather than the same string.
+ *
+ * The media archive moved finished films to the GitHub release on 2026-12-20, so one film is now
+ * named twice: the Cloudinary render the request carries, and the archived copy on the release with
+ * an archive tag on the name. Comparing the two as strings refused four films whose files were
+ * byte-identical, and the refusal read like corruption.
+ *
+ * Identity is the file's stem on an approved host (masterFileIdentity). When either URL is not on an
+ * approved host there is no identity to compare, so the answer falls back to exact string equality:
+ * a URL we cannot identify is not evidence of a match.
+ */
+export function sameMasterFile(queuedVideoUrl: string, requestVideoUrl: string): boolean {
+  const queued = typeof queuedVideoUrl === "string" ? queuedVideoUrl.trim() : "";
+  const request = typeof requestVideoUrl === "string" ? requestVideoUrl.trim() : "";
+  if (!queued || !request) return false;
+  if (queued === request) return true;
+  const queuedIdentity = masterFileIdentity(queued);
+  const requestIdentity = masterFileIdentity(request);
+  return queuedIdentity !== null && requestIdentity !== null && queuedIdentity === requestIdentity;
 }
 
 export function assertPublishRowsAgree(input: {
