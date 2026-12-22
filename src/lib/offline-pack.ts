@@ -158,9 +158,12 @@ const ESSENTIAL_ROUTES = [
   // can never be cached for a signed-out device, so listing them made the pack's completion
   // condition unsatisfiable and the hydration re-ran forever.
   "/privacy", "/terms", "/editorial-policy", "/offline-library",
-  "/scholars/ahmad-ibn-hanbal", "/scholars/albani", "/scholars/bukhari", "/scholars/ibn-baz",
-  "/scholars/ibn-qayyim", "/scholars/ibn-taymiyyah", "/scholars/malik-ibn-anas", "/scholars/nawawi",
-  "/scholars/saadi", "/scholars/shaarawi", "/scholars/shafii", "/scholars/uthaymin",
+  // The published scholars, by their slugs in public.scholars. This list used to name twelve
+  // routes taken from the hand-written fallback list - albani, ibn-baz, ibn-qayyim, saadi,
+  // shaarawi, uthaymin and two spelling variants - so the pack cached eight pages that are not
+  // published and left out four that are. The published slugs are the only ones a reader can open.
+  "/scholars/abu-hanifa", "/scholars/ahmad-ibn-hanbal", "/scholars/al-nawawi", "/scholars/bukhari",
+  "/scholars/ibn-kathir", "/scholars/ibn-taymiyya", "/scholars/malik-ibn-anas", "/scholars/shafii",
   "/videos/importance-of-prayer", "/videos/lecture-tawakkul", "/videos/morning-evening-adhkar",
   "/videos/quran-duas-collection", "/videos/story-of-musa-full", "/videos/story-of-yusuf-full",
   "/videos/tafsir-al-baqarah-uthaymin", "/videos/tafsir-al-fatihah-shaarawi", "/videos/tafsir-ya-sin-shaarawi",
