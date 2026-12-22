@@ -97,4 +97,8 @@ jobs:
           # PATCH it used to send is 402 and a bump that fails leaves the cache on its old token.
           QUEUE_BACKEND: postgres
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # The Worker reads its copy of that token from D1, so the bump has to land there too or the
+          # page is published and invisible until the TTL. Same value, written second.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/ci/refresh-published-pages.mjs
