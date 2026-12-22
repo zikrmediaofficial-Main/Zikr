@@ -100,10 +100,57 @@ export type StallKind = "publisher_stuck" | "publisher_declining" | "nothing_due
 export const DEFERRAL_SILENCE_HOURS = 6;
 
 /** True when the publisher has declined this row at least once and pushed it forward. */
+function metadataOf(row: { metadata?: unknown }): Record<string, unknown> | null {
+  return row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null;
+}
+
 function carriesDeferral(row: { metadata?: unknown }): boolean {
-  const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as { deferredSlots?: unknown }) : null;
-  const slots = metadata?.deferredSlots;
-  return Array.isArray(slots) && slots.length > 0;
+  const metadata = metadataOf(row);
+  if (!metadata) return false;
+  const slots = metadata.deferredSlots;
+  if (Array.isArray(slots) && slots.length > 0) return true;
+  // The YouTube quota cap declines a row as deferredAt / deferredReason / deferredPlatforms, not as a
+  // deferredSlots history, so a row it declined read as undeferred here and the guard reported "no
+  // reason recorded" about a row whose reason was one field away. Both shapes are deferrals.
+  return typeof metadata.deferredAt === "string" && metadata.deferredAt.trim() !== "";
+}
+
+/**
+ * Why a queued row is not moving, in the row's own words.
+ *
+ * A row blocked for manual reconciliation says so in metadata.manualReconciliationPlatforms, and its
+ * platform results say the remote outcome is unknown. None of that was printed: the guard read
+ * error_message, which is null, and told the reader "no reason recorded on the row" - pointing away
+ * from the cause on the one night it mattered. A stall report that cannot name the block is a mystery
+ * with a timestamp on it.
+ */
+export function queuedRowReason(row: { metadata?: unknown }): string | null {
+  const metadata = metadataOf(row);
+  if (!metadata) return null;
+  const reconciliation = metadata.manualReconciliationPlatforms;
+  if (Array.isArray(reconciliation) && reconciliation.length > 0) {
+    const platforms = reconciliation.map(String).join(", ");
+    const results = metadata.platformResults;
+    let since = "";
+    if (results && typeof results === "object") {
+      for (const value of Object.values(results as Record<string, unknown>)) {
+        const interruptedAt = value && typeof value === "object" ? (value as Record<string, unknown>).interruptedAt : null;
+        if (typeof interruptedAt === "string") { since = " since " + interruptedAt; break; }
+      }
+    }
+    return "blocked for manual reconciliation on " + platforms + since
+      + " (a provider request was in flight when the worker stopped, so the remote outcome is unknown)";
+  }
+  const deferredReason = typeof metadata.deferredReason === "string" ? metadata.deferredReason.trim() : "";
+  if (deferredReason) {
+    const by = typeof metadata.deferredBy === "string" ? metadata.deferredBy : "the publisher";
+    return "deferred by " + by + ": " + deferredReason;
+  }
+  const approval = metadata.approvalDeferredPlatforms;
+  if (Array.isArray(approval) && approval.length > 0) return "waiting for approval on " + approval.map(String).join(", ");
+  const unavailable = metadata.unavailablePlatforms;
+  if (Array.isArray(unavailable) && unavailable.length > 0) return "no usable surface on " + unavailable.map(String).join(", ");
+  return null;
 }
 
 /**
@@ -135,16 +182,17 @@ export function retiredQueuedRows(queued: readonly QueueRow[]): QueueRow[] {
 }
 
 /**
- * How many queued rows carry a deferral history in metadata.deferredSlots.
+ * How many queued rows carry a deferral history.
  *
  * Non-zero means the publisher declined a slot at least once for that row and pushed it forward.
  * lateRows empty beside a non-zero count here is the deferral, not a healthy queue.
+ *
+ * This reads carriesDeferral rather than metadata.deferredSlots directly. It used to duplicate the
+ * check, and when the quota cap began declining rows as deferredAt it kept counting only the old
+ * shape, so the number this function exists to report under-reported the thing it names.
  */
 export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
-  return queued.filter((row) => {
-    const slots = row.metadata?.deferredSlots;
-    return Array.isArray(slots) && slots.length > 0;
-  }).length;
+  return queued.filter((row) => carriesDeferral(row)).length;
 }
 
 /**
@@ -1083,7 +1131,7 @@ async function main() {
     authLookbackHours,
     queuedRows: queued.length,
     retiredRows: retiredRows.length,
-    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
+    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at, reason: queuedRowReason(row) })),
     earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
     deferredQueuedRows: countDeferredQueuedRows(queued),
     retiredQueuedRows: retired.length,
@@ -1262,7 +1310,10 @@ async function main() {
     ...(retired.length
       ? ["Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
       : []),
-    ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
+    ...lateRows.map((row) => {
+      const why = queuedRowReason(row);
+      return "  - " + row.scheduled_at + "  " + (row.title ?? row.id) + "\n    why: " + (why ?? "no reason recorded on the row");
+    }),
     ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
     ...(authFailures.length ? ["Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",
