@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const queue = readFileSync("src/lib/games/offline-queue.ts", "utf8");
-const validationRoute = readFileSync("src/app/api/kids/games/validate/route.ts", "utf8");
+const queue = stripComments(readFileSync("src/lib/games/offline-queue.ts", "utf8"));
+const validationRoute = stripComments(readFileSync("src/app/api/kids/games/validate/route.ts", "utf8"));
 assert.ok(validationRoute.includes("Object.values(GAME_REGISTRY)"), "the validation endpoint must inspect the live runtime registry");
 assert.ok(validationRoute.includes("Object.values(GAME_REGISTRY)"), "the validation endpoint must inspect the live runtime registry");
 assert.ok(validationRoute.includes("total: games.length"), "the endpoint must report the actual runtime inventory");
@@ -11,10 +12,10 @@ assert.ok(validationRoute.includes("status: ok ? 'success' : 'warning'"), "the A
 assert.ok(validationRoute.includes("status: ok ? 200 : 503"), "failed validation must not return HTTP 200");
 assert.ok(!validationRoute.includes("games-index"), "the endpoint must not use the removed legacy catalog");
 assert.ok(!validationRoute.includes("g.maxEnemies"), "runtime scoring checks must only use fields defined by the GameDefinition contract");
-const registry = readFileSync("src/lib/games/registry.ts", "utf8");
-const stage = readFileSync("src/features/kids/components/games/world-game-stage.tsx", "utf8");
-const shell = readFileSync("src/features/kids/components/games/game-shell.tsx", "utf8");
-const scoreRoute = readFileSync("src/app/api/kids/games/score/route.ts", "utf8");
+const registry = stripComments(readFileSync("src/lib/games/registry.ts", "utf8"));
+const stage = stripComments(readFileSync("src/features/kids/components/games/world-game-stage.tsx", "utf8"));
+const shell = stripComments(readFileSync("src/features/kids/components/games/game-shell.tsx", "utf8"));
+const scoreRoute = stripComments(readFileSync("src/app/api/kids/games/score/route.ts", "utf8"));
 
 assert.ok(!queue.includes("@ts-nocheck"), "offline queue must remain type checked");
 assert.ok(!queue.includes("MAX_ATTEMPTS) continue"), "exhausted retries must not remain silently pending");
@@ -42,7 +43,7 @@ assert.ok(shell.includes("retryFailedGameResults"), "the game shell must let use
 assert.ok(!shell.includes("controller"), "the game shell must not retain stale controller references");
 // The two states now carry two catalogue keys with different copy; the guarantee is
 // that they stay distinct, so assert both keys are used and their copy differs.
-const messagesSource = readFileSync("src/lib/i18n/messages.ts", "utf8");
+const messagesSource = stripComments(readFileSync("src/lib/i18n/messages.ts", "utf8"));
 assert.ok(
   shell.includes("game-shell.could-not-store-this-result-offline-reconn") &&
     shell.includes("game-shell.could-not-store-this-result-offline-sign-i"),

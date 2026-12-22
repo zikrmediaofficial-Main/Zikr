@@ -53,6 +53,12 @@ jobs:
       - name: Publish due site content
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The queue goes straight to Postgres. The publisher registers the pg driver itself, and
+          # every table it writes is in the queue boundary, so no call in this step depends on the
+          # REST gateway that answers 402 exceed_egress_quota for as long as the project is over
+          # its egress quota.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           # The purge key the Worker's /api/internal/cache/purge route compares against. Scoped to the
           # steps that run the publisher: a secret at job level is exposed to every step in the job,
           # and the repository's own policy test refuses that.
@@ -87,4 +93,12 @@ jobs:
           SITE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           PUBLISHED_ITEMS: /tmp/published-items.json
+          # The version row is bumped over the same connection the publish used, because the REST
+          # PATCH it used to send is 402 and a bump that fails leaves the cache on its old token.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # The Worker reads its copy of that token from D1, so the bump has to land there too or the
+          # page is published and invisible until the TTL. Same value, written second.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/ci/refresh-published-pages.mjs

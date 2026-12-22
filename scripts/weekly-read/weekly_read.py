@@ -17,6 +17,7 @@ Usage:
   python3 weekly_read.py              normal run, updates ledger.json
   python3 weekly_read.py --no-save    read only, leave the ledger alone
 """
+import html
 import json
 import os
 import re
@@ -302,7 +303,20 @@ def main():
         print("ZIKR weekly read, %s" % now.strftime("%d %b %Y"))
         print("1. NO DATA: the channel's public pages did not load this week, so nothing below is a zero.")
         print("2. Check by hand: https://www.youtube.com/%s/shorts" % HANDLE)
-        print("3. Reason: %s" % ("; ".join(FAILS[:3]) if FAILS else "no films returned"))
+        reason = "; ".join(FAILS[:3]) if FAILS else "no films returned"
+        print("3. Reason: %s" % reason)
+        summary_line = (
+            "Weekly read failed: public shorts catalogue returned no films; "
+            + reason
+            + ". Check the channel's public Shorts page and the listed read errors, then rerun."
+        )
+        command_line = (summary_line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
+        print("::error::" + command_line)
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            safe_line = html.escape(summary_line).replace("\r", " ").replace("\n", " ")
+            with open(summary_path, "a", encoding="utf-8") as fh:
+                fh.write("\n### Weekly read failed\n\n- " + safe_line + "\n")
         return 1
 
     known = (prev or {}).get("films", {})

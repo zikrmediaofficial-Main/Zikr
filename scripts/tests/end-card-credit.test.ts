@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   END_CARD_MIN_INK_FRACTION,
   assertCreditInkHeights,
+  assertCreditInkHeightsAcrossFrames,
   creditFactsForQueue,
   endCardCreditAnchors,
   measureCreditInkHeights,
@@ -128,4 +129,58 @@ test("a taller line above the credit is not counted as the credit", () => {
   ]);
   const heights = measureCreditInkHeights({ gray, width: W, height: H, anchors: [lower, upper] });
   assert.deepEqual(heights, [27, 26]);
+});
+
+function frameWithContrast(bands: { bottom: number; rows: number; dark: number; light: number; background: number }[]): Uint8Array {
+  const gray = new Uint8Array(W * H).fill(0);
+  for (const band of bands) {
+    gray.fill(band.background);
+    for (let y = band.bottom - band.rows + 1; y <= band.bottom; y += 1) {
+      for (let x = 100; x < 900; x += 1) {
+        // The style draws a 1 px outline and a shadow, so a row of lettering holds both tones in one row.
+        gray[y * W + x] = x % 2 === 0 ? band.light : band.dark;
+      }
+    }
+  }
+  return gray;
+}
+
+test("a bright end card is not ink: the background no longer reads as the credit", () => {
+  // 2026-12-21: a credit on a cream card measured 91 px - the entire search window (67 above the anchor
+  // plus 23 below plus 1) - because every background pixel was above the absolute threshold of 90. That
+  // was recorded as a pass on a film two days from publishing.
+  const anchor = Math.round(H * 0.985);
+  const cream = new Uint8Array(W * H).fill(232);
+  assert.deepEqual(measureCreditInkHeights({ gray: cream, width: W, height: H, anchors: [anchor] }), [0],
+    "a flat bright frame carries no credit, and must not measure as the whole window");
+
+  const withCredit = frameWithContrast([{ bottom: anchor, rows: 27, dark: 16, light: 232, background: 232 }]);
+  assert.deepEqual(measureCreditInkHeights({ gray: withCredit, width: W, height: H, anchors: [anchor] }), [27],
+    "lettering on cream measures the lettering");
+});
+
+test("a credit caught mid-fade is judged on its best frame, not its faintest", () => {
+  const anchor = Math.round(H * 0.985);
+  // The fade: at 0.2 s into a 200 ms fade the strokes carry 15 levels of contrast, at mid-card 200.
+  const fading = frameWithContrast([{ bottom: anchor, rows: 27, dark: 120, light: 135, background: 120 }]);
+  const settled = frameWithContrast([{ bottom: anchor, rows: 27, dark: 16, light: 216, background: 16 }]);
+  assert.deepEqual(measureCreditInkHeights({ gray: fading, width: W, height: H, anchors: [anchor] }), [0]);
+  const measured = assertCreditInkHeightsAcrossFrames({
+    frames: [
+      { gray: fading, width: W, height: H, atSeconds: 23.7 },
+      { gray: settled, width: W, height: H, atSeconds: 24.5 },
+    ],
+    anchors: [anchor],
+  });
+  assert.deepEqual(measured.inkHeights, [27]);
+  assert.equal(measured.floorPx, 24);
+});
+
+test("the best frame still has to clear the floor", () => {
+  const anchor = Math.round(H * 0.985);
+  const tiny = frameWithContrast([{ bottom: anchor, rows: 10, dark: 16, light: 216, background: 16 }]);
+  assert.throws(
+    () => assertCreditInkHeightsAcrossFrames({ frames: [{ gray: tiny, width: W, height: H, atSeconds: 24.5 }], anchors: [anchor] }),
+    /10 px tall on a 1080x1920 frame at 24\.50s; the floor is 24 px/,
+  );
 });

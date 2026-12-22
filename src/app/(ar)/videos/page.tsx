@@ -371,7 +371,9 @@ export default async function VideosPage() {
             })}
           </div>
         ) : videosUnavailable ? (
-          <Card className="space-y-4 p-8 text-center">
+          // data-zikr-unavailable: this render reports a failure, so the Worker must not store it.
+          // A stored failure turned a transient 402 into a whole-day outage on 22 December.
+          <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">{t(locale, "videos.page.videos-unavailable-now")}</h2>
             <p className="mx-auto max-w-2xl leading-8 text-brand-cream/65">
               {t(locale, "videos.page.videos-unavailable-detail")}

@@ -30,6 +30,13 @@ for (const surah of index.surahs) {
   }
 }
 
+// The companion alias, built here rather than imported, so the generator cannot agree with
+// itself. One companion has two addresses today: the row answers /companions/abu-huraira and
+// the offline bundle answers /companions/abu-hurayrah with an older biography.
+expected.push("/companions/abu-hurayrah /companions/abu-huraira 301");
+expected.push("/companions/umar-ibn-al-khattab /companions/umar-ibn-khattab 301");
+expected.push("/companions/khalid-ibn-al-walid /companions/khalid-ibn-walid 301");
+
 assert.deepEqual(
   [...rules].sort(),
   [...expected].sort(),
@@ -48,6 +55,9 @@ for (const rule of rules) {
   const [from] = rule.split(" ");
   assert.ok(!from.includes("*"), `no rule may carry a splat: ${rule}`);
   assert.ok(!from.includes(":"), `no rule may carry a placeholder: ${rule}`);
+  // Companion aliases are exact paths of the same shape as the page they point at, so the
+  // surah shape check does not apply to them; the deepEqual above already pins them.
+  if (!from.includes("/quran/")) continue;
   const segments = from.split("/").filter(Boolean);
   const shape = segments[0] === "en" ? ["en", "quran", "surah"] : ["quran", "surah"];
   assert.equal(

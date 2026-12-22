@@ -52,3 +52,11 @@ jobs:
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-en-arabic.mjs
+      - name: Save the Arabic-route verdict
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-chrome-arabic-verdict-${{ github.run_id }}
+          path: live-chrome-verdict.json
+          if-no-files-found: warn
+          retention-days: 30

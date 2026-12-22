@@ -214,10 +214,14 @@ export const supabaseServerAdminRequest = <T>(
   init?: RestRequestInit,
 ): Promise<T> => restRequest<T>(path, init);
 
-export async function supabaseServerAdminCount(table: string): Promise<number> {
+export async function supabaseServerAdminCount(table: string, filter = ""): Promise<number> {
   const url = await getSupabaseUrl();
   const key = await getServiceKey();
-  const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1`, {
+  // `filter` is a PostgREST querystring fragment, e.g. "status=eq.needs_source". It exists because a
+  // count that cannot be filtered forces the caller to fetch ids and count them, which reads rows to
+  // learn a number. Callers pass it already encoded; nothing here interpolates user input.
+  const query = filter ? `select=id&limit=1&${filter}` : "select=id&limit=1";
+  const res = await fetch(`${url}/rest/v1/${table}?${query}`, {
     method: "GET",
     headers: {
       apikey: key,

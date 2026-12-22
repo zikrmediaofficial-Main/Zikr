@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
+import { readVideoContentKind } from '@/features/videos/services/video-content-kind';
+import { readRequestLocaleSlot } from '@/lib/i18n/locale-slot';
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
@@ -158,6 +160,12 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const prefersMasterPlayback =
     video.metadata?.playbackSource === "master" && Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
+  // What kind of card this is, so a reflection does not read like a recitation. Null when the row
+  // carries no kind, and the shell then renders no badge at all.
+  const contentKind = readVideoContentKind(video.metadata);
+  // The English route renders this same page through withEnglishLocale, so the label follows the
+  // request's locale rather than the Arabic tree's default.
+  const contentKindLabel = contentKind ? (readRequestLocaleSlot() === 'en' ? contentKind.labelEn : contentKind.labelAr) : null;
 
   const facts = [
     "مقطع مرئي",
@@ -170,6 +178,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       groupId="listen"
       sectionHref="/videos"
       sectionLabel="الفيديوهات"
+      eyebrow={contentKindLabel}
       title={video.title}
       facts={facts}
     >

@@ -24,7 +24,7 @@ for (const root of roots) walk(root);
 assert.deepEqual(offenders, [], "date formatted in the runtime's own zone: " + offenders.join(", "));
 
 test("the helper pins the project timezone", () => {
-  const source = stripComments(stripComments(readFileSync("src/features/admin/lib/format-date.ts", "utf8")));
+  const source = stripComments(readFileSync("src/features/admin/lib/format-date.ts", "utf8"));
   assert.match(source, /timeZone: ADMIN_TIME_ZONE/);
   assert.match(source, /Africa\/Cairo/);
 });

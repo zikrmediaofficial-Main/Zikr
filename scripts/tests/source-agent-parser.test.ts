@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   getSourceAgentRunStatus,
   getSourceParserSkipReason,
@@ -180,8 +181,8 @@ assert.equal(
   "missing database secret must fail closed",
 );
 
-const agentSource = readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8");
-const quranClientSource = readFileSync("supabase/functions/source-verified-content-agent/quran-foundation.ts", "utf8");
+const agentSource = stripComments(readFileSync("supabase/functions/source-verified-content-agent/index.ts", "utf8"));
+const quranClientSource = stripComments(readFileSync("supabase/functions/source-verified-content-agent/quran-foundation.ts", "utf8"));
 const parserPreflightIndex = agentSource.indexOf("getSourceParserSkipReason(source)");
 const externalFetchIndex = agentSource.indexOf("fetchProviderJson(resolveFetchUrl(source)");
 assert.ok(parserPreflightIndex >= 0 && parserPreflightIndex < externalFetchIndex, "unsupported/catalog-only providers must be skipped before any network request");
@@ -372,7 +373,7 @@ assert.throws(
 
 console.log("Source-agent parser, Quran Foundation OAuth/cache/retry, fetch safety, and scheduler-auth tests passed.");
 
-const prayerWorkerSource = readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8");
+const prayerWorkerSource = stripComments(readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8"));
 const prayerWorkerAuthStart = prayerWorkerSource.indexOf("const supplied = parseSchedulerBearerToken(");
 const prayerWorkerSecretRead = prayerWorkerSource.indexOf('supabase.rpc("get_push_scheduler_secret")', prayerWorkerAuthStart);
 const prayerWorkerWorkStart = prayerWorkerSource.indexOf("const now = new Date()", prayerWorkerAuthStart);

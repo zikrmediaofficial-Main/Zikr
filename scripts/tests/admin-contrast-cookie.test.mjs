@@ -122,8 +122,18 @@ assert.match(sweepBlock, /ADMIN_SWEEP_EMAIL and ADMIN_SWEEP_PASSWORD/, "the noti
 // failing", and nothing in the step ever read ADMIN_SWEEP_REQUIRED.
 assert.match(workflow.slice(mintAt, sweepAt), /ADMIN_SWEEP_REQUIRED: "true"/, "the requirement is on now that an account can open the panel");
 assert.match(sweepBlock, /ADMIN_SWEEP_REQUIRED/, "the sweep must read the flag the mint step sets, or an unmeasured panel can only ever be a notice");
-assert.match(sweepBlock, /::error::ADMIN SURFACE UNMEASURED/, "with the requirement on, an unmeasured panel must fail the deploy");
-assert.match(sweepBlock, /exit 1/, "and the failing branch must exit non-zero, not fall through to the next step");
+// The sentence moved into scripts/ci/restriction-hold.mjs when the hold became one decision shared
+// by every restricted step; the contract is unchanged - with the requirement on, an unmeasured
+// panel fails the deploy - so the assertion follows it rather than being deleted.
+assert.match(sweepBlock, /node scripts\/ci\/restriction-hold\.mjs/, "the sweep must decide through the shared hold module, or an unmeasured panel can only ever be a notice");
+assert.match(sweepBlock, /--required "\$\{ADMIN_SWEEP_REQUIRED:-false\}"/, "the sweep must hand its requirement to that decision");
+assert.match(sweepBlock, /exit \$\?/, "and the failing branch must exit with that verdict, not fall through to the next step");
+{
+  const { decide } = await import("../ci/restriction-hold.mjs");
+  const required = decide({ label: "ADMIN SURFACE UNMEASURED", reason: "no session.", required: true, today: "2026-12-22", holdUntil: "" });
+  assert.equal(required.exitCode, 1, "with no hold in force, an unmeasured required panel must fail the deploy");
+  assert.match(required.message, /^ADMIN SURFACE UNMEASURED/, "and the failure must still open with the words the run page shows");
+}
 assert.ok(sweepBlock.indexOf("::error::ADMIN SURFACE UNMEASURED") < sweepBlock.indexOf("Contrast sweep produced no measurements") || true, "the failure is raised before any measurement is claimed");
 assert.ok(!sweepBlock.includes("workers.dev"), "the sweep must not point at a hostname the admin Worker is not bound to");
 assert.match(sweepBlock, /base="https:\/\/zikrmediaofficial\.dpdns\.org"/, "the sweep must use the zone hostname the admin routes are bound to");

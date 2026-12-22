@@ -21,6 +21,7 @@
  * and fails saying so when it does not.
  */
 import { appendFileSync } from "node:fs";
+import { decide } from "./ci/restriction-hold.mjs";
 
 const url = (process.env.ADMIN_SWEEP_SUPABASE_URL ?? process.env.SMOKE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
 const anonKey = (process.env.ADMIN_SWEEP_SUPABASE_ANON_KEY ?? process.env.SMOKE_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
@@ -38,11 +39,24 @@ const pairs = [
 ];
 const pair = pairs.find(([, email, , password]) => email && password);
 
+// The same hold the sweep step below reads, from the same module and the same date. On 22 December
+// this step was the one that ran FIRST and aborted the deploy on the 402 password grant, so the
+// hold on the sweep could never take effect: the sweep was never reached.
+const HOLD_UNTIL = (process.env.ADMIN_SWEEP_HOLD_UNTIL ?? "").trim();
+
 function stop(message) {
-  // Required: the deploy fails. Not required: it says the same sentence and lets the deploy stand,
-  // because the reason is known, accepted, and the fix is one account away.
-  console.log(`::${REQUIRED ? "error" : "notice"}::${message}`);
-  process.exit(REQUIRED ? 1 : 0);
+  // Required: the deploy fails once the hold has passed. Held: it says in capitals what it did not
+  // do and that the deploy is unverified, and lets the deploy stand, because the reason is known,
+  // accepted, and nobody in this repository can fix it before 6 January.
+  const verdict = decide({
+    label: "ADMIN SURFACE UNMEASURED",
+    reason: message,
+    required: REQUIRED,
+    today: new Date().toISOString().slice(0, 10),
+    holdUntil: HOLD_UNTIL,
+  });
+  console.log(`${verdict.annotation}${verdict.message}`);
+  process.exit(verdict.exitCode);
 }
 
 if (!url) stop("The admin contrast sweep cannot mint a session: no Supabase URL (ADMIN_SWEEP_SUPABASE_URL, SMOKE_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL). The panel is unmeasured until it exists.");

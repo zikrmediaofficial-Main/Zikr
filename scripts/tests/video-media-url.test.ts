@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { test } from "node:test";
 import {
   assertCloudinaryVideoUrl,
@@ -100,11 +101,11 @@ test("recovers the authentic Cloudinary first-frame poster URL for generated vid
 });
 
 test("scheduled media audit avoids checkedAt-only database writes and reports unavailable published videos", () => {
-  const auditScript = readFileSync("scripts/jobs/audit-video-media.ts", "utf8");
+  const auditScript = stripComments(readFileSync("scripts/jobs/audit-video-media.ts", "utf8"));
   assert.match(auditScript, /function comparableMediaAudit\(value: unknown\)/);
   assert.match(auditScript, /JSON\.stringify\(comparableMediaAudit\(nextMetadata\.mediaAudit\)\)/);
   assert.match(auditScript, /const needsUpdate = mediaStateChanged \|\| mediaAuditChanged/);
-  const auditOutcome = readFileSync("src/features/videos/services/video-media-audit-outcome.ts", "utf8");
+  const auditOutcome = stripComments(readFileSync("src/features/videos/services/video-media-audit-outcome.ts", "utf8"));
   assert.match(auditScript, /supabaseServerAdminExactCount\("videos"\)/);
   assert.match(auditScript, /supabaseServerAdminExactCount\("social_publish_queue"\)/);
   assert.match(auditScript, /assertCompleteVideoMediaAuditInventory\(videoTableCount, socialQueueTableCount\)/);
@@ -141,7 +142,7 @@ test("scheduled media audit advances the row-version CAS token within the same m
     "2026-11-13T01:30:00.124Z",
     "a media-audit write in the same millisecond must still advance updated_at",
   );
-  const auditScript = readFileSync("scripts/jobs/audit-video-media.ts", "utf8");
+  const auditScript = stripComments(readFileSync("scripts/jobs/audit-video-media.ts", "utf8"));
   assert.match(auditScript, /updated_at: buildNextRowVersionUpdatedAt\(updatedAt\)/);
   assert.doesNotMatch(auditScript, /updated_at: new Date\(\)\.toISOString\(\)/);
 });
@@ -226,7 +227,7 @@ test("a media-release master is playable and is never classified unavailable", (
   }
 
   // The audit has to probe the release host itself, following the 302, and name the release state.
-  const auditScript = readFileSync("scripts/jobs/audit-video-media.ts", "utf8");
+  const auditScript = stripComments(readFileSync("scripts/jobs/audit-video-media.ts", "utf8"));
   assert.match(auditScript, /function mediaReleaseAssetUrl\(metadata: JsonRecord\)/);
   assert.match(auditScript, /redirect: "follow"/);
   assert.match(auditScript, /releaseProbe\?\.status === "available"\) mediaState = MEDIA_RELEASE_READY_STATE/);
@@ -326,7 +327,7 @@ test("purged internal Kids videos never fall back to stale Cloudinary source URL
   };
   assert.equal(resolveVideoMediaUrl(purgedVideo), null);
 
-  const kidsDetailPage = readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8");
+  const kidsDetailPage = stripComments(readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8"));
   assert.match(kidsDetailPage, /resolveVideoMediaUrl\(/);
   assert.doesNotMatch(
     kidsDetailPage,
@@ -336,7 +337,7 @@ test("purged internal Kids videos never fall back to stale Cloudinary source URL
 });
 
 test("video upload requests are bounded and signed capabilities require a persisted audit event", () => {
-  const videoUploadRouteSource = readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8");
+  const videoUploadRouteSource = stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"));
   assert.match(videoUploadRouteSource, /from ["']@\/lib\/request\/bounded-json-body["']/);
   assert.match(videoUploadRouteSource, /readBoundedJsonBody\(request\)/);
   assert.doesNotMatch(videoUploadRouteSource, /request\.json\(\)/);
@@ -347,7 +348,7 @@ test("video upload requests are bounded and signed capabilities require a persis
   );
   assert.doesNotMatch(videoUploadRouteSource, /\.{3}upload, auditRecorded/);
 
-  const narrationUploadRouteSource = readFileSync("src/app/api/admin/video-generation/narration-upload/route.ts", "utf8");
+  const narrationUploadRouteSource = stripComments(readFileSync("src/app/api/admin/video-generation/narration-upload/route.ts", "utf8"));
   assert.match(narrationUploadRouteSource, /readBoundedRequestBytes\(request, MAX_AUDIO_BYTES\)/);
   assert.doesNotMatch(narrationUploadRouteSource, /request\.arrayBuffer\(\)/);
   assert.match(narrationUploadRouteSource, /runPostCommitAudit/);

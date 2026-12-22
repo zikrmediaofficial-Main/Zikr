@@ -5,6 +5,7 @@ import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferY
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
+import { videoCatalogVerdictIsStale } from "../../src/features/social/services/video-catalog-verdict";
 import {
   AUTO_DELETE_SAFE_FAILED_AFTER_HOURS,
   AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT,
@@ -438,7 +439,14 @@ export async function processSocialPublishQueue(limit = 10) {
   try {
     await enforceYoutubeUploadQuota();
   } catch (error) {
-    console.error("[social-worker] Could not apply the YouTube quota cap; continuing:", error);
+    // Loud on purpose, and a warning a person reading the run can see. This cap is what stops a day's
+    // YouTube allowance being spent on a backlog, and it used to fail with a worker-line "continuing"
+    // while uploads went out uncapped - a cap that fails open quietly is worse than no cap, because
+    // everyone believes they have one.
+    console.error(
+      "::warning::The YouTube daily upload cap could NOT be applied, so YouTube uploads from this tick are UNCAPPED: " +
+        (error instanceof Error ? error.message : String(error)),
+    );
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
   const deadLettering = await deadLetterSafeFailedQueueRows();
@@ -465,6 +473,38 @@ export async function processSocialPublishQueue(limit = 10) {
     }
   } catch (error) {
     console.error("[social-worker] Approval-hold pass failed; queue processing continues:", error);
+  }
+  // A row blocked by the video catalog gate is not claimed, so nothing tries it and nothing errors:
+  // on 2026-12-21 three finished films sat in exactly that state and no run could say so. One line per
+  // tick, with the reason and whether the verdict predates the running gate, so a dead row is countable.
+  try {
+    const blockedRows = await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+      "/rest/v1/social_publish_queue?metadata->>videoCatalogApprovalBlocked=eq.true&status=in.(queued,failed,partial)&select=id,metadata&limit=200",
+    );
+    if (blockedRows.length > 0) {
+      const reasons = new Map<string, number>();
+      for (const row of blockedRows) {
+        const recorded = typeof row.metadata?.videoCatalogApprovalReason === "string" && row.metadata.videoCatalogApprovalReason.trim()
+          ? row.metadata.videoCatalogApprovalReason.trim()
+          : "no reason recorded";
+        const label = recorded + (videoCatalogVerdictIsStale(row.metadata) ? " [stale verdict: will be re-judged]" : "");
+        reasons.set(label, (reasons.get(label) ?? 0) + 1);
+      }
+      console.log(
+        "[social-worker] Rows blocked by the video catalog gate: " + blockedRows.length,
+        JSON.stringify([...reasons].map(([reason, count]) => ({ count, reason }))),
+      );
+    }
+  } catch (error) {
+    // The count failing is not the same fact as the count being zero, and until 22 December the two
+    // looked identical from the run page: one printed nothing, the other printed nothing and left a
+    // line in a log nobody opens. The annotation is what makes "no line" mean "zero rows blocked".
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("[social-worker] Could not count rows blocked by the video catalog gate:", error);
+    console.log(
+      "::warning::[social-worker] Could not count rows blocked by the video catalog gate, so this run cannot say whether any are blocked: " +
+        detail.slice(0, 300),
+    );
   }
   // Re-slot old due video rows before claiming them. This prevents historical
   // null/past-due rows from bypassing the new per-platform Cairo cadence.

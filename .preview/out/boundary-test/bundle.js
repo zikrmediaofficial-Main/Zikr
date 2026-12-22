@@ -27594,6 +27594,9 @@ function formatAdminDateTime(value, options) {
 var STATUS_ORDER = [
   "queued",
   "processing",
+  // Settled, and not published: the film is a draft in the account owner's TikTok inbox.
+  // It sits beside the live states because it needs a person, not the publisher.
+  "awaiting_creator",
   "published",
   "partial",
   "failed",
@@ -27630,6 +27633,7 @@ function platformDelivery(item, platform) {
 var STATUS_LABELS = {
   queued: "\u0641\u064A \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631",
   processing: "\u0642\u064A\u062F \u0627\u0644\u0645\u0639\u0627\u0644\u062C\u0629",
+  awaiting_creator: "\u0645\u0633\u0648\u062F\u0629 \u0641\u064A \u0627\u0646\u062A\u0638\u0627\u0631\u0643",
   published: "\u0646\u064F\u0634\u0631",
   partial: "\u0646\u0634\u0631 \u062C\u0632\u0626\u064A",
   failed: "\u0641\u0634\u0644",
@@ -27638,6 +27642,7 @@ var STATUS_LABELS = {
 var STATUS_CLASSES = {
   queued: "border-sky-500/25 bg-sky-500/10 text-sky-300",
   processing: "border-amber-500/25 bg-amber-500/10 text-amber-300",
+  awaiting_creator: "border-violet-500/25 bg-violet-500/10 text-violet-200",
   published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
   partial: "border-yellow-500/25 bg-yellow-500/10 text-yellow-300",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",

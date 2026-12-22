@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "منشئ الصفحات والمكو
 const SAMPLE = "## عنوان القسم\n\nفقرة تعريفية.\n\n> ملاحظة بارزة\n\n- [القرآن الكريم](/quran)\n\n[[ابدأ الآن|/quran]]";
 
 export default async function OmnisPagesPage({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; error?: string }> }) {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const { id, ok, error } = await searchParams;
   let pages: CustomPage[] = [];
   let loadError: string | null = null;

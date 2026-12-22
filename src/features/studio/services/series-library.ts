@@ -1,0 +1,173 @@
+/**
+ * The series library: the one place that decides whether an episode may be generated.
+ *
+ * The tables have existed since 20 December and nothing read them, so "which episode is next, and may
+ * it run" had no answer a person could check. This module is that answer, and it is deliberately a
+ * pure function over rows: the panel and the action both call it, so the reason printed beside a
+ * disabled button is the same reason the action would give if the button were pressed anyway. A
+ * refusal that is computed twice by two pieces of code drifts; a refusal computed once cannot.
+ *
+ * The four refusals are the four ways a generation would spend a render and produce nothing worth
+ * publishing:
+ *   - the series is not active;
+ *   - there is no approved scenario to film (a draft is not a script, and an episode is a scenario
+ *     plus a render);
+ *   - the cast is incomplete, and the refusal names the characters, because "incomplete cast" is a
+ *     message nobody can act on and «نور، فلفل» is;
+ *   - the episode already exists, so the press is a no-op rather than a second render.
+ *
+ * The cast check reads `studio_character_readiness`, which counts a deliberate absence (a cat that
+ * does not talk) as complete rather than as a gap. That distinction lives in the view, not here.
+ */
+
+export type StudioSeriesRow = {
+  id: string;
+  slug: string;
+  name_ar: string;
+  name_en: string | null;
+  type_slug: string;
+  format: string | null;
+  status: string;
+  episodes_planned: number | null;
+  cadence: string | null;
+  character_ids: string[];
+  description: string | null;
+};
+
+export type StudioScenarioRow = {
+  id: string;
+  series_id: string;
+  part_number: number;
+  episode_number: number;
+  title: string;
+  status: string;
+  version: number;
+  scenario_body?: string | null;
+};
+
+export type StudioEpisodeRow = {
+  id: string;
+  series_id: string;
+  part_number: number;
+  episode_number: number;
+  status: string;
+  scenario_id: string | null;
+};
+
+export type CharacterReadinessRow = {
+  character_id: string;
+  name_ar: string;
+  complete: boolean;
+  present_count: number;
+  required_count: number;
+};
+
+export type SeriesLibrary = {
+  series: StudioSeriesRow[];
+  scenarios: StudioScenarioRow[];
+  episodes: StudioEpisodeRow[];
+  readiness: CharacterReadinessRow[];
+};
+
+export type NextEpisodePlan =
+  | {
+      ok: true;
+      seriesId: string;
+      seriesSlug: string;
+      seriesNameAr: string;
+      scenario: StudioScenarioRow;
+      partNumber: number;
+      episodeNumber: number;
+      durationSeconds: number;
+      preview: string;
+    }
+  | {
+      ok: false;
+      seriesId: string;
+      seriesSlug: string;
+      seriesNameAr: string;
+      reason: string;
+    };
+
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+/** Episode numbers read as digits on screen and in the log, so they are printed as digits here too. */
+export function episodeLabel(partNumber: number, episodeNumber: number): string {
+  const digits = (value: number) =>
+    String(value)
+      .split("")
+      .map((character) => ARABIC_DIGITS[Number(character)] ?? character)
+      .join("");
+  return `الجزء ${digits(partNumber)}، الحلقة ${digits(episodeNumber)}`;
+}
+
+function previewOf(body: string | null | undefined): string {
+  const text = String(body ?? "").replace(/\s+/gu, " ").trim();
+  return text.length > 220 ? `${text.slice(0, 220)}…` : text;
+}
+
+/**
+ * The next episode of one series, or the reason there is none.
+ *
+ * "Next" is the lowest part and episode number that has an approved scenario and no episode row yet.
+ * Lowest, not latest: a series that skipped episode two because it was hard to write must not start
+ * filming episode five and leave a hole in the order the audience watches.
+ */
+export function planNextEpisode(input: {
+  series: StudioSeriesRow;
+  scenarios: StudioScenarioRow[];
+  episodes: StudioEpisodeRow[];
+  readiness: CharacterReadinessRow[];
+}): NextEpisodePlan {
+  const { series } = input;
+  const base = { seriesId: series.id, seriesSlug: series.slug, seriesNameAr: series.name_ar };
+
+  if (series.status !== "active") {
+    return { ...base, ok: false, reason: `«${series.name_ar}» ${series.status === "paused" ? "موقوفة" : "مكتملة"}، فمفيش حلقة جديدة تتولد منها.` };
+  }
+
+  const ownScenarios = input.scenarios.filter((scenario) => scenario.series_id === series.id);
+  const ownEpisodes = input.episodes.filter((episode) => episode.series_id === series.id);
+  const filmed = new Set(ownEpisodes.map((episode) => `${episode.part_number}:${episode.episode_number}`));
+
+  const approved = ownScenarios
+    .filter((scenario) => scenario.status === "approved")
+    .filter((scenario) => !filmed.has(`${scenario.part_number}:${scenario.episode_number}`))
+    .sort((left, right) =>
+      left.part_number - right.part_number || left.episode_number - right.episode_number || right.version - left.version);
+
+  if (approved.length === 0) {
+    const drafts = ownScenarios.filter((scenario) => scenario.status === "draft").length;
+    const used = ownScenarios.filter((scenario) => scenario.status === "used").length;
+    const detail = drafts > 0
+      ? `عندها ${drafts} سيناريو مسودة ومفيش سيناريو معتمد، والمسودة مش سكريبت.`
+      : used > 0
+        ? "كل سيناريوهاتها اتولّدت خلاص."
+        : "معندهاش أي سيناريو مكتوب.";
+    return { ...base, ok: false, reason: `«${series.name_ar}» ${detail}` };
+  }
+
+  const scenario = approved[0];
+  const cast = Array.isArray(series.character_ids) ? series.character_ids : [];
+  const incomplete = input.readiness
+    .filter((row) => cast.includes(row.character_id) && row.complete === false)
+    .map((row) => row.name_ar);
+
+  if (incomplete.length > 0) {
+    return {
+      ...base,
+      ok: false,
+      reason: `«${series.name_ar}»: الشخصيات مش كاملة — ${incomplete.join("، ")}. الحلقة مش هتتولد بشخصية ناقصة، لأن الناقص بيتشاف في المونتاج مش عند الغلط.`,
+    };
+  }
+
+  return {
+    ...base,
+    ok: true,
+    scenario,
+    partNumber: scenario.part_number,
+    episodeNumber: scenario.episode_number,
+    durationSeconds: 0,
+    preview: previewOf(scenario.scenario_body),
+  };
+}

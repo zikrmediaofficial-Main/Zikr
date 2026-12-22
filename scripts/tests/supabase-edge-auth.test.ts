@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   AuthVerificationError,
   requireAuthenticatedUser,
@@ -99,7 +100,7 @@ await expectAuthError(
   503,
 );
 
-const spiritualAiSource = readFileSync("supabase/functions/spiritual-ai/index.ts", "utf8");
+const spiritualAiSource = stripComments(readFileSync("supabase/functions/spiritual-ai/index.ts", "utf8"));
 const supabaseConfig = readFileSync("supabase/config.toml", "utf8");
 const spiritualAiConfig = supabaseConfig.match(/\[functions\.spiritual-ai\]([\s\S]*?)(?=\n\[functions\.|$)/)?.[1] ?? "";
 assert.match(spiritualAiSource, /requireAuthenticatedUser\(/, "spiritual-ai must validate an authenticated Supabase user");
@@ -136,7 +137,7 @@ assert.deepEqual(
   cookieShape(refreshedResponse),
   "middleware redirects must preserve every refreshed/chunked Supabase cookie and its security attributes",
 );
-const proxySource = readFileSync("src/proxy.ts", "utf8");
+const proxySource = stripComments(readFileSync("src/proxy.ts", "utf8"));
 assert.match(proxySource, /redirectToLogin\(request,\s*response\)/, "protected-route redirects must carry the mutable Supabase response");
 assert.equal(
   (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length,

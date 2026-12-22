@@ -15,6 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { NAV_AUTH_RESOLUTION_BOUND_MS, navAuthView } from "../../src/components/layout/nav-auth-view";
 
 // 1. A live wait is the only thing that gets a skeleton.
@@ -39,9 +40,9 @@ assert.equal(navAuthView({ user: { id: "u1" }, resolution: "signed-in" }), "acco
 assert.equal(navAuthView({ user: { id: "u1" }, resolution: "pending" }), "account", "an arrived session is an account whatever the flag says");
 
 // 4. The unresolved state is distinguishable from the resolved one, in the type and in the log.
-const resolutionType = readFileSync("src/components/layout/nav-auth-view.ts", "utf8");
+const resolutionType = stripComments(readFileSync("src/components/layout/nav-auth-view.ts", "utf8"));
 assert.match(resolutionType, /"pending" \| "signed-in" \| "signed-out" \| "unresolved"/, "the four states must stay distinct in the type");
-const provider = readFileSync("src/components/layout/auth-state-provider.tsx", "utf8");
+const provider = stripComments(readFileSync("src/components/layout/auth-state-provider.tsx", "utf8"));
 assert.match(provider, /state: unresolved, not signed-out/, "the bound must log which state it produced, so the next occurrence is not silent");
 assert.match(provider, /stage/, "the bound must name the stage that stalled");
 assert.ok(NAV_AUTH_RESOLUTION_BOUND_MS > 0 && NAV_AUTH_RESOLUTION_BOUND_MS <= 10_000, "the bound must be a real, short wait");

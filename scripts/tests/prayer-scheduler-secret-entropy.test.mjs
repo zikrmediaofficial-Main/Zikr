@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripSqlComments } from "../lib/source-code.mjs";
 
-const migration = readFileSync(
-  "supabase/migrations/20261117040000_harden_prayer_scheduler_secret_entropy.sql",
-  "utf8",
-);
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261117040000_harden_prayer_scheduler_secret_entropy.sql", "utf8"));
 
 assert.match(
   migration,

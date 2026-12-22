@@ -12,6 +12,15 @@
  * own box in a real screenshot; the text colour is the pixel farthest from that background
  * in the same box; the contrast is the WCAG ratio between them.
  *
+ * THREE OUTCOMES, NOT TWO. A box can be measured (a ratio), refused (the ink and the surface do not
+ * describe the same element), or found to hold no glyph at all - and the third is not a pass and not
+ * a failure. On 2026-12-21 five /admin/seerah header labels came back at 1:1 because their boxes held
+ * one colour: fg and bg both rgb(20,57,53). As a ratio that is the worst number on a fine page; as a
+ * pass it would hide a real one. So measureBox returns `noGlyph` with a null ratio, and every caller
+ * prints the refusal and records nothing. The one case that stays a real 1:1 is a box where the
+ * browser declares ink equal to its own surface: that is text painted invisible, and it must still
+ * be caught.
+ *
  * A THIN GLYPH READS BELOW ITS DECLARED COLOUR, and that is a false positive to know about
  * rather than a defect to chase. A 12px "/" has almost no solid core: the darkest pixel in its
  * box is ink blended with the paper behind it. On 2026-12-17 the admin breadcrumb separators
@@ -120,6 +129,27 @@ export const measureBox = (png, box, ink = null) => {
     if (distance > best) { best = distance; fg = candidate; }
   }
   if (!fg) return null;
+  // No glyph found is a third state, not a ratio.
+  //
+  // On 2026-12-21 a capture of /admin/seerah reported five header labels at 1:1 - fg and bg both
+  // rgb(20,57,53), the header's own green. The box was 17x17 and held no glyph pixel the sampler
+  // could see, so the farthest colour from the surface was the surface. A 1:1 ratio is not a
+  // measurement of anything: it is an absence wearing a measurement's clothes, and recorded into a
+  // baseline it would have put five failures on a page that is fine.
+  const identical = fg[0] === bg[0] && fg[1] === bg[1] && fg[2] === bg[2];
+  if (identical) {
+    // Unless the browser itself says the ink is this colour. Then the box does hold the ink, painted
+    // in its own surface, and that is a real 1:1 - the worst colour on a page must not be able to
+    // leave the count through the same door as an unreadable capture. With no declared ink, pixels
+    // alone cannot tell invisible text from no text, so the box is refused rather than guessed at.
+    const declared = Array.isArray(ink) && ink.length >= 3 && ink.every((value) => typeof value === "number");
+    const inkIsSurface = declared && Math.sqrt(
+      (ink[0] - bg[0]) ** 2 + (ink[1] - bg[1]) ** 2 + (ink[2] - bg[2]) ** 2,
+    ) <= INK_PRESENCE_TOLERANCE;
+    if (!inkIsSurface) {
+      return { fg, bg, ratio: null, noGlyph: true, pixels: bgCount, coverage: bgCount / total, colors: counts };
+    }
+  }
   const coverage = bgCount / total;
   // A colour that covers a sliver of the box is not the surface the element sits on. On
   // 2026-12-17 the /en/hadith "Go to search" button - cream on a deep green fill with a 12px
@@ -202,6 +232,15 @@ export const measureElement = (png, box, color, opacity = 1) => {
     : null;
   const pixel = measureBox(png, box, declaredInk);
   if (!pixel) return null;
+  // No glyph in the box: nothing to measure. Carried through every caller as its own state so it
+  // can never be turned into a ratio by arithmetic downstream.
+  if (pixel.noGlyph) {
+    // Nothing was measured, so there is no ratio - but the distance from the ink the browser declared
+    // to the nearest colour in the box is still the most useful thing anyone can be told about it:
+    // it says whether the capture missed the element or the element has no text to read.
+    const presence = declaredInk ? inkPresence(pixel.colors, declaredInk) : null;
+    return { bg: pixel.bg, fg: pixel.fg, ink: declaredInk, ratio: null, pixelRatio: null, noGlyph: true, coverage: pixel.coverage, lowCoverage: false, straddles: pixel.straddles, verified: false, degenerate: false, inkDistance: presence ? presence.nearest : null };
+  }
   if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
     return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, lowCoverage: pixel.lowCoverage, straddles: pixel.straddles };
   }

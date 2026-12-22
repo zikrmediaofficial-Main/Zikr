@@ -5,7 +5,7 @@ import { AdminKidsContentManager } from "@/features/admin/components/kids-conten
 export const dynamic = "force-dynamic";
 
 export default async function AdminKidsPage() {
-  const admin = await requireAdminPermission("kids.manage");
+  const admin = await requireAdminPermission("kids.read");
   const canPublish = hasAdminPermission(admin.role, "content.publish");
   const canManageMedia = hasAdminPermission(admin.role, "media.manage");
   return <AdminKidsContentManager canPublish={canPublish} canManageMedia={canManageMedia} />;

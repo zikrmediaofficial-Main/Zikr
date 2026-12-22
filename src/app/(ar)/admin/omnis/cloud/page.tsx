@@ -25,7 +25,7 @@ const STATUS_CLASS: Record<ServiceStatus, string> = {
 };
 
 export default async function OmnisCloudPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const checks = buildCloudServiceChecks(process.env);
 
   const configured = isSupabaseConfigured(process.env);

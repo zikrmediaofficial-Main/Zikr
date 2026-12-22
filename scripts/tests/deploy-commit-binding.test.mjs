@@ -26,10 +26,19 @@ assert.match(
   /\.\.\.\(buildCommit \? \{ ZIKR_COMMIT_SHA: buildCommit \} : \{\}\)/,
   "the commit must be inlined only when it is known, so an unconfigured build falls through to the runtime value instead of inlining an empty string over it",
 );
+// The route reads the value from the module the build writes, and NOT from the environment.
+// Both halves are asserted on purpose: a route that imported the generated constant and also kept
+// an env fallback would pass the positive check alone, and the env fallback is exactly what went
+// stale on 2026-12-21 - a Worker secret reporting a commit 250 behind the code it was serving.
 assert.match(
   healthRoute,
-  /process\.env\.ZIKR_COMMIT_SHA/,
-  "the health route must read the variable the build inlines, or the inline never reaches the answer",
+  /import \{ BUILD_COMMIT \} from '@\/lib\/build-commit\.generated'/,
+  "the health route must read the commit from the generated build module",
+);
+assert.doesNotMatch(
+  healthRoute,
+  /process\.env\.(ZIKR_COMMIT_SHA|GITHUB_SHA|CF_PAGES_COMMIT_SHA)/,
+  "the health route must not read a commit from the environment: that is the source that went stale",
 );
 
 // Both builds inline it: the admin Worker serves the same health route for /admin.
@@ -61,11 +70,22 @@ assert.ok(
   "the commit stamp body must be gone, not merely unused",
 );
 
-// The assertion that reads it back stays, and still fails on a mismatch.
+// The assertion step still reads the field and still refuses to decide on it alone. That is
+// #1745's change, and it is why this file no longer demands a hard exit on a mismatch: the
+// field used to be the build comparing itself to itself. Now that the value comes from the
+// module the Worker was compiled with, a mismatch would mean something - but making it fatal
+// again is a decision for the deploy's owners, not a side effect of fixing where the number
+// comes from. What this test holds is that the step still reads `.commit` and still defers to
+// the admin asset-set proof rather than to the field.
 assert.match(
   workflow,
-  /if \[ "\$served" != "\$GITHUB_SHA" \]; then[\s\S]{0,200}exit 1/,
-  "a Worker serving a different commit must still fail the deploy job",
+  /served=\$\(jq -r/ ,
+  "the assertion step still reads the served commit from the health endpoint",
+);
+assert.match(
+  workflow,
+  /the run is decided by the admin asset-set proof/i,
+  "the assertion step still says the admin asset-set proof decides the run, not this field",
 );
 
-console.log("deploy-commit-binding: the commit is inlined at build time, and no post-deploy stamp can re-create it");
+console.log("deploy-commit-binding: the commit comes from the build, both surfaces import it, and no post-deploy stamp can re-create it");

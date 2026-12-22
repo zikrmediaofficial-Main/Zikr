@@ -27,7 +27,7 @@ type Source = {
 };
 
 export default async function AdminSourcesPage() {
-  await requireAdminPermission("sources.manage");
+  await requireAdminPermission("sources.read");
 
   // A failed read used to become an empty list, so the counters printed 0 and 0:
   // "no sources" and "nothing needs review" for a read that never happened.

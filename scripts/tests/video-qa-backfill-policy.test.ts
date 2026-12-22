@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { test } from "node:test";
 import {
   assertBackfillApplyConfirmation,
@@ -24,7 +25,7 @@ test("missing or multiple returned rows fail closed", () => {
 });
 
 test("legacy backfill selects system-approved Kids requests missing Kids-specific QA without overwriting human review", () => {
-  const source = readFileSync("scripts/jobs/backfill-legacy-video-qa.ts", "utf8");
+  const source = stripComments(readFileSync("scripts/jobs/backfill-legacy-video-qa.ts", "utf8"));
   assert.match(source, /isKidsQaRevalidation/);
   assert.match(source, /content->>kidsVideoQaStatus=is\.null/);
   assert.match(source, /content->>approvalReviewerId=eq\.system%3Azikr-video-factory/);
@@ -75,7 +76,7 @@ test("legacy QA backfill apply requires the typed manual confirmation", () => {
 });
 
 test("legacy QA backfill validates its target and apply confirmation before reading production rows", () => {
-  const source = readFileSync("scripts/jobs/backfill-legacy-video-qa.ts", "utf8");
+  const source = stripComments(readFileSync("scripts/jobs/backfill-legacy-video-qa.ts", "utf8"));
   const targetGuardIndex = source.indexOf("assertBackfillTargetProject(");
   const applyGuardIndex = source.indexOf("assertBackfillApplyConfirmation(");
   const inventoryReadIndex = source.indexOf("await listLegacyRequests()");

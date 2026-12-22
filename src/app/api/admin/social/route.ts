@@ -260,7 +260,7 @@ async function dispatchQueuedSocialWorker() {
 
 export async function GET() {
   const timing = startRouteTiming();
-  const auth = await requireAdminApi("social.manage", timing);
+  const auth = await requireAdminApi("social.read", timing);
   if (!auth.ok)
     return withServerTiming(NextResponse.json({ error: auth.error }, { status: auth.status }), timing);
 

@@ -47,7 +47,11 @@ const TARGETS = [
    * wide on purpose. A Worker fire that misses its boundary misses that slot, exactly as
    * the interval targets do, rather than firing the workflow a second time in the hour.
    */
-  { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5 },
+  // `inputs` carries the one thing the runs list cannot say for itself: that this dispatch came from
+  // the Worker rather than a person. GitHub labels both as workflow_dispatch, and on 21 December every
+  // run of this workflow sat at :20:25 - the Worker's :17 dispatch, 3m25s late - which is a pattern
+  // someone has to infer from. The workflow writes this value to its run summary.
+  { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5, inputs: { dispatch_origin: "cron-worker" } },
   /**
    * The publish slot scheduler and the site health check.
    *
@@ -66,7 +70,11 @@ const TARGETS = [
   { workflow: "site-health.yml", everyMinutes: 15 },
 ];
 
-async function dispatch(env, workflow) {
+async function dispatch(env, target) {
+  // A target carries the workflow name and, optionally, the inputs it accepts. The manual /dispatch
+  // path passes a bare name, which is the same shape with no inputs.
+  const workflow = typeof target === "string" ? target : target.workflow;
+  const inputs = typeof target === "string" ? null : target.inputs;
   const response = await fetch(
     `https://api.github.com/repos/${REPOSITORY}/actions/workflows/${workflow}/dispatches`,
     {
@@ -78,7 +86,9 @@ async function dispatch(env, workflow) {
         "User-Agent": "zikr-cron-trigger",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: JSON.stringify({ ref: REF }),
+      // Inputs only where the target workflow declares them: dispatching an input a workflow does not
+      // accept is a 422, so a target that wants none must send none.
+      body: JSON.stringify({ ref: REF, ...(inputs ? { inputs } : {}) }),
     },
   );
   if (response.status !== 204) {
@@ -123,7 +133,7 @@ const worker = {
     const boundary = new Date(event.scheduledTime ?? Date.now());
     const due = dueTargets(boundary);
     ctx.waitUntil(
-      Promise.allSettled(due.map((target) => dispatch(env, target.workflow))).then((results) => {
+      Promise.allSettled(due.map((target) => dispatch(env, target))).then((results) => {
         for (const result of results) {
           if (result.status === "rejected") console.error("dispatch failed:", result.reason?.message ?? result.reason);
         }

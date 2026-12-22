@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasExplicitKidsVideoIntentMarker, normalizeVideoAudience } from "@/features/videos/services/video-audience-visibility";
-import { requireAdminApi } from "@/features/admin/services/admin";
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -25,7 +25,7 @@ import {
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
-import { LAYL_EPISODES, LAYL_PROGRAM_ID } from "@/features/videos/data/layl-program";
+import { LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_MAX_DURATION_SECONDS } from "@/features/videos/data/layl-program";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/features/videos/data/kids-story-factory";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
@@ -601,7 +601,7 @@ export async function POST(request: NextRequest) {
       content = {
         ...content,
         programId: LAYL_PROGRAM_ID,
-        maxDurationSeconds: 120,
+        maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
         voiceProfile: "egyptian_male_story",
         visualTheme: "layl",
         visualBackground: episode.visualBackground,
@@ -642,7 +642,7 @@ export async function POST(request: NextRequest) {
     content = { ...content, audience: requestedAudience };
 
     if (requestedAudience === "kids") {
-      const kidsAuth = await requireAdminApi("kids.manage");
+      const kidsAuth = profilePermission(auth.profile, 'kids.manage');
       if (!kidsAuth.ok) {
         return NextResponse.json(
           { error: kidsAuth.error },
@@ -814,6 +814,9 @@ export async function POST(request: NextRequest) {
     const workerDispatched = await dispatchGitHubWorkflow("generate-ai-video.yml", {
       batch_size: "1",
       urgent: "true",
+      // Who started it, written to the run summary: the runs list labels this and the cron Worker's
+      // dispatch identically, so the origin has to travel with the request.
+      dispatch_origin: "admin-run-now",
     }).then(() => true, (dispatchError) => {
       console.error("[api/admin/videos/create] request saved but immediate worker dispatch failed:", dispatchError);
       return false;

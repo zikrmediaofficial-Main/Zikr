@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 
 // A missing source is a property of the row, not a transient failure. On 18 December a
@@ -64,7 +65,10 @@ console.log("Video request rejection contracts passed.");
 // The fourth place the state has to exist, and the one nobody counted: the shared type.
 // A migration can widen the column and the panel can have words for it, but if
 // VideoGenerationRequest['status'] cannot express it, no TypeScript code can read the row.
-const sharedType = readFileSync("src/lib/types/video.ts", "utf8");
+// Raw on purpose: the note in the type file is documentation that is deliberately load-bearing,
+// so this check reads it unstripped. Behaviour is asserted on the stripped copy.
+const sharedTypeRaw = readFileSync("src/lib/types/video.ts", "utf8");
+const sharedType = stripComments(readFileSync("src/lib/types/video.ts", "utf8"));
 assert.match(
   sharedType,
   /status: 'pending' \| 'processing' \| 'completed' \| 'failed' \| 'retry_wait' \| 'cancelled' \| 'needs_source' \| 'needs_replacement';/,
@@ -86,8 +90,8 @@ console.log("Needs-source state contracts passed.");
 // The note in the type file is load-bearing: without it the next person adds a member,
 // the compiler stays quiet, and a surface falls through to a default. Assert it exists
 // and that it names the surfaces, so it is not tidied away as noise.
-assert.match(sharedType, /The compiler will not help you add a member here/, "the type carries the warning about non-exhaustive consumers");
+assert.match(sharedTypeRaw, /The compiler will not help you add a member here/, "the type carries the warning about non-exhaustive consumers");
 for (const surface of ["saved-videos-panel.tsx", "/admin/queues", "/admin/video/requests", "app/api/admin/videos/route.ts"]) {
-  assert.ok(sharedType.includes(surface), `the note names ${surface} as a place to check`);
+  assert.ok(sharedTypeRaw.includes(surface), `the note names ${surface} as a place to check`);
 }
 console.log("Status union warning contract passed.");

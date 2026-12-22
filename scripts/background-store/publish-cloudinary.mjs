@@ -10,6 +10,12 @@
  * a network fetch or on an account staying open. Cloudinary is the delivery copy - the one the admin page
  * and any external consumer will read.
  *
+ * TODAY NOTHING READS THAT DELIVERY COPY. 176 of 185 plates carry `cloudinary: null`, and that is a
+ * deliberate hold rather than an unfinished job: the store was asked for on Cloudinary and on the site at
+ * 21:20, the site half is satisfied by the repo, and the Cloudinary half is not - because the project has
+ * since moved films off Cloudinary to the release as the credits ran out. Publishing 176 plates would spend
+ * credits against that newer decision. The field stays null until something consumes it.
+ *
  * Usage:
  *   CLOUDINARY_* set, then: node scripts/background-store/publish-cloudinary.mjs [--only <scene-id>] [--dry-run]
  */

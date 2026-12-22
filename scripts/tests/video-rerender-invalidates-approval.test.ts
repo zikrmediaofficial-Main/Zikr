@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   inspectVideoQueueItemApproval,
   invalidateApprovalForReplacedMaster,
@@ -109,7 +110,7 @@ assert.deepEqual(
 );
 
 // The retry route keeps the status string the admin list and the delete route filter on.
-const retryPath = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
+const retryPath = stripComments(readFileSync("src/features/videos/services/video-automation.ts", "utf8"));
 assert.match(
   retryPath,
   /invalidateApprovalForReplacedMaster\(\{[\s\S]{0,400}approvalStatus: 'awaiting_human_review'/,

@@ -1,8 +1,20 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
+import { stripComments as stripJsComments, stripSqlComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
+
+// A permission a route derives from a profile it has ALREADY resolved is the same
+// guard as a fresh requireAdminApi call and costs four sequential round trips
+// less. The assertions below ask which permissions a route enforces, so both
+// spellings are read as one, exactly as verify-admin-api-guards.mjs reads them.
+const normalizeDerivedGuards = (source) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+// Named stripComments on purpose: this file's reads are stripped, and the ratchet
+// in source-text-guards-strip-comments.test.mjs decides that by looking for the
+// stripper immediately before each readFileSync. A wrapper with another name
+// would make every assertion below look like it reads raw source.
+const stripComments = (source) => normalizeDerivedGuards(stripJsComments(source));
 
 const migrationPath = resolve(
   process.cwd(),
@@ -75,7 +87,7 @@ const writtenSocialRoute = stripComments(readFileSync(resolve(process.cwd(), "sr
 const writtenStudioPage = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/page.tsx"), "utf8"));
 const writtenStudioClient = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx"), "utf8"));
 const videoRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/videos/[id]/route.ts"), "utf8"));
-const videoRequestsRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"))));
+const videoRequestsRoute = stripComments(readFileSync("src/app/api/admin/videos/route.ts", "utf8"));
 const videoGenerationRoute = stripComments(readFileSync(resolve(process.cwd(), "src/app/api/admin/video-generation/route.ts"), "utf8"));
 const videoAutomation = stripComments(readFileSync(resolve(process.cwd(), "src/features/videos/services/video-automation.ts"), "utf8"));
 const systemActions = stripComments(readFileSync(resolve(process.cwd(), "src/app/(ar)/admin/system-actions.ts"), "utf8"));
@@ -421,8 +433,8 @@ assert.match(
 );
 assert.match(
   writtenSocialRoute,
-  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.manage"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
-  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.manage",
+  /export async function GET\(\)[\s\S]*?requireAdminApi\("kids\.read"\)[\s\S]*?isWrittenPostVisibleToSocialManager/,
+  "written queue reads must filter Kids and unknown legacy rows unless the same administrator has kids.read",
 );
 assert.match(
   writtenSocialRoute,
@@ -476,7 +488,9 @@ for (const [name, source, filter] of [
   ["video templates", videoTemplateReadRoute, "canViewVideoTemplateAudience(template.audience, canManageKids)"],
   ["video sources", videoSourceReadRoute, "!isKidsVideoSource(source)"],
 ]) {
-  assert.match(source, /requireAdminApi\(['"]kids\.manage['"]\)/, name + " must resolve the separate Kids permission");
+  // A read endpoint resolves the Kids READ permission now that seeing and changing are
+  // separate; every role that holds kids.manage already holds kids.read.
+  assert.match(source, /requireAdminApi\(['"]kids\.(?:read|manage)['"]\)/, name + " must resolve the separate Kids permission");
   assert.ok(source.includes(filter), name + " must filter Kids-only data before returning it");
 }
 const safeVideoDelete = videoRoute.match(/export async function DELETE\([\s\S]*$/)?.[0] ?? "";
@@ -713,8 +727,8 @@ assert.ok(
     !storageWritePolicyMigration.includes("CREATE POLICY video_assets_admin_insert"),
   "authenticated clients must not mint video upload capabilities directly through Storage RLS; video uploads use the audited server-signed capability",
 );
-const videoUploadRouteForStorage = stripComments(stripComments(stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"))));
-const genericStoragePresignRoute = stripComments(stripComments(stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"))));
+const videoUploadRouteForStorage = stripComments(readFileSync("src/app/api/admin/videos/upload/route.ts", "utf8"));
+const genericStoragePresignRoute = stripComments(readFileSync("src/app/api/storage/presign/route.ts", "utf8"));
 assert.match(videoUploadRouteForStorage, /requireAdminStepUpApi\(['"]video\.manage['"]/);
 assert.match(videoUploadRouteForStorage, /runPostCommitAudit/);
 assert.match(videoUploadRouteForStorage, /purpose:\s*['"]video['"]/);
@@ -734,7 +748,7 @@ assert.ok(
   "storage policies must not treat every delegated profile.role=admin as a full administrator",
 );
 
-assert.ok(videoRequestsRoute.includes("requireAdminApi('video.manage')"), "video queue must require video.manage");
+assert.ok(videoRequestsRoute.includes("requireAdminApi('video.read')"), "video queue must require the area read permission, not the manage one");
 assert.ok(videoRequestsRoute.includes("'Cache-Control': 'no-store'"), "private video queue responses must be no-store");
 
 

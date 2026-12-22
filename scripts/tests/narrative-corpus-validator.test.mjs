@@ -88,4 +88,36 @@ function entry(overrides = {}) {
   );
 }
 
-console.log("narrative-corpus-validator: mixed is a finding, an uncited paragraph is counted, an unresolvable citation and a sourceless source fail");
+// 6. لهجة الصحابة: مفتاح المحطة event_type مع kind:companion وname لهجةٌ معروفة، لا مختلطة.
+{
+  const companion = entry({
+    kind: "companion",
+    name: "صحابي اختباري",
+    stations: [
+      { order: 1, title: "القدوم", event_type: "arrival", body: body("قال ابن هشام (ابن هشام، ج١ ص٢٢٢) إن الأمر كان كذلك. ") },
+    ],
+  });
+  const result = inspectEntry(companion, "companion");
+  assert.deepEqual(result.failures, [], `a companion entry must not fail: ${result.failures}`);
+  assert.equal(result.dialect, "companions", `a companion entry must classify: ${JSON.stringify(result.findings)}`);
+  assert.ok(!result.findings.some((line) => line.includes("لهجة مختلطة")), "a companion entry is not a mixed dialect");
+}
+
+// 7. صحابي محطاته بمفتاح ثالث (type) ليست لهجة معروفة: تُسمّى ملاحظة، ولا تُفشل.
+{
+  const typed = entry({
+    kind: "companion",
+    name: "صحابي اختباري",
+    stations: [{ order: 1, title: "القدوم", type: "القدوم", body: body("قال ابن هشام (ابن هشام، ج١ ص٢٢٢) إن الأمر كان كذلك. ") }],
+  });
+  const result = inspectEntry(typed, "companion-type-key");
+  assert.deepEqual(result.failures, [], `an unknown station key must not fail: ${result.failures}`);
+  assert.ok(
+    result.findings.some((line) => line.includes("لهجة مختلطة")),
+    `an unknown station key must be named: ${JSON.stringify(result.findings)}`,
+  );
+}
+
+console.log(
+  "narrative-corpus-validator: mixed is a finding, a companion keyed on event_type is not, an uncited paragraph is counted, an unresolvable citation and a sourceless source fail",
+);
