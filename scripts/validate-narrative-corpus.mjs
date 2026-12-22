@@ -6,10 +6,11 @@
  * الحكم على المضمون بل الإجابة عن سؤال واحد: هل يمكن لمحرر أن يعمل في هذا المتن دون أن يُدخل لهجة
  * رابعة بغير أن يدري؟
  *
- * المتن اليوم ثلاث لهجات، وهذا ما يقيسه السكربت:
- *   prophets  kind=prophet, name,     stations[] بِناءً على section_type
- *   battles   kind=battle,  title,    stations[] بِناءً على event_type
- *   seerah    بلا kind,     بلا اسم,  sections[] بِناءً على key
+ * المتن اليوم أربع لهجات، وهذا ما يقيسه السكربت:
+ *   prophets   kind=prophet,   name,    stations[] مبنيّة على section_type
+ *   battles    kind=battle,    title,   stations[] مبنيّة على section_type
+ *   companions kind=companion, name,    stations[] مبنيّة على event_type
+ *   seerah     بلا kind,       بلا اسم, stations[] مبنيّة على section_type
  *
  * المدخل المختلط (يحمل علامتين من لهجتين) **ملاحظة تُطبع، وليست فشلًا**. الذي يُفشل هو ما هو خطأ
  * بالضرورة: مصدر غير موجود أصلًا، أو مصدر بلا رابط أو موضع، أو إحالة إلى عمل غير مذكور في `sources`،
@@ -55,16 +56,19 @@ export const ACCEPTED_WORKS = [
 
 export const TAKHRIJ_WORKS = ["مسند أحمد", "سنن أبي داود", "سنن الترمذي", "سنن النسائي", "سنن ابن ماجه", "الموطأ"];
 
-// بعد التطبيع: حاوية واحدة `stations` ومفتاح نوع واحد `section_type` في الأنواع الثلاثة، وتُفرَّق
-// اللهجات بالـ kind وبحقل الاسم: الأنبياء لهم `name`، والغزوات `title`، والسيرة لا اسم لها.
+// بعد التطبيع: حاوية واحدة `stations`، ومفتاح نوع واحد للمحطة. وتُفرَّق اللهجات بمفتاح المحطة
+// وبحقل الاسم: الأنبياء والصحابة لهم `name` (والأنبياء محطاتهم section_type والصحابة event_type)،
+// والغزوات `title`، والسيرة لا اسم لها. والـ kind يرجّح عند وجوده.
 const DIALECTS = {
-  prophets: { nameKey: "name", kind: "prophet" },
-  battles: { nameKey: "title", kind: "battle" },
-  seerah: { nameKey: null, kind: "seerah" },
+  prophets: { nameKey: "name", stationKey: "section_type", kind: "prophet" },
+  battles: { nameKey: "title", stationKey: "section_type", kind: "battle" },
+  companions: { nameKey: "name", stationKey: "event_type", kind: "companion" },
+  seerah: { nameKey: null, stationKey: "section_type", kind: "seerah" },
 };
 
 /** مفاتيح اللهجات القديمة: وجودها يعني مدخلًا لم يُطبَّع بعد، وهو ملاحظة لا فشل. */
-const LEGACY_MARKERS = ["sections", "event_type", "key"];
+// `event_type` ليس منها: هو مفتاح محطات الصحابة في content/narrative-corpus/companions/SCHEMA.md.
+const LEGACY_MARKERS = ["sections", "key"];
 
 function paragraphs(text) {
   return String(text ?? "")
@@ -97,10 +101,19 @@ export function dialectOf(markers) {
   // الاختلاط أولًا: مدخل يحمل حاويتين (stations وsections) أو مفتاحي نوع معًا ليس لهجة واحدة،
   // حتى لو طابق أحد الشكلين. الطبع لا الفشل، لكن يجب أن يُسمّى.
   if (LEGACY_MARKERS.some((marker) => markers.includes(marker))) return null;
-  if (!markers.includes("stations") || !markers.includes("section_type")) return null;
+  if (!markers.includes("stations")) return null;
+
+  // مفتاح نوع واحد للمحطة: اجتماع section_type وevent_type اختلاط، وغيابهما مدخل غير مطبَّع.
+  const hasSectionType = markers.includes("section_type");
+  const hasEventType = markers.includes("event_type");
+  if (hasSectionType === hasEventType) return null;
+  const stationKey = hasSectionType ? "section_type" : "event_type";
+  const declaredKind = markers.find((marker) => marker.startsWith("kind:"))?.slice("kind:".length);
 
   const matches = [];
   for (const [name, shape] of Object.entries(DIALECTS)) {
+    if (shape.stationKey !== stationKey) continue;
+    if (declaredKind && shape.kind !== declaredKind) continue;
     const nameOk = shape.nameKey ? markers.includes(shape.nameKey) : !markers.includes("name") && !markers.includes("title");
     if (nameOk) matches.push(name);
   }
