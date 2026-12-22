@@ -154,27 +154,43 @@ export const measureBox = (png, box, ink = null) => {
       return { fg, bg, ratio: null, noGlyph: true, pixels: bgCount, coverage: bgCount / total, colors: counts };
     }
   }
-  const coverage = bgCount / total;
+  // THE SHARE OF THE BOX, NOT OF THE CROP.
+  //
+  // The inset above exists to choose the colour - it keeps the rounded corners out of the vote - and
+  // it must not also decide the denominator. On 2026-12-22 a 40x20 box with a genuine 15% surface
+  // measured 0.094 because the crop dropped the columns the surface sat in, and 0.094 is under the
+  // floor: a real surface refused as a sliver by the same measurement that was meant to rescue it.
+  // So the crop picks the colour and the whole box counts it.
+  let bgInBox = 0;
+  for (let row = y; row < y + h; row++) {
+    for (let col = x; col < x + w; col++) {
+      const i = (png.width * row + col) << 2;
+      const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
+      if (key === bgKey) bgInBox += 1;
+    }
+  }
+  const coverage = bgInBox / Math.max(1, w * h);
   // THE MEDIAN ROW, NOT THE WHOLE BOX.
   //
   // On 2026-12-21 the fixture's pale badge - a 10px label in a 112x17 pill - measured 0.503 coverage and
-  // was refused as a sliver, while its fill covers 59.0% of its own box. The reason is not the badge: the
-  // sampler crops to min(20% width, 6) and min(25% height, 6), which on 17 rows leaves 9 - the rows the
-  // text is in. The rest of the box is the text the element exists to display, so a whole-box fraction
-  // asks "how much of this element is not its content", which for any small labelled control is about
-  // half. Measured per row and taken at the median, the same badge reads 0.80: the row that carries the
-  // fill and its letters is 80% fill, and a genuine sliver - the rounded button's 3% corner on
-  // 2026-12-17 - stays at 0.03 on every row it touches. One floor then covers both, and it is the one
-  // this module already had.
+  // was refused as a sliver, while its fill covers 59.0% of its own box. Half of that gap was the crop:
+  // min(20% width, 6) by min(25% height, 6) on a 112x17 badge left the rows the text is in, so the vote
+  // was taken over the text rather than the fill. The crop is now a tenth of each axis, capped at six
+  // (2026-12-22), and the fraction is counted over the whole box rather than the crop. What remains is
+  // the honest question a whole-box fraction asks of a small labelled control: a row that carries both
+  // the fill and its letters is only partly fill, so the same badge is measured per row and taken at the
+  // median as well - 0.84 by row, 0.65 by box. A genuine sliver - the rounded button's 3% corner on
+  // 2026-12-17 - stays at 0.03 on every row it touches and under the floor both ways. One floor then
+  // covers both, and it is the one this module already had.
   const rowShares = [];
-  for (let row = top; row < bottom; row++) {
+  for (let row = y; row < y + h; row++) {
     let hits = 0;
-    for (let col = left; col < right; col++) {
+    for (let col = x; col < x + w; col++) {
       const i = (png.width * row + col) << 2;
       const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
       if (key === bgKey) hits += 1;
     }
-    rowShares.push(hits / Math.max(1, right - left));
+    rowShares.push(hits / Math.max(1, w));
   }
   rowShares.sort((a, b) => a - b);
   const rowCoverage = rowShares.length ? rowShares[Math.floor(rowShares.length / 2)] : 0;
