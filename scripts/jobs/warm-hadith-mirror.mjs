@@ -13,9 +13,22 @@
  *   hadith_mirror_rows  (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at)
  * Rows are upserted, so re-running is safe and is the way to refresh after the pack changes.
  *
+ * WARMING FOLLOWS THE RE-KEY, ALWAYS, IN THE SAME CHANGE.
+ *
+ * The mirror stores hadith numbers as the corpus currently numbers them. The hadith re-key
+ * migration has not run yet; when it does, every number in the mirror is one numbering behind the
+ * table it mirrors. That is worse than having no mirror at all, because the mirror will answer with
+ * a plausible wrong hadith instead of an honest 503 - and a reader cannot tell the difference. So
+ * any change that re-numbers hadiths must re-run this job in the same change, and the migration's
+ * own README says so.
+ *
  * USAGE
  *   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/jobs/warm-hadith-mirror.mjs
  *   Add --dry-run to parse and report without writing.
+ *
+ * VERIFY AFTER WRITING, from the database rather than from this job's summary: count the rows and
+ * the books, then read back the specific rows that mattered - abudawud 3 is the one that produced
+ * the 1102 on 22 December.
  *
  * The D1 database is zikr-queue, the one the Worker binds as CACHE_DB and DB. It is named here
  * rather than discovered, because a warmer that guesses its destination is a warmer that can fill
