@@ -892,6 +892,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "kids-rooftop-dusk-sway",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-rooftop-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-rooftop-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "kids-rooftop-night-sway",
       "family": "kids",
       "register": null,
@@ -1110,6 +1120,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-interior-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
+    },
+    {
+      "id": "painted-kitchen-night-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-kitchen-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-kitchen-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "painted-mountain-dusk-sway",
@@ -2111,6 +2131,7 @@
       "plateIds": [
         "kids-market-day-push",
         "kids-playground-dusk-push",
+        "kids-rooftop-dusk-sway",
         "kids-treehouse-dusk-push"
       ]
     },
@@ -2204,14 +2225,15 @@
       "plateIds": [
         "painted-interior-lamp-night-pan",
         "painted-interior-morning-sway",
-        "painted-mountain-window-night-pan",
-        "painted-ruins-lantern-night-pan"
+        "painted-kitchen-night-push",
+        "painted-mountain-window-night-pan"
       ]
     },
     {
       "id": "fam-painted-general-5",
       "topic": "general",
       "plateIds": [
+        "painted-ruins-lantern-night-pan",
         "painted-sky-day-sway",
         "painted-street-lantern-night-pan",
         "painted-well-morning-push"

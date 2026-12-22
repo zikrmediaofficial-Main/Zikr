@@ -6804,6 +6804,78 @@
       "repoPath": "media/background-store/scenes/kids-reading-nook-day-sway.mp4"
     },
     {
+      "id": "kids-rooftop-dusk-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rooftop-dusk.jpg",
+        "plateSha256": "36ca7dfdf6b84ba3044ca5bf46dea7d91d24b86d2eff2ce2dae6dbee13eb456a",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 355795,
+      "sha256": "e12998941211018abeefcfeda07bb087853bd5af90ea179989c55aa7348a6177",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.94,
+        "changingPairs": 45.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.267,
+        "floor": 0.08
+      },
+      "refusal": "motion 45.8% under the 50% floor",
+      "repoPath": "media/background-store/scenes/kids-rooftop-dusk-push.mp4"
+    },
+    {
+      "id": "kids-rooftop-dusk-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-rooftop-dusk.jpg",
+        "plateSha256": "36ca7dfdf6b84ba3044ca5bf46dea7d91d24b86d2eff2ce2dae6dbee13eb456a",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 181342,
+      "sha256": "f508b9585a5d5fc2c0926a60231cbeb7dc9622661c13c0f996b6a81fae05022e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.07,
+        "changingPairs": 83.3,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.276,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-rooftop-dusk-sway.mp4"
+    },
+    {
       "id": "kids-rooftop-night-push",
       "topic": "kids",
       "family": "kids",
@@ -8710,6 +8782,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/painted-interior-morning-sway.mp4"
+    },
+    {
+      "id": "painted-kitchen-night-push",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-kitchen-night.jpg",
+        "plateSha256": "008afe2c11e6e285e8b5a64957a3ee4b766d6b5c548bbf6e73ab91453e10d3a3",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 435305,
+      "sha256": "bbd2ccc697daef8f33b7ebcdf7a17fe6e1811074bb85d4efdef77e4b876ba19c",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.98,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.351,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-kitchen-night-push.mp4"
+    },
+    {
+      "id": "painted-kitchen-night-sway",
+      "topic": "general",
+      "family": "painted",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/painted-kitchen-night.jpg",
+        "plateSha256": "008afe2c11e6e285e8b5a64957a3ee4b766d6b5c548bbf6e73ab91453e10d3a3",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 203875,
+      "sha256": "06064a76ebf3d71f19e48915a42598f75ec644fa1455d0b97202ef3c04020987",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.39,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.359,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/painted-kitchen-night-sway.mp4"
     },
     {
       "id": "painted-mountain-dusk-push",
