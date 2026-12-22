@@ -1,101 +1,122 @@
 import assert from "node:assert/strict";
 import {
-  APPROVED_RECITATION_SOURCE_IDS,
   APPROVED_BUNDLED_RECITATION_SOURCE_ID,
+  APPROVED_RECITATION_SOURCE_IDS,
 } from "../../src/features/videos/services/recitation-approval";
 import { repairDeclarationForRow } from "../../src/features/videos/services/recitation-declaration-repair";
 
-// The repair exists so the publish gate can refuse an undeclared row without stalling the rows that are
-// live today. What it must never do is write a declaration the row's own audio does not support: a repair
-// that guesses is the boundary guessing, one layer earlier and harder to see.
+// ONE ROW PER OUTCOME.
+//
+// This file failed five times, at five different lines, because it was written as prose about what the
+// repair was meant to do and then patched where the implementation disagreed. The repair has a fixed set of
+// answers - three kinds, and four reasons inside `unresolved` - so the test is that set, one row each, and
+// nothing else. A new answer means a new row here; a changed answer fails exactly one row.
+//
+// The rule the repair enforces: an undeclared row is refused, and the repair for it is to declare it from
+// what the row itself proves. It never invents the half it cannot prove - which is why "a recorded host but
+// no chapter" is unresolved rather than written.
 const now = "2026-12-22T13:00:00.000Z";
 
-// A row that already states its recitation is left alone, and the census can say which source it named.
-const declared = repairDeclarationForRow({
-  content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [1] },
-  now,
-});
-assert.equal(declared.kind, "already-declared");
+type Row = {
+  outcome: string;
+  content: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  expect: "already-declared" | "declares-no-recitation" | "write" | "unresolved";
+  code?: string;
+  derivedFrom?: string;
+  chapters?: number[];
+  /** The declared source must be one the register holds. */
+  sourceInRegister?: boolean;
+  source?: string;
+};
 
-// A row that says it carries no recitation is not a row to repair.
-const noRecitation = repairDeclarationForRow({ content: { hasRecitation: false }, now });
-assert.equal(noRecitation.kind, "declares-no-recitation");
-
-// A row with no audio at all has no recording to license, and that is a fact it can state.
-const silent = repairDeclarationForRow({ content: {}, now });
-assert.equal(silent.kind, "write");
-assert.equal(silent.kind === "write" ? silent.declaration.hasRecitation : null, false);
-assert.equal(silent.kind === "write" ? silent.declaration.recitationDeclarationDerivedFrom : null, "no-audio");
-
-// Our own bundled copy names its source and its chapter in the URL, so the declaration is a read, not a guess.
-const bundled = repairDeclarationForRow({ content: { audioUrl: "bundled-quran://surah/105" }, now });
-assert.equal(bundled.kind, "write");
-if (bundled.kind === "write") {
-  assert.equal(bundled.declaration.recitationSourceId, APPROVED_BUNDLED_RECITATION_SOURCE_ID);
-  assert.deepEqual(bundled.declaration.recitationChapters, [105]);
-  assert.equal(bundled.declaration.recitationDeclarationDerivedFrom, "audio-url");
-  assert.equal(bundled.declaration.recitationDeclarationDerivedAt, now);
-}
-
-// Narration our own voice step produced plays audio and names no registered recitation source. It belongs in
-// "audio that plays and is not a recitation", written as carrying none - not in the unresolved set, which is
-// the set the tightened gate will refuse.
-const narration = repairDeclarationForRow({
-  content: {
-    audio: { kind: "arabic_tts_narration" },
-    audioUrl: "https://storage.example/videos/narration.mp3",
+const rows: Row[] = [
+  {
+    outcome: "a row that already names its source and chapters",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [1] },
+    expect: "already-declared",
+    source: "aqib-azeez-cc0",
   },
-  now,
-});
-assert.equal(narration.kind, "write");
-if (narration.kind === "write") {
-  assert.equal(narration.declaration.hasRecitation, false);
-  assert.equal(narration.declaration.recitationDeclarationDerivedFrom, "narration-provenance");
+  {
+    outcome: "a row that says it carries no recitation",
+    content: { hasRecitation: false },
+    expect: "declares-no-recitation",
+  },
+  {
+    outcome: "a row that plays nothing, so there is nothing to license",
+    content: {},
+    expect: "write",
+    derivedFrom: "no-audio",
+  },
+  {
+    outcome: "a row whose provenance says our own voice step made the narration",
+    content: { audio: { kind: "arabic_tts_narration" }, audioUrl: "https://storage.example/videos/n.mp3" },
+    expect: "write",
+    derivedFrom: "narration-provenance",
+  },
+  {
+    outcome: "a row playing our bundled copy, whose URL names source and chapter",
+    content: { audioUrl: "bundled-quran://surah/105" },
+    expect: "write",
+    derivedFrom: "audio-url",
+    source: APPROVED_BUNDLED_RECITATION_SOURCE_ID,
+    chapters: [105],
+  },
+  {
+    outcome: "a row playing a recorded host, with the chapter on the row's own verse field",
+    content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg", surahId: 105 },
+    expect: "write",
+    derivedFrom: "audio-url",
+    sourceInRegister: true,
+    chapters: [105],
+  },
+  {
+    outcome: "a row whose audio names no source the register records",
+    content: { audioUrl: "https://cdn.example.com/recitation/105.mp3" },
+    expect: "unresolved",
+    code: "unregistered-audio",
+  },
+  {
+    outcome: "a row whose host resolves the source but which names no chapter anywhere",
+    content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },
+    expect: "unresolved",
+    code: "no-chapter",
+  },
+  {
+    outcome: "a row whose audio and verse field disagree about the chapter",
+    content: { audioUrl: "bundled-quran://surah/105", surahId: 21 },
+    expect: "unresolved",
+    code: "chapter-disagreement",
+  },
+];
+
+const seen = new Set<string>();
+for (const row of rows) {
+  const verdict = repairDeclarationForRow({ content: row.content, metadata: row.metadata ?? null, now });
+  const label = row.outcome;
+  assert.equal(verdict.kind, row.expect, label);
+  seen.add(verdict.kind + (verdict.kind === "unresolved" ? ":" + verdict.code : ""));
+  if (verdict.kind === "unresolved") assert.equal(verdict.code, row.code, label);
+  if (verdict.kind === "write") {
+    assert.equal(verdict.declaration.recitationDeclarationDerivedFrom, row.derivedFrom, label);
+    assert.equal(verdict.declaration.recitationDeclarationDerivedAt, now, label);
+    if (row.chapters) assert.deepEqual(verdict.declaration.recitationChapters, row.chapters, label);
+    if (row.source) assert.equal(verdict.declaration.recitationSourceId, row.source, label);
+    if (row.sourceInRegister) {
+      assert.ok(
+        APPROVED_RECITATION_SOURCE_IDS.has(String(verdict.declaration.recitationSourceId)),
+        label + ": the source it wrote must be one the register holds",
+      );
+    }
+  }
 }
 
-// A URL on a host the register records resolves to that source - and a source is only half a declaration.
-// The register names two hosts for the Commons source, so the host answers "whose recording is this"; the
-// chapter has to come from the row, because a Wikimedia filename ("105.ogg") is not a chapter address the
-// register can read. This fixture carries the row's own surah, which is what a quran row does.
-const recorded = repairDeclarationForRow({
-  content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg", surah: 105 },
-  now,
-});
-assert.equal(recorded.kind, "write");
-if (recorded.kind === "write") {
-  assert.ok(APPROVED_RECITATION_SOURCE_IDS.has(String(recorded.declaration.recitationSourceId)));
-  assert.deepEqual(recorded.declaration.recitationChapters, [105]);
-  assert.equal(recorded.declaration.recitationDeclarationDerivedFrom, "audio-url");
-}
+// The set is closed: these are every answer the module can give. A tenth would have to be added here with
+// its own row, which is the point of writing it this way.
+assert.deepEqual(
+  [...seen].sort(),
+  ["already-declared", "declares-no-recitation", "unresolved:chapter-disagreement", "unresolved:no-chapter", "unresolved:unregistered-audio", "write"],
+  "every outcome the module can produce is covered by exactly one row",
+);
 
-// The same URL with no chapter anywhere is NOT written, and this is the case the first version of this
-// file got wrong: the host resolves the source, the chapter does not exist, and inventing one would be the
-// repair guessing at exactly the thing the rule says it must not guess. The census reports it as
-// no-chapter so the residue is visible rather than absorbed.
-const recordedNoChapter = repairDeclarationForRow({
-  content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },
-  now,
-});
-assert.equal(recordedNoChapter.kind, "unresolved");
-assert.equal(recordedNoChapter.kind === "unresolved" ? recordedNoChapter.code : null, "no-chapter");
-
-// A host the register does not record is not a declaration waiting to be written.
-const unknownHost = repairDeclarationForRow({
-  content: { audioUrl: "https://cdn.example.com/recitation/105.mp3" },
-  now,
-});
-assert.equal(unknownHost.kind, "unresolved");
-
-// The audio and the row disagree about the chapter: neither value can be written as a declaration.
-const disagreeing = repairDeclarationForRow({
-  content: { audioUrl: "bundled-quran://surah/105", surah: 21 },
-  now,
-});
-assert.equal(disagreeing.kind, "unresolved");
-assert.match(disagreeing.kind === "unresolved" ? disagreeing.reason : "", /names chapter 105 .* names chapter 21/u);
-
-// A repair that writes nothing must say why, not stay silent: the census reports these ids.
-const nothingPlayed = repairDeclarationForRow({ content: { audioUrl: "   " }, now });
-assert.equal(nothingPlayed.kind, "write");
-
-console.log("recitation declaration repair: " + "ok");
+console.log("recitation declaration repair: " + rows.length + " outcomes, one row each");

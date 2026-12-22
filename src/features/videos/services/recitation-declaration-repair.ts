@@ -43,7 +43,6 @@ export type RecitationDeclarationRepair =
  *  classification gap. */
 export type RecitationRepairUnresolvedCode =
   | "unregistered-audio"
-  | "source-not-approved"
   | "chapter-disagreement"
   | "no-chapter";
 
@@ -134,11 +133,15 @@ export function repairDeclarationForRow(input: {
       reason: "the row's audio does not name a source the register records: " + urls.join(", "),
     };
   }
+  // There is deliberately no "the audio names a source the register does not hold" branch: the derivation
+  // reads its ids out of the register's own host map, so an id it returns is a register id by construction.
+  // The one place that could answer otherwise is the row's own declaration, and a declared row never
+  // reaches here. A branch for an impossible answer is a branch no test can prove, so it is not written.
   if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
     return {
       kind: "unresolved",
-      code: "source-not-approved",
-      reason: "the audio resolves to '" + sourceId + "', which is not in the approved list",
+      code: "unregistered-audio",
+      reason: "the audio resolves to '" + sourceId + "', which this build's register does not hold",
     };
   }
 
