@@ -3,6 +3,10 @@ import { notFound } from 'next/navigation';
 import { pageMetadata } from '@/lib/site';
 import { getKidsContentBySlug } from '@/features/kids/services/kids-content';
 import { GAME_REGISTRY, isRegisteredGameId } from '@/lib/games/registry';
+import {
+  KidsContentUnavailableError,
+  classifyKidsDetailRead,
+} from '@/features/kids/services/kids-content-visibility';
 
 /**
  * A registered game is answered from the bundle, not from the database.
@@ -74,7 +78,17 @@ export default async function KidsSlugLayout({
   // generateStaticParams for the registry games), so the read is cacheable and there is no
   // noStore() here - that call was the DYNAMIC_SERVER_USAGE bailout itself. The client
   // withdraws an unpublished page after paint in any case.
-  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
-  if (!item) notFound();
+  //
+  // The catch is kept, but it no longer decides the status. It used to be `.catch(() => null)`
+  // followed by notFound(), which made a database this code could not reach look exactly like a
+  // page that does not exist: on 2026-12-22 the Supabase project was restricted for egress and
+  // every kids content slug - bundled ones included - answered 404 under a hub that served 200.
+  // A missing row is a 404; a read that failed is a 5xx, and only one of those is true at a time.
+  const read = await getKidsContentBySlug(slug, "ar", { cacheable: true })
+    .then((item) => ({ ok: true as const, item }))
+    .catch((error: unknown) => ({ ok: false as const, error }));
+  const outcome = classifyKidsDetailRead(read);
+  if (outcome === "unavailable") throw new KidsContentUnavailableError();
+  if (outcome === "missing") notFound();
   return <>{children}</>;
 }

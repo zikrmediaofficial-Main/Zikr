@@ -10,6 +10,7 @@ import {
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import {
+  KidsContentUnavailableError,
   getFallbackKidsContentBySlug,
   hasKidsEnglishContent,
   isKidsContentPubliclyVisible,
@@ -69,7 +70,7 @@ async function getDatabaseKidsContent(): Promise<KidsDatabaseState> {
     console.error("[kids] Failed to load published content:", publicResult.reason);
   }
   if (shouldTreatKidsContentLookupAsUnavailable(publicResult.status, visibilityResult.status)) {
-    throw new Error("Kids content lookup is temporarily unavailable.");
+    throw new KidsContentUnavailableError();
   }
   if (visibilityResult.status === "rejected") {
     console.error("[kids] Failed to verify fallback content visibility:", visibilityResult.reason);
@@ -145,7 +146,7 @@ async function getDatabaseKidsContentBySlug(slug: string, cache?: KidsReadCache)
     console.error("[kids] Failed to verify fallback slug visibility:", visibilityResult.reason);
   }
   if (shouldTreatKidsContentLookupAsUnavailable(publicResult.status, visibilityResult.status)) {
-    throw new Error("Kids content lookup is temporarily unavailable.");
+    throw new KidsContentUnavailableError();
   }
 
   const normalizedItem = publicResult.status === "fulfilled" && publicResult.value[0]
