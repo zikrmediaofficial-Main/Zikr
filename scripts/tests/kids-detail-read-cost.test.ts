@@ -80,7 +80,7 @@ answer = () =>
 
 requests = [];
 await assert.rejects(
-  () => getKidsContentBySlug("wudu-steps", "ar", { cacheable: true }),
+  () => getKidsContentBySlug("no-such-activity", "ar", { cacheable: true }),
   KidsContentUnavailableError,
   "a read that the project refused must throw the typed unavailable error, not resolve to null",
 );
@@ -89,6 +89,26 @@ assert.equal(
   requestsPerRead,
   2,
   `one kids detail read must issue two Supabase requests (row + visibility), got ${requestsPerRead}`,
+);
+
+// ------------------------------------------------- the bundle answers when the read cannot
+//
+// Approved by the owner on 2026-12-22: during an outage a detail page serves the saved copy
+// instead of telling a child the activity does not exist. It fires on a FAILED read only, and
+// only for a slug the bundle holds - so it cannot resurrect a slug that is genuinely gone, and
+// it cannot turn a successful "no row" into a page.
+requests = [];
+const bundledUnderOutage = await getKidsContentBySlug("wudu-steps", "ar", { cacheable: true });
+assert.ok(bundledUnderOutage, "a bundled slug must serve the bundled copy while the read fails");
+assert.equal(bundledUnderOutage?.slug, "wudu-steps", "the bundled copy must be the slug that was asked for");
+assert.equal(requests.length, 2, "serving the bundle does not add a request: the read is tried once, then the bundle answers");
+
+// The boundary: a slug the bundle does not hold stays a failure, so the page answers "unavailable"
+// rather than inventing an item for a slug nobody published.
+await assert.rejects(
+  () => getKidsContentBySlug("no-such-activity", "ar", { cacheable: true }),
+  KidsContentUnavailableError,
+  "a slug the bundle does not hold must stay a failed read, not become a page",
 );
 
 // ------------------------------------------------------------ the route makes that read once
@@ -155,8 +175,11 @@ assert.equal(absent.outcome, "missing", "an absent row must stay a 404");
 // A read that failed is neither: it is its own state, and it is reached by forcing the failure
 // rather than by waiting for the project to be restricted.
 answer = () => new Response("upstream connect error", { status: 503 });
-const failed = await readOnce("wudu-steps");
+const failed = await readOnce("no-such-activity");
 assert.equal(failed.outcome, "unavailable", "a failed read must not be reported as a missing page");
+// ...and a failed read of a slug the bundle holds is not a failure at all any more: it is the
+// bundled copy, which is what makes the kids pages work for a child during the outage.
+assert.equal((await readOnce("wudu-steps")).outcome, "item", "a bundled slug must serve the bundle when the read fails");
 
 // And the layout answers each state with its own thing: notFound() for a missing row, the
 // bundle-only card for a failed read, children for a row.

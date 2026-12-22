@@ -13,6 +13,7 @@ import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import {
   KidsContentUnavailableError,
+  isKidsContentUnavailableError,
   getFallbackKidsContentBySlug,
   hasKidsEnglishContent,
   isKidsContentPubliclyVisible,
@@ -188,6 +189,31 @@ export async function getKidsContent(locale?: Locale): Promise<KidsItem[]> {
     : merged;
 }
 
+/**
+ * The copy that ships in the build, for the case where the read did not answer at all.
+ *
+ * During an outage a detail page serves the saved copy rather than telling a child the activity
+ * does not exist. The boundary is the whole thing, and it is the boundary the classification above
+ * draws:
+ *
+ *   - a read that FAILED (402, a throw, a timeout) falls back to the bundled item;
+ *   - a read that SUCCEEDED and returned no row does not - that slug answers 404, exactly as
+ *     before, because a withdrawn page must not be resurrected by an outage.
+ *
+ * The source is `kidsContent` in this feature's data module: hand-committed, shipped in the build,
+ * nothing fetched live and nothing read from a cache this code cannot name. The trade that buys,
+ * stated here because this is where it will be read: a failed read serves the bundled item, the
+ * bundle is hand-committed rather than generated from published rows, so an item withdrawn after
+ * the last deploy keeps serving until the next deploy - and that window exists only while reads
+ * are failing.
+ */
+function bundledKidsDetail(slug: string, locale: Locale): KidsItem | null {
+  const fallback = FALLBACK_KIDS_CONTENT.find((item) => item.slug.toLowerCase() === slug) ?? null;
+  if (!fallback || !isKidsContentPubliclyVisible(fallback)) return null;
+  if (locale === "en" && !hasKidsEnglishContent(fallback)) return null;
+  return fallback;
+}
+
 export async function getKidsContentBySlug(
   slug: string,
   locale?: Locale,
@@ -197,7 +223,20 @@ export async function getKidsContentBySlug(
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) return null;
 
-  const database = await getDatabaseKidsContentBySlug(cleanSlug, cache);
+  let database: Awaited<ReturnType<typeof getDatabaseKidsContentBySlug>>;
+  try {
+    database = await getDatabaseKidsContentBySlug(cleanSlug, cache);
+  } catch (error) {
+    if (!isKidsContentUnavailableError(error)) throw error;
+    // The read failed. Serve the copy that shipped in this build, for the slugs that copy holds;
+    // anything else stays a failure, so the page answers "unavailable" rather than inventing an
+    // item. The log line names the slug so an operator can tell which pages were served from the
+    // bundle during the outage.
+    const bundled = bundledKidsDetail(cleanSlug, activeLocale);
+    if (!bundled) throw error;
+    console.warn(`[kids] Read failed; serving the bundled copy of ${cleanSlug} from this build`);
+    return bundled;
+  }
   if (!database.configured) {
     const fallback = FALLBACK_KIDS_CONTENT.find((item) => item.slug.toLowerCase() === cleanSlug) ?? null;
     if (!fallback || !isKidsContentPubliclyVisible(fallback)) return null;
