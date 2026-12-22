@@ -63,7 +63,7 @@ test("a run that refused its only film is not an outage, and carries the gate's 
   if (health.kind !== "refusals") return;
   assert.equal(health.filmId, "3d06d3e1-b940-43bd-9691-0c56967b7d9f");
   assert.match(health.reason ?? "", /not the dhikr/);
-  assert.equal(health.refused, 99);
+  assert.equal(health.refused, 1);
   assert.equal(health.runUrl, RUN_URL);
 });
 
