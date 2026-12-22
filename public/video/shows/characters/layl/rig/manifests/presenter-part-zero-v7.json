@@ -1,0 +1,324 @@
+{
+ "id": "hikayat-salem-ep1-presenter-part-zero-v7",
+ "out": "/downloads/hikayat-salem-ep1-presenter-part-zero-v7.mp4",
+ "plates": {
+  "wide": "/downloads/plate-wide-4k.png",
+  "medium": "/downloads/plate-medium-4k.png"
+ },
+ "character": {
+  "bust": "public/video/shows/characters/layl/layl-resting.png",
+  "seated": "public/video/shows/characters/layl/layl-seated-full.png",
+  "standing": "public/video/shows/characters/layl/layl-standing-full.png",
+  "mouths": {
+   "small": "/downloads/presenter-layer/mouth/mouth-small.png",
+   "mid": "/downloads/presenter-layer/mouth/mouth-mid.png",
+   "wide": "/downloads/presenter-layer/mouth/mouth-wide.png",
+   "blink": "/downloads/state-blink.png"
+  }
+ },
+ "face": {
+  "region": [
+   300,
+   220,
+   700,
+   540
+  ],
+  "mouth": [
+   477.0,
+   430.0,
+   72.0,
+   46.0,
+   9
+  ],
+  "eyes": [
+   [
+    373,
+    297,
+    64,
+    42,
+    12
+   ],
+   [
+    528,
+    292,
+    64,
+    42,
+    12
+   ]
+  ],
+  "pivot": [
+   445,
+   582
+  ],
+  "turn_full": 470,
+  "turn_empty": 560
+ },
+ "audio": {
+  "z3-1": "/downloads/z3-1-f8d198b3.wav",
+  "z3-2": "/downloads/z3-2-a5d37739.wav",
+  "z3-3": "/downloads/z3-3-8ce5b8ff.wav",
+  "z4-1": "/downloads/z4-1-b9b3a572.wav",
+  "z5-1": "/downloads/z5-1-f5a04b51.wav",
+  "f2-1": "/downloads/f2-1-c51a21c3.wav",
+  "f2-2": "/downloads/f2-2-7e1ab9a7.wav",
+  "f3-1": "/downloads/f3-1-598fcbb2.wav"
+ },
+ "lines": [
+  {
+   "wav": "z3-1",
+   "at": 9.4,
+   "track": "/downloads/tracks6/z3-1.json"
+  },
+  {
+   "wav": "z3-2",
+   "at": 13.58,
+   "track": "/downloads/tracks6/z3-2.json"
+  },
+  {
+   "wav": "z3-3",
+   "at": 22.2,
+   "track": "/downloads/tracks6/z3-3.json"
+  },
+  {
+   "wav": "z4-1",
+   "at": 30.3,
+   "track": "/downloads/tracks6/z4-1.json"
+  },
+  {
+   "wav": "z5-1",
+   "at": 43.7,
+   "track": "/downloads/tracks6/z5-1.json"
+  }
+ ],
+ "shots": [
+  {
+   "id": "Z1",
+   "plate": "wide",
+   "kind": "empty",
+   "start": 0.0,
+   "dur": 4.0,
+   "cam": {
+    "zoom": [
+     1.0,
+     1.025
+    ],
+    "cx": [
+     0.52,
+     0.52
+    ],
+    "cy": [
+     0.52,
+     0.53
+    ]
+   },
+   "note": "the room, empty, lamp on",
+   "blinks": [],
+   "expr": "neutral"
+  },
+  {
+   "id": "Z2",
+   "plate": "wide",
+   "kind": "walkin",
+   "start": 4.0,
+   "dur": 5.0,
+   "from_x": -0.1,
+   "to_x": 0.7,
+   "cam": {
+    "zoom": [
+     1.03,
+     1.06
+    ],
+    "cx": [
+     0.55,
+     0.6
+    ],
+    "cy": [
+     0.55,
+     0.56
+    ]
+   },
+   "note": "he walks in past the lamp",
+   "scale_from": 0.6,
+   "scale_to": 0.92,
+   "feet_from": 0.795,
+   "feet_to": 0.862,
+   "blinks": [],
+   "expr": "neutral"
+  },
+  {
+   "id": "Z3a",
+   "plate": "medium",
+   "kind": "bust",
+   "framing": "medium",
+   "start": 9.0,
+   "dur": 4.58,
+   "head_x": 0.52,
+   "blinks": [],
+   "cam": {
+    "zoom": [
+     1.0,
+     1.00872
+    ]
+   },
+   "note": "CAM 2, the welcome",
+   "expr": "happy"
+  },
+  {
+   "id": "Z3b",
+   "plate": "medium",
+   "kind": "bust",
+   "framing": "medium",
+   "start": 13.58,
+   "dur": 8.62,
+   "head_x": 0.52,
+   "blinks": [],
+   "cam": {
+    "zoom": [
+     1.00872,
+     1.02514
+    ]
+   },
+   "note": "CAM 2, sentence two",
+   "expr": "neutral"
+  },
+  {
+   "id": "Z3c",
+   "plate": "medium",
+   "kind": "bust",
+   "framing": "medium",
+   "start": 22.2,
+   "dur": 7.8,
+   "head_x": 0.52,
+   "blinks": [],
+   "cam": {
+    "zoom": [
+     1.02514,
+     1.04
+    ]
+   },
+   "note": "CAM 2, sentence three",
+   "expr": "thoughtful"
+  },
+  {
+   "id": "Z4",
+   "plate": "medium",
+   "kind": "bust",
+   "framing": "close",
+   "start": 30.0,
+   "dur": 13.4,
+   "head_x": 0.5,
+   "blinks": [],
+   "cam": {
+    "zoom": [
+     1.35,
+     1.4
+    ],
+    "cy": [
+     0.46,
+     0.46
+    ]
+   },
+   "note": "CAM 3, close-up 1 of 3, the source",
+   "expr": "thoughtful"
+  },
+  {
+   "id": "Z5",
+   "plate": "medium",
+   "kind": "bust",
+   "framing": "medium",
+   "start": 43.4,
+   "dur": 4.0,
+   "head_x": 0.52,
+   "blinks": [],
+   "turns": [
+    [
+     0.1,
+     0.24,
+     0.0,
+     -4.0
+    ],
+    [
+     0.58,
+     0.76,
+     -4.0,
+     0.0
+    ]
+   ],
+   "cam": {
+    "zoom": [
+     1.06,
+     1.08
+    ]
+   },
+   "note": "CAM 2, head to the tray and back",
+   "expr": "neutral"
+  },
+  {
+   "id": "Z6",
+   "plate": "wide",
+   "kind": "empty",
+   "start": 47.4,
+   "dur": 2.5,
+   "cam": {
+    "zoom": [
+     1.02,
+     1.05
+    ],
+    "cx": [
+     0.6,
+     0.6
+    ]
+   },
+   "note": "CAM 1, he sits back, the lamp",
+   "blinks": [],
+   "expr": "neutral"
+  }
+ ],
+ "total": 49.9,
+ "default_char": "neutral",
+ "characters": {
+  "neutral": {
+   "bust": "public/video/shows/characters/layl/layl-mouth-neutral-1024.png",
+   "y_shift": 18.0,
+   "mouths": {
+    "small": "public/video/shows/characters/layl/layl-mouth-small-1024.png",
+    "mid": "public/video/shows/characters/layl/layl-mouth-mid-1024.png",
+    "wide": "public/video/shows/characters/layl/layl-mouth-wide-1024.png",
+    "round": "public/video/shows/characters/layl/layl-mouth-round-1024.png",
+    "pressed": "public/video/shows/characters/layl/layl-mouth-pressed-1024.png"
+   },
+   "face": {
+    "mouth": [
+     477.0,
+     430.0,
+     72.0,
+     46.0,
+     9
+    ]
+   },
+   "expressions": {
+    "happy": "public/video/shows/characters/layl/layl-face-happy-1024.png",
+    "angry": "public/video/shows/characters/layl/layl-face-angry-1024.png",
+    "sad": "public/video/shows/characters/layl/layl-face-sad-1024.png",
+    "afraid": "public/video/shows/characters/layl/layl-face-afraid-1024.png",
+    "look-away": "public/video/shows/characters/layl/layl-face-look-away-1024.png",
+    "neutral": "public/video/shows/characters/layl/layl-face-neutral-1024.png",
+    "thoughtful": "public/video/shows/characters/layl/layl-face-thoughtful-1024.png",
+    "eyes-closed": "public/video/shows/characters/layl/layl-face-eyes-closed-1024.png"
+   },
+   "expr_mask": [
+    470,
+    420,
+    178,
+    268,
+    12
+   ],
+   "align_region": [
+    300,
+    220,
+    700,
+    540
+   ]
+  }
+ }
+}
