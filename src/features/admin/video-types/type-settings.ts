@@ -271,10 +271,12 @@ export type ControlWiring = "wired" | "stored";
 export const CONTROL_WIRING: Record<"plan" | "template" | "background" | "generationLead" | "publishTimes" | "dailyTarget", ControlWiring> = {
   // The plan is read: the khatmah row walks quran_khatmah_progress and names the next unit.
   plan: "wired",
-  // The look is chosen per film by the worker from video_template_versions and the background store; a
-  // per-type default is the next step, not a current one.
+  // The template is still chosen per film by the worker from video_template_versions; a per-type default
+  // is the next step, not a current one.
   template: "stored",
-  background: "stored",
+  // The worker now reads studio_type_settings.background_family and passes it to pickFilmSequence, which
+  // uses it when it is eligible for the film's topic and falls back to the rotation when it is not.
+  background: "wired",
   // The scheduler derives one lead for every slot from admin_settings today, not one per type.
   generationLead: "stored",
   // The scheduler reads video_publish_slots (global). studio_publish_slots is type-scoped and nothing reads

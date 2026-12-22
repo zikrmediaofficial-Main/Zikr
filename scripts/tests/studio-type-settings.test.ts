@@ -134,7 +134,7 @@ assert.equal(BACKGROUND_FAMILIES.length, 6);
 //    per-type look and the per-type times are stored and not read, and the screen says exactly that.
 assert.equal(CONTROL_WIRING.plan, "wired");
 assert.equal(CONTROL_WIRING.template, "stored");
-assert.equal(CONTROL_WIRING.background, "stored");
+assert.equal(CONTROL_WIRING.background, "wired");
 assert.equal(CONTROL_WIRING.publishTimes, "stored");
 assert.equal(CONTROL_WIRING.generationLead, "stored");
 

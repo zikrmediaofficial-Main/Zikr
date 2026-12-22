@@ -1340,6 +1340,53 @@ function backgroundTopicFor(request: GeneratedRequest): string {
   return String(request.category ?? "general");
 }
 
+/** The studio types a request can name, which are the slugs studio_type_settings is keyed by. */
+const STUDIO_TYPE_SLUGS = new Set(["quran", "khatmah", "adhkar", "dua", "hadith", "story", "promo", "advice"]);
+
+/** The studio type this request belongs to, or null when it names none. Null changes nothing. */
+function studioTypeForRequest(request: GeneratedRequest): string | null {
+  if (request.content?.audience === "kids") return null;
+  const category = String(request.category ?? "").trim();
+  return STUDIO_TYPE_SLUGS.has(category) ? category : null;
+}
+
+/**
+ * The background family each video type asks for, read once per run.
+ *
+ * studio_type_settings is the row the types screen writes. A family set there wins when it is eligible for
+ * the film's topic; a family that is not eligible falls back to the rotation and pickFilmSequence records
+ * why. A failed read is an empty map and never a throw: a settings row that cannot be read must not stop a
+ * film that would otherwise be made.
+ */
+let typeBackgroundFamilies: Map<string, string> | null = null;
+
+async function loadTypeBackgroundFamilies(): Promise<Map<string, string>> {
+  if (typeBackgroundFamilies) return typeBackgroundFamilies;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ type_slug: string; background_family: string | null }>>(
+      "/rest/v1/studio_type_settings?select=type_slug,background_family",
+    );
+    const map = new Map<string, string>();
+    for (const row of rows ?? []) {
+      if (row.background_family) map.set(row.type_slug, row.background_family);
+    }
+    typeBackgroundFamilies = map;
+    if (map.size > 0) {
+      console.log(
+        "[video-worker] type background families: " +
+          [...map.entries()].map(([type, family]) => `${type}=${family}`).join(", "),
+      );
+    }
+  } catch (error) {
+    console.log(
+      "[video-worker] type background families unreadable, the rotation decides: " +
+        (error instanceof Error ? error.message : String(error)),
+    );
+    typeBackgroundFamilies = new Map();
+  }
+  return typeBackgroundFamilies;
+}
+
 /**
  * The background of a full-frame film: three or four plates crossfading, so the drift has something to
  * travel across for the whole film instead of running out of picture after ten seconds.
@@ -5365,10 +5412,16 @@ const assPath = temp + "/captions.ass";
     // today is better than a film that looks still.
     // One family per film, and never the family the previous film used while another can serve it. The
     // choice records every family it passed over and why, so "why is it always clay" is a count later.
+    // The type's own family, when the types screen has set one. Null - no row, no value, or a failed
+    // read - is the behaviour this worker had before the setting existed, so a missing table cannot
+    // change a single film.
+    const studioType = studioTypeForRequest(request);
+    const preferredFamily = studioType ? ((await loadTypeBackgroundFamilies()).get(studioType) ?? null) : null;
     const backgroundChoice = fullFrameLook().enabled
       ? pickFilmSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id, {
           previousFamily: lastBackgroundFamily,
           platesNeeded: 4,
+          preferredFamily,
         })
       : { sequence: null, family: null, considered: [] };
     const backgroundSequence: BackgroundSequence | null = backgroundChoice.sequence;
