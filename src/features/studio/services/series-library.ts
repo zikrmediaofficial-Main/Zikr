@@ -32,6 +32,8 @@ export type StudioSeriesRow = {
   cadence: string | null;
   character_ids: string[];
   description: string | null;
+  /** Declarations a series makes about itself. `castDesign: "none"` means castless on purpose. */
+  metadata?: { castDesign?: string; [key: string]: unknown } | null;
 };
 
 export type StudioScenarioRow = {
@@ -80,6 +82,8 @@ export type NextEpisodePlan =
       episodeNumber: number;
       durationSeconds: number;
       preview: string;
+      /** The library row this episode already has at scenario_ready, if the seeder placed one. */
+      existingEpisodeId: string | null;
     }
   | {
       ok: false;
@@ -128,7 +132,15 @@ export function planNextEpisode(input: {
 
   const ownScenarios = input.scenarios.filter((scenario) => scenario.series_id === series.id);
   const ownEpisodes = input.episodes.filter((episode) => episode.series_id === series.id);
-  const filmed = new Set(ownEpisodes.map((episode) => `${episode.part_number}:${episode.episode_number}`));
+  // An episode row is not a filmed episode. The seeder places one at scenario_ready as soon as a
+  // script enters the library, and the press is what turns that row into a render. Counting every row
+  // as filmed made the panel say "every scenario of hers was generated already" while nineteen
+  // episodes sat at scenario_ready that had never been generated at all.
+  const filmed = new Set(
+    ownEpisodes
+      .filter((episode) => episode.status !== "scenario_ready")
+      .map((episode) => `${episode.part_number}:${episode.episode_number}`),
+  );
 
   const approved = ownScenarios
     .filter((scenario) => scenario.status === "approved")
@@ -139,16 +151,36 @@ export function planNextEpisode(input: {
   if (approved.length === 0) {
     const drafts = ownScenarios.filter((scenario) => scenario.status === "draft").length;
     const used = ownScenarios.filter((scenario) => scenario.status === "used").length;
+    // "She has no written scenario" was the message for a series whose every scenario was already
+    // bound to a library row, which reads as a writing gap and is not one. Name the real state.
+    const bound = ownScenarios.filter((scenario) =>
+      filmed.has(`${scenario.part_number}:${scenario.episode_number}`)).length;
     const detail = drafts > 0
       ? `عندها ${drafts} سيناريو مسودة ومفيش سيناريو معتمد، والمسودة مش سكريبت.`
       : used > 0
         ? "كل سيناريوهاتها اتولّدت خلاص."
-        : "معندهاش أي سيناريو مكتوب.";
+        : bound > 0
+          ? `السيناريوهات المكتوبة عندها (${bound}) كلها اتحجزت لحلقات، ومفيش سيناريو جديد لسه.`
+          : "معندهاش أي سيناريو مكتوب.";
     return { ...base, ok: false, reason: `«${series.name_ar}» ${detail}` };
   }
 
   const scenario = approved[0];
   const cast = Array.isArray(series.character_ids) ? series.character_ids : [];
+
+  // An empty cast is two different facts. A documentary that films people at work has no drawn cast
+  // and is complete; a drawn series with nobody written is a gap. Without the declaration on the row
+  // the two look identical, so the declaration is what separates them - and its absence is a refusal
+  // that says which one is missing, not a silent pass.
+  const castlessByDesign = cast.length === 0 && series.metadata?.castDesign === "none";
+  if (cast.length === 0 && !castlessByDesign) {
+    return {
+      ...base,
+      ok: false,
+      reason: `«${series.name_ar}»: الشخصيات مش مكتوبة، والمسلسل مش معلن إنه من غير شخصيات. يا تتكتب شخصياته، يا يتكتب في السيناريو إنه من غيرها بالتصميم.`,
+    };
+  }
+
   const incomplete = input.readiness
     .filter((row) => cast.includes(row.character_id) && row.complete === false)
     .map((row) => row.name_ar);
@@ -161,6 +193,13 @@ export function planNextEpisode(input: {
     };
   }
 
+  const waiting = ownEpisodes.find(
+    (episode) =>
+      episode.status === "scenario_ready" &&
+      episode.part_number === scenario.part_number &&
+      episode.episode_number === scenario.episode_number,
+  );
+
   return {
     ...base,
     ok: true,
@@ -169,5 +208,62 @@ export function planNextEpisode(input: {
     episodeNumber: scenario.episode_number,
     durationSeconds: 0,
     preview: previewOf(scenario.scenario_body),
+    existingEpisodeId: waiting?.id ?? null,
+  };
+}
+
+/**
+ * The one write a press makes, decided in one place.
+ *
+ * The library row may already exist at scenario_ready - the seeder places it when the script lands -
+ * so the press moves that row to queued rather than inserting a second one. The decision is returned
+ * as a single value instead of being taken inline in the action, because that is the part worth
+ * asserting: one press, one write, and a row that already exists is the row that moves.
+ *
+ * The duplicate insert is already impossible at the table: studio_episodes carries a unique index on
+ * (series_id, part_number, episode_number), and the insert path posts on_conflict with
+ * resolution=ignore-duplicates. What this guards is that the action does not ask for the duplicate in
+ * the first place, so the size of the queue does not depend on the conflict handling being right.
+ */
+export type EpisodeWrite =
+  | {
+      kind: "patch";
+      episodeId: string;
+      scenarioId: string;
+      status: "queued";
+      characterIds: string[];
+    }
+  | {
+      kind: "insert";
+      seriesId: string;
+      scenarioId: string;
+      partNumber: number;
+      episodeNumber: number;
+      status: "queued";
+      characterIds: string[];
+    };
+
+export function episodeWriteFor(
+  plan: Extract<NextEpisodePlan, { ok: true }>,
+  series: StudioSeriesRow,
+): EpisodeWrite {
+  const characterIds = Array.isArray(series.character_ids) ? series.character_ids : [];
+  if (plan.existingEpisodeId) {
+    return {
+      kind: "patch",
+      episodeId: plan.existingEpisodeId,
+      scenarioId: plan.scenario.id,
+      status: "queued",
+      characterIds,
+    };
+  }
+  return {
+    kind: "insert",
+    seriesId: plan.seriesId,
+    scenarioId: plan.scenario.id,
+    partNumber: plan.partNumber,
+    episodeNumber: plan.episodeNumber,
+    status: "queued",
+    characterIds,
   };
 }

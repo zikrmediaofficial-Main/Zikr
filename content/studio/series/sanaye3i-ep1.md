@@ -13,6 +13,7 @@ source_kind: transmitted
 source_citation: صحيح البخاري ٢٠٧٢
 characters: 
 premise: واحد بيشتغل بإيده، والحلقة عن شغله وأمانته
+cast: none
 ---
 
 صنايعي
