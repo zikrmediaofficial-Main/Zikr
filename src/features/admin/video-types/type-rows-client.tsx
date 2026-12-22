@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import type { ProgrammeDay, ReadResult, TemplateOption, TypePanelRow } from "./load-type-panel";
+import type { ProgrammeDay, ReadResult, TemplateOption, TypeFilmRow, TypePanelRow } from "./load-type-panel";
 import {
   BACKGROUND_FAMILIES,
   BACKGROUND_FAMILY_LABELS_AR,
@@ -32,6 +32,7 @@ type Props = {
   rows: TypePanelRow[];
   publishTimes: ReadResult<Record<string, TypePublishTime[]>>;
   templates: ReadResult<TemplateOption[]>;
+  recentFilms: ReadResult<Record<string, TypeFilmRow[]>>;
 };
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "ok"; text: string } | { kind: "error"; text: string };
@@ -53,7 +54,7 @@ function WiringNote({ control }: { control: keyof typeof CONTROL_WIRING }) {
   );
 }
 
-export default function TypeRowsClient({ programmeDay, canManage, rows, publishTimes, templates }: Props) {
+export default function TypeRowsClient({ programmeDay, canManage, rows, publishTimes, templates, recentFilms }: Props) {
   const router = useRouter();
   const [openSlug, setOpenSlug] = useState<string | null>(null);
 
@@ -74,6 +75,7 @@ export default function TypeRowsClient({ programmeDay, canManage, rows, publishT
           onToggle={() => setOpenSlug((current) => (current === row.type_slug ? null : row.type_slug))}
           templates={templates.state === "ok" ? templates.value : []}
           templatesUnreadable={templates.state === "failed"}
+          films={recentFilms.state === "ok" ? (recentFilms.value[row.type_slug] ?? []) : { failed: recentFilms.reasonAr }}
           times={
             publishTimes.state === "ok"
               ? (publishTimes.value[row.type_slug] ?? [])
@@ -95,6 +97,7 @@ function TypeRow({
   templates,
   templatesUnreadable,
   times,
+  films,
   onSaved,
 }: {
   row: TypePanelRow;
@@ -105,6 +108,7 @@ function TypeRow({
   templates: TemplateOption[];
   templatesUnreadable: boolean;
   times: TypePublishTime[] | { failed: string };
+  films: TypeFilmRow[] | { failed: string };
   onSaved: () => void;
 }) {
   const initialTimes = useMemo(() => (Array.isArray(times) ? times : []), [times]);
@@ -426,6 +430,40 @@ function TypeRow({
                 </span>
               </div>
             ) : null}
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
+            <p className="text-sm text-brand-cream/70">
+              آخر ما طُلب لهذا النوع، وحالته
+            </p>
+            {!Array.isArray(films) ? (
+              <p className="text-sm leading-7 text-red-200">تعذّرت قراءة أفلام النوع: {films.failed}</p>
+            ) : films.length === 0 ? (
+              <p className="text-sm leading-7 text-brand-cream/55">لا فيلم مسجّل لهذا النوع بعد.</p>
+            ) : (
+              <ul className="space-y-1">
+                {films.map((film) => {
+                  const state =
+                    film.status === "published"
+                      ? { label: "منشور", tone: "text-emerald-200 border-emerald-400/30" }
+                      : film.status === "completed"
+                        ? { label: "مولّد، لم يُنشر", tone: "text-brand-gold border-brand-gold/30" }
+                        : film.status === "queued" || film.status === "processing"
+                          ? { label: "في الطابور", tone: "text-brand-cream/60 border-brand-cream/20" }
+                          : film.status === "failed" || film.status === "cancelled"
+                            ? { label: "فشل", tone: "text-red-200 border-red-400/30" }
+                            : { label: film.status, tone: "text-brand-cream/60 border-brand-cream/20" };
+                  return (
+                    <li key={film.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${state.tone}`}>{state.label}</span>
+                      <bdi dir="ltr" className="text-[11px] text-ink-faint">
+                        {film.label ?? film.id.slice(0, 8)}
+                      </bdi>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           {canSwapIn && programmeDay ? (

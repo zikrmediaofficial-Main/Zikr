@@ -113,6 +113,15 @@ export type ProgrammeDay = {
   waiting: Array<{ typeSlug: string; nameAr: string }>;
 };
 
+/** One film the factory was asked for, with the state a person needs to see at a glance. */
+export type TypeFilmRow = {
+  id: string;
+  typeSlug: string;
+  status: string;
+  createdAt: string | null;
+  label: string | null;
+};
+
 export type TypePanelSnapshot = {
   types: ReadResult<TypePanelRow[]>;
   publishTimes: ReadResult<Record<string, TypePublishTime[]>>;
@@ -120,6 +129,7 @@ export type TypePanelSnapshot = {
   khatmah: ReadResult<KhatmahPlanProgress | null>;
   khatmahNext: ReadResult<KhatmahNextUnit[]>;
   programmeDay: ReadResult<ProgrammeDay | null>;
+  recentFilms: ReadResult<Record<string, TypeFilmRow[]>>;
 };
 
 export async function loadTypePanel(): Promise<TypePanelSnapshot> {
@@ -140,7 +150,7 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
     ),
   );
 
-  const [types, slots, templates, units, programmeRow] = await Promise.all([
+  const [types, slots, templates, units, programmeRow, filmRows] = await Promise.all([
     readJson<TypePanelRow[]>("/rest/v1/studio_type_panel?select=*&order=sort_order.asc"),
     readJson<Array<{ type_slug: string; time_local: string | null; weekday: number | null; platforms: string[] | null }>>(
       "/rest/v1/studio_publish_slots?select=type_slug,time_local,weekday,platforms&order=time_local.asc",
@@ -153,6 +163,9 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
     ),
     readJson<Array<{ type_slugs: string[] | null }>>(
       `/rest/v1/studio_programme_days?day=eq.${todayCairo}&select=type_slugs&limit=1`,
+    ),
+    readJson<Array<{ id: string; category: string | null; status: string | null; created_at: string | null; automation_key: string | null }>>(
+      "/rest/v1/video_generation_requests?select=id,category,status,created_at,automation_key&order=created_at.desc&limit=80",
     ),
   ]);
 
@@ -210,7 +223,30 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
     day: todayCairo,
   });
 
-  return { types, publishTimes, templates: templateOptions, khatmah, khatmahNext: nextUnits, programmeDay };
+  const recentFilms: ReadResult<Record<string, TypeFilmRow[]>> =
+    filmRows.state === "failed"
+      ? { state: "failed", reasonAr: filmRows.reasonAr }
+      : {
+          state: "ok",
+          value: (() => {
+            const grouped: Record<string, TypeFilmRow[]> = {};
+            for (const row of filmRows.value ?? []) {
+              const slug = (row.category ?? "").trim();
+              if (!slug) continue;
+              (grouped[slug] ??= []).push({
+                id: row.id,
+                typeSlug: slug,
+                status: (row.status ?? "unknown").trim(),
+                createdAt: row.created_at,
+                label: row.automation_key,
+              });
+            }
+            for (const slug of Object.keys(grouped)) grouped[slug] = grouped[slug].slice(0, 4);
+            return grouped;
+          })(),
+        };
+
+  return { types, publishTimes, templates: templateOptions, khatmah, khatmahNext: nextUnits, programmeDay, recentFilms };
 }
 
 type KhatmahUnitRow = {
