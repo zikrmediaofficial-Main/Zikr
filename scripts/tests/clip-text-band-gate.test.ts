@@ -356,11 +356,23 @@ assert.equal(
   "a clip whose description does not point at the full film is refused",
 );
 
-// The queue row naming a different file than the request is the defect the film gate already refuses.
+// The queue row naming a different FILE than the request is the defect the film gate already refuses.
+//
+// The fixture used to append "?other" to the URL, which was a different string and the same file: the
+// comparison was on strings, so it passed for the wrong reason. Since the gate compares files (a
+// release copy and a Cloudinary render of one film are one master), the fixture has to name a
+// different file for this assertion to be about what it says it is about.
 assert.equal(
-  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url + "?other", request: clipRequest, parentRequest }).approved,
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url.replace(/\.mp4$/, "-other.mp4"), request: clipRequest, parentRequest }).approved,
   false,
   "the queue row and the request have to name the same file",
+);
+// And the same file behind a cache-busting query is still the same file, which is the case the string
+// comparison got wrong in the other direction.
+assert.equal(
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url + "?v=2", request: clipRequest, parentRequest }).approved,
+  true,
+  "a query string does not make it a different film",
 );
 
 console.log("clip-text-band-gate: ok");
