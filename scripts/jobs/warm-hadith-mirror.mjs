@@ -42,7 +42,12 @@ const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "c5e28f5162f5ab81b66d765
 const PACK_DIR = "public/offline-content/v1";
 const DRY_RUN = process.argv.includes("--dry-run");
 /** Rows per statement. Rows average about 1.1 KB, so this keeps each statement well under D1's 100 KB cap. */
-const ROWS_PER_STATEMENT = 60;
+// D1 refuses a statement over its own length limit with SQLITE_TOOBIG (a 400, not a partial write),
+// and a hadith row is not a fixed size: Arabic text, an English translation and two grades on one
+// row, and 60 of them measured long enough to be refused on 22 December. Rows are therefore packed
+// until the statement is near a byte budget rather than counted, and the budget is measured in UTF-8
+// bytes because Arabic is two bytes a character.
+const MAX_STATEMENT_BYTES = 50000;
 
 const SCHEMA = [
   `create table if not exists hadith_mirror_books (
@@ -126,29 +131,43 @@ async function main() {
     );
   }
 
+  // A single book per invocation, for a run that has to finish inside a shell's own timeout: the
+  // upsert makes a repeated invocation safe, and the whole corpus takes longer than one call allows.
+  const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
+  const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean)) : null;
+
   for (const dataset of datasets) {
     // The manifest's paths are repo-relative and already carry offline-content/v1.
     const rows = JSON.parse(readFileSync(join("public", dataset.path), "utf8"));
     const book = books.find((entry) => entry.id && rows[0] && rows[0].book_id === entry.id);
     const slug = book?.slug ?? dataset.name.replace(/^hadith_/, "");
+    if (only && !only.has(slug)) continue;
     const published = rows.filter((row) => row.published === true && row.text_ar);
-    for (let i = 0; i < published.length; i += ROWS_PER_STATEMENT) {
-      const chunk = published.slice(i, i + ROWS_PER_STATEMENT);
-      const values = chunk
-        .map(
-          (row) =>
-            `(${sqlString(slug)}, ${sqlNumber(row.hadith_number)}, ${sqlString(row.text_ar)}, ` +
-            `${sqlString(row.text_en ?? null)}, ${sqlString(row.ref ?? null)}, ` +
-            `${sqlString(row.grade_ar ?? null)}, ${sqlString(row.grade_en ?? null)}, ${now})`,
-        )
-        .join(", ");
-      statements.push(
-        `insert into hadith_mirror_rows (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at) values ${values} ` +
-          `on conflict(book_slug, hadith_number) do update set text_ar = excluded.text_ar, text_en = excluded.text_en, ` +
-          `ref = excluded.ref, grade_ar = excluded.grade_ar, grade_en = excluded.grade_en, mirrored_at = excluded.mirrored_at`,
-      );
-      rowCount += chunk.length;
+    const head =
+      "insert into hadith_mirror_rows (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at) values ";
+    const tail =
+      " on conflict(book_slug, hadith_number) do update set text_ar = excluded.text_ar, text_en = excluded.text_en, " +
+      "ref = excluded.ref, grade_ar = excluded.grade_ar, grade_en = excluded.grade_en, mirrored_at = excluded.mirrored_at";
+    let packed = [];
+    let packedBytes = Buffer.byteLength(head + tail, "utf8");
+    const flush = () => {
+      if (!packed.length) return;
+      statements.push(head + packed.join(", ") + tail);
+      rowCount += packed.length;
+      packed = [];
+      packedBytes = Buffer.byteLength(head + tail, "utf8");
+    };
+    for (const row of published) {
+      const tuple =
+        `(${sqlString(slug)}, ${sqlNumber(row.hadith_number)}, ${sqlString(row.text_ar)}, ` +
+        `${sqlString(row.text_en ?? null)}, ${sqlString(row.ref ?? null)}, ` +
+        `${sqlString(row.grade_ar ?? null)}, ${sqlString(row.grade_en ?? null)}, ${now})`;
+      const tupleBytes = Buffer.byteLength(tuple, "utf8") + 2;
+      if (packed.length && packedBytes + tupleBytes > MAX_STATEMENT_BYTES) flush();
+      packed.push(tuple);
+      packedBytes += tupleBytes;
     }
+    flush();
     console.log(`  ${slug}: ${published.length} published rows`);
   }
 
@@ -158,6 +177,8 @@ async function main() {
   );
   if (DRY_RUN) return;
 
+  const longest = statements.reduce((max, statement) => Math.max(max, Buffer.byteLength(statement, "utf8")), 0);
+  console.log(`warm-hadith-mirror: largest statement ${longest} bytes (the D1 limit is 100 KB)`);
   for (const [index, statement] of statements.entries()) {
     await runSql(statement);
     if (index % 50 === 0) console.log(`  wrote ${index + 1}/${statements.length}`);
