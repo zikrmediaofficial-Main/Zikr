@@ -46,7 +46,7 @@ test("the detail read distinguishes a failure from a missing film", () => {
 });
 
 test("a mirror answer is visible to an operator", () => {
-  assert.match(service, /served \/videos\/\$\{slug\} from the D1 table mirror/);
+  assert.match(service, /served \/videos\/\$\{slug\} from the D1 videos table mirror/);
   assert.match(service, /listing served from the D1 table mirror/);
 });
 
