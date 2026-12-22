@@ -1,6 +1,7 @@
+import "server-only";
+
 import { isWorkerRuntime, readTableMirrorBody } from "@/lib/content-read-cache-d1";
 import { ServiceError } from "@/lib/types/common";
-import "server-only";
 
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 
