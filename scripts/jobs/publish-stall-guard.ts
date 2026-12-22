@@ -831,32 +831,6 @@ async function readDeployLag(): Promise<{ verdict: DeployLagVerdict; stateUnread
   }
 }
 
-/**
- * The last completed deploy run, and the conclusions of its three deploy steps.
- *
- * Null when the run or its jobs cannot be read: an unreadable deploy is not a shipped one, and it is
- * not a half deploy either - the guard stays quiet rather than closing an issue on a failed read.
- */
-async function readLastDeployShipment(): Promise<DeployShipment | null> {
-  try {
-    const runs = await githubFetch("/actions/workflows/deploy-cloudflare.yml/runs?per_page=5");
-    if (!runs) return null;
-    if (!runs.ok) throw new Error("the deploy run list answered HTTP " + runs.status);
-    const listing = (await runs.json()) as { workflow_runs?: Array<{ id?: number; status?: string | null; conclusion?: string | null; created_at?: string | null }> };
-    const last = (listing.workflow_runs ?? []).find((run) => run.status === "completed");
-    if (!last) return null;
-    const jobs = await githubFetch("/actions/runs/" + String(last.id ?? "") + "/jobs?per_page=10");
-    if (!jobs) return null;
-    if (!jobs.ok) throw new Error("the deploy job list answered HTTP " + jobs.status);
-    const jobListing = (await jobs.json()) as { jobs?: Array<{ steps?: Array<{ name?: string | null; conclusion?: string | null; status?: string | null }> }> };
-    const steps = (jobListing.jobs ?? []).flatMap((job) => job.steps ?? []);
-    return readDeployShipment({ run: last, steps });
-  } catch (error) {
-    console.log("[publish-stall-guard] deploy shipment skipped: the deploy run could not be read (" + (error instanceof Error ? error.message : String(error)) + ")");
-    return null;
-  }
-}
-
 function githubEnv() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
   const repo = configured(process.env.GITHUB_REPOSITORY);
