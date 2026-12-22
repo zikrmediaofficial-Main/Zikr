@@ -167,9 +167,39 @@ assert.equal(
   false,
   "static fallback preparation must never manufacture age approval for unreviewed stories",
 );
-assert.ok(
-  kidsContent.some((item) => item.type === "story" && item.metadata?.age_appropriate !== true),
-  "the regression fixture must include legacy/unreviewed static stories so the bypass stays covered",
+// The refusal path used to be kept exercised by requiring the SHIPPED bundle to hold one
+// unreviewed story - `kidsContent.some(item => item.type === "story" && item.metadata
+// ?.age_appropriate !== true)`. That was a guard pinned to a fixture living in the product data,
+// and on 2026-12-22 the owner approved every bundled story, so the assertion forbade the product
+// from ever being fully approved. The coverage is the property, not the bundle's contents: an
+// unreviewed story is refused, and it is refused whatever the bundle happens to hold. So the
+// unreviewed story is built here, as a legacy object with no metadata at all, and both layers are
+// driven with it - the visibility rule and the fallback preparation that must not manufacture an
+// approval for it.
+const legacyUnreviewedStory = {
+  slug: "legacy-unreviewed-story",
+  title_ar: "قصة لم تُراجع بعد",
+  title_en: "A story nobody has reviewed",
+  type: "story" as const,
+  age_group: "6-8" as const,
+  content_ar: "محتوى بلا موافقة مسجلة على السن.",
+};
+assert.equal(
+  isKidsContentPubliclyVisible(legacyUnreviewedStory),
+  false,
+  "an unreviewed legacy story must be refused by the visibility rule",
+);
+assert.equal(
+  prepareKidsFallbackContent([legacyUnreviewedStory]).length,
+  0,
+  "an unreviewed legacy story must never enter the static fallback",
+);
+assert.equal(
+  prepareKidsFallbackContent([...kidsContent, legacyUnreviewedStory]).some(
+    (item) => item.slug === "legacy-unreviewed-story",
+  ),
+  false,
+  "the fallback must drop the unreviewed story even beside an approved bundle",
 );
 assert.deepEqual(
   buildKidsStoryAgeReviewPatch({ reviewNote: "unsafe" }, true, false, "2026-11-14T13:00:00.000Z"),
