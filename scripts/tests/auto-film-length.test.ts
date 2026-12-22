@@ -74,10 +74,13 @@ assert.throws(() => resolveRenderDuration(285.048, 18, AUTO_FILM_MAX_SECONDS_DEF
 assert.throws(() => resolveRenderDuration(301, 18, QURAN_MAX_VIDEO_SECONDS), /التعليق أطول/, "a chapter past 300 s is still refused: the quran ceiling is a ceiling");
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+// The ceiling is no longer a ladder of literals in the worker: it comes from the duration table by
+// class, which is the only place a number may be written (see duration-ceilings.test.ts, which fails
+// on a literal anywhere else). This asserts the worker still reads it there rather than restating it.
 assert.match(
   worker,
-  /request\.category === "quran" \? QURAN_MAX_VIDEO_SECONDS\s*\n?\s*: autoFilmMaxSeconds\(\)/,
-  "the worker picks the ceiling by category, and the auto ceiling is the parameter rather than a literal",
+  /const maxDurationSeconds = renderEnvelopeSeconds\(resolveVideoDurationClass\(\{/,
+  "the worker picks the ceiling by class from the duration table, and the auto ceiling is the parameter rather than a literal",
 );
 assert.ok(
   worker.includes("autoFilmMaxSeconds()"),

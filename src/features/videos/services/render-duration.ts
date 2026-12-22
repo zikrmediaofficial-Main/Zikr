@@ -1,90 +1,27 @@
 /**
  * Resolve the render duration without truncating the audio track.
  *
- * Standard automated vertical videos remain limited to 60 seconds. Bounded
- * long-form ceilings are available only to server-authorized Layl and Hady programmes.
+ * The ceilings themselves live in `duration-ceilings.ts`, one table, one row per class of film, and
+ * they are re-exported here so every existing import keeps working. They were declared in this file
+ * until 2026-12-22, which is how `STORY_AUTO_VIDEO_SECONDS = 90` came to be a number no render ever
+ * used: the whitelist below held 135, 120 and the quran ceiling, so a request for 90 was clamped to
+ * the short-format cap and the declared ceiling never reached a film. Reading the whitelist from the
+ * table is what stops that repeating.
+ *
  * The 0.8s tail preserves the end of speech and the audio fade.
  */
-export const MAX_AUTO_VIDEO_SECONDS = 60;
+import { allowedRenderEnvelopeSeconds } from "./duration-ceilings";
 
-/**
- * A story carries a whole arc, so it gets its own ceiling. Al-Qasas alone runs from the river to the
- * sea, and cutting it to fit the short-format cap drops the verse people remember. Vertical video
- * runs to three minutes as a Short, so 90 seconds is not a format problem. Quran and adhkar keep 60.
- */
-export const STORY_AUTO_VIDEO_SECONDS = 90;
+export {
+  AUTO_FILM_MAX_SECONDS_DEFAULT,
+  MAX_AUTO_VIDEO_SECONDS,
+  QURAN_MAX_VIDEO_SECONDS,
+  STORY_AUTO_VIDEO_SECONDS,
+  autoFilmMaxSeconds,
+} from "./duration-ceilings";
 
-/**
- * The quran films are allowed 300 seconds, and the number comes from the recitation, not from taste.
- *
- * It was 90 because a Reel stops at 90 seconds and the same film was published to Shorts and to
- * Reels. That is a fact about the destination, and it was being held as a ceiling on the content:
- * every Murattal chapter in the source longer than 90 seconds was unflimable, which is 66 chapters of
- * a licensed, free set. The destination now decides its own surface per film - a film longer than a
- * Reel's ceiling publishes to the Page as an ordinary video instead of being dropped - so this number
- * is free to answer the only question it should: how long may a recitation film be.
- *
- * 300 and not 240, measured across the source's own durations on 2026-12-18. The distribution is
- * cliffs rather than a curve: 21 chapters at or under 90 s, 24 at 120, 31 at 180, 33 at 240, 37 at
- * 300, 46 at 420, 61 at 600. Nothing at all sits between 158 s and 240 s, so a bound in that gap buys
- * nothing, and 300 is the last bound that buys a block of chapters rather than single ones. It also
- * admits Al-Jumu'ah at 285.048 s, which is the chapter the Friday slot asks for by name and has never
- * been able to film.
- *
- * It is also exactly where the P08 QA envelope stops: that envelope accepts at most 300 seconds, so this
- * bound and that envelope meet with no margin at all. A chapter at 299.5 s passes and a chapter at
- * 300.0 s is decided by the envelope rather than by this constant. The next person to move either
- * number should move them together, and the envelope is the one that binds first.
- *
- * This is NOT the auto ceiling. AUTO_FILM_MAX_SECONDS_DEFAULT is the short-format ceiling for auto
- * films, raised from 30 to 60 on 2026-12-20 (see that constant for why),
- * and the Friday hadith ceiling stays where it is: those films are meant to be short, and a ceiling
- * that moves to fit its content is not a ceiling. A recitation film is different content and this is a
- * different number for a different reason.
- */
-export const QURAN_MAX_VIDEO_SECONDS = 300;
+import { MAX_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds } from "./duration-ceilings";
 
-/**
- * The ceiling for an auto-generated film, and it is a parameter rather than a constant in the
- * render, because it is a measurement and not a law.
- *
- * On 2026-12-17, across twenty factory films: films of 25 seconds or less had a median of 28.5
- * views, films longer than 25 seconds a median of 3.0. In that day's own batch the three films
- * were indistinguishable on every template measure and differed in length alone - 30, 41 and 49
- * seconds against 345, 120 and 72 views, in that order. So the number that moves views is the
- * one nobody had parameterised.
- *
- * This is NOT the quran ceiling. QURAN_MAX_VIDEO_SECONDS is 90 because a chapter has to stay
- * whole enough to be recognised as that chapter, and it is a different number for a different
- * reason; the two must not be collapsed into one.
- *
- * The cap refuses rather than truncates: resolveRenderDuration throws when the narration does
- * not fit, with the numbers in the message. A film cut short mid-ayah would be worse than a film
- * that failed at build where somebody can see it.
- *
- * It was 30 until 2026-12-20. The 30 came from a twenty-film views sample on 2026-12-17, and it
- * was being read as a ceiling on the content rather than on the sample. Five prophets episodes
- * carrying 42 to 46 seconds of narration were refused three times each on 2026-12-20 and landed
- * as failures. The cap is now 60, which is MAX_AUTO_VIDEO_SECONDS, the standard ceiling the render
- * already had, so the auto cap sits at that ceiling rather than below it, and the clamp in
- * autoFilmMaxSeconds refuses anything longer.
- *
- * The 60 is not his either, and this paragraph said it was until 21 December ("the product owner's
- * answer was that 30 is an old number"). No message from him sets it. It stands on the sample, on the
- * five episodes that failed at 30, and on the project's own standard ceiling - not on his word.
- */
-export const AUTO_FILM_MAX_SECONDS_DEFAULT = 60;
-
-/**
- * The ceiling the render reads, from AUTO_VIDEO_MAX_SECONDS so it can move without a deploy of
- * the constant. Anything outside 10-60 falls back to the default rather than being trusted: a
- * typo in an environment variable must not become a two-minute film or a zero-second one.
- */
-export function autoFilmMaxSeconds(raw: string | number | null | undefined = process.env.AUTO_VIDEO_MAX_SECONDS): number {
-  const value = typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
-  if (!Number.isFinite(value) || value < 10 || value > MAX_AUTO_VIDEO_SECONDS) return AUTO_FILM_MAX_SECONDS_DEFAULT;
-  return value;
-}
 
 /**
  * The speed the narration is read at, measured rather than assumed: 11 characters a second is the
@@ -137,14 +74,15 @@ export function resolveRenderDuration(
    */
   floorSeconds: number = 0,
 ): number {
-  // Only the dedicated, server-authorized programmes may opt into long-form durations.
-  // A ceiling below the standard one is honoured as given: that is how the auto films are held to
-  // AUTO_FILM_MAX_SECONDS without a second duration function. Anything at or above it keeps the
-  // 60-second standard, and the two programme ceilings stay explicit because they are authorizations
-  // rather than preferences.
-  const maxAllowed = maxDurationSeconds === 135 ? 135
-    : maxDurationSeconds === 120 ? 120
-    : maxDurationSeconds === QURAN_MAX_VIDEO_SECONDS ? QURAN_MAX_VIDEO_SECONDS
+  // Only the envelopes in the duration table may be asked for. That set used to be written here as
+  // 135, 120 and the quran ceiling, which is why a story film asking for its own declared 90 was
+  // clamped to the short-format cap and the layl programme's raised 180 was clamped to 120: the
+  // whitelist, not the constants, was deciding film length. A ceiling below the standard one is still
+  // honoured as given, which is how the auto films are held to AUTO_FILM_MAX_SECONDS without a second
+  // duration function.
+  const envelopes = allowedRenderEnvelopeSeconds();
+  const maxAllowed = envelopes.includes(maxDurationSeconds)
+    ? maxDurationSeconds
     : Math.min(MAX_AUTO_VIDEO_SECONDS, Math.max(10, Number.isFinite(maxDurationSeconds) ? maxDurationSeconds : MAX_AUTO_VIDEO_SECONDS));
   const target = Number.isFinite(targetVideoSeconds)
     ? Math.min(45, Math.max(10, targetVideoSeconds))

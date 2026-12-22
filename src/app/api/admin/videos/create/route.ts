@@ -7,6 +7,7 @@ import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { estimatedNarrationSeconds } from "@/features/videos/services/render-duration";
+import { HADY_MAX_VIDEO_SECONDS } from "@/features/videos/services/duration-ceilings";
 import { declaredLengthClass } from "@/features/videos/services/video-auto-approval";
 import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
 import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
@@ -573,7 +574,7 @@ export async function POST(request: NextRequest) {
         audience: "general",
         visualTheme: "calm",
         visualBackground: backgroundForTheme(theme as keyof typeof SHOW_TOPIC_BACKGROUNDS),
-        maxDurationSeconds: 135,
+        maxDurationSeconds: HADY_MAX_VIDEO_SECONDS,
         videoFormat: "vertical",
         resolution: "1080x1920",
         publicPath: "/videos",
@@ -627,7 +628,7 @@ export async function POST(request: NextRequest) {
     }
 
     // The two-minute Hady format is a server-validated editorial exception to the 60s Shorts cap.
-    if (content.workflow === "hady-program") content.maxDurationSeconds = 135;
+    if (content.workflow === "hady-program") content.maxDurationSeconds = HADY_MAX_VIDEO_SECONDS;
 
     const requestedAudience = normalizeVideoAudience(content.audience);
     if (!requestedAudience) {
