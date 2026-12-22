@@ -101,7 +101,9 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import {
   allTypeModes,
+  countRequestsByType,
   dayModes,
+  programmeModeType,
   resolveProgrammeSlotTime,
   typedMinutesForWeekday,
 } from "../../src/features/videos/services/studio-slot-schedule";
@@ -2980,18 +2982,31 @@ function minuteLabel(minuteOfDay: number): string {
  * exactly as it was - the factory ran four films a day for weeks before these tables existed, and a
  * misconfigured studio read is not a reason for it to stop.
  */
-async function loadStudioDayPlan(now: Date): Promise<{ dayTypes: string[] | null; typedMinutes: Map<string, number[]> }> {
+async function loadStudioDayPlan(now: Date): Promise<{
+  dayTypes: string[] | null;
+  typedMinutes: Map<string, number[]>;
+  targets: Map<string, number>;
+}> {
   try {
-    const [dayRows, slotRows] = await Promise.all([
+    const [dayRows, slotRows, settingRows] = await Promise.all([
       supabaseServerAdminRequest<Array<{ type_slugs: string[] | null }>>(
         `/rest/v1/studio_programme_days?day=eq.${cairoDateKeyFor(now)}&select=type_slugs&limit=1`,
       ),
       supabaseServerAdminRequest<Array<{ type_slug: string | null; weekday: number | null; time_local: string | null; active: boolean | null }>>(
         "/rest/v1/studio_publish_slots?select=type_slug,weekday,time_local,active&active=eq.true",
       ),
+      supabaseServerAdminRequest<Array<{ type_slug: string; daily_target: number | null; active: boolean | null }>>(
+        "/rest/v1/studio_type_settings?select=type_slug,daily_target,active",
+      ),
     ]);
+    const targets = new Map<string, number>();
+    for (const row of settingRows ?? []) {
+      if (row.active === false) continue;
+      if (typeof row.daily_target === "number") targets.set(row.type_slug, row.daily_target);
+    }
     return {
       dayTypes: dayRows?.[0]?.type_slugs ?? null,
+      targets,
       typedMinutes: typedMinutesForWeekday(
         (slotRows ?? []).map((row) => ({
           type_slug: row.type_slug ?? "",
@@ -3007,7 +3022,7 @@ async function loadStudioDayPlan(now: Date): Promise<{ dayTypes: string[] | null
       "[video-worker] could not read the studio day plan; the programme runs exactly as it did:",
       error instanceof Error ? error.message : error,
     );
-    return { dayTypes: null, typedMinutes: new Map() };
+    return { dayTypes: null, typedMinutes: new Map(), targets: new Map() };
   }
 }
 
@@ -3053,8 +3068,8 @@ export async function seedAutomatedVideoRequests(
   // the thing that seeded them. It no longer seeds one (19 Dec 2026): a promo is rendered from the
   // library, so there is no promo key for a campaign to slip past the daily ceiling. Rows of that
   // shape already in the table are still counted, because this query is the table.
-  const dailyRows = await supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null }>>(
-    `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key&limit=1000`,
+  const dailyRows = await supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null; category: string | null }>>(
+    `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key,category&limit=1000`,
   );
   const quotaInventoryRows = [...new Map(
     (dailyRows ?? []).map((row) => [row.id, row] as const),
@@ -3124,6 +3139,8 @@ export async function seedAutomatedVideoRequests(
     ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: allowed, dayTypes: studioDay.dayTypes })
     : null;
   const typedTimesTaken = new Map<string, number>();
+  // Films each type has already been asked for today, counted from the quota read rather than a second query.
+  const perTypeToday = countRequestsByType(dailyRows ?? []);
 
   for (let i = 0; i < allowed; i += 1) {
     let branchKey = "";
@@ -3164,6 +3181,23 @@ export async function seedAutomatedVideoRequests(
       );
     }
     const publishMinuteOfDay = slotTime.minuteOfDay;
+    // A type's own daily target, when it sets one, caps that type and nothing else. No target is no cap: the
+    // global ceiling above still governs, so a type without a number behaves exactly as it did.
+    const targetType = programmeModeType(mode);
+    const typeTarget = targetType ? studioDay.targets.get(targetType) : undefined;
+    if (targetType && typeof typeTarget === "number" && (perTypeToday.get(targetType) ?? 0) >= typeTarget) {
+      console.log(
+        `[video-worker] type ${targetType} has reached its daily target of ${typeTarget} on ${cairoDateKeyFor(now)}; ` +
+          `its slot is skipped and the reason is recorded rather than the type being made anyway.`,
+      );
+      await recordSkip({
+        branch: targetType,
+        automationKey: `daily-target:${targetType}:${cairoDateKeyFor(now)}:${i}`,
+        reasonAr: `النوع ${targetType} وصل إلى هدفه اليومي (${typeTarget}) في ${cairoDateKeyFor(now)}؛ الفتحة تُترك لليوم التالي بدل تجاوز الهدف.`,
+        refusedIds: [],
+      });
+      continue;
+    }
     const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
 
     let payload: Record<string, unknown>;
@@ -4019,6 +4053,7 @@ export async function seedAutomatedVideoRequests(
       console.log(`[video-worker] ${key}: ${describeFilmSeedCollision(filmCollision, seedFilmHash)}.`);
       continue;
     }
+    if (targetType) perTypeToday.set(targetType, (perTypeToday.get(targetType) ?? 0) + 1);
     if (engineConfig().dryRun) {
       console.log(`[template-video] dry-run planned ${key} (${contentHash.slice(0, 12)})`);
       created += 1;

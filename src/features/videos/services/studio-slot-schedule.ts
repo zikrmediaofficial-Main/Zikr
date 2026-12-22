@@ -242,3 +242,29 @@ export function swappedDayTypes(input: {
 export function allTypeModes(seriesProgramme: boolean): number[] {
   return seriesProgramme ? [0, 3, 0, 3] : [0, 1, 2, 3, 4, 5];
 }
+
+/**
+ * How many films of each type were already asked for today.
+ *
+ * Counted from the rows the worker already reads for the daily quota, so a per-type target costs no extra
+ * request. A failed or cancelled request is not a film and does not count against a type's target: it never
+ * became one, and letting it spend the type's day is how a target turns into a silent stop.
+ *
+ * KNOWN SEAM, written here so it is found before it bites: this counts `video_generation_requests.category`,
+ * which is the category the worker writes, not the type slug. They agree for quran, hadith, dua, adhkar and
+ * story. The kids mode writes a kids category and has no studio_types row, so a daily target set on kids
+ * would look like it worked and would not bind. Nothing can set one today because the panel offers no kids
+ * row; if kids ever gets a type row, this function is the thing to fix, not the screen.
+ */
+export function countRequestsByType(
+  rows: readonly { category?: string | null; status?: string | null }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const type = typeof row.category === "string" ? row.category.trim() : "";
+    if (!type) continue;
+    if (row.status === "failed" || row.status === "cancelled") continue;
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return counts;
+}
