@@ -70,8 +70,10 @@ export const EXPECTED_PLATFORM_PAGES = 250;
 // and one disconnect under /api/profile/publish/[provider], and the creator OAuth callback under
 // /api/social/publish/[provider]/callback. Each provider shares the handler rather than getting a
 // route of its own, so three platforms cost three routes and not nine.
-// The newest is /api/admin/video/types/[slug]: the PATCH that saves one type's plan, look and times.
-export const EXPECTED_PLATFORM_APIS = 114;
+// The newest is /api/admin/video/programme-day: the POST that swaps one of a day's four video types for
+// another. It is a route rather than a field on the type route because a swap is a fact about a day, and a
+// type's own row must not carry a decision that expires tonight.
+export const EXPECTED_PLATFORM_APIS = 115;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
