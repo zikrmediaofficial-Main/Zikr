@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { stripComments } from "../lib/source-code.mjs";
+
 // The owner asked for a marker on each type showing what was already generated and what was already
 // published. A marker is only worth having if it is read from the factory's own record of what it was
 // asked for, so the reads and the labels are asserted against the source rather than a comment.
-const loader = readFileSync("src/features/admin/video-types/load-type-panel.ts", "utf8");
+// Read through stripComments: a guard satisfied by a comment is a guard satisfied by writing about the thing
+// instead of doing it, and this repository has a test that fails a guard which does not strip.
+const loader = stripComments(readFileSync("src/features/admin/video-types/load-type-panel.ts", "utf8"));
 assert.match(
   loader,
   /video_generation_requests\?select=id,category,status,created_at,automation_key&order=created_at\.desc&limit=80/,
@@ -13,7 +17,7 @@ assert.match(
 assert.match(loader, /recentFilms/, "the panel must group those rows per type");
 assert.match(loader, /slice\(0, 4\)/, "a type shows a few films, not its whole history");
 
-const client = readFileSync("src/features/admin/video-types/type-rows-client.tsx", "utf8");
+const client = stripComments(readFileSync("src/features/admin/video-types/type-rows-client.tsx", "utf8"));
 for (const label of ["منشور", "مولّد، لم يُنشر", "في الطابور", "فشل"]) {
   assert.ok(client.includes(label), `the row must show the state «${label}»`);
 }
