@@ -1,4 +1,4 @@
-// resource-gate: cost requests=5 bytes=44000
+// resource-gate: cost requests=6 bytes=50000
 //
 // Four reads behind one view: the type panel, the publish times, the templates, and the khatmah units with
 // their plan and surah embedded in each row. The plan's progress and its next units are counted from that one
@@ -217,6 +217,7 @@ export default async function AdminVideoTypesPage() {
             rows={snapshot.types.value}
             publishTimes={snapshot.publishTimes}
             templates={snapshot.templates}
+            recentFilms={snapshot.recentFilms}
           />
         )}
       </section>
