@@ -41,16 +41,22 @@ export type CompanionStory = {
   order_num: number | null;
 };
 
+// The value is the slug the page is BUILT at, so it must be the canonical slug
+// the redirect aliases point to, never the alias itself. The fallback list is
+// what generateStaticParams uses when the database read fails, so an alias here
+// produces a page that only exists to redirect to a page nobody generated: the
+// reader follows a 301 to a 404. Aliases live in scripts/generate-surah-redirects.mjs
+// and are redirects only, not pages.
 const STATIC_COMPANION_SLUGS: Record<string, string> = {
   "أبو بكر الصديق": "abu-bakr",
-  "عمر بن الخطاب": "umar-ibn-al-khattab",
+  "عمر بن الخطاب": "umar-ibn-khattab",
   "علي بن أبي طالب": "ali-ibn-abi-talib",
   "عثمان بن عفان": "uthman-ibn-affan",
-  "خالد بن الوليد": "khalid-ibn-al-walid",
+  "خالد بن الوليد": "khalid-ibn-walid",
   "بلال بن رباح": "bilal-ibn-rabah",
   "سلمان الفارسي": "salman-al-farisi",
   "عبد الله بن عباس": "abdullah-ibn-abbas",
-  "أبو هريرة": "abu-hurayrah",
+  "أبو هريرة": "abu-huraira",
   "سعد بن أبي وقاص": "saad-ibn-abi-waqqas",
 };
 
