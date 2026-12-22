@@ -42,7 +42,7 @@ psql=(docker exec -i "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d
 docker cp "$FIXTURES_CSV" "$CONTAINER_NAME:/tmp/fixtures.csv"
 docker exec "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d zikr_recitation_guard_test \
   -c "\copy recitation_guard_fixtures (id, content, ts_states, why) from '/tmp/fixtures.csv' with (format csv, header true)"
-"${psql[@]}" -f /workspace/supabase/migrations/20261222150000_video_request_states_its_recitation.sql
+"${psql[@]}" -f /workspace/supabase/migrations/20261222170000_video_request_states_its_recitation.sql
 "${psql[@]}" -f /workspace/scripts/tests/recitation-guard-drift.integration.sql
 
 echo "Recitation declaration drift test passed: the TypeScript definition and the SQL restatement agree."
