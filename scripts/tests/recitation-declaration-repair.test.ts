@@ -53,16 +53,31 @@ if (narration.kind === "write") {
   assert.equal(narration.declaration.recitationDeclarationDerivedFrom, "narration-provenance");
 }
 
-// A URL on a host the register records resolves to that source, and the declaration says where it came from.
+// A URL on a host the register records resolves to that source - and a source is only half a declaration.
+// The register names two hosts for the Commons source, so the host answers "whose recording is this"; the
+// chapter has to come from the row, because a Wikimedia filename ("105.ogg") is not a chapter address the
+// register can read. This fixture carries the row's own surah, which is what a quran row does.
 const recorded = repairDeclarationForRow({
-  content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },
+  content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg", surah: 105 },
   now,
 });
 assert.equal(recorded.kind, "write");
 if (recorded.kind === "write") {
   assert.ok(APPROVED_RECITATION_SOURCE_IDS.has(String(recorded.declaration.recitationSourceId)));
+  assert.deepEqual(recorded.declaration.recitationChapters, [105]);
   assert.equal(recorded.declaration.recitationDeclarationDerivedFrom, "audio-url");
 }
+
+// The same URL with no chapter anywhere is NOT written, and this is the case the first version of this
+// file got wrong: the host resolves the source, the chapter does not exist, and inventing one would be the
+// repair guessing at exactly the thing the rule says it must not guess. The census reports it as
+// no-chapter so the residue is visible rather than absorbed.
+const recordedNoChapter = repairDeclarationForRow({
+  content: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },
+  now,
+});
+assert.equal(recordedNoChapter.kind, "unresolved");
+assert.equal(recordedNoChapter.kind === "unresolved" ? recordedNoChapter.code : null, "no-chapter");
 
 // A host the register does not record is not a declaration waiting to be written.
 const unknownHost = repairDeclarationForRow({
