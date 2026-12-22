@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import {
   CACHEABLE_DETAIL_ROOTS,
   CACHEABLE_HUBS,
-  KIDS_CONTENT_SLUG_PREFIXES,
+  KIDS_PRIVATE_SCREENS,
   cacheTtlSeconds,
   cacheablePublicPath,
   carriesReaderIdentity,
@@ -63,11 +63,13 @@ assert.equal(cacheTtlSeconds("/stories/the-cave"), 86_400, "a story page keeps t
 assert.equal(cacheTtlSeconds("/en/stories/the-cave"), 86_400, "the English story page too");
 assert.equal(cacheTtlSeconds("/quran/1/1"), 21_600, "a verse page keeps six hours, the edge's own content TTL");
 assert.equal(cacheTtlSeconds("/en/quran/2/255"), 21_600, "the English verse page too");
+assert.equal(cacheTtlSeconds("/kids/wudu-steps"), 3_600, "a kids content page keeps an hour, not a day");
+assert.equal(cacheTtlSeconds("/en/kids/story-ibrahim"), 3_600, "the English kids page too");
 assert.equal(cacheTtlSeconds("/quran"), 86_400, "the Qur'an hub keeps the day: it is a catalogue, not a page with edited text on it");
 assert.equal(cacheTtlSeconds("/stories"), 86_400, "the stories hub keeps the day");
 
 assert.deepEqual(
-  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),
+  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.excludedSlugs ?? null]),
   [
     ["/hadith/", 2, null], ["/en/hadith/", 2, null],
     ["/dua/", 1, null], ["/en/dua/", 1, null],
@@ -76,17 +78,22 @@ assert.deepEqual(
     ["/prophets/", 1, null], ["/en/prophets/", 1, null],
     ["/library/", 2, null], ["/en/library/", 2, null],
     ["/mushaf/", 1, null], ["/en/mushaf/", 1, null],
-    ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
+    ["/kids/", 1, KIDS_PRIVATE_SCREENS], ["/en/kids/", 1, KIDS_PRIVATE_SCREENS],
     ["/quran/", 2, null], ["/en/quran/", 2, null],
     ["/stories/", 1, null], ["/en/stories/", 1, null],
   ],
   "the detail roots and their depths must be exactly these",
 );
 
+// The kids rule is an exclusion list, not a prefix list, and this is the assertion that keeps it
+// that way. A prefix list admits only what someone predicted: on 2026-12-22 the six families left
+// /kids/wudu-steps - a bundled item, served to readers - outside the cache, so it cost a Worker
+// invocation per visitor for a reason nobody chose. Adding a seventh prefix would have hidden the
+// same hole for the next item.
 assert.deepEqual(
-  [...KIDS_CONTENT_SLUG_PREFIXES],
-  ["story-", "game-", "quiz-", "activity-", "zikr-kids-", "memorize-"],
-  "the kids cache admits these six content families and nothing else",
+  [...KIDS_PRIVATE_SCREENS],
+  ["parent-dashboard", "progress", "achievements", "videos"],
+  "the kids cache refuses exactly these private screens and admits every other depth-1 slug",
 );
 
 // The Qur'an tree, and the depth that is deliberately refused: /mushaf/2 is a surah and is served
@@ -103,12 +110,12 @@ for (const hub of CACHEABLE_HUBS) {
 }
 
 // Every root is admitted at every depth it declares, in both trees.
-for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
+for (const { root, maxDepth, excludedSlugs } of CACHEABLE_DETAIL_ROOTS) {
   for (let depth = 1; depth <= maxDepth; depth += 1) {
     // A root with a slug allowlist only admits paths whose first segment matches one of the
     // prefixes, so the synthetic slug has to be a prefix match for the depth case to mean
     // anything.
-    const first = slugPrefixes ? `${slugPrefixes[0]}seg1` : "seg1";
+    const first = excludedSlugs ? "a-public-screen" : "seg1";
     const segments = [first, ...Array.from({ length: depth - 1 }, (_, i) => `seg${i + 2}`)];
     const path = root + segments.join("/");
     assert.equal(cacheablePublicPath(path), true, `${path} is within ${root} at depth ${depth}`);
@@ -116,7 +123,7 @@ for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
   // And the other direction, for every root: one segment deeper than the root declares is refused.
   // Asserting only the admitted depth is how a maxDepth of 3 gets written where 2 was meant and
   // nothing notices - the path that should be refused is never asked about.
-  const tooDeepFirst = slugPrefixes ? `${slugPrefixes[0]}seg1` : "seg1";
+  const tooDeepFirst = excludedSlugs ? "a-public-screen" : "seg1";
   const tooDeep = root + [tooDeepFirst, ...Array.from({ length: maxDepth }, (_, i) => `seg${i + 2}`)].join("/");
   assert.equal(
     cacheablePublicPath(tooDeep),
@@ -150,6 +157,13 @@ for (const path of [
   "/kids/zikr-kids-expansion-15",
   "/kids/memorize-al-falaq",
   "/en/kids/story-sharing-water",
+  // The slug that the old prefix list refused, measured dark on 2026-12-22, plus the other public
+  // screens at the same depth. None of them starts with one of the six old prefixes.
+  "/kids/wudu-steps",
+  "/en/kids/wudu-steps",
+  "/kids/audio",
+  "/kids/games",
+  "/kids/adventures",
 ]) {
   assert.equal(cacheablePublicPath(path), true, `${path} must be cacheable`);
 }
@@ -162,13 +176,11 @@ for (const path of [
   "/kids/parent-dashboard",
   "/kids/progress",
   "/kids/achievements",
-  "/kids/audio",
-  "/kids/puzzle",
   "/kids/videos",
-  "/kids/games",
-  "/kids/adventures",
   "/en/kids/parent-dashboard",
   "/en/kids/progress",
+  "/en/kids/achievements",
+  "/en/kids/videos",
   // A deeper kids route is not a content page either.
   "/kids/videos/scene-one",
 ]) {

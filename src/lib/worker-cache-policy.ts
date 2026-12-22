@@ -6,22 +6,29 @@
 // wrong reader, and no amount of reading the source proves which paths it admits.
 
 /**
- * The kids content families, and only those.
+ * The kids screens that must never be cached, named one by one.
  *
- * /kids/<slug> is one route with a wildcard, so a root with a depth admits every sibling of
- * it as well: parent-dashboard, progress and achievements live at the same depth and render a
- * child's own state. A shared cache holding one of those is a worse bug than the 1102 it
- * would fix, so the kids roots carry a slug allowlist instead of a depth alone. These six
- * prefixes are the content pages: they build from the story, activity and game content and
- * are identical for every reader.
+ * /kids/<slug> is one route with a wildcard, so a depth alone admits every sibling of the content
+ * pages too: parent-dashboard, progress and achievements live at the same depth and render a
+ * child's own state. A shared cache holding one of those is a worse bug than the 1102 it would fix,
+ * so they are excluded by name.
+ *
+ * This replaced a list of six content prefixes (story-, game-, quiz-, activity-, zikr-kids-,
+ * memorize-) on 2026-12-22. A prefix list admits what someone predicted and refuses everything
+ * else, so /kids/wudu-steps - a bundled item, served to readers - fell outside it purely because
+ * its slug does not start with one of the six, and paid a Worker invocation for every visitor. An
+ * exclusion list fails closed on the things that must never be cached, which is the direction that
+ * matters; the worst case of a missing entry here is one uncached page, and the worst case of a
+ * missing prefix there was a permanent per-visitor cost.
+ *
+ * /kids/videos stays excluded because it is the one depth-1 screen declared force-dynamic and its
+ * reader independence has not been measured. Nothing is lost by waiting: it is one page.
  */
-export const KIDS_CONTENT_SLUG_PREFIXES: readonly string[] = [
-  "story-",
-  "game-",
-  "quiz-",
-  "activity-",
-  "zikr-kids-",
-  "memorize-",
+export const KIDS_PRIVATE_SCREENS: readonly string[] = [
+  "parent-dashboard",
+  "progress",
+  "achievements",
+  "videos",
 ];
 
 /**
@@ -29,10 +36,10 @@ export const KIDS_CONTENT_SLUG_PREFIXES: readonly string[] = [
  * path segments may follow the root: /videos/<slug> is one, /hadith/<book>/<number> is two.
  * Anything deeper is not a route this app serves and has no business in a cache.
  *
- * `slugPrefixes` narrows a root further: the first segment has to start with one of them. It
+ * `excludedSlugs` narrows a root the other way: the first segment must not be one of them. It
  * exists for the kids tree, where the content pages and the per-child pages are siblings.
  */
-export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number; slugPrefixes?: readonly string[] }> = [
+export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number; excludedSlugs?: readonly string[] }> = [
   { root: "/hadith/", maxDepth: 2 },
   { root: "/en/hadith/", maxDepth: 2 },
   { root: "/dua/", maxDepth: 1 },
@@ -52,9 +59,10 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   // The kids content pages. Every one of them rendered on the Worker for each visit, at
   // 10.4 to 28.0 ms of CPU against a 10 ms allowance, which is what served readers a
   // Cloudflare 1102 page instead of a story. They are identical for every reader and change
-  // only when the content publishes, so they are exactly what this cache is for.
-  { root: "/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
-  { root: "/en/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
+  // only when the content publishes, so they are exactly what this cache is for. Every depth-1
+  // slug is admitted except the private screens named above.
+  { root: "/kids/", maxDepth: 1, excludedSlugs: KIDS_PRIVATE_SCREENS },
+  { root: "/en/kids/", maxDepth: 1, excludedSlugs: KIDS_PRIVATE_SCREENS },
   // The verse page. /quran was cached as a hub and /quran/<surah>/<ayah> was in no list at all, so
   // every verse page was a Worker render on every visit: measured 2026-12-22, it answered 200 at
   // 18:15 and 503 at 18:28 while its own index kept serving from the asset layer. Two segments is
@@ -127,6 +135,12 @@ export function cacheTtlSeconds(pathname: string): number {
   // A story page keeps the day: its rows change only when something publishes, and a publish
   // retires every entry through the version token, so the TTL is a backstop and not the mechanism.
   if (path.startsWith("/stories/") || path.startsWith("/en/stories/")) return 86_400;
+  // A kids content page keeps an hour. The card it renders when its read fails carries
+  // data-zikr-unavailable, and the store refuses that body outright, so this number only bounds a
+  // hypothetical: a card that ever renders without the marker. An hour bounds it, and the cost being
+  // amortised is per colo per hour rather than per visitor. Sixty seconds was the earlier number and
+  // it was chosen against a header that turned out not to be what stores the entry.
+  if (path.startsWith("/kids/") || path.startsWith("/en/kids/")) return 3_600;
   // A verse page keeps six hours, which is the number the edge already holds a content page for
   // during the Supabase restriction (next.config.ts, s-maxage=21600). The verse text cannot drift,
   // but the tafsir on the same page is edited in the database, and a correction should not sit in
@@ -148,15 +162,16 @@ export function normalisePath(pathname: string): string {
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
   if (CACHEABLE_HUBS.includes(path)) return true;
-  for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
+  for (const { root, maxDepth, excludedSlugs } of CACHEABLE_DETAIL_ROOTS) {
     if (!pathname.startsWith(root)) continue;
     const rest = pathname.slice(root.length).split("/").filter(Boolean);
     if (rest.length < 1 || rest.length > maxDepth) continue;
-    if (!slugPrefixes) return true;
-    // The first segment decides: a prefix match admits the content pages, and a sibling at
-    // the same depth that is not one of them stays out of the cache.
+    if (!excludedSlugs) return true;
+    // The first segment decides: every sibling at this depth is admitted unless it is one of
+    // the private screens, which render a child's own state.
     const first = rest[0] ?? "";
-    if (slugPrefixes.some((prefix) => first.startsWith(prefix))) return true;
+    if (excludedSlugs.includes(first)) continue;
+    return true;
   }
   return false;
 }
