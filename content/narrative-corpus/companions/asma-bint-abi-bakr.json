@@ -1,0 +1,83 @@
+{
+  "kind": "companion",
+  "slug": "asma-bint-abi-bakr",
+  "name": "أسماء بنت أبي بكر",
+  "span_note": "صحيح البخاري أحاديث ٢٦٢٠، ٣٩٠٥، ٥٩٣٥ (كتاب الهجرة والأدب والمناقب).",
+  "bio_ar": "أسماء بنت أبي بكر الصديق رضي الله عنها، أخت عائشة، من أوائل من أسلم بمكة، شهدت تجهيز النبي ﷺ وأبيها للهجرة فقطعت نطاقها لتربط به الجراب فسُمّيت ذات النطاقين، وروت عن النبي ﷺ في صلة الأم المشركة وفي أحكام النساء. وهذا المدخل يروي ما ثبت من محطاتها في الصحيح بإحالته.",
+  "metadata": {
+    "editorial": true,
+    "references": [
+      {
+        "title_ar": "صحيح البخاري — أسماء بنت أبي بكر في الهجرة وصلتها لأمها",
+        "locator_ar": "أحاديث ٢٦٢٠، ٣٩٠٥، ٥٩٣٥",
+        "url": "https://sunnah.com/bukhari:2620",
+        "source_type": "hadith",
+        "note_ar": "كل رقم مفتوح في جدول الحديث في الموقع نفسه."
+      }
+    ],
+    "source_policy": "hadith_primary",
+    "editorial_scope": "narrative_corpus_cited",
+    "source_verified": true,
+    "editorial_status": "published",
+    "content_depth_version": 2
+  },
+  "verify_sources": [
+    "bukhari:2620",
+    "bukhari:3905",
+    "bukhari:5935"
+  ],
+  "stations": [
+    {
+      "order": 1,
+      "title": "ذات النطاقين: ليلة الهجرة",
+      "title_en": "The Two Girdles",
+      "type": "الهجرة",
+      "en": "She cut her girdle to tie the provision bag for the Prophet and her father, and that is how she got her name.",
+      "body": "قالت عائشة في خبر الهجرة: «فجهّزناهما أحثّ الجهاز، وصنعنا لهما سفرةً في جراب، فقطعت أسماء بنت أبي بكر قطعةً من نطاقها فربطت به على فم الجراب، فبذلك سُمّيت ذات النطاق» (صحيح البخاري، حديث ٣٩٠٥). فالخبر لا يجعل لها موقفًا في القتال ولا في الولاية، بل يجعل لها يدًا في التجهيز: قطعة قماشٍ من ثوبها ربطت بها زاد الطريق، وصار ذلك اسمها الذي تُعرف به.",
+      "event_type": "narration"
+    },
+    {
+      "order": 2,
+      "title": "«صِلي أمك»",
+      "title_en": "Keep Ties with Your Mother",
+      "type": "الصلة",
+      "en": "Her mother came to her as a polytheist, and the Prophet told her to keep the tie.",
+      "body": "قالت أسماء: «قدمت عليّ أمي وهي مشركة في عهد رسول الله ﷺ، فاستفتيت رسول الله ﷺ، قلت: إن أمي قدمت وهي راغبة، أفأصل أمي؟ قال: نعم، صلي أمك» (صحيح البخاري، حديث ٢٦٢٠). والحديث يثبت أن الصلة لا تُقطع بالخلاف في الدين، وأن البرّ هنا لم يُعلَّق بإسلام الأم.",
+      "event_type": "narration"
+    },
+    {
+      "order": 3,
+      "title": "من فقه النساء: روايتها عن الوصل",
+      "title_en": "Narrating Rulings for Women",
+      "type": "الرواية",
+      "en": "A woman asked about joining her daughter's hair, and Asma carried the Prophet's answer.",
+      "body": "روت أسماء أن امرأة جاءت إلى رسول الله ﷺ فقالت: إني أنكحت ابنتي، ثم أصابها شكوى فتمرّق رأسها، وزوجها يستحثّني بها، أفأصل رأسها؟ «فسبّ رسول الله ﷺ الواصلة والمستوصلة» (صحيح البخاري، حديث ٥٩٣٥). فليست روايتها في بابٍ واحد، بل في أبوابٍ تسأل عنها النساء، وهي تنقل الجواب كما سمعته لا كما يهواه السائل.",
+      "event_type": "narration"
+    },
+    {
+      "order": 4,
+      "title": "الدروس: البرّ قبل الخلاف، والأمانة في النقل",
+      "title_en": "Lessons",
+      "type": "الدروس",
+      "en": "What her life teaches about duty to a non-Muslim parent and about carrying a ruling honestly.",
+      "body": "تُقرأ سيرة أسماء على وجهين: أن الصلة والبرّ لا يسقطان بالاختلاف في الدين، فقد أُمرت أن تصل أمها المشركة. وأن من حمل علمًا حمل أمانته: نقلت الجواب الذي فيه تسبيبٌ لمن سألت عن الوصل، ولم تُلِنْه. وفي اسمها نفسه درسٌ صغير: أن التاريخ يحفظ الأعمال الصغيرة إذا كانت في موضعها. وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا.",
+      "event_type": "lessons"
+    }
+  ],
+  "reviewed_against_range": [
+    {
+      "work": "صحيح البخاري",
+      "from": "حديث ٢٦٢٠",
+      "to": "حديث ٥٩٣٥",
+      "reviewed_at": "2026-12-21",
+      "reviewer": "instinct-agent"
+    }
+  ],
+  "sources": [
+    {
+      "work": "صحيح البخاري",
+      "locator": "أحاديث ٢٦٢٠، ٣٩٠٥، ٥٩٣٥",
+      "url": "https://sunnah.com/bukhari:2620"
+    }
+  ]
+}
