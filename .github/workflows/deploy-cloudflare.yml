@@ -2591,6 +2591,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The same date, the same decision, as the mint step and the admin sweep above. Read here
+          # because this step is where a held check would otherwise cost a deploy.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: |
           # Both Workers or neither. The admin Worker serves /admin from a build whose client
           # chunks live in the public Worker's asset set, so rolling back one and leaving the
@@ -2607,8 +2610,31 @@ jobs:
           if [ "${{ steps.worker_answers.outcome }}" = "failure" ]; then cause="the Worker did not answer"; fi
           if [ "${{ steps.guard.outcome }}" = "failure" ]; then cause="${cause:+${cause}; }the post-deploy guard failed"; fi
           if [ "${{ steps.contrast.outputs.verdict }}" = "fail" ]; then cause="${cause:+${cause}; }the deployed contrast sweep measured a regression: ${{ steps.contrast.outputs.reason }}"; fi
-          if [ "${{ steps.admin_contrast.outputs.verdict }}" = "fail" ]; then cause="${cause:+${cause}; }the admin contrast sweep measured a regression"; fi
+          # A CHECK THE RESTRICTION PREVENTED FROM RUNNING IS HELD, NOT FAILED, 2026-12-22.
+          #
+          # The owner's decision holds the admin panel and its auth shut until 6 January 2027, and
+          # /auth/v1/token answers 402 to the password grant, so the admin sweep cannot mint a
+          # session. That is a check that could not run, not a build that is worse, and this step's
+          # whole job is to undo a measured regression. So the hold is asked directly - the same
+          # module, the same date, the same sentence as the mint step and the sweep - and a held
+          # admin check is struck from the cause list before anything rolls back. The run stays red
+          # under that check's own name, which is where a reader should meet it.
+          admin_hold=$(node scripts/ci/restriction-hold.mjs --state --hold-until "${ADMIN_SWEEP_HOLD_UNTIL:-}")
+          if [ "${{ steps.admin_contrast.outputs.verdict }}" = "fail" ]; then
+            if [ "${admin_hold}" = "held" ]; then
+              echo "::warning::The admin contrast sweep reported a regression, but the admin surface is HELD until ${ADMIN_SWEEP_HOLD_UNTIL}: the auth endpoint answers 402, so that sweep could not sign in and its verdict is not a measurement of this build. Struck from the rollback; production stands."
+            else
+              cause="${cause:+${cause}; }the admin contrast sweep measured a regression"
+            fi
+          fi
           echo "rolling back because: ${cause:-nothing named a cause, which is itself a defect in this step}"
+          # THE PROPERTY THIS STEP EXISTS FOR, IN ONE LINE: a deploy is rolled back only for a
+          # measured regression in the deployed build, never for a check the restriction prevented
+          # from running. If every input was struck, there is nothing here to undo.
+          if [ -z "${cause}" ]; then
+            echo "::notice::No post-deploy check measured a regression in this build, so nothing is rolled back. A held or unmeasured check fails the run under its own name and leaves production alone."
+            exit 0
+          fi
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
