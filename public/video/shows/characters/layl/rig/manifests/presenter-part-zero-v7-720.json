@@ -1,20 +1,15 @@
 {
  "id": "hikayat-salem-ep1-presenter-part-zero-v7",
- "out": "/downloads/hikayat-salem-ep1-presenter-part-zero-v7-720.mp4",
+ "out": "outputs/hikayat-salem-ep1-presenter-part-zero-v7-720.mp4",
  "plates": {
-  "wide": "/downloads/plate-wide-4k.png",
-  "medium": "/downloads/plate-medium-4k.png"
+  "wide": "public/video/shows/characters/layl/rig/inputs/plates/plate-wide-4k.png",
+  "medium": "public/video/shows/characters/layl/rig/inputs/plates/plate-medium-4k.png"
  },
  "character": {
   "bust": "assets/characters/layl/rig/layl-resting.png",
   "seated": "assets/characters/layl/rig/layl-seated-full.png",
   "standing": "assets/characters/layl/rig/layl-standing-full.png",
-  "mouths": {
-   "small": "/downloads/presenter-layer/mouth/mouth-small.png",
-   "mid": "/downloads/presenter-layer/mouth/mouth-mid.png",
-   "wide": "/downloads/presenter-layer/mouth/mouth-wide.png",
-   "blink": "/downloads/state-blink.png"
-  }
+  "mouths": {}
  },
  "face": {
   "region": [
@@ -54,40 +49,40 @@
   "turn_empty": 560
  },
  "audio": {
-  "z3-1": "/downloads/z3-1-f8d198b3.wav",
-  "z3-2": "/downloads/z3-2-a5d37739.wav",
-  "z3-3": "/downloads/z3-3-8ce5b8ff.wav",
-  "z4-1": "/downloads/z4-1-b9b3a572.wav",
-  "z5-1": "/downloads/z5-1-f5a04b51.wav",
-  "f2-1": "/downloads/f2-1-c51a21c3.wav",
-  "f2-2": "/downloads/f2-2-7e1ab9a7.wav",
-  "f3-1": "/downloads/f3-1-598fcbb2.wav"
+  "z3-1": "public/video/shows/characters/layl/rig/inputs/narration/z3-1-f8d198b3.wav",
+  "z3-2": "public/video/shows/characters/layl/rig/inputs/narration/z3-2-a5d37739.wav",
+  "z3-3": "public/video/shows/characters/layl/rig/inputs/narration/z3-3-8ce5b8ff.wav",
+  "z4-1": "public/video/shows/characters/layl/rig/inputs/narration/z4-1-b9b3a572.wav",
+  "z5-1": "public/video/shows/characters/layl/rig/inputs/narration/z5-1-f5a04b51.wav",
+  "f2-1": "public/video/shows/characters/layl/rig/inputs/narration/f2-1-c51a21c3.wav",
+  "f2-2": "public/video/shows/characters/layl/rig/inputs/narration/f2-2-7e1ab9a7.wav",
+  "f3-1": "public/video/shows/characters/layl/rig/inputs/narration/f3-1-598fcbb2.wav"
  },
  "lines": [
   {
    "wav": "z3-1",
    "at": 9.4,
-   "track": "/downloads/tracks6/z3-1.json"
+   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z3-1.json"
   },
   {
    "wav": "z3-2",
    "at": 13.58,
-   "track": "/downloads/tracks6/z3-2.json"
+   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z3-2.json"
   },
   {
    "wav": "z3-3",
    "at": 22.2,
-   "track": "/downloads/tracks6/z3-3.json"
+   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z3-3.json"
   },
   {
    "wav": "z4-1",
    "at": 30.3,
-   "track": "/downloads/tracks6/z4-1.json"
+   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z4-1.json"
   },
   {
    "wav": "z5-1",
    "at": 43.7,
-   "track": "/downloads/tracks6/z5-1.json"
+   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z5-1.json"
   }
  ],
  "shots": [
@@ -320,5 +315,9 @@
     540
    ]
   }
+ },
+ "_doc": {
+  "outputs": "Renders are written to outputs/, which is ignored. A manifest names a product, not a path in the tree.",
+  "default_character_mouths": "The top-level character.mouths block was vestigial: every shot resolves to characters.neutral, which carries its own mouths from the drawings. Proven by rendering stills at t=10.00 and t=32.00 with those four paths pointed at a missing directory - byte-identical, max|diff| 0."
  }
 }
