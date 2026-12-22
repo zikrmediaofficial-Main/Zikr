@@ -287,6 +287,15 @@ jobs:
     concurrency:
       group: zikr-production-mutation
       cancel-in-progress: false
+    # WHAT SHIPPED, for the run's conclusion to read. A job's conclusion cannot tell "the public
+    # Worker deployed and the admin Worker did not" from "nothing deployed", and on 2026-12-22 that
+    # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
+    # serving 3a90279d. The colour job reads these, not the job's colour.
+    outputs:
+      public_worker: ${{ steps.deploy.outcome }}
+      admin_worker: ${{ steps.deploy_admin.outcome }}
+      cron_worker: ${{ steps.cron-trigger.outcome }}
+      cache_secret: ${{ steps.purge_secret.outcome }}
     runs-on: ubuntu-latest
     # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
     # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
@@ -844,6 +853,15 @@ jobs:
       # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
       # rather than leaving a publish that looks like it did not happen.
       - name: Provision the cache purge secret
+        id: purge_secret
+        # THIS STEP MAY NOT HOLD THE DEPLOY. On 2026-12-22 it failed and everything after it was
+        # skipped: the admin Worker never deployed, the admin probe never ran, the smoke never ran.
+        # The public Worker shipped and the admin Worker did not, and the only place that was
+        # visible was the run's colour. A cache purge secret that cannot be provisioned is a real
+        # problem - a published change keeps serving the old page until the TTL - but it is a
+        # smaller problem than an admin build nobody deployed, so it fails at the end, by name,
+        # after both Workers are up.
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -869,9 +887,13 @@ jobs:
           # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
           # hardcoded name here is a deploy that provisions a script nobody serves: the binding
           # lands on a Worker that answers nothing, and every purge keeps getting the old value.
-          worker_name="$(jq -r '.name' wrangler.jsonc)"
-          if [ -z "$worker_name" ] || [ "$worker_name" = "null" ]; then
-            echo "::error::wrangler.jsonc names no worker, so the purge secret has nowhere to go."
+          # Read through a JSONC-aware parse, not jq. This line used to be `jq -r '.name'`, and
+          # wrangler.jsonc carries `//` comment blocks, so on 2026-12-22 jq answered "parse error:
+          # Invalid numeric literal at line 7, column 5" and `set -e` turned that into exit code 5
+          # before a single request went out. None of this step's own messages printed. A step that
+          # has never run is not a step, it is a hope; this one was added at 01:50 that morning and
+          # this was its first execution.
+          if ! worker_name="$(node scripts/wrangler-worker-name.mjs wrangler.jsonc)"; then
             exit 1
           fi
           jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
@@ -2469,6 +2491,18 @@ jobs:
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
+      # The cache purge secret is owed, and this is where the run pays for it. `continue-on-error`
+      # on the provisioning step keeps the admin Worker deployable; it must not also make a broken
+      # purge invisible. This runs after both Workers are deployed and after the post-deploy checks,
+      # so the run ends red for the right reason with the deploy complete.
+      - name: A cache purge secret that could not be provisioned still fails the run
+        if: ${{ always() && steps.purge_secret.outcome == 'failure' }}
+        run: |
+          echo "::error::CACHE_PURGE_SECRET was not provisioned onto the Worker, so a published change keeps serving the old page until its TTL expires. Both Workers deployed anyway, because an admin build nobody deployed is the worse failure. The step's own message is above, under Provision the cache purge secret."
+          echo "### The cache purge secret is not on the Worker" >> "$GITHUB_STEP_SUMMARY"
+          echo "Both Workers deployed. A publish cannot purge what it changed until this is fixed." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Roll back when the deploy fails its health check or its contrast net
         id: rollback
         # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
@@ -3115,6 +3149,13 @@ jobs:
           DEPLOY: ${{ needs.deploy.result }}
           STALE: ${{ needs.freshness.outputs.stale }}
           BLOCKED: ${{ needs.freshness.outputs.blocked }}
+          # What the deploy steps did, not what the job's colour implies. Empty when the job never
+          # ran; "skipped" when a step was skipped.
+          PUBLIC_WORKER: ${{ needs.deploy.outputs.public_worker }}
+          ADMIN_WORKER: ${{ needs.deploy.outputs.admin_worker }}
+          CACHE_SECRET: ${{ needs.deploy.outputs.cache_secret }}
+          CRON_WORKER: ${{ needs.deploy.outputs.cron_worker }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           echo "freshness=${FRESHNESS} gate=${GATE} deploy=${DEPLOY} stale=${STALE} blocked=${BLOCKED}"
@@ -3126,8 +3167,30 @@ jobs:
             echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
             exit 1
           fi
+          # What actually went up. Two facts, both true, in one line: on 2026-12-22 this job said
+          # "this run deployed nothing" while the public Worker had shipped 3a90279d and the admin
+          # Worker had not, and the publisher's rebuild guard reads this line - so a false "nothing
+          # deployed" kept refusing a rebuild the site needed.
+          short="${SHA:0:8}"
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" = "success" ]; then
+            echo "SHIPPED: the public Worker and the admin Worker both deployed ${short}; the cron-trigger Worker was ${CRON_WORKER:-not reached}."
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              echo "::error::SHIPPED WITHOUT THE CACHE PURGE SECRET. Both Workers deployed ${short}; the cache purge secret was not provisioned, so a publish keeps serving the old page until its TTL. The deploy is real and the purge is not."
+              exit 1
+            fi
+            echo "The deploy job succeeded: this run shipped."
+            exit 0
+          fi
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" != "success" ]; then
+            reason="the admin Worker deploy was ${ADMIN_WORKER:-not reached}"
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              reason="the cache purge secret was not provisioned"
+            fi
+            echo "::error::HALF A DEPLOY. The public Worker deployed ${short}; the admin Worker did not, because ${reason}. Production is newer than the admin build: the public Worker serves this commit and /admin serves an older one. This is not 'nothing deployed' and it is not 'shipped'."
+            exit 1
+          fi
           if [ "${DEPLOY}" != "success" ]; then
-            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}', so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
+            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}' and neither Worker reports a successful deploy (public=${PUBLIC_WORKER:-not reached}, admin=${ADMIN_WORKER:-not reached}), so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
             exit 1
           fi
           echo "The deploy job succeeded: this run shipped."
