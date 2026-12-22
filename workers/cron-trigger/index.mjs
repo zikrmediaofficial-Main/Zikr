@@ -49,8 +49,14 @@ const TARGETS = [
    */
   // `inputs` carries the one thing the runs list cannot say for itself: that this dispatch came from
   // the Worker rather than a person. GitHub labels both as workflow_dispatch, and on 21 December every
-  // run of this workflow sat at :20:25 - the Worker's :17 dispatch, 3m25s late - which is a pattern
-  // someone has to infer from. The workflow writes this value to its run summary.
+  // run of this workflow sat at :20:25, which a reader had to infer meant the Worker. The workflow
+  // writes this value to its run summary.
+  //
+  // :20:25 is not lateness. The slot minute is :17 and this Worker ticks every five minutes, so the
+  // first tick at or after :17 is :20 and the run appears at :20:25 (tick plus about 25 seconds).
+  // Against the slot that is +3m25s; against the Worker's own boundary it is 25 seconds. An earlier
+  // version of this comment called it "3m25s late", which sends the next reader looking for a
+  // three-minute delay that does not exist.
   { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5, inputs: { dispatch_origin: "cron-worker" } },
   /**
    * The publish slot scheduler and the site health check.
