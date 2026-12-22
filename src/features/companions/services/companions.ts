@@ -291,7 +291,10 @@ export async function getCompanionBySlug(
             : null,
       };
 
-      let dbStories: CompanionStory[] = [];
+      // null means the read did not answer; an empty array means it answered with nothing.
+      // Those are different facts and the page must not render them the same way: a failed
+      // read falls back to the bundled stories, an empty answer shows the empty state.
+      let dbStories: CompanionStory[] | null = null;
       try {
         const storyRows = await supabaseServerContentRequest<Record<string, unknown>[]>(
           `/rest/v1/companion_stories?select=id,companion_id,title_ar,title_en,content_ar,content_en,story_type,order_num&companion_id=eq.${encodeURIComponent(String(row.id))}&order=order_num.asc&limit=100`,
@@ -302,9 +305,19 @@ export async function getCompanionBySlug(
         console.error("[companions] Failed to load companion stories:", error);
       }
 
+      if (dbStories === null) {
+        console.warn(
+          `[companions] story read failed for ${cleanSlug}: serving ${localStories.length} bundled stor${localStories.length === 1 ? "y" : "ies"}`,
+        );
+      } else if (dbStories.length === 0 && localStories.length > 0) {
+        console.warn(
+          `[companions] the database answered with no stories for ${cleanSlug} while ${localStories.length} bundled ones exist; serving the database answer`,
+        );
+      }
+
       return {
         ...companion,
-        stories: dbStories,
+        stories: dbStories ?? localStories,
       };
       }
     } catch (error) {
@@ -325,7 +338,11 @@ export async function getCompanionBySlug(
       death_place_ar: null,
       death_year: null,
       metadata: null,
-      stories: isSupabaseConfigured() ? [] : localStories,
+      // The row read itself did not answer, so the bundled stories are the only ones there
+      // are. Suppressing them here is what emptied every companion page while the gateway
+      // answered 402: the fallback fired only when the database was not configured, never
+      // when it was configured and unreachable.
+      stories: localStories,
     };
   }
 
