@@ -347,7 +347,7 @@ AS $function$
   FROM deduped
   ORDER BY score DESC, title
   LIMIT least(greatest(coalesce(p_limit,40),1),40);
-$function$
+$function$;
 
 comment on function public.search_public_content(text, integer) is
   'Public search across the corpus. 2026-12-22: the quran and article branches match columns that had no GIN index (quran_ayahs.searchable_normalized, articles.searchable_normalized, articles.searchable_tags_normalized), and the hadith branch re-read every capped row by primary key. With those fixed the worst measured query runs in about 300 ms instead of 9.3 s. The 5 s ceiling stays as the guard it was.';
