@@ -4,16 +4,6 @@
 
 \set ON_ERROR_STOP on
 
-create table if not exists video_generation_requests (
-  id uuid primary key default gen_random_uuid(),
-  title text not null,
-  description text,
-  category text not null,
-  content jsonb not null,
-  status text not null default 'pending',
-  created_at timestamptz default now()
-);
-
 create temp table counts_before as select count(*)::int as n from video_generation_requests;
 
 -- 1. The exempt doors still open. A row the series publishing writes every Monday and Thursday must
