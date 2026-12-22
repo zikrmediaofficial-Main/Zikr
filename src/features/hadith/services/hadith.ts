@@ -8,8 +8,6 @@ import { hadithNumberSegment } from "@/lib/hadith-number";
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
-import { getServerEnv } from "@/lib/env";
-import { safeApiFetch } from "@/lib/services/http";
 import { supabaseServerContentRequest } from "@/lib/supabase/server";
 import { ServiceError } from "@/lib/types/common";
 import { cleanHadithGrade, degreeBadge, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
@@ -19,24 +17,10 @@ import {
   normalizeOfflineHadithSnapshot,
   type OfflineHadithBookRecord,
 } from "@/features/hadith/services/offline-hadith-loader";
-import { shouldFallbackToExternalHadith } from "@/features/hadith/services/database-fallback-policy";
+import { readMirrorHadith, readMirrorHadithBooks, readMirrorHadithPage, type MirrorHadithRow } from "@/lib/hadith-mirror-d1";
 import { planHadithHydration } from "@/lib/offline-hadith-plan";
 import type { Locale } from "@/lib/i18n";
 import type { PaginationMeta } from "@/lib/types/common";
-
-const HADITH_API_BASE =
-  getServerEnv().HADITH_API_BASE_URL || "https://ummahapi.com/api/hadith";
-
-/**
- * The external hadith API is a fallback, never the source of truth, so it gets one bounded
- * attempt. safeApiFetch defaults to a 10s timeout with two retries - up to 30 seconds on a
- * request path - and this is the only branch on the hadith routes that can run that long.
- * On 15 Dec the family produced 53 edge 504s and 31 client-closed 499s in the 09:00-10:00Z
- * hour while every cached page answered in single-digit milliseconds, and the ladder is the
- * explanation that fits: the database read fails under pressure, and the fallback then waits
- * on a second network hop that nobody bounded.
- */
-const EXTERNAL_FALLBACK_BUDGET = { timeout: 5000, retries: 0 } as const;
 
 type PackManifestDataset = { path: string; count: number };
 
@@ -95,45 +79,6 @@ type DbHadith = {
   hadith_books?: { slug: string; name_ar?: string | null } | null;
 };
 
-
-type UmmahCollection = {
-  key?: string;
-  name?: string;
-  arabic_name?: string;
-  total_hadiths?: number;
-};
-
-type UmmahHadith = {
-  id?: string;
-  hadithnumber?: number | string;
-  arabic?: string;
-  text_ar?: string;
-  hadith_english?: string;
-  english?: string;
-  text_en?: string;
-};
-
-type UmmahBooksResponse = {
-  success?: boolean;
-  data?: { collections?: UmmahCollection[] };
-};
-
-type UmmahCollectionResponse = {
-  success?: boolean;
-  data?: {
-    collection?: string;
-    collection_name?: string;
-    page?: number;
-    limit?: number;
-    total?: number;
-    hadiths?: UmmahHadith[];
-  };
-};
-
-type UmmahSingleResponse = {
-  success?: boolean;
-  data?: UmmahHadith;
-};
 
 async function readSupabase<T>(path: string): Promise<T | null> {
   try {
@@ -316,107 +261,35 @@ async function searchOfflineHadith(query: string): Promise<Hadith[]> {
   }
 }
 
-function mapUmmahBook(book: UmmahCollection, locale: Locale = "ar"): HadithBook | null {
-  const slug = book.key?.trim();
-  if (!slug) return null;
-
-  return {
-    id: slug,
-    slug,
-    name: locale === "en" ? (book.name || book.arabic_name || slug) : (book.arabic_name || book.name || slug),
-    available: Number(book.total_hadiths) || 0,
-  };
-}
-
-function mapUmmahHadith(hadith: UmmahHadith): Hadith | null {
-  const rawNumber = Number(hadith.hadithnumber);
-  const arab = hadith.arabic || hadith.text_ar;
-  const english = hadith.hadith_english || hadith.english || hadith.text_en;
-  if (!Number.isFinite(rawNumber) || !arab) return null;
-
-  const translated = english?.trim() || undefined;
-  return {
-    number: rawNumber,
-    arab,
-    english: translated,
-    contentLocale: translated ? "en" : "ar",
-    id: hadith.id || String(rawNumber),
-  };
-}
-
-async function getUmmahBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
-  const { data, error } = await safeApiFetch<UmmahBooksResponse>(
-    `${HADITH_API_BASE.replace(/\/$/, "")}/collections`,
-    EXTERNAL_FALLBACK_BUDGET,
-  );
-  if (error || !data?.success) return [];
-
-  return (data.data?.collections ?? [])
-    .map((book) => mapUmmahBook(book, locale))
-    .filter((book): book is HadithBook => Boolean(book));
-}
-
-async function getUmmahBook(
-  slug: string,
-  page: number,
-  limit: number,
-  _locale: Locale = "ar",
-): Promise<HadithResponse<Hadith[]> | null> {
-  const params = new URLSearchParams({
-    limit: String(limit),
-    page: String(page),
-  });
-  const { data, error } = await safeApiFetch<UmmahCollectionResponse>(
-    `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(slug)}?${params.toString()}`,
-    EXTERNAL_FALLBACK_BUDGET,
-  );
-  const collection = data?.data;
-  if (error || !data?.success || !collection) return null;
-
-  const mapped = (collection.hadiths ?? [])
-    .map(mapUmmahHadith)
-    .filter((hadith): hadith is Hadith => Boolean(hadith));
-  const total = Number(collection.total) || mapped.length;
-  const pagination: PaginationMeta = {
-    currentPage: Number(collection.page) || page,
-    pageSize: Number(collection.limit) || limit,
-    totalItems: total,
-    totalPages: Math.max(
-      1,
-      Math.ceil(total / (Number(collection.limit) || limit)),
-    ),
-  };
-
-  return {
-    name: collection.collection_name || slug,
-    slug: collection.collection || slug,
-    total,
-    pagination,
-    data: mapped,
-  };
-}
-
-async function getUmmahHadithByNumber(
-  book: string,
-  number: number,
-  _locale: Locale = "ar",
-): Promise<Hadith | null> {
-  const { data, error } = await safeApiFetch<UmmahSingleResponse>(
-    `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(book)}/${number}`,
-    EXTERNAL_FALLBACK_BUDGET,
-  );
-  if (error || !data?.success) return null;
-  return data.data ? mapUmmahHadith(data.data) : null;
-}
-
 export async function getHadithBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
   const dbBooks = await readSupabase<DbHadithBook[]>(
     "/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&order=slug.asc",
   );
   if (dbBooks?.length) return dbBooks.map((book) => mapDbHadithBook(book, locale));
 
-  // A null result is a transport/configuration failure, unlike a successful
-  // empty array. In the failure case, prefer the last published local snapshot.
+  // THE ORDER, and why it is this order.
+  //
+  // The database first, then the D1 mirror, then the bundled snapshot - and never the network. On
+  // 22 December /hadith/abudawud/3 answered a visitor with 1102 because a 402 from the gateway was
+  // treated as a reason to call an external hadith API from inside the request, and because the
+  // snapshot it might have used instead is 38.5 MB of JSON whose parse alone measured 527 ms of CPU
+  // (see src/lib/hadith-mirror-d1.ts). The mirror is the cheap half of that: two indexed reads.
+  const mirrored = await readMirrorHadithBooks();
+  if (mirrored?.length) {
+    return mirrored.map((book) => ({
+      id: book.slug,
+      slug: book.slug,
+      name: resolveHadithBookName(book.name_ar, book.name_en ?? undefined, locale),
+      nameAr: book.name_ar,
+      nameEn: book.name_en ?? undefined,
+      available: book.hadith_count ?? 0,
+      coverageNote: book.coverage_note?.trim() || undefined,
+    }));
+  }
+
+  // A null result is a transport/configuration failure, unlike a successful empty array. In the
+  // failure case, prefer the last published local snapshot. This is the remaining place the
+  // snapshot is parsed on a request path; it leaves once the mirror has been warmed.
   if (dbBooks === null) {
     try {
       const local = await getOfflineHadithBooks(locale);
@@ -426,20 +299,12 @@ export async function getHadithBooks(locale: Locale = "ar"): Promise<HadithBook[
     }
   }
 
-  const remote = await getUmmahBooks(locale);
-  if (remote.length > 0) return remote;
-
-  // Nothing answered: the database read failed, the local snapshot was unreadable, and the
-  // external API returned no books. The first version of this returned an empty array, and that
-  // is the worst of the three possible answers - it renders as a library with no books, logs no
-  // failure, and tells a reader the books are gone rather than that we could not reach them.
-  //
-  // So it fails loudly instead. The page's error boundary is the honest surface: a reader who sees
-  // "something went wrong" knows to come back, and a reader who sees an empty shelf does not.
-  // Measured 2026-12-20: this path is reachable with no database at all (the Supabase restriction
-  // from 21 December answers 402 to every read), so it is not a theoretical branch.
+  // Nothing answered. The first version of this returned an empty array, and that is the worst of
+  // the possible answers - it renders as a library with no books, logs no failure, and tells a
+  // reader the books are gone rather than that we could not reach them. The page's error boundary
+  // is the honest surface: "something went wrong" says come back, an empty shelf does not.
   console.error(
-    "[hadith-service] no book catalogue from any source: database read failed, the offline snapshot was unreadable, and the external API returned nothing",
+    "[hadith-service] no book catalogue from any source: database read failed, the D1 mirror was empty, and the offline snapshot was unreadable",
   );
   throw new ServiceError(
     "The hadith library could not be loaded from any source. Please try again shortly.",
@@ -461,101 +326,137 @@ async function getHadithBookImpl(
   const dbBooks = await readSupabase<DbHadithBook[]>(
     `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note,source&slug=eq.${encodeURIComponent(clean)}&limit=1`,
   );
-  if (dbBooks === null) {
-    const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
-    if (offline) return offline;
-  }
   if (dbBooks?.[0]) {
     const from = Math.max(0, (page - 1) * limit);
     const dbHadiths = await readSupabase<DbHadith[]>(
       `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&published=eq.true&order=hadith_sort.asc,hadith_number.asc&offset=${from}&limit=${limit}`,
     );
-    const total = dbBooks[0].hadith_count ?? dbHadiths?.length ?? 0;
-    const pagination: PaginationMeta = {
-      currentPage: page,
-      pageSize: limit,
-      totalItems: total,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
-    };
-
-    if (!shouldFallbackToExternalHadith(dbHadiths)) {
-      const mappedData = dbHadiths.map((hadith) => mapDbHadith(hadith, clean));
-      let remoteByNumber = new Map<number, Hadith>();
-      if (locale === "en" && mappedData.some((hadith) => !hadith.english?.trim())) {
-        const remoteLocalized = await getUmmahBook(clean, page, limit, "en");
-        remoteByNumber = new Map((remoteLocalized?.data ?? []).map((hadith) => [hadith.number, hadith]));
-      }
-      const localizedData = mappedData.map((hadith) => {
-        const remote = remoteByNumber.get(hadith.number);
-        if (locale === "en" && !hadith.english?.trim() && remote?.english?.trim()) {
-          return { ...hadith, english: remote.english, contentLocale: "en" as const };
-        }
-        return hadith;
-      });
+    if (dbHadiths) {
+      const total = dbBooks[0].hadith_count ?? dbHadiths.length;
       return {
         name: locale === "en" && dbBooks[0].name_en ? dbBooks[0].name_en : dbBooks[0].name_ar,
         slug: dbBooks[0].slug,
         total,
-        pagination,
+        pagination: makePagination(page, limit, total),
         coverageNote: dbBooks[0].coverage_note?.trim() || undefined,
         source: dbBooks[0].source?.trim() || undefined,
-        data: localizedData,
+        data: dbHadiths.map((hadith) => mapDbHadith(hadith, clean)),
       };
     }
-
+    // The book exists and its rows did not arrive: the mirror, then the snapshot, then nothing.
+    const mirrored = await mirroredBookPage(clean, page, limit, locale);
+    if (mirrored) return mirrored;
     const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
     if (offline) return offline;
-
-    // No snapshot for this book at all: the external API is the only source left, and it gets
-    // one bounded attempt rather than a ladder.
-    const remoteLocalized = await getUmmahBook(clean, page, limit, locale);
-    if (remoteLocalized) return remoteLocalized;
+    throw hadithUnavailable(clean);
   }
 
-  return getUmmahBook(clean, page, limit, locale);
+  if (dbBooks === null) {
+    const mirrored = await mirroredBookPage(clean, page, limit, locale);
+    if (mirrored) return mirrored;
+    const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
+    if (offline) return offline;
+    throw hadithUnavailable(clean);
+  }
+
+  // The database answered and does not know this book. That is a 404, not an outage.
+  return null;
 }
 
 async function getHadithByNumberImpl(
   book: string,
   number: string | number,
-  locale: Locale = "ar",
+  // The row carries both languages, and the renderer decides which one a reader sees.
+  _locale: Locale = "ar",
 ): Promise<Hadith | null> {
   // The number is text: 2244 and 969b are both numbers a reader can be sent. `numeric` is only for
-  // the two fallbacks that cannot address a lettered row (the bundled snapshot and the external
-  // API), and when it is null those fallbacks are skipped rather than answered with a neighbour.
+  // the two fallbacks that cannot address a lettered row (the bundled snapshot and the D1 mirror,
+  // both keyed by an integer), and when it is null those fallbacks are skipped rather than answered
+  // with a neighbour.
   const raw = hadithNumberSegment(String(number));
   if (!book.trim() || raw === null) return null;
   const numeric = /^[0-9]+$/.test(raw) ? Number(raw) : null;
 
+  recordHadithReadAttempt();
   const dbBooks = await readSupabase<Pick<DbHadithBook, "id">[]>(
     `/rest/v1/hadith_books?select=id&slug=eq.${encodeURIComponent(book)}&limit=1`,
   );
-  if (dbBooks === null && numeric !== null) {
-    const offline = await getOfflineHadithByNumber(book, numeric);
-    if (offline) return offline;
-  }
   if (dbBooks?.[0]) {
     const dbHadiths = await readSupabase<DbHadith[]>(
       `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${encodeURIComponent(raw)}&published=eq.true&limit=1`,
     );
-    if (!shouldFallbackToExternalHadith(dbHadiths)) {
-      if (!dbHadiths[0]) return null;
-      const mapped = mapDbHadith(dbHadiths[0], book);
-      if (locale === "en" && !mapped.english?.trim()) {
-        const remote = numeric === null ? null : await getUmmahHadithByNumber(book, numeric, "en");
-        if (remote?.english?.trim()) {
-          return { ...mapped, english: remote.english, contentLocale: "en" };
-        }
-      }
-      return mapped;
+    if (dbHadiths) {
+      // The database answered: no row at this number is a 404, not an outage.
+      return dbHadiths[0] ? mapDbHadith(dbHadiths[0], book) : null;
     }
-    if (numeric !== null) {
-      const offline = await getOfflineHadithByNumber(book, numeric);
-      if (offline) return offline;
-    }
+    const mirrored = numeric === null ? null : await readMirrorHadith(book, numeric);
+    if (mirrored) return mapMirrorHadith(mirrored, book);
+    const offline = numeric === null ? null : await getOfflineHadithByNumber(book, numeric);
+    if (offline) return offline;
+    throw hadithUnavailable(book);
   }
 
-  return numeric === null ? null : getUmmahHadithByNumber(book, numeric, locale);
+  if (dbBooks === null) {
+    const mirrored = numeric === null ? null : await readMirrorHadith(book, numeric);
+    if (mirrored) return mapMirrorHadith(mirrored, book);
+    const offline = numeric === null ? null : await getOfflineHadithByNumber(book, numeric);
+    if (offline) return offline;
+    throw hadithUnavailable(book);
+  }
+
+  // The database answered and does not know this book. That is a 404, not an outage.
+  return null;
+}
+
+/** The one honest failure when every source is closed. A 503, not a 404 and not a guess. */
+function hadithUnavailable(book: string): ServiceError {
+  console.error(
+    `[hadith-service] no source answered for ${book}: database read failed, the D1 mirror was empty, and the offline snapshot was unreadable`,
+  );
+  return new ServiceError(
+    "This hadith could not be loaded right now. Please try again shortly.",
+    "HADITH_UNAVAILABLE",
+    503,
+  );
+}
+
+/** One page of one book from the D1 mirror, shaped like the database's own answer. */
+async function mirroredBookPage(
+  slug: string,
+  page: number,
+  limit: number,
+  _locale: Locale,
+): Promise<HadithResponse<Hadith[]> | null> {
+  const safePage = Math.max(1, Math.trunc(page) || 1);
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 20));
+  const mirrored = await readMirrorHadithPage(slug, (safePage - 1) * safeLimit, safeLimit);
+  if (!mirrored) return null;
+  return {
+    name: slug,
+    slug,
+    total: mirrored.total,
+    pagination: makePagination(safePage, safeLimit, mirrored.total),
+    // The mirror holds the snapshot's copy of each book, not the book: the header says so and
+    // drops the totals that belong to the book rather than to the copy (see hadith-book-facts).
+    fromSnapshot: true,
+    data: mirrored.rows.map((row) => mapMirrorHadith(row, slug)),
+  };
+}
+
+/** A mirror row as the rest of the app knows a hadith. */
+export function mapMirrorHadith(row: MirrorHadithRow, bookSlug?: string): Hadith {
+  const english = row.text_en?.trim() || undefined;
+  return {
+    number: row.hadith_number,
+    arab: row.text_ar,
+    english,
+    contentLocale: english ? "en" : "ar",
+    id: String(row.hadith_number),
+    ...(bookSlug ? { bookSlug } : {}),
+    gradeAr: cleanHadithGrade(row.grade_ar),
+    gradeEn: cleanHadithGrade(row.grade_en),
+    degreeBadge: degreeBadge(cleanHadithGrade(row.grade_ar)),
+  };
 }
 
 /**
@@ -570,7 +471,9 @@ export type HadithSearchSource = "database" | "snapshot";
 
 export async function searchHadithWithSource(
   query: string,
-  locale: Locale = "ar",
+  // Unused since the provider ladder went: a search answer is rows from the database or the
+  // snapshot, and both carry both languages. Kept in the signature so every caller is unchanged.
+  _locale: Locale = "ar",
 ): Promise<{ rows: Hadith[]; source: HadithSearchSource }> {
   const q = query.trim();
   // An empty query never reaches a source, so there is no fallback to report.
@@ -582,9 +485,9 @@ export async function searchHadithWithSource(
   const dbHadiths = await readSupabase<DbHadith[]>(
     `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug,name_ar)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
-  if (!shouldFallbackToExternalHadith(dbHadiths)) {
-    // A successful empty DB result is authoritative: do not query the external
-    // catalogue or stale offline snapshot, which could re-expose hidden content.
+  if (dbHadiths) {
+    // A successful empty DB result is authoritative: do not query a stale copy, which could
+    // re-expose hidden content.
     return { rows: dbHadiths.map(mapDbHadith), source: "database" };
   }
 
@@ -594,31 +497,14 @@ export async function searchHadithWithSource(
     return { rows: offlineMatches, source: "snapshot" };
   }
 
-  // Search degrades to "no results" rather than an error page: getHadithBooks now throws when no
-  // source answers, and a search box that returns nothing is a better answer than a page that
-  // breaks. The books page itself is where the honest failure belongs.
-  const books = await getHadithBooks(locale).catch((error): HadithBook[] => {
-    console.error("[hadith-service] search could not read the book catalogue:", error);
-    return [];
-  });
-  const seedBooks = books.slice(0, 3);
-  const normalizedQuery = normalizeArabicSearchText(q);
-  const collections = await Promise.all(
-    seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
-  );
-  return {
-    rows: collections
-      .flatMap((collection, index) =>
-        (collection?.data ?? []).map((item) => ({ ...item, bookSlug: seedBooks[index]?.slug ?? seedBooks[index]?.id })),
-      )
-      .filter((item) => {
-        const haystack = locale === "en" ? item.english : item.arab;
-        return Boolean(
-          haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
-        ) || item.id?.toLowerCase().includes(q.toLowerCase());
-      }),
-    source: "snapshot",
-  };
+  // Search degrades to "no results" rather than an error page: the books page is where the honest
+  // failure belongs, and a search box that returns nothing is a better answer than a page that
+  // breaks. Nothing here reaches the network any more - the provider ladder that used to fill this
+  // gap was up to four external calls in one request (see the comment this replaces in #1838's
+  // sibling change), which is the whole CPU budget spent on the case where it is worst.
+  console.error("[hadith-service] search could not read the database or the snapshot; answering with no results");
+  return { rows: [], source: "snapshot" };
+
 }
 
 /** How many hadiths the bundled snapshot actually holds, for telling a reader how partial an answer is. */
