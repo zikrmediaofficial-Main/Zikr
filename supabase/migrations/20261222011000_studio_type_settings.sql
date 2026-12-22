@@ -100,3 +100,24 @@ SELECT t.slug,
        END
 FROM public.studio_types t
 ON CONFLICT (type_slug) DO NOTHING;
+
+-- updated_at is maintained by the database, not by whoever remembers to set it.
+--
+-- The route writes updated_at itself, and that is one writer. A person with the SQL editor, a future
+-- worker, or a backfill is another, and a row whose updated_at says last Tuesday when it was changed
+-- this morning is a row the screen reports wrongly. A trigger makes it true for every writer.
+CREATE OR REPLACE FUNCTION public.studio_type_settings_touch()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END
+$$;
+
+DROP TRIGGER IF EXISTS studio_type_settings_touch ON public.studio_type_settings;
+CREATE TRIGGER studio_type_settings_touch
+  BEFORE UPDATE ON public.studio_type_settings
+  FOR EACH ROW
+  EXECUTE FUNCTION public.studio_type_settings_touch();
