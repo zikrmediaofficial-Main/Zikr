@@ -287,6 +287,15 @@ jobs:
     concurrency:
       group: zikr-production-mutation
       cancel-in-progress: false
+    # WHAT SHIPPED, for the run's conclusion to read. A job's conclusion cannot tell "the public
+    # Worker deployed and the admin Worker did not" from "nothing deployed", and on 2026-12-22 that
+    # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
+    # serving 3a90279d. The colour job reads these, not the job's colour.
+    outputs:
+      public_worker: ${{ steps.deploy.outcome }}
+      admin_worker: ${{ steps.deploy_admin.outcome }}
+      cron_worker: ${{ steps.cron-trigger.outcome }}
+      cache_secret: ${{ steps.purge_secret.outcome }}
     runs-on: ubuntu-latest
     # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
     # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
@@ -3140,6 +3149,12 @@ jobs:
           DEPLOY: ${{ needs.deploy.result }}
           STALE: ${{ needs.freshness.outputs.stale }}
           BLOCKED: ${{ needs.freshness.outputs.blocked }}
+          # What the deploy steps did, not what the job's colour implies. Empty when the job never
+          # ran; "skipped" when a step was skipped.
+          PUBLIC_WORKER: ${{ needs.deploy.outputs.public_worker }}
+          ADMIN_WORKER: ${{ needs.deploy.outputs.admin_worker }}
+          CACHE_SECRET: ${{ needs.deploy.outputs.cache_secret }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           echo "freshness=${FRESHNESS} gate=${GATE} deploy=${DEPLOY} stale=${STALE} blocked=${BLOCKED}"
@@ -3151,8 +3166,30 @@ jobs:
             echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
             exit 1
           fi
+          # What actually went up. Two facts, both true, in one line: on 2026-12-22 this job said
+          # "this run deployed nothing" while the public Worker had shipped 3a90279d and the admin
+          # Worker had not, and the publisher's rebuild guard reads this line - so a false "nothing
+          # deployed" kept refusing a rebuild the site needed.
+          short="${SHA:0:8}"
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" = "success" ]; then
+            echo "SHIPPED: the public Worker and the admin Worker both deployed ${short}."
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              echo "::error::SHIPPED WITHOUT THE CACHE PURGE SECRET. Both Workers deployed ${short}; the cache purge secret was not provisioned, so a publish keeps serving the old page until its TTL. The deploy is real and the purge is not."
+              exit 1
+            fi
+            echo "The deploy job succeeded: this run shipped."
+            exit 0
+          fi
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" != "success" ]; then
+            reason="the admin Worker deploy was ${ADMIN_WORKER:-not reached}"
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              reason="the cache purge secret was not provisioned"
+            fi
+            echo "::error::HALF A DEPLOY. The public Worker deployed ${short}; the admin Worker did not, because ${reason}. Production is newer than the admin build: the public Worker serves this commit and /admin serves an older one. This is not 'nothing deployed' and it is not 'shipped'."
+            exit 1
+          fi
           if [ "${DEPLOY}" != "success" ]; then
-            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}', so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
+            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}' and neither Worker reports a successful deploy (public=${PUBLIC_WORKER:-not reached}, admin=${ADMIN_WORKER:-not reached}), so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
             exit 1
           fi
           echo "The deploy job succeeded: this run shipped."
