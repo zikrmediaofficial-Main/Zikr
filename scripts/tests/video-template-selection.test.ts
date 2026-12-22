@@ -61,6 +61,15 @@ assert.notEqual(rankedAway.templateId, "general-manuscript", "the ranking must m
 const pinned = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "manuscript-library" });
 assert.ok(pinned);
 assert.equal(pinned.templateId, "general-manuscript", "an eligible pin must win over the ranking");
+assert.deepEqual(
+  Object.keys(pinned).sort(),
+  Object.keys(rankedAway).sort(),
+  "a pinned selection must carry the same shape as a ranked one - the binder reads every field",
+);
+assert.ok(
+  typeof pinned.templateVersion === "string" && pinned.templateVersion.length > 0 && typeof pinned.resolution === "string",
+  "a pinned selection must be described, not returned half-built",
+);
 const unpinnedUnknown = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "no-such-template" });
 assert.deepEqual(unpinnedUnknown, rankedAway, "a pin that names no candidate must leave the ranking unchanged");
 const pinnedKidsTemplate = selectAutomatedVideoTemplate({ ...pushedAway, preferredTemplateSlug: "kids-space" });

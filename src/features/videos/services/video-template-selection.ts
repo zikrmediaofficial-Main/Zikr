@@ -202,16 +202,7 @@ export function selectAutomatedVideoTemplate(
   const pinnedSlug = input.preferredTemplateSlug?.trim().toLowerCase() || null;
   if (pinnedSlug) {
     const pinned = ranked.find(({ candidate }) => candidate.slug.trim().toLowerCase() === pinnedSlug);
-    if (pinned) {
-      const { candidate, config } = pinned;
-      return {
-        templateId: candidate.templateId,
-        templateSlug: candidate.slug,
-        templateVersionId: candidate.versionId,
-        templateVersionNumber: candidate.version,
-        config,
-      } as SelectedVideoTemplate;
-    }
+    if (pinned) return describeSelection(pinned.candidate, pinned.config);
   }
 
   // Prefer templates whose background is registered for this topic on both the
@@ -232,8 +223,18 @@ export function selectAutomatedVideoTemplate(
 
   const selected = ranked[0];
   if (!selected) return null;
-  const { candidate, config } = selected;
+  return describeSelection(selected.candidate, selected.config);
+}
 
+/**
+ * One definition of a selection, so a pinned template and a ranked one are the
+ * same shape. Written out rather than cast: a pin that forgot a field would
+ * otherwise hand the film binder an undefined resolution or version label.
+ */
+function describeSelection(
+  candidate: VideoTemplateCandidateInput,
+  config: VideoTemplateConfig,
+): SelectedVideoTemplate {
   return {
     templateId: candidate.templateId,
     templateSlug: candidate.slug,
