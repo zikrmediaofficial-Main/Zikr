@@ -62,10 +62,18 @@ assert.doesNotMatch(
   /\.catch\(\(\) => null\);\s*if \(!item\) notFound\(\)/,
   "the layout must not collapse a failed read into a null row and then call notFound()",
 );
+// The unavailable read answers with its own card rather than notFound(). The card is bundle-only:
+// no read, no client component, no error boundary - the failure path is the one that has to be
+// cheap, because it is the same invocation that answered 1102 while it was doing more work.
 assert.match(
   layout,
-  /outcome === "unavailable"\) throw new KidsContentUnavailableError\(\)/,
-  "an unavailable read must leave the page as a failure, not as a missing page",
+  /outcome === "unavailable"\) return <KidsUnavailableCard/,
+  "an unavailable read must answer its own state, not the not-found page",
+);
+assert.doesNotMatch(
+  layout,
+  /outcome === "unavailable"\) notFound\(\)/,
+  "an unavailable read must never borrow the 404's words",
 );
 
 // The service must throw the typed error, not a bare Error, or the layout cannot tell them apart.

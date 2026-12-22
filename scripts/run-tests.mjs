@@ -32,6 +32,10 @@ const TESTS_DIR = "scripts/tests";
  */
 /** Files that need a command other than the default for their extension. */
 const RUNNERS = {
+  // Imports the Kids content service to count the Supabase requests one detail read makes, and
+  // that service carries the server-only guard: without the server condition the import throws
+  // before a single request is counted and the failure is about the loader, not the cost.
+  "kids-detail-read-cost.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "android-release-cache.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "youtube-oauth-credentials.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Imports services that carry a server-only guard; the react-server condition resolves it to

@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { pageMetadata } from '@/lib/site';
-import { getKidsContentBySlug } from '@/features/kids/services/kids-content';
+import { getKidsDetailContent } from '@/features/kids/services/kids-content';
 import { GAME_REGISTRY, isRegisteredGameId } from '@/lib/games/registry';
-import {
-  KidsContentUnavailableError,
-  classifyKidsDetailRead,
-} from '@/features/kids/services/kids-content-visibility';
+import { KidsUnavailableCard } from '@/features/kids/components/kids-unavailable-card';
+import { classifyKidsDetailRead } from '@/features/kids/services/kids-content-visibility';
 
 /**
  * A registered game is answered from the bundle, not from the database.
@@ -43,7 +41,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // cacheable instead, so the context stays valid and the deploy and the cache tags carry a
   // change. noStore() was the bailout, not the cure: it is the dynamic API being called inside
   // a static context.
-  const item = await getKidsContentBySlug(slug, "ar", { cacheable: true }).catch(() => null);
+  //
+  // The catch stays: metadata decides no status, and a title it could not resolve is a generic
+  // title, not a reason to fail the page. The read itself is the one the layout body uses - same
+  // resolver, same arguments, one cache() entry - so a failed read is paid for once per request
+  // instead of twice, which is the cost that answered 1102 on 2026-12-22.
+  const item = await getKidsDetailContent(slug).catch(() => null);
   if (!item) {
     return {
       ...pageMetadata({
@@ -79,16 +82,21 @@ export default async function KidsSlugLayout({
   // noStore() here - that call was the DYNAMIC_SERVER_USAGE bailout itself. The client
   // withdraws an unpublished page after paint in any case.
   //
-  // The catch is kept, but it no longer decides the status. It used to be `.catch(() => null)`
-  // followed by notFound(), which made a database this code could not reach look exactly like a
-  // page that does not exist: on 2026-12-22 the Supabase project was restricted for egress and
-  // every kids content slug - bundled ones included - answered 404 under a hub that served 200.
-  // A missing row is a 404; a read that failed is a 5xx, and only one of those is true at a time.
-  const read = await getKidsContentBySlug(slug, "ar", { cacheable: true })
+  // The read is classified rather than flattened. It used to be `.catch(() => null)` followed by
+  // notFound(), which made a database this code could not reach look exactly like a page that
+  // does not exist: on 2026-12-22 the Supabase project was restricted for egress and every kids
+  // content slug - bundled ones included - answered 404 under a hub that served 200. Three
+  // outcomes, three answers: a row is the page, no row is a 404, and a read that failed is a
+  // read that failed.
+  const read = await getKidsDetailContent(slug)
     .then((item) => ({ ok: true as const, item }))
     .catch((error: unknown) => ({ ok: false as const, error }));
   const outcome = classifyKidsDetailRead(read);
-  if (outcome === "unavailable") throw new KidsContentUnavailableError();
   if (outcome === "missing") notFound();
+  // The third state, and the cheap one: a bundle-only card, no read, no client component, no
+  // error boundary. Throwing here would answer a 5xx, which is the honest status and also the
+  // more expensive path - on 2026-12-22 the same invocation answered 1102 while it was doing
+  // that work. `KidsUnavailableCard` records why the status stays 200 with noindex.
+  if (outcome === "unavailable") return <KidsUnavailableCard locale="ar" />;
   return <>{children}</>;
 }
