@@ -96,9 +96,9 @@ function scopeFlags(scopes: string[]) {
 }
 
 export async function GET(request: NextRequest) {
-  const manageAuth = await requireAdminApi("social.manage");
-  if (!manageAuth.ok) {
-    return redirectResult(manageAuth.status === 403 ? "permission_missing" : "admin_session_missing");
+  const readAuth = await requireAdminApi("social.read");
+  if (!readAuth.ok) {
+    return redirectResult(readAuth.status === 403 ? "permission_missing" : "admin_session_missing");
   }
 
   const auth = await requireAdminStepUpApi("social.publish", "/admin/social");
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
     if (auth.error === "step_up_required" && "nextPath" in auth && typeof auth.nextPath === "string") return redirectToStepUp(auth.nextPath);
     return redirectResult("admin_session_missing");
   }
-  if (manageAuth.profile.id !== auth.profile.id) return redirectResult("state_mismatch");
+  if (readAuth.profile.id !== auth.profile.id) return redirectResult("state_mismatch");
 
   const state = request.nextUrl.searchParams.get("state") ?? "";
   const expectedState = request.cookies.get(STATE_COOKIE)?.value ?? "";

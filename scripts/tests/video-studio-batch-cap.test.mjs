@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const studio = readFileSync(
-  new URL(
-    "../../src/features/admin/video-studio/components/admin-video-studio-client.tsx",
-    import.meta.url
-  ),
-  "utf8"
-);
+const studio = stripComments(readFileSync(new URL("../../src/features/admin/video-studio/components/admin-video-studio-client.tsx", import.meta.url), "utf8"));
 
 // The studio's cap is the shared daily target now, not a studio-local number, so
 // the contract binds it to the one source of truth instead of to a literal.

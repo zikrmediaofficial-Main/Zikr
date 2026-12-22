@@ -14,8 +14,12 @@ export const LAYL_PROGRAM_ID = "dakitayn-ma3-layl";
 export const LAYL_PROGRAM_TITLE = "دقيقتين مع ليل";
 export const LAYL_VOICE_PROFILE = "egyptian_male_story";
 export const LAYL_VISUAL_THEME = "layl";
-export const LAYL_MAX_DURATION_SECONDS = 120;
-export const LAYL_MAX_NARRATION_WORDS = 165;
+// Three minutes, not two, since 22 December 00:03: every episode of every series is at least two
+// minutes long, and two minutes of Egyptian narration is about 280 words, which runs past 120 seconds
+// of picture once the pauses are real. 165 words could never fill two minutes; 280 words cannot fit in
+// 120 seconds. Both ceilings move together or neither does.
+export const LAYL_MAX_DURATION_SECONDS = 180;
+export const LAYL_MAX_NARRATION_WORDS = 280;
 
 export function countLaylNarrationWords(value: string): number {
   return value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;

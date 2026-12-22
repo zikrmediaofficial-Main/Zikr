@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { ADMIN_NAVIGATION } from "../../src/features/admin/config/navigation";
-import { ADMIN_SIDEBAR_LAYOUT, buildSidebarGroups } from "../../src/features/admin/config/navigation-layout";
+import { ADMIN_SIDEBAR_LAYOUT, ADMIN_SIDEBAR_PINNED, buildSidebarGroups } from "../../src/features/admin/config/navigation-layout";
 
 // The sidebar is drawn from the layout file, not from the registry's own grouping.
 // A page missing from the layout used to fall silently into "أخرى", which is how a
 // screen can exist, be gated, and still be invisible. This test makes that impossible:
-// every registered page must have exactly one home in the layout.
+// every registered page must have exactly one home in the layout, pinned or in a section.
 
 const registryHrefs = ADMIN_NAVIGATION.flatMap((group) => group.items.map((item) => item.href));
 const layoutHrefs = ADMIN_SIDEBAR_LAYOUT.flatMap((section) => section.hrefs);
 
 const seen = new Set<string>();
+for (const href of ADMIN_SIDEBAR_PINNED) {
+  assert.ok(!seen.has(href), `${href} is pinned twice`);
+  seen.add(href);
+  assert.ok(registryHrefs.includes(href), `${href} is pinned in the sidebar but is not a registered admin page`);
+}
 for (const href of layoutHrefs) {
   assert.ok(!seen.has(href), `${href} is placed twice in the sidebar layout`);
   seen.add(href);
@@ -24,27 +29,33 @@ assert.deepEqual(
   `these admin pages are registered but have no home in the sidebar layout, so they would land in "أخرى": ${unplaced.join(", ")}`,
 );
 
-// Seven sections, and the registry groups the same seven. Two groupings of the same
-// pages is how the order an admin sees drifts away from the order the catalog claims.
+// The panel's home is pinned above the sections, not buried inside one. "اليوم" was
+// removed as a section on 21 December; nothing may reintroduce a daily block at the top.
+assert.deepEqual(ADMIN_SIDEBAR_PINNED, ["/admin"], "the only pinned page is the panel home");
+assert.ok(!layoutHrefs.includes("/admin"), "/admin is pinned; placing it in a section too would draw it twice");
+
+// The registry groups and the sidebar sections are one structure: same keys, same
+// order, same labels. Two groupings of the same pages is how the order an admin sees
+// drifts away from the order the catalog claims.
 const sectionKeys = ADMIN_SIDEBAR_LAYOUT.map((section) => section.key);
-assert.equal(sectionKeys.length, 7, `the sidebar must have seven sections, found ${sectionKeys.length}: ${sectionKeys.join(", ")}`);
 assert.deepEqual(
   ADMIN_NAVIGATION.map((group) => group.key),
   sectionKeys,
-  "the registry groups and the sidebar sections must be the same seven, in the same order",
+  "the registry groups and the sidebar sections must be the same sections, in the same order",
 );
 assert.deepEqual(
   ADMIN_NAVIGATION.map((group) => group.label),
   ADMIN_SIDEBAR_LAYOUT.map((section) => section.label),
   "a section label must not differ between the registry and the layout",
 );
+assert.ok(!sectionKeys.includes("today"), "the daily section was removed on 21 December and must not come back");
 
-// The rendered groups must be exactly the layout's sections: no catch-all group.
+// The rendered groups must be the pinned home plus exactly the layout's sections: no catch-all group.
 const groups = buildSidebarGroups();
 assert.deepEqual(
   groups.map((group) => group.key),
-  sectionKeys,
-  "the rendered sidebar must be the layout's sections, with no extra group",
+  ["home", ...sectionKeys],
+  "the rendered sidebar must be the pinned home plus the layout's sections, with no extra group",
 );
 for (const group of groups) {
   assert.notEqual(group.key, "other", "a catch-all group means a page lost its home");
@@ -91,5 +102,5 @@ for (const group of groups) {
 }
 
 console.log(
-  `admin navigation: ${registryHrefs.length} registered pages, ${layoutHrefs.length} placed, ${groups.length} sections, ${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
+  `admin navigation: ${registryHrefs.length} registered pages, ${ADMIN_SIDEBAR_PINNED.length} pinned, ${layoutHrefs.length} placed in ${ADMIN_SIDEBAR_LAYOUT.length} sections, ${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
 );

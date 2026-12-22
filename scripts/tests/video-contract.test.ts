@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { isVideoAiPlanningEnabled } from "../../src/features/videos/providers/types";
@@ -65,7 +66,7 @@ function latestConstraintValues(name: string): string[] {
   return [...last.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
 }
 
-const types = readFileSync("src/lib/types/video.ts", "utf8");
+const types = stripComments(readFileSync("src/lib/types/video.ts", "utf8"));
 // Anchored to a QUOTED union, not to the word "status:" followed by anything up to a semicolon.
 // On 2026-12-18 #1033 added a doc comment reading "Nothing in this codebase switches exhaustively
 // on this status: consumers compare …", which that looser pattern matched first - so the union
@@ -85,8 +86,8 @@ assert.ok(voice.includes('"msa": {"voice": "ar-SA-HamedNeural"'), "default Arabi
 assert.ok(voice.includes('"documentary_female_msa": {"voice": "ar-SA-ZariyahNeural"'), "female narration must be available only through its explicit profile");
 assert.ok(voice.includes("ar-SA-HamedNeural"), "male MSA profile required");
 
-const videoAutomation = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
-const socialPublishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const videoAutomation = stripComments(readFileSync("src/features/videos/services/video-automation.ts", "utf8"));
+const socialPublishing = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 for (const [sourceName, source] of [
   ["video metadata generator", videoAutomation],
   ["social publishing worker", socialPublishing],
@@ -97,7 +98,7 @@ for (const [sourceName, source] of [
     `${sourceName} must never inject website advertising into external platform metadata`,
   );
 }
-const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
+const footer = stripComments(readFileSync("src/components/layout/footer.tsx", "utf8"));
 assert.ok(!footer.includes("MONETAG_SMARTLINK_URL"), "SmartLink was removed from the footer");
 
 const videoOpsGuide = readFileSync("docs/GITHUB_AI_VIDEO.md", "utf8");
@@ -114,19 +115,24 @@ assert.doesNotMatch(videoOpsGuide, /existing `videos` bucket|v4 renderer/,
 assert.ok(envExample.includes("VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template") &&
   productionVideoWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"'),
   "local environment template and production workflow must keep the same reviewed provider order");
-const cloudinaryUploadSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-assert.ok(cloudinaryUploadSource.includes("uploadGeneratedVideoToCloudinary") &&
+const cloudinaryUploadSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+assert.ok(cloudinaryUploadSource.includes("async function uploadToCloudinary(") &&
   cloudinaryUploadSource.includes("refusing to use Supabase Storage as a fallback"),
-  "the worker must continue to fail closed when Cloudinary is not configured");
-const videoCatalog = readFileSync("src/features/videos/services/videos.ts", "utf8");
-const videoDetailPage = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
+  "the worker must continue to fail closed when Cloudinary is not configured, in the fallback that uses it");
+const videoCatalog = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
+const videoDetailPage = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
-const videoMediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
+const videoMediaContract = stripComments(readFileSync("src/features/videos/services/video-media-contract.ts", "utf8"));
 assert.ok(videoCatalog.includes("resolveVideoMediaUrl(row)"), "video catalog must delegate media URL validation to the shared media contract");
-assert.ok(videoMediaContract.includes('parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com"'), "internal generated media must be served only from HTTPS Cloudinary URLs");
-assert.ok(videoDetailPage.includes('parsed.hostname === "res.cloudinary.com"'), "public internal video player must enforce the Cloudinary host allowlist");
+assert.ok(videoMediaContract.includes("if (!isTrustedGeneratedMediaUrl(parsed)) continue;"),
+  "internal generated media must be served only from a trusted HTTPS host, through the shared predicate");
+assert.ok(videoMediaContract.includes('MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/"') &&
+  videoMediaContract.includes('parsed.hostname === "res.cloudinary.com"'),
+  "the trusted hosts are Cloudinary and this repository's own media release, with the release path pinned");
+assert.ok(videoDetailPage.includes("isTrustedGeneratedMediaUrl(parsed)"),
+  "public internal video player must enforce the media host allowlist through the shared predicate");
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(
   worker.includes('`--rate=${ttsRate}`'),
   "Arabic TTS rate must use --rate=<value> because negative rates are parsed as CLI options by argparse",
@@ -165,7 +171,7 @@ assert.equal(
   false,
   "a blank Gemini key must not enable AI planning",
 );
-const videoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const videoWorker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 // The worker no longer plans with a model at all, so there is no opt-in to honour:
 // the contract is now that no model endpoint and no API key may appear in it.
 assert.ok(!videoWorker.includes("isVideoAiPlanningEnabled"), "the video worker must not depend on a model opt-in policy");
@@ -316,17 +322,29 @@ assert.ok(videoWorker.includes("duration > maxDurationSeconds"));
 assert.ok(videoWorker.includes("return duration;"));
 assert.ok(videoWorker.includes("renderDurationSeconds: rendered.durationSeconds"));
 assert.ok(videoWorker.includes("duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === \"hady-program\" ? 135 : request.content?.workflow === \"layl-program\" && request.content?.programId === \"dakitayn-ma3-layl\" ? 120 : request.category === \"quran\" ? QURAN_MAX_VIDEO_SECONDS : autoFilmMaxSeconds())"));
-const videoCreateRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+const videoCreateRoute = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.ok(videoCreateRoute.includes("resolveVideoResolution(content.resolution, content.videoFormat)"));
 
 console.log("video contract tests passed");
 
 
-const videoCatalogService = readFileSync("src/features/videos/services/videos.ts", "utf8");
+const videoCatalogService = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
 // The cross-list read now receives the hub's cache policy alongside the limit.
 assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit, options\)/,
   "strictly approved Kids-suitable stories must also be cross-listed in the public video library");
 assert.match(videoCatalogService, /getKidsGeneratedVideoBySlug\(slug\)/,
   "a cross-listed Kids-suitable story must open from the public /videos detail route");
-assert.match(videoCatalogService, /strict request-fingerprint \+ automated-QA validation/,
-  "cross-listing must reuse the Kids safety approval path instead of bypassing it");
+// This asserted a comment ("Reuse the Kids feed's strict request-fingerprint + automated-QA
+// validation"), so the sentence was the check. What "reuse the Kids safety approval path" means in
+// code is that the Kids feed is asked for its videos and those results are merged into the public
+// list rather than filtered or re-derived here, so that is what is asserted.
+assert.match(
+  videoCatalogService,
+  /const kidsVideos = await getKidsGeneratedVideos\(safeLimit, options\)/,
+  "cross-listing must ask the Kids feed for its already-approved videos",
+);
+assert.match(
+  videoCatalogService,
+  /\[\.\.\.generalVideos, \.\.\.kidsVideos\]/,
+  "the approved Kids videos must be merged into the public list, not dropped or re-filtered",
+);

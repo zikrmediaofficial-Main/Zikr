@@ -565,3 +565,68 @@ export async function getTrafficRevenueSnapshot(): Promise<TrafficRevenueSnapsho
     unavailable,
   };
 }
+
+/**
+ * The snapshot to render when reading it failed.
+ *
+ * Every number is null and the failure is named, because the alternative - throwing out of the
+ * admin social GET - turns one unreadable dependency into a page that shows nothing at all.
+ */
+export function unavailableTrafficRevenueSnapshot(reason: string): TrafficRevenueSnapshot {
+  const now = new Date();
+  const iso = now.toISOString();
+  return {
+    generatedAt: iso,
+    period: { timezone: "UTC", start24h: iso, start7d: iso, end: iso },
+    metrics: {
+      videoCompleted: null,
+      videoFailed: null,
+      videoRetryPending: null,
+      videoRequested24h: null,
+      videoRequested7d: null,
+      videoCompleted24h: null,
+      videoCompleted7d: null,
+      averageRenderDurationMs7d: null,
+      publishedArticles: null,
+      publishedVideos: null,
+    },
+    integrations: {
+      ga4MeasurementConfigured: false,
+      ga4ReportingConnected: false,
+      youtubeAnalyticsConfigured: false,
+      youtubeAnalyticsConnected: false,
+    },
+    youtubeAnalytics: {
+      status: "unavailable",
+      message: reason,
+      startDate: null,
+      endDate: null,
+      views: null,
+      estimatedMinutesWatched: null,
+      averageViewDurationSeconds: null,
+      averageViewPercentage: null,
+      subscribersGained: null,
+      subscribersLost: null,
+      likes: null,
+      comments: null,
+      shares: null,
+      trafficSources: null,
+      capturedAt: null,
+    },
+    ga4Analytics: {
+      status: "unavailable",
+      startDate: null,
+      endDate: null,
+      activeUsers: null,
+      sessions: null,
+      pageViews: null,
+      engagementRate: null,
+      events: null,
+      keyEvents: null,
+      channels: null,
+      landingPages: null,
+      capturedAt: null,
+    },
+    unavailable: [reason],
+  };
+}

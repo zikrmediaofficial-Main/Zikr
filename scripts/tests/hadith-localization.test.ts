@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hasHadithPageRows, resolveHadithBookName, resolveHadithDisplay } from "../../src/features/hadith/types/hadith";
 import { createOfflineHadithBooksLoader } from "../../src/features/hadith/services/offline-books-loader";
-import { shouldFallbackToExternalHadith } from "../../src/features/hadith/services/database-fallback-policy";
+import { stripComments } from "../lib/source-code.mjs";
 
 const translated = resolveHadithDisplay(
   { number: 1, arab: "النص العربي", english: "English translation", contentLocale: "en" },
@@ -36,8 +36,6 @@ assert.equal(hasHadithPageRows(undefined), false, "an absent local result must f
 assert.equal(resolveHadithBookName("صحيح البخاري", "Sahih al-Bukhari", "en"), "Sahih al-Bukhari");
 assert.equal(resolveHadithBookName("صحيح البخاري", "Sahih al-Bukhari", "ar"), "صحيح البخاري");
 assert.equal(resolveHadithBookName("صحيح البخاري", null, "en"), "صحيح البخاري", "offline English labels must fall back safely when unavailable");
-assert.equal(shouldFallbackToExternalHadith([]), false, "a successful empty published-only database search must not fall through to the external catalogue");
-assert.equal(shouldFallbackToExternalHadith(null), true, "an unavailable database search may use the external catalogue");
 assert.equal(hasHadithPageRows([{ number: 1 }]), true, "non-empty local search rows remain authoritative");
 
 const offlineRows = [
@@ -59,15 +57,22 @@ assert.equal(offlineReadCount, 1, "locale changes must reuse the locale-neutral 
 assert.equal(englishOfflineBooks[0]?.name, "Sahih al-Bukhari");
 assert.equal(arabicOfflineBooks[0]?.name, "صحيح البخاري");
 
-const hadithService = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
+// Read through stripComments: a token this file looks for must be code, not a comment that
+// mentions it. The source-text guard ratchet refuses a source assertion that reads raw text.
+const hadithService = stripComments(readFileSync("src/features/hadith/services/hadith.ts", "utf8"));
 assert.ok(hadithService.includes("getOfflineHadithBooks(locale)"), "offline collection names must use the requested locale");
 assert.ok(hadithService.includes("createOfflineHadithSnapshotLoader"), "the offline hadith cache must validate and reuse the committed snapshot");
 assert.ok(hadithService.includes("normalizeOfflineHadithSnapshot"), "offline rows must pass through the published-only snapshot validator");
-assert.ok(hadithService.includes("if (!shouldFallbackToExternalHadith(dbHadiths))"), "successful empty published-only database results must remain authoritative");
+assert.ok(hadithService.includes("if (dbHadiths) {"), "successful empty published-only database results must remain authoritative");
 assert.ok(hadithService.includes("dbHadiths.map(mapDbHadith)"), "Arabic originals must remain available when English translation is missing");
 assert.ok(
-  hadithService.includes("return getUmmahBook(clean, page, limit, locale);"),
-  "English and Arabic book pages must both use the remote fallback when local book rows are unavailable",
+  hadithService.includes("const mirrored = await mirroredBookPage(clean, page, limit, locale);"),
+  "book pages must read the D1 mirror when the database does not answer",
+);
+assert.doesNotMatch(
+  hadithService,
+  /ummahapi|getUmmah|safeApiFetch/,
+  "no request path may reach an external hadith provider: that is what turned a 402 into a 1102",
 );
 assert.doesNotMatch(
   hadithService,

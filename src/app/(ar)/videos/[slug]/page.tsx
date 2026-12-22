@@ -2,8 +2,15 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { Card } from '@/components/ui/card';
 import { Container } from '@/components/ui/container';
 import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
+import { ServiceError } from '@/lib/types/common';
+import { readVideoContentKind } from '@/features/videos/services/video-content-kind';
+import { readRequestLocaleSlot } from '@/lib/i18n/locale-slot';
+import { t } from "@/lib/i18n/messages";
+import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
+import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
@@ -20,6 +27,35 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 
 const loadVideo = cache((slug: string) => getVideoBySlug(slug));
 
+/**
+ * The read, with its one honest failure caught instead of thrown.
+ *
+ * getVideoBySlug throws ServiceError("VIDEO_UNAVAILABLE") when the database does not answer and the
+ * D1 table mirror has nothing for this slug. That throw is correct - it is the difference between
+ * "no such film" and "we could not ask" - but it was reaching the route, and a throw out of
+ * generateMetadata or the page renders the 500 page. On 22 December every film page in both locales
+ * answered 500 for exactly that reason.
+ *
+ * So the boundary is here: a missing film stays a 404 (notFound below), and a read that failed
+ * renders the same unavailable card the hub renders, which the Worker refuses to store because it
+ * carries data-zikr-unavailable.
+ */
+type VideoRead =
+  | { kind: "video"; video: Awaited<ReturnType<typeof getVideoBySlug>> }
+  | { kind: "unavailable"; message: string };
+
+async function readVideo(slug: string): Promise<VideoRead> {
+  try {
+    return { kind: "video", video: await loadVideo(slug) };
+  } catch (error) {
+    if (error instanceof ServiceError) {
+      console.warn(`[videos] /videos/${slug} could not be read: ${error.message}`);
+      return { kind: "unavailable", message: error.message };
+    }
+    throw error;
+  }
+}
+
 // The slugs that exist, so this route is prerendered for them. Without generateStaticParams the
 // route is purely dynamic, and on a dynamic route inside a segment with a loading.tsx the shell is
 // flushed with a 200 before generateMetadata resolves - measured on 20 December: a slug that does
@@ -27,10 +63,40 @@ const loadVideo = cache((slug: string) => getVideoBySlug(slug));
 // params. Verify a 404 by fetching the URL; reading the throw proves nothing.
 //
 // A read that fails at build returns no params rather than freezing a fallback into the output.
+// Prerendered, not rendered per request - and this line is what makes that true.
+//
+// generateStaticParams alone was not enough: the page's own data read is a no-store fetch, and Next
+// abandons static generation for a route whose render performs one, discarding the params with the
+// route. The build printed ƒ for this route and said why in its own words ("couldn't be rendered
+// statically because it used no-store fetch"). A dynamic route inside a segment with loading.tsx
+// flushes the 200 shell before generateMetadata resolves, which is why an unknown slug answered 200
+// with the throw already in place.
+//
+// force-static is the pattern the companion and hadith detail routes already use, and it is what
+// turns the no-store read into a build-time read. dynamicParams stays at its default, so a slug
+// published after the build still renders on demand - and its metadata throw lands before the
+// response starts, so it answers 404 rather than 200.
+export const dynamic = "force-static";
+
 export async function generateStaticParams() {
   const mark = readFailureMark();
   const params = await getPublishedVideoSlugs();
-  return skipPrerenderWhenReadFailed("/videos/[slug]", mark, params);
+  // A published slug is not automatically a page: the detail read applies three rules the slug
+  // list does not (the audience check, isPubliclyRenderableVideo, and the Kids fallback), and a
+  // slug it refuses must not be prerendered. On 2026-12-20 seven published slugs were in the list,
+  // the build prerendered /en/videos/<slug> for each, the render called notFound(), and Next wrote
+  // the refusal into the asset layer - 21 documents that would have served a frozen 404 until the
+  // next deploy. The guard before the upload refused it. Prerendering the slugs that resolve keeps
+  // the refusal out of the output without giving up the prerender.
+  const { slugs, refused } = await selectRenderableVideoSlugs(params, (slug) => getVideoBySlug(slug));
+  if (refused.length) {
+    console.warn(
+      `[prerender] /videos/[slug]: ${refused.length} of ${params.length} published slug(s) do not render, so they are not prerendered and will answer on demand: ${refused.slice(0, 12).join(", ")}${refused.length > 12 ? ", ..." : ""}`,
+    );
+  }
+  // Checked after the detail reads as well: a read that failed anywhere in this route is not a
+  // refusal, and it drops the whole route rather than baking the pages it could not see.
+  return skipPrerenderWhenReadFailed("/videos/[slug]", mark, slugs);
 }
 
 // A film we host: /videos/<file>.mp4, named by an entry in local-films.json.
@@ -42,7 +108,19 @@ type VideoDetailPageProps = {
 
 export async function generateMetadata({ params }: VideoDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const video = await loadVideo(slug);
+  const read = await readVideo(slug);
+  if (read.kind === "unavailable") {
+    // The status is already set by the time metadata streams, so this cannot be a 503. What it can
+    // do is stop the page from being indexed as a film and stop the throw: the page below renders
+    // the unavailable card.
+    return pageMetadata({
+      title: "الفيديو غير متاح مؤقتًا",
+      description: "تعذر تحميل هذا الفيديو الآن. حاول مرة أخرى بعد قليل.",
+      path: `/videos/${slug}`,
+      noindex: true,
+    });
+  }
+  const video = read.video;
   if (!video) {
     // A video that is not public must answer 404, not 200 with a "not found" card: a 200
     // tells a crawler and every link checker that the URL is a real page. This throw lives
@@ -73,7 +151,27 @@ function formatDuration(seconds: number) {
 
 export default async function VideoDetailPage({ params }: VideoDetailPageProps) {
   const { slug } = await params;
-  const video = await loadVideo(slug);
+  const read = await readVideo(slug);
+  if (read.kind === "unavailable") {
+    // The English route renders this page through withEnglishLocale, so the card's words follow the
+    // request's locale. They used to be Arabic literals, which made an English page apologise in Arabic -
+    // measured in a browser on 22 December: the card rendered, was legible, and was in the wrong language.
+    const unavailableLocale = readRequestLocaleSlot() === "en" ? "en" : "ar";
+    return (
+      <Container className="py-16">
+        <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
+          <h1 className="text-xl font-bold text-brand-gold">{t(unavailableLocale, "videos.detail.unavailable.title")}</h1>
+          <p className="text-sm leading-6 text-brand-cream/70">
+            {t(unavailableLocale, "videos.detail.unavailable.body")}
+          </p>
+          <Link href="/videos" className="inline-block text-sm font-semibold text-brand-gold underline">
+            {t(unavailableLocale, "videos.detail.unavailable.back")}
+          </Link>
+        </Card>
+      </Container>
+    );
+  }
+  const video = read.video;
   if (!video) {
     // A page that is not there must answer 404, not 200 with a not-found card. This rendered the
     // card instead, on the theory that generateMetadata's notFound() had already set the status -
@@ -108,7 +206,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
         const parsed = new URL(candidate);
         if (
           parsed.protocol === "https:" &&
-          (!internalGenerated || parsed.hostname === "res.cloudinary.com")
+          (!internalGenerated || isTrustedGeneratedMediaUrl(parsed))
         ) {
           directVideoUrl = parsed.toString();
         }
@@ -126,6 +224,12 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const prefersMasterPlayback =
     video.metadata?.playbackSource === "master" && Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
+  // What kind of card this is, so a reflection does not read like a recitation. Null when the row
+  // carries no kind, and the shell then renders no badge at all.
+  const contentKind = readVideoContentKind(video.metadata);
+  // The English route renders this same page through withEnglishLocale, so the label follows the
+  // request's locale rather than the Arabic tree's default.
+  const contentKindLabel = contentKind ? (readRequestLocaleSlot() === 'en' ? contentKind.labelEn : contentKind.labelAr) : null;
 
   const facts = [
     "مقطع مرئي",
@@ -138,6 +242,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       groupId="listen"
       sectionHref="/videos"
       sectionLabel="الفيديوهات"
+      eyebrow={contentKindLabel}
       title={video.title}
       facts={facts}
     >

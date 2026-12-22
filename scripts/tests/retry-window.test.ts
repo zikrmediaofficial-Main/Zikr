@@ -16,9 +16,14 @@ assert.equal(nextVideoWorkerWindow(new Date("2026-12-19T04:00:00Z")).toISOString
 // The helper never returns a time earlier than the backoff it was given.
 assert.ok(retryAtNextWorkerWindow(backoff).getTime() > backoff.getTime());
 
-// Both retry sites must round, so no row can carry a time that reads as overdue while nothing
-// is due to run it.
+// Every retry site must round, so no row can carry a time that reads as overdue while nothing is
+// due to run it. There are three: the render failure, the social-handoff recovery, and the
+// auto-approval refusal (which retries a refused film at the same gate, bounded at three).
 const seeder = readFileSync(join(process.cwd(), "scripts/jobs/template-video-automation.ts"), "utf8");
-assert.equal((seeder.match(/retryAtNextWorkerWindow\(/g) ?? []).length, 2, "both retry paths must round to a window");
+assert.equal(
+  (seeder.match(/retryAtNextWorkerWindow\(/g) ?? []).length,
+  3,
+  "every retry path must round to a window: the render failure, the social-handoff recovery and the auto-approval refusal"
+);
 
 console.log("retry-window: all checks passed");

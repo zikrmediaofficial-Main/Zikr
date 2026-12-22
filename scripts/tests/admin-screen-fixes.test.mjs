@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
-const library = read("src/app/(ar)/admin/library/page.tsx");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
+const library = read("src/features/admin/components/content-library-panel.tsx");
 const queues = read("src/app/(ar)/admin/queues/page.tsx");
 const knowledge = read("src/features/admin/services/knowledge.ts");
 const contentPage = read("src/app/(ar)/admin/content/page.tsx");

@@ -1,10 +1,12 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, youtubeQuotaDayStart, youtubeUploadsRemaining, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, uploadQuotaPlan, youtubeQuotaDayStart, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
+import { videoCatalogVerdictIsStale } from "../../src/features/social/services/video-catalog-verdict";
 import {
   AUTO_DELETE_SAFE_FAILED_AFTER_HOURS,
   AUTO_DELETE_SAFE_FAILED_BATCH_LIMIT,
@@ -23,6 +25,8 @@ import {
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   claimPendingSocialPublishItems,
+  describeSkippedClaimForNoPlatform,
+  describeSocialClaimRejections,
   markVideoApprovalHolds,
   processSocialPublishItemAndRetireCache,
   retryPendingPublishedVideoCleanup,
@@ -330,6 +334,7 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
   scheduledAt: string | null;
   status: string;
   reason: string;
+  approvalBlocked: boolean;
 }>> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -337,17 +342,22 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
     scheduled_at: string | null;
     status: string;
     error_message: string | null;
+    metadata: Record<string, unknown> | null;
   }>>(
     "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial)" +
       "&scheduled_at=lte." + encodeURIComponent(new Date(Date.now() - graceMinutes * 60_000).toISOString()) +
-      "&select=id,title,scheduled_at,status,error_message&order=scheduled_at.asc&limit=20",
+      "&select=id,title,scheduled_at,status,error_message,metadata&order=scheduled_at.asc&limit=20",
   );
   return (rows ?? []).map((row) => ({
     id: row.id,
     title: row.title,
     scheduledAt: row.scheduled_at,
     status: row.status,
-    reason: row.error_message?.trim() || "no reason recorded on the row",
+    // The reason is reported as the row carries it, empty when it carries none: whether a row has a
+    // reason of its own is what separates a stall from a row that is explained, so the caller must
+    // not receive a sentence this function invented.
+    reason: row.error_message?.trim() ?? "",
+    approvalBlocked: row.metadata?.approvalBlocked === true,
   }));
 }
 
@@ -359,21 +369,107 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
  * with its reason on it. A film deferred a day is invisible; a film that dies on a quota error at its
  * slot is what the owner sees.
  */
+/**
+ * How many YouTube legs are due inside the current quota window but have not arrived yet.
+ *
+ * These are the uploads the schedule has promised, and they are counted before the backlog is allowed
+ * to spend anything. A row counts when it targets YouTube, is still waiting its turn, has not already
+ * uploaded, and its time is after now and before the window closes.
+ */
+async function countYoutubeLegsDueInsideWindow(now: Date, windowEndsAt: Date): Promise<number> {
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; scheduled_at: string | null; metadata: unknown }>>(
+    "/rest/v1/social_publish_queue?status=in.(queued,partial)&target_platforms=cs.{youtube}" +
+      "&scheduled_at=gt." + encodeURIComponent(now.toISOString()) +
+      "&scheduled_at=lt." + encodeURIComponent(windowEndsAt.toISOString()) +
+      "&select=id,scheduled_at,metadata&limit=200",
+  );
+  return (rows ?? []).filter((row) => {
+    const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : {};
+    const results = metadata.platformResults && typeof metadata.platformResults === "object"
+      ? (metadata.platformResults as Record<string, unknown>)
+      : {};
+    const youtube = results.youtube && typeof results.youtube === "object" ? (results.youtube as Record<string, unknown>) : {};
+    return youtube.ok !== true;
+  }).length;
+}
+
 async function enforceYoutubeUploadQuota(): Promise<void> {
   const dayStart = youtubeQuotaDayStart(new Date());
   const used = await youtubeUploadsUsedSince(dayStart);
-  if (youtubeUploadsRemaining({ used }) > 0) return;
+  // The slots that have not arrived yet come first. A catch-up pass used to spend the whole budget on
+  // whatever was due, and the slot the schedule had named - the one the owner waits for - was deferred
+  // to the next quota day by an evening pass. The cap does not move; the order it is spent in does.
+  const now = new Date();
   const nextDayStart = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-  const moved = await deferYoutubeLegToNextQuotaDay({
+  let slotsStillAhead = 0;
+  try {
+    slotsStillAhead = await countYoutubeLegsDueInsideWindow(now, nextDayStart);
+  } catch (error) {
+    console.error(
+      "[social-worker] Could not count the slots still ahead, so the quota cap will not defer anything this pass:",
+      error instanceof Error ? error.message : error,
+    );
+    return;
+  }
+  const plan = uploadQuotaPlan({ used, slotsStillAhead });
+  // Runs every pass, not only when the cap is spent: the reservation has to be made before the backlog
+  // spends, or there is nothing left to reserve. With nothing to defer it costs one query and no writes.
+  if (plan.backlogBudget >= YOUTUBE_UPLOADS_PER_QUOTA_DAY && plan.remaining >= YOUTUBE_UPLOADS_PER_QUOTA_DAY) return;
+  const deferred = await deferYoutubeLegToNextQuotaDay({
     nextDayStart,
+    now,
+    keepBacklogAtMost: plan.backlogBudget,
     reason:
-      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day is spent (${used} uploaded since the Pacific midnight); ` +
+      `our cap of ${YOUTUBE_UPLOADS_PER_QUOTA_DAY} uploads a day leaves ${plan.backlogBudget} for the backlog once ` +
+      `${plan.reservedForSlots} slot(s) still to come are reserved (${used} uploaded since the Pacific midnight); ` +
       `the YouTube leg moves to the next quota day while the film's other platforms publish now. ` +
       `The provider allows ${YOUTUBE_PROVIDER_UPLOADS_PER_DAY} uploads a day, so this is our choice, not its limit`,
   });
-  if (moved > 0) {
-    console.log(`[social-worker] YouTube quota cap: ${used} uploads spent today, ${moved} row(s) deferred to ${nextDayStart.toISOString()}.`);
+  if (deferred.moved > 0 || deferred.keptForSlots > 0 || deferred.skippedPublished > 0) {
+    console.log(
+      `[social-worker] YouTube quota cap: ${used} uploads spent today, ${deferred.moved} backlog row(s) deferred to ${nextDayStart.toISOString()}, ${deferred.keptForSlots} slot(s) still to come left alone, ${deferred.skippedPublished} row(s) already published to YouTube left alone.`,
+    );
   }
+}
+
+/**
+ * Record what this run published, for the step that bumps the cache.
+ *
+ * The cache step in publish-social.yml reads /tmp/published-items.json and bumps both cache versions
+ * only when that list is non-empty. The site publisher writes it; the social worker did not, and the
+ * cache step ran BEFORE the social queue step anyway - so a run that published a film printed
+ * "[refresh] nothing published; cache left alone" and D1's version stayed at 20 December while
+ * Supabase's moved one second after the 08:02 publish on 22 December. Two days of films behind a
+ * cache key that never changed.
+ *
+ * The list is merged, not replaced: the site publisher's items are in the same file and the bump is
+ * owed for both. A row is recorded by table and id, which is the shape refresh-published-pages.mjs
+ * reads. Nothing here fails a publish: an unwritable file is a lost bump, not a rolled-back film.
+ */
+export function recordPublishedItems(items: ReadonlyArray<{ id: string }>, path = process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json"): number {
+  if (items.length === 0) return 0;
+  let existing: Array<{ table: string; id: string }> = [];
+  try {
+    if (existsSync(path)) {
+      const parsed = JSON.parse(readFileSync(path, "utf8"));
+      if (Array.isArray(parsed)) existing = parsed.filter((entry): entry is { table: string; id: string } => Boolean(entry) && typeof entry === "object");
+    }
+  } catch {
+    existing = [];
+  }
+  const seen = new Set(existing.map((entry) => entry.table + ":" + entry.id));
+  const added = items
+    .filter((item) => item.id)
+    .map((item) => ({ table: "social_publish_queue", id: item.id }))
+    .filter((entry) => !seen.has(entry.table + ":" + entry.id));
+  if (added.length === 0) return 0;
+  try {
+    writeFileSync(path, JSON.stringify([...existing, ...added], null, 2) + "\n");
+  } catch (error) {
+    console.error("[social-worker] Could not record what published for the cache step:", error instanceof Error ? error.message : error);
+    return 0;
+  }
+  return added.length;
 }
 
 export async function processSocialPublishQueue(limit = 10) {
@@ -386,7 +482,14 @@ export async function processSocialPublishQueue(limit = 10) {
   try {
     await enforceYoutubeUploadQuota();
   } catch (error) {
-    console.error("[social-worker] Could not apply the YouTube quota cap; continuing:", error);
+    // Loud on purpose, and a warning a person reading the run can see. This cap is what stops a day's
+    // YouTube allowance being spent on a backlog, and it used to fail with a worker-line "continuing"
+    // while uploads went out uncapped - a cap that fails open quietly is worse than no cap, because
+    // everyone believes they have one.
+    console.error(
+      "::warning::The YouTube daily upload cap could NOT be applied, so YouTube uploads from this tick are UNCAPPED: " +
+        (error instanceof Error ? error.message : String(error)),
+    );
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
   const deadLettering = await deadLetterSafeFailedQueueRows();
@@ -414,6 +517,38 @@ export async function processSocialPublishQueue(limit = 10) {
   } catch (error) {
     console.error("[social-worker] Approval-hold pass failed; queue processing continues:", error);
   }
+  // A row blocked by the video catalog gate is not claimed, so nothing tries it and nothing errors:
+  // on 2026-12-21 three finished films sat in exactly that state and no run could say so. One line per
+  // tick, with the reason and whether the verdict predates the running gate, so a dead row is countable.
+  try {
+    const blockedRows = await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+      "/rest/v1/social_publish_queue?metadata->>videoCatalogApprovalBlocked=eq.true&status=in.(queued,failed,partial)&select=id,metadata&limit=200",
+    );
+    if (blockedRows.length > 0) {
+      const reasons = new Map<string, number>();
+      for (const row of blockedRows) {
+        const recorded = typeof row.metadata?.videoCatalogApprovalReason === "string" && row.metadata.videoCatalogApprovalReason.trim()
+          ? row.metadata.videoCatalogApprovalReason.trim()
+          : "no reason recorded";
+        const label = recorded + (videoCatalogVerdictIsStale(row.metadata) ? " [stale verdict: will be re-judged]" : "");
+        reasons.set(label, (reasons.get(label) ?? 0) + 1);
+      }
+      console.log(
+        "[social-worker] Rows blocked by the video catalog gate: " + blockedRows.length,
+        JSON.stringify([...reasons].map(([reason, count]) => ({ count, reason }))),
+      );
+    }
+  } catch (error) {
+    // The count failing is not the same fact as the count being zero, and until 22 December the two
+    // looked identical from the run page: one printed nothing, the other printed nothing and left a
+    // line in a log nobody opens. The annotation is what makes "no line" mean "zero rows blocked".
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("[social-worker] Could not count rows blocked by the video catalog gate:", error);
+    console.log(
+      "::warning::[social-worker] Could not count rows blocked by the video catalog gate, so this run cannot say whether any are blocked: " +
+        detail.slice(0, 300),
+    );
+  }
   // Re-slot old due video rows before claiming them. This prevents historical
   // null/past-due rows from bypassing the new per-platform Cairo cadence.
   try {
@@ -436,23 +571,49 @@ export async function processSocialPublishQueue(limit = 10) {
     console.log("[social-worker] Published video staging-retention markers refreshed:", JSON.stringify(retentionMarkers));
   }
   const enabledPlatforms = getEnabledSocialPlatforms(process.env);
-  const items = enabledPlatforms.length > 0
-    ? await claimPendingSocialPublishItems(limit, enabledPlatforms)
-    : [];
+  // One line per row the selection passes over, with the reason. A due row that is not claimed is
+  // the case that went unexplained on 2026-12-22: the worker's own overdue alarm named row 5e1e2445
+  // in the same run in which the claim took nothing, and no field, log or audit said why. The
+  // reasons come from the selection itself, so they cannot drift from the decision they describe.
+  // Every rejection is also an annotation. The plain line above only ever existed in the step log, and
+  // on 2026-12-22 that log answered 403 to the lane that needed it: two due rows sat unclaimed all
+  // evening and the reason was written down somewhere nobody could read. An annotation comes back from
+  // the public API with no token, which is the difference between a written reason and a findable one.
+  const rejections: Array<{ id: string; reason: string; detail?: string }> = [];
+  let items: Awaited<ReturnType<typeof claimPendingSocialPublishItems>> = [];
+  if (enabledPlatforms.length === 0) {
+    console.log(describeSkippedClaimForNoPlatform());
+  } else {
+    items = await claimPendingSocialPublishItems(limit, enabledPlatforms, (entry) => {
+      rejections.push(entry);
+      console.log(
+        "::warning::[social-worker] not claimed: " + entry.id + " reason " + entry.reason
+        + (entry.detail ? " (" + entry.detail + ")" : ""),
+      );
+    });
+  }
+  const rejectionSummary = describeSocialClaimRejections(items.length, rejections);
+  if (rejectionSummary) console.log(rejectionSummary);
   let succeeded = 0;
   let deferred = 0;
   let authBlocked = 0;
   let approvalBlocked = 0;
   let failed = 0;
+  const publishedRows: Array<{ id: string }> = [];
 
   for (const item of items) {
     const outcome = await processSocialPublishItemAndRetireCache(item, { alreadyClaimed: true, enabledPlatforms });
-    if (outcome === "published") succeeded += 1;
-    else if (outcome === "deferred") deferred += 1;
+    if (outcome === "published") {
+      succeeded += 1;
+      publishedRows.push({ id: item.id });
+    } else if (outcome === "deferred") deferred += 1;
     else if (outcome === "auth_blocked") authBlocked += 1;
     else if (outcome === "approval_blocked") approvalBlocked += 1;
     else failed += 1;
   }
+
+  const recorded = recordPublishedItems(publishedRows);
+  if (recorded > 0) console.log("[social-worker] Recorded " + recorded + " published row(s) for the cache bump.");
 
   return { processed: items.length, succeeded, deferred, authBlocked, approvalBlocked, failed, enabledPlatforms };
 }

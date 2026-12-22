@@ -1,5 +1,3 @@
-import "server-only";
-
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { TIKTOK_PUBLISH_SCOPES } from "./tiktok-connection";
 import { TIKTOK_LOGIN_SCOPES } from "./tiktok-oauth-credentials";
@@ -16,6 +14,17 @@ import { TIKTOK_LOGIN_SCOPES } from "./tiktok-oauth-credentials";
  *
  * `scripts/tests/creator-tiktok-credentials.test.ts` fails when a request in this
  * file omits the user id, or selects by provider alone.
+ *
+ * WHY THIS FILE CARRIES NO `server-only` GUARD. The background publishing worker
+ * (`scripts/jobs/social-publishing.ts`) reads this store, because a rotated token
+ * has to go back to the row it came from, and that worker is a plain Node process,
+ * not a server render. `server-only` throws on import outside a server render, so
+ * the guard here would not protect anything - it would take the job that publishes
+ * films down with it. The guard that does protect something stays where a client
+ * component could reach it: the card that renders the connection
+ * (`src/features/profile/components/connected-accounts.tsx`) declares its own.
+ * `tiktok-oauth-credentials.ts`, the site store beside this one, sits on the same
+ * side of that line for the same reason.
  */
 export const CREATOR_PROVIDER = "tiktok";
 

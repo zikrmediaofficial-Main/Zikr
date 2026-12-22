@@ -10,6 +10,17 @@
 // never holds. The proof is what the Worker itself serves: its /api/health reports the
 // commit it was built from, and that must equal the approved full SHA. The newest
 // deployment, whatever triggered it, must also carry all traffic, and the site must answer.
+//
+// The proof is read from the canonical host, never from the workers.dev mirror. The mirror used to
+// answer and this check relied on it, but src/lib/host-guard.ts then made the Worker refuse every
+// host except the canonical one and the preview host, so /api/health on workers.dev answered 404 on
+// all thirty attempts and no release could pass: 50672214425 and 50679219722 both ended red on a
+// deploy that had shipped correctly, and the red named the commit rather than the hostname. The
+// canonical host sits behind the zone's scripted-client rule, so this check carries the CI smoke
+// header like every other deploy check does - load it with
+// `node --import ./scripts/ci-fetch-header.mjs`.
+
+import "./ci-fetch-header.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
 
@@ -39,7 +50,6 @@ export async function waitForCloudflareDeploymentReady({
   apiToken,
   expectedCommitSha,
   siteUrl,
-  workerUrl = "https://zikr.mediaofficial.workers.dev",
   fetchImpl = fetch,
   attempts = 30,
   delayMs = 10_000,
@@ -50,8 +60,9 @@ export async function waitForCloudflareDeploymentReady({
   if (!apiToken) throw new Error("apiToken is required");
   const sha = requireSha(expectedCommitSha, "expectedCommitSha");
   const site = normalizeSiteUrl(siteUrl);
-  const worker = normalizeSiteUrl(workerUrl);
-  const healthUrl = new URL("/api/health", worker).toString();
+  // Cache-busted and no-store: a cached health body would report the commit of whichever build was
+  // serving when the edge last stored it, which is the one thing this check exists to rule out.
+  const healthUrl = new URL(`/api/health?cb=${Date.now()}${Math.floor(Math.random() * 1000)}`, site).toString();
 
   const deploymentsUrl = `${API}/accounts/${accountId}/workers/scripts/${scriptName}/deployments`;
 
@@ -76,7 +87,10 @@ export async function waitForCloudflareDeploymentReady({
       let served = "";
       let healthStatus = 0;
       try {
-        const health = await fetchImpl(healthUrl, { redirect: "follow", headers: { Accept: "application/json" } });
+        const health = await fetchImpl(healthUrl, {
+          redirect: "follow",
+          headers: { Accept: "application/json", "cache-control": "no-cache" },
+        });
         healthStatus = health.status;
         served = String((await health.json())?.commit ?? "").trim();
       } catch {
@@ -90,15 +104,14 @@ export async function waitForCloudflareDeploymentReady({
         // The Worker's own hostname decides. The public domain sits behind Bot Fight Mode,
         // which answers a CI runner with a 403 challenge whatever the Worker serves (release
         // run 48284322012 proved it after a correct deploy), so it is probed for the log only.
-        const page = await fetchImpl(worker.toString(), { redirect: "follow" });
+        const page = await fetchImpl(site.toString(), { redirect: "follow", headers: { "cache-control": "no-cache" } });
         if (page.status >= 400) {
-          lastReason = `the Worker answered HTTP ${page.status} after the deployment`;
+          lastReason =
+            page.status === 403
+              ? `the site answered HTTP 403, which is the zone's scripted-client rule and not the Worker: check ZIKR_CI_SMOKE_TOKEN and the --import of scripts/ci-fetch-header.mjs before reading this as a bad deploy`
+              : `the site answered HTTP ${page.status} after the deployment`;
         } else {
-          let publicStatus = "unreachable";
-          try {
-            publicStatus = String((await fetchImpl(site.toString(), { redirect: "follow" })).status);
-          } catch {}
-          return { deploymentId: latest.id, tag: served, siteUrl: site.toString(), workerUrl: worker.toString(), publicStatus, versionId: latest?.versions?.[0]?.version_id };
+          return { deploymentId: latest.id, tag: served, siteUrl: site.toString(), publicStatus: String(page.status), versionId: latest?.versions?.[0]?.version_id };
         }
       }
     }
@@ -122,9 +135,8 @@ if (isMain) {
       scriptName: process.env.EXPECTED_SCRIPT_NAME || "zikr",
       expectedCommitSha: process.env.EXPECTED_COMMIT_SHA,
       siteUrl: process.env.EXPECTED_SITE_URL,
-      workerUrl: process.env.EXPECTED_WORKER_URL || undefined,
     });
-    console.log(`PASS: ${result.workerUrl} serves the approved commit ${result.tag} (deployment ${result.deploymentId}). Public domain probe, informational only: HTTP ${result.publicStatus}.`);
+    console.log(`PASS: ${result.siteUrl} serves the approved commit ${result.tag} (deployment ${result.deploymentId}), and the site answered HTTP ${result.publicStatus}.`);
   } catch (error) {
     console.error(`FAIL: ${error.message}`);
     process.exit(1);

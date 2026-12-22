@@ -12,9 +12,20 @@ name: heartbeat-watchdog
 # It writes its own heartbeat too, and the health gate reads that one back, so the pair watch each
 # other. One of them stopping is caught by the other; both stopping is the only case that stays
 # quiet, and that case is what the issue this opens is for.
+#
+# ONE TARGET, 2026-12-22. It used to watch two. supabase-production-health is watched here at eight
+# days and only reported on, while scheduler-watchdog (scripts/check-workflow-heartbeats.mjs) watches
+# the same workflow at 26 hours and DISPATCHES it when it is stale - so this entry was the weaker of
+# two answers to one question, and the weaker one is the one that reads as reassurance. It is gone.
+# free-tier-budget-daily stays because nothing else covers it: it is in no scheduler-watchdog target
+# list, so without this file a stopped budget check would be a monitor that stopped looking exactly
+# like a monitor that found nothing wrong, which is the case this workflow exists for.
 on:
+  # DAILY, 2026-12-22, by the owner's decision. Its job is now "did the weekly probe run", so a
+  # daily tick is enough to answer it, and the staleness threshold below is the number that has to
+  # match the probe's schedule rather than the watchdog's.
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -39,15 +50,14 @@ jobs:
         with:
           node-version: 22
 
-      # 90 minutes for an hourly gate: one missed tick is tolerated, two is a finding.
-      - name: Is the health gate still running?
-        id: gate
+      # A daily budget check that has stopped firing looks exactly like one that ran and found
+      # nothing wrong. 26 hours tolerates a late run and catches a missed day.
+      - name: Is the free-tier budget check still running?
+        id: budget
         env:
-          # The PAT while one exists, the workflow's own token when none does. On 2026-12-19 the
-          # GH_TOKEN secret was removed and this workflow went red within eleven minutes on
-          # "GH_TOKEN (or GITHUB_TOKEN) is not set" - the watchdog that reads stale heartbeats was
-          # itself the thing nobody could hear. A fallback makes a rotated secret a permission
-          # question with a readable error, never a silent monitor.
+          # The budget monitor is weekly now: eight days, one tick plus a day of grace. A weekly
+          # schedule measured by a 26-hour threshold is a guard that fails every day between runs.
+          BUDGET_MAX_AGE_MINUTES: "11520"
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -55,7 +65,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -uo pipefail
-          if node scripts/heartbeat.mjs check --name supabase-production-health --max-age-minutes 90; then
+          if node scripts/heartbeat.mjs check --name free-tier-budget-daily --max-age-minutes "$BUDGET_MAX_AGE_MINUTES"; then
             echo "stale=false" >> "$GITHUB_OUTPUT"
           else
             echo "stale=true" >> "$GITHUB_OUTPUT"
@@ -69,8 +79,11 @@ jobs:
           set -uo pipefail
           title="STALE HEARTBEAT: a scheduled monitor has stopped running"
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
-          if [ "${{ steps.gate.outputs.stale }}" = "true" ]; then
+          stale=""
+          if [ "${{ steps.budget.outputs.stale }}" = "true" ]; then stale="free-tier-budget-daily"; fi
+          if [ -n "$stale" ]; then
             body="The heartbeat watchdog found a stale heartbeat at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Stale: ${stale}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           A monitor that has stopped and a monitor that has found nothing wrong look identical from
           the outside. This issue exists so the difference is visible without opening the Actions tab."

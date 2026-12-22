@@ -52,27 +52,27 @@ export function repairPublishedDescription(input: {
     repaired = repaired.replace(pattern, canonicalOrigin);
   }
 
-  // Keep exactly one link line per origin: drop a line that is only a URL when a
-  // URL on the same origin already appeared above it.
+  // Drop a bare link line only when that exact URL already appeared above it. Every distinct URL
+  // keeps one line.
   //
-  // It used to require the identical URL, so a caption ending in two different
-  // paths on the same host kept both — 29 videos on the channel still do. The
-  // caption convention is one link line at the end; a second one on the same
-  // origin is the repetition this rule exists to remove, whatever path it names.
+  // The rule has been wrong twice, both times by keying on the origin instead of the destination.
+  // First it required an identical URL, so a caption ending in two different paths on the same host
+  // kept both. Then it dropped any second bare line on the same origin, which took two of three
+  // quran.com citations from a prophets episode and, on the channel rehearsal of 2026-12-20, would
+  // have removed /videos, /stories and /quran links from films where they were the only pointer to
+  // that page. A link to /quran and a link to / are different promises to the reader.
   const kept: string[] = [];
-  const seenOrigins = new Set<string>();
+  const seenUrls = new Set<string>();
   let duplicateLinksRemoved = 0;
   for (const line of repaired.split("\n")) {
     const trimmed = line.trim();
-    const lineOrigin = originOf(trimmed);
-    if (BARE_URL_LINE.test(trimmed) && lineOrigin && seenOrigins.has(lineOrigin)) {
+    const urls = trimmed.match(/https?:\/\/[^\s]+/gu) ?? [];
+    if (BARE_URL_LINE.test(trimmed) && urls.length === 1 && seenUrls.has(urls[0])) {
       duplicateLinksRemoved += 1;
       continue;
     }
     kept.push(line);
-    for (const candidate of trimmed.match(/https?:\/\/[^\s/]+/gu) ?? []) {
-      seenOrigins.add(candidate);
-    }
+    for (const url of urls) seenUrls.add(url);
   }
 
   const description = kept.join("\n").replace(/\n{3,}/gu, "\n\n").trim();
@@ -83,6 +83,44 @@ export function repairPublishedDescription(input: {
     duplicateLinksRemoved,
   };
 }
+/**
+ * Which class of link defect a published description carries, counted rather than repaired.
+ *
+ * The candidate total alone has been unreadable twice: 635 became 820 with fifteen new uploads, and nobody
+ * could say what the other 183 were. A total with no classes is a number, not a finding, so the rehearsal
+ * prints the shape of the list it is about to act on.
+ *
+ * The three classes are the ones the rules have actually used:
+ * - `retiredHost`: the description links the host that no longer serves the app.
+ * - `exactDuplicate`: a bare link line whose exact URL already appeared above it - the only duplicate the
+ *   repair drops, because a link to /quran/2/2 and a link to / are different promises to the reader.
+ * - `secondCanonicalLine`: more than one line carries our own origin. This is what the rejected per-origin
+ *   rule treated as a candidate, and what the app-link false positives were: lines that look duplicated
+ *   and are not.
+ */
+export type DescriptionLinkClass = {
+  retiredHost: boolean;
+  exactDuplicate: boolean;
+  canonicalLines: number;
+};
+
+export function classifyDescriptionLinks(description: string, canonicalOrigin: string): DescriptionLinkClass {
+  const origin = canonicalOrigin.trim().replace(/\/+$/u, "");
+  const lines = description.replace(/\r\n/gu, "\n").split("\n");
+  const seen = new Set<string>();
+  let exactDuplicate = false;
+  let canonicalLines = 0;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (origin && trimmed.includes(origin)) canonicalLines += 1;
+    const urls = trimmed.match(/https?:\/\/[^\s]+/gu) ?? [];
+    if (BARE_URL_LINE.test(trimmed) && urls.length === 1 && seen.has(urls[0])) exactDuplicate = true;
+    for (const url of urls) seen.add(url);
+  }
+  const retiredHost = RETIRED_PUBLIC_HOSTS.some((host) => description.includes(host));
+  return { retiredHost, exactDuplicate, canonicalLines };
+}
+
 /**
  * True when a queue row's caption still says something different from the
  * description already on the video that row published.

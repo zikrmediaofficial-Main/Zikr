@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const fallback = readFileSync("src/features/dua/data/fallback.ts", "utf8");
-const service = readFileSync("src/features/dua/services/dua.ts", "utf8");
-const type = readFileSync("src/features/dua/types/dua.ts", "utf8");
-const index = readFileSync("src/app/(ar)/dua/page.tsx", "utf8");
-const detail = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
+const fallback = stripComments(readFileSync("src/features/dua/data/fallback.ts", "utf8"));
+const service = stripComments(readFileSync("src/features/dua/services/dua.ts", "utf8"));
+const type = stripComments(readFileSync("src/features/dua/types/dua.ts", "utf8"));
+const index = stripComments(readFileSync("src/app/(ar)/dua/page.tsx", "utf8"));
+const detail = stripComments(readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8"));
 
 const expected = [
   ["rabbana-atina", "https://quran.com/2/201"],

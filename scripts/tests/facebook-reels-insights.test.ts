@@ -3,22 +3,23 @@ import {
   FACEBOOK_REELS_INSIGHT_METRICS,
   facebookReelId,
   parseFacebookReelsInsights,
-  resolveFacebookReelVideoIdFromPagePostsPayload,
+  facebookReelIdIsPostId,
+  resolveFacebookReelVideoIdFromReelsPayload,
   shouldRefreshFacebookReelsInsights,
 } from "../../src/features/social/services/facebook-reels-insights";
 
 const now = Date.parse("2026-11-06T00:00:00.000Z");
-assert.equal(resolveFacebookReelVideoIdFromPagePostsPayload({
-  data: [{ id: "123456789012345", attachments: { data: [{ target: { id: "987654321098765" } }] } }],
+assert.equal(resolveFacebookReelVideoIdFromReelsPayload({
+  data: [{ id: "987654321098765", post_id: "123456789012345" }],
 }, "123456789012345"), "987654321098765");
-assert.equal(resolveFacebookReelVideoIdFromPagePostsPayload({
-  data: [{ id: "111111111111111_123456789012345", attachments: { data: [{ media: { id: "987654321098765" } }] } }],
+assert.equal(resolveFacebookReelVideoIdFromReelsPayload({
+  data: [{ id: "987654321098765", post_id: "111111111111111_123456789012345" }],
 }, "123456789012345"), "987654321098765");
-assert.equal(resolveFacebookReelVideoIdFromPagePostsPayload({
-  data: [{ id: "123456789012345", attachments: { data: [{ target: { id: "not-a-video-id" } }] } }],
+assert.equal(resolveFacebookReelVideoIdFromReelsPayload({
+  data: [{ id: "987654321098765", post_id: "999999999999999" }],
 }, "123456789012345"), null);
-assert.equal(resolveFacebookReelVideoIdFromPagePostsPayload({ data: [] }, "123456789012345"), null);
-assert.equal(resolveFacebookReelVideoIdFromPagePostsPayload(null, "123456789012345"), null);
+assert.equal(resolveFacebookReelVideoIdFromReelsPayload({ data: [] }, "123456789012345"), null);
+assert.equal(resolveFacebookReelVideoIdFromReelsPayload(null, "123456789012345"), null);
 const reelMetadata = (videoId: unknown, remoteId: unknown) => ({
   platformResults: { facebook_reels: { ok: true, videoId, remoteId } },
 });
@@ -30,6 +31,8 @@ assert.equal(
   "invalid optional video IDs must not suppress the legacy Page-post resolver",
 );
 assert.equal(facebookReelId(reelMetadata("invalid", "short")), null);
+assert.equal(facebookReelIdIsPostId(reelMetadata(undefined, "111111111111111_222222222222222")), true);
+assert.equal(facebookReelIdIsPostId(reelMetadata("123456789012345", "111111111111111_222222222222222")), false);
 
 assert.equal(shouldRefreshFacebookReelsInsights(null, now), true);
 assert.equal(shouldRefreshFacebookReelsInsights({
@@ -76,21 +79,22 @@ assert.ok(!FACEBOOK_REELS_INSIGHT_METRICS.includes("post_impressions_unique" as 
 console.log("Facebook Reels insights permission and metric tests passed.");
 
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 
-const facebookConnect = readFileSync(
+const facebookConnect = stripComments(readFileSync(
   resolve("src/app/api/admin/social/facebook/connect/route.ts"),
   "utf8",
-);
-const facebookCallback = readFileSync(
+));
+const facebookCallback = stripComments(readFileSync(
   resolve("src/app/api/admin/social/facebook/callback/route.ts"),
   "utf8",
-);
-const facebookOAuthPolicy = readFileSync(
+));
+const facebookOAuthPolicy = stripComments(readFileSync(
   resolve("src/features/social/services/facebook-oauth-policy.ts"),
   "utf8",
-);
-assert.match(facebookConnect, /requireAdminApi\("social.manage"\)/);
+));
+assert.match(facebookConnect, /requireAdminApi\("social.read"\)/);
 // The dialog URL moved into the shared builder when the business-type login configuration landed, so
 // the contract follows it there: the builder names the dialog and asks for the requested permissions on
 // the classic path, and the route goes through the builder rather than building its own URL.
@@ -101,7 +105,7 @@ assert.match(facebookOAuthPolicy, /pages_manage_posts/);
 assert.match(facebookOAuthPolicy, /read_insights/);
 assert.doesNotMatch(facebookConnect, /pages_manage_engagement/);
 assert.doesNotMatch(facebookConnect, /FACEBOOK_INTEGRATION_RETIRED/);
-assert.match(facebookCallback, /requireAdminApi\("social.manage"\)/);
+assert.match(facebookCallback, /requireAdminApi\("social.read"\)/);
 assert.match(facebookCallback, /timingSafeEqual/);
 assert.match(facebookCallback, /saveFacebookPageCredential/);
 assert.match(facebookCallback, /hasFacebookPublishingPermissions\(grantedPermissions\)/);
@@ -111,32 +115,36 @@ assert.doesNotMatch(facebookCallback, /pages_manage_engagement/);
 assert.match(facebookCallback, /page_selection_required/);
 assert.doesNotMatch(facebookCallback, /FACEBOOK_INTEGRATION_RETIRED/);
 
-const videoAutomation = readFileSync(
+const videoAutomation = stripComments(readFileSync(
   resolve("src/features/videos/services/video-automation.ts"),
   "utf8",
-);
+));
 assert.ok(videoAutomation.includes("remoteId: finishData.post_id ?? startData.video_id"));
 assert.ok(videoAutomation.includes("videoId: startData.video_id"));
 
-const socialPublisher = readFileSync(
+const socialPublisher = stripComments(readFileSync(
   resolve("src/features/social/services/social-publishing.ts"),
   "utf8",
-);
+));
 assert.ok(socialPublisher.includes("publishFacebookReelWithIds"));
 assert.ok(socialPublisher.includes("...(videoId ? { videoId } : {})"));
 
-const insightsService = readFileSync(
+const insightsService = stripComments(readFileSync(
   resolve("src/features/social/services/facebook-reels-insights.ts"),
   "utf8",
-);
+));
 assert.ok(insightsService.includes("typeof reel.videoId === \"string\""));
-assert.ok(insightsService.includes("resolveFacebookReelVideoIdFromPost"));
-assert.ok(insightsService.includes('"/posts"'));
-assert.ok(insightsService.includes('fields", "id,attachments{media,target}"'));
+assert.ok(insightsService.includes("resolveFacebookReelVideoId"));
+assert.ok(insightsService.includes('"/video_reels"'));
+assert.ok(insightsService.includes('fields", "id,post_id,created_time"'));
 assert.ok(insightsService.includes('.replaceAll(pageAccessToken, "[redacted]")'));
 assert.ok(insightsService.includes('[id]'));
 assert.ok(insightsService.includes('[url]'));
-assert.ok(insightsService.includes("Meta could not list Page posts to resolve historical Reel video IDs"));
+assert.ok(insightsService.includes("Meta could not list Page Reels to resolve Reel video IDs"));
+assert.ok(insightsService.includes("The Page Reels edge did not answer, so "), "a dead Reels edge must fail the run by name, not one quiet row at a time");
+assert.ok(insightsService.includes("ZikrPageReelsEdgeUnavailable"));
+assert.ok(insightsService.includes("The Page Reels edge returned no reels for page "), "an empty Reels edge on a page that should have reels must not pass as a clean run");
+assert.ok(insightsService.includes("ZikrPageReelsEdgeEmpty"));
 assert.ok(insightsService.includes("requireSocialQueueRows<QueueRow>"), "a malformed Reel queue query must fail closed");
 assert.ok(insightsService.includes("requireSocialQueueRows<ExistingFacebookInsightRow>"), "a failed freshness query must not be treated as an empty cache and trigger redundant Meta reads");
 assert.doesNotMatch(insightsService, /\.catch\(\(\) => \[\]\)/, "Facebook insights database read failures must remain visible to the worker");

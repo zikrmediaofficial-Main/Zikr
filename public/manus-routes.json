@@ -160,6 +160,9 @@
       "path": "/admin/security/step-up"
     },
     {
+      "path": "/admin/seerah"
+    },
+    {
       "path": "/admin/seo"
     },
     {
@@ -199,6 +202,9 @@
       "path": "/admin/video/qa"
     },
     {
+      "path": "/admin/video/quality"
+    },
+    {
       "path": "/admin/video/requests"
     },
     {
@@ -212,6 +218,9 @@
     },
     {
       "path": "/admin/video/templates"
+    },
+    {
+      "path": "/admin/video/types"
     },
     {
       "path": "/audio"
@@ -284,6 +293,9 @@
     },
     {
       "path": "/en/auth/login"
+    },
+    {
+      "path": "/en/auth/register"
     },
     {
       "path": "/en/auth/reset"

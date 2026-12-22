@@ -17,6 +17,7 @@ import {
   planFares,
   planOf,
 } from "../../src/features/kids/components/games/taxi/raml/passengers";
+import { fareFor } from "../../src/lib/games/taxi-loop";
 import type { ResolvedPlace } from "../../src/features/kids/components/games/taxi/raml/places";
 
 /** A grid of places a hundred metres apart: the rules do not depend on Raml. */
@@ -229,3 +230,88 @@ function completeFare(shift: RamlShift) {
 }
 
 console.log("taxi raml shift: ok");
+
+// --- the workshop bill is charged at the end of the shift, not at every fare ---------------
+
+{
+  const shift = new RamlShift({ places: grid(), start: { x: 350, z: 350, heading: 0 }, difficulty: "normal", seed: 5 });
+  const fare = shift.current!;
+  shift.update(still(fare.pickup.x, fare.pickup.z), 0.05);
+  assert.equal(shift.stage, "onboard");
+
+  // A fare that takes damage on the way, below the limit that makes the
+  // passenger get out: the kind of knocks a first shift collects. Sixteen points
+  // is under the 24 a normal fare tolerates.
+  const knocks = 2;
+  for (let step = 1; step <= 8; step += 1) {
+    const t = step / 8;
+    shift.update(
+      rolling(
+        fare.pickup.x + (fare.dropoff.x - fare.pickup.x) * t,
+        fare.pickup.z + (fare.dropoff.z - fare.pickup.z) * t,
+        9,
+        step * knocks,
+      ),
+      0.5,
+    );
+  }
+  shift.update(still(fare.dropoff.x, fare.dropoff.z, 8 * knocks), 0.05);
+  // Through a function, because the assert above narrows the getter's type and a
+  // state machine is exactly the thing that changes it again. `settling` is
+  // reached: pay() sets it and next() leaves it, which the live build shows as
+  // the shift counter moving from 1/8 to 2/8.
+  const settling = () => shift.stage === "settling";
+  for (let guard = 0; guard < 20 && settling(); guard += 1) {
+    shift.update(still(fare.dropoff.x, fare.dropoff.z, 8 * knocks), 0.25);
+  }
+
+  // The fare is in the till in full: no repair has been taken out of it.
+  const after = shift.view();
+  assert.equal(after.delivered, 1);
+  assert.ok(after.cash > 0, "the fare paid at the kerb is not eaten by the workshop");
+  assert.equal(after.taken, after.cash, "before the shift ends, takings and cash are the same money");
+
+  // The bill is known while the shift runs, and charged once at the end.
+  const pending = after.repairs;
+  assert.ok(pending > 0, "the damage the shift took is priced at the game's own rate");
+  assert.equal(pending, Math.round(8 * knocks * 11), "repairs are 11 per point of damage");
+
+  for (let step = 0; step < 8000 && !shift.over; step += 1) {
+    shift.update(still(fare.dropoff.x, fare.dropoff.z, 8 * knocks), 1);
+  }
+  const report = shift.view().report;
+  assert.ok(report, "the shift still reports");
+  assert.equal(report!.taken, after.taken, "the takings are what the fares paid");
+  assert.equal(report!.repairs, pending, "the bill is the same money it was while the shift ran");
+  assert.equal(report!.cash, report!.taken - report!.repairs, "what is left is takings minus the bill");
+  assert.equal(report!.success, report!.cash >= report!.target, "success is judged on what is left");
+}
+
+// --- the meter counts up while the passenger is aboard ------------------------------------
+
+{
+  const shift = new RamlShift({ places: grid(), start: { x: 350, z: 350, heading: 0 }, difficulty: "easy", seed: 5 });
+  const fare = shift.current!;
+  shift.update(still(fare.pickup.x, fare.pickup.z), 0.05);
+  const start = shift.view().meter;
+
+  const readings: number[] = [start];
+  for (let step = 1; step <= 10; step += 1) {
+    const t = (step / 10) * 0.9;
+    shift.update(
+      rolling(fare.pickup.x + (fare.dropoff.x - fare.pickup.x) * t, fare.pickup.z + (fare.dropoff.z - fare.pickup.z) * t),
+      0.5,
+    );
+    readings.push(shift.view().meter);
+  }
+
+  assert.ok(readings[0] > 0, "the meter reads the flag fall as soon as the door shuts");
+  assert.ok(readings[readings.length - 1] > readings[0], "the meter counts up as the car drives");
+  for (let index = 1; index < readings.length; index += 1) {
+    assert.ok(readings[index] >= readings[index - 1], "the meter never counts down while the passenger is aboard");
+  }
+  // It stops at the fare's own base rather than running past it: the fare is
+  // still priced on the trip the passenger asked for.
+  const quote = fareFor(fare.mission, 0, fare.family);
+  assert.ok(shift.view().meter <= quote.base, "the meter stops at the fare's base, not above it");
+}

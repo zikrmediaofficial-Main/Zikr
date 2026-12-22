@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 type PageProps = { searchParams: Promise<{ q?: string; path?: string }> };
 
 export default async function OmnisProjectExplorerPage({ searchParams }: PageProps) {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const params = await searchParams;
   const index = await getOmnisProjectResourceIndex();
   const query = (params.q ?? "").trim().toLowerCase().slice(0, 120);

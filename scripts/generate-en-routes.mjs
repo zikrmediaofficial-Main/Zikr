@@ -22,6 +22,26 @@ const enDir = join(appDir, "en");
 const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
 
 /**
+ * A tree without `src/app/en/layout.tsx` carries no English surface, and nothing here is
+ * mirrorable.
+ *
+ * `scripts/prune-admin-build.mjs` deletes the whole English tree before the admin build
+ * (`candidates.push("src/app/en")`) because the admin panel has no English routes, and it
+ * runs before prebuild. This generator used to walk whatever survived that prune, write
+ * mirrors for it into a tree whose English root layout had just been removed, and hand
+ * `next build` pages with no layout above them: "en/favorites/page.tsx doesn't have a root
+ * layout". The layout's presence is the honest marker - the prune removes it, the public
+ * tree has it - so its absence means there is nothing here to generate. Testing for the
+ * prune itself, or for an env var, would tie this script to one caller.
+ */
+if (!existsSync(join(enDir, "layout.tsx"))) {
+  console.log(
+    "English route tree carries no English surface (no src/app/en/layout.tsx); nothing to generate.",
+  );
+  process.exit(0);
+}
+
+/**
  * The one English page that is not a generated mirror.
  *
  * /auth is Arabic-only in the generated set, but an English reader needs a sign-in URL in
@@ -31,6 +51,10 @@ const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
  */
 const HANDWRITTEN = new Set([
   join(enDir, "auth", "login", "page.tsx"),
+  // The sign-up page, for the same reason as the sign-in page: without it an English reader who
+  // chose English had no way to create an account, and /en/auth/register answered 404 while the
+  // Arabic page answered 200. Hand-written, so the generator must not delete it as stale.
+  join(enDir, "auth", "register", "page.tsx"),
   // The rest of the sign-in surface an English reader can reach: the request page the login page
   // links to, and the page the recovery link lands on.
   join(enDir, "auth", "forgot", "page.tsx"),

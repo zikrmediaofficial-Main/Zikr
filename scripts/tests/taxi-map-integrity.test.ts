@@ -81,12 +81,25 @@ test("every driveable street leaves a band the car fits through", () => {
   assert.deepEqual(blocked.length, 0, `streets with no band a car can drive in: ${blocked.slice(0, 6).join(", ")}`);
 });
 
-test("the collision set refuses a footprint that has a street through it", () => {
+test("a footprint with a street through it keeps its collider, clipped clear of the carriageway", () => {
+  // It used to be refused a collider entirely, which kept the street drivable and
+  // let the car drive through the building: 48 of 275 on the shipped chunk. Now
+  // the building keeps the ground outside the carriageway and loses the band the
+  // car needs, so both halves hold.
   const withRoads = footprints(chunk.buildings, chunk.roads);
   const withoutRoads = footprints(chunk.buildings);
-  assert.ok(
-    withoutRoads.length - withRoads.length >= 1,
-    "the shipped chunk carries at least one footprint over a street, and the collision set must drop it",
+  const covered = new Set(withRoads.map((shape) => shape.from));
+  assert.equal(covered.size, withoutRoads.length, "every building in the chunk keeps at least one collider");
+  assert.ok(withRoads.length > withoutRoads.length, "a crossed footprint is cut into pieces, not dropped");
+
+  // And the street it stands on is still clear: no driveable centreline sample
+  // is inside any shape, tested with a zero radius so the clip is measured and
+  // not the car's size.
+  const inside = centrelineSamples().filter((point) => hitsBuilding(point.x, point.z, withRoads, 0));
+  assert.equal(
+    inside.length,
+    0,
+    `centreline samples inside a building after the clip: ${inside.slice(0, 4).map((point) => `${point.street} (${Math.round(point.x)}, ${Math.round(point.z)})`).join(", ")}`,
   );
 });
 

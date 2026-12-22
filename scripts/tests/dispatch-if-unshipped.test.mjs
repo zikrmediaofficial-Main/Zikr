@@ -53,9 +53,22 @@ assert.equal(decideDispatch({ ...base, deployInFlight: true }).dispatch, false, 
 // 3. Never re-dispatch a commit whose deploy attempt failed.
 assert.equal(decideDispatch({ ...base, lastAttemptOnTarget: "failure" }).dispatch, false, "a broken deploy is not a missing one");
 
-// 4. The daily ceiling.
+// 4. The daily ceiling, counted over this alarm's own dispatches only.
 assert.equal(decideDispatch({ ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY }).dispatch, false, "the ceiling stops it");
 assert.equal(decideDispatch({ ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY - 1 }).dispatch, true, "one below the ceiling still dispatches");
+
+// 2026-12-20: the alarm held for a day because twenty-four manual dispatches by lanes and people
+// were counted against a ceiling meant to restrain the alarm. It reported green while production
+// stayed behind main. A ceiling over someone else's work is a queue, not a guard.
+assert.equal(
+  decideDispatch({ ...base, dispatchesLast24h: 0, manualDispatchesLast24h: 28 }).dispatch,
+  true,
+  "manual dispatches by lanes and people do not spend the alarm's own budget",
+);
+assert.ok(
+  decideDispatch({ ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY, manualDispatchesLast24h: 26 }).reason.includes("manual"),
+  "a ceiling hold says how many manual dispatches it saw and did not count",
+);
 
 // 5. Never into an elevated window, and never when the window cannot be judged.
 assert.equal(decideDispatch({ ...base, errorRatePct: ELEVATED_ERROR_RATE_PCT + 0.1 }).dispatch, false, "an elevated hour is not a deploy window");
@@ -68,6 +81,7 @@ for (const input of [
   { ...base, deployInFlight: true },
   { ...base, lastAttemptOnTarget: "failure" },
   { ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY },
+  { ...base, dispatchesLast24h: MAX_DISPATCHES_PER_DAY, manualDispatchesLast24h: 26 },
   { ...base, errorRatePct: 9 },
   { ...base, errorRatePct: null },
 ]) {
@@ -77,3 +91,25 @@ for (const input of [
 }
 
 console.log("dispatch-if-unshipped: ok — five guards, each asserted");
+
+// A hold that leaves production behind main fails the run, and says the gap in the message. Before
+// this, the hold was a green run with its reason in a log line: on 2026-12-21 production served a
+// commit two hours older than main for twenty minutes while every lane watching the deploy assumed a
+// run was coming. The ceiling itself is untouched.
+{
+  const { holdGapMessage } = await import("../lib/dispatch-decision.mjs");
+  const served = "49679f947aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const main = "018d9f7fecccccccccccccccccccccccccccccccc";
+  const message = holdGapMessage({
+    served,
+    main,
+    reason: "already 3 automatic deploy dispatches in the last 24 hours (ceiling 2)",
+    newestDeploy: { id: 50793751533, head_sha: "5417ace7ffffffffffffffffffffffffffffffff", created_at: "2026-12-21T11:47:20Z" },
+  });
+  assert.match(message, /production serves 49679f94 and main is 018d9f7f/, "the message names both commits");
+  assert.match(message, /nothing was dispatched: already 3 automatic deploy dispatches/, "and the count that stopped it");
+  assert.match(message, /newest deploy run is 50793751533 on 5417ace7 at 2026-12-21T11:47:20Z/, "and the last attempt, so the length of the gap is visible");
+
+  assert.equal(holdGapMessage({ served, main: served, reason: "x", newestDeploy: null }), null, "a hold with nothing to do stays quiet");
+  assert.equal(holdGapMessage({ served: null, main, reason: "x", newestDeploy: null }), null, "an unreadable served commit cannot be called a gap");
+}

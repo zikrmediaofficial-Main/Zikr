@@ -23,15 +23,15 @@ const REF = "main";
  * dropped tick and lets a due publish row wait that long.
  */
 const TARGETS = [
-  { workflow: "scheduler-watchdog.yml", everyMinutes: 15 },
+  { workflow: "scheduler-watchdog.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
   // Fallbacks: if the watchdog itself cannot run, the publishers still get started.
-  { workflow: "publish-social.yml", everyMinutes: 15 },
-  { workflow: "publish-site-content.yml", everyMinutes: 10 },
+  { workflow: "publish-social.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
+  { workflow: "publish-site-content.yml", everyMinutes: 10, inputs: { dispatch_origin: "cron-worker" } },
   // The stall guard. Its own hourly cron is dropped by GitHub often enough to matter
   // (2026-12-14: 12:23 and 13:23 never fired, 09:02 fired 39 minutes late), and it
   // cannot be triggered by the publisher finishing, because a stall is the publisher
   // not running at all. Hourly here, from the scheduler that does not go missing.
-  { workflow: "publish-stall-guard.yml", everyMinutes: 60 },
+  { workflow: "publish-stall-guard.yml", everyMinutes: 60, inputs: { dispatch_origin: "cron-worker" } },
   /**
    * The video worker, which had no fallback at all.
    *
@@ -47,7 +47,17 @@ const TARGETS = [
    * wide on purpose. A Worker fire that misses its boundary misses that slot, exactly as
    * the interval targets do, rather than firing the workflow a second time in the hour.
    */
-  { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5 },
+  // `inputs` carries the one thing the runs list cannot say for itself: that this dispatch came from
+  // the Worker rather than a person. GitHub labels both as workflow_dispatch, and on 21 December every
+  // run of this workflow sat at :20:25, which a reader had to infer meant the Worker. The workflow
+  // writes this value to its run summary.
+  //
+  // :20:25 is not lateness. The slot minute is :17 and this Worker ticks every five minutes, so the
+  // first tick at or after :17 is :20 and the run appears at :20:25 (tick plus about 25 seconds).
+  // Against the slot that is +3m25s; against the Worker's own boundary it is 25 seconds. An earlier
+  // version of this comment called it "3m25s late", which sends the next reader looking for a
+  // three-minute delay that does not exist.
+  { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5, inputs: { dispatch_origin: "cron-worker" } },
   /**
    * The publish slot scheduler and the site health check.
    *
@@ -62,11 +72,19 @@ const TARGETS = [
    * cannot publish anything twice. The workflow also stays gated by VIDEO_PUBLISH_SCHEDULER_ENABLED,
    * so this starts runs that are inert until that switch is set - it does not set it.
    */
-  { workflow: "video-publish-scheduler.yml", everyMinutes: 10 },
-  { workflow: "site-health.yml", everyMinutes: 15 },
+  { workflow: "video-publish-scheduler.yml", everyMinutes: 10, inputs: { dispatch_origin: "cron-worker" } },
+  { workflow: "site-health.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
 ];
 
-async function dispatch(env, workflow) {
+async function dispatch(env, target) {
+  // A target carries the workflow name and the inputs it accepts. Every target carries
+  // dispatch_origin, not just the video worker: the workflows write it into run-name, so a run is
+  // traceable to this Worker rather than merely correlated with it. Without that marker a person's
+  // dispatch, a recovery script or a workflow_run looks exactly like this Worker's, and a liveness
+  // check reading any of them would call a dead Worker alive. The manual /dispatch
+  // path passes a bare name, which is the same shape with no inputs.
+  const workflow = typeof target === "string" ? target : target.workflow;
+  const inputs = typeof target === "string" ? null : target.inputs;
   const response = await fetch(
     `https://api.github.com/repos/${REPOSITORY}/actions/workflows/${workflow}/dispatches`,
     {
@@ -78,7 +96,9 @@ async function dispatch(env, workflow) {
         "User-Agent": "zikr-cron-trigger",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: JSON.stringify({ ref: REF }),
+      // Inputs only where the target workflow declares them: dispatching an input a workflow does not
+      // accept is a 422, so a target that wants none must send none.
+      body: JSON.stringify({ ref: REF, ...(inputs ? { inputs } : {}) }),
     },
   );
   if (response.status !== 204) {
@@ -123,7 +143,7 @@ const worker = {
     const boundary = new Date(event.scheduledTime ?? Date.now());
     const due = dueTargets(boundary);
     ctx.waitUntil(
-      Promise.allSettled(due.map((target) => dispatch(env, target.workflow))).then((results) => {
+      Promise.allSettled(due.map((target) => dispatch(env, target))).then((results) => {
         for (const result of results) {
           if (result.status === "rejected") console.error("dispatch failed:", result.reason?.message ?? result.reason);
         }

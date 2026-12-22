@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
@@ -23,9 +24,9 @@ import {
 import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
-const videoWorkerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const socialWorkerSource = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
-const backgroundJobsSource = readFileSync("scripts/run-background-jobs.ts", "utf8");
+const videoWorkerSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const socialWorkerSource = stripComments(readFileSync("scripts/jobs/social-publishing.ts", "utf8"));
+const backgroundJobsSource = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
 assert.match(videoWorkerSource, /resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/);
 assert.equal(
   (videoWorkerSource.match(/created_at=gte\.\$\{encodeURIComponent\(publishAfter\)\}/g) ?? []).length,
@@ -316,7 +317,7 @@ test("a write that moves the master without the verdict for it throws", () => {
 test("the duplicate-cancel write sends its content", () => {
   // The wiring, not just the rule: the worker's cancel-duplicate patch must carry content, or the rule above
   // would throw at render time instead of the row staying consistent.
-  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
   const cancel = worker.slice(worker.indexOf('error_message: "Duplicate generated content; publication skipped"') - 900);
   assert.match(
     cancel,
@@ -656,7 +657,11 @@ test("social publisher recovers durable video handoffs even while new video gene
   const purgeLock = body.indexOf("if (await isVideoPurgeInProgress())");
   const recovery = body.indexOf("recoverPendingVideoSocialQueueEnqueues(");
   const cleanup = body.indexOf("retryPendingPublishedVideoCleanup(");
-  const claim = body.indexOf("claimPendingSocialPublishItems(limit, enabledPlatforms)");
+  // Anchored on the call, not on its full argument list. It was the full list, and adding a third
+  // argument for the claim-reason logger made the anchor -1, so an order assertion failed for a
+  // reason that had nothing to do with order. What this line is for is "the claim comes after the
+  // recovery and the cleanup", and the call's start says that without pinning its signature.
+  const claim = body.indexOf("claimPendingSocialPublishItems(limit, enabledPlatforms");
   assert.ok(
     start >= 0 && purgeLock >= 0 && recovery > purgeLock && cleanup > recovery && claim > cleanup,
     "the independent social worker must recover handoffs after the purge guard and before cleanup or queue claims",
@@ -688,7 +693,7 @@ test("video social queue expansion preserves active publisher leases and compare
   )?.[1] ?? "";
   assert.match(processingBranch, /newlyEnabledTargets\.length\s*>\s*0/);
   assert.match(processingBranch, /queueSupplementalTargets\(newlyEnabledTargets\)/);
-  assert.match(processingBranch, /return\s+["']queued["']/);
+  assert.match(processingBranch, /return\s+\{\s*status:\s*["']queued["']\s*\}/);
   assert.match(videoWorkerSource, /buildVideoSocialQueueUpdateFilter\s*\(\s*existing\.id,\s*existing\.status,\s*existing\.updated_at\s*\)/);
   assert.match(videoWorkerSource, /const\s+latest\s*=\s*await\s+findSocialQueueByAutomationKey\(socialKey,\s*signal\)/);
   assert.match(videoWorkerSource, /queueSupplementalTargets\(latestNewTargets\)/);

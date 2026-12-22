@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const runnerRoad = readFileSync("src/features/kids/components/games/kids-action-runner-road.tsx", "utf8");
-const adventure = readFileSync("src/features/kids/components/games/kids-action-adventure.tsx", "utf8");
+const runnerRoad = stripComments(readFileSync("src/features/kids/components/games/kids-action-runner-road.tsx", "utf8"));
+const adventure = stripComments(readFileSync("src/features/kids/components/games/kids-action-adventure.tsx", "utf8"));
 
 assert.equal(
   (runnerRoad.match(/const \{ isEnglish \} = useLanguage\(\);/g) ?? []).length,
@@ -70,7 +71,7 @@ assert.ok(
   "Mosque Adventure must clarify that scenario text stays in approved Arabic source wording",
 );
 
-const gameKit = readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8");
+const gameKit = stripComments(readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8"));
 assert.ok(gameKit.includes('label: isEnglish ? "Right" : "يمين"') && gameKit.includes('label: isEnglish ? "Left" : "يسار"'), "shared touch controls must localize direction labels");
 assert.ok(gameKit.includes('aria-label={isEnglish ? "Game controls" : "أزرار التحكم باللعبة"}'), "shared touch controls need a localized group label");
 assert.ok(gameKit.includes("hideAction = false") && gameKit.includes("hideAction ? \"grid-cols-2\" : \"grid-cols-3\""), "TouchArrows must support hiding unused action controls");

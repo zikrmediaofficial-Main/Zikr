@@ -19,13 +19,44 @@
  */
 import {
   evaluateAutoApproval,
+  type AutoApprovalCopyRepair,
   type AutoApprovalDecision,
   type AutoApprovalInput,
 } from "./video-auto-approval";
+import { APPROVED_RECITATION_SOURCES } from "@/features/videos/data/approved-sources.generated";
+import { audioProvenanceFromRecord, type FilmAudioProvenance } from "@/features/media/services/video-audio-source";
+import { renderLengthClass, type RenderLengthClass } from "./legacy-render-envelope";
 
 const OFF_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
 
 /** Whether the predicate, rather than a person, decides that a film may publish. */
+/**
+ * The register's source id for whatever the row declared, resolving a host through audio_hosts.
+ *
+ * Two spellings reach this function and only one of them is a source id: content.audioSourceId is the
+ * id, and content.reciterSource is a host the register may record for an entry. The alias path in
+ * assertApprovedAudioSource covers the older ids; this covers the hosts.
+ */
+export function resolveDeclaredAudioSourceId(content: Record<string, unknown>): unknown {
+  const declared = typeof content.audioSourceId === "string" && content.audioSourceId.trim()
+    ? content.audioSourceId.trim()
+    : null;
+  if (declared) return declared;
+  const reciterSource = typeof content.reciterSource === "string" ? content.reciterSource.trim().toLowerCase() : "";
+  if (!reciterSource) return undefined;
+  const byId = APPROVED_RECITATION_SOURCES.find((candidate) => candidate.id === reciterSource);
+  if (byId) return byId.id;
+  const byAlias = APPROVED_RECITATION_SOURCES.find((candidate) =>
+    ((candidate as { aliases?: readonly string[] }).aliases ?? []).includes(reciterSource));
+  if (byAlias) return byAlias.id;
+  const byHost = APPROVED_RECITATION_SOURCES.find((candidate) =>
+    ((candidate as { audioHosts?: readonly string[] }).audioHosts ?? [])
+      .some((host) => reciterSource === String(host).toLowerCase()));
+  if (byHost) return byHost.id;
+  // Unresolved: return the host unchanged so the refusal names what the row actually said.
+  return content.reciterSource;
+}
+
 export function videoAutoApprovalEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const raw = env.VIDEO_AUTO_APPROVAL;
   if (raw === undefined) return false;
@@ -49,9 +80,19 @@ export const AUTO_APPROVAL_PLATFORM_LIMITS: readonly { platform: string; limit: 
 /** A film's facts as the render left them. A null measurement was not taken. */
 export type RenderFacts = {
   verses: AutoApprovalInput["verses"];
-  audio: { sourceId: unknown; urls: readonly unknown[] };
+  audio: { sourceId: unknown; urls: readonly unknown[]; provenance?: FilmAudioProvenance | null };
   copy: { title: string; description: string; credit: string };
-  media: { seconds: number | null; firstFrameLuma: number | null; motionShare: number | null };
+  media: {
+    seconds: number | null;
+    firstFrameLuma: number | null;
+    motionShare: number | null;
+    /** The kind of film the row declares itself to be; absent is unknown, measured as a short. */
+    lengthClass?: RenderLengthClass;
+    /** The row's category; quran films are measured against their own window. */
+    category?: string;
+    /** A span cut out of a chapter, held to the recitation floor; a whole chapter is not. */
+    quranSpan?: boolean;
+  };
   platforms?: readonly { platform: string; limit: number }[];
 };
 
@@ -70,6 +111,9 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
     seconds: seconds ?? -1,
     firstFrameLuma: firstFrameLuma ?? -1,
     motionShare: motionShare ?? -1,
+    lengthClass: facts.media.lengthClass ?? ("unknown" as RenderLengthClass),
+    category: facts.media.category,
+    quranSpan: facts.media.quranSpan,
   };
   const decision = evaluateAutoApproval({
     verses: facts.verses,
@@ -104,14 +148,32 @@ export function decideFromRender(facts: RenderFacts): AutoApprovalDecision {
  * request's text: a gate that compares the request to the row it was copied from passes a film whose card shows
  * no verse at all, which is the failure it exists to stop. The picture measurements come from the technical QA snapshot when the harness wrote them and
  * are null when it did not, so the refusal can name the number that was never taken.
+ *
+ * The film's length comes from the QA snapshot's own `media.durationSeconds`, which is the duration the file
+ * reports about itself. It used to come from `renderDurationMs`, and that was not the film's length at all: it is
+ * the wall clock of the render, so a 35.3s film was measured as 113.8s and refused for being 113.8s long. A row
+ * that carries no reported duration is passed through as null and refused as unmeasured, because falling back to
+ * the render's wall clock would put a number back where a measurement belongs.
  */
 export function factsFromRenderContent(input: {
   title: string;
   description: string;
   content: Record<string, unknown>;
+  /** The render's wall clock, kept because callers report it. Never read as the film's length. */
   renderDurationMs: number;
+  /** The row's template version, one of the two things `renderLengthClass` reads the class from. */
+  templateVersion?: string | null;
+  /** The row's category, which decides which duration envelope the media gate applies. */
+  category?: string | null;
 }): RenderFacts {
   const content = input.content;
+  // Whether the row is a span or a whole chapter is read from the row itself, not from the category: a
+  // window writes quranWindow and the two cut points, a chapter writes neither. The quran floor depends on
+  // that difference, so it is measured here rather than assumed from "quran".
+  const quranSpan =
+    (content.quranWindow !== null && typeof content.quranWindow === "object") ||
+    typeof content.audioStartMs === "number" ||
+    typeof content.audioEndMs === "number";
   const verseCheck = content.autoApprovalVerseCheck && typeof content.autoApprovalVerseCheck === "object"
     ? (content.autoApprovalVerseCheck as Record<string, unknown>)
     : {};
@@ -122,8 +184,10 @@ export function factsFromRenderContent(input: {
   const measurements = qa.measurements && typeof qa.measurements === "object"
     ? (qa.measurements as Record<string, unknown>)
     : qa;
+  const qaMedia = qa.media && typeof qa.media === "object" ? (qa.media as Record<string, unknown>) : {};
   const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-  const seconds = input.renderDurationMs > 0 ? Number((input.renderDurationMs / 1000).toFixed(3)) : null;
+  const reportedSeconds = number(qaMedia.durationSeconds);
+  const seconds = reportedSeconds !== null && reportedSeconds > 0 ? Number(reportedSeconds.toFixed(3)) : null;
   return {
     verses: {
       state,
@@ -133,8 +197,18 @@ export function factsFromRenderContent(input: {
           : "no verse check is recorded on this request",
     },
     audio: {
-      sourceId: typeof content.reciterSource === "string" ? content.reciterSource : content.audioSourceId,
+      // A source id, never a host. reciterSource is typed as a host - verses.quran.com,
+      // mirrors.quranicaudio.com, wikimedia-commons-bundled - and passing it here refused a CDN row as
+      // "not in the rights register" for naming a host, on 2026-12-20. A row that carries only a host
+      // is resolved to the entry that records that host, and a host no entry records stays unresolved
+      // so the check refuses it by name rather than by accident.
+      sourceId: resolveDeclaredAudioSourceId(content),
       urls: [content.audioUrl],
+      // What the voice step (or the recitation fetch) wrote onto content.audio when it produced the audio.
+      // Reading it here is the difference between "this film has no licence on the recording it plays" and
+      // "this film plays no recording": on 2026-12-20 the gate could not tell the two apart and refused
+      // three TTS films for not naming a recitation source they do not have.
+      provenance: audioProvenanceFromRecord(content.audio),
     },
     copy: {
       title: input.title,
@@ -145,6 +219,9 @@ export function factsFromRenderContent(input: {
       seconds,
       firstFrameLuma: number(measurements.firstFrameLuma),
       motionShare: number(measurements.motionShare),
+      lengthClass: renderLengthClass({ template_version: input.templateVersion ?? null, content }),
+      ...(input.category ? { category: input.category } : {}),
+      ...(quranSpan ? { quranSpan: true } : {}),
     },
   };
 }
@@ -172,6 +249,22 @@ export function autoApprovalContentPatch(decision: AutoApprovalDecision, reviewe
     autoApproval: decision.record,
     autoApprovalRefusal: { gate: decision.gate, reason: decision.reason },
   };
+}
+
+/**
+ * The description with the copy gate's repair applied: the first line replaced, everything after it untouched.
+ *
+ * The gate decides; this is how the repair reaches the row. A repaired caption that stays only in the record
+ * would be a decision nobody published, and the publisher reads the description column.
+ */
+export function applyCopyRepair(
+  description: string,
+  repair: AutoApprovalCopyRepair | null | undefined,
+): string | null {
+  if (!repair) return null;
+  const lines = (description ?? "").split("\n");
+  lines[0] = repair.value;
+  return lines.join("\n");
 }
 
 /**

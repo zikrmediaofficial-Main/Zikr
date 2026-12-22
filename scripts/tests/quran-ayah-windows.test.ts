@@ -109,11 +109,11 @@ assert.equal(
   "another surah's timings are not this surah's",
 );
 
-// A window under the floor is a rebalancing problem, not a two-second film.
-// Greedy packing leaves a 2.9-second tail here: ayah 1 fills the first film, and the last two
-// ayahs together are shorter than any film should be.
-// The floor exists so a split never ships a fragment. Asked for films of at least twenty seconds,
-// the chapter that plans cleanly at four seconds is refused: its second window is 17.9.
+// A window under the floor is a rebalancing problem, and the planner now rebalances instead of
+// refusing. Greedy packing leaves a 17.9-second tail here (ayah 1 fills the first film to 30), which
+// is why this chapter used to be refused at a twenty-second floor. Every partition is searched, so the
+// chapter plans as 20.0 + 27.9 - both windows clear the floor - and no window under the floor can come
+// out of this function at all.
 const floored = planQuranAyahWindows({
   surahId: 105,
   timings: fil,
@@ -121,8 +121,45 @@ const floored = planQuranAyahWindows({
   maxSeconds: 30,
   minSeconds: 20,
 });
-assert.equal(floored.ok, false, "a window under the floor is refused rather than shipped as a fragment");
-if (!floored.ok) assert.match(floored.reason, /under the 20s floor/);
+assert.equal(floored.ok, true, floored.ok ? "" : floored.reason);
+if (floored.ok) {
+  assert.deepEqual(floored.windows.map((w) => [w.fromAyah, w.toAyah]), [[1, 3], [4, 5]], "the tail is rebalanced, not refused");
+  assert.ok(
+    floored.windows.every((w) => w.durationSeconds >= 20 && w.durationSeconds <= 30),
+    `every window clears the floor and the ceiling, got ${floored.windows.map((w) => w.durationSeconds).join(", ")}`,
+  );
+}
+
+// The floor is a property of the output, not a check afterwards: when no split of the ayahs gives every
+// film a length between the floor and the ceiling, the chapter is refused by name rather than planned
+// with a fragment in it. Here 47.9 seconds cannot be covered by films of 20 to 22 seconds each.
+const unsplittable = planQuranAyahWindows({
+  surahId: 105,
+  timings: fil,
+  audioDurationSeconds: 47.8824,
+  maxSeconds: 22,
+  minSeconds: 20,
+});
+assert.equal(unsplittable.ok, false, "a chapter with no legal split is refused, not planned with a short window");
+if (!unsplittable.ok) {
+  assert.match(unsplittable.reason, /no split of its 5 ayahs/, "the refusal says the ayahs have no legal split");
+  assert.match(unsplittable.reason, /20s floor/, "and names the floor it cannot meet");
+}
+
+// The same property over every measured chapter in the table: at the floor and ceiling the app ships,
+// a planned film is never under the floor unless it is the chapter's only film (a short chapter that
+// cannot be extended is a grouping decision, not a split one).
+for (const [surahId, timings] of QURAN_AYAH_TIMINGS) {
+  const plan = planQuranAyahWindows({ surahId, timings, audioDurationSeconds: timings[timings.length - 1].endMs / 1000 + 2, tailSeconds: 2, maxSeconds: 135, minSeconds: 60 });
+  assert.equal(plan.ok, true, plan.ok ? "" : `surah ${surahId}: ${plan.reason}`);
+  for (const window of plan.windows) {
+    assert.ok(
+      plan.windows.length === 1 || window.durationSeconds >= 60,
+      `surah ${surahId} planned a ${window.durationSeconds.toFixed(1)}s film beside ${plan.windows.length - 1} others`,
+    );
+    assert.ok(window.durationSeconds <= 135, `surah ${surahId} planned a film over the ceiling`);
+  }
+}
 
 // --- the card names the ayahs, because the surah alone no longer says enough ---
 

@@ -55,7 +55,7 @@ export default async function AdminSecretsPage({
 }: {
   searchParams: Promise<{ notice?: string; tone?: string }>;
 }) {
-  await requireAdminPermission("settings.manage");
+  await requireAdminPermission("settings.read");
   const [{ notice, tone }, statuses, key, runs] = await Promise.all([
     searchParams,
     secretStatuses(),

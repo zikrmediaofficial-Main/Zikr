@@ -1,6 +1,7 @@
 import {
   isVideoTemplateAssetAllowedForAudience,
   parseVideoTemplateConfig,
+  type VideoTemplateAsset,
   type VideoTemplateAudience,
   type VideoTemplateConfig,
 } from "./template-config";
@@ -47,6 +48,12 @@ export type SelectAutomatedVideoTemplateInput = {
    * original kids fiction passes "original-kids-fiction".
    */
   assetTopic?: string | null;
+  /**
+   * The template a video type names for its films, by slug. It wins only when it is a candidate that
+   * already passed the audience, rights and near-black checks; otherwise the ranking decides as it
+   * always has. Null is the behaviour before the types screen existed.
+   */
+  preferredTemplateSlug?: string | null;
 };
 
 /**
@@ -92,6 +99,31 @@ const EXCLUDED_FROM_AUTOMATION = new Set<string>(["layl"]);
 const TIER_WEIGHT = 300;
 const CATEGORY_USE_WEIGHT = 400;
 const GLOBAL_USE_WEIGHT = 10;
+
+/**
+ * Whether automation may use a background at all, and why not when it may not.
+ *
+ * One definition, used by the ranking and by the types screen, so the screen cannot offer a template the
+ * worker will refuse. The screen showed every row of `video_templates`, including the ones excluded here,
+ * and pinning one did nothing at all - the most confusing answer a control can give.
+ */
+export type TemplatePinVerdict = { pinnable: boolean; reasonAr: string | null };
+
+export function templatePinVerdict(assetKey: string, audience: VideoTemplateAudience): TemplatePinVerdict {
+  if (!isVideoTemplateAssetAllowedForAudience(assetKey as VideoTemplateAsset, audience)) {
+    return {
+      pinnable: false,
+      reasonAr: audience === "kids" ? "خلفية غير مسموحة لقسم الأطفال" : "خلفية غير مسموحة للقسم العام",
+    };
+  }
+  if (EXCLUDED_FROM_AUTOMATION.has(assetKey)) {
+    return { pinnable: false, reasonAr: "مستبعدة من التوليد الآلي" };
+  }
+  if (isNearBlackVideoAsset(assetKey)) {
+    return { pinnable: false, reasonAr: "خلفية شديدة السواد - تحت حد الإطار" };
+  }
+  return { pinnable: true, reasonAr: null };
+}
 
 const KIDS_CATEGORY_PREFERENCES = [
   "kids-adventure",
@@ -168,11 +200,10 @@ export function selectAutomatedVideoTemplate(
     ) return [];
 
     const config = parseVideoTemplateConfig(candidate.config);
-    if (!config || !isVideoTemplateAssetAllowedForAudience(config.assetKey, candidate.audience)) return [];
-    if (EXCLUDED_FROM_AUTOMATION.has(config.assetKey)) return [];
-    // Near-black backgrounds render under the P08 near-black frame threshold, so
-    // automated videos are never pinned to one. Operator pins still work.
-    if (isNearBlackVideoAsset(config.assetKey)) return [];
+    if (!config) return [];
+    // Audience, exclusion and near-black are the same three checks the types screen uses to say which
+    // templates a type can pin, so a template the screen offers is exactly one this will accept.
+    if (!templatePinVerdict(config.assetKey, candidate.audience).pinnable) return [];
 
     const categoryCount = categoryUsage.get(candidate.templateId) ?? 0;
     const globalCount = totalUsage.get(candidate.templateId) ?? 0;
@@ -187,6 +218,17 @@ export function selectAutomatedVideoTemplate(
       tieBreak,
     }];
   });
+
+  // A type can name the template its films are made in. The pin is answered here, before ranking, so
+  // the choice is a fact rather than a weight: if the named template is a candidate that already
+  // passed every eligibility check above, it wins and nothing else is considered. A pin that names no
+  // candidate, or one the audience or the rights rules exclude, changes nothing - the ranking decides
+  // exactly as it did before the setting existed.
+  const pinnedSlug = input.preferredTemplateSlug?.trim().toLowerCase() || null;
+  if (pinnedSlug) {
+    const pinned = ranked.find(({ candidate }) => candidate.slug.trim().toLowerCase() === pinnedSlug);
+    if (pinned) return describeSelection(pinned.candidate, pinned.config);
+  }
 
   // Prefer templates whose background is registered for this topic on both the
   // public site and social, so the external-publication rights gate accepts the
@@ -206,8 +248,18 @@ export function selectAutomatedVideoTemplate(
 
   const selected = ranked[0];
   if (!selected) return null;
-  const { candidate, config } = selected;
+  return describeSelection(selected.candidate, selected.config);
+}
 
+/**
+ * One definition of a selection, so a pinned template and a ranked one are the
+ * same shape. Written out rather than cast: a pin that forgot a field would
+ * otherwise hand the film binder an undefined resolution or version label.
+ */
+function describeSelection(
+  candidate: VideoTemplateCandidateInput,
+  config: VideoTemplateConfig,
+): SelectedVideoTemplate {
   return {
     templateId: candidate.templateId,
     templateSlug: candidate.slug,

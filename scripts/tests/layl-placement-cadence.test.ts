@@ -4,7 +4,7 @@ import { showLaylShelf } from '../../src/features/spiritual-ai/private-items/pla
 import { parseItem } from '../../src/features/spiritual-ai/private-items/store';
 
 for (const path of ['/', '/en', '/kids/games', '/en/kids/videos', '/sections/read', '/en/quran']) assert.equal(showLaylShelf(path), true, path);
-for (const path of ['/en/kids/alexandria-taxi', '/admin', '/en/auth/login', '/mushaf', '/en/mushaf/2', '/quran/2/255', '/en/spiritual-ai', '/en/tiyar']) assert.equal(showLaylShelf(path), false, path);
+for (const path of ['/en/kids/alexandria-taxi', '/admin', '/admin/video/requests/7d877d47-c03f-47f3-9d84-6d6f075c3ef8', '/en/admin/video/requests/7d877d47-c03f-47f3-9d84-6d6f075c3ef8', '/en/auth/login', '/mushaf', '/en/mushaf/2', '/quran/2/255', '/en/spiritual-ai', '/en/tiyar']) assert.equal(showLaylShelf(path), false, path);
 const note: ShelfMessage = { id: 'note1', body: 'test note', kind: 'note' };
 const prompts = promptMessages(false);
 const now = 2_000_000_000_000;

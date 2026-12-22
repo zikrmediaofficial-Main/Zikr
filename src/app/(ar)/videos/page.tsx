@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { hookFramePoster, youtubeThumbnailFor } from "@/features/videos/services/video-media-url";
@@ -18,6 +19,7 @@ import { getServerEnv } from "@/lib/env";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { getChromeSettings } from "@/features/site-content/services/site-content";
+import { OFFICIAL_TIKTOK_URL } from "@/features/social/services/official-channels";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -98,6 +100,21 @@ export default async function VideosPage() {
   // reader the site has no videos, which is a claim about the content rather than about the
   // database, and it is the kind of sentence a visitor believes.
   const { videos, unavailable: videosUnavailable } = videoListing;
+  // A build that could not read the videos table must not freeze that failure into the page.
+  //
+  // This route is prerendered at build and written to the asset layer, and the incremental cache
+  // it is read from is the static one, which cannot refresh an entry inside a deployment
+  // (open-next.config.ts). So the "unavailable" branch, when the build's read failed, becomes a
+  // file served until the next deploy: measured on 22 December, the Arabic hub answered with that
+  // card from 00:21Z while the Worker, which reaches the D1 table mirror, held the list, and the
+  // English mirror (dynamic, so rendered at the Worker) served 59 videos at the same moment. The
+  // Worker rule that refuses to store a failure render does not cover this: it governs the page
+  // cache, not a prerendered asset.
+  //
+  // Opting out of the prerender on the failure branch is the decision the read deserves, and it is
+  // the rule skipPrerenderWhenReadFailed applies to a route with params: a failed read means the
+  // page renders on demand, at the Worker, where the read succeeds.
+  if (videosUnavailable) await connection();
   const facebookPageUrl = resolveFacebookPageUrl(
     facebookProfile?.pageUrl ?? socialSettings?.facebookPageUrl ?? null,
     getServerEnv().FACEBOOK_PAGE_ID,
@@ -107,7 +124,12 @@ export default async function VideosPage() {
   const youtubeChannelUrl = youtubeFeed.channel?.pageUrl
     ?? resolveOfficialSocialUrl(socialSettings?.youtubeChannelUrl, ["youtube.com", "youtu.be"])
     ?? (youtubeFeed.channelId ? "https://www.youtube.com/channel/" + encodeURIComponent(youtubeFeed.channelId) : null);
-  const hasSocialChannels = Boolean(youtubeChannelUrl || facebookPageUrl || instagramUrl || xUrl);
+  // TikTok is the third publishing platform, so its card sits beside the other two.
+  // It has no admin setting yet, which is why it reads the one official URL from
+  // the shared module instead of a settings row: the card must not wait for a
+  // settings field to exist before it can show the account the site publishes to.
+  const tiktokUrl = resolveOfficialSocialUrl(OFFICIAL_TIKTOK_URL, ["tiktok.com"]);
+  const hasSocialChannels = Boolean(youtubeChannelUrl || facebookPageUrl || instagramUrl || xUrl || tiktokUrl);
 
   return (
     <Container className="space-y-10 py-10">
@@ -207,6 +229,20 @@ export default async function VideosPage() {
                 </div>
                 <a href={facebookPageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">
                   {t(locale, "videos.page.follow-like-facebook-page")}
+                </a>
+              </Card>
+            ) : null}
+            {tiktokUrl ? (
+              <Card className="flex min-h-40 flex-col justify-between space-y-3 p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-cyan-400/15 text-2xl font-bold text-cyan-300" aria-hidden="true">♪</span>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-brand-cream">{t(locale, "videos.page.zikr-on-tiktok")}</h2>
+                    <p className="text-xs text-brand-cream/50">{t(locale, "videos.page.official-short-video-account")}</p>
+                  </div>
+                </div>
+                <a href={tiktokUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit rounded-lg border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">
+                  {t(locale, "videos.page.open-tiktok")}
                 </a>
               </Card>
             ) : null}
@@ -351,7 +387,9 @@ export default async function VideosPage() {
             })}
           </div>
         ) : videosUnavailable ? (
-          <Card className="space-y-4 p-8 text-center">
+          // data-zikr-unavailable: this render reports a failure, so the Worker must not store it.
+          // A stored failure turned a transient 402 into a whole-day outage on 22 December.
+          <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">{t(locale, "videos.page.videos-unavailable-now")}</h2>
             <p className="mx-auto max-w-2xl leading-8 text-brand-cream/65">
               {t(locale, "videos.page.videos-unavailable-detail")}

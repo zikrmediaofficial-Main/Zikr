@@ -31,7 +31,7 @@ function stubFetch({ scriptName, deploymentName = scriptName, commit = SHA, depl
         json: async () => ({ success: true, result: { deployments: [{ id: "dep-1", versions: [{ percentage: 100, version_id: "v1" }] }] } }),
       };
     }
-    if (String(url).endsWith("/api/health")) {
+    if (String(url).includes("/api/health")) {
       return { ok: true, status: 200, json: async () => ({ commit }) };
     }
     return { ok: true, status: 200, json: async () => ({}) };

@@ -5,9 +5,18 @@ name: Auto Publish Android Release
 # are green. Tag pushes made with the workflow token do not trigger the
 # publisher, so this poller dispatches it on the tag ref with retry=true,
 # which is the same path used manually for v1.1.18 and v1.1.19.
+#
+# Frequency, 2026-12-22. It polled every ten minutes: 144 checks a day for a draft release that
+# appears a few times a week, and 8 seconds of runner time each because almost every check found
+# nothing waiting. The poll is the correct shape - a release created by a workflow using
+# GITHUB_TOKEN does not fire other workflows' events, because GitHub suppresses runs triggered by
+# its own token, which is why this file exists at all - and only the frequency was wrong. Every
+# thirty minutes is 48 checks a day, and a draft is still picked up within half an hour of its
+# build going green. The real fix is the release path dispatching the publisher with a token that
+# is not GITHUB_TOKEN; that is a release-path change and is not made here.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:

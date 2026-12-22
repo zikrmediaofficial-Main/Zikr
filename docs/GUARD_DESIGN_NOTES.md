@@ -66,3 +66,41 @@ What to do instead:
   different budgets, and a number without its allowance is not evidence about any of them.
 - When an instrument turns out to have measured something else, withdraw the headline and write the
   correction where the next person will read it.
+
+## A cached failure turns a transient fault into a day-long outage
+
+22 December, and it is the reason a correct purge appeared to do nothing twice.
+
+The chain: the deploy purged the zone at 00:20:58Z. The warm step requested `/videos` in the same
+minute. The origin answered 402. The page rendered its "unavailable" state, with a 200. The Worker
+stored it for the page TTL. Every later request was answered from that stored verdict, so fixing the
+read, purging again, and re-seeding the cache all changed nothing a reader could see.
+
+Two instruments hid it. `cf-cache-status: HIT` with no `x-zikr-cache` header said the response never
+reached the Worker, which read as "the Worker purge missed it" when the truth was "the edge is serving
+a page the Worker itself stored". And a purge that returns 200 says what it deleted, not what the next
+request will store.
+
+The rule: **a response that reports a failure must not be storable.** `worker.ts` refuses to store a
+200 that carries `data-zikr-unavailable`, which the failure branch renders; the response handed to the
+reader still streams, and only the copy that was going to be stored pays for the read. A failure should
+be cheap and self-correcting, not sticky - the next request tries again instead of inheriting a verdict.
+
+## A positional assertion must fail when you rename the thing it watches
+
+2026-12-22: a test asserting that the deploy's cache steps sit above the step that needs the origin
+passed three times in a row while being unable to tell those steps apart.
+
+- It searched the whole workflow file, so a step in another job could have answered for the deploy
+  job's step.
+- It matched a prefix. `Deploy` is a prefix of `Deploy the admin worker`, so the assertion about
+  `Deploy` was reading the position of a different step and passing on it.
+- A renamed step would have been a silent zero matches, and a positional check that finds nothing is
+  usually written to pass.
+
+Each of the three is the same defect the note above describes: a passing output indistinguishable from
+a failing one. It was caught by trying to break the test rather than by running it.
+
+A positional assertion must match a whole line, be scoped to the job it is about, refuse duplicate
+names, and fail by naming the step it could not find. The proof that it works is not that it passes on
+the real file; it is that it fails when you rename the thing it is watching.

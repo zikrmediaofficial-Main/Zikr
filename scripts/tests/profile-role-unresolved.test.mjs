@@ -11,8 +11,9 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 
 const profileService = read("src/features/profile/services/profile.ts");
 const profilePage = read("src/app/(ar)/profile/page.tsx");

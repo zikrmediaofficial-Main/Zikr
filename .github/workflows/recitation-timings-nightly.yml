@@ -5,10 +5,22 @@ name: ZIKR Recitation Timing Verifier
 # measurement, and a measurement decays: a recitation's timing set can be re-cut, a file can
 # be replaced. This job re-runs it nightly and commits the allowlist when it changes, so the
 # artifact the app reads cannot go stale without a commit saying so.
-
+#
+# SCHEDULE REMOVED, 2026-12-22. Every run since this file existed failed, nine of nine, at two
+# hours and twenty minutes each: it is the second largest scheduled cost in the repository and it
+# has never once produced a verdict. The allowlist it would have committed is therefore absent,
+# not stale - verse sync is served only for recitations that appear in that file, so the feature
+# is off for every recitation rather than quietly wrong for a few.
+#
+# What has to be true before the schedule comes back: one dispatch run that succeeds end to end.
+# The measurement fetches 110 recitations x 114 surahs at a paced rate, which is why it takes hours;
+# a run that fails part way through has told nobody which recitation or which fetch failed. Until
+# somebody has watched one run finish, a nightly failure is only a nightly bill.
+#
+# The way back is one line:
+#   schedule:
+#     - cron: "23 2 * * *"
 on:
-  schedule:
-    - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:

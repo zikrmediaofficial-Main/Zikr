@@ -1,0 +1,70 @@
+name: Ops - purge cached paths
+
+# Dispatch-only, and it exists because the only other way to clear a stored page is to bump
+# content_cache_version, which retires every page at once and - while the origin is refusing -
+# forces every one of them to re-render from a failing origin. This deletes exactly the entries
+# named here, by path, at the current version token, and touches nothing else.
+#
+# It uses the same route and the same secret as a publish: worker.ts handlePurge, header
+# x-zikr-cache-purge. It writes nothing to the database.
+
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
+        required: true
+        default: "/videos,/en/videos"
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Purge the named paths
+        env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          if [ -z "$secret" ]; then echo "::error::CACHE_PURGE_SECRET is empty"; exit 1; fi
+          body="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | jq -R . | jq -s '{paths: .}')"
+          echo "purging $body"
+          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \
+            -H 'content-type: application/json' -H "x-zikr-cache-purge: $secret" -d "$body")"
+          echo "HTTP $code"
+          cat /tmp/purge.json 2>/dev/null || true
+          echo
+          if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
+          echo "WORKER CACHE: deleted $(jq -r '.purged' /tmp/purge.json) of $(jq -r '.requested' /tmp/purge.json) paths at version $(jq -r '.version' /tmp/purge.json)."
+
+      # The Worker's caches.default is one store and Cloudflare's edge is another. A page served
+      # from the edge never reaches the Worker at all, which is why its response carries no
+      # x-zikr-cache header. On 22 December the Worker purge answered 200 for /videos and the page
+      # kept serving the same stale HTML from the edge: a purge that reported success had cleared a
+      # cache nobody was reading. Both are purged here, and each says separately what it cleared.
+      - name: Purge the same paths at the edge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then echo "::error::CLOUDFLARE_API_TOKEN is missing, so the edge cache cannot be purged"; exit 1; fi
+          site="${SITE_URL%/}"
+          files="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | sed "s#^#${site}#" | jq -R . | jq -s '{files: .}')"
+          echo "purging at the edge: $files"
+          code="$(curl -sS -o /tmp/edge-purge.json -w '%{http_code}' -X POST \
+            "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H 'Content-Type: application/json' \
+            --data "$files")"
+          echo "HTTP $code"
+          jq -e '.success == true' /tmp/edge-purge.json > /dev/null || { echo "::error::the edge purge was refused"; jq -r '.errors[]?.message' /tmp/edge-purge.json; exit 1; }
+          echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."

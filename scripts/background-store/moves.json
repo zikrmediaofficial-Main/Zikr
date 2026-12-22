@@ -1,0 +1,9 @@
+{
+  "push": { "type": "zoompan", "zoom": "1+0.10*{p}" },
+  "pull": { "type": "zoompan", "zoom": "1.10-0.10*{p}" },
+  "pan-lr": { "type": "crop", "scale": 1.15, "x": "(iw-{W})*min(1,t/{S})", "y": "(ih-{H})/2" },
+  "pan-rl": { "type": "crop", "scale": 1.15, "x": "(iw-{W})*(1-min(1,t/{S}))", "y": "(ih-{H})/2" },
+  "pan-wide": { "type": "crop", "scale": 1.35, "x": "(iw-{W})*min(1,t/{S})", "y": "(ih-{H})/2" },
+  "sway": { "type": "crop", "scale": 1.15, "x": "(iw-{W})/2+(iw-{W})*0.42*sin(2*PI*t/7)", "y": "(ih-{H})/2+(ih-{H})*0.12*sin(2*PI*t/5)" },
+  "sway-gentle": { "type": "crop", "scale": 1.10, "x": "(iw-{W})/2+(iw-{W})*0.30*sin(2*PI*t/9)", "y": "(ih-{H})/2+(ih-{H})*0.08*sin(2*PI*t/7)" }
+}

@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const ADMIN_LIBRARY = "src/app/(ar)/admin/library/page.tsx";
+const ADMIN_LIBRARY = "src/features/admin/components/content-library-panel.tsx";
 const APP_DIR = "src/app";
 
 /**
@@ -25,6 +25,8 @@ const NOT_LIBRARY_CONTENT = {
   "tafsir/[juz]": "tafsir is its own corpus",
   "mushaf/[page]": "the mushaf is generated from the corpus, not from library rows",
   "sections/[group]": "section groups are a fixed taxonomy",
+  "videos/[slug]": "a video is its own corpus, and a publish retires its own pages through the cache version bump - a library edit cannot move one",
+  "dua/[slug]": "a dua is its own corpus, not a library article - a library edit cannot move one",
 };
 
 function walk(dir) {

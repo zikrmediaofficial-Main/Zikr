@@ -8,7 +8,9 @@ import { appendGithubStepSummary, safePublicSummaryText } from "./video-media-au
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoContentType } from "../../src/features/videos/services/video-publish-approval";
 import {
+  MEDIA_RELEASE_READY_STATE,
   getConfirmedYoutubeFallbackId,
+  isMediaReleaseUrl,
   isPurgedInternalVideoMedia,
   isUnlinkedInternalVideoMedia,
   reconcileYoutubeFallbackMetadata,
@@ -71,6 +73,63 @@ function cloudinaryAssetUrl(metadata: JsonRecord): string | null {
     } catch {}
   }
   return null;
+}
+
+/**
+ * The release-hosted twin of cloudinaryAssetUrl. Kept separate on purpose: the two hosts answer
+ * differently (GitHub redirects to a signed blob URL, Cloudinary answers directly), so one probe
+ * cannot classify both. A release URL is never probed by cloudinaryAssetUrl, which is why these
+ * rows used to fall through to "unavailable" and lose their film on the next build.
+ */
+function mediaReleaseAssetUrl(metadata: JsonRecord): string | null {
+  for (const key of ["generatedVideoUrl", "videoUrl", "video_url", "sourceVideoUrl"]) {
+    const value = metadata[key];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const trimmed = value.trim();
+    if (!isMediaReleaseUrl(trimmed)) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (/\.(mp4|webm|mov|m4v)$/i.test(parsed.pathname)) return parsed.toString();
+    } catch {}
+  }
+  return null;
+}
+
+async function probeMediaRelease(url: string): Promise<MediaProbe> {
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Range: "bytes=0-0" },
+      // Unlike the Cloudinary probe, this one must follow redirects: the release
+      // host answers 302 to a signed blob URL, and the blob is the actual asset.
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    await response.body?.cancel();
+    const contentType = response.headers.get("content-type")?.toLowerCase() ?? null;
+    const contentRange = response.headers.get("content-range") ?? "";
+    const looksLikeAsset = /^bytes\s+\d+-\d+\//i.test(contentRange) || Boolean(contentType && (
+      contentType.startsWith("video/") || contentType.includes("application/octet-stream")
+    ));
+    if ((response.ok || response.status === 206) && looksLikeAsset) {
+      return { status: "available", httpStatus: response.status, contentType };
+    }
+    if (response.status === 404 || response.status === 410) {
+      return { status: "missing", httpStatus: response.status, contentType, reason: "asset_not_found" };
+    }
+    if ([401, 403].includes(response.status)) {
+      return { status: "unknown", httpStatus: response.status, contentType, reason: "asset_access_restricted" };
+    }
+    return { status: "unknown", httpStatus: response.status, contentType, reason: "transient_or_unclassified_http_status" };
+  } catch (error) {
+    return {
+      status: "unknown",
+      httpStatus: null,
+      contentType: null,
+      reason: error instanceof Error ? error.name : "network_error",
+    };
+  }
 }
 
 async function probeCloudinary(url: string): Promise<MediaProbe> {
@@ -201,13 +260,18 @@ async function auditOne(
   // metadata, but it must never be probed and promoted back into public playback.
   const assetUrl = explicitlyPurged ? null : cloudinaryAssetUrl(metadata);
   const probe = assetUrl ? await probeCloudinary(assetUrl) : null;
+  const releaseUrl = explicitlyPurged ? null : mediaReleaseAssetUrl(metadata);
+  const releaseProbe = releaseUrl ? await probeMediaRelease(releaseUrl) : null;
+  // The probe that actually describes this row's playable source, whichever host holds it.
+  const activeProbe = releaseProbe ?? probe;
 
   let mediaState: string;
   if (explicitlyPurged) mediaState = "purged";
   else if (assetUrl && probe?.status === "available") mediaState = "cloudinary_ready";
+  else if (releaseUrl && releaseProbe?.status === "available") mediaState = MEDIA_RELEASE_READY_STATE;
   else if (assetUrl && probe?.status === "missing") mediaState = "cloudinary_missing";
-  else if (!assetUrl && hasConfirmedYoutubeFallback) mediaState = "youtube_only";
-  else if (!assetUrl) mediaState = "unavailable";
+  else if (!assetUrl && !releaseUrl && hasConfirmedYoutubeFallback) mediaState = "youtube_only";
+  else if (!assetUrl && !releaseUrl) mediaState = "unavailable";
   else mediaState = typeof metadata.mediaState === "string" ? metadata.mediaState : "unverified";
 
   const nextMetadata: JsonRecord = {
@@ -217,13 +281,14 @@ async function auditOne(
       checkedAt: now,
       source: explicitlyPurged
         ? "explicit_purge_tombstone"
+        : releaseProbe ? "media_release_head_or_range"
         : assetUrl ? "cloudinary_head_or_range" : hasConfirmedYoutubeFallback ? "published_youtube_reference" : "no_confirmed_playable_reference",
-      httpStatus: probe?.httpStatus ?? null,
-      contentType: probe?.contentType ?? null,
-      result: probe?.status ?? (explicitlyPurged
+      httpStatus: activeProbe?.httpStatus ?? null,
+      contentType: activeProbe?.contentType ?? null,
+      result: activeProbe?.status ?? (explicitlyPurged
         ? hasConfirmedYoutubeFallback ? "youtube_fallback" : "purged"
         : hasConfirmedYoutubeFallback ? "youtube_fallback" : "unavailable"),
-      reason: probe?.reason ?? (explicitlyPurged ? "media_explicitly_purged" : null),
+      reason: activeProbe?.reason ?? (explicitlyPurged ? "media_explicitly_purged" : null),
       youtubeFallbackAvailable: hasConfirmedYoutubeFallback,
     },
     ...(queueYouTubeId ? {

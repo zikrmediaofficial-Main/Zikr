@@ -17,10 +17,11 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 const security = read("src/features/admin/services/security.ts");
 const actions = read("src/app/(ar)/admin/system-actions.ts");
 const omnis = read("src/app/(ar)/admin/omnis/actions.ts");

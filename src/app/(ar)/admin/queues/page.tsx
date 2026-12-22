@@ -31,7 +31,7 @@ async function loadQueue(path: string) {
 }
 
 function statusLabel(status: string) {
-  return ({ pending: "انتظار", queued: "انتظار", processing: "معالجة", retry_wait: "إعادة المحاولة", partial: "جزئي", failed: "فشل", published: "منشور", completed: "مكتمل", generated: "تم التوليد", approved: "معتمد", cancelled: "ملغى", needs_source: "بحاجة إلى مصدر" } as Record<string, string>)[status] ?? status;
+  return ({ pending: "انتظار", queued: "انتظار", processing: "معالجة", retry_wait: "إعادة المحاولة", partial: "جزئي", failed: "فشل", published: "منشور", completed: "مكتمل", generated: "تم التوليد", approved: "معتمد", cancelled: "ملغى", needs_source: "بحاجة إلى مصدر", needs_replacement: "بحاجة إلى استبدال الفيلم" } as Record<string, string>)[status] ?? status;
 }
 
 function QueueCard({ queue }: { queue: QueueCard }) {

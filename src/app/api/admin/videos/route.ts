@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdminApi } from '@/features/admin/services/admin';
+import { requireAdminApi, profilePermission } from '@/features/admin/services/admin';
 import { getAllVideoRequests } from '@/features/videos/services/video-automation';
 import { supabaseServerAdminCount } from '@/lib/supabase/server';
 import { canViewVideoRequestRow } from '@/features/videos/services/video-audience-visibility';
@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAdminApi('video.manage');
+    const auth = await requireAdminApi('video.read');
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { 'Cache-Control': 'no-store' } });
     }
-    const kidsAuth = await requireAdminApi('kids.manage');
+    const kidsAuth = profilePermission(auth.profile, 'kids.read');
     const canManageKids = kidsAuth.ok && kidsAuth.profile.id === auth.profile.id;
     // Review finding P2: paginated reads with an exact total so older requests stay reachable.
     const url = new URL(request.url);
@@ -29,21 +29,24 @@ export async function GET(request: Request) {
     // The filter chips used to count only the rows on the loaded page, so "all"
     // read 24 while the queue held 71 and a failure beyond the first page showed
     // as zero. Count the whole table once here, where the number is real.
-    const [completedCount, failedCount, cancelledCount, needsSourceCount] = await Promise.all([
+    const [completedCount, failedCount, cancelledCount, needsSourceCount, needsReplacementCount] = await Promise.all([
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'completed' }).catch(() => null),
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'failed' }).catch(() => null),
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'cancelled' }).catch(() => null),
       // needs_source is a content gap waiting for a person, so it counts with "needs review".
       // Left out, those rows would fall into "open" and read as work in progress.
       supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'needs_source' }).catch(() => null),
+      // needs_replacement is the same shape: a handmade film the QA refused, waiting for a person to
+      // place a corrected one. Nothing will move it by itself, so it belongs in review, not in open.
+      supabaseServerAdminCount('video_generation_requests', { column: 'status', value: 'needs_replacement' }).catch(() => null),
     ]);
     const statusCounts =
-      total !== null && completedCount !== null && failedCount !== null && cancelledCount !== null && needsSourceCount !== null
+      total !== null && completedCount !== null && failedCount !== null && cancelledCount !== null && needsSourceCount !== null && needsReplacementCount !== null
         ? {
             all: total,
-            open: Math.max(0, total - completedCount - failedCount - cancelledCount - needsSourceCount),
+            open: Math.max(0, total - completedCount - failedCount - cancelledCount - needsSourceCount - needsReplacementCount),
             done: completedCount,
-            failed: failedCount + cancelledCount + needsSourceCount,
+            failed: failedCount + cancelledCount + needsSourceCount + needsReplacementCount,
             // A kids-restricted admin does not see every row these counts include.
             includesHiddenAudience: !canManageKids,
           }

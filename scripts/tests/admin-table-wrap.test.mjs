@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-const table = readFileSync(
+const table = stripComments(readFileSync(
   "src/features/admin/components/ui/admin-table.tsx",
   "utf8",
-);
+));
 
 test("the default hides nothing, and truncation is opt-in with the full value in a title", () => {
   // The primitive used to truncate every machine-value cell at a fixed 10rem, which meant a new

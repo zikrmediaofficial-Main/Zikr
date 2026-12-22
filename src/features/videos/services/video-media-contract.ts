@@ -350,6 +350,24 @@ export function isApprovedZikrOwnedCloudinaryMedia(metadata: Record<string, unkn
   }
 }
 
+/**
+ * The publication gate's question: is this row's master our own media, on either host?
+ *
+ * A factory film is born on the media release now, so a gate that only accepted a Cloudinary
+ * master would refuse every film the factory makes from today on - the change that moves the
+ * upload would have stopped publishing instead of stopping the meter. The host check widens by
+ * exactly one pinned path, our own media release, and nothing else: ownership, the retired states
+ * and the scheme are the checks they were.
+ */
+export function isApprovedZikrOwnedMedia(metadata: Record<string, unknown>): boolean {
+  if (isApprovedZikrOwnedCloudinaryMedia(metadata)) return true;
+  const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl.trim() : "";
+  return isZikrOwnedMedia(metadata) &&
+    metadata.mediaState !== "purged" &&
+    metadata.mediaState !== "unlinked" &&
+    isMediaReleaseUrl(mediaUrl);
+}
+
 export function isUnlinkedInternalVideoMedia(row: Record<string, unknown>): boolean {
   const metadata = metadataFor(row);
   return metadata.generator === "zikr_internal_video_factory" && metadata.mediaState === "unlinked";
@@ -380,6 +398,72 @@ export function shouldKeepPublishedVideoAfterMediaPurge(
   return includeFiles === true &&
     row.published === true &&
     getConfirmedYoutubeFallbackId(row) !== null;
+}
+
+/**
+ * Where a generated film's master may live.
+ *
+ * res.cloudinary.com was the only accepted host, which kept every view of a generated film on a
+ * metered delivery account. That account reached its free-plan credit ceiling on 20 December 2026,
+ * so the masters are copied to this repository's own GitHub release and the row names that URL
+ * instead. The release path is pinned: a row may point at an asset of our own media release, not
+ * at an arbitrary GitHub file, so the host alone never widens what can be played.
+ */
+export const MEDIA_RELEASE_HOST = "github.com";
+export const MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/";
+
+/**
+ * Catalog state for a generated film whose master lives on the media release instead of Cloudinary.
+ *
+ * It means the same thing "cloudinary_ready" means - the bytes are ours and playable - so it is
+ * deliberately absent from the not-playable list in resolveVideoMediaUrl and resolveVideoThumbnail.
+ * Without a named state the media audit had no way to say "release hosted, playable" and wrote
+ * "unavailable" instead, which dropped the film from any page built after that audit.
+ */
+export const MEDIA_RELEASE_READY_STATE = "release_ready";
+
+/** True when a URL names an asset of our own media release, on either host. */
+export function isMediaReleaseUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.hostname === MEDIA_RELEASE_HOST &&
+      parsed.pathname.startsWith(MEDIA_RELEASE_PATH_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refuse to publish a release-hosted film with a metered poster.
+ *
+ * Moving a master to the release fixes the video and leaves the image behind: the card still asks
+ * Cloudinary for a frame on every view, and the row still depends on the account whose credits are
+ * spent. This is the check at publish, not a rule someone remembers - the factory writes both URLs
+ * in one place, and a row that reaches published with a Cloudinary host next to a release master
+ * fails here instead of shipping.
+ */
+export function assertPublishedMediaIsReleaseBacked(media: {
+  videoUrl?: unknown;
+  thumbnailUrl?: unknown;
+}): void {
+  const videoUrl = typeof media.videoUrl === "string" ? media.videoUrl.trim() : "";
+  if (!isMediaReleaseUrl(videoUrl)) return;
+  const thumbnailUrl = typeof media.thumbnailUrl === "string" ? media.thumbnailUrl.trim() : "";
+  if (/^https:\/\/res\.cloudinary\.com\//i.test(thumbnailUrl)) {
+    throw new Error(
+      "A release-hosted film cannot be published with a Cloudinary poster; move the poster to the release too: " +
+        thumbnailUrl,
+    );
+  }
+}
+
+export function isTrustedGeneratedMediaUrl(parsed: URL): boolean {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+  if (parsed.hostname === "res.cloudinary.com") return true;
+  return parsed.hostname === MEDIA_RELEASE_HOST && parsed.pathname.startsWith(MEDIA_RELEASE_PATH_PREFIX);
 }
 
 export function resolveVideoMediaUrl(row: Record<string, unknown>): string | null {
@@ -419,7 +503,7 @@ export function resolveVideoMediaUrl(row: Record<string, unknown>): string | nul
     try {
       const parsed = new URL(value.trim());
       if (metadata.generator === "zikr_internal_video_factory") {
-        if (parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com") continue;
+        if (!isTrustedGeneratedMediaUrl(parsed)) continue;
       } else if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
         continue;
       }

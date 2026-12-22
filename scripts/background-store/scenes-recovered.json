@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "topic": "quran",
+  "source": "/tmp/recovered",
+  "scenes": [
+    {
+      "id": "scene-001-night-deep-drift-slow",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 277200,
+      "sha256": "a50d560e862095eb1739c965904640ce56581197a6046c45eccbd913f3f66c7d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.27,
+        "changingPairs": 72.4,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.793,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recovered": {
+        "palette": "night-deep",
+        "family": "drift-slow",
+        "sourceFile": "scene-001-night-deep-drift-slow.mp4"
+      }
+    },
+    {
+      "id": "scene-002-night-deep-drift-wide",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 253050,
+      "sha256": "6bfe55d07ecc868c2f404206838a5fca8daae20ce292cb18199b5c4affd91ad8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 3.09,
+        "changingPairs": 75.9,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.722,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recovered": {
+        "palette": "night-deep",
+        "family": "drift-wide",
+        "sourceFile": "scene-002-night-deep-drift-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-003-night-deep-sheen-diagonal",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 103384,
+      "sha256": "c14fd9906714b92ee99a2cdfdd4a0b7618cf6aceec9693c6148d029b5a1ccc3d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 1.8,
+        "changingPairs": 34.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.798,
+        "floor": 0.08
+      },
+      "refusal": "motion 34.5% under the 50% floor",
+      "recovered": {
+        "palette": "night-deep",
+        "family": "sheen-diagonal",
+        "sourceFile": "scene-003-night-deep-sheen-diagonal.mp4"
+      }
+    },
+    {
+      "id": "scene-004-night-deep-sheen-horizontal",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 253099,
+      "sha256": "2d20801f077ad0fd5c21cc7d8dc5b35c39efc5fff1f5cb5f16e86c2f069eca38",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.49,
+        "changingPairs": 62.1,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.707,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recovered": {
+        "palette": "night-deep",
+        "family": "sheen-horizontal",
+        "sourceFile": "scene-004-night-deep-sheen-horizontal.mp4"
+      }
+    },
+    {
+      "id": "scene-005-night-deep-breath",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 190263,
+      "sha256": "9bcc55de72df4d4fef9c1c9c7fe87ac68935917f3f008ce3d79eca3b50c720c8",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 3.85,
+        "changingPairs": 82.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.851,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "recovered": {
+        "palette": "night-deep",
+        "family": "breath",
+        "sourceFile": "scene-005-night-deep-breath.mp4"
+      }
+    }
+  ]
+}

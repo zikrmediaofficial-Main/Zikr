@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "topic": "adhkar",
+  "renderedAt": "2026-12-19T22:55:35.304Z",
+  "scenes": [
+    {
+      "id": "adhkar-street-lamps",
+      "topic": "adhkar",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+        "move": "sway-gentle",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 198464,
+      "sha256": "4dc9558cbc70644de472ab5778979e55aa8d77a9c1f5492271970b08da386c3d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.86,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.559,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-street-push",
+      "topic": "adhkar",
+      "subject": "city",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/clay-sets/set-02-town-street-f8fa3beb.png",
+        "move": "push",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 413581,
+      "sha256": "ac5d21fa7bc9d388e0e053efae48d7d18f17393168486c68c60a9dcaf0aa4fa1",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.42,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.55,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-gate-dusk",
+      "topic": "adhkar",
+      "subject": "city",
+      "mood": "hope",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+        "move": "pull",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 423682,
+      "sha256": "0df153dbb3a8813f93c3da9ffa43333dd20ac0e584edb282f300c7b4eec84fdc",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.95,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.557,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-gate-sway",
+      "topic": "adhkar",
+      "subject": "city",
+      "mood": "calm",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/clay-sets/set-03-town-gate-fe61aece.png",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 201100,
+      "sha256": "1ed28a506c7c4b892a3340de4dcf362c4684b610070632d87a17f1675501db15",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.14,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.567,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-lamp",
+      "topic": "adhkar",
+      "subject": "interior",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+        "move": "push",
+        "breath": 0.022,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 351083,
+      "sha256": "7dfff08e0efc279aebcec99ba8a36ab3d5a106fba347e11121b6bcbc9a185a63",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.27,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.665,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-room-sway",
+      "topic": "adhkar",
+      "subject": "interior",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/clay-sets/set-08-interior-room-d4ae0b01.png",
+        "move": "sway-gentle",
+        "breath": 0.024,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 185623,
+      "sha256": "d88822eb9e1874a4f9d936e0f495eea774e2a80bff29da792eada804223ff7c2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.46,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.677,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-well-morning",
+      "topic": "adhkar",
+      "subject": "water",
+      "mood": "hope",
+      "timeOfDay": "dawn",
+      "recipe": {
+        "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+        "move": "pan-lr",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 193646,
+      "sha256": "9aa619657e189b73b8394dcea6cc61ea718e1738d7884788d8f956a967d546ca",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 9.87,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.5,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-well-sway",
+      "topic": "adhkar",
+      "subject": "water",
+      "mood": "calm",
+      "timeOfDay": "day",
+      "recipe": {
+        "plate": "media/clay-sets/set-10-well-palms-e27cca58.png",
+        "move": "sway-gentle",
+        "breath": 0.012,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 202560,
+      "sha256": "2e2b05824a3a28e7b040fa41ae117fcc59a431841cbf027c527d099c8f1b78bf",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 7.56,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.497,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-camp-fire",
+      "topic": "adhkar",
+      "subject": "desert",
+      "mood": "warmth",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+        "move": "push",
+        "breath": 0.026,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 428211,
+      "sha256": "ae731bd83e29592e8617da1f80abe2bc1f1b035db9e03803b73f768c9b98fbfb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.22,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.644,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-camp-sway",
+      "topic": "adhkar",
+      "subject": "desert",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/clay-sets/set-09-night-camp-844a81d7.png",
+        "move": "sway-gentle",
+        "breath": 0.028,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 201502,
+      "sha256": "0006a7120bdd1e718d517a7a067cd917cf2efcbb245444c99c87d255e6bbafd4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.36,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.648,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-sea-night",
+      "topic": "adhkar",
+      "subject": "water",
+      "mood": "awe",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/clay-sets/set-01-night-sea-9deb30ef.png",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 191681,
+      "sha256": "0c57c5a6d4fea240deae88a7a99abde834c1dd7d4d29cd829509c34cbae8b115",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.74,
+        "changingPairs": 91.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.589,
+        "floor": 0.08
+      },
+      "refusal": null
+    },
+    {
+      "id": "adhkar-trench-dusk",
+      "topic": "adhkar",
+      "subject": "ruins",
+      "mood": "solemn",
+      "timeOfDay": "dusk",
+      "recipe": {
+        "plate": "media/clay-sets/set-11-trench-line-88fed223.png",
+        "move": "pan-rl",
+        "breath": 0.01,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 223368,
+      "sha256": "50958b967789a16c4c925dc48bdf3488ab4f689291a9371604fbe0f59fb8524e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.94,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.457,
+        "floor": 0.08
+      },
+      "refusal": null
+    }
+  ]
+}

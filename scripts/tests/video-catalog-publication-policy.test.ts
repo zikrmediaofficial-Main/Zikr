@@ -53,7 +53,7 @@ const kidsInput = {
   queuedVideoUrl: videoUrl,
   queueAudience: "kids",
   queueKidsContentQaStatus: "passed",
-  expectedApprovalSnapshotHash: "a".repeat(64),
+  masterBytesVerified: true,
   row: kidsRow,
 };
 
@@ -150,10 +150,23 @@ const generalInput = {
   queuedVideoUrl: videoUrl,
   queueAudience: "general",
   queueKidsContentQaStatus: null,
-  expectedApprovalSnapshotHash: "a".repeat(64),
+  masterBytesVerified: true,
   row: { published: true, metadata: generalMetadata },
 };
 assert.equal(evaluateVideoCatalogPublication(generalInput).status, "approved");
+// The bytes are the binding now: a row whose published file could not be verified against the
+// approval refuses here, with the reason the resolver gave, rather than passing on a matching URL.
+const unverifiedBytes = evaluateVideoCatalogPublication({
+  ...generalInput,
+  masterBytesVerified: false,
+  masterBytesReason: "the published file's sha256 is " + "b".repeat(64) + " and the approval records " + "c".repeat(64),
+});
+assert.equal(unverifiedBytes.status, "blocked");
+assert.equal(
+  unverifiedBytes.status === "blocked" ? unverifiedBytes.reason : "",
+  "The file this row would publish is not the file the approval describes: the published file's sha256 is " +
+    "b".repeat(64) + " and the approval records " + "c".repeat(64) + ".",
+);
 const legacyGeneralInput = { ...generalInput, requestAudience: undefined };
 assert.equal(evaluateVideoCatalogPublication(legacyGeneralInput).status, "approved",
   "legacy general requests without an audience marker remain general when queue and catalog are general");

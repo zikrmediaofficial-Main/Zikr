@@ -58,6 +58,14 @@ decided by a machine - and saying so is better than a check that pretends.
     every merge by design, and a rule that contradicts the mechanism is a rule that gets ignored.
 11. **Any change to consumption is measured before and after, and both numbers are reported.**
     *Question*, already carried by the resource checklist in the pull request template.
+12. **Normalise a value before the insert, never as a bulk `UPDATE` afterwards.**
+    A bulk `UPDATE` on an indexed table costs a row write plus every index entry on every row. On
+    2026-12-20 a timestamp normalisation run as a bulk `UPDATE` spent about 132k row writes against a
+    free-tier allowance of 100k: more than a day's budget, fixing a column that could have been right
+    on the way in. *Question* on the pull request: does this write a value it could have computed
+    before the insert? There is no script for this one, and it does not belong in the defects table
+    until there is - a row there promises a guard that fails when the thing happens again, and a rule
+    with no script is a sentence, not a guard.
 
 ## Where the mechanical ones live
 
@@ -68,6 +76,6 @@ decided by a machine - and saying so is better than a check that pretends.
 | 4 | `repo-health-report` - branches with merged or closed pull requests | every 6 hours |
 | 8 | `curated-content-no-production-notes.test.mjs` | every gate run |
 
-Rules 2, 5, 6, 7, 9, 10 and 11 are questions on the pull request. Seven questions is a lot to answer;
+Rules 2, 5, 6, 7, 9, 10, 11 and 12 are questions on the pull request. Eight questions is a lot to answer;
 that is deliberate. A short list that people answer beats a long one they skip, so if a question here
 starts being skipped, cut it rather than reword it.

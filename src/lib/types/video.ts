@@ -28,7 +28,7 @@ export interface VideoGenerationRequest {
    * supabase/migrations. scripts/tests/video-request-rejection.test.ts asserts each of
    * those by name for `needs_source`; extend it when you add the next one.
    */
-  status: 'pending' | 'processing' | 'completed' | 'failed' | 'retry_wait' | 'cancelled' | 'needs_source';
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'retry_wait' | 'cancelled' | 'needs_source' | 'needs_replacement';
   generation_attempts?: number | null;
   provider_job_id?: string | null;
   stale_processing?: boolean;

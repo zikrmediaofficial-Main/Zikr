@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameLook, fullFrameScrimBoxes } from "../../src/features/videos/services/full-frame-look";
+import { clipFrameLook, clipSafeBand, fullFrameCaptionMargin, fullFrameLook, fullFrameScrimBoxes, lookForFilmShape, SHORT_FORM_MAX_SECONDS } from "../../src/features/videos/services/full-frame-look";
 import { evaluateClipTextBand, evaluateClipTextBandFrames, measureClipTextRows, type ClipTextFrame } from "../../src/features/videos/services/clip-text-band-gate";
 import { planClipAyahPages } from "../../src/features/videos/services/quran-ayah-pages";
 import {
@@ -20,6 +20,36 @@ const band = clipSafeBand(HEIGHT);
 assert.equal(band.top, 269, "the band top is 14% of the height");
 assert.equal(band.bottom, 1248, "the band bottom is 35% of the height: 1248 on a 1920 frame");
 const clipLook = clipFrameLook();
+
+// ---------------------------------------------------------------- which band a film draws in
+//
+// A vertical film at or under a minute is watched in the Shorts feed, whose own interface covers the bottom
+// of the frame, so it draws its caption in the clip band. Everything else keeps the film band. The look is
+// resolved from the file's own shape at render time, so no film needs a second upload to be readable.
+
+const verticalShort = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: 30 });
+assert.equal(verticalShort.clip, true, "a vertical film of 30 s draws with the clip band");
+assert.equal(fullFrameCaptionMargin(HEIGHT, verticalShort), 672, "so its caption's bottom edge sits on 1248, not 1757");
+assert.equal(HEIGHT - fullFrameCaptionMargin(HEIGHT, verticalShort), clipSafeBand(HEIGHT).bottom, "which is the band's own bottom line");
+
+const verticalAtLimit = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: SHORT_FORM_MAX_SECONDS });
+assert.equal(verticalAtLimit.clip, true, "60 s is still a Short: the rule is at or under a minute");
+
+const verticalLong = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: SHORT_FORM_MAX_SECONDS + 1 });
+assert.equal(verticalLong.clip, false, "a second over the limit is a watch-page film and keeps the film band");
+assert.equal(fullFrameCaptionMargin(HEIGHT, verticalLong), 163, "its caption stays where the films have always drawn it");
+
+const horizontal = lookForFilmShape({ width: 1920, height: 1080, durationSeconds: 30 });
+assert.equal(horizontal.clip, false, "a horizontal film is never a Short, whatever its length");
+
+const longEpisode = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: 421 });
+assert.equal(longEpisode.clip, false, "an episode over a minute keeps the film band");
+
+const aClip = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: 240, clip: true });
+assert.equal(aClip.clip, true, "a clip is always the clip band, whatever its length");
+
+const unknownDuration = lookForFilmShape({ width: 1080, height: 1920, durationSeconds: Number.NaN });
+assert.equal(unknownDuration.clip, false, "a length that is not a number does not turn a film into a Short");
 assert.equal(clipLook.clip, true, "the clip look says it is a clip");
 assert.equal(fullFrameCaptionMargin(HEIGHT, clipLook), 672, "the clip's caption margin is 672");
 assert.equal(HEIGHT - fullFrameCaptionMargin(HEIGHT, clipLook), 1248, "which puts the block's bottom edge exactly on 1248");
@@ -326,11 +356,23 @@ assert.equal(
   "a clip whose description does not point at the full film is refused",
 );
 
-// The queue row naming a different file than the request is the defect the film gate already refuses.
+// The queue row naming a different FILE than the request is the defect the film gate already refuses.
+//
+// The fixture used to append "?other" to the URL, which was a different string and the same file: the
+// comparison was on strings, so it passed for the wrong reason. Since the gate compares files (a
+// release copy and a Cloudinary render of one film are one master), the fixture has to name a
+// different file for this assertion to be about what it says it is about.
 assert.equal(
-  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: clipRequest.video_url + "?other", request: clipRequest, parentRequest }).approved,
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: String(clipRequest.video_url).replace(/\.mp4$/, "-other.mp4"), request: clipRequest, parentRequest }).approved,
   false,
   "the queue row and the request have to name the same file",
+);
+// And the same file behind a cache-busting query is still the same file, which is the case the string
+// comparison got wrong in the other direction.
+assert.equal(
+  inspectVideoClipApproval({ contentId: "request-clip-1", queuedVideoUrl: String(clipRequest.video_url) + "?v=2", request: clipRequest, parentRequest }).approved,
+  true,
+  "a query string does not make it a different film",
 );
 
 console.log("clip-text-band-gate: ok");

@@ -1,20 +1,25 @@
 name: ZIKR Upload Episode Film
 
-# Uploads one finished handmade film to Cloudinary and reports its URL and its sha256.
+# Publishes one finished handmade film into this repository's media release, and reports its URL
+# and its sha256.
 #
-# Why this exists: the clay series is cut by hand, and there was no way to put a finished film on
-# Cloudinary without going through the factory's renderer. upload-library-clip.yml uploads a file,
+# Why this exists: the clay series is cut by hand, and there was no way to put a finished film
+# anywhere without going through the factory's renderer. upload-library-clip.yml uploads a file,
 # but it muxes and MUTES the audio and registers the asset as a library clip - correct for b-roll,
-# wrong for a finished episode. A finished film must reach Cloudinary untouched: anything that
+# wrong for a finished episode. A finished film must reach its destination untouched: anything that
 # touches it after the cut is a second, untracked edit.
 #
-# The file comes from a release asset, never from a URL: a film we publish should come from our own
-# release, not from wherever a link points. The upload is signed with the CLOUDINARY_* secrets that
-# already live in CI, so no signing code and no secret ever sits in a request path.
+# The destination used to be Cloudinary. It is now the media release (media-archive-2026-12-20) in
+# this repository: public, no egress charge, range requests so a player can stream it, and no
+# billing account to open. Cloudinary's free plan reached 21.20 of 25 credits on 2026-12-20 with
+# 3.80 left, and every film still uploaded there kept that number moving in the wrong direction.
 #
-# The workflow asserts that the sha256 of what Cloudinary reports equals the sha256 of the release
-# asset before it reports success: a URL that points at a file we did not send is the failure mode,
-# and it is cheap to rule out.
+# The file comes from a release asset, never from a URL: a film we publish should come from our own
+# release, not from wherever a link points. The write uses the GITHUB_TOKEN this job already holds.
+#
+# The workflow compares the asset's own size and sha256 digest with the file it read before it
+# reports success: a URL that points at a file we did not send is the failure mode, and it is cheap
+# to rule out.
 
 on:
   workflow_dispatch:
@@ -47,23 +52,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Require the Cloudinary secrets
+      - name: Require a token that can write the media release
         env:
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Fail loudly rather than skipping the upload and exiting 0. A step that means "this did
-          # not happen" must not be green.
-          missing=""
-          for name in CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET; do
-            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Cloudinary credentials are not set:$missing. Nothing was uploaded."
+          # The master lands in this repository's own media release, which is free to serve and
+          # spends no delivery credits. Nothing here needs a Cloudinary credential any more; what it
+          # needs is the token this job already carries (permissions: contents: write).
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::No GITHUB_TOKEN; the media release cannot be written and nothing was uploaded."
             exit 1
           fi
+          gh api "repos/${GITHUB_REPOSITORY}" --jq .full_name >/dev/null || {
+            echo "::error::The token cannot read this repository, so it cannot write its release."
+            exit 1
+          }
 
       - name: Validate the inputs
         env:
@@ -131,64 +135,81 @@ jobs:
           test -s "$RUNNER_TEMP/film/$FILE_NAME"
           ls -l "$RUNNER_TEMP/film/$FILE_NAME"
 
-      - name: Upload it to Cloudinary untouched, and prove the hash
+      - name: Publish the master into the media release, and prove the hash
         env:
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLIC_ID: ${{ inputs.public_id }}
           FILE_NAME: ${{ inputs.file_name }}
+          MEDIA_RELEASE_TAG: media-archive-2026-12-20
         run: |
           set -euo pipefail
-          node --input-type=module <<'NODE'
-          import { createHash } from "node:crypto";
-          import { readFileSync, appendFileSync, writeFileSync } from "node:fs";
-          const path = process.env.RUNNER_TEMP + "/film/" + process.env.FILE_NAME;
-          const bytes = readFileSync(path);
-          const localMd5 = createHash("md5").update(bytes).digest("hex");
-          const localSha = createHash("sha256").update(bytes).digest("hex");
-          const timestamp = Math.floor(Date.now() / 1000);
-          const folder = "zikr/episodes";
-          const toSign = "folder=" + folder + "&overwrite=false&public_id=" + process.env.PUBLIC_ID + "&timestamp=" + timestamp + process.env.CLOUDINARY_API_SECRET;
-          const signature = createHash("sha1").update(toSign).digest("hex");
+          path="$RUNNER_TEMP/film/$FILE_NAME"
+          test -s "$path" || { echo "::error::The film is not on disk at $path."; exit 1; }
+          # The master goes into this repository's own media release instead of Cloudinary. The
+          # release is public, has no egress charge, answers range requests so a player can stream
+          # it, and needs no billing account. Cloudinary's free plan reached 21.20 of 25 credits on
+          # 2026-12-20 with 3.80 left, and every film it still receives keeps that number moving.
+          release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${MEDIA_RELEASE_TAG}" --jq .id 2>/dev/null || true)"
+          if [ -z "$release_id" ]; then
+            release_id="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" \
+              -f tag_name="$MEDIA_RELEASE_TAG" \
+              -f name="Media archive" \
+              -f body="Every film master the platform serves, so no view is billed to a metered delivery account. manifest.json maps each asset to its original public id." \
+              --jq .id)"
+          fi
+          test -n "$release_id" || { echo "::error::Could not resolve or create the media release ${MEDIA_RELEASE_TAG}."; exit 1; }
 
-          const form = new FormData();
-          form.set("file", new Blob([bytes]), process.env.FILE_NAME);
-          form.set("api_key", process.env.CLOUDINARY_API_KEY);
-          form.set("timestamp", String(timestamp));
-          form.set("folder", folder);
-          form.set("public_id", process.env.PUBLIC_ID);
-          form.set("overwrite", "false");
-          form.set("signature", signature);
+          # A public id is a path; an asset name cannot carry a slash. The mapping lives in the
+          # release's manifest, so the name only has to be stable and URL-safe.
+          extension="${FILE_NAME##*.}"
+          asset_name="$(printf '%s' "$PUBLIC_ID" | tr '/' '_').${extension}"
 
-          const response = await fetch(
-            "https://api.cloudinary.com/v1_1/" + process.env.CLOUDINARY_CLOUD_NAME + "/video/upload",
-            { method: "POST", body: form },
-          );
-          const body = await response.json().catch(() => null);
-          if (!response.ok || !body?.secure_url) {
-            console.error("Cloudinary refused the upload (HTTP " + response.status + "): " + JSON.stringify(body).slice(0, 400));
-            process.exit(1);
-          }
-          // Cloudinary's etag is the MD5 of the stored bytes, not a SHA-256. Measured on this film
-          // (51,294,592 bytes): etag d3869f85e9cc77536ec5421aee6b4976 equals md5 of the release
-          // asset, while its sha256 is 9898a0209539f76b7b3aa3cd83976ebe252fa2f19928675d035d7c7908b210bf.
-          // Comparing the etag to a SHA-256 could never pass, whatever the upload did.
-          const remoteEtag = String(body.etag ?? "").toLowerCase();
-          if (remoteEtag !== localMd5) {
-            console.error("::error::Cloudinary's etag does not match the MD5 of the release asset. local md5=" + localMd5 + " remote etag=" + remoteEtag);
-            process.exit(1);
-          }
-          console.log("uploaded: " + body.secure_url);
-          console.log("etag(md5): " + remoteEtag);
-          console.log("sha256:    " + localSha);
-          console.log("bytes:    " + body.bytes);
-          console.log("duration: " + body.duration);
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, "| film | " + process.env.FILE_NAME + " |\n|---|---|\n| url | " + body.secure_url + " |\n| sha256 | " + localSha + " |\n| bytes | " + body.bytes + " |\n");
-          // GITHUB_STEP_SUMMARY is a different file in every step, so the guard in the next step
-          // cannot read what this one wrote there. The URL goes to a file the whole job shares.
-          writeFileSync(process.env.RUNNER_TEMP + "/cloudinary-url.txt", body.secure_url + "\n");
-          NODE
+          local_sha="$(sha256sum "$path" | cut -d' ' -f1)"
+          local_size="$(stat -c%s "$path")"
+
+          asset_json="$RUNNER_TEMP/media-asset.json"
+          status="$(curl -sS -o "$asset_json" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@${path}" \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets?name=${asset_name}")"
+          if [ "$status" = "422" ] && grep -q already_exists "$asset_json"; then
+            echo "The asset ${asset_name} is already on the release; verifying it instead of replacing it."
+            existing_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" \
+              --jq "[.[] | select(.name == \"${asset_name}\")] | .[0].id")"
+            gh api "repos/${GITHUB_REPOSITORY}/releases/assets/${existing_id}" > "$asset_json"
+          elif [ "$status" != "201" ]; then
+            echo "::error::The release refused the upload (HTTP ${status}): $(head -c 400 "$asset_json")"
+            exit 1
+          fi
+
+          asset_url="$(jq -r .browser_download_url "$asset_json")"
+          asset_size="$(jq -r .size "$asset_json")"
+          asset_digest="$(jq -r '.digest // empty' "$asset_json")"
+          test -n "$asset_url" || { echo "::error::The release returned no download URL."; exit 1; }
+          # GitHub's own digest is the sha256 of the stored bytes. Comparing it with the file we
+          # read is the same proof Cloudinary's etag gave, on a host that does not meter.
+          if [ "$asset_size" != "$local_size" ]; then
+            echo "::error::The release stored ${asset_size} bytes, the film is ${local_size}."
+            exit 1
+          fi
+          if [ -n "$asset_digest" ] && [ "$asset_digest" != "sha256:${local_sha}" ]; then
+            echo "::error::The release's digest ${asset_digest} does not match sha256:${local_sha}."
+            exit 1
+          fi
+
+          printf '%s\n' "$asset_url" > "$RUNNER_TEMP/media-url.txt"
+          printf '%s\n' "$local_sha" > "$RUNNER_TEMP/media-sha256.txt"
+          {
+            echo "| film | ${FILE_NAME} |"
+            echo "|---|---|"
+            echo "| url | ${asset_url} |"
+            echo "| sha256 | ${local_sha} |"
+            echo "| bytes | ${asset_size} |"
+            echo "| digest | ${asset_digest:-not reported by the API} |"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "published: ${asset_url}"
 
       - name: Refuse a run that reports no URL
         run: |
@@ -196,8 +217,8 @@ jobs:
           # Not $GITHUB_STEP_SUMMARY: each step gets its own summary file, so this step would
           # always read an empty one and fail whatever the upload did. The upload step leaves the
           # URL in RUNNER_TEMP for this guard to read.
-          if ! grep -q "https://res.cloudinary.com/" "$RUNNER_TEMP/cloudinary-url.txt" 2>/dev/null; then
-            echo "::error::No Cloudinary URL was recorded; the upload did not happen."
+          if ! grep -qE "^https://github\.com/${GITHUB_REPOSITORY}/releases/download/[^/]+/[^/]+$" "$RUNNER_TEMP/media-url.txt" 2>/dev/null; then
+            echo "::error::No media release URL was recorded; the upload did not happen."
             exit 1
           fi
-          cat "$RUNNER_TEMP/cloudinary-url.txt"
+          cat "$RUNNER_TEMP/media-url.txt"

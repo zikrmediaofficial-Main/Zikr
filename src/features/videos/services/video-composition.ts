@@ -1,4 +1,5 @@
 import { normalise } from "@/features/quran/utils/quran-tokenise.mjs";
+import { groupProtectedPhrases } from "./caption-phrases";
 
 export type VideoCompositionKey = "quran" | "hadith" | "dua" | "adhkar" | "story" | "kids" | "editorial";
 export type VideoCameraPath = "center" | "left-to-right" | "right-to-left" | "top-to-bottom" | "bottom-to-top";
@@ -702,9 +703,12 @@ export function paginateCaptionText(value: string, lineChars: number, linesPerPa
       words.push(token);
     }
   }
+  // A protected phrase is one unit here, so a line never ends inside one. The words and their order are
+  // untouched; only the places a break may fall change.
+  const units = groupProtectedPhrases(words);
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
+  for (const word of units) {
     const candidate = line ? line + " " + word : word;
     if (candidate.length > maxChars && line) {
       // End the line at a phrase boundary when one fits, so a caption does not strand half a

@@ -21,11 +21,13 @@
  *   CHROME_BIN               defaults to google-chrome
  */
 import { spawn } from "node:child_process";
+import { decide, isRestriction } from "./ci/restriction-hold.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 import { judgeOverflow } from "./lib/smoke-overflow.mjs";
+import { checkKidsHub, SMOKE_USER_AGENT as KIDS_SMOKE_USER_AGENT } from "./lib/kids-hub-check.mjs";
 
 const args = process.argv.slice(2);
 const BASE = (
@@ -115,11 +117,15 @@ const PUBLIC_ROUTES = [
   "/about",
   "/en",
   "/en/mushaf/2",
-  // A database-backed detail route, because the rest of this list is pages that need no row.
-  // /kids/zikr-kids-07 answered 200 with the app's error boundary for a day on 2026-12-17
-  // (DYNAMIC_SERVER_USAGE) and every check in this file passed: none of the nine routes above
-  // reads a row, and a 200 from an error boundary is still a 200.
-  "/kids/zikr-kids-07",
+  // A database-backed page, because the rest of this list is pages that need no row.
+  // /kids/zikr-kids-07 used to sit here. It answered 200 with the app's error boundary for a day
+  // on 2026-12-17 (DYNAMIC_SERVER_USAGE) and every check in this file passed: none of the routes
+  // above reads a row, and a 200 from an error boundary is still a 200. On 2026-12-22 it answered
+  // 404 and the file could not say whether that was right: the slug is not one of the 53 bundled
+  // items and the hub does not list it, so a 404 on it proved nothing either way. A hardcoded slug
+  // is a claim about content nobody reading this file can see. The hub is not: it publishes the
+  // slugs it offers, and the check below asks for one of them.
+  "/kids",
 ];
 
 // An error boundary is not a page. It answers 200 with the app shell, so a status check calls
@@ -235,6 +241,49 @@ for (const route of PUBLIC_ROUTES) {
 }
 ok(`signed-out sweep done over ${PUBLIC_ROUTES.length} routes`);
 
+// ------------------------------------------------- a hub that serves, and items that do not
+
+// The shape this measures: a page that answers 200 while the thing it points at does not. On
+// 2026-12-22 /kids answered 200 (126 KB) and every kids content slug under it answered 404,
+// because the Supabase project was restricted and the Arabic detail layout turned the failed read
+// into notFound().
+//
+// The check takes the slug from the hub a visitor is shown and then asks for it, so no slug is
+// written here. It used to be a hardcoded /kids/zikr-kids-07, which is not one of the 53 bundled
+// items: that route was red on every deploy from 22 December for a reason that said nothing about
+// the site. The logic lives in scripts/lib/kids-hub-check.mjs so it can be driven without a
+// deployment, including the case where the item is missing - see its test.
+
+async function supabaseRestCause() {
+  const url = process.env.SMOKE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SMOKE_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return " (no Supabase credentials in this run, so the cause is not named here)";
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/kids_content?select=slug&limit=1`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    const text = (await res.text()).replace(/\s+/g, " ").slice(0, 200);
+    if (res.status >= 200 && res.status < 300) {
+      return " (Supabase answered, so the row is missing rather than unreachable)";
+    }
+    return ` (Supabase REST answered ${res.status}: ${text})`;
+  } catch (error) {
+    return ` (Supabase REST did not answer: ${String(error).slice(0, 120)})`;
+  }
+}
+
+const kidsCheck = await checkKidsHub({
+  base: BASE,
+  fetchText: async (url) => {
+    const res = await fetch(url, { redirect: "manual", headers: { "user-agent": KIDS_SMOKE_USER_AGENT } });
+    return { status: res.status, body: await res.text() };
+  },
+  cause: supabaseRestCause,
+  forceSlug: process.env.SMOKE_FORCE_KIDS_SLUG || undefined,
+});
+if (kidsCheck.ok) ok(kidsCheck.message);
+else fail(kidsCheck.message);
+
 // ---------------------------------------------------------------- session
 
 const email = process.env.SMOKE_TEST_EMAIL;
@@ -262,7 +311,23 @@ if (!email || !password || !supabaseUrl || !anonKey) {
     body: JSON.stringify({ email, password }),
   });
   if (!tokenRes.ok) {
-    fail(`test-user sign-in failed with ${tokenRes.status}`);
+    // The restriction is not a smoke defect: on 22 December the password grant answered 402 and
+    // this line failed a deploy whose pages were fine. Held, it says in capitals that the
+    // signed-in half did not run and that this is not a pass; the signed-out sweep below still
+    // runs, and on 7 January the same status fails the deploy again by itself.
+    if (!isRestriction(`HTTP ${tokenRes.status}`)) {
+      fail(`test-user sign-in failed with ${tokenRes.status}`);
+    } else {
+      const verdict = decide({
+        label: "SIGNED-IN SMOKE UNMEASURED",
+        reason: `The test-user sign-in answered ${tokenRes.status}, so the signed-in half of this smoke did not run. The signed-out sweep still ran.`,
+        required: true,
+        today: new Date().toISOString().slice(0, 10),
+        holdUntil: (process.env.SMOKE_HOLD_UNTIL ?? "").trim(),
+      });
+      console.log(`${verdict.annotation}${verdict.message}`);
+      if (verdict.exitCode !== 0) process.exit(1);
+    }
   } else {
     const session = await tokenRes.json();
     const projectRef = new URL(supabaseUrl).hostname.split(".")[0];

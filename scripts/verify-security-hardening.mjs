@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import { stripComments, stripSqlComments } from "./lib/source-code.mjs";
 
 const failures = [];
-const read = (path) => fs.readFileSync(path, "utf8");
+// Every file this reads is either SQL or code, and every assertion is that a statement or a call is
+// present. A `--` comment in a migration and a `//` comment in a route can both name the statement
+// without running it, so the reads strip comments before anything is matched. The length and line
+// numbers are preserved, so a failure still points at the line a person will find.
+const read = (path) =>
+  path.endsWith(".sql") ? stripSqlComments(fs.readFileSync(path, "utf8")) : stripComments(fs.readFileSync(path, "utf8"));
 
 const migrationPath = "supabase/migrations/20261002073929_phase6_security_hardening_20261002.sql";
 const migration = read(migrationPath);
@@ -11,13 +17,25 @@ for (const token of [
   "REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER",
   "FROM anon;",
   "GRANT INSERT ON public.contacts TO anon;",
-  "REVOKE ALL ON public.admin_audit_log FROM anon, authenticated;",
-  "REVOKE ALL ON public.admin_settings FROM anon, authenticated;",
-  "REVOKE ALL ON public.content_revisions FROM anon, authenticated;",
-  "REVOKE ALL ON public.video_automation_runs FROM anon, authenticated;",
-  "REVOKE ALL ON public.youtube_sync_state FROM anon, authenticated;",
 ]) {
   if (!migration.includes(token)) failures.push(`${migrationPath} missing security contract: ${token}`);
+}
+
+// These five revokes run as dynamic SQL inside a DO block, because a preview database may not have
+// the table yet. The check used to look for the statement with a trailing semicolon, which only ever
+// matched a comment block kept in the migration for exactly that purpose - the EXECUTE string has no
+// semicolon inside it. It asserts the EXECUTE now: the statement that runs, in the form it runs.
+for (const table of [
+  "admin_audit_log",
+  "admin_settings",
+  "content_revisions",
+  "video_automation_runs",
+  "youtube_sync_state",
+]) {
+  const statement = `EXECUTE 'REVOKE ALL ON public.${table} FROM anon, authenticated'`;
+  if (!migration.includes(statement)) {
+    failures.push(`${migrationPath} missing security contract: ${statement}`);
+  }
 }
 
 const contactMigrationPath = "supabase/migrations/20261015050000_secure_contact_submission.sql";

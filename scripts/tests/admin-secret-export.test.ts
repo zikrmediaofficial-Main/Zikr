@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 import {
   buildSecretsExport,
@@ -68,10 +69,7 @@ assert.notEqual(
 );
 
 // 6. The route keeps the file in memory and guards the download.
-const route = readFileSync(
-  new URL("../../src/app/api/admin/secrets/export/route.ts", import.meta.url),
-  "utf8",
-);
+const route = stripComments(readFileSync(new URL("../../src/app/api/admin/secrets/export/route.ts", import.meta.url), "utf8"));
 assert.ok(route.includes('requireAdminApi("settings.manage")'), "the route must require the admin permission");
 assert.ok(route.includes("signInWithPassword"), "the route must re-authenticate with the password");
 assert.ok(route.includes("REAUTH_WINDOW_SECONDS"), "the route must bound how old a sign-in can be");
@@ -88,7 +86,7 @@ assert.ok(
 );
 
 // 7. The screen explains what the file is for and warns before the button.
-const page = readFileSync(new URL("../../src/app/(ar)/admin/secrets/page.tsx", import.meta.url), "utf8");
+const page = stripComments(readFileSync(new URL("../../src/app/(ar)/admin/secrets/page.tsx", import.meta.url), "utf8"));
 assert.ok(page.includes('action="/api/admin/secrets/export"'), "the screen must post to the export route");
 assert.ok(page.includes('name="password"'), "the screen must ask for the password");
 assert.ok(page.includes("مدير كلمات مرور"), "the screen must say where the file belongs");

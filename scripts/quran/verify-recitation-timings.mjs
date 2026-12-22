@@ -26,6 +26,21 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tokenise } from '../../src/features/quran/utils/quran-tokenise.mjs';
+import { appendStepSummary } from '../lib/guard-step-summary.mjs';
+
+const safeCommand = (value) => String(value)
+  .replace(/%/g, '%25')
+  .replace(/\r/g, '%0D')
+  .replace(/\n/g, '%0A');
+const safeSummary = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/[\r\n]+/g, ' ');
+const reportFailure = (message) => {
+  console.error(`::error::${safeCommand(message)}`);
+  appendStepSummary(`\n### Recitation timing verifier failed\n\n- ${safeSummary(message)}\n`);
+};
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const args = process.argv.slice(2);
@@ -55,7 +70,7 @@ const STRICT = has('strict');
 const timingsSource = readFileSync(here('../../src/features/quran/services/recitation-timings.ts'), 'utf8');
 const mapBody = /MP3QURAN_RECITATION_ID[^{]*\{([\s\S]*?)\n\};/.exec(timingsSource);
 if (!mapBody) {
-  console.error('could not read MP3QURAN_RECITATION_ID from src/features/quran/services/recitation-timings.ts');
+  reportFailure('Could not parse MP3QURAN_RECITATION_ID from src/features/quran/services/recitation-timings.ts. Check the export name and map shape, then rerun.');
   process.exit(2);
 }
 const RECITATION_ID = Object.fromEntries(
@@ -284,7 +299,7 @@ if (ALLOWLIST_OUT) {
   // A partial or throttled sweep must never overwrite the allowlist: it would either widen it
   // (surahs never checked) or narrow it (recitations marked unverified). Refuse instead.
   if (artifact.unverifiedCount > 0) {
-    console.error('REFUSING to write the allowlist: ' + artifact.unverifiedCount + ' recitations were throttled and not judged. Re-run before committing.');
+    reportFailure(`Refusing to write the allowlist: ${artifact.unverifiedCount} of ${artifact.recitationsChecked} recitations were throttled and not judged, so the verdict is incomplete. Rerun after the source API is available; see the verdict artifact for the recitations and reasons.`);
     process.exit(3);
   }
   const compact = {
@@ -315,4 +330,9 @@ if (rejected.length) {
   for (const r of rejected.slice(0, 10)) console.log(`  ${r.code}: ${r.reason} — ${r.failures[0]}`);
 }
 console.log('verdict written to ' + OUT);
-process.exit(STRICT && rejected.length ? 1 : 0);
+if (STRICT && rejected.length) {
+  const examples = rejected.slice(0, 3).map((item) => item.code).join(", ");
+  reportFailure(`Strict verification rejected ${rejected.length} of ${results.length} recitations after checking ${artifact.ayahsChecked} ayah segments. Review the rejected timing sets and detailed reasons in the verdict artifact, correct or re-check source data, then rerun. Example recitation codes: ${examples || "none"}.`);
+  process.exit(1);
+}
+process.exit(0);

@@ -3,6 +3,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
+import { VIDEO_CATALOG_PUBLICATION_GATE_VERSION } from "@/features/social/services/video-catalog-verdict";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
 import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
 import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
@@ -10,24 +11,41 @@ import type { VideoPublishSlot } from "@/features/social/services/video-publishi
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import {
   fetchPostStatus,
-  initVideoPost,
-  pickPrivacy,
-  queryCreatorInfo,
+  initDraftUpload,
   refreshTikTokAccessToken,
+  TIKTOK_DRAFT_SCOPE,
+  TIKTOK_DRAFT_SENT_STATUS,
   uploadChunks,
   type TikTokPostStatus,
 } from "@/features/social/services/tiktok-publish";
 import {
-  hasTikTokPublishScopes,
   readTikTokCredential,
   saveTikTokCredential,
 } from "@/features/social/services/tiktok-oauth-credentials";
+import {
+  resolveTikTokPublishAccount,
+  type ResolvedTikTokPublishAccount,
+} from "@/features/social/services/tiktok-publish-account";
+import {
+  getCreatorPublishAccount,
+  readCreatorPublishToken,
+  saveCreatorPublishCredential,
+} from "@/features/social/services/creator-publish-accounts";
 import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
-import { guardPublishedVideoGlyphs } from "@/features/social/services/published-glyph-gate";
+import { youtubeWatchUrlForPublishedQueueRow } from "@/features/social/services/social-published-video-url";
+import {
+  extractVideoFrameGray,
+  guardPublishedVideoGlyphs,
+  readVideoDurationSeconds,
+} from "@/features/social/services/published-glyph-gate";
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -36,10 +54,13 @@ import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve"
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
-import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
+import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
+import { claimExpansionNeedsFormat } from "@/features/social/services/social-target-platform-defaults";
+import { resolveQueueRowFilmFormat, type ManifestReader } from "@/features/social/services/film-format";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
+import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
 import {
   buildDueSocialQueueClaimFilter,
   buildSocialPublishLeaseFilter,
@@ -54,6 +75,7 @@ import {
 import { getPublishedVideoStagingCleanupEligibleAt, PUBLISHED_VIDEO_CLEANUP_POSTGREST_FILTER, shouldRetryPublishedVideoCleanup } from "@/features/social/services/published-video-cleanup";
 import { patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
+import { linkPublishedFilmToCard } from "@/features/videos/services/catalog-card-link";
 import {
   buildKidsSocialCatalogReconciliationQuery,
   buildKidsCatalogSyncFailureState,
@@ -70,7 +92,7 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
-  "queued" | "processing" | "published" | "partial" | "failed" | "retired";
+  "queued" | "processing" | "published" | "awaiting_creator" | "partial" | "failed" | "retired";
 
 export interface SocialPublishQueueItem {
   id: string;
@@ -101,6 +123,14 @@ type PlatformResult = {
   providerCallSkipped?: boolean;
   videoCatalogApprovalBlocked?: boolean;
   videoCatalogPublicationPending?: boolean;
+  /**
+   * The film was handed to the person instead of published: it is sitting in their
+   * TikTok inbox as a draft. It is a delivered result (so the same film is never
+   * sent twice) and it is not a publication, which is why the row's status says so.
+   */
+  awaitingCreator?: boolean;
+  /** The caption the draft should have had. TikTok's draft endpoint carries none, so the row shows it for copying. */
+  draftCaption?: string | null;
 };
 
 function siteUrl() {
@@ -243,8 +273,21 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
     ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     : [];
+  // A film that cites a verse and says nothing about recitation is indistinguishable from a row that
+  // forgot to declare one. On 20 December row 57c0230e carried a verse source, TTS narration and no
+  // declaration at all, and nothing here asked it to say which it was. The declaration is what turns
+  // the silence into a fact; a film with no recitation is accepted the moment it says so.
+  const declaresNothing =
+    !recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0;
+  if (declaresNothing && citesScripture(row) && row.hasRecitation !== false) {
+    console.warn(
+      `[social-publishing] holding film ${item.id}: the row cites a verse and declares nothing about ` +
+        `recitation; a film that carries no recitation must declare hasRecitation: false`,
+    );
+    return false;
+  }
   // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
-  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0) return true;
+  if (declaresNothing) return true;
   const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
   if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
   return verdict.ok;
@@ -356,12 +399,30 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
       return { status: "blocked", reason: "The current generation request does not have a complete approval fingerprint." };
     }
 
-    const rows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+    // Ask for the row that IS the output of this generation, not every row that mentions it. A card
+    // that has been given a film carries the request id too - catalog-card-link writes it there on
+    // purpose, because that is how a card remembers its film - and counting it made every linked card
+    // ambiguous: on 2026-12-21 adhkar-morning-evidence and the film's own catalog row both named
+    // 7ad2822c, and the reels leg was refused with "maps to multiple catalog rows" one second after the
+    // card was published. A row that is an output says so: it names the generator that produced it.
+    const outputRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
       "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
         encodeURIComponent(item.content_id) +
-        "&select=published,metadata&limit=2",
+        "&metadata->>generator=not.is.null&select=published,metadata&limit=2",
     );
-    if (!Array.isArray(rows) || rows.length === 0) {
+    let rows: Array<{ published: boolean | null; metadata: unknown }> = Array.isArray(outputRows) ? outputRows : [];
+    if (rows.length === 0) {
+      // A film row written before the marker existed still has to publish. Fall back to the unfiltered
+      // read this gate used before the marker question, so nothing that worked stops working; the
+      // ambiguity check still applies to whatever that read returns.
+      const legacyRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+        "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
+          encodeURIComponent(item.content_id) +
+          "&select=published,metadata&limit=2",
+      );
+      rows = Array.isArray(legacyRows) ? legacyRows : [];
+    }
+    if (rows.length === 0) {
       return { status: "pending", reason: "The video is not registered in the public catalog yet." };
     }
     if (rows.length !== 1) {
@@ -371,8 +432,7 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
     // The four copies of one artifact, checked together before anything is sent. Each has been
     // wrong separately on 2026-12-13: the catalog's videoUrl, its generatedVideoUrl, the request's
     // master and the queue's video_url. A publish reads whichever one its path selects, so the only
-    // safe precondition is that all four agree — and that the fingerprint the catalog carries is
-    // the one this request produced.
+    // safe precondition is that all four name the same film.
     const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
       ? rows[0].metadata as Record<string, unknown>
       : {};
@@ -382,8 +442,6 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         requestVideoUrl: request.video_url,
         catalogVideoUrl: typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null,
         catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
-        requestSnapshotHash: expectedApprovalSnapshotHash,
-        catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
         requestQaStatus: (() => {
           const qa = requestContent?.automatedVideoQa;
           return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
@@ -399,13 +457,27 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
       };
     }
+    // What the four rows say about where the film lives is settled. This is the other question: is
+    // the file at that URL the file the approval describes? Answered by digest, not by URL, because
+    // a URL is a location and the approval is about a film. The compatibility door is open for rows
+    // approved before any digest was recorded, and it fails closed: a name that carries no digest,
+    // or bytes that do not match the name they carry, is a refusal with its own reason.
+    const masterBytes = await verifyApprovedMasterBytes({
+      videoUrl: item.video_url,
+      requestContent,
+      allowFilenameTag: true,
+    });
+    if (!masterBytes.ok) {
+      console.warn("[social-publishing] The published file does not match the approved film:", item.id, masterBytes.reason);
+    }
     return evaluateVideoCatalogPublication({
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       requestAudience: requestContent?.audience,
       queueAudience: item.metadata?.audience,
       queueKidsContentQaStatus: item.metadata?.kidsContentQaStatus,
-      expectedApprovalSnapshotHash,
+      masterBytesVerified: masterBytes.ok,
+      masterBytesReason: masterBytes.ok ? null : masterBytes.reason,
       row: rows[0],
     });
   } catch (error) {
@@ -507,6 +579,31 @@ async function checkWrittenPostSourceApproval(
  *
  * The verifier is injectable so the refusal paths can be tested without a network fetch.
  */
+/**
+ * One download per publish.
+ *
+ * The glyph gate reads the master with ffmpeg, and the platform upload then read it again with
+ * fetch, so one publish pulled the same film twice from a metered delivery account. On 2026-12-20
+ * that account held 21.20 of 25 free-plan credits with 3.80 left, and 81 publish runs on the 19th
+ * is the shape of what was draining it. Staging the master once makes the file that was checked
+ * the file that was uploaded, which is the only version of "we gated what we published" that is
+ * literally true, and it halves the reads.
+ *
+ * The file is not deleted: this runs in a job container that is discarded, and a stable path per
+ * video is easier to inspect when a publish fails than a directory that vanished.
+ */
+async function stagePublishMaster(mediaUrl: string, videoId: string): Promise<{ path: string; bytes: Uint8Array }> {
+  const path = join(tmpdir(), "zikr-publish-" + videoId.replace(/[^A-Za-z0-9_-]/g, "") + ".mp4");
+  const response = await fetch(mediaUrl, { signal: AbortSignal.timeout(180_000) });
+  if (!response.ok) {
+    throw new Error("could not read the video master (HTTP " + response.status + ")");
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error("the video master was empty");
+  await writeFile(path, bytes);
+  return { path, bytes };
+}
+
 export async function approveManualEpisodeQueueItems(
   items: readonly SocialPublishQueueItem[],
   verify: (metadata: Record<string, unknown> | null, videoUrl: string | null) => Promise<{ ok: boolean; reason?: string }> = verifyManualEpisodeApproval,
@@ -588,6 +685,14 @@ export async function getApprovedVideoQueueItemIds(
 export async function getPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  /**
+   * Told once per row this selection passes over, with the reason.
+   *
+   * Optional so every existing caller keeps working. The claim path passes a logger, because on
+   * 2026-12-22 a due row was passed over from 04:30 to 06:32 while the worker's own overdue alarm
+   * named it in the same run, and the reason existed only as a `return false` nobody wrote down.
+   */
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   const now = encodeURIComponent(new Date().toISOString());
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
@@ -673,6 +778,7 @@ export async function getPendingSocialPublishItems(
       approvedVideoQueueItemIds,
       maxAttemptsFor,
       limit: effectiveLimit,
+      onReject,
     });
   } catch (error) {
     console.error("[social-publishing] Failed to fetch queue:", error);
@@ -893,14 +999,52 @@ export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number;
   return { held, checked: videoRows.length };
 }
 
+/**
+ * One annotation for a claim that passed rows over, and the reason it is an annotation.
+ *
+ * The per-row reasons are logged where they always were, but a step log answers 403 to a reader without
+ * a token - on 2026-12-22 two due rows sat unclaimed for an evening and the reason existed only there.
+ * An annotation is readable from the public API, so the decision is findable by anyone who can see the
+ * run. GitHub keeps a bounded number of annotations per step, so the count and the reasons are also
+ * folded into one summary: a cap that drops the eleventh row must not make the total look smaller.
+ *
+ * Null when nothing was passed over: a claim that took what it found has nothing to explain.
+ */
+export function describeSocialClaimRejections(
+  claimed: number,
+  rejections: readonly { id: string; reason: string; detail?: string }[],
+): string | null {
+  if (rejections.length === 0) return null;
+  const byReason = new Map<string, number>();
+  for (const entry of rejections) byReason.set(entry.reason, (byReason.get(entry.reason) ?? 0) + 1);
+  const reasons = [...byReason.entries()].map(([reason, count]) => reason + "=" + count).join(", ");
+  const named = rejections.slice(0, 10).map((entry) => entry.id + "=" + entry.reason).join(", ");
+  const rest = rejections.length > 10 ? ", and " + (rejections.length - 10) + " more" : "";
+  return "::notice::[social-worker] claim took " + claimed + " row(s) and passed over " + rejections.length
+    + ": " + reasons + ". Rows: " + named + rest + ".";
+}
+
+/**
+ * The line a run owes when it never reached the claim at all.
+ *
+ * With no enabled platform the claim is not called, so nothing is rejected and nothing is logged: the
+ * run is green and publishes nothing. That is a configuration fact, and it has to say so in its own
+ * name rather than look like a queue that had nothing to do.
+ */
+export function describeSkippedClaimForNoPlatform(): string {
+  return "::warning::[social-worker] No social platform is enabled, so the claim was skipped entirely and no queue row was considered. "
+    + "This run publishes nothing by configuration, not by selection.";
+}
+
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   await finalizeDeliveredQueueRows();
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
-  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
+  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms, onReject);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
   // page token will otherwise create an unbounded retry loop and repeated provider
   // requests. Admin can manually requeue them after credentials are repaired.
@@ -1097,7 +1241,13 @@ async function publishFacebookVideoItem(
     throw new Error(asReel ? "Facebook Reels publishing requires video_url" : "Facebook video publishing requires video_url");
   }
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "facebook");
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const preflight = preflightSlot({
     contentType: item.content_type,
@@ -1236,8 +1386,15 @@ async function publishYoutubeItem(
   if (!item.video_url) throw new Error("YouTube publishing requires video_url");
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "youtube");
   // The render-time gates only cover rows queued after they landed, and they score one
-  // frame. This reads the video that is about to go public, at start, middle and end.
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  // frame. This reads the video that is about to go public, at start, middle and end - from one
+  // staged copy, which the upload below then reuses instead of fetching the master again.
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const env = getServerEnv();
   const refreshToken = await getYouTubeUploadRefreshToken();
@@ -1322,6 +1479,8 @@ async function publishYoutubeItem(
       ...disclosure,
       thumbnailUrl: cover,
       privacyStatus: requestedPrivacy,
+      // The bytes the gate just read, so YouTube does not fetch the master a second time.
+      videoBytes: staged.bytes,
       captionTrack: captionText
         ? {
             text: captionText,
@@ -1337,21 +1496,62 @@ async function publishYoutubeItem(
  * Posting a film to TikTok through the stored credential.
  *
  * The adapter does the work; this function owns the three things the adapter
- * cannot know: that the stored grant actually carries video.publish, that the
- * rotated refresh token is written back so the next run can still refresh, and
+ * cannot know: which account may publish, that the rotated refresh token is
+ * written back to the store it came from so the next run can still refresh, and
  * that a post still processing is not reported as published with a fake id.
  */
-async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string | null> {
+const CREATOR_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Read both TikTok stores and let the pure resolver pick the account that can publish.
+ *
+ * The site store holds whoever linked TikTok from the admin publishing centre, and
+ * that account may carry `user.info.basic` only. The creator store holds a person's
+ * own account, linked from their profile, which is where `video.publish` actually
+ * sits. The creator row is looked up under the site row's owner, never searched for
+ * across people.
+ */
+async function resolveTikTokPublishCredential(): Promise<ResolvedTikTokPublishAccount> {
+  const site = await readTikTokCredential();
+  const ownerId = (site?.connectedBy ?? "").trim();
+  const ownerIsUserId = CREATOR_USER_ID.test(ownerId);
+  const creatorAccount = ownerIsUserId ? await getCreatorPublishAccount(ownerId, "tiktok") : null;
+  const creatorToken = creatorAccount ? await readCreatorPublishToken(ownerId, "tiktok") : null;
+  return resolveTikTokPublishAccount({
+    // The draft flow needs video.upload. Direct Post needed video.publish, and the
+    // audit that would make it public has not passed, so the scope asked for here
+    // is the one the flow in use actually calls.
+    requiredScope: TIKTOK_DRAFT_SCOPE,
+    site: site
+      ? {
+          refreshToken: site.refreshToken,
+          openId: site.openId,
+          displayName: site.displayName,
+          grantedScopes: site.grantedScopes,
+          connectedBy: site.connectedBy,
+        }
+      : null,
+    creator:
+      creatorAccount && creatorToken
+        ? {
+            refreshToken: creatorToken,
+            openId: creatorAccount.accountId,
+            displayName: creatorAccount.accountName,
+            grantedScopes: creatorAccount.grantedScopes,
+            userId: ownerId,
+          }
+        : null,
+  });
+}
+
+async function publishTikTokItem(item: SocialPublishQueueItem): Promise<{
+  remoteId: string;
+  awaitingCreator: true;
+  draftCaption: string;
+}> {
   if (!item.video_url) throw new Error("TikTok publishing requires video_url");
-  const credential = await readTikTokCredential();
-  if (!credential) {
-    throw new Error("TikTok is not connected. Connect the account from the admin publishing center first.");
-  }
-  if (!hasTikTokPublishScopes(credential.grantedScopes)) {
-    throw new Error(
-      "TikTok is connected without the video.publish scope; reconnect the account and grant publishing before this post can go out.",
-    );
-  }
+  // Throws with the account name and the scope it lacks when nothing may publish.
+  const account = await resolveTikTokPublishCredential();
   const clientKey = process.env.TIKTOK_CLIENT_KEY?.trim();
   const clientSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
   if (!clientKey || !clientSecret) {
@@ -1360,33 +1560,46 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
   const refreshed = await refreshTikTokAccessToken({
     clientKey,
     clientSecret,
-    refreshToken: credential.refreshToken,
+    refreshToken: account.refreshToken,
   });
   if (!refreshed.ok) throw new Error(`TikTok token refresh failed: ${refreshed.error}`);
-  if (refreshed.refreshToken !== credential.refreshToken) {
-    await saveTikTokCredential(
-      {
+  if (refreshed.refreshToken !== account.refreshToken) {
+    // The rotated token goes back to the store it came from. Writing a creator's
+    // token into the site row would hand the site's account a stranger's grant.
+    if (account.source === "creator" && account.userId) {
+      await saveCreatorPublishCredential(account.userId, "tiktok", {
         refreshToken: refreshed.refreshToken,
-        openId: credential.openId,
-        displayName: credential.displayName,
-        grantedScopes: credential.grantedScopes,
-      },
-      credential.connectedBy,
-    );
+        accountId: account.openId,
+        accountName: account.displayName,
+        grantedScopes: account.grantedScopes,
+      });
+    } else {
+      await saveTikTokCredential(
+        {
+          refreshToken: refreshed.refreshToken,
+          openId: account.openId,
+          displayName: account.displayName,
+          grantedScopes: account.grantedScopes,
+        },
+        account.connectedBy,
+      );
+    }
   }
 
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
   // The same gate Facebook and YouTube go through. A master that draws boxes must not
-  // reach a third channel through the door nobody was watching.
-  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  // reach a third channel through the door nobody was watching. The staged copy is the file the
+  // gate read, so TikTok receives exactly the bytes that were checked.
+  const staged = await stagePublishMaster(mediaUrl, item.id);
+  const glyphGate = await guardPublishedVideoGlyphs({
+    videoId: item.id,
+    videoUrl: mediaUrl,
+    readDuration: () => readVideoDurationSeconds(staged.path),
+    extract: (seconds) => extractVideoFrameGray({ videoUrl: staged.path, seconds, width: 360, height: 640 }),
+  });
   if (glyphGate.blocked) throw new Error(glyphGate.reason);
-  const media = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) });
-  if (!media.ok) throw new Error(`TikTok could not read the video file (HTTP ${media.status}).`);
-  const bytes = new Uint8Array(await media.arrayBuffer());
-  if (bytes.byteLength === 0) throw new Error("TikTok upload got an empty video file.");
+  const bytes = staged.bytes;
 
-  const creator = await queryCreatorInfo(refreshed.accessToken);
-  const privacy = pickPrivacy(creator.privacy_level_options ?? []);
   // The credit guard runs on every channel, not only the two it was wired into first. A quran film that
   // reaches TikTok with the text credit missing breaches the same licence the caption is meant to satisfy, and
   // TikTok is where these films are aimed.
@@ -1405,26 +1618,46 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
       await recordQuranCreditRepair(item, outcome);
     }
   }
-  const init = await initVideoPost({
+  // The draft is what TikTok can accept from an app in our position, and it is what the
+  // guidelines prefer: the account owner makes the final call in the app. The caption is
+  // not part of the draft request, so it is returned with the result and kept on the row
+  // for the person to paste.
+  const caption = [item.title, tiktokBody].filter(Boolean).join("\n\n");
+  const init = await initDraftUpload({
     accessToken: refreshed.accessToken,
-    caption: [item.title, tiktokBody].filter(Boolean).join("\n\n"),
     totalBytes: bytes.byteLength,
-    privacy,
   });
   await uploadChunks({ uploadUrl: init.uploadUrl, bytes });
 
   let status: TikTokPostStatus = { status: "PROCESSING_UPLOAD" };
   for (let attempt = 0; attempt < 20; attempt += 1) {
     status = await fetchPostStatus({ accessToken: refreshed.accessToken, publishId: init.publishId });
-    if (status.status === "PUBLISH_COMPLETE") {
-      return status.publiclyAvailablePostId ?? init.publishId;
+    if (status.status === TIKTOK_DRAFT_SENT_STATUS) {
+      // Sent to the inbox. Nothing is published until the person finishes it in TikTok,
+      // so this is the whole of our success, and the row must say so.
+      return { remoteId: init.publishId, awaitingCreator: true, draftCaption: caption };
     }
     if (status.status === "FAILED") {
-      throw new Error(`TikTok failed the post: ${status.failReason ?? "unknown reason"}`);
+      throw new Error(`TikTok failed the draft: ${status.failReason ?? "unknown reason"}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 3_000));
   }
-  throw new Error(`TikTok was still processing the post after the wait window (last status ${status.status}); the queue will retry.`);
+  throw new Error(`TikTok was still processing the draft after the wait window (last status ${status.status}); the queue will retry.`);
+}
+
+/**
+ * What the row says when the film is a draft in someone's inbox.
+ *
+ * TikTok's draft endpoint carries no caption, so the caption we would have posted is
+ * carried here instead: it is the only place the person can copy it from, and retyping
+ * a Quran credit line by hand is how a licence breach happens. The row says plainly that
+ * nothing is published, because «مسودة في انتظارك» is a state, not a footnote.
+ */
+function awaitingCreatorMessage(caption: string): string {
+  const head = "مسودة في انتظارك على TikTok — لم يُنشر شيء بعد. افتح TikTok وأكمل النشر من الإشعار.";
+  return caption.trim()
+    ? `${head} النص الجاهز للنسخ: «${caption.trim()}»`
+    : head;
 }
 
 async function publishPlatform(
@@ -1500,10 +1733,19 @@ async function publishPlatform(
       );
     }
 
+    const awaitingCreator = publication && typeof publication === "object" && "awaitingCreator" in publication
+      ? (publication as { awaitingCreator?: boolean }).awaitingCreator === true
+      : false;
+    const draftCaption = publication && typeof publication === "object" && "draftCaption" in publication
+      ? (publication as { draftCaption?: string | null }).draftCaption ?? null
+      : null;
+
     return {
       platform,
       ok: true,
       remoteId,
+      ...(awaitingCreator ? { awaitingCreator: true } : {}),
+      ...(draftCaption ? { draftCaption } : {}),
       ...(videoId ? { videoId } : {}),
       ...(thumbnailOutcome
         ? thumbnailOutcome.set
@@ -1943,10 +2185,17 @@ export async function retryPendingPublishedVideoCleanup(limit = 25): Promise<{
   return { attempted, markedForRetention, pending: Math.max(0, attempted - markedForRetention) };
 }
 
+/**
+ * The one filesystem contact in the format decision: film-format.ts stays pure and decides, this
+ * reads the manifest the row names. File reading already lives in this module, which is the module
+ * the server-fs-imports guard allows for the publish path.
+ */
+const readNamedManifest: ManifestReader = (manifestPath) => readFileSync(join(process.cwd(), manifestPath), "utf8");
+
 export async function processSocialPublishItem(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
-): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+): Promise<"published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
   let claimUpdatedAt = "";
   if (options.alreadyClaimed) {
     if (item.status !== "processing" || !Number.isFinite(Date.parse(item.updated_at))) {
@@ -2003,7 +2252,29 @@ export async function processSocialPublishItem(
     }, claimLease);
     return updated ? "failed" : "deferred";
   }
-  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  // A row that names fewer than two platforms makes the claim choose a target set, and the two
+  // possible defaults do not cost the same when they are wrong. So the format is settled from the
+  // film itself - the row's metadata, else the size its manifest declares - and a row where neither
+  // answers is refused rather than defaulted. On 21 December the long-form default published one
+  // film to the Facebook page AND to Reels, which is the duplicate a viewer sees.
+  const needsFormat = claimExpansionNeedsFormat(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  const filmFormat = needsFormat ? resolveQueueRowFilmFormat(item.metadata ?? null, readNamedManifest) : null;
+  if (needsFormat && !filmFormat?.format) {
+    const reason = filmFormat?.reason ?? "no format source";
+    const updated = await markQueueItem(item.id, "queued", {
+      error_message: "The claim cannot tell a Reel from a page video for this row: " + reason + ". Refused rather than defaulted, because the long-form default publishes to two Facebook surfaces.",
+      metadata: {
+        ...(item.metadata ?? {}),
+        formatUnresolved: { at: new Date().toISOString(), reason, manifestPath: filmFormat?.manifestPath ?? null },
+      },
+    }, claimLease);
+    if (!updated) console.warn("[social-publishing] the refusal for " + item.id + " was not recorded on the row: " + reason);
+    return "deferred";
+  }
+  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? [], {
+    format: filmFormat?.format ?? null,
+    formatSource: filmFormat?.source ?? null,
+  });
   // The expansion is the list this run publishes to, whether or not it added a
   // platform. It used to be written into the item and then ignored: the publish
   // path read targetValidation.platforms, computed before the expansion, so a row
@@ -2017,8 +2288,20 @@ export async function processSocialPublishItem(
         at: new Date().toISOString(),
         from: targetValidation.platforms,
         to: claimedPlatforms.platforms,
+        // What was added, what was deliberately not added, and which source settled the format.
+        // A list that changes without saying who changed it cost two hours on 21 December.
+        added: claimedPlatforms.added,
+        suppressed: claimedPlatforms.suppressed,
+        formatSource: claimedPlatforms.formatSource,
       },
     };
+    if (claimedPlatforms.added.length > 0 || claimedPlatforms.suppressed.length > 0) {
+      console.info(
+        "[social-publishing] " + item.id + " targets expanded: added [" + claimedPlatforms.added.join(",") +
+        "] suppressed [" + claimedPlatforms.suppressed.join(",") + "] format from " +
+        (claimedPlatforms.formatSource ?? "nothing") + " -> [" + claimedPlatforms.platforms.join(",") + "]",
+      );
+    }
   }
   if (!(await hasVideoApprovalForQueueItem(item))) {
     const updated = await markQueueItem(item.id, "queued", {
@@ -2036,6 +2319,7 @@ export async function processSocialPublishItem(
       metadata: {
         ...(item.metadata ?? {}),
         videoCatalogApprovalBlocked: true,
+        videoCatalogApprovalGateVersion: VIDEO_CATALOG_PUBLICATION_GATE_VERSION,
         videoCatalogPublicationPending: false,
         videoCatalogApprovalReason: videoCatalogApproval.reason,
         videoCatalogPublicationRetryAt: null,
@@ -2117,6 +2401,24 @@ export async function processSocialPublishItem(
       return Boolean(result && typeof result === "object" && (result as PlatformResult).ok === true &&
         typeof (result as PlatformResult).remoteId === "string" && (result as PlatformResult).remoteId?.trim());
     });
+    const awaitingCreatorPlatforms = platforms.filter(platform => {
+      const result = previous[platform] as PlatformResult | undefined;
+      return result?.awaitingCreator === true;
+    });
+    if (allTargetsSucceeded && awaitingCreatorPlatforms.length > 0) {
+      // Every target has a confirmed result, and one of them is a draft waiting in the
+      // account owner's inbox. The row is finished from our side and is not published.
+      const recoveredCaption = awaitingCreatorPlatforms
+        .map(platform => (previous[platform] as PlatformResult | undefined)?.draftCaption)
+        .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? "";
+      const updated = await markQueueItem(item.id, "awaiting_creator", {
+        error_message: awaitingCreatorMessage(recoveredCaption),
+        scheduled_at: null,
+        published_at: null,
+        metadata: previousMetadata,
+      }, claimLease);
+      return updated ? "awaiting_creator" : "deferred";
+    }
     if (allTargetsSucceeded) {
       const existingPublishedAt = typeof item.published_at === "string" && Number.isFinite(Date.parse(item.published_at))
         ? item.published_at
@@ -2128,10 +2430,12 @@ export async function processSocialPublishItem(
         published_at: publishedAt,
         metadata: previousMetadata,
       };
+      const publishedVideoUrl = youtubeWatchUrlForPublishedQueueRow(item.video_url, previous.youtube);
       const updated = await markQueueItem(item.id, "published", {
         error_message: null,
         scheduled_at: null,
         published_at: publishedAt,
+        ...(publishedVideoUrl ? { video_url: publishedVideoUrl } : {}),
       }, claimLease);
       if (!updated) return "deferred";
       // This recovery path reuses already-confirmed provider results. Keep the
@@ -2232,6 +2536,12 @@ export async function processSocialPublishItem(
     const result = mergedResults[platform];
     return result?.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
   });
+  // A draft is a delivered result and not a publication. It has to be read before the
+  // status is chosen, because "every target succeeded" is true for a draft too and
+  // calling that published is the exact lie this state exists to prevent.
+  const awaitingCreatorPlatforms = allResults
+    .filter(result => result.awaitingCreator === true)
+    .map(result => result.platform);
 
   const hasAuthFailure = operationalFailures.some(failure =>
     isAuthBlocked(failure.platform, failure.error),
@@ -2295,7 +2605,7 @@ export async function processSocialPublishItem(
     : null);
 
   const nextStatus: SocialQueueStatus = allTargetsSucceeded
-    ? "published"
+    ? awaitingCreatorPlatforms.length > 0 ? "awaiting_creator" : "published"
     : successes.length > 0 || hasDeferredTargets
       ? "partial"
       : "failed";
@@ -2304,7 +2614,7 @@ export async function processSocialPublishItem(
   // the reset rather than going partial (which reads as "some targets succeeded") or failed.
   const onlyQuotaDeferred = quotaDeferral.onlyQuotaDeferred;
   const persistedStatus: SocialQueueStatus = allTargetsSucceeded
-    ? "published"
+    ? awaitingCreatorPlatforms.length > 0 ? "awaiting_creator" : "published"
     : onlyDeferred || onlyQuotaDeferred
       ? "queued"
       : shouldRetry
@@ -2351,6 +2661,7 @@ export async function processSocialPublishItem(
 
   const newlyConfirmedSuccess = results.some((result) =>
     result.ok === true &&
+    result.awaitingCreator !== true &&
     typeof result.remoteId === "string" &&
     result.remoteId.trim().length > 0
   );
@@ -2395,11 +2706,20 @@ export async function processSocialPublishItem(
   if (videoCatalogApprovalReason) errorMessages.push(videoCatalogApprovalReason);
   if (unavailablePlatforms.length) errorMessages.push("Waiting for channel configuration: " + unavailablePlatforms.join(", "));
   if (approvalDeferredPlatforms.length) errorMessages.push("Approval revalidation held publishing for: " + approvalDeferredPlatforms.join(", "));
+  const publishedVideoUrl = persistedStatus === "published"
+    ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
+    : null;
+  const draftCaptionForRow = awaitingCreatorPlatforms
+    .map(platform => (mergedResults[platform] as PlatformResult | undefined)?.draftCaption)
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0) ?? "";
   const finalized = await markQueueItem(item.id, persistedStatus, {
     scheduled_at: nextRetryAt,
     published_at: publishedAt,
-    error_message: errorMessages.join("; ") || null,
+    error_message: awaitingCreatorPlatforms.length > 0
+      ? awaitingCreatorMessage(draftCaptionForRow)
+      : errorMessages.join("; ") || null,
     metadata: publishMetadata,
+    ...(publishedVideoUrl ? { video_url: publishedVideoUrl } : {}),
   }, inFlightLease);
   if (!finalized) {
     console.warn("[social-publishing] Provider result arrived after the worker lease was recovered; preserving the newer queue state:", item.id);
@@ -2409,12 +2729,30 @@ export async function processSocialPublishItem(
   // Persist the confirmed YouTube video ID to the public catalog even when
   // another requested target is deferred; this provides a resilient playback fallback.
   await syncYouTubeVideoReferenceToCatalog(publishedItem, mergedResults.youtube);
+  // The film has its own catalog row; the card it was written for has none of its media. A request
+  // that names a card (content.cardSlug) links the confirmed publication onto that card here, so the
+  // card becomes renderable instead of staying an empty shell beside a published film.
+  const cardLink = await linkPublishedFilmToCard({
+    requestId: publishedItem.content_id ?? "",
+    youtubeId: typeof mergedResults.youtube?.remoteId === "string" ? mergedResults.youtube.remoteId : "",
+  }).catch((linkError: unknown) => {
+    // A link failure must not turn a confirmed publication into a failed one: the film is out, and
+    // the next pass over this row calls the same idempotent link.
+    console.error("[social-publishing] catalog card link failed:", publishedItem.content_id, linkError);
+    return { status: "conflict" as const, slug: "", reason: "the link call threw" };
+  });
+  if (cardLink.status === "linked" || cardLink.status === "refused" || cardLink.status === "conflict") {
+    console.info("[social-publishing] catalog card link:", cardLink.status, cardLink.slug, "for", publishedItem.content_id, "reason" in cardLink ? cardLink.reason : "");
+  }
   const kidsCatalogSync = await syncKidsSocialPublicationToCatalog(publishedItem, publishMetadata);
   if (!kidsCatalogSync.ok) {
     console.warn("[social-publishing] Kids catalog sync will be retried by the catalog reconciler:", item.content_id, kidsCatalogSync.reason);
   }
 
   if (allTargetsSucceeded) {
+    // The film is not out, so nothing that belongs to a publication happens here: no
+    // source disposal, no "published" answer. It waits for the person who owns the account.
+    if (awaitingCreatorPlatforms.length > 0) return "awaiting_creator";
     if (isVideoContentType(item.content_type)) await disposePublishedVideo(publishedItem);
     return "published";
   }
@@ -2437,7 +2775,7 @@ export async function processSocialPublishItem(
 export async function processSocialPublishItemAndRetireCache(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
-): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+): Promise<"published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
   const outcome = await processSocialPublishItem(item, options);
   await retireCacheForPublishOutcome(outcome, {
     contentType: item.content_type,

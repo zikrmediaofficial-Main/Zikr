@@ -1,0 +1,43 @@
+name: Unpublish the films with nothing to play (throwaway)
+
+# Seven published rows have no media at all - published=true, every media field null, no youtube_id,
+# placeholder thumbnail. Their detail page refuses them and both locales answer 404, which reads as a
+# broken site to a crawler. They stay as rows and carry the reason in metadata; they are not deleted.
+#
+# Dispatch-only. APPLY defaults to false, so the first run only reports what it would change; a
+# second run with apply=true writes. Read-back proves the state after the write.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write the change. Leave false for a dry run."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  unpublish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unpublish
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APPLY: ${{ inputs.apply }}
+        run: node scripts/probes/unpublish-empty-videos.mjs

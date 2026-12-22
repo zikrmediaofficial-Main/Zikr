@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { buildDuplicateVideoOwnerRecoveryFilter, buildDuplicateVideoOwnerVideoUrlFilter, canRecoverDuplicateVideoRender, resolveUniqueDuplicateVideoSiteRecord } from "../../src/features/videos/services/duplicate-video-recovery";
 import type { DuplicateVideoHashOwner } from "../../src/features/videos/services/duplicate-video-recovery";
 import { calculateDailyVideoQuotaState } from "../../src/features/videos/services/video-automation-quota";
@@ -202,9 +203,9 @@ assert.deepEqual(
 );
 
 
-const adminVideoDeleteRoute = readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8");
-const generatedCloudinaryAsset = readFileSync("src/features/videos/services/generated-cloudinary-asset.ts", "utf8");
-const adminReviewClient = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
+const adminVideoDeleteRoute = stripComments(readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8"));
+const generatedCloudinaryAsset = stripComments(readFileSync("src/features/videos/services/generated-cloudinary-asset.ts", "utf8"));
+const adminReviewClient = stripComments(readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8"));
 assert.ok(adminVideoDeleteRoute.includes("requireAdminStepUpApi('video.delete'"));
 assert.ok(adminVideoDeleteRoute.includes("duplicateCanonicalId(current)"));
 assert.ok(adminVideoDeleteRoute.includes("metadata->>videoGenerationRequestId"));
@@ -218,7 +219,7 @@ assert.ok(adminReviewClient.includes("eligibleVisible = canDelete") && adminRevi
 
 assert.ok(adminVideoDeleteRoute.includes("isQaFailedGeneratedVideo"));
 assert.ok(adminVideoDeleteRoute.includes("isPendingHumanReviewGeneratedVideo"));
-const projectCopyDeleteRoute = readFileSync("src/app/api/admin/videos/[id]/project-copy/route.ts", "utf8");
+const projectCopyDeleteRoute = stripComments(readFileSync("src/app/api/admin/videos/[id]/project-copy/route.ts", "utf8"));
 assert.ok(projectCopyDeleteRoute.includes('requireAdminStepUpApi("video.delete"'), "owner project-copy deletion must require video.delete step-up");
 assert.ok(projectCopyDeleteRoute.includes("verifyGeneratedCloudinaryVideo"), "project-copy deletion must verify the exact generated Cloudinary asset");
 assert.ok(projectCopyDeleteRoute.includes("deleteVerifiedGeneratedCloudinaryVideo"), "project-copy deletion must physically remove the verified Cloudinary asset");
@@ -246,8 +247,8 @@ assert.ok(adminVideoDeleteRoute.includes("terminalGeneratedAsset"), "verified fa
 assert.ok(adminVideoDeleteRoute.includes("approvalStatus=eq.qa_failed"));
 assert.ok(adminVideoDeleteRoute.includes("approvalStatus=eq.awaiting_human_review"));
 assert.ok(adminVideoDeleteRoute.includes("GENERATED_ASSET_RESTORE_REQUIRED"));
-const qaDeletionMigration = readFileSync("supabase/migrations/20261121080000_enable_safe_qa_failed_video_asset_deletion.sql", "utf8");
-const pendingReviewDeletionMigration = readFileSync("supabase/migrations/20261121095418_allow_safe_unapproved_review_video_deletion.sql", "utf8");
+const qaDeletionMigration = stripSqlComments(readFileSync("supabase/migrations/20261121080000_enable_safe_qa_failed_video_asset_deletion.sql", "utf8"));
+const pendingReviewDeletionMigration = stripSqlComments(readFileSync("supabase/migrations/20261121095418_allow_safe_unapproved_review_video_deletion.sql", "utf8"));
 assert.ok(qaDeletionMigration.includes("request.status = 'completed'"));
 assert.ok(qaDeletionMigration.includes("request.content ->> 'approvalStatus' = 'qa_failed'"));
 assert.ok(qaDeletionMigration.includes("hashtextextended(p_request_id::text, 741953)"));
@@ -284,9 +285,9 @@ assert.ok(adminReviewClient.includes('normalizeVideoMarker(record.contentFormat)
 assert.ok(adminReviewClient.includes("لن يظهر زر اعتماد يدوي؛ سيُنشر فقط بعد نجاح الفحوص تلقائيًا."), "Kids detail view must wait for automated QA without showing a manual approval button");
 assert.ok(adminReviewClient.includes("فتح الطلب الأصلي للمراجعة"));
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const videoAutomationService = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
-const videoRetryRoute = readFileSync("src/app/api/admin/videos/[id]/retry/route.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
+const videoAutomationService = stripComments(readFileSync("src/features/videos/services/video-automation.ts", "utf8"));
+const videoRetryRoute = stripComments(readFileSync("src/app/api/admin/videos/[id]/retry/route.ts", "utf8"));
 assert.match(videoRetryRoute, /current\.status !== 'failed'/, "only failed video requests may be retried");
 assert.match(videoRetryRoute, /updateVideoRequestStatus\(id, 'pending', undefined, 'failed', current\.updated_at\)/, "retry must use a failed-state compare-and-set against the audience-authorized revision");
 assert.match(videoAutomationService, /status=eq\.\$\{encodeURIComponent\(expectedStatus\)\}/);
@@ -400,7 +401,7 @@ assert.ok(workerSummary, "the video worker's summary must still return its count
 for (const counter of ["processed", "succeeded", "failed", "skipped"]) {
   assert.match(workerSummary, new RegExp(`\\b${counter}\\b`), `the video worker's summary must still return ${counter}`);
 }
-const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
 assert.match(runner, /waveSkipped/);
 assert.match(runner, /skipped \+= waveSkipped/);
 assert.match(runner, /skipped: summary\.skipped/);

@@ -62,10 +62,26 @@ if (served === tip || ahead === 0) {
   process.exit(0);
 }
 
-const summary =
+const gap =
   `production is serving ${served.slice(0, 12)} but main is ${tip.slice(0, 12)}: ` +
-  `${ahead} commit(s) merged and not shipped, the newest merged ${ageHours} hour(s) ago. ` +
-  `Dispatch deploy-cloudflare.yml on main, or say why the difference is deliberate.`;
+  `${ahead} commit(s) merged and not shipped, the newest merged ${ageHours} hour(s) ago.`;
+
+// A hold is a deliberate state, not a pass on the question: production IS behind main, and the
+// number above says so on the run page and in the summary. What changes is only the conclusion,
+// because a red that fires 48 times a day for something nobody intends to fix stops meaning
+// anything. DEPLOY_HOLD is set by the workflow from deploy-cloudflare.yml's own triggers, so the
+// moment a merge deploys again this same gap is a failure without anyone editing this file.
+if (process.env.DEPLOY_HOLD === "1") {
+  const held = `${gap} Deploys are held: deploy-cloudflare.yml has no automatic trigger, so this is the state the hold asks for. Nothing was checked about whether the gap is acceptable.`;
+  console.log(`::notice::${held}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Deploy held, production behind main** - ${held}\n`);
+  }
+  process.exit(0);
+}
+
+const summary = `${gap} Dispatch deploy-cloudflare.yml on main, or say why the difference is deliberate.`;
 console.log(`::error::${summary}`);
 if (process.env.GITHUB_STEP_SUMMARY) {
   const { appendFileSync } = await import("node:fs");

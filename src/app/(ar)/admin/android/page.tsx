@@ -138,7 +138,7 @@ async function getReleases(): Promise<{ rows: Release[]; ok: boolean }> {
   }
 }
 export default async function AndroidReleaseAdminPage() {
-  await requireAdminPermission("android.manage");
+  await requireAdminPermission("android.read");
   const [releasesResult, settingResult, healthResult, assetLinksStatus, pushReadiness] = await Promise.all([
     getReleases(),
     readAdminRows<{ value: SiteSettingValue }>(

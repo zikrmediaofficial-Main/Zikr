@@ -1,3 +1,4 @@
+import { groupProtectedPhrases, phraseKey } from "./caption-phrases";
 import { paginateCaptionText } from "./video-composition";
 
 /**
@@ -26,18 +27,9 @@ const BASMALA_WORDS = ["بسم", "الله", "الرحمن", "الرحيم"];
 
 /** Strip diacritics and Quranic annotation marks, and fold the letter forms, so spellings compare equal. */
 function bareArabic(value: string): string {
-  return value
-    // A drawn line break is a space to a reader, and the pages carry them.
-    .replace(/\\N/gu, " ")
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\uFEFF\u0640]/gu, "")
-    // Alef wasla, alef with hamza above or below, and alef with madda are the same letter to a reader; the
-    // basmala in this mushaf opens with alef wasla, so comparing against plain alef needs the fold.
-    .replace(/[\u0671\u0623\u0625\u0622]/gu, "\u0627")
-    .replace(/\u0649/gu, "\u064A")
-    .replace(/\u0629/gu, "\u0647")
-    .replace(BASMALA_MARKS, "")
-    .replace(/\s+/gu, " ")
-    .trim();
+  // One fold table for the whole feature: the phrase rule in caption-phrases.ts compares spellings the same
+  // way, and two copies of these rules would drift apart.
+  return phraseKey(value).replace(BASMALA_MARKS, "");
 }
 
 /** The basmala this text starts with, exactly as it was written, or null when it starts with something else. */
@@ -199,9 +191,12 @@ export function planAyahPages(
 export function wrapPageLines(page: string, lineChars: number): string {
   const width = Math.max(12, Math.floor(lineChars));
   const words = page.replace(/\\N/g, " ").split(/\s+/u).filter(Boolean);
+  // The same phrase rule the caption paginator applies, so a verse card and a caption break in the same
+  // places and neither one cuts a divine name in half.
+  const units = groupProtectedPhrases(words);
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
+  for (const word of units) {
     if (!line) {
       line = word;
       continue;

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const registry = read("src/features/admin/config/settings-registry.ts");
 // The value check is replaced by later migrations when settings are added, so the allow-list to test
 // against is the union of every migration that defines or redefines it. That list used to be pinned

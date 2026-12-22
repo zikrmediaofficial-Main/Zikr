@@ -1,5 +1,10 @@
 name: ZIKR Automated Social Publisher
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Automated Social Publisher"
+
 on:
   # Drain only post-launch queue rows and retry deferred providers after cooldowns.
   # This bounded poll complements the immediate run after successful generation.
@@ -20,6 +25,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
       operation:
         description: "Publish only eligible items created after the controlled go-live cutoff."
         required: true
@@ -135,7 +145,7 @@ jobs:
       - name: Validate production credentials and isolate enabled providers
         shell: bash
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -143,7 +153,6 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
           cloudinary_ready=true
           if [[ -z "${CLOUDINARY_CLOUD_NAME:-}" || -z "${CLOUDINARY_API_KEY:-}" || -z "${CLOUDINARY_API_SECRET:-}" ]]; then
             cloudinary_ready=false
@@ -153,11 +162,18 @@ jobs:
           facebook_ready=false
           facebook_insights_ready=false
           if [[ "${FACEBOOK_PUBLISHING_REQUESTED,,}" == "true" ]]; then
-            if ! facebook_json="$(curl -fsS \
-              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-              "$SUPABASE_URL/rest/v1/social_platform_credentials?platform=eq.facebook&is_enabled=eq.true&connection_status=eq.connected&page_id=not.is.null&and=(page_access_token.not.is.null,page_access_token.neq.)&select=is_enabled,connection_status,page_id,expires_at,granted_permissions&limit=1")"; then
-              echo "::warning::Facebook credential lookup failed; disabling only Facebook publishing for this run." >&2
+            # The credential row is read over the database connection when one is configured. The
+            # REST read is 402 while the project is over its egress quota, and a lookup that never
+            # reached the row reads as a dead Facebook page - which is how a run can look like a
+            # broken credential when the database is simply shut at the gateway.
+            facebook_sql="select coalesce(json_agg(json_build_object('is_enabled', is_enabled, 'connection_status', connection_status, 'page_id', page_id, 'expires_at', expires_at, 'granted_permissions', granted_permissions))::text,'[]') from (select is_enabled, connection_status, page_id, expires_at, granted_permissions from public.social_platform_credentials where platform = 'facebook' and is_enabled = true and connection_status = 'connected' and page_id is not null and page_access_token is not null and page_access_token <> '' limit 1) s"
+            if [[ -n "${SUPABASE_DB_URL:-}" ]]; then
+              if ! facebook_json="$(psql "$SUPABASE_DB_URL" -tA -c "$facebook_sql" 2>/dev/null)" || [[ -z "$facebook_json" ]]; then
+                echo "::warning::Facebook credential lookup over SUPABASE_DB_URL failed; disabling only Facebook publishing for this run." >&2
+                facebook_json='[]'
+              fi
+            else
+              echo "::warning::SUPABASE_DB_URL is missing; disabling only Facebook publishing for this run." >&2
               facebook_json='[]'
             fi
             if ! facebook_readiness="$(node -e '
@@ -196,11 +212,24 @@ jobs:
             # minutes earlier. A read that never reached Google is not a verdict on the token, so
             # the reason and the status are written where the failing step reads them.
             youtube_credential_body="$(mktemp)"
-            youtube_lookup_status="$(curl -sS -o "$youtube_credential_body" -w '%{http_code}' \
-              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-              "$SUPABASE_URL/rest/v1/youtube_oauth_credentials?provider=eq.youtube&and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)&select=granted_scopes,channel_id&limit=1" 2>/dev/null || true)"
-            youtube_lookup_status="${youtube_lookup_status:-000}"
+            if [[ -n "${SUPABASE_DB_URL:-}" ]]; then
+              youtube_sql="select coalesce(json_agg(json_build_object('granted_scopes', granted_scopes, 'channel_id', channel_id))::text,'[]') from (select granted_scopes, channel_id from public.youtube_oauth_credentials where provider = 'youtube' and refresh_token is not null and refresh_token <> '' and channel_id is not null and channel_id <> '' limit 1) s"
+              if youtube_json="$(psql "$SUPABASE_DB_URL" -tA -c "$youtube_sql" 2>/dev/null)" && [[ -n "$youtube_json" ]]; then
+                # The body file is what the shared code below reads, so the row has to land there
+                # too. Without this the 200 branch fell through to `youtube_json="$(cat ...)"` on an
+                # empty file, the evaluator saw [], and the run reported a credential it had just
+                # read successfully as a credential with no scopes - reason=not_reported, no
+                # warning, which is the shape that cost the 01:00Z run its YouTube uploads.
+                printf '%s' "$youtube_json" > "$youtube_credential_body"
+                youtube_lookup_status=200
+              else
+                youtube_lookup_status=database
+                youtube_json='[]'
+              fi
+            else
+              youtube_lookup_status=database
+              youtube_json='[]'
+            fi
             if [[ "$youtube_lookup_status" != "200" ]]; then
               echo "::warning::YouTube credential lookup failed with HTTP $youtube_lookup_status; disabling only YouTube publishing for this run." >&2
               echo "YOUTUBE_READINESS_REASON=credential_lookup_failed" >> "$GITHUB_ENV"
@@ -321,6 +350,17 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # Same switch as the site-content workflow: the publisher registers the pg driver itself,
+          # so this run publishes over the database instead of the REST gateway.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Publishing a film bumps the public cache version and then asks the Worker to purge the
+          # paths that show it. That request is signed with CACHE_PURGE_SECRET, which the Worker has
+          # (provisioned on every deploy since #1713) and which this workflow never passed to the
+          # process, so every publish logged "CACHE_PURGE_SECRET is not set, so a bumped cache cannot
+          # be purged" and the site kept serving the previous build until someone busted the cache by
+          # hand. The listing that made tonight's films look unpublished was this, not a failed publish.
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
         # The log is kept because the rebuild step below reads the published count from it. Without
         # that count a row published here is never rebuilt: on 2026-12-18 the video catalog row for
         # «تدبر سورة الفاتحة» was published by this workflow at 06:21Z, the site-content workflow's own
@@ -330,9 +370,15 @@ jobs:
           set -o pipefail
           pnpm content:publish 2>&1 | tee /tmp/publish.log
 
+
       - name: Run automated-QA social queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The worker registers the pg driver at startup, and every table it touches is in the queue
+          # boundary, so the social queue drains over Postgres while the gateway is closed.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -343,7 +389,43 @@ jobs:
           ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
           ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # Where the worker records the rows it published, merged into what the site publisher wrote.
+          # The cache step below reads this list; without it a social publish is invisible to the bump.
+          PUBLISHED_ITEMS: /tmp/published-items.json
         run: pnpm background:jobs
+
+      # AFTER both publishers, not between them. This step read /tmp/published-items.json and printed
+      # "nothing published; cache left alone" on every run, including the run that published a YouTube
+      # upload at 08:02:12Z on 2026-12-22 - because it ran BEFORE the social queue step, and because
+      # only the site publisher wrote that file. Supabase's cache version moved one second after that
+      # publish and D1's stayed at 20 December: two days of films behind a key that never changed.
+      #
+      # It still must not fail the publish. A published film behind a stale cache is recoverable on the
+      # next bump or the TTL; a publish rolled back by its own cache step is not. continue-on-error
+      # keeps that promise, and the script now fails loudly when the file is absent rather than
+      # reporting an absent input as an empty publish.
+      # The site publisher rides this workflow, so this workflow owes the cache bump as well as the
+      # rebuild. It had the rebuild and not the bump, which means a row published here could be live
+      # and invisible: the Worker keys its page cache on content_cache_version, and nothing in this
+      # file wrote that row. Complementary to the build-commit key - a deploy rotates the key by
+      # itself, and this bump is what retires the cache for a publish BETWEEN deploys.
+      #
+      # It must not fail the publish. A published film behind a stale cache is recoverable on the
+      # next bump or the TTL; a publish rolled back by its own cache step is not. The script says
+      # loudly which of the two rows it did not write.
+      - name: Retire the cache and warm the pages this run changed
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          PUBLISHED_ITEMS: /tmp/published-items.json
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/refresh-published-pages.mjs
 
       # The site publisher rides this workflow, so this workflow owes the rebuild when it publishes
       # something. publish-site-content.yml has had this step since the pipeline was written; this
@@ -371,6 +453,12 @@ jobs:
         # credential READ failed (HTTP 522 from the database), and the run told the owner to
         # re-authorise an account that had never been broken. The readiness check now writes the
         # reason it measured to GITHUB_ENV, and this step says that reason instead of guessing at it.
+        #
+        # On 2026-12-20 the probe minted an access token and then read a quota refusal from Google,
+        # and this step called it a credential that could not obtain a token; the next run, four
+        # minutes later, minted a token and read the channel. A spent allowance now has its own
+        # reason and its own sentence, so no message here can send anyone to re-authorise a
+        # credential that is working.
         if: always() && env.YOUTUBE_CREDENTIAL_READY == 'false'
         shell: bash
         run: |
@@ -380,7 +468,9 @@ jobs:
           detail="${YOUTUBE_READINESS_DETAIL:-}"
           case "$reason" in
             credential_lookup_failed)
-              if [[ "$status" =~ ^5[0-9][0-9]$ ]]; then
+              if [[ "$status" == "database" ]]; then
+                echo "::error::The YouTube credential was NOT tested: the read over SUPABASE_DB_URL failed, so the database did not answer. This is not a dead token and nobody should re-authorise on it - check the connection first."
+              elif [[ "$status" =~ ^5[0-9][0-9]$ ]]; then
                 echo "::error::The YouTube credential was NOT tested: the credential read failed with HTTP $status, so the database did not answer. This is not a dead token and nobody should re-authorise on it - check the database first."
               else
                 echo "::error::The YouTube credential could not be read (HTTP $status). A read failure is not a verdict on the token; no re-authorisation is called for yet."
@@ -388,6 +478,9 @@ jobs:
               ;;
             refresh_rejected)
               echo "::error::Google refused the stored refresh token (${detail:-unknown}, HTTP $status). This one is an action for the owner: re-authorise at /admin/social/youtube/connect."
+              ;;
+            provider_quota_exceeded)
+              echo "::error::The YouTube credential is not the problem: Google minted an access token and then refused the channel read on the project's YouTube quota (${detail:-quota}, HTTP $status). Uploads are refused until the quota day resets at 00:00 Pacific. Nobody should re-authorise and no secret needs changing."
               ;;
             authenticated_call_failed)
               echo "::error::An access token was minted but could not read the channel (${detail:-HTTP $status}). That is Google answering, not the database, and it is not fixed by re-authorising."

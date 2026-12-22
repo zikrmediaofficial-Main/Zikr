@@ -20,7 +20,7 @@ const STUDIO_LINKS = [
 ] as const;
 
 export default async function OmnisSiteStudioPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const totalItems = SITE_CATALOG.reduce((sum, group) => sum + group.items.length, 0);
 
   return (

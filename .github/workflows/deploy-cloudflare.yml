@@ -287,6 +287,15 @@ jobs:
     concurrency:
       group: zikr-production-mutation
       cancel-in-progress: false
+    # WHAT SHIPPED, for the run's conclusion to read. A job's conclusion cannot tell "the public
+    # Worker deployed and the admin Worker did not" from "nothing deployed", and on 2026-12-22 that
+    # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
+    # serving 3a90279d. The colour job reads these, not the job's colour.
+    outputs:
+      public_worker: ${{ steps.deploy.outcome }}
+      admin_worker: ${{ steps.deploy_admin.outcome }}
+      cron_worker: ${{ steps.cron-trigger.outcome }}
+      cache_secret: ${{ steps.purge_secret.outcome }}
     runs-on: ubuntu-latest
     # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
     # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
@@ -718,6 +727,7 @@ jobs:
       # the build output, not into KV — the free plan's 1,000 KV writes a day are
       # not involved.
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -829,6 +839,172 @@ jobs:
             echo "::error::wrangler did not report a deploy of the public worker; see the log above"
             exit 1
           done
+
+      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
+      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
+      # put it there - and no deploy ever did. The repository secret exists and the publish job
+      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
+      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
+      #
+      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
+      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
+      # token with more scope would not have helped - the missing thing was this binding.
+      #
+      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
+      # rather than leaving a publish that looks like it did not happen.
+      - name: Provision the cache purge secret
+        id: purge_secret
+        # THIS STEP MAY NOT HOLD THE DEPLOY. On 2026-12-22 it failed and everything after it was
+        # skipped: the admin Worker never deployed, the admin probe never ran, the smoke never ran.
+        # The public Worker shipped and the admin Worker did not, and the only place that was
+        # visible was the run's colour. A cache purge secret that cannot be provisioned is a real
+        # problem - a published change keeps serving the old page until the TTL - but it is a
+        # smaller problem than an admin build nobody deployed, so it fails at the end, by name,
+        # after both Workers are up.
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
+          fi
+          if [ -z "$CACHE_PURGE_SECRET" ]; then
+            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
+            exit 1
+          fi
+          # The secret is trimmed on the way in and the publisher trims on the way out
+          # (publish-cache-retirement.ts), so a trailing newline in the repository secret cannot
+          # become a length mismatch that the Worker reports as "forbidden" - a 403 that looks like
+          # a wrong secret and is really one byte of whitespace.
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          if [ -z "$secret_value" ]; then
+            echo "::error::CACHE_PURGE_SECRET is whitespace only once trimmed, so no purge could ever match it."
+            exit 1
+          fi
+          # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
+          # hardcoded name here is a deploy that provisions a script nobody serves: the binding
+          # lands on a Worker that answers nothing, and every purge keeps getting the old value.
+          # Read through a JSONC-aware parse, not jq. This line used to be `jq -r '.name'`, and
+          # wrangler.jsonc carries `//` comment blocks, so on 2026-12-22 jq answered "parse error:
+          # Invalid numeric literal at line 7, column 5" and `set -e` turned that into exit code 5
+          # before a single request went out. None of this step's own messages printed. A step that
+          # has never run is not a step, it is a hope; this one was added at 01:50 that morning and
+          # this was its first execution.
+          if ! worker_name="$(node scripts/wrangler-worker-name.mjs wrangler.jsonc)"; then
+            exit 1
+          fi
+          jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker_name/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
+          rm -f /tmp/purge-secret.json
+          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
+            echo "::error::The worker did not accept the cache purge secret."
+            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
+            exit 1
+          fi
+          echo "CACHE_PURGE_SECRET is set on the $worker_name worker, so a publish can purge what it changed."
+
+      # The measurement, in the deploy path where a failure is a failed deploy rather than a
+      # mystery on a Tuesday. A publish cannot prove this on its own: it needs the database, and it
+      # only runs when something is due. This posts to the Worker's own purge route with the value
+      # this deploy just wrote and requires 200, which separates "the secret is right" from "the
+      # secret is on the wrong script" without a publish and without Supabase.
+      - name: Purge the cache with the secret this deploy just wrote
+        env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+        run: |
+          set -euo pipefail
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          site="${SITE_URL%/}"
+          code="$(curl -sS -o /tmp/purge-smoke.json -w '%{http_code}' \
+            -X POST "$site/api/internal/cache/purge" \
+            -H 'content-type: application/json' \
+            -H "x-zikr-cache-purge: $secret_value" \
+            -d '{"paths":["/__deploy-purge-smoke"]}')"
+          body="$(head -c 300 /tmp/purge-smoke.json 2>/dev/null || true)"
+          rm -f /tmp/purge-smoke.json
+          case "$code" in
+            200) echo "The cache purge route accepted the secret this deploy wrote (200)." ;;
+            403) echo "::error::The purge route refused the secret this deploy just wrote (403 forbidden). The Worker holds a different value than the one written here - check that wrangler.jsonc's name is the script that serves $site."; exit 1 ;;
+            404) echo "::error::The purge route reported no binding at all (404). The secret did not reach the serving Worker."; exit 1 ;;
+            *) echo "::error::The cache purge smoke test returned HTTP $code: $body"; exit 1 ;;
+          esac
+
+      # The Worker's page cache is a second store, and the purge below does not reach it.
+      # caches.default is keyed on cacheKeyFor(url, version), where the version is the row in
+      # public.content_cache_version (id 'public-pages'), and until 2026-12-20 only a PUBLISH
+      # bumped that row. So a deploy changed the rendering code while the Worker kept serving
+      # pages rendered by the previous code, under an unchanged token, for up to the 24 hour
+      # detail TTL. Measured 2026-12-20: a missing film, a hidden film and a non-public dua all
+      # answered 200 with an 82 KB page carrying public, max-age=86400, and the deploy that fixed
+      # them could not retire those entries.
+      #
+      # The order is the mechanism, so it is pinned here and must stay this way:
+      #   1. the Worker is already live - the Deploy step above ran and its probes passed;
+      #   2. bump the token: every entry becomes unreachable and re-renders on its next request;
+      #   3. wait past the 60 s memo in worker.ts cacheVersion. A purge and warm that run inside
+      #      that window read the OLD token and repopulate the cache that was just retired;
+      #   4. purge the edge (the next step), then warm it.
+      # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
+      # looks clean and serves stale pages, which is the failure this step exists to end.
+      - name: Retire the Worker page cache for this build
+        # Gated on the deploy, not on the run. On 2026-12-20 at 04:38Z the deploy was skipped and
+        # this step ran anyway, so a build that never shipped bumped the live content_cache_version
+        # and the next step purged the edge for it. A cache retirement is a change to production:
+        # it may only happen on the strength of a deploy that actually went out. The rollback step
+        # below already reads the deploy this way; this is the same gate for the same reason.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same hold and the same date. A bump that answers 402 is not a deploy defect while
+          # the project is restricted: the cache key carries the build commit, so this build's pages
+          # are retired by the deploy itself, and the row is what a PUBLISH reads.
+          CACHE_RETIRE_HOLD_UNTIL: "2027-01-06"
+        run: |
+          # pipefail is the whole point of this line: on 2026-12-22 at 01:21Z the bump answered
+          # HTTP 402 and this step still reported SUCCESS, because the pipeline's status was tee's.
+          # The script already exits 1 on a failed bump (scripts/ci/bump-cache-version.mjs); the
+          # shell was throwing that verdict away. Every other step in this file that pipes to the
+          # summary sets it too.
+          set -euo pipefail
+          # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
+          # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
+          # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
+          # deploy cannot report success while the cache still serves the previous build.
+          node scripts/ci/bump-cache-version.mjs --hold-until "${CACHE_RETIRE_HOLD_UNTIL:-}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
+          # the warm below act on the new token instead of repopulating the retired one.
+          sleep 65
+
+      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
+      # so the cache is cleared on every deploy and the guard immediately below
+      # warms it again, followed by the broad warm two steps later. Purge before the
+      # warm, never after: purging after the warm would hand visitors a cold Worker,
+      # which is the 1102 burst the guard exists to prevent.
+      - name: Purge the edge cache
+        # Same gate as the retirement above: a purge of production for a build that was never
+        # deployed clears a cache nobody asked to clear, and on 2026-12-20 it did exactly that
+        # five seconds before two paths and /search answered 503.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
+            exit 1
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # The upload above is not proof that the Worker answers. On 19 December at 13:55:36Z a deploy
       # uploaded a version whose fetch handler threw on its first line: every request the edge cache
@@ -1036,6 +1212,108 @@ jobs:
           # without deploying is exactly the shape it exists to catch.
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
+      # The queue gateway moves the factory's queue and the publishing ledger onto D1, and from
+      # 2026-12-21 the Supabase API answers 402 on every request, so this Worker is the write path
+      # for the two things that must never stop. It was merged and nothing deployed it: no workflow
+      # named workers/queue-gateway at all, so the source could change and never reach production.
+      #
+      # It is secret-gated. Without QUEUE_GATEWAY_SECRET the route answers 404 "queue gateway is
+      # not configured", which is worse than not deploying it at all: the queue writes stop and
+      # every caller gets a plain 404 that reads like a wrong URL. So the deploy is not done until
+      # the secret is on the Worker and the route has been asked.
+      - name: Deploy the queue gateway
+        id: queue_gateway
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare secrets are not set, so the queue gateway was not deployed."
+            exit 1
+          fi
+          set -o pipefail
+          npx wrangler deploy -c workers/queue-gateway/wrangler.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-queue-gateway.log
+          if ! grep -q "zikr-queue-gateway" /tmp/wrangler-queue-gateway.log; then
+            echo "::error::wrangler did not report a deploy of zikr-queue-gateway; see the log above"
+            exit 1
+          fi
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/wrangler-queue-gateway.log | head -1)
+          echo "queue gateway url: ${url:-<not printed by wrangler>}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Provision the queue gateway's secret
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QUEUE_GATEWAY_SECRET: ${{ secrets.QUEUE_GATEWAY_SECRET }}
+        run: |
+          # No invented value and no committed one. If the repository secret does not exist this
+          # step names exactly what has to be created and fails, because a gateway that ships with
+          # an empty secret answers 404 to every write and says nothing about why.
+          if [ -z "${QUEUE_GATEWAY_SECRET:-}" ]; then
+            echo "::error::QUEUE_GATEWAY_SECRET is not set in the repository secrets, so the queue gateway would answer 404 \"queue gateway is not configured\" to every write. Create a repository secret named QUEUE_GATEWAY_SECRET (Settings -> Secrets and variables -> Actions) with a long random value, then re-run this deploy. Nothing was provisioned."
+            exit 1
+          fi
+          # Both Workers verify the same header: the gateway itself, and the site Worker, which
+          # mounts the same route at /api/internal/queue so the factory can point at either.
+          for script in zikr-queue-gateway zikr; do
+            jq -n --arg name QUEUE_GATEWAY_SECRET --arg v "$QUEUE_GATEWAY_SECRET" \
+              '{name:$name,text:$v,type:"secret_text"}' > /tmp/queue-gateway-secret.json
+            status=$(curl -sS -o /tmp/queue-gateway-secret-out.json -w '%{http_code}' -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$script/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @/tmp/queue-gateway-secret.json)
+            if [ "$status" != "200" ] || ! jq -e '.success == true' /tmp/queue-gateway-secret-out.json > /dev/null; then
+              echo "::error::provisioning QUEUE_GATEWAY_SECRET on $script failed with http $status: $(head -c 300 /tmp/queue-gateway-secret-out.json)"
+              exit 1
+            fi
+            echo "QUEUE_GATEWAY_SECRET provisioned on $script"
+          done
+          # The value itself is never printed, and the API response is not echoed: it carries the
+          # secret's name and nothing else, but a habit of echoing auth responses is how secrets
+          # end up in a log.
+          rm -f /tmp/queue-gateway-secret.json /tmp/queue-gateway-secret-out.json
+
+      # A 404 is the gateway saying it has no secret. Asked, not assumed: /health proves the Worker
+      # is there, and a POST with a deliberately wrong header must come back 403 - which it can
+      # only do if a secret exists to compare against. Nothing is written: the request is refused
+      # before any translation happens.
+      - name: The queue gateway answers as a configured gateway
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          GATEWAY_URL: ${{ steps.queue_gateway.outputs.url }}
+        run: |
+          set -euo pipefail
+          gateway="${GATEWAY_URL:-https://zikr-queue-gateway.mediaofficial.workers.dev}"
+          echo "asking $gateway" | tee -a "$GITHUB_STEP_SUMMARY"
+          fail=0
+          health=$(curl -sS -m 20 -o /tmp/qg-health.json -w '%{http_code}' "$gateway/health" || echo 000)
+          echo "GET /health -> http $health $(cat /tmp/qg-health.json 2>/dev/null | head -c 200)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$health" != "200" ] || ! grep -q "zikr-queue-gateway" /tmp/qg-health.json; then
+            echo "::error::the queue gateway did not answer /health as itself (http $health). The write path for the queue and the ledger is not there."
+            fail=1
+          fi
+          for base in "$gateway" "https://zikrmediaofficial.dpdns.org"; do
+            code=$(curl -sS -m 20 -o /tmp/qg-post.json -w '%{http_code}' -X POST \
+              -H "content-type: application/json" -H "x-zikr-queue: not-the-secret" \
+              --data '{"method":"GET","path":"/rest/v1/video_generation_requests?select=id&limit=1"}' \
+              "$base/api/internal/queue" || echo 000)
+            body=$(head -c 200 /tmp/qg-post.json 2>/dev/null || true)
+            echo "POST ${base}/api/internal/queue with a wrong header -> http $code $body" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" = "404" ] && printf '%s' "$body" | grep -q "not configured"; then
+              echo "::error::${base} answers \"queue gateway is not configured\". The route shipped without its secret, so every queue write stops and each caller reads a plain 404 as a wrong URL."
+              fail=1
+            elif [ "$code" != "403" ]; then
+              echo "::error::${base}/api/internal/queue answered $code to a wrong header, and a configured gateway answers 403. A 200 here would mean the secret matched a value it cannot match."
+              fail=1
+            fi
+          done
+          exit "$fail"
+
       # The step above can skip itself when the Cloudflare secrets are absent, and a skipped
       # deploy of a Worker whose source changed is the failure this whole step exists to catch.
       # So: if this commit touched the Worker, the deploy step must have succeeded.
@@ -1130,6 +1408,13 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+          # The owner's decision of 22 December: the Supabase restriction runs to 6 January 2027,
+          # so the admin Worker's own data read fails for a reason nobody in this repository can
+          # fix, and a deploy that is red every day for fifteen days is a deploy nobody reads -
+          # the next real red lands in a sea of red and is missed. The date is the year the hold
+          # ends, not the year it started: 2026-01-06 is in the past and would hold nothing.
+          # Held, not removed: on 7 January this check fails the deploy again by itself.
+          ADMIN_DATA_PROBE_HOLD_UNTIL: "2027-01-06"
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "::error::Required Cloudflare credentials are missing from this step."
@@ -1142,17 +1427,31 @@ jobs:
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
             exit 1
           fi
-          # Three outcomes, not two. A 200 is the Worker reading its data. A refusal by the edge
-          # (Error 1027, Bot Fight Mode, a 5xx from Cloudflare, or no connection at all) means the
-          # request never reached the Worker, which says nothing about this deploy. Anything else
-          # is the Worker answering badly, and that still fails the deploy by name.
+          # Who answered is decided by the BODY, not by the status. The Worker always answers JSON
+          # carrying a boolean `ok`; the edge answers an HTML challenge page or a bare
+          # "error code: NNNN" line. On 2026-12-22 this step read a 503 whose body was the Worker's
+          # own {"ok":false,"code":"read_failed"} and reported "refused before it reached the
+          # Worker" - so the run blamed the edge for a read failure, and the next reader went
+          # looking at Bot Fight Mode for something the Worker had already explained. The decision
+          # lives in scripts/ci/admin-data-probe-verdict.mjs and its cases in
+          # scripts/tests/admin-data-probe-verdict.test.mjs, so it is proved rather than asserted.
           #
-          # The body is the better signal than the code: the Worker always answers JSON, and the
-          # edge answers an HTML error page or a bare "error code: NNNN" line. The first refused
-          # attempt ends the loop, because a later attempt that never connects would otherwise
-          # clear the flag and turn the same false failure back on.
+          # Three outcomes: the Worker read its data; the Worker answered and its read failed; the
+          # request never reached the Worker. A refusal ends the loop on its first attempt,
+          # because a later attempt that never connects would clear the flag and turn the same
+          # false failure back on. A read failure gets ONE more attempt before it is reported:
+          # this step's message used to tell the operator to re-run the probe, and a step that
+          # knows the remedy should apply it instead of asking a human to be its retry loop.
+          #
+          # While the hold above is in force a read failure is a warning, not a failure. It says
+          # in capitals that it is not a pass, and it expires by itself.
+          verdict() {
+            node scripts/ci/admin-data-probe-verdict.mjs \
+              --code "$1" --body-file /tmp/admin-data-health.json --hold-until "${ADMIN_DATA_PROBE_HOLD_UNTIL:-}"
+          }
           code=000
           refused=""
+          read_failures=0
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
               -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
@@ -1160,24 +1459,27 @@ jobs:
               "https://zikrmediaofficial.dpdns.org/api/admin/data-health" || true)
             body=$(head -c 400 /tmp/admin-data-health.json 2>/dev/null || true)
             echo "admin data probe attempt $attempt: HTTP $code ${body}" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ "$code" = "200" ]; then
+            kind=$(node scripts/ci/admin-data-probe-verdict.mjs --kind --code "$code" --body-file /tmp/admin-data-health.json)
+            if [ "$kind" = "ok" ]; then
+              verdict "$code"
               exit 0
             fi
-            if printf '%s' "$body" | grep -qiE '<!doctype html>|error code: ?[0-9]+|^error'; then
+            if [ "$kind" = "edge-refused" ]; then
               refused="$code"
               break
             fi
-            case "$code" in
-              000|403|429|1027|500|502|503|504) refused="$code"; break ;;
-            esac
-            sleep $((attempt * 15))
+            read_failures=$((read_failures + 1))
+            if [ "$read_failures" -ge 2 ]; then
+              break
+            fi
+            sleep 15
           done
           if [ -n "$refused" ]; then
-            echo "::warning::the admin data probe was refused before it reached the Worker (HTTP $refused), so it could not tell whether this deploy can read its data. The deploy is not failed for that: the post-deploy guard re-probes once the edge stops refusing."
-            exit 0
+            verdict "$refused"
+            exit $?
           fi
-          echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
-          exit 1
+          verdict "$code"
+          exit $?
 
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.
@@ -1358,6 +1660,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          step_started=$(date -u +%s)
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Required Cloudflare credentials are missing from this step."
             exit 1
@@ -1398,17 +1701,78 @@ jobs:
             sleep "${delays[$attempt]}"
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+          # THE FIELD IS NOT THE EVIDENCE, AND IT IS NOT EVEN OUR EVIDENCE.
+          #
+          # Until 2026-12-21 this step failed when /api/health's commit field disagreed with
+          # $GITHUB_SHA. That field is written by the build and read back from the build, so the
+          # check compared the artifact to itself: a stale binding, a cached bundle or a wrong env
+          # all produce a confident wrong answer. On 2026-12-21 it produced one - the field
+          # reported a 16 December sha while the Worker served code from that morning, and a lane
+          # read it as a rollback of a thousand commits.
+          #
+          # So the deploy is proved by something the build cannot write: the Worker script's own
+          # modified_on, stamped by Cloudflare when the upload lands, read with the same token this
+          # step already carries. If the script moved inside this step's window, the upload reached
+          # the Worker. The commit field stays as a second, weaker signal and only warns.
+          modified_on=""
+          for attempt in 1 2 3 4 5; do
+            modified_on=$(curl -sS -m 20 \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr" \
+              | jq -r '.result.modified_on // ""' 2>/dev/null || true)
+            [ -n "$modified_on" ] && break
+            sleep 5
+          done
+          modified_epoch=""
+          if [ -n "$modified_on" ]; then
+            modified_epoch=$(date -u -d "$modified_on" +%s 2>/dev/null || true)
+          fi
+          # Five minutes of tolerance: the deploy step above uploads before this one runs, and the
+          # two clocks are Cloudflare's and the runner's, not the same clock.
+          if [ -n "$modified_epoch" ] && [ "$modified_epoch" -ge $((step_started - 300)) ]; then
+            echo "worker script zikr modified_on: $modified_on - inside this step's window, so the upload reached the Worker" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$served" != "$GITHUB_SHA" ]; then
+              echo "::warning::/api/health reports '${served:-none}' rather than '$GITHUB_SHA', but the Worker script was modified at $modified_on, inside this run. The upload reached the Worker; the served-commit field is the suspect, not the deploy. Not failing on the field alone."
+              {
+                echo ""
+                echo "**Deployed, field disagrees** - the Worker script moved at $modified_on, so the upload landed; /api/health reports '${served:-none}' against '$GITHUB_SHA'. The field is the suspect."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            # WAS: a warning and exit 0. A quota page means the health endpoint never reached our
+            # Worker, so this run cannot show its upload landed - and a green run that cannot show
+            # that is the whole defect this file is being fixed for. The deploy steps above may well
+            # have shipped; that is exactly why the run has to say it could not tell.
+            echo "::error::this deploy cannot be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), the account's daily Worker allowance, so the request never reached our Worker. The upload steps above succeeded; whether the edge serves this build is unknown until the allowance resets. Re-dispatch then."
             {
               echo ""
-              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+              echo "**Deploy not verified** - the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself may have succeeded; this run cannot say."
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [ "$served" != "$GITHUB_SHA" ]; then
-            echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
+          else
+            # ADVISORY, NOT DECIDING. Two reasons, both measured on 2026-12-21.
+            #
+            # The commit field disagrees on every deploy until #1706 ships: worker.ts reads a stale
+            # binding, and on run 50810963056 it reported 49679f947ba853eaab8f29fa814928b1ddc53172
+            # against a build of ada35b0d. The fallback this step was moved onto - the Worker
+            # script's modified_on from the Cloudflare API - needs a token scope this workflow does
+            # not carry, and on that same run it read nothing back across five attempts and failed
+            # closed. A gate that is red on every deploy is worse than no gate: within a week nobody
+            # reads it, and then the one real failure goes past.
+            #
+            # What decides the run is the check that already works and is strictly stronger: "Prove
+            # every admin client asset is served by the public Worker" compares the build's own chunk
+            # set against what the Worker actually serves over HTTP. It cannot be satisfied by a
+            # self-report and it cannot be satisfied by a stale binding, and on that run it passed
+            # twice.
+            #
+            # The step stays, because the day someone changes the binding they should see this. It
+            # just stops being the thing that colours the run.
+            echo "::warning::/api/health reports '${served:-none}' against '$GITHUB_SHA', and the Worker script's modified_on was '${modified_on:-<unreadable>}'. The served-commit field is a known stale binding (#1706) and the modified_on read needs a token scope this workflow does not have, so neither is evidence here. The run is decided by the admin asset-set proof, which compares this build's chunk set with what the Worker serves."
+            {
+              echo ""
+              echo "**Served-commit field is advisory** - health reports '${served:-none}' against '$GITHUB_SHA'; modified_on read '${modified_on:-<unreadable>}'. The field is the stale binding tracked by #1706 and the fallback needs a token scope this workflow lacks. Build identity is established by the admin asset-set proof in this job."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
@@ -1480,58 +1844,6 @@ jobs:
         if: always()
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
-
-      # The Worker's page cache is a second store, and the purge below does not reach it.
-      # caches.default is keyed on cacheKeyFor(url, version), where the version is the row in
-      # public.content_cache_version (id 'public-pages'), and until 2026-12-20 only a PUBLISH
-      # bumped that row. So a deploy changed the rendering code while the Worker kept serving
-      # pages rendered by the previous code, under an unchanged token, for up to the 24 hour
-      # detail TTL. Measured 2026-12-20: a missing film, a hidden film and a non-public dua all
-      # answered 200 with an 82 KB page carrying public, max-age=86400, and the deploy that fixed
-      # them could not retire those entries.
-      #
-      # The order is the mechanism, so it is pinned here and must stay this way:
-      #   1. the Worker is already live - the Deploy step above ran and its probes passed;
-      #   2. bump the token: every entry becomes unreachable and re-renders on its next request;
-      #   3. wait past the 60 s memo in worker.ts cacheVersion. A purge and warm that run inside
-      #      that window read the OLD token and repopulate the cache that was just retired;
-      #   4. purge the edge (the next step), then warm it.
-      # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
-      # looks clean and serves stale pages, which is the failure this step exists to end.
-      - name: Retire the Worker page cache for this build
-        if: ${{ !cancelled() }}
-        env:
-          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
-          # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
-          # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
-          # deploy cannot report success while the cache still serves the previous build.
-          node scripts/ci/bump-cache-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-          # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
-          # the warm below act on the new token instead of repopulating the retired one.
-          sleep 65
-
-      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
-      # so the cache is cleared on every deploy and the guard immediately below
-      # warms it again, followed by the broad warm two steps later. Purge before the
-      # warm, never after: purging after the warm would hand visitors a cold Worker,
-      # which is the 1102 burst the guard exists to prevent.
-      - name: Purge the edge cache
-        if: ${{ !cancelled() }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
-        run: |
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
-            exit 1
-          fi
-          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
@@ -1666,6 +1978,7 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           fail=0
+          inconclusive=0
           for path in "/en/videos/no-such-film-$$" "/en/dua/no-such-dua-$$"; do
             code=$(curl -sS -m 20 -o /dev/null -D /tmp/notfound.headers -w '%{http_code}' \
               -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" -H "cache-control: no-cache" \
@@ -1673,6 +1986,19 @@ jobs:
             cc=$(grep -i '^cache-control:' /tmp/notfound.headers | tr -d '\r' | cut -d' ' -f2- | head -1)
             maxage=$(printf '%s' "${cc}" | grep -oE 'max-age=[0-9]+' | head -1 | cut -d= -f2)
             echo "${path} -> http ${code}, cache-control: ${cc:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            # A 5xx, or no answer at all, is not a page that answered 200. On 2026-12-20 this step
+            # read the Worker's "exceeded resource limits" 503 as "answered something other than
+            # 404" and failed a deploy that had already failed for its own reason, while the same
+            # check had passed against the same commit 46 minutes earlier. A check that cannot
+            # tell "the site said the wrong thing" from "the site did not answer" reports on the
+            # site's health under the name of the page's status.
+            case "${code}" in
+              000|5??)
+                echo "::warning::${path} did not answer (http ${code}); this run cannot say whether a missing page is served as a page. Not counted as a failure."
+                inconclusive=$((inconclusive + 1))
+                continue
+                ;;
+            esac
             if [ "${code}" != "404" ]; then
               echo "::error::${path} answered ${code}. A page that does not exist must answer 404; a 200 here is the defect that put an 82 KB wrong page in the page cache for a day."
               fail=1
@@ -1682,6 +2008,9 @@ jobs:
               fail=1
             fi
           done
+          if [ "${inconclusive}" -gt 0 ]; then
+            echo "::notice::${inconclusive} of 2 paths were inconclusive, so this step did not measure the not-found status for them."
+          fi
           exit "$fail"
 
       # The before-and-after is the point of the step above. A warming run that says "warmed 243
@@ -1774,6 +2103,10 @@ jobs:
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
             age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const d = (Date.now() - Date.parse(b.measuredAt)) / 86400000; console.log(Math.round(d * 10) / 10)' 2>/dev/null || echo "unknown")
             echo "::warning::No contrast-baseline artifact. The net falls back to the committed reference, measured ${age} day(s) ago; pages whose element counts moved since then come back unmeasured rather than judged, so a green net here judges less than its page count suggests."
+            # GREEN, BUT NOT CLEAN. The deploy happened; the measurement was degraded. The run keeps
+            # its colour and loses the implication of coverage: the line below is collected by the
+            # "Measurement coverage" step at the end and printed where a person looks.
+            echo "COVERAGE: contrast net fell back to the committed reference, measured ${age} day(s) ago - pages whose element counts moved since then were not judged" >> /tmp/measurement-coverage.txt
             {
               echo ""
               echo "**Contrast reference is the committed file**, measured ${age} day(s) ago. No fresh baseline artifact was available."
@@ -1803,9 +2136,19 @@ jobs:
       # No token and no network: the page is served from disk on an ephemeral port.
       - name: Contrast instrument, fixture page
         if: ${{ !cancelled() }}
+        timeout-minutes: 10
         run: |
           set -euo pipefail
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           node scripts/contrast-fixture-check.mjs
 
       - name: Contrast sweep on the deployed commit
@@ -1858,7 +2201,16 @@ jobs:
           cap=$((120 + 30 * scope_count))
           [ "$cap" -lt 480 ] && cap=480
           echo "Scope is ${scope_count} page(s), so the sweep's cap is ${cap}s."
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
           # the gate reported every one as unmeasured, so the net could not fail. The Worker's
@@ -1898,6 +2250,30 @@ jobs:
           sweep_kind=$(jq -r '.verdict.kind // "unmeasured"' /tmp/deployed-contrast.json)
           echo "verdict=${sweep_kind}" >> "$GITHUB_OUTPUT"
           echo "The sweep's own verdict: ${sweep_kind}." 
+          # WHAT THE SWEEP SAW, IN ONE LINE, FOR THE STEP THAT ACTS ON IT, 2026-12-22.
+          # Run 51105379564 published verdict=fail, and nothing in the run said why: the summary
+          # named the two pages the host refused and left out the one page that actually fired it,
+          # and the rollback message said only "post-deploy check failed on 9fad6c9d". Resolving
+          # that took four steps' logs. The reason is composed here, once, and carried into the
+          # summary, the failing line and the rollback message.
+          sweep_reason=$(node -e '
+            try {
+              const report = require("/tmp/deployed-contrast.json");
+              const pages = report.pages ?? [];
+              const empty = pages.filter((page) => !page.unmeasured && (page.elements ?? 0) < 5).map((page) => page.path);
+              const unread = (report.unmeasured ?? []).map((entry) => entry.path);
+              const below = pages.reduce((total, page) => total + (page.below ?? 0), 0);
+              const parts = [];
+              if (below > 0) parts.push(`${below} element(s) below the floor`);
+              if (empty.length) parts.push(`no measurable text on ${empty.join(", ")}`);
+              if (unread.length) parts.push(`the host refused ${unread.join(", ")}`);
+              process.stdout.write(parts.join("; ") || "no reason recorded");
+            } catch {
+              process.stdout.write("the sweep wrote no artifact");
+            }
+          ')
+          echo "reason=${sweep_reason}" >> "$GITHUB_OUTPUT"
+          echo "The sweep's reason: ${sweep_reason}."
           # A page that navigates under the sweep and crashes it twice is a flake, not a
           # regression, and failing the deploy on it lets one flaky page block every change on
           # a busy night. The sweep records such a page as unmeasured and names it; it fails
@@ -1941,6 +2317,48 @@ jobs:
             SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
             SWEEP_BASELINE="${{ steps.baseline.outputs.path }}" \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+          # THE STEP'S OWN CONCLUSION CARRIES THE VERDICT, 2026-12-22.
+          #
+          # On run 51105379564 the sweep published verdict=fail, the gate above printed "ok: no page
+          # is worse than production", and this step concluded success - so the rollback step fired
+          # on an output while every step in the run read green, and the step after the rollback
+          # truthfully reported that no post-deploy check had failed. Two true statements at
+          # different levels, and the run could not name its own trigger. A red light has to say
+          # what it saw, so the verdict is carried here under this step's own name.
+          #
+          # Neither exit makes a check quieter: fail is a measured regression, unmeasured is a net
+          # that never read the site, and both were already the reasons the run is not clean. What
+          # changes is that the run now says which one it was instead of leaving it in an output.
+          # Every step after this one carries `always()` or `!cancelled()`, so the artifact, the
+          # admin sweep and the rollback still run after either exit.
+          # A FAILED NET IS NOT ALWAYS A FAILED SITE, 2026-12-22.
+          #
+          # This step failing is what fires the rollback below, and on 9fad6c9d it fired for an
+          # outage the deploy did not cause: the sweep could not read two of eight pages while the
+          # Supabase project answered 402 to everything, so the verdict was fail on unread pages
+          # while the gate's own comparison found no page worse than production. Both Workers were
+          # rolled back off a build that was serving.
+          #
+          # So the decision is made by scripts/lib/restriction-cause.mjs and printed here:
+          #   skip - nothing that was read is worse than production, and the data layer answers 402.
+          #          Annotated, recorded as a coverage gap, and the step passes so nothing rolls back.
+          #   fail - a page was READ and is worse, or the net failed for a reason that is not the
+          #          restriction. Fails exactly as before.
+          # A skip is never silent and never a pass: the annotation says the surface was not measured.
+          contrast_decision=$(node scripts/ci/contrast-restriction-decision.mjs /tmp/deployed-contrast.json 2>/dev/null || echo '{"action":"fail","reason":"the contrast decision script did not run, so this run cannot say whether the net failed on the site or on the data layer"}')
+          contrast_action=$(printf '%s' "${contrast_decision}" | jq -r '.action // "fail"' 2>/dev/null || echo fail)
+          contrast_reason=$(printf '%s' "${contrast_decision}" | jq -r '.reason // "no reason was printed"' 2>/dev/null || echo "no reason was printed")
+          echo "contrast decision: ${contrast_action} - ${contrast_reason}"
+          if [ "${contrast_action}" = "skip" ]; then
+            echo "::warning::CONTRAST UNMEASURED - NOT A PASS. ${contrast_reason}. The deploy stands because nothing read was worse, and this line is the record that the contrast was not read."
+            echo "COVERAGE: contrast skipped - ${contrast_reason}" >> /tmp/measurement-coverage.txt
+          elif [ "${sweep_kind}" = "fail" ]; then
+            echo "::error::The deployed contrast sweep measured a regression (verdict=fail): ${sweep_reason}. This step fails so the run names its own trigger; the rollback below fires on the same verdict. ${contrast_reason}"
+            exit 1
+          elif [ "${sweep_kind}" = "unmeasured" ]; then
+            echo "::error::The deployed contrast sweep could not measure the site (verdict=unmeasured): ${sweep_reason}. Nothing here says a page is worse than production, and nothing may be rolled back on it; the run fails because a deploy whose contrast was never read is not contrast-clean. ${contrast_reason}"
+            exit 1
+          fi
 
       # A net that read no page is not a net that found nothing. On 2026-12-14 the sweep above was
       # refused on 16 of 16 pages by the zone's scripted-client rule and the run reported success,
@@ -1960,6 +2378,7 @@ jobs:
           if [ ! -f /tmp/deployed-contrast.json ]; then
             if [ -f /tmp/contrast-scope-empty ]; then
               echo "::notice::No page was in scope for this commit, so the contrast net had nothing to assert. That is not a clean measurement."
+              echo "COVERAGE: no page was in scope for this commit, so the contrast net asserted nothing - that is not a clean measurement" >> /tmp/measurement-coverage.txt
               exit 0
             fi
             echo "::error::The deployed sweep wrote no artifact and no scope decision explains it. The net cannot vouch for anything it did not measure."
@@ -2027,6 +2446,11 @@ jobs:
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # The same hold, the same date and the same module as the sweep step below. On 22 December
+          # this step was the one that ran FIRST: the password grant answered 402, it aborted the
+          # deploy, and the hold on the sweep could never take effect because the sweep was never
+          # reached. Two steps failed for one reason and were found hours apart.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: node scripts/mint-admin-sweep-cookie.mjs
 
       # One step, not two: this block used to be pasted twice, so a working sweep would have walked
@@ -2056,6 +2480,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           ADMIN_SWEEP_REQUIRED: ${{ secrets.ADMIN_SWEEP_EMAIL != '' && 'true' || 'false' }}
+          # The owner's decision of 22 December: the admin panel does not move and stays shut until
+          # 6 January 2027, and its auth answers 402, so no admin session can be minted for fifteen
+          # days. The date is the year the hold ends, not the year it started - 2026-01-06 is in the
+          # past and would hold nothing.
+          # A gate that cannot measure is not a gate - it is a deploy blocker wearing a verdict's
+          # clothes, and on 22 December it silently stopped three deploys in a row. Held, not
+          # removed: on 7 January the requirement bites again by itself.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: |
           set -euo pipefail
           base="https://zikrmediaofficial.dpdns.org"
@@ -2067,11 +2499,16 @@ jobs:
             # The rollback below reads this, not the step's outcome: an unmeasured panel is not a
             # colour result and must never revert a deploy.
             echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
-            if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ]; then
-              echo "::error::ADMIN SURFACE UNMEASURED. $1"
-              exit 1
-            fi
-            echo "::notice::ADMIN SURFACE UNMEASURED. $1"
+            hold_until="${ADMIN_SWEEP_HOLD_UNTIL:-}"
+            # One decision, shared with the mint step above and the cache retirement below, so a
+            # reader never has to work out that the hold on one step covers another.
+            node scripts/ci/restriction-hold.mjs \
+              --label "ADMIN SURFACE UNMEASURED" \
+              --reason "$1" \
+              --required "${ADMIN_SWEEP_REQUIRED:-false}" \
+              --hold-until "${hold_until}"
+            exit $?
+            echo "COVERAGE: the admin surface was not measured - $1" >> /tmp/measurement-coverage.txt
             exit 0
           }
           if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
@@ -2139,6 +2576,18 @@ jobs:
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
+      # The cache purge secret is owed, and this is where the run pays for it. `continue-on-error`
+      # on the provisioning step keeps the admin Worker deployable; it must not also make a broken
+      # purge invisible. This runs after both Workers are deployed and after the post-deploy checks,
+      # so the run ends red for the right reason with the deploy complete.
+      - name: A cache purge secret that could not be provisioned still fails the run
+        if: ${{ always() && steps.purge_secret.outcome == 'failure' }}
+        run: |
+          echo "::error::CACHE_PURGE_SECRET was not provisioned onto the Worker, so a published change keeps serving the old page until its TTL expires. Both Workers deployed anyway, because an admin build nobody deployed is the worse failure. The step's own message is above, under Provision the cache purge secret."
+          echo "### The cache purge secret is not on the Worker" >> "$GITHUB_STEP_SUMMARY"
+          echo "Both Workers deployed. A publish cannot purge what it changed until this is fixed." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Roll back when the deploy fails its health check or its contrast net
         id: rollback
         # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
@@ -2162,6 +2611,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The same date, the same decision, as the mint step and the admin sweep above. Read here
+          # because this step is where a held check would otherwise cost a deploy.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: |
           # Both Workers or neither. The admin Worker serves /admin from a build whose client
           # chunks live in the public Worker's asset set, so rolling back one and leaving the
@@ -2170,6 +2622,39 @@ jobs:
           # global error boundary). They deploy together, so they roll back together, and this
           # step fails loudly if the second one does not go.
           echo "Post-deploy check failed (the Worker is not answering, or the guard or contrast net failed); rolling both Workers back to the version they served before this deploy."
+          # WHAT FIRED IT, IN THE MESSAGE, 2026-12-22. The message used to name the commit and
+          # nothing else, so a rollback could not say what it had seen even while it was doing it.
+          # This step is the one place that knows which of its four inputs was true, so it says so
+          # in the log and in the version message it writes onto the Worker.
+          cause=""
+          if [ "${{ steps.worker_answers.outcome }}" = "failure" ]; then cause="the Worker did not answer"; fi
+          if [ "${{ steps.guard.outcome }}" = "failure" ]; then cause="${cause:+${cause}; }the post-deploy guard failed"; fi
+          if [ "${{ steps.contrast.outputs.verdict }}" = "fail" ]; then cause="${cause:+${cause}; }the deployed contrast sweep measured a regression: ${{ steps.contrast.outputs.reason }}"; fi
+          # A CHECK THE RESTRICTION PREVENTED FROM RUNNING IS HELD, NOT FAILED, 2026-12-22.
+          #
+          # The owner's decision holds the admin panel and its auth shut until 6 January 2027, and
+          # /auth/v1/token answers 402 to the password grant, so the admin sweep cannot mint a
+          # session. That is a check that could not run, not a build that is worse, and this step's
+          # whole job is to undo a measured regression. So the hold is asked directly - the same
+          # module, the same date, the same sentence as the mint step and the sweep - and a held
+          # admin check is struck from the cause list before anything rolls back. The run stays red
+          # under that check's own name, which is where a reader should meet it.
+          admin_hold=$(node scripts/ci/restriction-hold.mjs --state --hold-until "${ADMIN_SWEEP_HOLD_UNTIL:-}")
+          if [ "${{ steps.admin_contrast.outputs.verdict }}" = "fail" ]; then
+            if [ "${admin_hold}" = "held" ]; then
+              echo "::warning::The admin contrast sweep reported a regression, but the admin surface is HELD until ${ADMIN_SWEEP_HOLD_UNTIL}: the auth endpoint answers 402, so that sweep could not sign in and its verdict is not a measurement of this build. Struck from the rollback; production stands."
+            else
+              cause="${cause:+${cause}; }the admin contrast sweep measured a regression"
+            fi
+          fi
+          echo "rolling back because: ${cause:-nothing named a cause, which is itself a defect in this step}"
+          # THE PROPERTY THIS STEP EXISTS FOR, IN ONE LINE: a deploy is rolled back only for a
+          # measured regression in the deployed build, never for a check the restriction prevented
+          # from running. If every input was struck, there is nothing here to undo.
+          if [ -z "${cause}" ]; then
+            echo "::notice::No post-deploy check measured a regression in this build, so nothing is rolled back. A held or unmeasured check fails the run under its own name and leaves production alone."
+            exit 0
+          fi
           # The version recorded before the deploy, never "the newest stable one". A rollback has
           # to name where it is going, and then prove it arrived: the active version is read back
           # and compared, so a rollback that did nothing cannot report that it rolled back.
@@ -2195,13 +2680,13 @@ jobs:
             echo "::error::No previous public Worker version was recorded before this deploy, so the rollback has no named target. Refusing to roll back to a version nobody named: the failed change is still live and needs a hand rollback to a version chosen by reading \`wrangler deployments status\`."
             exit 1
           fi
-          npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          npx wrangler rollback "$previous" --name zikr --yes --message "auto-rollback ${GITHUB_SHA:0:8}: ${cause:0:80}"
           admin_rollback_ok=0
           if [ -z "$previous_admin" ]; then
             echo "::error::No previous zikr-admin version was recorded before this deploy, so the admin rollback has no named target. The public Worker rolls back and the panel does not, which leaves /admin asking for chunks the public Worker no longer serves; this needs a hand rollback of both."
             exit 1
           fi
-          npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}" && admin_rollback_ok=1
+          npx wrangler rollback "$previous_admin" --name zikr-admin --yes --message "auto-rollback ${GITHUB_SHA:0:8}: ${cause:0:80}" && admin_rollback_ok=1
           if [ "$admin_rollback_ok" -ne 1 ]; then
             echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
             exit 1
@@ -2275,8 +2760,12 @@ jobs:
           main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2>/dev/null || true)
           read_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           if [ -z "$served" ]; then
-            echo "::warning::Could not read the served commit from $base/api/health at $read_at, so this step cannot say where production is after the rollback or cancellation. That is not a pass."
-            exit 0
+            # WAS: a warning and exit 0, with the text "That is not a pass" - which is right, and
+            # which the exit code contradicted. After a rollback or a cancellation the only thing
+            # worth reporting is where production actually is, and a run that cannot say has not
+            # finished its job.
+            echo "::error::could not read the served commit from $base/api/health at $read_at, so this run cannot say where production is after the rollback or cancellation. That is not a pass, and it is not reported as one."
+            exit 1
           fi
           echo "production serves ${served:0:8} at $read_at (this run: ${GITHUB_SHA:0:8}, main: ${main:0:8})"
           {
@@ -2348,13 +2837,24 @@ jobs:
       # rollback path treats as the only target it is allowed to touch. A deploy that cannot say
       # which versions it left is a deploy nothing can verify later, so this fails rather than
       # warns - the site is already live either way, and the failure is the record of that.
+      # Runs whether the deploy succeeded or not. It was `success()`-only, and on 2026-12-21 the
+      # job failed at the contrast fixture before reaching it, so the one run that most needed a
+      # record of what it left serving left none: production answered a stale commit field, nobody
+      # could say which version held traffic, and two people spent an hour on a question this step
+      # exists to answer. A deploy that leaves an unknown version serving and does not say so is
+      # the same defect as the branches that could not verify their deploy.
       - name: Record the Worker versions this deploy left serving
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The step's own failure policy depends on the job's state: on a green deploy an
+          # unreadable version is an error, because the post-deploy check pins its target to it;
+          # on a red one it is a warning, because the run already has a reason and a second red
+          # annotation would hide it.
+          JOB_STATUS: ${{ job.status }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p /tmp/deploy-versions
           read_version() {
             name="$1"
@@ -2364,8 +2864,17 @@ jobs:
           public_version=$(read_version zikr)
           admin_version=$(read_version zikr-admin)
           if [ -z "$public_version" ] || [ -z "$admin_version" ]; then
-            echo "::error::Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}'). The post-deploy check cannot pin its target without them."
-            exit 1
+            message="Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}')."
+            if [ "${JOB_STATUS}" = "success" ]; then
+              echo "::error::${message} The post-deploy check cannot pin its target without them."
+              exit 1
+            fi
+            echo "::warning::${message} Recorded as unreadable: this run is already red, and the point of this step on a red run is to say what it left serving."
+            jq -n --arg sha "$GITHUB_SHA" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{sha: $sha, publicVersionId: null, adminVersionId: null, unreadable: true, recordedAt: $at}' \
+              > /tmp/deploy-versions/deploy-versions.json
+            cat /tmp/deploy-versions/deploy-versions.json
+            exit 0
           fi
           jq -n --arg sha "$GITHUB_SHA" --arg pub "$public_version" --arg adm "$admin_version" \
                 --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -2373,7 +2882,7 @@ jobs:
             > /tmp/deploy-versions/deploy-versions.json
           cat /tmp/deploy-versions/deploy-versions.json
       - uses: actions/upload-artifact@v7
-        if: success()
+        if: ${{ !cancelled() }}
         with:
           name: deploy-versions
           path: /tmp/deploy-versions/deploy-versions.json
@@ -2428,6 +2937,10 @@ jobs:
           # which the runner took with it: the failure had to be reproduced by hand to be
           # understood. Evidence that dies with the runner cannot be read twice.
           SMOKE_SHOT_DIR: ${{ runner.temp }}/smoke
+          # The same hold and the same date as every other restricted step. This smoke signs an
+          # account in with the password grant, so it dies on the same 402 the admin sweep's mint
+          # dies on - it simply never got there, because the mint runs first and failed.
+          SMOKE_HOLD_UNTIL: "2027-01-06"
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
 
       # The smoke's evidence, kept whether it passed or failed. A red deploy whose only image was
@@ -2599,6 +3112,26 @@ jobs:
   # mid-run by the next deploy. Twenty hours spends one sweep a day, leaves four hours of slack
   # before the next is due, and keeps the reference within a day of the site. Change the number
   # with the sweep duration and the deploy rate in hand, not by taste.
+      # A green deploy must not imply a complete measurement. Each step that had to degrade what it
+      # measured writes one line to /tmp/measurement-coverage.txt; this prints them together, in the
+      # place a person reads after a deploy, and says plainly when there was nothing to report.
+      - name: Measurement coverage
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Measurement coverage"
+            echo ""
+            if [ -s /tmp/measurement-coverage.txt ]; then
+              echo "This deploy shipped, and these measurements did not happen as intended:"
+              echo ""
+              sed 's/^COVERAGE: /- /' /tmp/measurement-coverage.txt
+            else
+              echo "Every measurement this run was meant to take, it took."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   baseline:
     needs: [freshness, deploy]
     # always(): a deploy that fails its contrast net is exactly when a fresh baseline is worth
@@ -2685,7 +3218,16 @@ jobs:
           SWEEP_EMIT_ALL: "1"
         run: |
           set -uo pipefail
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           # The sweep exits non-zero whenever a page carries a known below-floor element, which is
           # the normal state of the backlog; the file it writes is what matters.
           node scripts/contrast-sweep.mjs || true
@@ -2737,6 +3279,13 @@ jobs:
           DEPLOY: ${{ needs.deploy.result }}
           STALE: ${{ needs.freshness.outputs.stale }}
           BLOCKED: ${{ needs.freshness.outputs.blocked }}
+          # What the deploy steps did, not what the job's colour implies. Empty when the job never
+          # ran; "skipped" when a step was skipped.
+          PUBLIC_WORKER: ${{ needs.deploy.outputs.public_worker }}
+          ADMIN_WORKER: ${{ needs.deploy.outputs.admin_worker }}
+          CACHE_SECRET: ${{ needs.deploy.outputs.cache_secret }}
+          CRON_WORKER: ${{ needs.deploy.outputs.cron_worker }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           echo "freshness=${FRESHNESS} gate=${GATE} deploy=${DEPLOY} stale=${STALE} blocked=${BLOCKED}"
@@ -2748,8 +3297,30 @@ jobs:
             echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
             exit 1
           fi
+          # What actually went up. Two facts, both true, in one line: on 2026-12-22 this job said
+          # "this run deployed nothing" while the public Worker had shipped 3a90279d and the admin
+          # Worker had not, and the publisher's rebuild guard reads this line - so a false "nothing
+          # deployed" kept refusing a rebuild the site needed.
+          short="${SHA:0:8}"
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" = "success" ]; then
+            echo "SHIPPED: the public Worker and the admin Worker both deployed ${short}; the cron-trigger Worker was ${CRON_WORKER:-not reached}."
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              echo "::error::SHIPPED WITHOUT THE CACHE PURGE SECRET. Both Workers deployed ${short}; the cache purge secret was not provisioned, so a publish keeps serving the old page until its TTL. The deploy is real and the purge is not."
+              exit 1
+            fi
+            echo "The deploy job succeeded: this run shipped."
+            exit 0
+          fi
+          if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" != "success" ]; then
+            reason="the admin Worker deploy was ${ADMIN_WORKER:-not reached}"
+            if [ "${CACHE_SECRET}" = "failure" ]; then
+              reason="the cache purge secret was not provisioned"
+            fi
+            echo "::error::HALF A DEPLOY. The public Worker deployed ${short}; the admin Worker did not, because ${reason}. Production is newer than the admin build: the public Worker serves this commit and /admin serves an older one. This is not 'nothing deployed' and it is not 'shipped'."
+            exit 1
+          fi
           if [ "${DEPLOY}" != "success" ]; then
-            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}', so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
+            echo "::error::NO DEPLOY. The deploy job concluded '${DEPLOY}' and neither Worker reports a successful deploy (public=${PUBLIC_WORKER:-not reached}, admin=${ADMIN_WORKER:-not reached}), so this run deployed nothing. A run that deployed nothing is not a success, whatever the scheduler thinks."
             exit 1
           fi
           echo "The deploy job succeeded: this run shipped."

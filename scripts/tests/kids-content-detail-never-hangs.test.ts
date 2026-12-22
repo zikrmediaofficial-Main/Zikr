@@ -18,6 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { loadKidsContentDetail } from "../../src/lib/kids/content-detail-loader";
 import { KIDS_CONTENT_DEADLINE_MS } from "../../src/lib/kids/fetch-with-deadline";
 
@@ -252,9 +253,9 @@ async function main() {
   // client was moved out of page.tsx into kids-detail-client.tsx so a registered game renders its
   // shell on first paint - the loader call and every content request moved with it. The assertion
   // is about the detail surface, not about which file it lives in, so it reads both.
-  const page = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
-  const client = readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8");
-  const hub = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
+  const page = stripComments(readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"));
+  const client = stripComments(readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"));
+  const hub = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
   const detail = page + "\n" + client;
   assert.ok(detail.includes("loadKidsContentDetail("), "the detail page must go through the loader this test drives");
   assert.equal((detail.match(/(?<![\w.])fetch\(/g) ?? []).length, 0, "the detail page must not call fetch directly");

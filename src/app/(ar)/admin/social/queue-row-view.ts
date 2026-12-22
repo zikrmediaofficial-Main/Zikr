@@ -10,6 +10,9 @@ import type { QueueItem, Status } from "./social-client";
 export const STATUS_ORDER: readonly Status[] = [
   "queued",
   "processing",
+  // Settled, and not published: the film is a draft in the account owner's TikTok inbox.
+  // It sits beside the live states because it needs a person, not the publisher.
+  "awaiting_creator",
   "published",
   "partial",
   "failed",
@@ -71,6 +74,7 @@ export function publishedPlatformUrl(item: QueueItem, platform: string): string 
 export const STATUS_LABELS: Record<Status, string> = {
   queued: "في الانتظار",
   processing: "قيد المعالجة",
+  awaiting_creator: "مسودة في انتظارك",
   published: "نُشر",
   partial: "نشر جزئي",
   failed: "فشل",
@@ -79,6 +83,7 @@ export const STATUS_LABELS: Record<Status, string> = {
 export const STATUS_CLASSES: Record<Status, string> = {
   queued: "border-sky-500/25 bg-sky-500/10 text-sky-300",
   processing: "border-amber-500/25 bg-amber-500/10 text-amber-300",
+  awaiting_creator: "border-violet-500/25 bg-violet-500/10 text-violet-200",
   published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
   partial: "border-yellow-500/25 bg-yellow-500/10 text-yellow-300",
   failed: "border-red-500/25 bg-red-500/10 text-red-300",

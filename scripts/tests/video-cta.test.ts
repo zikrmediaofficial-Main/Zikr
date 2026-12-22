@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { captionSiteLine, displayHost, growthOverlayCta, videoCtaVariant } from "../../src/features/videos/services/video-cta";
 
 const site = "https://zikrmediaofficial.vercel.app";
@@ -28,7 +29,7 @@ assert.equal(captionSiteLine({ audienceResolution: { ok: true, audience: "kids" 
 assert.equal(captionSiteLine({ audienceResolution: { ok: false }, siteUrl: site }), null, "unknown audience fails closed");
 assert.ok(captionSiteLine({ audienceResolution: { ok: true, audience: "general" }, siteUrl: site })?.includes("https://zikrmediaofficial.vercel.app"));
 
-const job = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const job = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(job.includes("growthOverlayCta("), "overlay must use the CTA module");
 assert.ok(job.indexOf('audience === "kids") return') < job.indexOf("growthOverlayCta({"), "kids branch returns before any growth CTA");
 console.log("Video growth CTA contracts passed.");

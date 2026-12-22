@@ -404,20 +404,27 @@ if (shrinkNotices.length) {
   }
 }
 if (regressions.length) {
-  // The same distinction as the row table: a page the reference never measured is a first
-  // sighting, and calling it "worse than production" claims a comparison that never happened.
+  // THREE STATES, and they are not the same failure. A page the reference never measured is a
+  // first sighting: it cannot be "worse than production" because no comparison happened, and it
+  // must not stop a deploy - on 2026-12-21 exactly that took a good deploy down, because a first
+  // sighting was counted in the same FAILED line as a regression. A measured element below the
+  // floor is a regression and does stop it. An element the net could not measure is neither, and
+  // the sweep names it separately rather than giving it a ratio.
   const firstSightings = regressions.filter((item) => item.reason?.startsWith("absent from the reference"));
-  const worse = regressions.length - firstSightings.length;
-  const parts = [worse ? `${worse} page(s) worse than production` : "", firstSightings.length ? `${firstSightings.length} page(s) never measured before` : ""].filter(Boolean);
-  console.error(`[contrast-gate] FAILED: ${parts.join(", ")}`);
-  for (const item of regressions) {
-    console.error(
-      firstSightings.includes(item)
-        ? `  NEW    ${item.path}: never measured before, ${item.below} below the floor`
-        : `  WORSE  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`,
+  const worse = regressions.filter((item) => !firstSightings.includes(item));
+  for (const item of firstSightings) {
+    console.log(
+      `  FIRST  ${item.path}: never measured before, ${item.below} element(s) below the floor of ${item.afterElements} - baselined by this run, not a regression`,
     );
   }
-  process.exit(1);
+  if (worse.length) {
+    console.error(`[contrast-gate] FAILED: ${worse.length} page(s) worse than production`);
+    for (const item of worse) {
+      console.error(`  WORSE  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`);
+    }
+    process.exit(1);
+  }
+  console.log(`[contrast-gate] first sighting only: ${firstSightings.length} page(s) had no reference and are baselined, no page is worse than production`);
 }
 
 console.log(`[contrast-gate] ok: no page is worse than production (${widened.length} pages changed for the better or held)`);

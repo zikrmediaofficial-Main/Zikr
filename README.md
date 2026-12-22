@@ -116,7 +116,7 @@ The project uses Supabase RLS, server-side service-role boundaries, protected OA
 
 Current published Android release: [`v1.1.23`](https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.23).
 
-- Application version: `1.1.24` (in preparation; the published release below is `1.1.23`)
+- Application version: `1.1.25` (in preparation; the published release below is `1.1.23`)
 - Android versionCode: `77`
 - Application ID: `com.zikr.app`
 - Compile / target SDK: `36`

@@ -16,7 +16,11 @@ import { parse } from "yaml";
 const DIR = ".github/workflows";
 // An invocation, not the word: `node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log`
 // reads a log and needs no credential, and matching the bare word reported it.
-const CALLS_WRANGLER = /(^|[\s;&|(])(npx\s+)?wrangler\s+(deploy|deployments|versions|rollback|secret|tail|whoami|dev|types)\b/m;
+// Only the subcommands that authenticate. `wrangler dev` serves the Worker on workerd locally and
+// `wrangler types` writes a type file; neither reads an account, and a guard that demands a token for
+// them refuses the one thing a local run exists to do - which is how a guard gets disabled. The list
+// is the API-touching commands, and it is deliberately shorter than "everything wrangler".
+const CALLS_WRANGLER = /(^|[\s;&|(])(npx\s+)?wrangler\s+(deploy|deployments|versions|rollback|secret|tail|whoami)\b/m;
 const HAS_TOKEN = (env) => Boolean(env && (env.CLOUDFLARE_API_TOKEN || env.CF_API_TOKEN));
 const HAS_GH_TOKEN = (env) => Boolean(env && (env.GH_TOKEN || env.GITHUB_TOKEN));
 const CALLS_GH = /(^|[\s;&|(])gh\s+(api|issue|pr|run|release|workflow)\b/m;

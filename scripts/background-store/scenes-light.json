@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "topic": "quran",
+  "source": "/tmp/six",
+  "scenes": [
+    {
+      "id": "scene-001-night-deep-drift-slow",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 277200,
+      "sha256": "a50d560e862095eb1739c965904640ce56581197a6046c45eccbd913f3f66c7d",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.27,
+        "changingPairs": 72.4,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.793,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "night-deep",
+        "family": "drift-slow",
+        "sourceFile": "scene-001-night-deep-drift-slow.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-001-night-deep-drift-slow.mp4"
+      }
+    },
+    {
+      "id": "scene-028-day-cyan-drift-wide",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 157433,
+      "sha256": "e5da0e5bf999c966e3e610ffde8901a74449b7c6948a79cebcf18f73ea63eb08",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.95,
+        "changingPairs": 65.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.723,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "day-cyan",
+        "family": "drift-wide",
+        "sourceFile": "scene-028-day-cyan-drift-wide.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-028-day-cyan-drift-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-055-emerald-night-sheen-horizontal",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 206651,
+      "sha256": "85150720df85ff504ac6239b0bd5ff94fc9727e2facc9ce470d187567a05ee87",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.26,
+        "changingPairs": 58.6,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.73,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "emerald-night",
+        "family": "sheen-horizontal",
+        "sourceFile": "scene-055-emerald-night-sheen-horizontal.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-055-emerald-night-sheen-horizontal.mp4"
+      }
+    },
+    {
+      "id": "scene-091-dawn-rose-high-noon",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 289573,
+      "sha256": "68f0c3f65c7a0089a4f7c873bb63808abcda0085242911581bb01f920476fb72",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 3.09,
+        "changingPairs": 72.4,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.887,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "dawn-rose",
+        "family": "high-noon",
+        "sourceFile": "scene-091-dawn-rose-high-noon.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-091-dawn-rose-high-noon.mp4"
+      }
+    },
+    {
+      "id": "scene-135-desert-sand-sweep-wide",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "warmth",
+      "timeOfDay": "day",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 436731,
+      "sha256": "9c69483ec0bd40a7d1a8c869213cfe48f634132df97f0ea41542f23d9d5992bd",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 3.76,
+        "changingPairs": 89.7,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.737,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "desert-sand",
+        "family": "sweep-wide",
+        "sourceFile": "scene-135-desert-sand-sweep-wide.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-135-desert-sand-sweep-wide.mp4"
+      }
+    },
+    {
+      "id": "scene-170-emerald-night-pool-low",
+      "topic": "quran",
+      "subject": "abstract",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": null,
+      "fileSeconds": 6,
+      "bytes": 286858,
+      "sha256": "0c9964744d8401a089747706506990752e5bb625a05bbe8ae1001453876775ca",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 24
+      },
+      "motion": {
+        "frames": 30,
+        "medianDiff": 2.36,
+        "changingPairs": 69,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.617,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "family": "light",
+      "recovered": {
+        "palette": "emerald-night",
+        "family": "pool-low",
+        "sourceFile": "scene-170-emerald-night-pool-low.mp4"
+      },
+      "release": {
+        "tag": "bgstore-v1",
+        "assetId": 908041975,
+        "file": "scene-170-emerald-night-pool-low.mp4"
+      }
+    }
+  ]
+}

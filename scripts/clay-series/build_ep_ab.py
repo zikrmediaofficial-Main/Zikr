@@ -13,13 +13,15 @@ Episode JSON:
 Narration wavs are read from NARR_DIR (default /tmp/ep/narr) as narr-NN.wav.
 Verse audio comes from VERSE_SOURCE (everyayah | project_cdn), see verse_file().
 """
-import hashlib, json, os, subprocess, sys, time, pathlib, tempfile
+import hashlib, json, os, re, subprocess, sys, time, pathlib, tempfile
 
 FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
 EP = pathlib.Path("/tmp/ep")
 REC = EP / "rec"
 NARR_SIDECAR = "narr-sha256.json"
+NARR_VOICE = "narr-voice.json"
+SERIES_VOICE = pathlib.Path(__file__).with_name("SERIES-VOICE.md")
 _NARR_ENV = os.environ.get("NARR_DIR")
 NARR_DIR = pathlib.Path(_NARR_ENV) if _NARR_ENV else None
 OUT = pathlib.Path("/downloads")
@@ -218,6 +220,66 @@ def check_narration(spec):
             total += dur(f)
             used.append(name)
     print("narration checked: %d wavs (%.2fs) match %s" % (len(used), total, sidecar))
+    check_voice()
+
+
+def series_voice():
+    """The series narrator, read from the record rather than remembered.
+
+    On 18 December two sets of narration were made in a voice that was not the series': صالح and
+    إبراهيم with Achird, لوط and إسماعيل with Sadaltager, minutes apart. The voice existed in
+    someone's memory and nowhere a build could read it, so nothing refused. This reads
+    SERIES-VOICE.md and refuses when the file is gone or carries no block a program can parse.
+    """
+    if not SERIES_VOICE.exists():
+        sys.exit("%s is missing: the series voice is a record, not a recollection, and a build that "
+                 "cannot read it cannot refuse the wrong one" % SERIES_VOICE)
+    text = SERIES_VOICE.read_text(encoding="utf-8")
+    m = re.search(r"```json\s*(\{.*?\})\s*```", text, re.S)
+    if not m:
+        sys.exit("%s carries no json block: the voice record has to be readable by the build, not "
+                 "only by a person" % SERIES_VOICE)
+    try:
+        record = json.loads(m.group(1))
+    except Exception as e:
+        sys.exit("%s carries an unreadable voice block (%s)" % (SERIES_VOICE, e))
+    for key in ("voice", "instructions", "instructions_sha256"):
+        if not record.get(key):
+            sys.exit("%s declares no %s" % (SERIES_VOICE, key))
+    got = hashlib.sha256(record["instructions"].encode()).hexdigest()
+    if got != record["instructions_sha256"]:
+        sys.exit("%s records instructions hash %s and its own text hashes to %s: the record was "
+                 "edited and the hash was not" % (SERIES_VOICE, record["instructions_sha256"][:16], got[:16]))
+    return record
+
+
+def check_voice():
+    """Refuse narration whose directory does not declare the series voice.
+
+    A directory of wavs says nothing about who spoke them, and the wrong narrator sounds exactly
+    like the right one until a viewer hears the series and notices the man changed. The directory
+    declares the voice it was generated with; the build compares it to the record.
+    """
+    record = series_voice()
+    path = NARR_DIR / NARR_VOICE
+    if not path.exists():
+        sys.exit("NARR_DIR %s carries no %s: narration has to say which voice made it before a film "
+                 "can carry it" % (NARR_DIR, NARR_VOICE))
+    try:
+        declared = json.loads(path.read_text())
+    except Exception as e:
+        sys.exit("%s is unreadable (%s)" % (path, e))
+    if declared.get("voice") != record["voice"]:
+        sys.exit("narration in %s was generated with voice %r and the series voice is %r "
+                 "(SERIES-VOICE.md): refusing to change the narrator inside a series"
+                 % (NARR_DIR, declared.get("voice"), record["voice"]))
+    if declared.get("instructions_sha256") != record["instructions_sha256"]:
+        sys.exit("narration in %s declares instructions %s and the series record declares %s: the "
+                 "same voice reading different direction is a different narrator"
+                 % (NARR_DIR, str(declared.get("instructions_sha256"))[:16],
+                    record["instructions_sha256"][:16]))
+    print("series voice: %s, instructions %s (declared by %s)"
+          % (record["voice"], record["instructions_sha256"][:16], declared.get("declared_by") or "unrecorded"))
 
 
 def piece_seconds_of(spec):

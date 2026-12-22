@@ -87,7 +87,7 @@ type RelationRow = {
 const TYPE_HINTS = "article · dua · dhikr · story · occasion · video · reciter";
 
 export default async function AdminRelationsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const adminProfile = await requireAdminPermission("content.manage");
+  const adminProfile = await requireAdminPermission("content.read");
   const { error } = await searchParams;
   // This page is readable with content.manage, but publishing runs under
   // content.publish. Only offer a control the signed-in role can actually execute.

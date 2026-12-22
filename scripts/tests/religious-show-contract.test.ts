@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { HADY_SHOW, SEASON_ONE } from "../../src/features/videos/shows/hady-show";
 import { SHOW_TOPIC_BACKGROUNDS, SHOW_TOPIC_THEMES, backgroundForTheme } from "../../src/features/videos/shows/topic-backgrounds";
 import { estimateEpisodeSeconds, hadyScriptSha256, validateHadyEpisode, validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/features/videos/shows/episode-contract";
@@ -10,9 +11,9 @@ import { getVideoVoiceProfile } from "../../src/features/videos/services/voice-p
 const templates = new Set(readdirSync("public/video/templates").filter((name) => name.endsWith(".svg")).map((name) => name.replace(/\.svg$/, "")));
 
 // --- Host identity: one fixed Egyptian male voice, with formal voices reserved for quoted text.
-const adminVideoCreateSource = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
-const adminStudioSource = readFileSync("src/features/admin/video-studio/components/advanced-video-generators.tsx", "utf8");
-const videoWorkerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const adminVideoCreateSource = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
+const adminStudioSource = stripComments(readFileSync("src/features/admin/video-studio/components/advanced-video-generators.tsx", "utf8"));
+const videoWorkerSource = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(adminStudioSource.includes('<option value="quran">آية من المصحف المعتمد</option>'), "Hady must support selecting a Quran ayah as an editorial source");
 assert.ok(adminStudioSource.includes("loadQuranSource()") && adminStudioSource.includes("surahId") && adminStudioSource.includes("ayahNumber"), "Hady Quran source selection must load the exact surah and ayah");
 assert.ok(adminStudioSource.includes("HADY_SHOW.signature.openingAr") && adminStudioSource.includes("HADY_SHOW.signature.closingAr"), "the fixed Hady greeting and farewell must be inserted before validation");

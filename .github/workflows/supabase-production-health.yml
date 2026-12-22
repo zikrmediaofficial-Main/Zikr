@@ -8,12 +8,11 @@ on:
       - "scripts/verify-supabase-production.mjs"
       - "supabase/**"
       - ".github/workflows/supabase-production-health.yml"
+  # WEEKLY, 2026-12-22, by the owner's decision: this probe was hourly against a project that
+  # was cut off for egress, and the monitoring is worth keeping at a price. One run a week keeps
+  # the signal; the way back to hourly is this one line.
   schedule:
-    # Hourly, not daily. A daily gate is an audit, and on 2026-12-18 the project sat behind a
-    # database outage for two hours while the workflow whose job is to notice it was asleep by
-    # design - its last run was 18:04:03Z and its next was 05:23 the following morning. A check
-    # that only runs once a day cannot be the thing that tells anyone an outage is happening.
-    - cron: "23 * * * *"
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -70,16 +69,21 @@ jobs:
 
       # The other half of the pair: this gate fails when the watchdog that watches it has stopped.
       # Two monitors that each read the other's heartbeat cannot both go quiet without one of them
-      # saying so. Sixty minutes against a fifteen-minute schedule: three missed ticks.
+      # saying so. THE THRESHOLD MOVES WITH THE SCHEDULE, 2026-12-22: the watchdog runs daily now,
+      # so its heartbeat is 26 hours old by design at the far end of a day - one daily tick plus
+      # two hours of grace. The constant is declared in THIS step because a step env does not carry
+      # to the next step, and with `set -u` a reference to one fails the gate on a variable that
+      # does not exist rather than on the thing it measures.
       - name: Is the heartbeat watchdog still running?
         if: success()
         env:
+          HEARTBEAT_MAX_AGE_MINUTES: "1560"
           # The PAT while one exists, the workflow's own token when none does: a read, and the
           # fallback keeps a rotated secret from silencing the pair.
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
           set -eu
-          node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes 60
+          node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes "$HEARTBEAT_MAX_AGE_MINUTES"
 
   # The heartbeat runs whatever the gate found, because the question it answers is "did this run at
   # all", not "did it pass". It is its own job so that the token that can write to a branch is the
