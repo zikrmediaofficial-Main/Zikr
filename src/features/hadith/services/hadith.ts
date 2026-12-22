@@ -4,7 +4,7 @@ import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-
 import { cache } from "react";
 import { hadithRowCollectionName, hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
-import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
+import { readPublicJson } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
 import { supabaseServerContentRequest } from "@/lib/supabase/server";
@@ -78,38 +78,6 @@ type DbHadith = {
   hadith_books?: { slug: string; name_ar?: string | null } | null;
 };
 
-
-type UmmahHadith = {
-  id?: string;
-  hadithnumber?: number | string;
-  arabic?: string;
-  text_ar?: string;
-  hadith_english?: string;
-  english?: string;
-  text_en?: string;
-};
-
-type UmmahBooksResponse = {
-  success?: boolean;
-  data?: { collections?: UmmahCollection[] };
-};
-
-type UmmahCollectionResponse = {
-  success?: boolean;
-  data?: {
-    collection?: string;
-    collection_name?: string;
-    page?: number;
-    limit?: number;
-    total?: number;
-    hadiths?: UmmahHadith[];
-  };
-};
-
-type UmmahSingleResponse = {
-  success?: boolean;
-  data?: UmmahHadith;
-};
 
 async function readSupabase<T>(path: string): Promise<T | null> {
   try {
@@ -348,7 +316,8 @@ async function getHadithBookImpl(
   slug: string,
   page = 1,
   limit = 20,
-  locale: Locale = "ar",
+  // The locale is the page's business: the row carries both languages and the renderer picks.
+  _locale: Locale = "ar",
 ): Promise<HadithResponse<Hadith[]> | null> {
   const clean = slug.trim();
   if (!clean) return null;
@@ -397,7 +366,8 @@ async function getHadithBookImpl(
 async function getHadithByNumberImpl(
   book: string,
   number: number,
-  locale: Locale = "ar",
+  // As above: the row carries both languages, and the renderer decides which one a reader sees.
+  _locale: Locale = "ar",
 ): Promise<Hadith | null> {
   if (!book.trim() || number < 1) return null;
 
@@ -474,7 +444,6 @@ export function mapMirrorHadith(row: MirrorHadithRow, bookSlug?: string): Hadith
     arab: row.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
-    ref: row.ref ?? undefined,
     id: String(row.hadith_number),
     ...(bookSlug ? { bookSlug } : {}),
     gradeAr: cleanHadithGrade(row.grade_ar),
@@ -495,7 +464,9 @@ export type HadithSearchSource = "database" | "snapshot";
 
 export async function searchHadithWithSource(
   query: string,
-  locale: Locale = "ar",
+  // Unused since the provider ladder went: a search answer is rows from the database or the
+  // snapshot, and both carry both languages. Kept in the signature so every caller is unchanged.
+  _locale: Locale = "ar",
 ): Promise<{ rows: Hadith[]; source: HadithSearchSource }> {
   const q = query.trim();
   // An empty query never reaches a source, so there is no fallback to report.
