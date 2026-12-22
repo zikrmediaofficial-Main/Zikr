@@ -87,6 +87,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
   const isEnglish = locale === "en";
 
   if (number === null) return notFound();
+  const navNumber = Number.parseInt(number, 10);
 
   const [h, book] = await Promise.all([
     getHadithByNumber(bookSlug, number, locale),
@@ -159,13 +160,16 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
         </DetailCard>
 
       <div className='flex items-center justify-between gap-3 pt-4'>
-        {num > 1 ? (
-          <Link href={`/hadith/${bookSlug}/${num - 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
+        {/* Previous and next step through the collection's integers. A lettered number (969b,
+            2243d) navigates from its integer part, which is the neighbour sunnah lists beside it;
+            the letter itself has no arithmetic and pretending otherwise would invent a URL. */}
+        {navNumber > 1 ? (
+          <Link href={`/hadith/${bookSlug}/${navNumber - 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
             {t(locale, "hadith.page.previous-hadith")}
           </Link>
         ) : <span />}
-        {total === 0 || num < total ? (
-          <Link href={`/hadith/${bookSlug}/${num + 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
+        {total === 0 || navNumber < total ? (
+          <Link href={`/hadith/${bookSlug}/${navNumber + 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
             {t(locale, "hadith.page.next-hadith")}
           </Link>
         ) : <span />}
@@ -185,7 +189,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
               name: bookName,
               url: `${siteConfig.url}/hadith/${bookSlug}`,
             },
-            url: `${siteConfig.url}/hadith/${bookSlug}/${num}`,
+            url: `${siteConfig.url}/hadith/${bookSlug}/${number}`,
             publisher: { '@type': 'Organization', name: siteConfig.name },
           }),
         }}
