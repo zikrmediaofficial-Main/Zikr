@@ -28,6 +28,16 @@ class IncrementalMirrorTests(unittest.TestCase):
             ('status', 'text', 'text'),
         ]
 
+    def test_live_api_timestamp_formats_are_normalized(self):
+        cases = {
+            '2026-12-22T18:05:46.813639+00': '2026-12-22T18:05:46.813639Z',
+            '2026-12-01T19:45:09.87737+00:00': '2026-12-01T19:45:09.877370Z',
+            '2026-12-01T19:45:09.7+0000': '2026-12-01T19:45:09.700000Z',
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                self.assertEqual(repair.iso_utc(source), expected)
+
     def test_delta_sql_is_bounded_and_keyset_paged(self):
         queries = []
         first = [
@@ -59,6 +69,24 @@ class IncrementalMirrorTests(unittest.TestCase):
                                  'id', [d1], 'updated_at-delta', '2026-12-22T00:00:03.000000Z')
         self.assertEqual(diff['safe_changed'], ['row-1'])
         self.assertEqual(diff['conflicts'], [])
+
+    def test_timestamps_compare_in_utc_at_d1_millisecond_precision(self):
+        self.assertEqual(
+            repair.canon('2026-12-22T18:05:46.813639+00'),
+            repair.canon('2026-12-22T18:05:46.813000Z'),
+        )
+        self.assertNotEqual(
+            repair.canon('2026-12-22T18:05:46.814000Z'),
+            repair.canon('2026-12-22T18:05:46.813000Z'),
+        )
+
+    def test_equal_millisecond_updated_at_with_content_drift_stays_blocked(self):
+        pg = {'id':'row-1', 'updated_at':'2026-12-22T18:05:46.813639+00', 'status':'new'}
+        d1 = {'id':'row-1', 'updated_at':'2026-12-22T18:05:46.813000Z', 'status':'old'}
+        diff = repair.build_diff('videos', self.types, 'id', [pg], {'id','updated_at','status'},
+                                 'id', [d1], 'updated_at-delta', '2026-12-22T18:06:00Z')
+        self.assertEqual(diff['safe_changed'], [])
+        self.assertEqual(diff['conflicts'][0]['reason'], 'equal updated_at with different content')
 
     def test_equal_timestamp_different_content_is_a_blocker(self):
         pg = {'id':'row-1', 'updated_at':'2026-12-22T00:00:02.123456Z', 'status':'new'}
