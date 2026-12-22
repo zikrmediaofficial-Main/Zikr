@@ -67,7 +67,10 @@ concurrency:
 
 jobs:
   schedule:
-    # Always run the decision step so a disabled or shadow-only schedule fails with its reason.
+    # Always run the decision step, so a disabled or shadow-only schedule states its reason on the
+    # run page instead of going quiet. It states it as a notice, not a failure: since 2026-12-18
+    # this job failed every ten minutes because SCHEDULER_MODE is deliberately SHADOW, 709 runs and
+    # 30 of the last 30 red, for a hold that was working exactly as written.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -92,14 +95,19 @@ jobs:
             reason="SCHEDULER_MODE=${SCHEDULER_MODE:-SHADOW}; shadow mode only prints would-dispatch decisions and sends no generation runs."
           fi
           if [[ -n "$reason" ]]; then
-            echo "::error::Publish Slot Scheduler declined to dispatch: $reason"
+            # A hold, not a failure. Shadow mode and a disabled flag are deliberate states this file
+            # documents above; failing on them every ten minutes made red mean "the scheduler is
+            # still off", which is how a real red stops being read. The run still says what was not
+            # checked and why, on the summary and on the run page. A scheduler that is enabled, live
+            # and still cannot dispatch is not a hold and fails in the step below.
             {
               echo "## Publish Slot Scheduler decision"
               echo
               echo "The scheduler did not dispatch."
               echo "$reason"
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            echo "::notice title=Publish Slot Scheduler held::$reason"
+            exit 0
           fi
           echo "Publish Slot Scheduler preflight passed: live dispatch is enabled."
 
