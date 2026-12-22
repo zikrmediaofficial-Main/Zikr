@@ -419,21 +419,36 @@ export const isHtmlDocument = (contentType) => {
  * saved its results reported success while it had measured failures. Whether a run is green is
  * a decision, so the decision lives in one place that a test can pin.
  */
-export const sweepOutcome = ({ verdict = null, failures = 0, emptyPages = [] } = {}) => {
+export const sweepOutcome = ({ verdict = null, failures = 0, emptyPages = [], unreadPages = [] } = {}) => {
   // A page that rendered nothing, or an element below the floor, is a measurement of something
   // that is wrong. Silence is not: it is a measurement that did not happen.
   if (failures > 0) return "fail";
-  if (Array.isArray(emptyPages) && emptyPages.length > 0) return "fail";
+  const empty = Array.isArray(emptyPages) ? emptyPages.length : 0;
+  const unread = Array.isArray(unreadPages) ? unreadPages.length : 0;
+  // ONE PAGE THAT DID NOT RENDER IS NOT A REGRESSION WHEN THE HOST WAS REFUSING PAGES, 2026-12-22.
+  //
+  // Run 51105379564 swept eight pages, took two 503s from the host, and found /en/videos with
+  // zero text elements. Nothing on any page was below the floor. This helper called the empty
+  // page a fail, the workflow published verdict=fail, and the rollback took the newest code off
+  // production over a page nobody had measured as wrong - the likeliest reason it rendered
+  // nothing is the same switch that refused the other two pages a few seconds earlier.
+  //
+  // The rule now: an empty page still fails the run when the sweep got a clean look at the site,
+  // and is unmeasured when that same sweep was already refused pages, because then it is the
+  // refusal wearing a 200. A below-floor element fails either way: that one was read.
+  if (empty > 0 && unread === 0) return "fail";
   const silence = Array.isArray(verdict?.reasons) ? verdict.reasons : [];
   // verdict.fail with no reasons is still a failed verdict, and it must never read as green: the
   // old helper returned 1 on the flag alone, and an older caller that only sets the flag would
   // otherwise pass here. Silence is the default reading of that flag.
-  if (silence.length > 0 || verdict?.fail === true) return "unmeasured";
+  if (empty > 0 || silence.length > 0 || verdict?.fail === true) return "unmeasured";
   return "pass";
 };
 
-export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null, kind = null } = {}) => {
-  const outcome = kind ?? sweepOutcome({ verdict, failures, emptyPages });
+export const sweepExitCode = ({ failures = 0, emptyPages = [], unreadPages = [], verdict = null, kind = null } = {}) => {
+  // The unread pages are forwarded, not dropped: a caller that names the pages the host refused
+  // is the only caller that can tell an empty page apart from a refused one.
+  const outcome = kind ?? sweepOutcome({ verdict, failures, emptyPages, unreadPages });
   // Unmeasured keeps its own code and still fails closed. A run that could not read the pages
   // must not be green, and a reader of the log must not have to work out whether it was green
   // for the right reason: 2 says "the host would not let me measure", 1 says "I measured, and
