@@ -1142,3 +1142,28 @@ flat, 0.315 against 0.303 strong, ranges overlapping almost completely. The two 
 and the accepted one, did differ - flat 0.567 vs 0.520, strong 0.288 vs 0.354 - but one pair that separates is not a
 family that separates, and a check built on it would refuse good plates in both families. A check that refuses good
 plates is worse than no check, so this one is recorded and not wired in.
+
+## The record said night, and the picture said morning
+
+On 22 December the store reached 200 plates, and then a question about which subject/hour pairs were still free
+turned up the answer: **every derived scene in the catalogue was catalogued as subject "place" and time of day
+"night".** Not most of them. All of them, because `scenes-from-plates.mjs` wrote those two values as hardcoded
+defaults on every row it created, and nothing ever overwrote them.
+
+The pictures were right and the record was wrong, which is the worse of the two failures to notice. The wrong record
+is what a picker filters on, what a "do not repeat a world" rule compares, and what a later reader trusts instead of
+opening the file. It also produced a false finding: a measurement of which subject/hour pairs the store had used came
+back "71 pairs, the space is nearly exhausted", and that number was largely the default counting itself.
+
+The fix reads the plate's own name. Plate files are named `<family>-<noun>-<hour>`, the hour is a closed set of five,
+and the subject is mapped onto the vocabulary the catalogue already uses rather than inventing a noun per file - a
+fragmented vocabulary groups nothing. `--remeta` rewrites existing rows without re-rendering anything, because the
+measurement belongs to the picture and does not change because the record was wrong about the hour.
+
+After the rewrite: 268 of 411 rows changed, hours went from 411 night to night 74 / dusk 42 / dawn 30 / morning 28 /
+day 26, subjects from 234 "place" to fifteen real nouns, and the pair count fell from a claimed 71 to a true 63.
+Sequences stayed clean: 67 sequences, 228 plate placements, zero back-to-back repeats, zero within-sequence
+duplicates. Every check passed before and after.
+
+The lesson is not "fix the metadata". It is that **a default written by a generator is a claim about the world that
+nobody re-reads.** The plate check measures the pixels; nothing measured the words beside them.
