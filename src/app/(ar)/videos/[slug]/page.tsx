@@ -8,6 +8,7 @@ import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/servic
 import { ServiceError } from '@/lib/types/common';
 import { readVideoContentKind } from '@/features/videos/services/video-content-kind';
 import { readRequestLocaleSlot } from '@/lib/i18n/locale-slot';
+import { t } from "@/lib/i18n/messages";
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
@@ -152,15 +153,19 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const { slug } = await params;
   const read = await readVideo(slug);
   if (read.kind === "unavailable") {
+    // The English route renders this page through withEnglishLocale, so the card's words follow the
+    // request's locale. They used to be Arabic literals, which made an English page apologise in Arabic -
+    // measured in a browser on 22 December: the card rendered, was legible, and was in the wrong language.
+    const unavailableLocale = readRequestLocaleSlot() === "en" ? "en" : "ar";
     return (
       <Container className="py-16">
         <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
-          <h1 className="text-xl font-bold text-brand-gold">الفيديو غير متاح مؤقتًا</h1>
+          <h1 className="text-xl font-bold text-brand-gold">{t(unavailableLocale, "videos.detail.unavailable.title")}</h1>
           <p className="text-sm leading-6 text-brand-cream/70">
-            تعذر تحميل هذا الفيديو الآن. هذا ليس خطأ في الرابط — حاول مرة أخرى بعد قليل.
+            {t(unavailableLocale, "videos.detail.unavailable.body")}
           </p>
           <Link href="/videos" className="inline-block text-sm font-semibold text-brand-gold underline">
-            العودة إلى الأفلام
+            {t(unavailableLocale, "videos.detail.unavailable.back")}
           </Link>
         </Card>
       </Container>

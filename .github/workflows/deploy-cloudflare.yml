@@ -2136,9 +2136,19 @@ jobs:
       # No token and no network: the page is served from disk on an ephemeral port.
       - name: Contrast instrument, fixture page
         if: ${{ !cancelled() }}
+        timeout-minutes: 10
         run: |
           set -euo pipefail
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           node scripts/contrast-fixture-check.mjs
 
       - name: Contrast sweep on the deployed commit
@@ -2191,7 +2201,16 @@ jobs:
           cap=$((120 + 30 * scope_count))
           [ "$cap" -lt 480 ] && cap=480
           echo "Scope is ${scope_count} page(s), so the sweep's cap is ${cap}s."
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
           # the gate reported every one as unmeasured, so the net could not fail. The Worker's
@@ -3097,7 +3116,16 @@ jobs:
           SWEEP_EMIT_ALL: "1"
         run: |
           set -uo pipefail
-          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # A browser install that fails is not a tolerated failure: without a browser the
+          # measurement cannot run. `|| true` here produced a step that could hang forever while
+          # claiming to tolerate failure - on 2026-12-22 this line sat for eighteen minutes, held
+          # the deploy concurrency group (one group per ref, cancel-in-progress false) and blocked
+          # the next dispatch behind it. Fail in minutes instead, and say why.
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this contrast measurement cannot run. Failing rather than hanging: a net that cannot run in CI has to be run where it can, and it must not hold the deploy queue while it waits."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
           # The sweep exits non-zero whenever a page carries a known below-floor element, which is
           # the normal state of the backlog; the file it writes is what matters.
           node scripts/contrast-sweep.mjs || true
