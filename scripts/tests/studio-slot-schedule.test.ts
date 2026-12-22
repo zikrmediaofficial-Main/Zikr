@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { dueDispatches } from "../../src/features/videos/services/publish-slot-schedule";
 import {
+  countRequestsByType,
   dayModes,
   minuteOfLocalTime,
   resolveProgrammeSlotTime,
@@ -156,5 +157,20 @@ assert.match(schedulerSource, /typedMinutesForWeekday\(/, "the scheduler must re
 assert.match(schedulerSource, /studio_type_settings\?select=type_slug,generation_lead_minutes,active/,
   "the scheduler must read the per-type lead");
 assert.match(schedulerSource, /leadMinutes: effectiveLead/, "the per-type lead must reach the plan it judges");
+
+// A type's own daily target is counted from rows the worker already reads, and a failed row is not a film.
+const counted = countRequestsByType([
+  { category: "quran", status: "completed" },
+  { category: "quran", status: "failed" },
+  { category: "hadith", status: "queued" },
+  { category: null, status: "completed" },
+  { category: "dua", status: "cancelled" },
+]);
+assert.equal(counted.get("quran"), 1, "a failed request does not spend the type's day");
+assert.equal(counted.get("hadith"), 1);
+assert.equal(counted.get("dua"), undefined, "a cancelled request is not a film either");
+assert.equal(counted.size, 2);
+assert.match(workerSource, /studio_type_settings\?select=type_slug,daily_target,active/, "the worker must read the per-type target");
+assert.match(workerSource, /perTypeToday/, "the worker must count today's films per type");
 
 console.log("✅ A type's publish times and its own lead become the scheduler's plans, and nothing else changes.");
