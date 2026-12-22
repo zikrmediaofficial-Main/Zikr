@@ -13,6 +13,7 @@ source_kind: transmitted
 source_citation: صحيح البخاري ٦٤٥
 characters: 
 premise: أول صلاة
+cast: none
 ---
 
 أول مرة

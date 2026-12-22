@@ -32,6 +32,8 @@ export type StudioSeriesRow = {
   cadence: string | null;
   character_ids: string[];
   description: string | null;
+  /** Declarations a series makes about itself. `castDesign: "none"` means castless on purpose. */
+  metadata?: { castDesign?: string; [key: string]: unknown } | null;
 };
 
 export type StudioScenarioRow = {
@@ -165,6 +167,20 @@ export function planNextEpisode(input: {
 
   const scenario = approved[0];
   const cast = Array.isArray(series.character_ids) ? series.character_ids : [];
+
+  // An empty cast is two different facts. A documentary that films people at work has no drawn cast
+  // and is complete; a drawn series with nobody written is a gap. Without the declaration on the row
+  // the two look identical, so the declaration is what separates them - and its absence is a refusal
+  // that says which one is missing, not a silent pass.
+  const castlessByDesign = cast.length === 0 && series.metadata?.castDesign === "none";
+  if (cast.length === 0 && !castlessByDesign) {
+    return {
+      ...base,
+      ok: false,
+      reason: `«${series.name_ar}»: الشخصيات مش مكتوبة، والمسلسل مش معلن إنه من غير شخصيات. يا تتكتب شخصياته، يا يتكتب في السيناريو إنه من غيرها بالتصميم.`,
+    };
+  }
+
   const incomplete = input.readiness
     .filter((row) => cast.includes(row.character_id) && row.complete === false)
     .map((row) => row.name_ar);

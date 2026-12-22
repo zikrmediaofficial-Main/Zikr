@@ -151,6 +151,9 @@ function sqlForEntry(entry) {
       `${quote(meta.type_slug)}, ${quote(meta.format ?? "story")}, 'active', ${jsonb({
         sourceKind: meta.source_kind ?? "invented",
         ...(meta.source_citation ? { sourceCitation: meta.source_citation } : {}),
+        // `cast: none` in the front matter is the series saying it is castless on purpose, which is
+        // what lets the planner tell a documentary from a drawn series whose cast was never written.
+        ...(meta.cast === "none" ? { castDesign: "none" } : {}),
         episodeOne: entry.file,
       })})\n` +
       "ON CONFLICT (slug) DO NOTHING;",
