@@ -831,6 +831,149 @@ jobs:
             exit 1
           done
 
+      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
+      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
+      # put it there - and no deploy ever did. The repository secret exists and the publish job
+      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
+      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
+      #
+      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
+      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
+      # token with more scope would not have helped - the missing thing was this binding.
+      #
+      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
+      # rather than leaving a publish that looks like it did not happen.
+      - name: Provision the cache purge secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
+          fi
+          if [ -z "$CACHE_PURGE_SECRET" ]; then
+            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
+            exit 1
+          fi
+          # The secret is trimmed on the way in and the publisher trims on the way out
+          # (publish-cache-retirement.ts), so a trailing newline in the repository secret cannot
+          # become a length mismatch that the Worker reports as "forbidden" - a 403 that looks like
+          # a wrong secret and is really one byte of whitespace.
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          if [ -z "$secret_value" ]; then
+            echo "::error::CACHE_PURGE_SECRET is whitespace only once trimmed, so no purge could ever match it."
+            exit 1
+          fi
+          # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
+          # hardcoded name here is a deploy that provisions a script nobody serves: the binding
+          # lands on a Worker that answers nothing, and every purge keeps getting the old value.
+          worker_name="$(jq -r '.name' wrangler.jsonc)"
+          if [ -z "$worker_name" ] || [ "$worker_name" = "null" ]; then
+            echo "::error::wrangler.jsonc names no worker, so the purge secret has nowhere to go."
+            exit 1
+          fi
+          jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker_name/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
+          rm -f /tmp/purge-secret.json
+          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
+            echo "::error::The worker did not accept the cache purge secret."
+            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
+            exit 1
+          fi
+          echo "CACHE_PURGE_SECRET is set on the $worker_name worker, so a publish can purge what it changed."
+
+      # The measurement, in the deploy path where a failure is a failed deploy rather than a
+      # mystery on a Tuesday. A publish cannot prove this on its own: it needs the database, and it
+      # only runs when something is due. This posts to the Worker's own purge route with the value
+      # this deploy just wrote and requires 200, which separates "the secret is right" from "the
+      # secret is on the wrong script" without a publish and without Supabase.
+      - name: Purge the cache with the secret this deploy just wrote
+        env:
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+        run: |
+          set -euo pipefail
+          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          site="${SITE_URL%/}"
+          code="$(curl -sS -o /tmp/purge-smoke.json -w '%{http_code}' \
+            -X POST "$site/api/internal/cache/purge" \
+            -H 'content-type: application/json' \
+            -H "x-zikr-cache-purge: $secret_value" \
+            -d '{"paths":["/__deploy-purge-smoke"]}')"
+          body="$(head -c 300 /tmp/purge-smoke.json 2>/dev/null || true)"
+          rm -f /tmp/purge-smoke.json
+          case "$code" in
+            200) echo "The cache purge route accepted the secret this deploy wrote (200)." ;;
+            403) echo "::error::The purge route refused the secret this deploy just wrote (403 forbidden). The Worker holds a different value than the one written here - check that wrangler.jsonc's name is the script that serves $site."; exit 1 ;;
+            404) echo "::error::The purge route reported no binding at all (404). The secret did not reach the serving Worker."; exit 1 ;;
+            *) echo "::error::The cache purge smoke test returned HTTP $code: $body"; exit 1 ;;
+          esac
+
+      # The Worker's page cache is a second store, and the purge below does not reach it.
+      # caches.default is keyed on cacheKeyFor(url, version), where the version is the row in
+      # public.content_cache_version (id 'public-pages'), and until 2026-12-20 only a PUBLISH
+      # bumped that row. So a deploy changed the rendering code while the Worker kept serving
+      # pages rendered by the previous code, under an unchanged token, for up to the 24 hour
+      # detail TTL. Measured 2026-12-20: a missing film, a hidden film and a non-public dua all
+      # answered 200 with an 82 KB page carrying public, max-age=86400, and the deploy that fixed
+      # them could not retire those entries.
+      #
+      # The order is the mechanism, so it is pinned here and must stay this way:
+      #   1. the Worker is already live - the Deploy step above ran and its probes passed;
+      #   2. bump the token: every entry becomes unreachable and re-renders on its next request;
+      #   3. wait past the 60 s memo in worker.ts cacheVersion. A purge and warm that run inside
+      #      that window read the OLD token and repopulate the cache that was just retired;
+      #   4. purge the edge (the next step), then warm it.
+      # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
+      # looks clean and serves stale pages, which is the failure this step exists to end.
+      - name: Retire the Worker page cache for this build
+        # Gated on the deploy, not on the run. On 2026-12-20 at 04:38Z the deploy was skipped and
+        # this step ran anyway, so a build that never shipped bumped the live content_cache_version
+        # and the next step purged the edge for it. A cache retirement is a change to production:
+        # it may only happen on the strength of a deploy that actually went out. The rollback step
+        # below already reads the deploy this way; this is the same gate for the same reason.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
+          # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
+          # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
+          # deploy cannot report success while the cache still serves the previous build.
+          node scripts/ci/bump-cache-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
+          # the warm below act on the new token instead of repopulating the retired one.
+          sleep 65
+
+      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
+      # so the cache is cleared on every deploy and the guard immediately below
+      # warms it again, followed by the broad warm two steps later. Purge before the
+      # warm, never after: purging after the warm would hand visitors a cold Worker,
+      # which is the 1102 burst the guard exists to prevent.
+      - name: Purge the edge cache
+        # Same gate as the retirement above: a purge of production for a build that was never
+        # deployed clears a cache nobody asked to clear, and on 2026-12-20 it did exactly that
+        # five seconds before two paths and /search answered 503.
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
+            exit 1
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
+
       # The upload above is not proof that the Worker answers. On 19 December at 13:55:36Z a deploy
       # uploaded a version whose fetch handler threw on its first line: every request the edge cache
       # did not already hold answered 500 with a 17-byte "error code: 1101", and every guard in this
@@ -1344,89 +1487,6 @@ jobs:
           fi
           echo "GEMINI_API_KEY is set on the zikr worker."
 
-      # Publishing a film bumps a cache version and then asks the Worker to purge the paths that
-      # show it. That route is guarded by CACHE_PURGE_SECRET, which the Worker only has if a deploy
-      # put it there - and no deploy ever did. The repository secret exists and the publish job
-      # presents it, so the purge was refused by the Worker it was aimed at: "purge is not
-      # configured" (404) when the binding is absent, "forbidden" (403) when the two values differ.
-      #
-      # This is the Worker's own cache, not the Cloudflare edge: /api/internal/cache/purge deletes
-      # from caches.default by cache key. So no Cloudflare API purge permission is involved and a
-      # token with more scope would not have helped - the missing thing was this binding.
-      #
-      # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
-      # rather than leaving a publish that looks like it did not happen.
-      - name: Provision the cache purge secret
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Required Cloudflare credentials are missing from this step."
-            exit 1
-          fi
-          if [ -z "$CACHE_PURGE_SECRET" ]; then
-            echo "::error::CACHE_PURGE_SECRET is not set in this repository, so a published change cannot be purged and a visitor keeps the old page."
-            exit 1
-          fi
-          # The secret is trimmed on the way in and the publisher trims on the way out
-          # (publish-cache-retirement.ts), so a trailing newline in the repository secret cannot
-          # become a length mismatch that the Worker reports as "forbidden" - a 403 that looks like
-          # a wrong secret and is really one byte of whitespace.
-          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
-          if [ -z "$secret_value" ]; then
-            echo "::error::CACHE_PURGE_SECRET is whitespace only once trimmed, so no purge could ever match it."
-            exit 1
-          fi
-          # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
-          # hardcoded name here is a deploy that provisions a script nobody serves: the binding
-          # lands on a Worker that answers nothing, and every purge keeps getting the old value.
-          worker_name="$(jq -r '.name' wrangler.jsonc)"
-          if [ -z "$worker_name" ] || [ "$worker_name" = "null" ]; then
-            echo "::error::wrangler.jsonc names no worker, so the purge secret has nowhere to go."
-            exit 1
-          fi
-          jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker_name/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/purge-secret.json > /tmp/purge-secret-response.json
-          rm -f /tmp/purge-secret.json
-          if ! jq -e '.success == true' /tmp/purge-secret-response.json > /dev/null; then
-            echo "::error::The worker did not accept the cache purge secret."
-            jq -r '.errors[]?.message' /tmp/purge-secret-response.json
-            exit 1
-          fi
-          echo "CACHE_PURGE_SECRET is set on the $worker_name worker, so a publish can purge what it changed."
-
-      # The measurement, in the deploy path where a failure is a failed deploy rather than a
-      # mystery on a Tuesday. A publish cannot prove this on its own: it needs the database, and it
-      # only runs when something is due. This posts to the Worker's own purge route with the value
-      # this deploy just wrote and requires 200, which separates "the secret is right" from "the
-      # secret is on the wrong script" without a publish and without Supabase.
-      - name: Purge the cache with the secret this deploy just wrote
-        env:
-          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
-        run: |
-          set -euo pipefail
-          secret_value="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
-          site="${SITE_URL%/}"
-          code="$(curl -sS -o /tmp/purge-smoke.json -w '%{http_code}' \
-            -X POST "$site/api/internal/cache/purge" \
-            -H 'content-type: application/json' \
-            -H "x-zikr-cache-purge: $secret_value" \
-            -d '{"paths":["/__deploy-purge-smoke"]}')"
-          body="$(head -c 300 /tmp/purge-smoke.json 2>/dev/null || true)"
-          rm -f /tmp/purge-smoke.json
-          case "$code" in
-            200) echo "The cache purge route accepted the secret this deploy wrote (200)." ;;
-            403) echo "::error::The purge route refused the secret this deploy just wrote (403 forbidden). The Worker holds a different value than the one written here - check that wrangler.jsonc's name is the script that serves $site."; exit 1 ;;
-            404) echo "::error::The purge route reported no binding at all (404). The secret did not reach the serving Worker."; exit 1 ;;
-            *) echo "::error::The cache purge smoke test returned HTTP $code: $body"; exit 1 ;;
-          esac
-
       # The /videos page renders the channel's videos from youtube_feed_cache, and
       # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
       # configured:false and renders nothing, so that cache froze on 2026-12-04 while
@@ -1732,66 +1792,6 @@ jobs:
         if: always()
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
-
-      # The Worker's page cache is a second store, and the purge below does not reach it.
-      # caches.default is keyed on cacheKeyFor(url, version), where the version is the row in
-      # public.content_cache_version (id 'public-pages'), and until 2026-12-20 only a PUBLISH
-      # bumped that row. So a deploy changed the rendering code while the Worker kept serving
-      # pages rendered by the previous code, under an unchanged token, for up to the 24 hour
-      # detail TTL. Measured 2026-12-20: a missing film, a hidden film and a non-public dua all
-      # answered 200 with an 82 KB page carrying public, max-age=86400, and the deploy that fixed
-      # them could not retire those entries.
-      #
-      # The order is the mechanism, so it is pinned here and must stay this way:
-      #   1. the Worker is already live - the Deploy step above ran and its probes passed;
-      #   2. bump the token: every entry becomes unreachable and re-renders on its next request;
-      #   3. wait past the 60 s memo in worker.ts cacheVersion. A purge and warm that run inside
-      #      that window read the OLD token and repopulate the cache that was just retired;
-      #   4. purge the edge (the next step), then warm it.
-      # A bump before the Worker is live, or a warm inside the memo window, produces a deploy that
-      # looks clean and serves stale pages, which is the failure this step exists to end.
-      - name: Retire the Worker page cache for this build
-        # Gated on the deploy, not on the run. On 2026-12-20 at 04:38Z the deploy was skipped and
-        # this step ran anyway, so a build that never shipped bumped the live content_cache_version
-        # and the next step purged the edge for it. A cache retirement is a change to production:
-        # it may only happen on the strength of a deploy that actually went out. The rollback step
-        # below already reads the deploy this way; this is the same gate for the same reason.
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
-        env:
-          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
-          # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
-          # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
-          # deploy cannot report success while the cache still serves the previous build.
-          node scripts/ci/bump-cache-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-          # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
-          # the warm below act on the new token instead of repopulating the retired one.
-          sleep 65
-
-      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
-      # so the cache is cleared on every deploy and the guard immediately below
-      # warms it again, followed by the broad warm two steps later. Purge before the
-      # warm, never after: purging after the warm would hand visitors a cold Worker,
-      # which is the 1102 burst the guard exists to prevent.
-      - name: Purge the edge cache
-        # Same gate as the retirement above: a purge of production for a build that was never
-        # deployed clears a cache nobody asked to clear, and on 2026-12-20 it did exactly that
-        # five seconds before two paths and /search answered 503.
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
-        run: |
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
-            exit 1
-          fi
-          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
