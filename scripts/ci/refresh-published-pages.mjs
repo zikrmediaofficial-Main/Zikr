@@ -141,6 +141,59 @@ function databaseBumpRunner() {
 }
 
 /**
+ * The Worker's copy of the token.
+ *
+ * The Worker reads the version from D1, not from Supabase (src/lib/cache-version-d1.ts), so a bump
+ * that lands only in the database retires nothing. Measured on 2026-12-22: D1 held 1797715901725
+ * from 20 December while Supabase held 1797889666145 from 21 December - a day apart, and invisible,
+ * because every publish since had bumped a token the Worker never reads.
+ *
+ * The same value goes to both, Supabase first, because the publisher owns that row and D1 is a
+ * projection of it. A D1 write that fails is loud and does not fail the publish: the page is still
+ * published, and the next bump or the 24h TTL retires it.
+ */
+async function bumpD1CacheVersion(version, fetchImpl = fetch) {
+  const token = (process.env.CLOUDFLARE_API_TOKEN ?? "").trim();
+  const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
+  // The queue database the Worker's CACHE_DB binding points at. Not a secret, and overridable.
+  const database = (process.env.D1_CACHE_DATABASE_ID ?? "148404f8-686e-49b0-bdf1-f885377c1e41").trim();
+  if (!token || !account) {
+    console.error(
+      "[refresh] CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set, so the Worker's D1 copy of the cache version was NOT bumped: it keeps its old token and pages retire on the TTL instead",
+    );
+    return null;
+  }
+  const stamp = Number(version);
+  if (!Number.isFinite(stamp)) {
+    console.error(`[refresh] refusing to write a non-numeric cache version (${String(version)}) to D1`);
+    return null;
+  }
+  const sql =
+    "update content_cache_version set version = " +
+    Math.trunc(stamp) +
+    ", updated_at = '" +
+    new Date(stamp).toISOString() +
+    "' where id = 'public-pages'";
+  const response = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ sql }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.success) {
+    const detail = body?.errors?.[0]?.message ?? `HTTP ${response.status}`;
+    console.error(`[refresh] the D1 copy of the cache version was NOT bumped (${detail}); the Worker keeps its old token and pages retire on the TTL instead`);
+    return null;
+  }
+  const changes = Number(body?.result?.[0]?.meta?.changes ?? 0);
+  if (!(changes > 0)) {
+    console.error("[refresh] the D1 cache version bump matched no row in content_cache_version (id='public-pages'); the Worker keeps its old token");
+    return null;
+  }
+  return String(stamp);
+}
+
+/**
  * Render each changed page once, after the bump.
  *
  * A page that will not warm is reported by path and does not fail the publish: the page
@@ -227,6 +280,12 @@ async function main() {
 
   const version = await bumpCacheVersion({ supabaseUrl, serviceKey, sqlRunner: databaseBumpRunner() });
   console.log(`[refresh] cache version bumped to ${version}; every cached page re-renders on its next request`);
+  const workerVersion = await bumpD1CacheVersion(version);
+  console.log(
+    workerVersion
+      ? `[refresh] D1 cache version bumped to ${workerVersion}; the Worker's own key changes, so the pages actually retire`
+      : "[refresh] the Worker's D1 copy of the cache version is unchanged; pages will retire on the 24h TTL or the purge instead",
+  );
 
   const warm = await warmPaths({
     site,
@@ -239,7 +298,9 @@ async function main() {
       (warm.failed.length ? `; did not warm: ${warm.failed.slice(0, 5).join(", ")}` : ""),
   );
   await summarise(
-    `Published ${published.length} item(s); cache version bumped to ${version}; warmed ${warm.warmed} of ${paths.length} changed page(s).` +
+    `Published ${published.length} item(s); cache version bumped to ${version}` +
+      (workerVersion ? " and mirrored to D1" : " (D1 NOT bumped)") +
+      `; warmed ${warm.warmed} of ${paths.length} changed page(s).` +
       (warm.challenged.length ? ` ${warm.challenged.length} answered 403 and were not warmed.` : ""),
   );
 }
