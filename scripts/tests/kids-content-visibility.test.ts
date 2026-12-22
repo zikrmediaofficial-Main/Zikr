@@ -1193,4 +1193,38 @@ assert.match(publicVideoService, /metadata->>generator=eq\.zikr_internal_video_f
 assert.match(publicVideoService, /metadata->>kidsVideoQaStatus=eq\.passed/);
 assert.match(publicVideoService, /metadata->automatedVideoQa->>status=eq\.passed/);
 
+// ---------------------------------------------------- the story age gate, asserted both ways
+//
+// The owner approved the bundled stories on 2026-12-22 (Telegram message 223348354, «اه عادي»),
+// and that approval is recorded in the content file next to the stories it covers. Two directions,
+// because either one alone lets the gate rot: every bundled story now carries the flag, and a story
+// WITHOUT one is still refused - so a story added later cannot ride in on this approval.
+const bundledStories = kidsContent.filter((item) => item.type === "story");
+assert.ok(bundledStories.length > 0, "the bundle must hold stories, or this proves nothing");
+for (const story of bundledStories) {
+  assert.equal(
+    story.metadata?.age_appropriate,
+    true,
+    `the bundled story ${story.slug} must carry the approval flag itself rather than inherit it`,
+  );
+  assert.equal(
+    isKidsContentPubliclyVisible(story),
+    true,
+    `the bundled story ${story.slug} must be publicly visible: it carries a recorded approval`,
+  );
+}
+assert.equal(isKidsContentPubliclyVisible({ type: "story" }), false, "a story with no metadata must still be refused");
+assert.equal(isKidsContentPubliclyVisible({ type: "story", metadata: {} }), false, "a story with an empty metadata object must still be refused");
+assert.equal(isKidsContentPubliclyVisible({ type: "story", metadata: { age_appropriate: false } }), false, "a story explicitly marked not approved must be refused");
+assert.equal(
+  prepareKidsFallbackContent([{ slug: "later-story", type: "story" }]).length,
+  0,
+  "a story added later with no approval must not enter the bundled fallback",
+);
+// And the approval is recorded where the next reader finds it, rather than being an unexplained
+// true in a data file.
+const kidsContentSource = readFileSync("src/features/kids/data/content.ts", "utf8");
+assert.match(kidsContentSource, /223348354/, "the content file must name the message the approval came from");
+assert.match(kidsContentSource, /2026-12-22/, "the content file must carry the date of the approval");
+
 console.log("Kids content visibility and fallback contracts passed.");
