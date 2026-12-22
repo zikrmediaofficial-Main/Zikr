@@ -54,19 +54,42 @@ assert.ok(
   publishing.includes("onReject?: (entry: { id: string; reason: string; detail?: string }) => void"),
   "getPendingSocialPublishItems and claimPendingSocialPublishItems must accept onReject and pass it to the selection",
 );
-assert.ok(
-  publishing.includes("getPendingSocialPublishItems(limit, enabledPlatforms, onReject)"),
-  "claimPendingSocialPublishItems must forward onReject to getPendingSocialPublishItems, or the logger never sees a reason",
-);
-assert.ok(
-  publishing.includes("onReject,\n    });"),
-  "the final selection must be given onReject; the probe call inside hasEnoughCandidates must not be, or every row is reported twice",
-);
+
 
 // And the worker writes it down in a form a person reads.
+//
+// Asserted as a property, not as a spelling. This used to match one exact concatenation, so when the
+// line gained a `::warning::` prefix to become an annotation the guard failed while the behaviour it
+// defends was intact and better: a line per passed-over row, carrying the id and the reason, now
+// findable from the public API. A check pinned to a spelling reports on the spelling.
+//
+// What it holds instead: inside the claim call, a log line carries the row id and the reason, and it
+// is emitted as an annotation. It still fails if a row is passed over with no line at all, or if the
+// id or the reason drops out of it - those are the properties, and the wording is free.
+const claimCallback = worker.match(/claimPendingSocialPublishItems\([\s\S]{0,700}?\)\s*[;,]?\s*\}/);
+assert.ok(claimCallback, "the worker must call claimPendingSocialPublishItems with a callback");
+const rejectionLine = claimCallback[0].match(/console\.log\(([\s\S]{0,400}?)\);/);
+assert.ok(rejectionLine, "the claim callback must log a line for a passed-over row, or the reason is recorded nowhere");
+const logged = rejectionLine[1];
+assert.ok(logged.includes("entry.id"), "the passed-over row's line must carry its id, or nobody can find the row");
+assert.ok(logged.includes("entry.reason"), "the passed-over row's line must carry the reason, or the line explains nothing");
 assert.ok(
-  worker.includes('"[social-worker] not claimed: " + entry.id + " reason " + entry.reason'),
-  "the worker must log one line per passed-over row with its id and reason",
+  /::(?:warning|notice|error)::/.test(logged),
+  "the passed-over row's line must be a workflow annotation, or it is only visible in a step log that answers 403 signed out",
+);
+
+// The same shape, elsewhere in this file: two assertions that pinned exact source text with exact
+// whitespace. They are tolerant of reformatting now, because a guard that breaks when a line is
+// rewrapped is testing the formatter.
+assert.match(
+  publishing,
+  /getPendingSocialPublishItems\(\s*limit,\s*enabledPlatforms,\s*onReject\s*\)/,
+  "claimPendingSocialPublishItems must forward onReject to getPendingSocialPublishItems, or the logger never sees a reason",
+);
+assert.match(
+  publishing,
+  /onReject,\s*\}\);\s*$/m,
+  "the final selection must be given onReject; the probe call inside hasEnoughCandidates must not be, or every row is reported twice",
 );
 
 console.log("Social claim reason contract passed: the verdict is derived from the reason, every drop path reports, and the worker writes the reason down.");
