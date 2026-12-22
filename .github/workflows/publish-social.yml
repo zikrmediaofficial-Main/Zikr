@@ -371,6 +371,29 @@ jobs:
           set -o pipefail
           pnpm content:publish 2>&1 | tee /tmp/publish.log
 
+      # The site publisher rides this workflow, so this workflow owes the cache bump as well as the
+      # rebuild. It had the rebuild and not the bump, which means a row published here could be live
+      # and invisible: the Worker keys its page cache on content_cache_version, and nothing in this
+      # file wrote that row. Complementary to the build-commit key - a deploy rotates the key by
+      # itself, and this bump is what retires the cache for a publish BETWEEN deploys.
+      #
+      # It must not fail the publish. A published film behind a stale cache is recoverable on the
+      # next bump or the TTL; a publish rolled back by its own cache step is not. The script says
+      # loudly which of the two rows it did not write.
+      - name: Retire the cache and warm the pages this run changed
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          PUBLISHED_ITEMS: /tmp/published-items.json
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/refresh-published-pages.mjs
+
       - name: Run automated-QA social queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
