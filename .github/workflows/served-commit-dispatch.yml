@@ -3,15 +3,27 @@ name: ZIKR Served Commit Dispatch
 # The served-commit check has existed since 2026-12-17 and it fired correctly at 15:02 on
 # 2026-12-18 - and nothing happened for half an hour, because nothing was wired to it.
 #
-# This is the wire. It does NOT add a push trigger: every deploy window is what pushes the public
-# Worker over its CPU limit (0.2-1% of requests failed in quiet hours against 10.9% inside a window
-# on 2026-12-18), so one window per gap is the point, and an automatic deployer has to be more
-# careful than a person rather than less. The five guards, with their thresholds, live in
-# scripts/lib/dispatch-decision.mjs and are asserted in scripts/tests/dispatch-if-unshipped.test.mjs:
+# The wire was wrong. Until 2026-12-22 this job DISPATCHED deploy-cloudflare whenever production
+# stopped serving main, and the owner had asked on 2026-12-16 that merging stop deploying until he
+# says the word. The hold had been implemented by deleting the deploy workflow's push trigger, which
+# stopped the accident and left this cron opening a deploy window every half hour by another road.
+# Six merges on 2026-12-22 were read as "merged but not live because the deploy is held" while this
+# job was dispatching deploys all day. A hold that one cron can walk around is not a hold.
+#
+# What it does now, in the same job on the same cron with the same freshness check: when production
+# stops serving main it keeps ONE open issue labelled `deploy-needed`, carrying main's tip, the
+# served commit, this run's URL, and what the deploy guards say about whether a dispatch would be
+# safe right now. It edits that issue in place rather than filing a new one every half hour, and it
+# closes it when production serves main again. It never dispatches a deploy. A deliberate dispatch
+# still works, because deploy-cloudflare.yml's workflow_dispatch trigger is untouched.
+#
+# The five guards still live in scripts/lib/dispatch-decision.mjs and are still asserted in
+# scripts/tests/dispatch-if-unshipped.test.mjs. They no longer decide whether a deploy happens; they
+# describe, on the issue, why a deploy would or would not be safe if a person dispatched one:
 #   1. an unreadable answer is not a gap;
 #   2. never while a deploy is queued or running;
 #   3. never a commit whose own deploy attempt already failed (that is broken, not missing);
-#   4. at most two dispatches in 24 hours;
+#   4. at most two automatic dispatches in 24 hours;
 #   5. never into an elevated error window, and never when the window cannot be judged.
 on:
   schedule:
@@ -20,7 +32,12 @@ on:
 
 permissions:
   contents: read
-  actions: write
+  # Read the deploy runs the guards need. Not write: this job cannot dispatch a deploy any more,
+  # and a permission it does not need is a door left open for a future edit.
+  actions: read
+  # File, edit and close the single deploy-due issue. Without this the run fails loudly below
+  # rather than going green with nowhere to say what it found.
+  issues: write
 
 concurrency:
   group: served-commit-dispatch
@@ -28,7 +45,7 @@ concurrency:
 
 jobs:
   decide:
-    name: Dispatch the deploy only when it is safe
+    name: Record the deploy that is owed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,20 +62,19 @@ jobs:
         run: |
           set -euo pipefail
           # An empty token does not fail on its own: the script below exits non-zero with a line
-          # nobody reads, and the repository stops deploying while every other check stays green.
-          # This job's whole purpose is that a merge reaches production without a person
-          # remembering to deploy it, so it fails here, loudly, if it cannot authenticate.
+          # nobody reads, and the repository stops reporting the gap while every other check stays
+          # green. This job's whole purpose is that the owner hears that a deploy is owed, so it
+          # fails here, loudly, if it cannot authenticate.
           if [ -z "${GH_TOKEN}" ]; then
-            echo "::error::GH_TOKEN is empty. This job cannot read or dispatch a deploy, so nothing merged to main would deploy. Refusing to report anything but failure."
+            echo "::error::GH_TOKEN is empty. This job cannot read the gap or write the deploy-due issue, so nothing would tell anyone that production is behind main. Refusing to report anything but failure."
             exit 1
           fi
-          echo "token present; the dispatch guards may run"
-      - name: Decide and dispatch
+          echo "token present; the gap can be read and recorded"
+      - name: Decide and record
         env:
           # github.token, not a repository secret: a secret that is rotated or removed turns this
-          # job into a green-looking no-deployer. workflow_dispatch is the documented exception to
-          # the rule that GITHUB_TOKEN-triggered events start no new run, so this token can
-          # dispatch the deploy. permissions already grant actions: write.
+          # job into a green-looking notifier that cannot notify. The token needs issues: write to
+          # keep the deploy-due issue, and actions: read to see the deploy runs.
           GH_TOKEN: ${{ github.token }}
           SERVED_BASE_URL: https://zikrmediaofficial.dpdns.org
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
