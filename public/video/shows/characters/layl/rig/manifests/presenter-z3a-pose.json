@@ -2,8 +2,8 @@
  "id": "hikayat-salem-ep1-presenter-z3a-pose",
  "out": "outputs/presenter-z3a-pose.mp4",
  "plates": {
-  "wide": "public/video/shows/characters/layl/rig/inputs/plates/plate-wide-4k.png",
-  "medium": "public/video/shows/characters/layl/rig/inputs/plates/plate-medium-4k.png"
+  "wide": "assets/characters/layl/rig/inputs/plates/plate-wide-4k.png",
+  "medium": "assets/characters/layl/rig/inputs/plates/plate-medium-4k.png"
  },
  "character": {
   "bust": "assets/characters/layl/rig/layl-mouth-neutral-1024.png",
@@ -108,20 +108,20 @@
   "turn_empty": 560
  },
  "audio": {
-  "z3-1": "public/video/shows/characters/layl/rig/inputs/narration/z3-1-f8d198b3.wav",
-  "z3-2": "public/video/shows/characters/layl/rig/inputs/narration/z3-2-a5d37739.wav",
-  "z3-3": "public/video/shows/characters/layl/rig/inputs/narration/z3-3-8ce5b8ff.wav",
-  "z4-1": "public/video/shows/characters/layl/rig/inputs/narration/z4-1-b9b3a572.wav",
-  "z5-1": "public/video/shows/characters/layl/rig/inputs/narration/z5-1-f5a04b51.wav",
-  "f2-1": "public/video/shows/characters/layl/rig/inputs/narration/f2-1-c51a21c3.wav",
-  "f2-2": "public/video/shows/characters/layl/rig/inputs/narration/f2-2-7e1ab9a7.wav",
-  "f3-1": "public/video/shows/characters/layl/rig/inputs/narration/f3-1-598fcbb2.wav"
+  "z3-1": "assets/characters/layl/rig/inputs/narration/z3-1-f8d198b3.wav",
+  "z3-2": "assets/characters/layl/rig/inputs/narration/z3-2-a5d37739.wav",
+  "z3-3": "assets/characters/layl/rig/inputs/narration/z3-3-8ce5b8ff.wav",
+  "z4-1": "assets/characters/layl/rig/inputs/narration/z4-1-b9b3a572.wav",
+  "z5-1": "assets/characters/layl/rig/inputs/narration/z5-1-f5a04b51.wav",
+  "f2-1": "assets/characters/layl/rig/inputs/narration/f2-1-c51a21c3.wav",
+  "f2-2": "assets/characters/layl/rig/inputs/narration/f2-2-7e1ab9a7.wav",
+  "f3-1": "assets/characters/layl/rig/inputs/narration/f3-1-598fcbb2.wav"
  },
  "lines": [
   {
    "wav": "z3-1",
    "at": 0.4,
-   "track": "public/video/shows/characters/layl/rig/inputs/tracks/z3-1.json"
+   "track": "assets/characters/layl/rig/inputs/tracks/z3-1.json"
   }
  ],
  "shots": [

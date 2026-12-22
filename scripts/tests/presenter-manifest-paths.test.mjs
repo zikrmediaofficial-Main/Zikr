@@ -17,6 +17,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const RIG = "public/video/shows/characters/layl/rig";
+const ASSETS = "assets/characters/layl/rig";
 const manifests = readdirSync(join(RIG, "manifests")).filter((name) => name.endsWith(".json"));
 assert.ok(manifests.length >= 6, `expected the six presenter manifests, found ${manifests.length}`);
 
@@ -61,7 +62,7 @@ for (const { name, value } of referenced) {
 
 // The inputs themselves are in the tree, so a checkout has everything the rig reads.
 for (const dir of ["inputs/plates", "inputs/narration", "inputs/tracks"]) {
-  const full = join(RIG, dir);
+  const full = join(ASSETS, dir);
   assert.ok(existsSync(full), `${dir} must be in the repository`);
   assert.ok(readdirSync(full).length > 0, `${dir} must not be empty`);
 }
