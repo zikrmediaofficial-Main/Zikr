@@ -17,6 +17,13 @@ export const QURAN_MAX_NARRATION_SECONDS = 60;
 export const QURAN_AUTO_MAX_SPAN_AYAHS = 3;
 /** Where the join starts. Extension past this happens only when the measured span falls under the floor. */
 export const QURAN_SPAN_JOIN_START_AYAHS = 2;
+/**
+ * How far under the floor a chapter's recitation may come and still be a film on its own: the renderer holds
+ * the last frame and pads the audio with silence to reach the floor. Al-Fatiha is 58.8 seconds against a
+ * minute - 1.2 short - and recording an exception on the first surah of the mushaf, the one every reader opens
+ * first, is worse than holding the frame for a second.
+ */
+export const QURAN_FILM_TAIL_HOLD_SECONDS = 2;
 export const QURAN_MAX_SPAN_AYAHS = 3;
 
 export type QuranVerseSpan = { surahId: number; fromAyah: number; toAyah: number };

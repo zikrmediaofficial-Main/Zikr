@@ -79,7 +79,18 @@ assert.ok(api.includes('platformAudience: "general"'), "Layl episodes must use g
 
 const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 assert.ok(worker.includes('request.content?.programId === "dakitayn-ma3-layl"'), "only the canonical Layl program ID may receive the extended duration");
-assert.ok(worker.includes("resolveRenderDuration(audioDuration, TARGET_VIDEO_SECONDS, maxDurationSeconds)"), "the worker must apply the request-scoped duration contract");
+// The call grew a fourth argument: a floor the FILM must reach, which is the quran recitation floor for a
+// quran film and zero everywhere else. The contract is the same one - the request's own ceiling in the third
+// position - so this asserts the call and the floor it passes rather than the old one-line shape.
+const durationCall = worker.slice(worker.indexOf("resolveRenderDuration("), worker.indexOf("resolveRenderDuration(") + 400);
+assert.ok(
+  /resolveRenderDuration\(\s*audioDuration,\s*TARGET_VIDEO_SECONDS,\s*maxDurationSeconds,/.test(durationCall),
+  "the worker must apply the request-scoped duration contract",
+);
+assert.ok(
+  durationCall.includes('request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0'),
+  "and the floor it applies is the quran recitation floor, only for quran",
+);
 assert.ok(worker.includes("assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal)"), "the final media probe must enforce the same duration ceiling");
 assert.ok(worker.includes("requestedVisualTheme"), "the renderer must honor an allowed, server-pinned Layl theme");
 assert.ok(worker.includes("episode.visualBackground === content.visualBackground"), "the QA gate must verify each episode's canonical topic background");
