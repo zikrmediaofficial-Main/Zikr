@@ -280,13 +280,17 @@ export function listCuratedVideoSources(category: VideoSourceCategory | "other")
 }
 
 /**
- * Pick an adhkar source for a slot, honouring when the dhikr is said.
+ * The adhkar sources a slot may use, in the order the rotation offers them.
  *
  * The rotation alone is time-blind, which is how a morning request (adhkar-morning:11) came to
  * carry an entry whose text opened "من أذكار المساء". A slot with no eligible source fails
  * rather than falling back to whatever is first in the pool.
+ *
+ * The list, not only its first entry, because a dhikr that already has a film must not be filmed
+ * again under a new day's key: the seeder walks this order and takes the first dhikr with no film.
+ * One rotation, so the walk and the pick cannot disagree about which dhikr a slot starts on.
  */
-export function pickAdhkarSlotIndex(
+export function adhkarSlotCandidates(
   // Typed loosely on purpose: callers pass either the DB rows (VideoSource) or the curated
   // entries, and only the optional timeOfDay is read here. A structural parameter type made the
   // union of those two arrays fail to assign at the call site.
@@ -294,7 +298,7 @@ export function pickAdhkarSlotIndex(
   day: number,
   slot: number,
   timeOfDay: "morning" | "evening" | "general",
-): number {
+): number[] {
   const eligible = pool
     .map((item, index) => ({ item: item as { timeOfDay?: "morning" | "evening" | "any" }, index }))
     .filter(({ item }) => {
@@ -307,7 +311,20 @@ export function pickAdhkarSlotIndex(
         timeOfDay + " (or \"any\") before seeding; do not fall back to an unrelated dhikr.",
     );
   }
-  return eligible[(day * 16 + slot) % eligible.length].index;
+  const length = eligible.length;
+  // A negative day or slot must not index out of the array: the rotation is a position, not an offset.
+  const start = (((day * 16 + slot) % length) + length) % length;
+  return eligible.map((_, offset) => eligible[(start + offset) % length].index);
+}
+
+/** Pick an adhkar source for a slot: the head of the rotation. */
+export function pickAdhkarSlotIndex(
+  pool: readonly unknown[],
+  day: number,
+  slot: number,
+  timeOfDay: "morning" | "evening" | "general",
+): number {
+  return adhkarSlotCandidates(pool, day, slot, timeOfDay)[0];
 }
 
 export function resolveCuratedVideoSource(id: string) {

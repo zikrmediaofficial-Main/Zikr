@@ -89,7 +89,9 @@ const declarationIndex = worker.indexOf(
   "const lengthClass = declaredLengthClass(intendedSeconds, String(payload.category));",
 );
 assert.ok(declarationIndex > 0, "the writer declares the class");
-const insertIndex = worker.indexOf("film_hash: filmHashFor(payload),", declarationIndex);
+// The insert writes the hash the film guard already checked (seedFilmHash), so the marker is that
+// variable: the hash is computed once, and the question and the row cannot disagree about the film.
+const insertIndex = worker.indexOf("film_hash: seedFilmHash,", declarationIndex);
 assert.ok(insertIndex > declarationIndex, "before the row is written, not after");
 const declaration = worker.slice(declarationIndex, worker.indexOf("if (!templateCatalog.candidates.length) {", declarationIndex));
 assert.match(declaration, /if \(!lengthClass\) \{/, "an unclassifiable row is refused");
