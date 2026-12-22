@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
 
+import { stripComments } from "./lib/source-code.mjs";
+
 const failures = [];
 const read = (path) => {
   if (!existsSync(path)) {
@@ -28,7 +30,7 @@ if (!template.includes("legacySceneAssets") || !template.includes("videoTemplate
 if (!durationService.includes("MAX_AUTO_VIDEO_SECONDS = 60")) failures.push("automated video duration policy must support narrated shorts up to 60 seconds");
 // The call grew a fourth argument - the floor the FILM must reach, which is the quran recitation floor for a
 // quran film and zero everywhere else. The policy is unchanged: the request's own ceiling in the third position.
-const durationCall = template.slice(template.indexOf("resolveRenderDuration("), template.indexOf("resolveRenderDuration(") + 400);
+const durationCall = stripComments(template).slice(template.indexOf("resolveRenderDuration("), template.indexOf("resolveRenderDuration(") + 400);
 if (!/resolveRenderDuration\(\s*audioDuration,\s*TARGET_VIDEO_SECONDS,\s*maxDurationSeconds,/.test(durationCall)) {
   failures.push("video renderer must use the shared tested render-duration policy and scoped Layl duration ceiling");
 }
