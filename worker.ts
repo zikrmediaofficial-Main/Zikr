@@ -19,7 +19,7 @@ import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./s
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
-import { storePageUnlessUnavailable } from "./src/lib/worker-cache-store";
+import { readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 
@@ -269,12 +269,11 @@ async function servePublicWithCache(
   const key = cacheKeyFor(url, await cacheVersion(env));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
 
-  try {
-    const hit = await cache.match(key);
-    if (hit) return withCacheHeader(hit, "hit");
-  } catch {
-    // A cache that cannot be read is not a reason to fail a page.
-  }
+  // The good entry first, then the card. A render that reports a failure is stored on its own key
+  // (worker-cache-store.ts), so a failed read can never overwrite a good page - and a colo with no
+  // good entry still answers from the card rather than paying a render per visitor.
+  const stored = await readStoredPage(cache, key);
+  if (stored) return withCacheHeader(stored, "hit");
 
   const response = await handler(request, env, ctx);
   if (!storable(response)) return response;
@@ -346,7 +345,12 @@ async function handlePurge(
     if (!cacheablePublicPath(entry.split("?")[0] ?? entry)) continue;
     const target = new URL(entry, url.origin);
     try {
-      if (await cache.delete(cacheKeyFor(target, version))) purged += 1;
+      const key = cacheKeyFor(target, version);
+      // Both keys: a purge that emptied the page but left a card behind would serve the card for
+      // the minute after a publish, which is the one minute the purge exists to fix.
+      const removed = await cache.delete(key);
+      await cache.delete(unavailableKeyFor(key));
+      if (removed) purged += 1;
     } catch {
       // A failed delete is reported in the count, never as a failed purge.
     }

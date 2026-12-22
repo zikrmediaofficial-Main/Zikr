@@ -38,6 +38,57 @@ export const UNAVAILABLE_RENDER_MARKER = "data-zikr-unavailable";
  */
 export const UNAVAILABLE_TTL_SECONDS = 60;
 
+/**
+ * The query parameter that names the key a failure render is stored under.
+ *
+ * The card used to be written on the page's own key, which meant a failed origin read REPLACED a
+ * good entry: a page stored for a day became a card for a minute, and the good copy was gone rather
+ * than waiting behind it. Measured on 22 December - one 402 read of /videos overwrote an entry
+ * carrying `public, max-age=86400`. A failure must never displace a good copy, so the card gets its
+ * own key and the two never meet: the good entry keeps serving for its full TTL, and the card is
+ * only ever read when there is no good entry to serve.
+ *
+ * `__zu` is short because it rides in the cache key on every stored card, and it is namespaced like
+ * `__cv` (the version token) so it cannot collide with a query the site itself uses.
+ */
+export const UNAVAILABLE_KEY_PARAM = "__zu";
+
+/** The key a render that reports a failure is stored under, derived from the page's own key. */
+export function unavailableKeyFor(key: Request): Request {
+  const url = new URL(key.url);
+  url.searchParams.set(UNAVAILABLE_KEY_PARAM, "1");
+  return new Request(url.toString(), { method: key.method });
+}
+
+/**
+ * Read the page from the Worker's cache: the good entry first, and the card only if there is none.
+ *
+ * This is the read half of the split key. A card on its own key can never shadow a good page, and
+ * a page with no good entry but a stored card answers from the card instead of paying a render per
+ * visitor - which is the whole reason the card is stored at all.
+ *
+ * A cache that cannot be read is not a reason to fail a page: both reads are guarded, and the
+ * caller falls through to the origin exactly as it would on a miss.
+ */
+export async function readStoredPage(
+  cache: { match: (key: Request) => Promise<Response | undefined> },
+  key: Request,
+): Promise<Response | null> {
+  try {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  } catch {
+    // A cache that cannot be read is not a reason to fail a page.
+  }
+  try {
+    const card = await cache.match(unavailableKeyFor(key));
+    if (card) return card;
+  } catch {
+    // Same.
+  }
+  return null;
+}
+
 export function reportsUnavailable(html: string): boolean {
   return html.includes(UNAVAILABLE_RENDER_MARKER);
 }
@@ -50,7 +101,10 @@ export function reportsUnavailable(html: string): boolean {
  * swallowed for the same reason it always was: a cache that cannot write must not fail a page.
  */
 export async function storePageUnlessUnavailable(
-  cache: { put: (key: Request, response: Response) => Promise<void> },
+  cache: {
+    put: (key: Request, response: Response) => Promise<void>;
+    delete?: (key: Request) => Promise<boolean>;
+  },
   key: Request,
   response: Response,
   prepare: (response: Response, ttlSeconds?: number) => Response,
@@ -65,11 +119,20 @@ export async function storePageUnlessUnavailable(
     return "skipped-unavailable";
   }
   if (reportsUnavailable(html)) {
-    // Stored, but for a minute: the card must not outlive the outage, and it must not cost a
-    // render per visitor either.
-    await cache.put(key, prepare(response, UNAVAILABLE_TTL_SECONDS));
+    // Stored on the card's own key, for a minute: it must not outlive the outage, it must not cost
+    // a render per visitor, and - the reason the key is separate - it must not touch the page's
+    // entry. Writing it here is the only place a failure render can go.
+    await cache.put(unavailableKeyFor(key), prepare(response, UNAVAILABLE_TTL_SECONDS));
     return "stored-unavailable";
   }
   await cache.put(key, prepare(response));
+  // A good page was just stored, so any card left from the outage is stale by definition. It would
+  // expire on its own in a minute, but deleting it means a page whose TTL is shorter than a minute
+  // cannot fall back to a card from the previous failure.
+  try {
+    await cache.delete?.(unavailableKeyFor(key));
+  } catch {
+    // A delete that fails leaves an entry that expires in a minute; it never fails the page.
+  }
   return "stored";
 }
