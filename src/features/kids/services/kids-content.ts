@@ -192,18 +192,20 @@ export async function getKidsContent(locale?: Locale): Promise<KidsItem[]> {
 /**
  * The copy that ships in the build, for the case where the read did not answer at all.
  *
- * The owner approved this on 2026-12-22 (Telegram 220458033): during an outage a detail page
- * serves the saved copy rather than telling a child the activity does not exist. The boundary is
- * the whole thing, and it is the boundary the classification above draws:
+ * During an outage a detail page serves the saved copy rather than telling a child the activity
+ * does not exist. The boundary is the whole thing, and it is the boundary the classification above
+ * draws:
  *
  *   - a read that FAILED (402, a throw, a timeout) falls back to the bundled item;
  *   - a read that SUCCEEDED and returned no row does not - that slug answers 404, exactly as
  *     before, because a withdrawn page must not be resurrected by an outage.
  *
  * The source is `kidsContent` in this feature's data module: hand-committed, shipped in the build,
- * nothing fetched live and nothing read from a cache this code cannot name. That choice has a
- * cost which is stated in the PR body rather than hidden here: an item withdrawn after the last
- * deploy keeps serving until the next deploy, and the deploy gap for this repository is hours.
+ * nothing fetched live and nothing read from a cache this code cannot name. The trade that buys,
+ * stated here because this is where it will be read: a failed read serves the bundled item, the
+ * bundle is hand-committed rather than generated from published rows, so an item withdrawn after
+ * the last deploy keeps serving until the next deploy - and that window exists only while reads
+ * are failing.
  */
 function bundledKidsDetail(slug: string, locale: Locale): KidsItem | null {
   const fallback = FALLBACK_KIDS_CONTENT.find((item) => item.slug.toLowerCase() === slug) ?? null;
