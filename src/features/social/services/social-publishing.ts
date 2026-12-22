@@ -1026,6 +1026,29 @@ export type SocialClaimRejectionRecordOutcome = {
   failed: number;
 };
 
+/**
+ * The generation request's content for a rejected row, or undefined when it cannot be read.
+ *
+ * Undefined is not "no approval": it means this tick could not read the record the publish gate reads,
+ * and the caller falls back to the row's own copy and says so on the row. A row with no content id, or a
+ * content type that is not a film, has no request to read and is not an error.
+ */
+async function readRequestContentForRejectedRow(
+  contentId: string | null | undefined,
+  contentType: string | null | undefined,
+): Promise<unknown> {
+  if (!contentId || !isVideoContentType(contentType ?? "")) return undefined;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content: Record<string, unknown> | null }>>(
+      "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(contentId) + "&select=content&limit=1",
+    );
+    return Array.isArray(rows) ? rows[0]?.content ?? undefined : undefined;
+  } catch (error) {
+    console.error("[social-publishing] Could not read the request behind rejected row", contentId, error);
+    return undefined;
+  }
+}
+
 export async function recordSocialClaimRejections(
   rejections: ReadonlyArray<{ id: string; reason: string; detail?: string }>,
   limit = 10,
@@ -1046,15 +1069,22 @@ export async function recordSocialClaimRejections(
         status: string;
         updated_at: string | null;
         metadata: Record<string, unknown> | null;
+        content_id: string | null;
+        content_type: string | null;
       }>>(
         "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(entry.id) +
-          "&select=id,status,updated_at,metadata&limit=1",
+          "&select=id,status,updated_at,metadata,content_id,content_type&limit=1",
       );
       const row = Array.isArray(rows) ? rows[0] : undefined;
       if (!row) {
         outcome.failed += 1;
         continue;
       }
+      // The gate decides about the generation request; a verdict read from the row's copy is a second
+      // reader of the same film, and on 2026-12-22 the two disagreed on row 346b9e99. Read the request
+      // when the row names one, and fall back to the row's own copy only when it cannot be read - the
+      // record says which source it used so the next reader does not have to guess.
+      const requestContent = await readRequestContentForRejectedRow(row.content_id, row.content_type);
       const record = buildSocialClaimRejectionRecord({
         id: row.id,
         reason: entry.reason,
@@ -1062,6 +1092,7 @@ export async function recordSocialClaimRejections(
         status: row.status,
         updatedAt: row.updated_at,
         metadata: row.metadata,
+        requestContent,
         at: new Date().toISOString(),
       });
       if (!record) {
