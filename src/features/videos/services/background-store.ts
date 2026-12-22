@@ -116,7 +116,7 @@ export function pickFilmSequence(
   store: BackgroundStore,
   topic: string,
   seed: string,
-  options: { previousFamily?: string | null; platesNeeded?: number } = {},
+  options: { previousFamily?: string | null; platesNeeded?: number; preferredFamily?: string | null } = {},
 ): FamilyChoice {
   const needed = Math.max(2, options.platesNeeded ?? 2);
   const considered: Array<{ family: string; reason: string }> = [];
@@ -142,6 +142,28 @@ export function pickFilmSequence(
     }
     eligible.push(family);
     considered.push({ family, reason: `eligible: ${distinct.size} plates for a film that needs ${needed}` });
+  }
+
+  // A type can name the family its films are drawn from. It wins when it is eligible for this topic,
+  // and it loses loudly when it is not: a type set to a family with no usable sequence for its topic
+  // falls back to the rotation it had before, and the reason is recorded rather than the setting being
+  // silently ignored. A family named but never applied is the kind of control that looks wired and is not.
+  const preferred = options.preferredFamily?.trim() || null;
+  if (preferred) {
+    if (eligible.includes(preferred)) {
+      considered.push({ family: preferred, reason: "chosen: this type's own background family" });
+      const sequences = byFamily.get(preferred) ?? [];
+      let preferredHash = 0;
+      for (const char of seed) preferredHash = (preferredHash * 31 + char.charCodeAt(0)) % 1_000_003;
+      const chosen = sequences[preferredHash % sequences.length] ?? null;
+      return { sequence: chosen, family: preferred, considered };
+    }
+    considered.push({
+      family: preferred,
+      reason: eligible.includes(preferred)
+        ? "this type's family"
+        : "set on the type but not eligible for this topic, so the rotation decided instead",
+    });
   }
 
   let pool = eligible;
