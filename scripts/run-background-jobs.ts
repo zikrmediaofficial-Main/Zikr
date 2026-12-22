@@ -1,5 +1,6 @@
 import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { describeInsightFailures, RunVerdictError } from "./jobs/insights-failure-report";
+import { writeRunStepSummary } from "./jobs/run-step-summary";
 import { formatFatalFailureVerdict, formatRunFailureAnnotation, type FailedVideoItem } from "./jobs/run-failure-annotation";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
@@ -580,7 +581,7 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     ? Number(insights.failed ?? 0)
     : 0;
 
-  console.log("[background-jobs] Summary:", JSON.stringify({
+  const runSummary = {
     target,
     videos,
     sitePublishing,
@@ -590,7 +591,13 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     insightsFailed,
     queueAlerts,
     durationMs: Date.now() - startedAt,
-  }, null, 2));
+  };
+  console.log("[background-jobs] Summary:", JSON.stringify(runSummary, null, 2));
+  // The same summary goes onto the run page. The log is 403 to anyone reading a run without a
+  // token, so a red run used to cost a download to learn what it already knew, and a green run
+  // carried nothing at all: on 2026-12-22 two insights runs said "3 provider failure(s)" and
+  // neither the page nor the annotation could say which provider or what the reads returned.
+  writeRunStepSummary(runSummary);
 
   if (insightsFailed > 0) {
     // The cause goes in the sentence. The run used to say the details were in the worker log,
