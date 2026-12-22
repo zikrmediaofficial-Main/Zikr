@@ -942,6 +942,12 @@ jobs:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          # pipefail is the whole point of this line: on 2026-12-22 at 01:21Z the bump answered
+          # HTTP 402 and this step still reported SUCCESS, because the pipeline's status was tee's.
+          # The script already exits 1 on a failed bump (scripts/ci/bump-cache-version.mjs); the
+          # shell was throwing that verdict away. Every other step in this file that pipes to the
+          # summary sets it too.
+          set -euo pipefail
           # The bump itself lives in scripts/ci/bump-cache-version.mjs, which reuses the same
           # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
           # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
