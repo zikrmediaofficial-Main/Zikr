@@ -75,6 +75,9 @@ jobs:
       - name: Is the free-tier budget check still running?
         id: budget
         env:
+          # The budget monitor is weekly now: eight days, one tick plus a day of grace. A weekly
+          # schedule measured by a 26-hour threshold is a guard that fails every day between runs.
+          BUDGET_MAX_AGE_MINUTES: "11520"
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           GITHUB_WORKFLOW: ${{ github.workflow }}
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -82,7 +85,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -uo pipefail
-          if node scripts/heartbeat.mjs check --name free-tier-budget-daily --max-age-minutes 1560; then
+          if node scripts/heartbeat.mjs check --name free-tier-budget-daily --max-age-minutes "$BUDGET_MAX_AGE_MINUTES"; then
             echo "stale=false" >> "$GITHUB_OUTPUT"
           else
             echo "stale=true" >> "$GITHUB_OUTPUT"
