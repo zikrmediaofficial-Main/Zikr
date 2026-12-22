@@ -1,5 +1,10 @@
 name: ZIKR Publish Stall Guard
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Publish Stall Guard"
+
 # Publishing is drained by the publisher's own schedule and by the app's
 # five-minute external trigger. If both stop, nothing says so. This guard reads
 # the queue hourly and fails the run when a row sits overdue, so the failure
@@ -27,6 +32,11 @@ on:
   # why the workflow_dispatch trigger must not depend on the publisher.
   workflow_dispatch:
     inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
       grace_minutes:
         description: "How long a due row may sit unpublished before it counts as a stall. Blank uses 90."
         required: false

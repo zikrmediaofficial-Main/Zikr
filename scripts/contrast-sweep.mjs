@@ -751,6 +751,9 @@ for (const target of SWEEP_TARGETS) {
       // and how close the nearest pixel in that box came to the ink the browser declared. A
       // number without these cannot be argued with after the fact.
       surfaceCoverage: Number(sample.coverage.toFixed(2)),
+      // The median row's share of the surface: what the element looks like on the rows it occupies, rather
+      // than over a box whose other rows are the text it exists to display.
+      rowCoverage: Number((sample.rowCoverage ?? 0).toFixed(2)),
       inkDistance: sample.inkDistance,
     };
     // A failing element leaves its own picture. The number says how dark it read; the crop says

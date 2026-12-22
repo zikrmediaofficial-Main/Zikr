@@ -31,6 +31,7 @@ import { getAdminSettings } from "@/features/admin/services/platform";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
+import { resolveVideoDailyCap } from "@/features/videos/services/video-daily-cap";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,13 @@ export default async function AdminVideoStudioPage({
         : null,
     )
     .catch(() => null);
+  // The cap, not the target, is what a day can hold: the worker seeds one request per publish
+  // moment it can name, so the ceiling is the smaller of the programme times and the publisher's
+  // own. Read from the same schedule the summary prints, so changing a time changes this line.
+  const dailyCap = resolveVideoDailyCap({
+    publisherMoments: publishSlots === null ? null : publishSlots.length,
+    target: dailyTarget,
+  });
   const params = (await searchParams) ?? {};
 
   const libraries = (
@@ -122,7 +130,8 @@ export default async function AdminVideoStudioPage({
         </div>
         {/* The generator is a write surface from top to bottom: there is no read-only version of it
             worth showing, so a reader gets the reason instead of a form whose submit would refuse. */}
-        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} dailyTarget={dailyTarget} /> : <ReadOnlyNote />}
+        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} dailyTarget={dailyTarget}
+            dailyCap={dailyCap} /> : <ReadOnlyNote />}
       </div>
     ),
     layl: writable(<LaylProgramPanel />),

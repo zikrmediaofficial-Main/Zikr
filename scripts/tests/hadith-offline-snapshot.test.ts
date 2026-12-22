@@ -95,8 +95,12 @@ assert.equal(reads, 1, "the large local corpus must be read and normalized once 
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 assert.match(service, /if \(dbBooks === null\)\s*\{\s*const offline = await getOfflineHadithBookPage/,
   "a failed database lookup must use the local published snapshot before the external provider");
-assert.match(service, /if \(dbBooks === null\)\s*\{\s*const offline = await getOfflineHadithByNumber/,
-  "a failed single-hadith lookup must use the local published snapshot");
+// The snapshot keys a row by Number(hadith_number), so it can answer a numeric number and cannot
+// answer a lettered one (969b). A lettered number therefore skips the snapshot instead of being
+// served the row its integer part happens to name - which is the wrong-hadith defect this whole
+// change exists to stop.
+assert.match(service, /if \(dbBooks === null && numeric !== null\)\s*\{\s*const offline = await getOfflineHadithByNumber\(book, numeric\)/,
+  "a failed single-hadith lookup must use the local published snapshot, for a number the snapshot can address");
 assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
 assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,

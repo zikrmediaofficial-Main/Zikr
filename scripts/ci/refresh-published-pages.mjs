@@ -28,7 +28,7 @@
 import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const VERSION_ROW = "public-pages";
 
@@ -253,7 +253,21 @@ async function main() {
   const site = process.env.SITE_URL ?? "";
   if (!site) throw new Error("SITE_URL is required to warm the pages it changed");
 
-  const items = readJson(process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json", []);
+  // An absent input is not "nothing published". They printed the same sentence, and on 2026-12-22
+  // that sentence covered two days of films: the social worker published rows the cache step never
+  // heard about, so it said "nothing published" every run and D1's cache version stayed at 20
+  // December while Supabase's moved. A step that cannot see its input must not report the same thing
+  // as a step that saw no work. This fails the step; continue-on-error on the step keeps it from
+  // rolling back a publish that already happened.
+  const itemsPath = process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json";
+  if (!existsSync(itemsPath)) {
+    throw new Error(
+      "cannot tell what published: PUBLISHED_ITEMS=" + itemsPath + " does not exist. "
+      + "An absent input is not an empty publish, so the cache was NOT bumped. If this workflow "
+      + "publishes without writing that file, the bump it owes is missing, not unnecessary.",
+    );
+  }
+  const items = readJson(itemsPath, []);
   const published = Array.isArray(items) ? items : [];
   if (published.length === 0) {
     console.log("[refresh] nothing published; cache left alone");

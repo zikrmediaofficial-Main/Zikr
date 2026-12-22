@@ -100,7 +100,7 @@ assert.equal(
 );
 
 // The other film from 2026-12-21: the first attempt measured 33.4 seconds, which the shorts envelope refused
-// and the quran window does not.
+// and the quran window used to accept. Since the floor moved to a minute it refuses that too.
 const firstAttempt = decideFromRender(
   factsFromRenderContent({
     title: "سورة المسد، الآية ٥",
@@ -117,7 +117,28 @@ const firstAttempt = decideFromRender(
     category: "quran",
   }),
 );
-assert.equal(firstAttempt.approved, true, "33.4 seconds is inside the quran window");
+// The floor is a minute now: 33.4 seconds is short for a quran span as well, and the refusal names the
+// measured length rather than the shorts envelope.
+assert.equal(firstAttempt.approved, false, "33.4 seconds is under the one-minute floor and is refused");
+
+// The same span, long enough: a span that clears a minute is approved, so the window still opens.
+const longEnough = decideFromRender(
+  factsFromRenderContent({
+    title: "سورة المسد، الآية ٥",
+    description: "سورة المسد، الآية ٥ من مصحف ذِكر.",
+    content: {
+      ...baseContent(75),
+      audioUrl: "bundled-quran://surah/111",
+      quranWindow: { fromAyah: 5, toAyah: 5 },
+      audioStartMs: 34_860,
+      audioEndMs: 109_760,
+    },
+    renderDurationMs: 75_000,
+    templateVersion: "manual-episode-v1",
+    category: "quran",
+  }),
+);
+assert.equal(longEnough.approved, true, "a span that clears a minute is inside the quran window");
 
 // A non-quran film is still measured against the shorts envelope, so the new window did not loosen anything.
 const shortsFilm = decideFromRender(
