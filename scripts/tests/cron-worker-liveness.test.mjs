@@ -1,6 +1,12 @@
 // The cron Worker is the scheduler for seven workflows, and its death is invisible: every symptom
 // reads as GitHub's scheduler being flaky. So the check that watches it must be red when the Worker
-// stops, green when it dispatches, and must not be fooled by a GitHub cron firing on its own.
+// stops, green when it dispatches, and - the part that is easy to get wrong - it must not accept
+// anything that merely looks like a dispatch.
+//
+// A run of one of the seven is not evidence. publish-social also fires on workflow_run, a person or
+// a recovery script can dispatch any of them, and the runs list labels all of it workflow_dispatch.
+// The Worker passes dispatch_origin=cron-worker to all seven and each workflow writes it into
+// run-name, so the marker is the evidence and everything else is coincidence wearing the same shape.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +14,7 @@ import test from "node:test";
 import {
   CRON_WORKER_NAME,
   CRON_WORKER_SCHEDULE,
-  WORKER_ONLY_WORKFLOWS,
+  WORKER_DISPATCH_MARKER,
   WORKER_STARTED_WORKFLOWS,
   evaluateCronWorkerLiveness,
   livenessFailureMessage,
@@ -16,16 +22,19 @@ import {
 
 const NOW = Date.parse("2026-12-22T10:30:00Z");
 const minutesAgo = (minutes) => new Date(NOW - minutes * 60000).toISOString();
-const run = (workflow, minutes, event = "workflow_dispatch") => ({
+const run = (workflow, minutes, name, event = "workflow_dispatch") => ({
   workflow,
   id: Math.round(minutes * 1000),
   event,
+  name,
   createdAt: minutesAgo(minutes),
 });
+const workerRun = (workflow, minutes) => run(workflow, minutes, `${WORKER_DISPATCH_MARKER} - ${workflow}`);
+const humanRun = (workflow, minutes, event = "workflow_dispatch") => run(workflow, minutes, `unlabelled - ${workflow}`, event);
 
 test("a Worker dispatch inside the window is alive", () => {
   const verdict = evaluateCronWorkerLiveness({
-    runs: [run("publish-site-content.yml", 8), run("publish-social.yml", 12)],
+    runs: [workerRun("publish-site-content.yml", 8), workerRun("publish-social.yml", 12)],
     now: NOW,
     windowMinutes: 45,
   });
@@ -33,9 +42,9 @@ test("a Worker dispatch inside the window is alive", () => {
   assert.equal(verdict.minutesSinceLastDispatch, 8);
 });
 
-test("no Worker dispatch inside the window is red, and says so with the Worker's name and cron", () => {
+test("no Worker dispatch inside the window is red, and names the Worker and its cron", () => {
   const verdict = evaluateCronWorkerLiveness({
-    runs: [run("publish-site-content.yml", 90), run("publish-social.yml", 120)],
+    runs: [workerRun("publish-site-content.yml", 90), workerRun("publish-social.yml", 120)],
     now: NOW,
     windowMinutes: 45,
   });
@@ -45,18 +54,37 @@ test("no Worker dispatch inside the window is red, and says so with the Worker's
   assert.match(message, new RegExp(CRON_WORKER_SCHEDULE.replace(/[*]/g, "\\*")));
   assert.match(message, /Last dispatch: /);
   assert.match(message, /90 minutes ago/);
-  // It must not describe the problem as a workflow failure.
+  assert.match(message, /run-name/);
   assert.doesNotMatch(message, /workflow failed|run failed/i);
 });
 
-test("a GitHub cron firing for one of the seven is not evidence about the Worker", () => {
+test("a person's fresh dispatch leaves it red", () => {
+  // The fault a reviewer caught in the first version of this check: it counted workflow_dispatch
+  // runs, so anyone could dispatch the publisher and turn a dead Worker green.
+  const verdict = evaluateCronWorkerLiveness({
+    runs: [humanRun("publish-site-content.yml", 4), humanRun("publish-social.yml", 6)],
+    now: NOW,
+    windowMinutes: 45,
+  });
+  assert.equal(verdict.alive, false);
+});
+
+test("a workflow_run start leaves it red", () => {
+  // publish-social fires on workflow_run as well, so a run of it can arrive with no dispatch at all.
+  const verdict = evaluateCronWorkerLiveness({
+    runs: [humanRun("publish-social.yml", 3, "workflow_run")],
+    now: NOW,
+    windowMinutes: 45,
+  });
+  assert.equal(verdict.alive, false);
+});
+
+test("a GitHub cron firing for one of the seven leaves it red", () => {
   const verdict = evaluateCronWorkerLiveness({
     runs: [
-      // The video worker's own GitHub cron, which does arrive sometimes and says nothing about
-      // whether the Worker is alive.
-      run("generate-ai-video.yml", 3, "schedule"),
-      run("site-health.yml", 5, "schedule"),
-      run("publish-site-content.yml", 300),
+      humanRun("generate-ai-video.yml", 3, "schedule"),
+      humanRun("site-health.yml", 5, "schedule"),
+      workerRun("publish-site-content.yml", 300),
     ],
     now: NOW,
     windowMinutes: 45,
@@ -70,34 +98,24 @@ test("no runs at all is red rather than an empty pass", () => {
   assert.match(livenessFailureMessage(verdict), /No dispatch was found/);
 });
 
-test("the two workflows it counts really have no cron of their own", () => {
-  // The whole premise: if one of these gains a schedule, a run of it stops being proof that the
-  // Worker dispatched, and this check would go green on a dead Worker.
-  for (const workflow of WORKER_ONLY_WORKFLOWS) {
+test("every workflow the Worker starts declares dispatch_origin and writes it into run-name", () => {
+  // Without both halves the marker never reaches the runs list, and the check silently loses its
+  // evidence - the failure mode it exists to avoid.
+  for (const workflow of WORKER_STARTED_WORKFLOWS) {
     const source = readFileSync(`.github/workflows/${workflow}`, "utf8");
-    const onBlock = source.slice(source.indexOf("\non:"), source.indexOf("\npermissions:") > -1 ? source.indexOf("\npermissions:") : undefined);
-    assert.doesNotMatch(onBlock, /schedule:/, `${workflow} must have no cron of its own, or the liveness check stops proving anything`);
-    assert.match(onBlock, /workflow_dispatch:/, `${workflow} must be dispatchable`);
+    assert.match(source, /^run-name: .*github\.event\.inputs\.dispatch_origin/m, `${workflow} must put dispatch_origin in run-name`);
+    assert.match(source, /^ {6}dispatch_origin:$/m, `${workflow} must declare the dispatch_origin input`);
   }
 });
 
-test("the watch list is the seven the Worker starts", () => {
-  assert.deepEqual(WORKER_STARTED_WORKFLOWS, [
-    "publish-site-content.yml",
-    "publish-social.yml",
-    "publish-stall-guard.yml",
-    "video-publish-scheduler.yml",
-    "site-health.yml",
-    "scheduler-watchdog.yml",
-    "generate-ai-video.yml",
-  ]);
-});
-
-test("the Worker's own target list is the same seven, read from its source", () => {
-  // If the Worker starts a workflow this check does not watch, a dead Worker is still caught by the
-  // two dispatch-only ones - but a NEW workflow added to the Worker and not here would be watched
-  // by nothing. This keeps the two lists from drifting apart silently.
+test("the Worker passes the marker to all seven, and the list here matches its own", () => {
   const worker = readFileSync("workers/cron-trigger/index.mjs", "utf8");
-  const targets = [...worker.matchAll(/workflow:\s*"([^"]+\.yml)"/g)].map((match) => match[1]);
-  assert.deepEqual([...targets].sort(), [...WORKER_STARTED_WORKFLOWS].sort());
+  const targets = [...worker.matchAll(/workflow:\s*"([^"]+\.yml)"([^}]*)\}/g)].map(([, name, rest]) => ({
+    name,
+    marked: rest.includes('dispatch_origin: "cron-worker"'),
+  }));
+  assert.deepEqual(targets.map((t) => t.name).sort(), [...WORKER_STARTED_WORKFLOWS].sort());
+  for (const target of targets) {
+    assert.equal(target.marked, true, `${target.name} must be dispatched with dispatch_origin=cron-worker`);
+  }
 });

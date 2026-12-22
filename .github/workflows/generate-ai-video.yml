@@ -1,5 +1,10 @@
 name: ZIKR Autonomous AI Video Worker
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Autonomous AI Video Worker"
+
 on:
   # The Worker in workers/cron-trigger dispatches this workflow at 03:17, 09:17, 15:17 and
   # 21:17Z, and it is punctual: measured 2026-12-16, its dispatch landed at 09:20:25Z while the

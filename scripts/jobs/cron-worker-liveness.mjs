@@ -32,11 +32,16 @@ export const CRON_WORKER_NAME = "zikr-cron-trigger";
 export const CRON_WORKER_SCHEDULE = "*/5 * * * *";
 
 /**
- * Workflows with no cron of their own: `workflow_dispatch` is their only trigger, so a run of one
- * is a dispatch. A person can dispatch them by hand - that is also a dispatch, and it is not a
- * thing that happens every fifteen minutes for an hour without anyone knowing.
+ * The marker the Worker stamps on every dispatch it makes.
+ *
+ * A run of one of the seven is NOT evidence about the Worker on its own. publish-social also fires
+ * on `workflow_run`, a person or a recovery script can dispatch any of them, and the runs list
+ * labels every one of those `workflow_dispatch` too. The Worker therefore passes
+ * `dispatch_origin: cron-worker` to all seven, and each workflow writes it into `run-name`, which
+ * the runs API returns as `name`. So the marker is the evidence, and everything else is
+ * coincidence wearing the same shape.
  */
-export const WORKER_ONLY_WORKFLOWS = ["publish-site-content.yml", "publish-social.yml"];
+export const WORKER_DISPATCH_MARKER = "cron-worker";
 
 /** Every workflow the Worker starts, for the failure text rather than the verdict. */
 export const WORKER_STARTED_WORKFLOWS = [
@@ -58,14 +63,13 @@ export const WORKER_STARTED_WORKFLOWS = [
  */
 export function evaluateCronWorkerLiveness({ runs, now, windowMinutes }) {
   const windowMs = Math.max(1, windowMinutes) * 60 * 1000;
-  const workerOnly = new Set(WORKER_ONLY_WORKFLOWS);
   const dispatches = runs
-    .filter((run) => workerOnly.has(run.workflow) && run.event === "workflow_dispatch")
+    .filter((run) => typeof run.name === "string" && run.name.startsWith(WORKER_DISPATCH_MARKER))
     .map((run) => ({ ...run, at: Date.parse(run.createdAt) }))
     .filter((run) => Number.isFinite(run.at))
     .sort((a, b) => b.at - a.at);
 
-  const newest = WORKER_ONLY_WORKFLOWS.map((workflow) => {
+  const newest = WORKER_STARTED_WORKFLOWS.map((workflow) => {
     const forWorkflow = runs
       .filter((run) => run.workflow === workflow)
       .map((run) => ({ ...run, at: Date.parse(run.createdAt) }))
@@ -74,7 +78,7 @@ export function evaluateCronWorkerLiveness({ runs, now, windowMinutes }) {
     return {
       workflow,
       createdAt: forWorkflow[0] ? forWorkflow[0].createdAt : null,
-      event: forWorkflow[0] ? forWorkflow[0].event : null,
+      event: forWorkflow[0] ? forWorkflow[0].name : null,
     };
   });
 
@@ -101,7 +105,9 @@ export function livenessFailureMessage(verdict) {
     `The cron Worker ${CRON_WORKER_NAME} (cron ${CRON_WORKER_SCHEDULE}) has not dispatched in ` +
     `${verdict.windowMinutes} minutes. ${last} It is the only thing that starts ` +
     `${WORKER_STARTED_WORKFLOWS.join(", ")}; GitHub's own crons for them are a fallback that mostly does not arrive. ` +
-    `Newest runs of the workflows only it can start: ${newest}.`
+    `Newest run of each workflow it starts: ${newest}. No run in the window carried ` +
+    `${WORKER_DISPATCH_MARKER} in its run-name, which is the only thing that distinguishes this ` +
+    `Worker's dispatch from a person's, a script's or a workflow_run's.`
   );
 }
 
@@ -124,6 +130,9 @@ async function fetchRuns(repo, token, workflow) {
     workflow,
     id: run.id,
     event: run.event,
+    // run-name, which is where each workflow writes dispatch_origin. The runs API returns it as
+    // `name`; the event alone cannot tell the Worker from anything else.
+    name: typeof run.name === "string" ? run.name : "",
     createdAt: run.created_at,
   }));
 }
@@ -144,7 +153,7 @@ async function main() {
   const summary = [
     `cron worker liveness: ${verdict.alive ? "alive" : "NOT DISPATCHING"}`,
     `last dispatch: ${verdict.lastDispatchAt ?? "none"} (${verdict.minutesSinceLastDispatch ?? "n/a"} minutes ago)`,
-    ...verdict.newest.map((entry) => `${entry.workflow}: ${entry.createdAt ?? "never"} ${entry.event ?? ""}`.trim()),
+    ...verdict.newest.map((entry) => `${entry.workflow}: ${entry.createdAt ?? "never"} "${entry.event ?? ""}"`.trim()),
   ].join("\n");
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
