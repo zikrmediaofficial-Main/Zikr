@@ -121,18 +121,39 @@ export function partitionYoutubeDeferralCandidates<T extends { scheduled_at: str
  * falls back to published_at only for rows that predate the receipt being recorded.
  */
 export async function youtubeUploadsUsedSince(dayStart: Date): Promise<number> {
+  // The window is the query's job; the chain is code's job.
+  //
+  // This used to filter on `metadata->platformResults->youtube->>ok=eq.true`. That path is two
+  // levels deeper than the PostgREST translator expresses, and when it went down the queue Postgres
+  // path Postgres read the whole expression as a column name and refused it: "column
+  // metadata->platformResults->youtube does not exist". The caller caught it and continued, so the
+  // cap was simply not applied - quietly - on every run that took that path.
   const rows = await supabaseServerAdminRequest<Array<{ id: string; published_at: string | null; metadata: unknown }>>(
     "/rest/v1/social_publish_queue?select=id,published_at,metadata" +
-      "&metadata->platformResults->youtube->>ok=eq.true" +
       "&published_at=gte." + encodeURIComponent(new Date(dayStart.getTime() - 24 * 60 * 60 * 1000).toISOString()) +
       "&limit=200",
   );
   let used = 0;
   for (const row of rows ?? []) {
+    if (!youtubeUploadSucceeded(row)) continue;
     const receipt = youtubeReceiptTime(row);
     if (receipt && receipt.getTime() >= dayStart.getTime()) used += 1;
   }
   return used;
+}
+
+/** Whether this row records a YouTube upload that answered ok, read where the metadata type is real. */
+export function youtubeUploadSucceeded(row: { metadata?: unknown }): boolean {
+  const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? (row.metadata as Record<string, unknown>)
+    : {};
+  const results = metadata.platformResults && typeof metadata.platformResults === "object" && !Array.isArray(metadata.platformResults)
+    ? (metadata.platformResults as Record<string, unknown>)
+    : {};
+  const youtube = results.youtube && typeof results.youtube === "object" && !Array.isArray(results.youtube)
+    ? (results.youtube as Record<string, unknown>)
+    : {};
+  return youtube.ok === true;
 }
 
 /** When YouTube accepted the upload, from the receipt the publisher wrote, falling back to published_at. */

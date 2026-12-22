@@ -439,7 +439,14 @@ export async function processSocialPublishQueue(limit = 10) {
   try {
     await enforceYoutubeUploadQuota();
   } catch (error) {
-    console.error("[social-worker] Could not apply the YouTube quota cap; continuing:", error);
+    // Loud on purpose, and a warning a person reading the run can see. This cap is what stops a day's
+    // YouTube allowance being spent on a backlog, and it used to fail with a worker-line "continuing"
+    // while uploads went out uncapped - a cap that fails open quietly is worse than no cap, because
+    // everyone believes they have one.
+    console.error(
+      "::warning::The YouTube daily upload cap could NOT be applied, so YouTube uploads from this tick are UNCAPPED: " +
+        (error instanceof Error ? error.message : String(error)),
+    );
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
   const deadLettering = await deadLetterSafeFailedQueueRows();
