@@ -4,6 +4,7 @@ import {
   expandTargetPlatformsForClaim,
   resolveTargetPlatformsForNewRow,
 } from "../../src/features/social/services/social-target-platform-defaults";
+import { resolveQueueRowFilmFormat } from "../../src/features/social/services/film-format";
 
 // A film reaches YouTube and Facebook together.
 assert.deepEqual(defaultTargetPlatformsFor("hadith_video", null), ["youtube", "facebook"]);
@@ -117,6 +118,31 @@ assert.equal(written.defaulted, false);
   assert.deepEqual(leg.platforms, ["youtube"], "a leg is not widened");
   assert.deepEqual(leg.added, []);
   assert.equal(leg.defaulted, false);
+}
+
+// The format decision is pure: the manifest read is passed in, so it is exercised here without a disk.
+{
+  const fromMetadata = resolveQueueRowFilmFormat({ videoFormat: "Short" }, () => {
+    throw new Error("the metadata settled it, so the manifest must not be read");
+  });
+  assert.equal(fromMetadata.format, "vertical");
+  assert.equal(fromMetadata.source, "metadata");
+
+  const fromManifest = resolveQueueRowFilmFormat(
+    { manualEpisodeApproval: { manifestPath: "scripts/clay-series/manifests/episode.json" } },
+    () => JSON.stringify({ size: [1080, 1920] }),
+  );
+  assert.equal(fromManifest.format, "vertical", "a taller manifest is a vertical film");
+  assert.equal(fromManifest.source, "manifest");
+
+  const unreadable = resolveQueueRowFilmFormat(
+    { manualEpisodeApproval: { manifestPath: "scripts/clay-series/manifests/episode.json" } },
+    () => {
+      throw new Error("ENOENT: no such file");
+    },
+  );
+  assert.equal(unreadable.format, null, "nothing settled it, so nothing is guessed");
+  assert.match(unreadable.reason, /could not be read/);
 }
 
 console.log("social-target-platform-defaults: ok");

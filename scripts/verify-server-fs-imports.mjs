@@ -30,10 +30,6 @@ const ALLOWED = new Map([
     "the publish path stages one copy of the master so the glyph gate and the platform upload read the same bytes; this module already imports the gate, which spawns ffmpeg and cannot run in the Worker, and nothing under src/app imports it except a type-only import in the admin client",
   ],
   [
-    "src/features/social/services/film-format.ts",
-    "reads the clay-series manifest a row names to settle a film's format at claim time; the only module that imports it is social-publishing.ts above, which runs on the Node publish path, and a manifest it cannot read refuses the row as formatUnresolved rather than publishing it",
-  ],
-  [
     "src/features/videos/services/caption-font-availability.ts",
     "checks that the caption family a render asks for exists in the fonts directory before ffmpeg runs; only scripts/jobs/template-video-automation.ts imports it, nothing in src/app or any route does, and the fonts live on the Node runner's disk",
   ],

@@ -42,6 +42,7 @@ import {
   guardPublishedVideoGlyphs,
   readVideoDurationSeconds,
 } from "@/features/social/services/published-glyph-gate";
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,7 +57,7 @@ import { deliveredQueueFinalization } from "@/features/social/services/social-qu
 import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { claimExpansionNeedsFormat } from "@/features/social/services/social-target-platform-defaults";
-import { resolveQueueRowFilmFormat } from "@/features/social/services/film-format";
+import { resolveQueueRowFilmFormat, type ManifestReader } from "@/features/social/services/film-format";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
 import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
@@ -2137,6 +2138,13 @@ export async function retryPendingPublishedVideoCleanup(limit = 25): Promise<{
   return { attempted, markedForRetention, pending: Math.max(0, attempted - markedForRetention) };
 }
 
+/**
+ * The one filesystem contact in the format decision: film-format.ts stays pure and decides, this
+ * reads the manifest the row names. File reading already lives in this module, which is the module
+ * the server-fs-imports guard allows for the publish path.
+ */
+const readNamedManifest: ManifestReader = (manifestPath) => readFileSync(join(process.cwd(), manifestPath), "utf8");
+
 export async function processSocialPublishItem(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
@@ -2203,7 +2211,7 @@ export async function processSocialPublishItem(
   // answers is refused rather than defaulted. On 21 December the long-form default published one
   // film to the Facebook page AND to Reels, which is the duplicate a viewer sees.
   const needsFormat = claimExpansionNeedsFormat(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
-  const filmFormat = needsFormat ? resolveQueueRowFilmFormat(item.metadata ?? null) : null;
+  const filmFormat = needsFormat ? resolveQueueRowFilmFormat(item.metadata ?? null, readNamedManifest) : null;
   if (needsFormat && !filmFormat?.format) {
     const reason = filmFormat?.reason ?? "no format source";
     const updated = await markQueueItem(item.id, "queued", {

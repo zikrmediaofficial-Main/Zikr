@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { FilmFormat } from "@/features/social/services/social-target-platform-defaults";
 
 /**
@@ -23,7 +20,17 @@ export type FilmFormatResolution = {
 
 const MANIFEST_PATH = /^scripts\/clay-series\/manifests\/[A-Za-z0-9._-]+\.json$/;
 
-export function resolveQueueRowFilmFormat(metadata: Record<string, unknown> | null): FilmFormatResolution {
+/**
+ * Reads the manifest a row names. It is passed in rather than imported so this module never touches
+ * a filesystem: the caller owns the read, this decides what the answer means, and the decision can
+ * be exercised in a test without a disk.
+ */
+export type ManifestReader = (manifestPath: string) => string;
+
+export function resolveQueueRowFilmFormat(
+  metadata: Record<string, unknown> | null,
+  readManifest: ManifestReader,
+): FilmFormatResolution {
   const format = typeof metadata?.videoFormat === "string" ? metadata.videoFormat.trim().toLowerCase() : "";
   const aspect = typeof metadata?.aspectRatio === "string" ? metadata.aspectRatio.trim() : "";
   if (/short|reel|vertical/.test(format) || aspect === "9:16") {
@@ -48,7 +55,7 @@ export function resolveQueueRowFilmFormat(metadata: Record<string, unknown> | nu
   }
 
   try {
-    const raw = readFileSync(path.join(process.cwd(), manifestPath), "utf8");
+    const raw = readManifest(manifestPath);
     const parsed = JSON.parse(raw) as { size?: unknown };
     const size = Array.isArray(parsed.size) ? parsed.size : null;
     const width = Number(size?.[0]);
