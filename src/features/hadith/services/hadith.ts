@@ -4,6 +4,7 @@ import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-
 import { cache } from "react";
 import { hadithRowCollectionName, hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
+import { hadithNumberSegment } from "@/lib/hadith-number";
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
@@ -516,38 +517,45 @@ async function getHadithBookImpl(
 
 async function getHadithByNumberImpl(
   book: string,
-  number: number,
+  number: string | number,
   locale: Locale = "ar",
 ): Promise<Hadith | null> {
-  if (!book.trim() || number < 1) return null;
+  // The number is text: 2244 and 969b are both numbers a reader can be sent. `numeric` is only for
+  // the two fallbacks that cannot address a lettered row (the bundled snapshot and the external
+  // API), and when it is null those fallbacks are skipped rather than answered with a neighbour.
+  const raw = hadithNumberSegment(String(number));
+  if (!book.trim() || raw === null) return null;
+  const numeric = /^[0-9]+$/.test(raw) ? Number(raw) : null;
 
   const dbBooks = await readSupabase<Pick<DbHadithBook, "id">[]>(
     `/rest/v1/hadith_books?select=id&slug=eq.${encodeURIComponent(book)}&limit=1`,
   );
-  if (dbBooks === null) {
-    const offline = await getOfflineHadithByNumber(book, number);
+  if (dbBooks === null && numeric !== null) {
+    const offline = await getOfflineHadithByNumber(book, numeric);
     if (offline) return offline;
   }
   if (dbBooks?.[0]) {
     const dbHadiths = await readSupabase<DbHadith[]>(
-      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${number}&published=eq.true&limit=1`,
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${encodeURIComponent(raw)}&published=eq.true&limit=1`,
     );
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
       if (!dbHadiths[0]) return null;
       const mapped = mapDbHadith(dbHadiths[0], book);
       if (locale === "en" && !mapped.english?.trim()) {
-        const remote = await getUmmahHadithByNumber(book, number, "en");
+        const remote = numeric === null ? null : await getUmmahHadithByNumber(book, numeric, "en");
         if (remote?.english?.trim()) {
           return { ...mapped, english: remote.english, contentLocale: "en" };
         }
       }
       return mapped;
     }
-    const offline = await getOfflineHadithByNumber(book, number);
-    if (offline) return offline;
+    if (numeric !== null) {
+      const offline = await getOfflineHadithByNumber(book, numeric);
+      if (offline) return offline;
+    }
   }
 
-  return getUmmahHadithByNumber(book, number, locale);
+  return numeric === null ? null : getUmmahHadithByNumber(book, numeric, locale);
 }
 
 /**
@@ -652,6 +660,11 @@ export const HADITH_PRERENDER_LIMIT = 1000;
  * changes rarely. The deploy build still sets this and still bakes the pages; a gate build now
  * renders them on demand instead, and the route has no `dynamicParams = false`, so nothing 404s.
  */
+// The segment rule lives in @/lib/hadith-number: it is a regex the route needs and the service must
+// not disagree with, and importing this file for it would drag the Supabase client into the edge
+// bundle for eight characters of pattern.
+export { HADITH_NUMBER_SEGMENT, hadithNumberSegment } from "@/lib/hadith-number";
+
 export const HADITH_PRERENDER_ENABLED = process.env.HADITH_PRERENDER === "1";
 
 export type HadithPrerenderTarget = { book: string; id: string };
