@@ -79,10 +79,45 @@ test("the kids detail tree has a title mechanism in both languages", () => {
       file + " must export generateMetadata",
     );
   }
+  // The Arabic tree must name the page from the record it fetched - and the fetch must be the
+  // single-read helper, because the layout asks for the same row twice (metadata and body) and two
+  // independent reads is what spent four Supabase requests per view on 2026-12-22 and answered
+  // 1102. This used to assert the name `getKidsContentBySlug`, which pinned a function name rather
+  // than the property: renaming the helper would have failed a correct change, and the same
+  // assertion would have passed if the layout fetched the record and then ignored it. So the name
+  // is read out of the layout's own import, and what is asserted is the two things that matter -
+  // the title comes from the fetched item, and the item comes from a resolver the service
+  // memoizes per request. Rename the helper again and this still passes; fetch the record and use
+  // a literal title, or read it twice, and it does not.
+  const kidsLayout = read(AR_KIDS_LAYOUT);
+  const resolverImport = kidsLayout.match(
+    /import\s*\{([^}]*)\}\s*from\s*["']@\/features\/kids\/services\/kids-content["']/,
+  );
+  assert.ok(resolverImport, "the Arabic kids layout must take its read from the kids content service");
+  const resolverNames = resolverImport[1]
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  assert.equal(
+    resolverNames.length,
+    1,
+    "the Arabic kids layout must import exactly one read from the service, so metadata and the body share it",
+  );
+  const resolver = resolverNames[0];
   assert.match(
-    read(AR_KIDS_LAYOUT),
-    /getKidsContentBySlug/,
-    "the Arabic tree must name the page from the published record",
+    kidsLayout,
+    new RegExp(`const item = await ${resolver}\\(`),
+    "the item the title is built from must be the value the shared resolver returned",
+  );
+  assert.match(
+    kidsLayout,
+    /title:\s*item\.title_ar\s*\|\|\s*item\.title_en/,
+    "the title must come from the fetched record, not from a literal or a constant",
+  );
+  assert.match(
+    read("src/features/kids/services/kids-content.ts"),
+    new RegExp(`export const ${resolver} = cache\\(`),
+    "the resolver the layout imports must be memoized per request, or the two call sites are two reads again",
   );
   assert.match(
     read(EN_KIDS_LAYOUT),
