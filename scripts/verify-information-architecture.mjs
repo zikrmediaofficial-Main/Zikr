@@ -66,7 +66,43 @@ if (!sitemap.includes('getKidsContent("ar")')) {
 if (!audioPage.includes("path: '/audio'")) {
   failures.push('Audio hub must expose page-level canonical metadata.');
 }
-if (!kidsDetailLayout.includes('getKidsContentBySlug(slug, "ar"') ||
+// THE LAYOUT'S READ IS PINNED BY PROPERTY, NOT BY NAME, 2026-12-22.
+//
+// This clause used to require the literal `getKidsContentBySlug(slug, "ar"` inside the Arabic kids
+// detail layout. The kids lane moved that call one level down into a per-request memoized wrapper
+// (getKidsDetailContent in the kids content service) so metadata and the page body share one read
+// instead of issuing two - a correct change that the literal could only read as a regression. It is
+// the fourth check today to fail on a rename rather than on a change in behaviour, so the rule is
+// written down here: an assertion is legitimate when it fails on a behaviour change and passes when
+// only a name changes.
+//
+// What is asserted now, in the same shape as the kids lane's own test:
+//   - the layout imports exactly one name from the kids content service, so metadata and the body
+//     cannot quietly become two reads again;
+//   - that name is the visibility-aware resolver: either it IS getKidsContentBySlug and the layout
+//     calls it with a locale, or it resolves to getKidsContentBySlug inside the service;
+//   - the two data clauses below are unchanged, because they pin the column mapping itself.
+const kidsDetailImport = kidsDetailLayout.match(
+  /import\s*\{([^}]*)\}\s*from\s*["']@\/features\/kids\/services\/kids-content["']/,
+);
+const kidsDetailReads = (kidsDetailImport?.[1] ?? '')
+  .split(',')
+  .map((name) => name.trim())
+  .filter(Boolean);
+const kidsDetailResolver = kidsDetailReads.length === 1 ? kidsDetailReads[0] : '';
+const resolverIsVisibilityAware = (() => {
+  if (!kidsDetailResolver) return false;
+  if (kidsDetailResolver === 'getKidsContentBySlug') {
+    // The older shape: the layout calls the visibility-aware resolver itself, with a locale.
+    return new RegExp(`getKidsContentBySlug\\(\\s*slug\\s*,\\s*["']ar["']`).test(kidsDetailLayout);
+  }
+  // The wrapper shape: the imported name resolves to getKidsContentBySlug with the locale it was
+  // given, inside the service. A wrapper that does anything else is not the visibility-aware read.
+  return new RegExp(
+    `export const ${kidsDetailResolver} = cache\\([\\s\\S]{0,400}?getKidsContentBySlug\\(\\s*slug\\s*,\\s*locale`,
+  ).test(kidsContentService);
+})();
+if (!resolverIsVisibilityAware ||
     !kidsContentService.includes('published=eq.true&is_active=eq.true') ||
     !kidsContentData.includes('content_ar: row.content_ar ?? row.summary_ar')) {
   failures.push('Kids detail metadata must use the visibility-aware Kids resolver and map the live kids_content.summary_ar column.');
