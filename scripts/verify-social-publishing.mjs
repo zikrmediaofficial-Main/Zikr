@@ -302,14 +302,29 @@ if (!catalogEntry.includes("isKidsCatalogReconciliationEnabled(process.env)") ||
     processSocialBody.indexOf("processSocialPublishQueue(batchSize)") < publishingGate) {
   failures.push("catalog-only Kids reconciliation must run behind its own opt-in and purge lock before the external publishing gate; provider queue claims must remain gated");
 }
-if (
-  socialWorkflow.includes("page_access_token=not.is.null&page_access_token=") ||
-  socialWorkflow.includes("refresh_token=not.is.null&refresh_token=") ||
-  socialWorkflow.includes("channel_id=not.is.null&channel_id=") ||
-  !socialWorkflow.includes("and=(page_access_token.not.is.null,page_access_token.neq.)") ||
-  !socialWorkflow.includes("and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)")
-) {
-  failures.push("social preflight must use one PostgREST and-filter per credential record without exposing token values");
+// The credential reads are over the database connection now: the REST read is 402 while the
+// project is over its egress quota, and a lookup that never reached the row read as a dead
+// provider. The property these two blocks exist for is unchanged and is asserted in the new shape:
+// each readiness read requires a non-empty stored token (and the YouTube channel id), and neither
+// selects a token value.
+for (const requiredSqlPredicate of [
+  "page_access_token is not null and page_access_token <> ''",
+  "refresh_token is not null and refresh_token <> ''",
+  "channel_id is not null and channel_id <> ''",
+]) {
+  if (!socialWorkflow.includes(requiredSqlPredicate)) {
+    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredSqlPredicate);
+  }
+}
+for (const selectedTokenValue of [
+  "'page_access_token',",
+  "'refresh_token',",
+  "json_build_object('page_access_token'",
+  "json_build_object('refresh_token'",
+]) {
+  if (socialWorkflow.includes(selectedTokenValue)) {
+    failures.push("the readiness read must not select a token value: " + selectedTokenValue);
+  }
 }
 if (!socialWorkflow.includes("cloudinary_ready=false") ||
     !socialWorkflow.includes('if [[ "$cloudinary_ready" != "true" ]]') ||
@@ -428,13 +443,13 @@ if (socialWorkflow.includes("YOUTUBE_REFRESH_TOKEN") ||
     socialWorkflow.includes("SOCIAL_PUBLISH_BATCH_SIZE: \"10\"")) {
   failures.push("GitHub workflow must not inject a refresh token or run unbounded social batches");
 }
-for (const requiredCredentialFilter of [
-  "page_id=not.is.null",
-  "and=(page_access_token.not.is.null,page_access_token.neq.)",
-  "and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)",
+for (const requiredCredentialPredicate of [
+  "page_id is not null",
+  "page_access_token is not null and page_access_token <> ''",
+  "refresh_token is not null and refresh_token <> '' and channel_id is not null and channel_id <> ''",
 ]) {
-  if (!socialWorkflow.includes(requiredCredentialFilter)) {
-    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialFilter);
+  if (!socialWorkflow.includes(requiredCredentialPredicate)) {
+    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialPredicate);
   }
 }
 // The owner asked for control over what has been published, so youtube.force-ssl
