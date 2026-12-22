@@ -11,9 +11,10 @@
 --   no-bundled-recording    this chapter has no bundled recitation at all, so it cannot be filmed today. 76 of
 --                           the 114 are in this state. It is a manifest gap, not a licence problem: the reciter
 --                           is CC0 worldwide and covers 113 chapters, and 49 of the 76 are simply not bundled.
---   short-cannot-extend     the chapter is bundled and measured, and comes to less than a minute with no
---                           recorded neighbour to join. Al-Fatiha is the only one: 58.8 seconds, and surah 2
---                           has no recording to carry it over the floor.
+--   short-cannot-extend     the chapter is bundled, measured, comes to less than a minute, and has no recorded
+--                           neighbour to join. NO UNIT IS IN THIS STATE: Al-Fatiha at 58.8 seconds is 1.2 short
+--                           and the renderer holds its last frame to reach the minute, so the exception was
+--                           removed by a render parameter rather than recorded.
 --
 -- The 27 chapters excluded for tajweed (3, 8-32, 67) are inside no-bundled-recording here. They are not ours
 -- to close: the reciter states he is re-recording them, and they close themselves when he does.
@@ -34,7 +35,7 @@ ON CONFLICT (slug) DO NOTHING;
 
 WITH runs(position, surah_id, surah_count, status, reason) AS (
   VALUES
-  (1, 1, 1, 'skipped', 'short-cannot-extend: 58.8s'),
+  (1, 1, 1, 'pending', null),
   (2, 2, 1, 'awaiting_recording', 'no-bundled-recording'),
   (3, 3, 1, 'awaiting_recording', 'no-bundled-recording'),
   (4, 4, 1, 'awaiting_recording', 'no-bundled-recording'),
@@ -133,14 +134,13 @@ WITH runs(position, surah_id, surah_count, status, reason) AS (
   (97, 99, 1, 'pending', null),
   (98, 100, 1, 'pending', null),
   (99, 101, 1, 'pending', null),
-  (100, 102, 2, 'pending', null),
-  (101, 104, 1, 'pending', null),
+  (100, 102, 1, 'pending', null),
+  (101, 103, 2, 'pending', null),
   (102, 105, 2, 'pending', null),
   (103, 107, 2, 'pending', null),
   (104, 109, 2, 'pending', null),
   (105, 111, 2, 'pending', null),
-  (106, 113, 2, 'pending', null)
-)
+  (106, 113, 2, 'pending', null))
 INSERT INTO public.quran_khatmah_units (plan_id, position, surah_id, from_ayah, to_ayah, surah_count, status, last_error)
 SELECT p.id, r.position, r.surah_id, 1, s.ayahs_count, r.surah_count, r.status, r.reason
 FROM runs r

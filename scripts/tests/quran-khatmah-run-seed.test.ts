@@ -14,7 +14,10 @@ import test from "node:test";
 
 import { BUNDLED_QURAN_AUDIO } from "../../src/features/videos/services/bundled-quran-audio";
 import { planKhatmahSurahRuns } from "../../src/features/videos/services/quran-khatmah-runs";
-import { QURAN_MIN_NARRATION_SECONDS } from "../../src/features/videos/services/quran-verse-span";
+import {
+  QURAN_FILM_TAIL_HOLD_SECONDS,
+  QURAN_MIN_NARRATION_SECONDS,
+} from "../../src/features/videos/services/quran-verse-span";
 
 const sql = readFileSync("supabase/migrations/20261222140000_quran_khatmah_run_plan.sql", "utf8");
 
@@ -43,6 +46,7 @@ test("the migration seeds one row per unit the rule produces, in order", () => {
     surahIds: allSurahs,
     durationSecondsOf: (surahId) => bundledSeconds.get(surahId) ?? null,
     floorSeconds: QURAN_MIN_NARRATION_SECONDS,
+    tailHoldSeconds: QURAN_FILM_TAIL_HOLD_SECONDS,
   });
   const rows = seededRows();
   assert.equal(rows.length, expected.length, "the seed and the rule must agree on how many units exist");
@@ -59,6 +63,7 @@ test("a unit that clears the floor is seeded pending, and nothing else is", () =
     surahIds: allSurahs,
     durationSecondsOf: (surahId) => bundledSeconds.get(surahId) ?? null,
     floorSeconds: QURAN_MIN_NARRATION_SECONDS,
+    tailHoldSeconds: QURAN_FILM_TAIL_HOLD_SECONDS,
   });
   const rows = seededRows();
   expected.forEach((run, index) => {
@@ -79,8 +84,8 @@ test("the shortfall is countable from the seed alone", () => {
   const shortNoRoom = rows.filter((row) => row.reason?.startsWith("short-cannot-extend")).length;
   const filmable = rows.filter((row) => row.status === "pending").length;
   assert.equal(noRecording, 76, "76 chapters have no bundled recording");
-  assert.equal(shortNoRoom, 1, "Al-Fatiha is bundled and short, with no recorded neighbour to join");
-  assert.equal(filmable, rows.length - noRecording - shortNoRoom, "every remaining unit can be filmed");
+  assert.equal(shortNoRoom, 0, "no unit is short-but-unjoinable: Al-Fatiha reaches the minute by holding its last frame");
+  assert.equal(filmable, 30, "30 units are filmable, covering the 38 bundled chapters");
   assert.equal(noRecording + shortNoRoom + filmable, rows.length, "the split accounts for every unit");
 });
 

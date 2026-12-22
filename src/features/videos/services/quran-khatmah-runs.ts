@@ -43,8 +43,14 @@ export function planKhatmahSurahRuns(input: {
   surahIds: readonly number[];
   durationSecondsOf: (surahId: number) => number | null;
   floorSeconds: number;
+  /**
+   * How far under the floor a run may come and still be a film: the renderer holds the last frame to reach
+   * it. Zero means the recitation itself must clear the floor.
+   */
+  tailHoldSeconds?: number;
 }): KhatmahSurahRun[] {
   const { surahIds, durationSecondsOf, floorSeconds } = input;
+  const reach = floorSeconds - Math.max(0, input.tailHoldSeconds ?? 0);
   const runs: KhatmahSurahRun[] = [];
   let index = 0;
   while (index < surahIds.length) {
@@ -65,7 +71,7 @@ export function planKhatmahSurahRuns(input: {
       surahs.push(surahId);
       seconds += measured;
       index += 1;
-      if (seconds >= floorSeconds) break;
+      if (seconds >= reach) break;
     }
     // The reason is about the run's OWN chapters, not about why it stopped: a measured chapter that ran out
     // of neighbours is short, not unrecorded, and calling it "no recording" would hide a real bundled surah
@@ -74,7 +80,7 @@ export function planKhatmahSurahRuns(input: {
     const ownChaptersUnmeasured = seconds === 0 && surahs.length > 0;
     const reason: KhatmahSurahRun["reason"] = ownChaptersUnmeasured
       ? { kind: "no-bundled-recording" }
-      : seconds >= floorSeconds
+      : seconds >= reach
         ? { kind: "clears-floor" }
         : { kind: "short-cannot-extend", seconds };
     runs.push({ surahs, seconds, reason });

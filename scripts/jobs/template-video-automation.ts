@@ -5657,7 +5657,15 @@ const assPath = temp + "/captions.ass";
     throwIfVideoLeaseAborted(signal);
     const audioProbe = await probeMedia(audioPath, signal);
     const audioDuration = Number(audioProbe.format?.duration ?? 0);
-    const duration = resolveRenderDuration(audioDuration, TARGET_VIDEO_SECONDS, maxDurationSeconds);
+    // A quran film may not be under a minute. Where the recitation comes to just under it - Al-Fatiha is
+    // 58.8 seconds - the film holds its last frame and the audio is padded with silence for the difference,
+    // rather than the chapter being refused or the recitation being slowed.
+    const duration = resolveRenderDuration(
+      audioDuration,
+      TARGET_VIDEO_SECONDS,
+      maxDurationSeconds,
+      request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0,
+    );
     const storyboard = !isTemplatePreview &&
       !isLaylProgram &&
       !isHadyProgram &&
