@@ -153,7 +153,7 @@ async function readVideos(
   const publicVideos = [...combined.values()]
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
     .slice(0, safeLimit);
-  return publicVideos.length > 0 ? publicVideos : fallback.slice(0, safeLimit);
+  return publicVideos;
 }
 
 export async function getVideos(
