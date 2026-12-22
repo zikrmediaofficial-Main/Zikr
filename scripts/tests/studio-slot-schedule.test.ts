@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 
 import { dueDispatches } from "../../src/features/videos/services/publish-slot-schedule";
 import {
+  dayModes,
   minuteOfLocalTime,
+  resolveProgrammeSlotTime,
   studioSlotKey,
   studioSlotPlans,
+  swappedDayTypes,
+  typedMinutesForWeekday,
 } from "../../src/features/videos/services/studio-slot-schedule";
 
 // The time column stores a clock, and a clock that cannot be read must not become midnight.
@@ -69,5 +73,72 @@ assert.equal(overnightDue[0].slotDate, "2026-12-23", "an overnight slot is keyed
 
 // No typed slots at all is the state that must leave today's schedule exactly as it is.
 assert.deepEqual(studioSlotPlans({ slots: [], leads: [] }), []);
+
+
+// A day is four films: the batch is capped by the number of publish moments both schedules can express.
+const MODES = [0, 1, 2, 3, 4, 5];
+const PROGRAMME_MINUTES = [8 * 60, 6 * 60 + 30, 20 * 60, 18 * 60];
+const typed = typedMinutesForWeekday(
+  [
+    { type_slug: "hadith", weekday: 3, time_local: "12:00", active: true },
+    { type_slug: "hadith", weekday: 3, time_local: "21:00", active: true },
+    { type_slug: "story", weekday: 5, time_local: "17:00", active: true },
+  ],
+  3,
+);
+assert.deepEqual(typed.get("hadith"), [12 * 60, 21 * 60]);
+assert.deepEqual(typed.get("story"), [], "a type with times on another weekday is present with none today");
+
+// The four films of a normal day, and what one type with a time does to them: it moves, nothing else.
+const day = dayModes({ modes: MODES, slotsInDay: 4, dayTypes: null });
+assert.deepEqual(day, [0, 1, 2, 3]);
+const taken = new Map<string, number>();
+const dayMinutes = day.map((mode, index) => {
+  const resolved = resolveProgrammeSlotTime({ index, mode, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed, takenByType: taken });
+  taken.set(resolved.typeSlug ?? "", (taken.get(resolved.typeSlug ?? "") ?? 0) + 1);
+  return resolved;
+});
+assert.deepEqual(dayMinutes.map((slot) => slot.minuteOfDay), [8 * 60, 12 * 60, 20 * 60, 18 * 60],
+  "only hadith moves to its own time; the other three keep the programme's minutes");
+assert.deepEqual(dayMinutes.map((slot) => slot.source), ["programme", "type", "programme", "programme"]);
+assert.equal(dayMinutes[1].fellBack, false);
+
+// A type with times that do not reach today keeps the programme time and says it fell back.
+const storySlot = resolveProgrammeSlotTime({ index: 4, mode: 4, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed });
+assert.equal(storySlot.source, "programme");
+assert.equal(storySlot.fellBack, true, "a type with times and none today is a visible fallback");
+assert.equal(storySlot.minuteOfDay, PROGRAMME_MINUTES[0], "past the schedule's length the first minute is used, as before");
+
+// A type with no times at all is not a fallback - that is simply today's behaviour.
+const duaSlot = resolveProgrammeSlotTime({ index: 2, mode: 2, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed });
+assert.equal(duaSlot.source, "programme");
+assert.equal(duaSlot.fellBack, false);
+
+// Two films of one type take its two times in order; a third falls back rather than repeating one.
+const twice = [
+  resolveProgrammeSlotTime({ index: 1, mode: 1, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed, takenByType: new Map([["hadith", 0]]) }),
+  resolveProgrammeSlotTime({ index: 1, mode: 1, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed, takenByType: new Map([["hadith", 1]]) }),
+  resolveProgrammeSlotTime({ index: 1, mode: 1, programmeMinutes: PROGRAMME_MINUTES, typedMinutesByType: typed, takenByType: new Map([["hadith", 2]]) }),
+];
+assert.deepEqual(twice.map((slot) => slot.minuteOfDay), [12 * 60, 21 * 60, PROGRAMME_MINUTES[1]]);
+assert.equal(twice[2].fellBack, true);
+
+// A swap is one out, one in, and the count never changes.
+assert.deepEqual(
+  swappedDayTypes({ modes: MODES, slotsInDay: 4, dayTypes: null, outSlug: "dua", inSlug: "story" }),
+  ["quran", "hadith", "story", "adhkar"],
+);
+assert.equal(swappedDayTypes({ modes: MODES, slotsInDay: 4, dayTypes: null, outSlug: "story", inSlug: "promo" }), null,
+  "a type that is not in the day cannot give way");
+assert.equal(swappedDayTypes({ modes: MODES, slotsInDay: 4, dayTypes: null, outSlug: "dua", inSlug: "quran" }), null,
+  "a type already in the day cannot come in twice");
+assert.equal(swappedDayTypes({ modes: MODES, slotsInDay: 4, dayTypes: null, outSlug: "dua", inSlug: "kids" }), null,
+  "a slug no mode makes cannot come in");
+
+// A stored day list is honoured, and a broken one leaves the day on its default rather than emptying it.
+assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "story", "dua", "adhkar"] }), [0, 4, 2, 3]);
+assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "nonsense"] }), [0, 1, 2, 3]);
+assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "story", "dua", "ghost"] }), [0, 1, 2, 3],
+  "a slug nobody recognises leaves the day as it was");
 
 console.log("✅ A type's publish times and its own lead become the scheduler's plans, and nothing else changes.");

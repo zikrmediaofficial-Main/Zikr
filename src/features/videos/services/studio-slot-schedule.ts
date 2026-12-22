@@ -84,3 +84,151 @@ export function studioSlotPlans(input: {
   }
   return plans;
 }
+
+/**
+ * The type each position in an all-types batch makes, matching ALL_TYPE_VIDEO_MODES.
+ *
+ * Six modes, five of which are a studio type. Mode 5 is the kids audience, which is not a type row, so
+ * a time set on it has nothing to attach to and that position keeps the programme time.
+ */
+export const PROGRAMME_MODE_TYPES: Readonly<Record<number, string | null>> = {
+  0: "quran",
+  1: "hadith",
+  2: "dua",
+  3: "adhkar",
+  4: "story",
+  5: null,
+};
+
+/**
+ * A type's publish minutes for one weekday, in order.
+ *
+ * A type that has rows but none on this weekday gets an entry with an empty list, not a missing entry:
+ * "this type has times and none of them apply today" is the case that must be visible, and a missing key
+ * cannot be told apart from "this type never set a time".
+ */
+export function typedMinutesForWeekday(
+  slots: readonly StudioSlotRow[],
+  weekday: number,
+): Map<string, number[]> {
+  const byType = new Map<string, number[]>();
+  for (const row of slots) {
+    if (row.active === false) continue;
+    if (!row.type_slug) continue;
+    const bucket = byType.get(row.type_slug) ?? [];
+    byType.set(row.type_slug, bucket);
+    if (row.weekday !== weekday) continue;
+    const minute = minuteOfLocalTime(row.time_local);
+    if (minute === null) continue;
+    bucket.push(minute);
+  }
+  for (const [slug, minutes] of byType) byType.set(slug, [...minutes].sort((a, b) => a - b));
+  return byType;
+}
+
+export type ProgrammeSlotResolution = {
+  minuteOfDay: number;
+  typeSlug: string | null;
+  /** Where the minute came from. */
+  source: "type" | "programme";
+  /** True when the type has times set but none of them applies to this film. */
+  fellBack: boolean;
+};
+
+/**
+ * The publish minute for one position in the day's batch.
+ *
+ * A type with its own time publishes at it. A type with none keeps the programme's minute for that
+ * position, exactly as before the setting existed. A type whose times do not reach this film - the wrong
+ * weekday, or more films than times - keeps the programme's minute too, and says so through `fellBack`,
+ * because a type that quietly goes dark because someone typed a time is worse than one that runs at the
+ * old time for a day.
+ */
+export function resolveProgrammeSlotTime(input: {
+  index: number;
+  mode: number;
+  programmeMinutes: readonly number[];
+  typedMinutesByType: ReadonlyMap<string, readonly number[]>;
+  /** How many films of each type this run has already taken a time for. */
+  takenByType?: ReadonlyMap<string, number>;
+}): ProgrammeSlotResolution {
+  const fallback = input.programmeMinutes[input.index] ?? input.programmeMinutes[0] ?? 0;
+  const typeSlug = PROGRAMME_MODE_TYPES[input.mode] ?? null;
+  const minutes = typeSlug ? input.typedMinutesByType.get(typeSlug) : undefined;
+
+  if (!typeSlug || minutes === undefined) {
+    return { minuteOfDay: fallback, typeSlug, source: "programme", fellBack: false };
+  }
+  const taken = input.takenByType?.get(typeSlug) ?? 0;
+  const minute = minutes[taken];
+  if (minute === undefined) {
+    return { minuteOfDay: fallback, typeSlug, source: "programme", fellBack: true };
+  }
+  return { minuteOfDay: minute, typeSlug, source: "type", fellBack: false };
+}
+
+const MODE_BY_TYPE = new Map<string, number>(
+  Object.entries(PROGRAMME_MODE_TYPES)
+    .filter(([, slug]) => typeof slug === "string")
+    .map(([mode, slug]) => [String(slug), Number(mode)] as const),
+);
+
+/** The studio type a mode makes, or null when the mode is not a type row. */
+export function programmeModeType(mode: number): string | null {
+  return PROGRAMME_MODE_TYPES[mode] ?? null;
+}
+
+/** The modes the day makes when nobody has swapped anything: the first `slotsInDay` of the batch. */
+export function defaultDayModes(modes: readonly number[], slotsInDay: number): number[] {
+  return modes.slice(0, Math.max(0, slotsInDay));
+}
+
+/**
+ * The modes the day makes, honouring a day's own list of types.
+ *
+ * The list is what the owner chose on the panel - he picks which of the day's types gives way when he
+ * wants a type that the programme does not reach. A slug nobody recognises, or a list of the wrong
+ * length, leaves that day on the default: a stored list that no longer matches the modes must not empty
+ * the day, it must fall back to the day it had before.
+ */
+export function dayModes(input: {
+  modes: readonly number[];
+  slotsInDay: number;
+  dayTypes: readonly string[] | null | undefined;
+}): number[] {
+  const fallback = defaultDayModes(input.modes, input.slotsInDay);
+  const types = input.dayTypes;
+  if (!types || types.length !== fallback.length) return fallback;
+  const resolved: number[] = [];
+  for (const slug of types) {
+    const mode = MODE_BY_TYPE.get(slug);
+    if (mode === undefined) return fallback;
+    resolved.push(mode);
+  }
+  return resolved;
+}
+
+/**
+ * The day's list after the owner swaps one type out for another.
+ *
+ * Returns the list to store, or null when the swap does not describe this day: a type that is not in the
+ * day cannot give way, and a type already in it is already in it. The count never changes - one out, one
+ * in - so a swap can never make the day longer than the schedule can express.
+ */
+export function swappedDayTypes(input: {
+  modes: readonly number[];
+  slotsInDay: number;
+  dayTypes: readonly string[] | null | undefined;
+  outSlug: string;
+  inSlug: string;
+}): string[] | null {
+  const current = dayModes(input);
+  const currentSlugs = current.map((mode) => programmeModeType(mode) ?? "");
+  const outIndex = currentSlugs.indexOf(input.outSlug);
+  if (outIndex < 0) return null;
+  if (currentSlugs.includes(input.inSlug)) return null;
+  if (!MODE_BY_TYPE.has(input.inSlug)) return null;
+  const next = [...currentSlugs];
+  next[outIndex] = input.inSlug;
+  return next;
+}
