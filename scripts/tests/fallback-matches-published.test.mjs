@@ -39,7 +39,6 @@ const MODULES = {
   "src/features/quran/data/fallback.ts": "quran_surahs",
   "src/features/scholars/data/fallback.ts": "scholars",
   "src/features/stories/data/fallback.ts": "stories",
-  "src/features/videos/data/fallback.ts": "videos",
 };
 
 /**

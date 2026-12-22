@@ -6,7 +6,6 @@ import { ServiceError } from "@/lib/types/common";
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
 
 import type { VideoCategory, Video } from "@/features/videos/types/videos";
-import { FALLBACK_VIDEO_CATEGORIES, FALLBACK_VIDEOS } from "@/features/videos/data/fallback";
 import { defaultOgImage } from "@/lib/site";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
@@ -26,7 +25,11 @@ function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
 
 // Videos
 export async function getVideoCategories(): Promise<VideoCategory[]> {
-  if (!isSupabaseConfigured()) return FALLBACK_VIDEO_CATEGORIES;
+  // No fallback categories: the six that used to sit here were a second dataset - faith, quran,
+  // sunnah, ethics, history, family - while public.video_categories holds ten entirely different
+  // slugs. A reader who got them saw a taxonomy the owner never published. An unconfigured build
+  // and a failed read now both answer with nothing, and the page says so.
+  if (!isSupabaseConfigured()) return [];
   const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     "/rest/v1/video_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&slug=neq.kids-stories&order=name_ar.asc", { timeoutMs: 5_000, retries: 0 }
   ).catch(error => {
@@ -34,7 +37,7 @@ export async function getVideoCategories(): Promise<VideoCategory[]> {
     return [];
   });
 
-  if (rows.length === 0) return FALLBACK_VIDEO_CATEGORIES;
+  if (rows.length === 0) return [];
 
   return rows.map(r => ({
     id: r.id as string,
@@ -78,11 +81,11 @@ async function readVideos(
   options: { cacheable?: boolean } | undefined,
   status: VideoReadStatus,
 ): Promise<Video[]> {
-  const fallback = categoryId && categoryId !== "all"
-    ? FALLBACK_VIDEOS.filter((video) => video.categoryId === categoryId)
-    : FALLBACK_VIDEOS;
-
-  if (!isSupabaseConfigured()) return fallback.slice(0, safeLimit);
+  // No fallback list. The sixteen films in src/features/videos/data/fallback.ts were a second
+  // dataset: their slugs are published nowhere, and serving them meant a reader saw a catalogue the
+  // owner never made while the real films were missing from it. Unconfigured means empty, and the
+  // listing says the catalogue could not be read.
+  if (!isSupabaseConfigured()) return [];
   // Start with general-audience rows. Kids-directed stories are added only
   // through the separate strict source-fingerprint and automated-QA path below,
   // so approved stories can be public without weakening the Kids review gate.
@@ -207,7 +210,7 @@ export async function getInternalGeneratedVideosListing(
  * makes an unknown one take Next's own 404 path.
  */
 export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
-  if (!isSupabaseConfigured()) return FALLBACK_VIDEOS.filter((video) => video.published).map((video) => ({ slug: video.slug }));
+  if (!isSupabaseConfigured()) return [];
   const rows = await supabaseServerContentRequest<Array<{ slug: string; metadata: Record<string, unknown> | null }>>(
     `/rest/v1/videos?select=slug,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
     { timeoutMs: 8000, retries: 1, cache: "no-store" },
@@ -276,7 +279,7 @@ async function workerEnvForMirror(): Promise<Record<string, unknown> | null> {
 export async function getVideoBySlug(slug: string): Promise<Video | null> {
   const safeSlug = encodeURIComponent(slug?.trim() ?? '');
   if (!safeSlug) return null;
-  if (!isSupabaseConfigured()) return FALLBACK_VIDEOS.find((video) => video.slug === slug.trim()) ?? null;
+  if (!isSupabaseConfigured()) return null;
 
   let readFailed = false;
   const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
@@ -319,11 +322,13 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
       console.warn("[content] Could not load a Kids-suitable video through the public detail route:", error);
       return null;
     });
-    return kidsSuitableVideo ?? FALLBACK_VIDEOS.find((video) => video.slug === slug.trim()) ?? null;
+    return kidsSuitableVideo;
   }
   if (!isGeneralAudienceVideoMetadata(rows[0].metadata)) return null;
   if (!isPubliclyRenderableVideo(rows[0])) {
-    return FALLBACK_VIDEOS.find((video) => video.slug === slug.trim()) ?? null;
+    // The row exists but carries nothing playable. Answering with a hand-written film of the same
+    // slug would be a different video under the same address.
+    return null;
   }
   const r = rows[0];
 
