@@ -242,3 +242,23 @@ export function swappedDayTypes(input: {
 export function allTypeModes(seriesProgramme: boolean): number[] {
   return seriesProgramme ? [0, 3, 0, 3] : [0, 1, 2, 3, 4, 5];
 }
+
+/**
+ * How many films of each type were already asked for today.
+ *
+ * Counted from the rows the worker already reads for the daily quota, so a per-type target costs no extra
+ * request. A failed or cancelled request is not a film and does not count against a type's target: it never
+ * became one, and letting it spend the type's day is how a target turns into a silent stop.
+ */
+export function countRequestsByType(
+  rows: readonly { category?: string | null; status?: string | null }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const type = typeof row.category === "string" ? row.category.trim() : "";
+    if (!type) continue;
+    if (row.status === "failed" || row.status === "cancelled") continue;
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return counts;
+}
