@@ -59,7 +59,10 @@ def canon(v):
         except Exception:
             pass
     if TS.match(s.strip()):
-        return 'ts:' + iso_utc(s.strip())
+        # D1 stores mirror timestamps at millisecond precision. Normalize to UTC, then truncate
+        # both source and mirror values to that common precision so sub-millisecond formatting
+        # differences do not masquerade as field drift.
+        return 'ts:' + iso_utc_millis(s.strip())
     try:
         if re.match(r'^-?\d+(\.\d+)?$', s.strip()):
             return 'n:%g' % float(s)
@@ -80,8 +83,17 @@ def parse_utc(value):
     if value is None:
         raise ValueError('timestamp is null')
     s = str(value).strip().replace(' ', 'T', 1)
-    if s.endswith('Z'):
-        s = s[:-1] + '+00:00'
+    match = re.match(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)?$', s)
+    if match:
+        base, fraction, zone = match.groups()
+        fraction = ('.' + (fraction + '000000')[:6]) if fraction is not None else ''
+        if zone == 'Z':
+            zone = '+00:00'
+        elif zone and len(zone) == 3:
+            zone += ':00'
+        elif zone and len(zone) == 5:
+            zone = zone[:3] + ':' + zone[3:]
+        s = base + fraction + (zone or '')
     parsed = dt.datetime.fromisoformat(s)
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=dt.timezone.utc)
@@ -91,6 +103,15 @@ def parse_utc(value):
 def iso_utc(value):
     parsed = parse_utc(value)
     return parsed.isoformat(timespec='microseconds').replace('+00:00', 'Z')
+
+
+def utc_millis(value):
+    parsed = parse_utc(value)
+    return parsed.replace(microsecond=(parsed.microsecond // 1000) * 1000)
+
+
+def iso_utc_millis(value):
+    return utc_millis(value).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
 def local_utc_now():
@@ -257,8 +278,8 @@ def build_diff(table, types, pk, pg_rows, d1_cols, d1_pk, d1_rows, mode, as_of):
         changed.append((key, fields, p, d))
         if table in DELTA_TABLES:
             try:
-                pg_ts = parse_utc(p.get('updated_at'))
-                d1_ts = parse_utc(d.get('updated_at'))
+                pg_ts = utc_millis(p.get('updated_at'))
+                d1_ts = utc_millis(d.get('updated_at'))
             except Exception:
                 conflicts.append({'id':key,'reason':'no comparable updated_at','fields':fields})
                 continue
