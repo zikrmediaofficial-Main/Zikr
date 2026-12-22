@@ -7,7 +7,7 @@ format: programme
 part_number: 1
 episode_number: 1
 title: ما تقفلش باب الرجوع
-duration_target_seconds: 180
+duration_target_seconds: 120
 status: approved
 source_kind: transmitted
 source_citation: القرآن الكريم — سورة الزمر، الآية ٥٣
@@ -17,7 +17,7 @@ premise: ما تقفلش باب الرجوع
 
 ليل
 الحلقة ١: ما تقفلش باب الرجوع
-3:00 ceiling, about 2:00 of narration. Egyptian Arabic, all ages.
+2:00. Egyptian Arabic, all ages.
 
 SOURCE NOTE. This episode is written and lives in src/features/videos/data/layl-program.ts, which is
 what the generator reads; this file is the library copy of episode one and is not a second source of
@@ -25,10 +25,7 @@ truth. The verse is cited on screen by sura and aya. The illustrative story insi
 marked in the script itself as illustrative and is not attributed to anyone.
 
 PROGRAMME RULE. One everyday situation, one text with its source, one practical sentence at the end.
-He presents and quotes; he does not rule. Capped at 180 seconds and 280 words of narration -
-LAYLA_MAX_DURATION_SECONDS and LAYLA_MAX_NARRATION_WORDS in src/features/videos/data/layl-program.ts,
-raised from 120 and 165 on 22 December. This file said 120 and 165 until tonight, which was stale by
-a minute and read as authoritative; the constant is the ceiling, and this copy follows it.
+He presents and quotes; he does not rule. Capped at 120 seconds and 165 words of narration.
 
 SCRIPT
 
