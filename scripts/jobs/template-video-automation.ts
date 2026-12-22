@@ -248,7 +248,8 @@ import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/f
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
-import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds } from "../../src/features/videos/services/duration-ceilings";
+import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds as reviewedCeilingFromTable } from "../../src/features/videos/services/duration-ceilings";
+import { durationCeilingVersion } from "../../src/features/videos/services/qa-duration-rejudgement";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
@@ -5120,7 +5121,7 @@ export function reviewedDurationCeilingSeconds(input: {
   // The numbers are the duration table's, not this function's. It used to hold 180, 135, 300 and 60
   // as its own literals while the render held 120, 135, 90 and 60 as its own, which is how a layl
   // film came to be reviewed against one ceiling and rendered against another.
-  return reviewedCeilingSeconds(resolveVideoDurationClass(input));
+  return reviewedCeilingFromTable(resolveVideoDurationClass(input));
 }
 
 async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
@@ -8729,6 +8730,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             ...(isKidsVideo ? { kidsVideoQaStatus } : {}),
             automatedVideoQa: {
               ...(qaApproval.automatedVideoQa as Record<string, unknown>),
+              // The ceiling this verdict was judged against, and the ceilings in force at the time.
+              // A verdict that carries neither cannot show it used the current numbers, so a later
+              // ceiling change re-judges its duration condition instead of inheriting it
+              // (qa-duration-rejudgement.ts).
+              reviewedCeilingSeconds,
+              durationCeilingVersion: durationCeilingVersion(),
               engagement,
             },
           }
@@ -8772,6 +8779,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
               missingChecks: missingQaChecks,
               visualFailures: qaVisualFailures,
               blockReason: qaBlockReason,
+              // What refused it, and under which number: see qa-duration-rejudgement.ts.
+              reviewedCeilingSeconds,
+              durationCeilingVersion: durationCeilingVersion(),
               engagement,
             },
           };

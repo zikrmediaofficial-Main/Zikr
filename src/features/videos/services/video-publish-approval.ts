@@ -4,6 +4,7 @@ import { inspectVideoAssetUse } from "./video-asset-registry";
 import { resolveVideoAssetTopic } from "./video-asset-topic";
 import { isVideoMediaFactsValid, mediaDurationLimitFor, verifyQaSnapshot, type QaSnapshot } from "./video-frame-diversity";
 import { describeMissingQuranCredit } from "@/features/social/services/quran-credit";
+import { rejudgeDurationOnlyQaFailure, videoDurationClassForStoredVerdict } from "./qa-duration-rejudgement";
 
 export const REQUIRED_VIDEO_APPROVAL_CHECKS = ["sourceVerified", "audioReviewed", "visualsReviewed", "captionsReviewed", "rightsReviewed"] as const;
 export type VideoApprovalCheck = (typeof REQUIRED_VIDEO_APPROVAL_CHECKS)[number];
@@ -814,6 +815,35 @@ export function inspectVideoQueueItemApproval(input: {
   }
   const approved = hasCompleteVideoApprovalRecord(content);
   if (approved) return { approved: true, reason: null, missingChecks: [], approvalStatus };
+
+  // A verdict that refused a film for its length, under a ceiling that has since moved, is decided
+  // again rather than inherited (qa-duration-rejudgement.ts). Only the duration condition is decided
+  // again, and only when every other required check passed at review time - so this cannot approve a
+  // film for any reason except the one number that changed. On 2026-12-22 the layl ceiling moved from
+  // 120 to 180 and the story ceiling from 60 to 90; without this, every film those numbers had already
+  // refused stays refused forever, because the publisher reads the stored verdict.
+  if (approvalStatus === "qa_failed") {
+    const automatedQa = record(content.automatedVideoQa);
+    const checksMissingBesidesVisuals = missingChecks.filter((key) => key !== "visualsReviewed");
+    const rejudgement = rejudgeDurationOnlyQaFailure({
+      approvalStatus,
+      visualFailures: automatedQa?.visualFailures,
+      storedCeilingSeconds: automatedQa?.reviewedCeilingSeconds,
+      durationSeconds: record(content.render)?.durationSeconds,
+      videoClass: videoDurationClassForStoredVerdict({
+        category: input.request.category,
+        content,
+      }),
+    });
+    if (checksMissingBesidesVisuals.length === 0 && rejudgement.kind === "rejudged") {
+      return {
+        approved: true,
+        reason: null,
+        missingChecks: [],
+        approvalStatus: "rejudged_under_current_ceiling",
+      };
+    }
+  }
 
   let reason: string;
   if (approvalStatus !== "approved") {
