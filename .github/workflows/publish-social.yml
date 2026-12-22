@@ -145,10 +145,6 @@ jobs:
       - name: Validate production credentials and isolate enabled providers
         shell: bash
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          # The YouTube readiness probe reads one credential row. Over REST that read is 402 today,
-          # and the probe then reports credential_lookup_failed - which reads as a dead token nobody
-          # broke. Given the connection, it reads the same row with psql and answers honestly.
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
@@ -157,7 +153,6 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
           cloudinary_ready=true
           if [[ -z "${CLOUDINARY_CLOUD_NAME:-}" || -z "${CLOUDINARY_API_KEY:-}" || -z "${CLOUDINARY_API_SECRET:-}" ]]; then
             cloudinary_ready=false
@@ -177,11 +172,8 @@ jobs:
                 echo "::warning::Facebook credential lookup over SUPABASE_DB_URL failed; disabling only Facebook publishing for this run." >&2
                 facebook_json='[]'
               fi
-            elif ! facebook_json="$(curl -fsS \
-              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-              "$SUPABASE_URL/rest/v1/social_platform_credentials?platform=eq.facebook&is_enabled=eq.true&connection_status=eq.connected&page_id=not.is.null&and=(page_access_token.not.is.null,page_access_token.neq.)&select=is_enabled,connection_status,page_id,expires_at,granted_permissions&limit=1")"; then
-              echo "::warning::Facebook credential lookup failed; disabling only Facebook publishing for this run." >&2
+            else
+              echo "::warning::SUPABASE_DB_URL is missing; disabling only Facebook publishing for this run." >&2
               facebook_json='[]'
             fi
             if ! facebook_readiness="$(node -e '
@@ -235,11 +227,8 @@ jobs:
                 youtube_json='[]'
               fi
             else
-            youtube_lookup_status="$(curl -sS -o "$youtube_credential_body" -w '%{http_code}' \
-              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-              "$SUPABASE_URL/rest/v1/youtube_oauth_credentials?provider=eq.youtube&and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)&select=granted_scopes,channel_id&limit=1" 2>/dev/null || true)"
-            youtube_lookup_status="${youtube_lookup_status:-000}"
+              youtube_lookup_status=database
+              youtube_json='[]'
             fi
             if [[ "$youtube_lookup_status" != "200" ]]; then
               echo "::warning::YouTube credential lookup failed with HTTP $youtube_lookup_status; disabling only YouTube publishing for this run." >&2

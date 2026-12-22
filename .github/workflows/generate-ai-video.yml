@@ -330,7 +330,6 @@ jobs:
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: |
           set -euo pipefail
           test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set, so the queue Postgres path cannot connect." >&2; exit 1; }
@@ -339,13 +338,6 @@ jobs:
             exit 1
           }
           echo "database quran_ayahs rows: ${rows:-0}"
-          # Informational only, so the log still says what the old path is doing. It must not decide
-          # the run: no call in this workflow depends on the REST gateway any more.
-          rest_status="$(curl -sS -o /dev/null -w '%{http_code}' \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            "$SUPABASE_URL/rest/v1/quran_ayahs?select=id&limit=1" || true)"
-          echo "Supabase REST quran_ayahs HTTP status: ${rest_status:-none} (informational; the queue does not use it)"
 
 
       - name: Run autonomous queue
@@ -392,22 +384,46 @@ jobs:
         if: always()
         shell: bash
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           WORKER_STATUS: ${{ job.status }}
           WORKER_RUN_ID: ${{ github.run_id }}
           WORKER_EVENT: ${{ github.event_name }}
         run: |
-          # Best effort: never fail the run because the status note could not be saved.
+          set -euo pipefail
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set; worker outcome cannot be recorded." >&2; exit 1; }
           now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          body="$(printf '{"key":"video_worker_last_run","value":{"status":"%s","runId":"%s","runUrl":"https://github.com/%s/actions/runs/%s","event":"%s","at":"%s"},"updated_at":"%s"}' \
-            "$WORKER_STATUS" "$WORKER_RUN_ID" "$GITHUB_REPOSITORY" "$WORKER_RUN_ID" "$WORKER_EVENT" "$now" "$now")"
-          curl -sS -o /dev/null -w 'admin status note HTTP %{http_code}\n' -X POST \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Content-Type: application/json" \
-            -H "Prefer: resolution=merge-duplicates,return=minimal" \
-            --data "$body" \
-            "$SUPABASE_URL/rest/v1/admin_settings?on_conflict=key" || true
+          if ! written="$(psql "$SUPABASE_DB_URL" -X -q -t -A -v ON_ERROR_STOP=1 \
+            -v worker_status="$WORKER_STATUS" \
+            -v worker_run_id="$WORKER_RUN_ID" \
+            -v github_repository="$GITHUB_REPOSITORY" \
+            -v worker_event="$WORKER_EVENT" \
+            -v recorded_at="$now" <<'SQL'
+          insert into public.admin_settings (key, value, updated_at)
+          values (
+            'video_worker_last_run',
+            jsonb_build_object(
+              'status', :'worker_status',
+              'runId', :'worker_run_id',
+              'runUrl', 'https://github.com/' || :'github_repository' || '/actions/runs/' || :'worker_run_id',
+              'event', :'worker_event',
+              'at', :'recorded_at'
+            ),
+            :'recorded_at'::timestamptz
+          )
+          on conflict (key) do update
+          set value = excluded.value,
+              updated_at = excluded.updated_at
+          returning key;
+          SQL
+          )"; then
+            echo "::error::Postgres failed while recording the worker outcome in admin_settings." >&2
+            exit 1
+          fi
+          if [[ "$written" != "video_worker_last_run" ]]; then
+            echo "::error::The Postgres write did not confirm admin_settings key video_worker_last_run." >&2
+            exit 1
+          fi
+          echo "Recorded worker outcome for the admin dashboard."
 
   # Proof run for the subtitle renderer, not the pipeline. It builds the libass this repository
   # pins, proves the library that actually loads, then draws one caption frame per category and
