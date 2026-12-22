@@ -316,8 +316,7 @@ async function getHadithBookImpl(
   slug: string,
   page = 1,
   limit = 20,
-  // The locale is the page's business: the row carries both languages and the renderer picks.
-  _locale: Locale = "ar",
+  locale: Locale = "ar",
 ): Promise<HadithResponse<Hadith[]> | null> {
   const clean = slug.trim();
   if (!clean) return null;
