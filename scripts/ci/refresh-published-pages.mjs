@@ -18,10 +18,17 @@
  * Usage:
  *   PUBLISHED_ITEMS=/tmp/published-items.json SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
  *   SITE_URL=https://zikrmediaofficial.dpdns.org node scripts/ci/refresh-published-pages.mjs
+ *
+ * CHECKING A PAGE BY HAND. The canonical host answers 403 to a fetch with no user-agent, and it
+ * answers it for every path, published or not - so a bare `curl` on a video page returns 403 and
+ * tells you nothing. Send a browser user-agent and expect 200 for a live page and 404 for one that is
+ * not published; that pair is the check. Two people lost time to this on 2026-12-21, once concluding a
+ * republished card was broken and once concluding a 403 was a missing film.
  */
 import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 
 const VERSION_ROW = "public-pages";
 
@@ -80,7 +87,11 @@ export function dedupe(paths) {
  * never collide with an earlier bump. The row is written with the service role, so no
  * secret has to be handed to the publisher beyond the Supabase key it already has.
  */
-export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now(), fetchImpl = fetch }) {
+export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now(), fetchImpl = fetch, sqlRunner = null }) {
+  // A publisher running on the database connection bumps the row over it. The REST PATCH below is
+  // 402 for as long as the project is over its egress quota, and a bump that fails leaves the cache
+  // on its old token - the row is the only thing that retires a page.
+  if (sqlRunner) return String(await sqlRunner(now));
   if (!supabaseUrl || !serviceKey) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to bump the cache version");
   const response = await fetchImpl(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/content_cache_version?id=eq.${VERSION_ROW}`, {
     method: "PATCH",
@@ -102,6 +113,84 @@ export async function bumpCacheVersion({ supabaseUrl, serviceKey, now = Date.now
     throw new Error(`cache version bump matched no row in content_cache_version (id='${VERSION_ROW}')`);
   }
   return String(rows[0].version);
+}
+
+/**
+ * The same bump as SQL, for the runs that reach the database directly.
+ *
+ * SUPABASE_DB_URL is the IPv4 pooler the daily resource workflow already runs psql against. The
+ * value is the same monotonic clock, written by one statement, so a bump that matched no row still
+ * throws rather than reporting a cache it did not retire.
+ */
+function databaseBumpRunner() {
+  const url = (process.env.SUPABASE_DB_URL ?? "").trim();
+  if (!url || (process.env.QUEUE_BACKEND ?? "").trim().toLowerCase() !== "postgres") return null;
+  return async (now) => {
+    const stamp = Number(now);
+    if (!Number.isFinite(stamp)) throw new Error("cache version bump needs a numeric clock value");
+    const sql =
+      "update public.content_cache_version set version = " +
+      Math.trunc(stamp) +
+      ", updated_at = to_timestamp(" +
+      Math.trunc(stamp) +
+      " / 1000.0) where id = 'public-pages' returning version";
+    const out = execFileSync("psql", [url, "-tAc", sql], { encoding: "utf8" }).trim();
+    if (!out) throw new Error("cache version bump matched no row in content_cache_version (id='public-pages')");
+    return out.split("\n")[0].trim();
+  };
+}
+
+/**
+ * The Worker's copy of the token.
+ *
+ * The Worker reads the version from D1, not from Supabase (src/lib/cache-version-d1.ts), so a bump
+ * that lands only in the database retires nothing. Measured on 2026-12-22: D1 held 1797715901725
+ * from 20 December while Supabase held 1797889666145 from 21 December - a day apart, and invisible,
+ * because every publish since had bumped a token the Worker never reads.
+ *
+ * The same value goes to both, Supabase first, because the publisher owns that row and D1 is a
+ * projection of it. A D1 write that fails is loud and does not fail the publish: the page is still
+ * published, and the next bump or the 24h TTL retires it.
+ */
+async function bumpD1CacheVersion(version, fetchImpl = fetch) {
+  const token = (process.env.CLOUDFLARE_API_TOKEN ?? "").trim();
+  const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
+  // The queue database the Worker's CACHE_DB binding points at. Not a secret, and overridable.
+  const database = (process.env.D1_CACHE_DATABASE_ID ?? "148404f8-686e-49b0-bdf1-f885377c1e41").trim();
+  if (!token || !account) {
+    console.error(
+      "[refresh] CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set, so the Worker's D1 copy of the cache version was NOT bumped: it keeps its old token and pages retire on the TTL instead",
+    );
+    return null;
+  }
+  const stamp = Number(version);
+  if (!Number.isFinite(stamp)) {
+    console.error(`[refresh] refusing to write a non-numeric cache version (${String(version)}) to D1`);
+    return null;
+  }
+  const sql =
+    "update content_cache_version set version = " +
+    Math.trunc(stamp) +
+    ", updated_at = '" +
+    new Date(stamp).toISOString() +
+    "' where id = 'public-pages'";
+  const response = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${database}/query`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ sql }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.success) {
+    const detail = body?.errors?.[0]?.message ?? `HTTP ${response.status}`;
+    console.error(`[refresh] the D1 copy of the cache version was NOT bumped (${detail}); the Worker keeps its old token and pages retire on the TTL instead`);
+    return null;
+  }
+  const changes = Number(body?.result?.[0]?.meta?.changes ?? 0);
+  if (!(changes > 0)) {
+    console.error("[refresh] the D1 cache version bump matched no row in content_cache_version (id='public-pages'); the Worker keeps its old token");
+    return null;
+  }
+  return String(stamp);
 }
 
 /**
@@ -164,7 +253,21 @@ async function main() {
   const site = process.env.SITE_URL ?? "";
   if (!site) throw new Error("SITE_URL is required to warm the pages it changed");
 
-  const items = readJson(process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json", []);
+  // An absent input is not "nothing published". They printed the same sentence, and on 2026-12-22
+  // that sentence covered two days of films: the social worker published rows the cache step never
+  // heard about, so it said "nothing published" every run and D1's cache version stayed at 20
+  // December while Supabase's moved. A step that cannot see its input must not report the same thing
+  // as a step that saw no work. This fails the step; continue-on-error on the step keeps it from
+  // rolling back a publish that already happened.
+  const itemsPath = process.env.PUBLISHED_ITEMS ?? "/tmp/published-items.json";
+  if (!existsSync(itemsPath)) {
+    throw new Error(
+      "cannot tell what published: PUBLISHED_ITEMS=" + itemsPath + " does not exist. "
+      + "An absent input is not an empty publish, so the cache was NOT bumped. If this workflow "
+      + "publishes without writing that file, the bump it owes is missing, not unnecessary.",
+    );
+  }
+  const items = readJson(itemsPath, []);
   const published = Array.isArray(items) ? items : [];
   if (published.length === 0) {
     console.log("[refresh] nothing published; cache left alone");
@@ -189,8 +292,14 @@ async function main() {
     paths.push(...pathsForRow(byTable, item.table, rows?.[0]));
   }
 
-  const version = await bumpCacheVersion({ supabaseUrl, serviceKey });
+  const version = await bumpCacheVersion({ supabaseUrl, serviceKey, sqlRunner: databaseBumpRunner() });
   console.log(`[refresh] cache version bumped to ${version}; every cached page re-renders on its next request`);
+  const workerVersion = await bumpD1CacheVersion(version);
+  console.log(
+    workerVersion
+      ? `[refresh] D1 cache version bumped to ${workerVersion}; the Worker's own key changes, so the pages actually retire`
+      : "[refresh] the Worker's D1 copy of the cache version is unchanged; pages will retire on the 24h TTL or the purge instead",
+  );
 
   const warm = await warmPaths({
     site,
@@ -203,7 +312,9 @@ async function main() {
       (warm.failed.length ? `; did not warm: ${warm.failed.slice(0, 5).join(", ")}` : ""),
   );
   await summarise(
-    `Published ${published.length} item(s); cache version bumped to ${version}; warmed ${warm.warmed} of ${paths.length} changed page(s).` +
+    `Published ${published.length} item(s); cache version bumped to ${version}` +
+      (workerVersion ? " and mirrored to D1" : " (D1 NOT bumped)") +
+      `; warmed ${warm.warmed} of ${paths.length} changed page(s).` +
       (warm.challenged.length ? ` ${warm.challenged.length} answered 403 and were not warmed.` : ""),
   );
 }

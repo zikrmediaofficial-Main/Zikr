@@ -33,7 +33,7 @@ type SearchParams = { tab?: string; error?: string; success?: string; q?: string
  * يرى تبويب المكتبة، وإجراءات كل تبويب تحرس نفسها على الخادم كما كانت.
  */
 export default async function ContentPage({ searchParams }: { searchParams?: Promise<SearchParams> }) {
-  const admin = await requireAdminPermission('content.manage');
+  const admin = await requireAdminPermission('content.read');
   const params = searchParams ? await searchParams : {};
   const allowed = TABS.filter((tab) => hasAdminPermission(admin.role, tab.permission));
   const requested = TABS.find((tab) => tab.key === params.tab);

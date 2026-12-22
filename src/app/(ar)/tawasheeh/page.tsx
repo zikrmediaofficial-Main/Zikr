@@ -10,6 +10,7 @@ import {
   tawasheeh as verifiedFallback,
   type Tawasheeh,
 } from "@/features/audio/data/tawasheeh-fallback";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type ApiTrack = {
   id: string;
@@ -50,6 +51,7 @@ function mapApiTrack(track: ApiTrack): Track {
 }
 
 export default function TawasheehPage() {
+  const { isEnglish } = useLanguage();
   const [tracks, setTracks] = useState<Track[]>(verifiedFallback);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -226,7 +228,7 @@ export default function TawasheehPage() {
       </section>
       {isLoading ? (
         <div className="py-12 text-center arabic-muted" role="status">
-          جارٍ تحميل المكتبة الصوتية...
+          {isEnglish ? 'Loading the audio library...' : 'جارٍ تحميل المكتبة الصوتية...'}
         </div>
       ) : (
         <>

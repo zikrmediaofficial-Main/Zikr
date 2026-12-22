@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripComments } from "../lib/source-code.mjs";
 import {
   MAX_SPIRITUAL_CHAT_HISTORY_MESSAGE_LENGTH,
   MAX_SPIRITUAL_CHAT_HISTORY_MESSAGES,
@@ -103,7 +104,7 @@ assert.equal(isCrisisMessage('أنا أموت'), true,
 assert.equal(isCrisisMessage('عايز أنتحر'), true,
   'an explicit colloquial suicide statement must trigger the crisis safety response');
 
-const action = readFileSync('src/app/(ar)/spiritual-ai/actions.ts', 'utf8');
+const action = stripComments(readFileSync('src/app/(ar)/spiritual-ai/actions.ts', 'utf8'));
 const rateLimitIndex = action.indexOf('consumeSpiritualAiRateLimit(clientAddress)');
 const retrievalIndex = action.indexOf('await answerFromLibrary(');
 const referralIndex = action.indexOf('if (isPersonalFiqh(normalizedMessage))');
@@ -113,12 +114,12 @@ assert.match(action, /typeof userMessage === 'string'/);
 assert.match(action, /normalizedMessage.length < 3/);
 assert.doesNotMatch(action, /generateGeminiText|retrieveSpiritualSources|deviceContext/);
 
-const spiritualAiEdgeSource = readFileSync("supabase/functions/spiritual-ai/index.ts", "utf8");
+const spiritualAiEdgeSource = stripComments(readFileSync("supabase/functions/spiritual-ai/index.ts", "utf8"));
 assert.match(spiritualAiEdgeSource, /readBoundedJsonBody\(request, 16 \* 1024\)/);
 assert.doesNotMatch(spiritualAiEdgeSource, /request\.json\(\)/);
-const sharedCorsSource = readFileSync("supabase/functions/_shared/cors.ts", "utf8");
+const sharedCorsSource = stripComments(readFileSync("supabase/functions/_shared/cors.ts", "utf8"));
 assert.match(sharedCorsSource, /'Cache-Control': 'no-store'/);
-const poetryInsightRouteSource = readFileSync("src/app/api/poetry-insight/route.ts", "utf8");
+const poetryInsightRouteSource = stripComments(readFileSync("src/app/api/poetry-insight/route.ts", "utf8"));
 assert.match(poetryInsightRouteSource, /headers\.set\("Cache-Control", "no-store"\)/);
 assert.equal(
   (poetryInsightRouteSource.match(/Response\.json\(/g) || []).length,
@@ -127,9 +128,9 @@ assert.equal(
 );
 
 
-const memorizationActionSource = readFileSync("src/app/(ar)/wird/memorization/actions.ts", "utf8");
-const memorizationRecorderSource = readFileSync("src/app/(ar)/wird/memorization/voice-recorder.tsx", "utf8");
-const memorizationConstantsSource = readFileSync("src/features/memorization/constants.ts", "utf8");
+const memorizationActionSource = stripComments(readFileSync("src/app/(ar)/wird/memorization/actions.ts", "utf8"));
+const memorizationRecorderSource = stripComments(readFileSync("src/app/(ar)/wird/memorization/voice-recorder.tsx", "utf8"));
+const memorizationConstantsSource = stripComments(readFileSync("src/features/memorization/constants.ts", "utf8"));
 const nextConfigSource = readFileSync("next.config.ts", "utf8");
 assert.match(memorizationActionSource, /if \(!hasAudio && !hasTarget && !hasExpected\)/,
   "memorization evaluation must reject only an empty request, not require audio unconditionally");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import {
   describeRetiredRows,
   queueRetirementReason,
@@ -75,7 +76,7 @@ const quietCycle = evaluateStall({
 assert.equal(quietCycle.stalled, false, "retired rows are not in the queued set, so they cannot make a stall");
 
 // The three code paths that have to agree, pinned as source contracts because the queue itself needs a database.
-const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+const publisher = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
 assert.match(
   publisher,
   /const statusPriority: SocialQueueStatus\[\] = \["partial", "queued", "failed"\];/,
@@ -99,13 +100,13 @@ assert.match(
   "and retires a row only if it is still queued at the version it read",
 );
 
-const guard = readFileSync("scripts/jobs/publish-stall-guard.ts", "utf8");
+const guard = stripComments(readFileSync("scripts/jobs/publish-stall-guard.ts", "utf8"));
 assert.match(guard, /status=eq\.queued&select=id,title,scheduled_at/, "the guard still asks the queue only for waiting rows");
 assert.match(guard, /status=eq\.retired&select=id/, "and counts retired rows separately");
 assert.match(guard, /retiredRows: retiredRows\.length,/, "the count travels in the report");
 assert.match(guard, /Retired rows: /, "and is printed in the alert, so a quiet channel names its retired rows");
 
-const migration = readFileSync("supabase/migrations/20261217213000_social_publish_queue_retired_status.sql", "utf8");
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261217213000_social_publish_queue_retired_status.sql", "utf8"));
 assert.match(migration, /DROP CONSTRAINT IF EXISTS social_publish_queue_status_check/, "the old check is dropped by name");
 assert.match(
   migration,

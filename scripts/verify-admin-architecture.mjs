@@ -23,19 +23,19 @@ const navigation = read(navigationPath);
 // is the rebuild's own architecture, not a description of it.
 const CANONICAL_ARCHITECTURE = {
   "المحتوى": [
-    ["/admin/content", "المحتوى والمكتبة والتحرير", "content.manage"],
-    ["/admin/categories", "التصنيفات", "content.manage"],
-    ["/admin/occasions", "المناسبات", "content.manage"],
-    ["/admin/relations", "الربط بين المحتوى", "content.manage"],
-    ["/admin/sections", "الأقسام وترتيبها", "sections.manage"],
-    ["/admin/search", "البحث والفهرسة", "content.manage"],
+    ["/admin/content", "المحتوى والمكتبة والتحرير", "content.read"],
+    ["/admin/categories", "التصنيفات", "content.read"],
+    ["/admin/occasions", "المناسبات", "content.read"],
+    ["/admin/relations", "الربط بين المحتوى", "content.read"],
+    ["/admin/sections", "الأقسام وترتيبها", "sections.read"],
+    ["/admin/search", "البحث والفهرسة", "content.read"],
   ],
   "المصادر والسيرة": [
-    ["/admin/sources", "مصادر المحتوى", "sources.manage"],
-    ["/admin/knowledge", "المعرفة الإسلامية", "knowledge.manage"],
-    ["/admin/seerah", "السيرة النبوية", "knowledge.manage"],
-    ["/admin/prophets", "الأنبياء", "prophets.manage"],
-    ["/admin/battles", "الغزوات", "battles.manage"],
+    ["/admin/sources", "مصادر المحتوى", "sources.read"],
+    ["/admin/knowledge", "المعرفة الإسلامية", "knowledge.read"],
+    ["/admin/seerah", "السيرة النبوية", "knowledge.read"],
+    ["/admin/prophets", "الأنبياء", "prophets.read"],
+    ["/admin/battles", "الغزوات", "battles.read"],
   ],
   "الإنتاج": [
     ["/admin/video", "مركز الفيديو والإنتاج", "video.read"],
@@ -43,59 +43,58 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/studio", "استوديو الفيديو", "video.read"],
     ["/admin/video/library", "مكتبات الفيديو", "video.read"],
     ["/admin/video/templates", "استوديو القوالب", "video.read"],
-    ["/admin/video/qa", "ضبط الجودة", "video.read"],
-    ["/admin/video/performance", "أداء الهوك", "video.read"],
-    ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.manage"],
-    ["/admin/audio", "مركز الصوت", "audio.manage"],
-    ["/admin/audio/quran", "تلاوات القرآن", "audio.manage"],
-    ["/admin/audio/adhan", "الأذان", "audio.manage"],
-    ["/admin/audio/tts", "تحويل النص إلى صوت", "audio.manage"],
-    ["/admin/site-audio", "صوت الموقع والتذكيرات", "audio.manage"],
-    ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.manage"],
+    ["/admin/video/quality", "الجودة والأداء", "video.read"],
+    ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.read"],
+    ["/admin/audio", "مركز الصوت", "audio.read"],
+    ["/admin/audio/quran", "تلاوات القرآن", "audio.read"],
+    ["/admin/audio/adhan", "الأذان", "audio.read"],
+    ["/admin/audio/tts", "تحويل النص إلى صوت", "audio.read"],
+    ["/admin/site-audio", "صوت الموقع والتذكيرات", "audio.read"],
+    ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.read"],
   ],
   "النشر": [
-    ["/admin/social", "مركز النشر الاجتماعي", "social.manage"],
-    ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.manage"],
+    ["/admin/social", "مركز النشر الاجتماعي", "social.read"],
+    ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.read"],
     ["/admin/video/control-centre", "مواعيد النشر", "video.read"],
-    ["/admin/omnis/push", "حملات الإشعارات", "system.manage"],
+    ["/admin/omnis/push", "حملات الإشعارات", "system.read"],
     ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
-    ["/admin/seo", "تحسين الظهور", "site.metadata.manage"],
+    ["/admin/seo", "تحسين الظهور", "site.metadata.read"],
   ],
   "عالم الأطفال": [
-    ["/admin/kids", "محتوى الأطفال", "kids.manage"],
-    ["/admin/kids/games", "الألعاب", "kids.manage"],
-    ["/admin/kids/levels", "المستويات", "kids.manage"],
-    ["/admin/kids/assets", "الأصول", "kids.manage"],
+    ["/admin/kids", "محتوى الأطفال", "kids.read"],
+    ["/admin/kids/games", "الألعاب", "kids.read"],
+    ["/admin/kids/levels", "المستويات", "kids.read"],
+    ["/admin/kids/assets", "الأصول", "kids.read"],
   ],
   "التشغيل": [
     ["/admin", "لوحة التحكم", "dashboard.view"],
     ["/admin/queues", "مركز الطوابير", "dashboard.view"],
-    ["/admin/health", "صحة النظام", "system.manage"],
-    ["/admin/notifications", "التنبيهات", "notifications.manage"],
-    ["/admin/reminders", "التذكيرات", "notifications.manage"],
-    ["/admin/automation", "التشغيل الآلي", "system.manage"],
-    ["/admin/omnis/cloud", "مركز الخدمات السحابية", "system.manage"],
-    ["/admin/free-tier", "حدود الخطط المجانية", "system.manage"],
+    ["/admin/health", "صحة النظام", "system.read"],
+    ["/admin/notifications", "التنبيهات", "notifications.read"],
+    ["/admin/reminders", "التذكيرات", "notifications.read"],
+    ["/admin/automation", "التشغيل الآلي", "system.read"],
+    ["/admin/omnis/cloud", "مركز الخدمات السحابية", "system.read"],
+    ["/admin/free-tier", "حدود الخطط المجانية", "system.read"],
   ],
   "النظام": [
     ["/admin/audit", "سجل التدقيق", "audit.read"],
-    ["/admin/release", "مركز الإصدار", "release.manage"],
-    ["/admin/android", "إصدار أندرويد", "android.manage"],
+    ["/admin/release", "مركز الإصدار", "release.read"],
+    ["/admin/android", "إصدار أندرويد", "android.read"],
     ["/admin/users", "المستخدمون والأدوار", "users.read"],
-    ["/admin/security", "أمن لوحة الإدارة", "security.manage"],
-    ["/admin/settings", "إعدادات الإدارة", "settings.manage"],
-    ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.manage"],
+    ["/admin/security", "أمن لوحة الإدارة", "security.read"],
+    ["/admin/settings", "إعدادات الإدارة", "settings.read"],
+    ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.read"],
   ],
   "أدوات البناء": [
-    ["/admin/omnis", "مركز القيادة والتحكم", "system.manage"],
-    ["/admin/omnis/project", "مستكشف المشروع", "system.manage"],
-    ["/admin/omnis/studio", "استوديو الموقع والتطبيق", "system.manage"],
-    ["/admin/omnis/pages", "منشئ الصفحات", "system.manage"],
-    ["/admin/omnis/workflows", "مصمم سير العمل", "system.manage"],
-    ["/admin/omnis/database", "استوديو قاعدة البيانات", "system.manage"],
-    ["/admin/omnis/agents", "وكلاء أومنيس", "system.manage"],
-    ["/admin/omnis/code", "مركز تطوير الكود", "system.manage"],
-    ["/admin/omnis/experience", "تجربة الموقع", "system.manage"],
+    ["/admin/omnis", "مركز القيادة والتحكم", "system.read"],
+    ["/admin/omnis/project", "مستكشف المشروع", "system.read"],
+    ["/admin/omnis/studio", "استوديو الموقع والتطبيق", "system.read"],
+    ["/admin/omnis/pages", "منشئ الصفحات", "system.read"],
+    ["/admin/omnis/workflows", "مصمم سير العمل", "system.read"],
+    ["/admin/omnis/database", "استوديو قاعدة البيانات", "system.read"],
+    ["/admin/omnis/agents", "وكلاء أومنيس", "system.read"],
+    ["/admin/omnis/code", "مركز تطوير الكود", "system.read"],
+    ["/admin/omnis/experience", "تجربة الموقع", "system.read"],
   ],
 };
 
@@ -181,15 +180,15 @@ const socialPage = read("src/app/(ar)/admin/social/page.tsx");
 const writtenSocialPage = read("src/app/(ar)/admin/social/written-studio/page.tsx");
 const writtenSocialClient = read("src/app/(ar)/admin/social/written-studio/written-studio-client.tsx");
 const writtenSocialApi = read("src/app/api/admin/social/written/route.ts");
-if (!socialPage.includes('requireAdminPermission("social.manage")') || !socialPage.includes("AdminSocialClient")) {
-  failures.push("social publishing center must remain protected by social.manage");
+if (!socialPage.includes('requireAdminPermission("social.read")') || !socialPage.includes("AdminSocialClient")) {
+  failures.push("social publishing center must remain protected by social.read");
 }
 if (
-  !writtenSocialPage.includes('requireAdminPermission("social.manage")') ||
+  !writtenSocialPage.includes('requireAdminPermission("social.read")') ||
   !writtenSocialPage.includes("WrittenStudioClient") ||
   !writtenSocialPage.includes("./written-studio-client")
 ) {
-  failures.push("written Facebook studio must remain an operational social.manage page");
+  failures.push("written Facebook studio must remain an operational social.read page");
 }
 if (
   !writtenSocialClient.includes('fetch("/api/admin/social/written"') ||
@@ -208,7 +207,7 @@ if (
 const socialNavigationGroup = navigation.match(/key:\s*"publishing"[\s\S]*?items:\s*\[([\s\S]*?)\]/);
 if (
   !socialNavigationGroup?.[1].includes('href: "/admin/social"') ||
-  !socialNavigationGroup[1].includes('permission: "social.manage"') ||
+  !socialNavigationGroup[1].includes('permission: "social.read"') ||
   !socialNavigationGroup[1].includes('href: "/admin/social/written-studio"')
 ) {
   failures.push("social center and written-content studio must appear in the dedicated social navigation group");
@@ -223,19 +222,23 @@ for (const canonicalPath of [
   "src/app/(ar)/admin/video/studio/page.tsx",
   "src/app/(ar)/admin/video/library/page.tsx",
   "src/app/(ar)/admin/video/templates/page.tsx",
-  "src/app/(ar)/admin/video/qa/page.tsx",
-  "src/app/(ar)/admin/video/performance/page.tsx",
+  "src/app/(ar)/admin/video/quality/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);
 }
+// A tab is not a room. Every address that became a tab of another page keeps working as an alias,
+// and it has to land on the tab that carries its function: an alias that renders nothing, or that
+// lands on the wrong tab, is a page that stopped working while still answering 200.
 for (const [aliasPath, target] of [
   ["src/app/(ar)/admin/video/clips/page.tsx", "/admin/video/library?tab=clips"],
   ["src/app/(ar)/admin/video/studio/curated/page.tsx", "/admin/video/library?tab=curated"],
+  ["src/app/(ar)/admin/video/qa/page.tsx", "/admin/video/quality?tab=checks"],
+  ["src/app/(ar)/admin/video/performance/page.tsx", "/admin/video/quality?tab=performance"],
 ]) {
   const page = read(aliasPath);
   if (!page.includes("redirect(") || !page.includes(target)) {
-    failures.push("video library alias must redirect to " + target + ": " + aliasPath);
+    failures.push("video alias must redirect to " + target + ": " + aliasPath);
   }
 }
 

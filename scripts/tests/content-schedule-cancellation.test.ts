@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { cancelActiveContentSchedules } from "../../src/features/admin/services/content-schedule-cancellation";
 
 type RequestInitLike = {
@@ -118,7 +119,7 @@ await assert.rejects(
 assert.equal(unstablePatchCount, 3);
 assert.equal(unstableReadCount, 3);
 
-const contentService = readFileSync("src/features/admin/services/content.ts", "utf8");
+const contentService = stripComments(readFileSync("src/features/admin/services/content.ts", "utf8"));
 assert.match(contentService, /import \{ cancelActiveContentSchedules \} from "\.\/content-schedule-cancellation"/);
 assert.equal(
   (contentService.match(/await cancelActiveContentSchedules\(/g) ?? []).length,

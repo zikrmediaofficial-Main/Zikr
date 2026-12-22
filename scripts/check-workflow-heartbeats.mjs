@@ -41,7 +41,13 @@ export const WATCHDOG_TARGETS = Object.freeze([
   // Offline content refresh is manual while production migration lineage is reconciled.
   { workflow: "storage-retention.yml", name: "Storage retention", maxGapMinutes: 26 * 60 },
   { workflow: "sync-social-insights.yml", name: "Social insights sync", maxGapMinutes: 26 * 60 },
-  { workflow: "supabase-production-health.yml", name: "Supabase production health", maxGapMinutes: 26 * 60 },
+  // EIGHT DAYS, BECAUSE THE MONITOR IS WEEKLY NOW, 2026-12-22. This number is not a stale-check of
+  // the probe - it is the window this dispatcher uses to decide the probe has not run and to fire
+  // it itself. At 26 hours it would re-dispatch a weekly probe every day, and the weekly schedule
+  // would be undone within a day of merging it. The monitor's own threshold and this one are one
+  // decision in two files: change the schedule and both move, or the dispatcher silently restores
+  // the cadence the schedule was changed to leave behind.
+  { workflow: "supabase-production-health.yml", name: "Supabase production health", maxGapMinutes: 8 * 24 * 60 },
   // Daily since 2026-12-17. A weekly sweep reported a migration as missing for a week after
   // production had applied it, so the answer it gave was about the day it ran, not about now.
   { workflow: "migration-coverage-full-sweep.yml", name: "Migration coverage sweep", maxGapMinutes: 26 * 60 },

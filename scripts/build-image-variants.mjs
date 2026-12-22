@@ -17,8 +17,9 @@
  *
  * Usage: node scripts/build-image-variants.mjs [--out public/image-variants] [--manifest src/lib/images/variant-manifest.json]
  */
-import { mkdirSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
+import { mergeVariantManifest, pruneVariantManifest } from "./ci/merge-variant-manifest.mjs";
 
 const args = process.argv.slice(2);
 const argOf = (name, fallback) => {
@@ -28,6 +29,11 @@ const argOf = (name, fallback) => {
 
 const OUT = argOf("--out", "public/image-variants");
 const MANIFEST = argOf("--manifest", "src/lib/images/variant-manifest.json");
+// A builder run in a sparse checkout sees a subset of the tree. It must never write a manifest that
+// drops the entries it did not scan for: on 22 December that deleted 67 entries for tiyar, kids,
+// promos and work, and the contract stayed green because it only checks that images HAVE entries.
+const PRUNE = args.includes("--prune");
+const REQUIRE_COMPLETE = args.includes("--require-complete");
 // The widths the layouts produce, from next.config deviceSizes/imageSizes. Kept here rather than
 // imported so a config change that forgets this file shows up as a diff in the manifest.
 const WIDTHS = [320, 390, 640, 750, 828, 1080, 1280, 1920];
@@ -109,8 +115,14 @@ for (const file of sources) {
   manifest[webPath] = { widths, width: meta.width ?? null, height: meta.height ?? null };
 }
 
+const previous = existsSync(MANIFEST)
+  ? JSON.parse(readFileSync(MANIFEST, "utf8"))
+  : {};
+const merge = mergeVariantManifest(previous, manifest);
+const finalManifest = PRUNE ? pruneVariantManifest(merge.merged, merge.retained) : merge.merged;
+
 mkdirSync(dirname(MANIFEST), { recursive: true });
-writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+writeFileSync(MANIFEST, JSON.stringify(finalManifest, null, 2) + "\n", "utf8");
 
 console.log(
   JSON.stringify(
@@ -118,7 +130,13 @@ console.log(
       sources: sources.length,
       variantsWritten: written,
       skippedBecauseWiderThanSource: skippedSmall,
-      manifestEntries: Object.keys(manifest).length,
+      manifestEntriesBefore: Object.keys(previous).length,
+      manifestEntries: Object.keys(finalManifest).length,
+      entriesAdded: merge.added.length,
+      entriesUpdated: merge.updated.length,
+      entriesRetainedNotScanned: merge.retained.length,
+      retainedSample: merge.retained.slice(0, 5),
+      pruned: PRUNE,
       manifest: MANIFEST,
       out: OUT,
       failures,
@@ -129,3 +147,14 @@ console.log(
 );
 
 if (failures.length) process.exitCode = 1;
+
+// A run that could not see the whole tree has written a merged manifest, which is safe, and it says
+// so. --require-complete turns that into a red run for the lanes that need the full set.
+if (REQUIRE_COMPLETE && merge.retained.length > 0) {
+  console.error(
+    `[image-variants] ${merge.retained.length} manifest entr(ies) were not scanned in this checkout ` +
+      `(first: ${merge.retained.slice(0, 3).join(", ")}). They were retained, not dropped, but this run ` +
+      `did not see the whole tree - point the checkout at the full source set, or run without --require-complete.`,
+  );
+  process.exitCode = 1;
+}

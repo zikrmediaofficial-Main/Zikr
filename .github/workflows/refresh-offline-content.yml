@@ -152,17 +152,44 @@ jobs:
           gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # 2026-12-21 - this workflow closed five of its own pull requests in three days
+          # (#1331, #1249, #1227, #1344, #1349) and every close looked like a rejection. It was
+          # not. Resetting the review branch to main and pushing makes the branch head equal to
+          # its base, GitHub reads that as "no commits between", and it closes the PR. The pack
+          # was never refused; it lost the branch it was standing on.
+          #
+          # So the push refuses two things instead of doing them quietly: a head with nothing
+          # ahead of main, which is the self-close, and a force-push under an open PR, which is
+          # the reset that produced it. A refresh that finds a PR open is told to merge or close
+          # that PR first - one live pack PR at a time, and a stall that is visible rather than a
+          # close that reads as a rejection.
+          push_snapshot_branch() {
+            local ahead open_pr
+            ahead="$(git rev-list --count "origin/main..HEAD")"
+            if [[ "${ahead}" == "0" ]]; then
+              echo "::error::Refusing to push ${OFFLINE_CONTENT_BRANCH}: it has no commits ahead of main, and a branch head equal to its base closes its own pull request as having nothing between head and base. Nothing was pushed and no PR was closed."
+              exit 1
+            fi
+            open_pr="$(gh pr list --base main --head "${OFFLINE_CONTENT_BRANCH}" --state open --json number --jq '.[0].number // empty')"
+            if [[ -n "${open_pr}" ]] && ! git merge-base --is-ancestor "origin/${OFFLINE_CONTENT_BRANCH}" HEAD 2>/dev/null; then
+              echo "::error::Refusing to force-push ${OFFLINE_CONTENT_BRANCH} while PR #${open_pr} is open from it: a rewrite under an open PR is how this workflow closed five of them. Merge or close #${open_pr}, then run the refresh again."
+              exit 1
+            fi
+            git push origin "${OFFLINE_CONTENT_BRANCH}"
+          }
+
           git add public/offline-content/v1 src/features/tiyar/feed.generated.json
           if git diff --cached --quiet; then
             if [[ "${OFFLINE_CONTENT_BRANCH_EXISTS}" == "true" ]] && ! git diff --quiet "origin/${OFFLINE_CONTENT_BRANCH}" HEAD; then
-              git push origin "${OFFLINE_CONTENT_BRANCH}"
+              push_snapshot_branch
             else
               echo "Offline content snapshot is already current; no PR update is required."
               exit 0
             fi
           else
             git commit -m "chore(content): refresh public offline snapshot"
-            git push origin "${OFFLINE_CONTENT_BRANCH}"
+            push_snapshot_branch
           fi
 
           pr_number="$(gh pr list --base main --head "${OFFLINE_CONTENT_BRANCH}" --state open --json number --jq '.[0].number // empty')"

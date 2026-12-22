@@ -127,6 +127,20 @@ export function quranNextUnfilmedWindow(input: {
   filmed: readonly QuranWindow[];
   maxAyahsPerWindow: number;
   /**
+   * Where the join starts, before any extension. Two ayahs by default: a short ayah is joined with the
+   * next one, and the join is only widened when it has been measured and falls short.
+   */
+  joinStartAyahs?: number;
+  /**
+   * The floor the span must clear, and a way to measure a candidate width. Both are optional and they
+   * travel together: without a measurement there is nothing to extend on, and the window is built at
+   * the start width as before rather than guessing. A width that still falls short at the ceiling is
+   * returned anyway - the seed-time gate refuses it with the number, which is better than silently
+   * choosing a different passage.
+   */
+  floorSeconds?: number;
+  secondsForWidth?: (width: number, fromAyah: number, surahId: number) => number | null;
+  /**
    * Windows already claimed by something that is not a film yet - the rows queued for the day being filled.
    * They are treated as taken, so a second window asked for on the same day is the next one after them: no
    * ayah published twice, and no ayah jumped over and never filmed.
@@ -148,7 +162,24 @@ export function quranNextUnfilmedWindow(input: {
     }
     if (first === 0) continue;
     let last = first;
-    while (last + 1 <= ayahCount && last + 1 - first + 1 <= maxAyahs && !ayahs.has(last + 1)) last += 1;
+    const joinStart = Math.max(1, Math.min(maxAyahs, Math.floor(input.joinStartAyahs ?? maxAyahs)));
+    const widest = () => {
+      let end = first;
+      while (end + 1 <= ayahCount && end + 1 - first + 1 <= maxAyahs && !ayahs.has(end + 1)) end += 1;
+      return end;
+    };
+    // Grow to the start width first, then extend one ayah at a time while the measured span is under
+    // the floor and there is room. Each step is measured; nothing is added speculatively.
+    while (last + 1 <= ayahCount && last + 1 - first + 1 <= joinStart && !ayahs.has(last + 1)) last += 1;
+    const measurable = input.floorSeconds !== undefined && typeof input.secondsForWidth === "function";
+    if (measurable) {
+      while (last < widest()) {
+        const seconds = input.secondsForWidth!(last - first + 1, first, surahId);
+        if (seconds === null) break; // cannot measure: do not extend on a guess
+        if (seconds >= input.floorSeconds!) break;
+        last += 1;
+      }
+    }
     return { surahId, fromAyah: first, toAyah: last };
   }
   return null;

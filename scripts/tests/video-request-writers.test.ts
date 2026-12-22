@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { join } from "node:path";
 
 // Who can write a video_generation_requests row, by name.
@@ -24,11 +25,20 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
   },
   {
     file: "scripts/jobs/template-video-automation.ts",
-    sites: 3,
+    sites: 4,
     // Four until 19 Dec 2026: the fourth was the weekly promotional request seeded from the promo
     // concept set, which is removed. A promo is rendered from the library by tools/promo-renderer
     // and its row is written by the uploader below, not by this worker.
-    reason: "the worker creating requests for adhkar, quran, layl and prophet automation",
+    // Four again from 19 Dec 2026, and the new one is deliberate: the weekly هادي seed writes a
+    // REFUSAL row when the gate refuses a week, status `cancelled`, carrying the gate's own refusal
+    // record under content.hadyReview. It is not a render request and must not go through
+    // createVideoGenerationRequest - that path exists to produce something to render, and this row
+    // exists so a refused Thursday leaves an artefact a person can read instead of nothing at all.
+    // Cancelled is the status nothing downstream selects: the worker claims pending, retry_wait and
+    // processing, and the publisher reads the publish queue. The automation key is suffixed
+    // ":refused" so a refusal never blocks a later attempt at the same week.
+    reason:
+      "the worker creating requests for adhkar, quran, layl and prophet automation, and the refusal row it records when the هادي gate refuses a week",
   },
   {
     file: "scripts/jobs/publish-slot-scheduler.ts",
@@ -119,7 +129,7 @@ for (const entry of KNOWN_WRITERS) {
 
 // The shared insert must stay shared: the studio route must create through the
 // service rather than posting to the table itself.
-const studioRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+const studioRoute = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.ok(
   studioRoute.includes("await createVideoGenerationRequest({"),
   "the studio must create its request through the shared service, not with its own insert",

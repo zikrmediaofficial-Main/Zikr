@@ -1,5 +1,10 @@
 name: ZIKR Site Content Publisher
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Site Content Publisher"
+
 # Article and site publication has its own bounded schedule so a due article
 # never waits on video generation. It runs the same publisher the video worker
 # used to run, with the same approval, purge-lock, kids-safety and
@@ -9,6 +14,12 @@ on:
   # Started by the scheduler watchdog when this workflow's heartbeat is stale, never by
   # a cron of its own: one scheduler owns every recurring start.
   workflow_dispatch:
+    inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -53,6 +64,12 @@ jobs:
       - name: Publish due site content
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The queue goes straight to Postgres. The publisher registers the pg driver itself, and
+          # every table it writes is in the queue boundary, so no call in this step depends on the
+          # REST gateway that answers 402 exceed_egress_quota for as long as the project is over
+          # its egress quota.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           # The purge key the Worker's /api/internal/cache/purge route compares against. Scoped to the
           # steps that run the publisher: a secret at job level is exposed to every step in the job,
           # and the repository's own policy test refuses that.
@@ -87,4 +104,12 @@ jobs:
           SITE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           PUBLISHED_ITEMS: /tmp/published-items.json
+          # The version row is bumped over the same connection the publish used, because the REST
+          # PATCH it used to send is 402 and a bump that fails leaves the cache on its old token.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # The Worker reads its copy of that token from D1, so the bump has to land there too or the
+          # page is published and invisible until the TTL. Same value, written second.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/ci/refresh-published-pages.mjs

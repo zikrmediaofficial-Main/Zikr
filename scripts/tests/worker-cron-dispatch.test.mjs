@@ -15,8 +15,16 @@ const health = readFileSync(".github/workflows/site-health.yml", "utf8");
 
 // The trigger runs every five minutes, so both new cadences have to be multiples of that.
 assert.match(triggerWrangler, /"crons":\s*\["\*\/5 \* \* \* \*"\]/, "the trigger's own cron is the five-minute boundary");
-assert.match(trigger, /\{ workflow: "video-publish-scheduler\.yml", everyMinutes: 10 \}/, "the publish scheduler fires every ten minutes from the trigger");
-assert.match(trigger, /\{ workflow: "site-health\.yml", everyMinutes: 15 \}/, "the health check fires every fifteen minutes from the trigger");
+assert.match(
+  trigger,
+  /\{ workflow: "video-publish-scheduler\.yml", everyMinutes: 10, inputs: \{ dispatch_origin: "cron-worker" \} \}/,
+  "the publish scheduler fires every ten minutes from the trigger, and every dispatch carries the marker that makes it traceable to the Worker",
+);
+assert.match(
+  trigger,
+  /\{ workflow: "site-health\.yml", everyMinutes: 15, inputs: \{ dispatch_origin: "cron-worker" \} \}/,
+  "the health check fires every fifteen minutes from the trigger, with the marker on every dispatch",
+);
 
 // It dispatches with the token it already holds, and a failure is loud rather than silent.
 assert.match(trigger, /Authorization: `Bearer \$\{env\.GH_TOKEN\}`/, "the trigger dispatches with its own token");

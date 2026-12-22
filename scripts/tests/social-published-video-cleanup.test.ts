@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import {
@@ -76,8 +77,8 @@ assert.equal(
   "2026-11-12T18:00:00.002Z",
   "a stale wall clock must still produce a strictly newer row version",
 );
-const socialPublishingSource = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
-const socialWorkerSource = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
+const socialPublishingSource = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
+const socialWorkerSource = stripComments(readFileSync("scripts/jobs/social-publishing.ts", "utf8"));
 const retentionSummaryStart = socialPublishingSource.indexOf("export async function retryPendingPublishedVideoCleanup(");
 const retentionSummaryEnd = socialPublishingSource.indexOf("export async function processSocialPublishItem(", retentionSummaryStart);
 const retentionSummary = socialPublishingSource.slice(retentionSummaryStart, retentionSummaryEnd);

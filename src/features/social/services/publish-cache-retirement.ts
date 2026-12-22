@@ -1,7 +1,7 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { PRODUCTION_URL } from "@/lib/site";
 import { isVideoContentType } from "@/features/videos/services/video-publish-approval";
-import { recordCachePurgeFailure } from "@/features/social/services/cache-purge-failure";
+import { clearCachePurgeFailure, recordCachePurgeFailure } from "@/features/social/services/cache-purge-failure";
 
 /**
  * "Published" and "visible" are two states, and what sits between them is a cache.
@@ -60,6 +60,11 @@ export type CacheRetirementDeps = {
   purgePaths: (paths: readonly string[]) => Promise<{ purged: number; requested: number }>;
   siteUrl: string;
   now: () => number;
+  /**
+   * Retire a recorded purge failure once a purge works. Optional so a caller that only cares about
+   * the retirement itself does not have to know about the record.
+   */
+  clearPurgeFailure?: () => Promise<void>;
 };
 
 export type CacheRetirementResult =
@@ -187,6 +192,16 @@ export async function retireCacheForPublishOutcome(
   if (typeof input.contentType !== "string" || !isVideoContentType(input.contentType) || !input.contentId) return null;
   try {
     const result = await retirePublicCacheForVideo({ contentId: input.contentId }, deps);
+    // A purge that worked is the evidence the stored failure is history. Without this the record
+    // outlives the condition it describes and the stall guard keeps raising it for 24 hours.
+    if (result.ok) {
+      await (deps.clearPurgeFailure ?? clearCachePurgeFailure)().catch(clearError => {
+        console.error(
+          "[social-publishing] the cache purged but the recorded purge failure could not be cleared:",
+          clearError instanceof Error ? clearError.message : String(clearError),
+        );
+      });
+    }
     if (result.ok && result.failed.length) {
       console.error(
         "[social-publishing] public cache retired but these pages did not warm:", input.contentId, result.failed.join(", "),

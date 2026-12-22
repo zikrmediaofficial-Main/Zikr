@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { fetchAllIdPages, forEachIdPage } from "../../supabase/functions/prayer-notification-worker/pagination";
 import { getDeliveryLeaseHeartbeatIntervalMs, startDeliveryLeaseHeartbeat } from "../../supabase/functions/prayer-notification-worker/delivery-lease";
 import {
@@ -198,13 +199,13 @@ await assert.rejects(
   /pageSize/,
 );
 
-const worker = readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8");
+const worker = stripComments(readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8"));
 assert.match(worker, /normalizePrayerTimings\(cache\.timings, PRAYERS\)/,
   "malformed cached timings must be treated as a cache miss and refreshed");
 assert.match(worker, /normalizePrayerTimings\(payload\.data\?\.timings, PRAYERS\)/,
   "provider responses must be complete and validated before they enter the schedule cache");
-const subscriptionRoute = readFileSync("src/app/api/push/subscription/route.ts", "utf8");
-const subscriptionRequest = readFileSync("src/features/notifications/services/push-subscription-request.ts", "utf8");
+const subscriptionRoute = stripComments(readFileSync("src/app/api/push/subscription/route.ts", "utf8"));
+const subscriptionRequest = stripComments(readFileSync("src/features/notifications/services/push-subscription-request.ts", "utf8"));
 const serviceWorker = readFileSync("public/sw.js", "utf8");
 const normalizedRequestBodyCalls = subscriptionRoute.match(/normalizePushSubscriptionRequestBody\(parsedBody\.value\)/g) ?? [];
 assert.equal(normalizedRequestBodyCalls.length, 2, "POST and DELETE must normalize bounded JSON values before reading fields");
@@ -561,18 +562,18 @@ assert.match(worker, /Prayer reminder is no longer enabled or configured/);
 assert.match(worker, /inserts\.slice\(offset, offset \+ BATCH_SIZE\)/);
 
 
-const reminderMigration = readFileSync(
+const reminderMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261111010000_background_reminders_respect_quiet_hours_timezone.sql",
   "utf8",
-);
-const reminderService = readFileSync(
+));
+const reminderService = stripComments(readFileSync(
   "src/features/reminders/services/reminder-preferences.ts",
   "utf8",
-);
-const disabledIntervalMigration = readFileSync(
+));
+const disabledIntervalMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261113000000_background_reminder_intervals_allow_disabled.sql",
   "utf8",
-);
+));
 assert.ok(
   reminderService.includes("const ALLOWED_INTERVALS = new Set([0, 15, 30, 60, 120]);"),
   "the server must accept interval 0 because the settings UI exposes it as disabled",
@@ -587,11 +588,11 @@ assert.ok(
   "zero intervals must remain excluded from background delivery planning",
 );
 
-const timezoneUtility = readFileSync("src/lib/timezone.ts", "utf8");
-const dhikrHook = readFileSync("src/features/reminders/hooks/use-dhikr-reminder.ts", "utf8");
-const salawatHook = readFileSync("src/features/reminders/hooks/use-salawat-reminder.ts", "utf8");
-const profileSettings = readFileSync("src/features/profile/components/profile-local-settings.tsx", "utf8");
-const supabaseTypes = readFileSync("src/lib/types/supabase.ts", "utf8");
+const timezoneUtility = stripComments(readFileSync("src/lib/timezone.ts", "utf8"));
+const dhikrHook = stripComments(readFileSync("src/features/reminders/hooks/use-dhikr-reminder.ts", "utf8"));
+const salawatHook = stripComments(readFileSync("src/features/reminders/hooks/use-salawat-reminder.ts", "utf8"));
+const profileSettings = stripComments(readFileSync("src/features/profile/components/profile-local-settings.tsx", "utf8"));
+const supabaseTypes = stripComments(readFileSync("src/lib/types/supabase.ts", "utf8"));
 
 assert.match(reminderMigration, /add column if not exists timezone text not null default 'UTC'/);
 assert.match(
@@ -916,9 +917,9 @@ assert.deepEqual(
 );
 assert.equal(simulatedServerTimeZone, "Africa/Cairo");
 
-const salawatHookSource = readFileSync("src/features/reminders/hooks/use-salawat-reminder.ts", "utf8");
-const prayerAlertProviderSource = readFileSync("src/components/layout/prayer-alert-provider.tsx", "utf8");
-const prayerAlertHookSource = readFileSync("src/features/prayer/hooks/use-prayer-alert.ts", "utf8");
+const salawatHookSource = stripComments(readFileSync("src/features/reminders/hooks/use-salawat-reminder.ts", "utf8"));
+const prayerAlertProviderSource = stripComments(readFileSync("src/components/layout/prayer-alert-provider.tsx", "utf8"));
+const prayerAlertHookSource = stripComments(readFileSync("src/features/prayer/hooks/use-prayer-alert.ts", "utf8"));
 const enabledPrayerNames = ["Fajr", "Dhuhr"] as const;
 const enabledPrayerFlags = { Fajr: true, Dhuhr: false };
 assert.deepEqual(
@@ -968,10 +969,10 @@ assert.match(salawatHookSource, /window\.addEventListener\("zikr:native-app-stat
 assert.match(salawatHookSource, /document\.addEventListener\("visibilitychange", syncTimeZone\)/);
 assert.match(prayerAlertProviderSource, /useSalawatReminder\(\)/, "the global prayer provider must keep the timezone sync mounted");
 
-const sourceAgentCronMigration = readFileSync(
+const sourceAgentCronMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261113210000_reconcile_source_agent_cron_project_ref.sql",
   "utf8",
-);
+));
 assert.match(
   sourceAgentCronMigration,
   /https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co\/functions\/v1\/source-verified-content-agent/,
@@ -992,10 +993,10 @@ assert.match(sourceAgentCronMigration, /cron\.alter_job/);
 assert.match(sourceAgentCronMigration, /cron\.schedule\(/);
 assert.match(sourceAgentCronMigration, /zikr-source-verified-content-agent/);
 
-const pushSubscriptionAccessMigration = readFileSync(
+const pushSubscriptionAccessMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261114200000_restrict_push_subscriptions_to_service_role.sql",
   "utf8",
-);
+));
 for (const policy of [
   "push_subscriptions_select_own",
   "push_subscriptions_insert_own",
@@ -1023,8 +1024,8 @@ assert.doesNotMatch(
   /DELETE FROM|TRUNCATE TABLE|DROP TABLE/i,
   "push subscription hardening must preserve existing rows",
 );
-const pushSubscriptionRoute = readFileSync("src/app/api/push/subscription/route.ts", "utf8");
-const pushWorkerSource = readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8");
+const pushSubscriptionRoute = stripComments(readFileSync("src/app/api/push/subscription/route.ts", "utf8"));
+const pushWorkerSource = stripComments(readFileSync("supabase/functions/prayer-notification-worker/index.ts", "utf8"));
 assert.match(pushSubscriptionRoute, /createAdminClient\(\)/, "the subscription API must use the service-role client");
 assert.match(pushSubscriptionRoute, /parsePushSubscriptionRequestBody\(body\)/, "the API must validate endpoints through the shared request parser");
 assert.match(pushWorkerSource, /isAllowedPushEndpoint/, "the worker must validate legacy endpoints before outbound push requests");

@@ -19,6 +19,14 @@
  *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/ci/bump-cache-version.mjs
  */
 import { bumpCacheVersion } from "./refresh-published-pages.mjs";
+import { decide, isRestriction } from "./restriction-hold.mjs";
+
+// --hold-until is the same date every other restricted step carries. A bump that cannot happen
+// because the project is restricted is not a deploy defect: since the cache key carries the build
+// commit (worker.ts cacheToken), this build's pages are retired by the deploy itself. The row is
+// what a PUBLISH reads, and publishes are restricted for the same fifteen days.
+const holdIndex = process.argv.indexOf("--hold-until");
+const holdUntil = holdIndex >= 0 ? (process.argv[holdIndex + 1] ?? "") : "";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -35,7 +43,23 @@ try {
   console.log(`[cache-version] public-pages -> ${version}`);
 } catch (error) {
   // A bump that did not happen is the failure this script exists to make loud: a deploy that
-  // reports success while the page cache still serves the previous build is the defect.
-  console.error(`[cache-version] ${error instanceof Error ? error.message : String(error)}`);
+  // reports success while the page cache still serves the previous build is the defect. The one
+  // exception is the Supabase restriction, which is loud and held rather than red for fifteen days
+  // - and it says what still retires the pages, so the reader is not left guessing.
+  const message = error instanceof Error ? error.message : String(error);
+  if (isRestriction(message)) {
+    const verdict = decide({
+      label: "PAGE CACHE ROW NOT BUMPED",
+      reason:
+        `The cache version row could not be bumped: ${message}. This build's pages are still retired on the Worker, ` +
+        `because the cache key carries the build commit; the row is what a publish reads.`,
+      required: true,
+      today: new Date().toISOString().slice(0, 10),
+      holdUntil,
+    });
+    console.error(`${verdict.annotation}${verdict.message}`);
+    process.exit(verdict.exitCode);
+  }
+  console.error(`[cache-version] ${message}`);
   process.exit(1);
 }

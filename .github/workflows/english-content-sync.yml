@@ -112,6 +112,17 @@ jobs:
           fi
 
           if (( article_status != 0 || content_status != 0 || quran_status != 0 || hadith_status != 0 )); then
-            echo "English sync incomplete (articles=${article_status}, other-content=${content_status}, Quran=${quran_status}, hadith=${hadith_status})." >&2
+            status_vector="articles=${article_status}, other-content=${content_status}, Quran=${quran_status}, hadith=${hadith_status}"
+            if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+              summary_line="English sync failed: GEMINI_API_KEY is missing; article/content translation was skipped (${status_vector}). Restore the production secret, then rerun; also check any failed source-sync logs above."
+            else
+              summary_line="English sync failed: one or more bounded sync commands returned non-zero (${status_vector}). Review the corresponding command output above, fix its source/configuration issue, then rerun."
+            fi
+            echo "::error::${summary_line}"
+            {
+              echo "### English content sync failed"
+              echo
+              echo "- $summary_line"
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
             exit 1
           fi

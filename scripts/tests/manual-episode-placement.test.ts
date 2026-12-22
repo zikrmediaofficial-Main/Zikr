@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
+// The deployment configures the project's Cloudinary cloud; the placement path now asks the
+// publisher's own guard, which checks the cloud name, so the test states the same configuration.
+process.env.CLOUDINARY_CLOUD_NAME ??= "dcuveyab9";
+
 // Placing a handmade film has to write the queue row itself. On 2026-12-17 a finished clay film
 // sat approved in the catalog for eight hours while the publisher reported a green run that
 // processed nothing, because the path that placed the film and the path that enqueued it were two
@@ -207,6 +211,16 @@ const placement = (over: Record<string, unknown> = {}) => ({
     () => placeManualEpisodeForPublish(placement(), adminRequest),
     (error: unknown) => error instanceof ManualEpisodePlacementError && error.reason === "queue_insert_unconfirmed",
   );
+}
+
+// 7. A master on our own media release is publishable. The publisher's guard accepts the release
+// host because that copy survives the metered Cloudinary account, and this path used to refuse it
+// with a hardcoded res.cloudinary.com - so a film whose master lived on the release could not be
+// placed at all, while the publisher would have uploaded it. One rule, one instrument.
+{
+  const releaseUrl = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/ismail-ep8-a4e7ee88.mp4";
+  const row = buildManualEpisodeQueueRow(placement({ videoUrl: releaseUrl }) as never);
+  assert.equal(row.video_url, releaseUrl, "a release-asset master is placed unchanged");
 }
 
 console.log("manual-episode-placement: ok");

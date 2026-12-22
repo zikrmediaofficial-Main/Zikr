@@ -34,7 +34,7 @@ const STATE_LABELS: Record<string, string> = {
 };
 
 export default async function AdminHealthPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   const [health, quranAudioCount, settings, dataRead] = await Promise.all([
     getAdminHealth(),
     supabaseServerAdminCount("quran_audio").catch(() => null),

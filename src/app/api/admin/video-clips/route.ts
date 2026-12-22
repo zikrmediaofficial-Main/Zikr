@@ -113,7 +113,7 @@ const PICKER_ORDERS = {
 } as const;
 
 export async function GET(request: NextRequest) {
-  const auth = await requireAdminApi('video.manage');
+  const auth = await requireAdminApi('video.read');
   if (!auth.ok) return responseError(auth.error, auth.status);
 
   const params = request.nextUrl.searchParams;

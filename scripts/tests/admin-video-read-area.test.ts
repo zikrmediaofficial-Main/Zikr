@@ -8,6 +8,10 @@ import {
   type AdminRole,
 } from "../../src/lib/access/admin-permissions";
 
+import { aliasRoutes as aliasRoutesOf, assertVideoReadDoor } from "./admin-page-shape.mjs";
+
+// main made this read comment-blind: a guard that matches prose about a guard passes on a file
+// that never calls it. The helper below takes this same read, so it inherits that.
 const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const VIDEO_ROOT = "src/app/(ar)/admin/video";
 
@@ -54,21 +58,10 @@ const routes = pageRoutes(VIDEO_ROOT);
 assert.ok(routes.length >= 10, `expected the video area to have at least ten pages, found ${routes.length}`);
 for (const route of routes) {
   const source = read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`);
-  const redirectTarget = source.match(/\bredirect\("([^"?]+)/)?.[1];
-  if (redirectTarget) {
-    // An alias page has no room of its own: it must hand the reader to a page that guards the
-    // same permission, or the alias is a door with no lock behind it.
-    const targetSource = read(`src/app/(ar)${redirectTarget}/page.tsx`);
-    assert.match(
-      targetSource,
-      /requireAdminPermission\(["']video\.read["']\)/,
-      `${route} redirects to ${redirectTarget}, which must render on video.read`,
-    );
-    assert.doesNotMatch(source, /requireAdminPermission\(["']video\.manage["']\)/, `${route} must not require video.manage to render`);
-    continue;
-  }
-  assert.match(source, /requireAdminPermission\(["']video\.read["']\)/, `${route} must render on video.read`);
-  assert.doesNotMatch(source, /requireAdminPermission\(["']video\.manage["']\)/, `${route} must not require video.manage to render`);
+  // The room-or-alias rule lives in admin-page-shape.mjs: an alias has to redirect to a page that
+  // renders on video.read, so the door still has a lock behind it. One copy of that rule, because
+  // every conversion has to teach the same shape.
+  assertVideoReadDoor({ route, source, read });
 }
 
 // 4. Every page in the area has a navigation entry, and that entry asks for a permission the
@@ -76,9 +69,7 @@ for (const route of routes) {
 //    Detail routes are reached from their list, so they are exempt from the door check and keep
 //    the read assertion above.
 const navigation = read("src/features/admin/config/navigation.ts");
-const aliasRoutes = new Set(
-  routes.filter((route) => /\bredirect\(/.test(read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`))),
-);
+const aliasRoutes = aliasRoutesOf(routes, read);
 for (const route of routes.filter((route) => !route.includes("[") && !aliasRoutes.has(route))) {
   const entry = new RegExp(`\\{ href: "${route.replace(/[[\]]/g, "\\$&")}", label: "[^"]*", permission: "([^"]+)"`);
   const match = navigation.match(entry);
@@ -96,10 +87,24 @@ const writeGuards = [
   "src/app/api/admin/video/publish-defaults/route.ts",
   "src/app/api/admin/video/requests/[id]/master/route.ts",
 ];
+// A file that both reads and writes carries both permissions now, so the rule is per
+// handler rather than per file: every mutating handler asks for video.manage and none of
+// them accepts video.read. A file-level check passed only while a GET and a POST in the
+// same file were forced to agree on one permission.
+const HANDLER = /export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(/g;
 for (const file of writeGuards) {
   const source = read(file);
-  assert.match(source, /video\.manage/, `${file} writes, so it must keep asking for video.manage`);
-  assert.ok(!source.includes("video.read"), `${file} must not accept the read permission for a write`);
+  const marks = [...source.matchAll(HANDLER)];
+  assert.ok(marks.length > 0, `${file} exports no handler`);
+  for (const [index, mark] of marks.entries()) {
+    const body = source.slice(mark.index, marks[index + 1]?.index ?? source.length);
+    if (mark[1] === "GET") {
+      assert.ok(body.includes("video.read"), `${file} GET must ask for video.read`);
+      continue;
+    }
+    assert.match(body, /video\.manage/, `${file} ${mark[1]} writes, so it must keep asking for video.manage`);
+    assert.ok(!body.includes("video.read"), `${file} ${mark[1]} must not accept the read permission for a write`);
+  }
 }
 for (const file of ["src/app/(ar)/admin/system-actions.ts", "src/app/(ar)/admin/omnis/actions.ts"]) {
   const source = read(file);

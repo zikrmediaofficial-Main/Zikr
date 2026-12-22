@@ -16,6 +16,20 @@
         { "label": "empty catalog", "marker": "لا توجد سور متاحة الآن" },
         { "label": "catalog error", "marker": "حدث خطأ في تحميل السور" }
       ]
+    },
+    {
+      "route": "/videos",
+      "source": "src/lib/i18n/messages.ts",
+      "markers": [
+        { "label": "listing unavailable", "marker": "الفيديوهات غير متاحة الآن" }
+      ]
+    },
+    {
+      "route": "/en/videos",
+      "source": "src/lib/i18n/messages.ts",
+      "markers": [
+        { "label": "listing unavailable", "marker": "Videos are unavailable right now" }
+      ]
     }
   ]
 }

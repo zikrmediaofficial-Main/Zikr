@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { kidsContent, type KidsItem } from "../../src/features/kids/data/content";
 import { isKidsContentPubliclyVisible } from "../../src/features/kids/services/kids-content-visibility";
 import { GAME_REGISTRY, type GameId } from "../../src/lib/games/registry";
@@ -165,18 +166,18 @@ for (const difficulty of ["easy", "normal", "hard"] as const) {
   const references = Array.from({ length: 30 }, (_, level) => getVersePuzzleReference(difficulty, level));
   assert.equal(new Set(references.map(ref => ref.surah + ":" + ref.ayah)).size, 30, "Verse Puzzle must have unique canonical ayah references for " + difficulty);
 }
-const verseRoute = readFileSync("src/app/api/kids/games/verse/route.ts", "utf8");
+const verseRoute = stripComments(readFileSync("src/app/api/kids/games/verse/route.ts", "utf8"));
 assert.ok(verseRoute.includes('getAyahFromDb(reference.surah, reference.ayah, "ar")'), "Verse Puzzle must retrieve text from the Quran database");
 assert.ok(verseRoute.includes('{ error: "Verified Quran text is unavailable" }') && verseRoute.includes("status: 503"), "Verse Puzzle must fail safely when canonical text is unavailable");
 
-const letterLab = readFileSync("src/features/kids/components/games/kids-letter-lab.tsx", "utf8");
+const letterLab = stripComments(readFileSync("src/features/kids/components/games/kids-letter-lab.tsx", "utf8"));
 assert.ok(!letterLab.includes("Choose the letter you hear and see."), "Letter Lab must not promise audio input when it has no audio prompt");
 assert.ok(!letterLab.includes("Listen and try again."), "Letter Lab retry feedback must not imply unavailable audio");
 assert.ok(!letterLab.includes("Say the letter aloud, then choose the matching card."), "Letter Lab must not imply speaking is detected or required");
 // The same promise was made in two other places a parent reads: the catalogue
 // artwork caption and the pre-game briefing. The rule covers every file, not one.
-const letterArt = readFileSync("src/features/kids/components/games/kids-game-art.tsx", "utf8");
-const letterGuide = readFileSync("src/lib/games/game-instructions.ts", "utf8");
+const letterArt = stripComments(readFileSync("src/features/kids/components/games/kids-game-art.tsx", "utf8"));
+const letterGuide = stripComments(readFileSync("src/lib/games/game-instructions.ts", "utf8"));
 assert.ok(!/LOOK • SAY • MATCH|انطق • طابق/.test(letterArt), "Letter Lab catalogue artwork must not promise pronunciation");
 assert.ok(!letterGuide.includes("Say the letter aloud.") && !letterGuide.includes("انطق الحرف بصوتك."), "Letter Lab briefing must not instruct a child to speak when nothing listens");
 assert.ok(letterLab.includes("Choose the matching Arabic letter."), "Letter Lab instruction must match visual gameplay");
@@ -201,7 +202,7 @@ assert.equal(cleanupManifest.reviewStatus, "repository-copy-review-complete", "C
 for (const entry of [deedsManifest, cleanupManifest]) {
   assert.ok(entry.reviewNote?.includes("docs/kids-content-editorial-audit-2026-10-21.md"), "reviewed content must link to its review record: " + entry.gameId);
 }
-const valuesSource = readFileSync("src/features/kids/components/games/kids-values-coloring.tsx", "utf8");
+const valuesSource = stripComments(readFileSync("src/features/kids/components/games/kids-values-coloring.tsx", "utf8"));
 assert.ok(valuesSource.includes("Notice what the character needs and choose a good time to help."), "Good Deeds copy must not imply unavailable audio interaction");
 assert.ok(!valuesSource.includes("Listen to the character and choose a good moment to help."), "stale audio-dependent Good Deeds copy must be removed");
 assert.equal(manifest.find(entry => entry.gameId === "letter-lab")!.reviewStatus, "repository-copy-review-complete", "Letter Lab repository wording and base inventory review must be recorded");

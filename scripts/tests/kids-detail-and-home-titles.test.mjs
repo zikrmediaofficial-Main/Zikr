@@ -13,12 +13,13 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const read = (rel) => readFileSync(join(root, rel), "utf8");
+const read = (rel) => stripComments(readFileSync(join(root, rel), "utf8"));
 
 const AR_KIDS_LAYOUT = "src/app/(ar)/kids/[slug]/layout.tsx";
 const EN_KIDS_LAYOUT = "src/app/en/kids/[slug]/layout.tsx";
@@ -78,10 +79,45 @@ test("the kids detail tree has a title mechanism in both languages", () => {
       file + " must export generateMetadata",
     );
   }
+  // The Arabic tree must name the page from the record it fetched - and the fetch must be the
+  // single-read helper, because the layout asks for the same row twice (metadata and body) and two
+  // independent reads is what spent four Supabase requests per view on 2026-12-22 and answered
+  // 1102. This used to assert the name `getKidsContentBySlug`, which pinned a function name rather
+  // than the property: renaming the helper would have failed a correct change, and the same
+  // assertion would have passed if the layout fetched the record and then ignored it. So the name
+  // is read out of the layout's own import, and what is asserted is the two things that matter -
+  // the title comes from the fetched item, and the item comes from a resolver the service
+  // memoizes per request. Rename the helper again and this still passes; fetch the record and use
+  // a literal title, or read it twice, and it does not.
+  const kidsLayout = read(AR_KIDS_LAYOUT);
+  const resolverImport = kidsLayout.match(
+    /import\s*\{([^}]*)\}\s*from\s*["']@\/features\/kids\/services\/kids-content["']/,
+  );
+  assert.ok(resolverImport, "the Arabic kids layout must take its read from the kids content service");
+  const resolverNames = resolverImport[1]
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  assert.equal(
+    resolverNames.length,
+    1,
+    "the Arabic kids layout must import exactly one read from the service, so metadata and the body share it",
+  );
+  const resolver = resolverNames[0];
   assert.match(
-    read(AR_KIDS_LAYOUT),
-    /getKidsContentBySlug/,
-    "the Arabic tree must name the page from the published record",
+    kidsLayout,
+    new RegExp(`const item = await ${resolver}\\(`),
+    "the item the title is built from must be the value the shared resolver returned",
+  );
+  assert.match(
+    kidsLayout,
+    /title:\s*item\.title_ar\s*\|\|\s*item\.title_en/,
+    "the title must come from the fetched record, not from a literal or a constant",
+  );
+  assert.match(
+    read("src/features/kids/services/kids-content.ts"),
+    new RegExp(`export const ${resolver} = cache\\(`),
+    "the resolver the layout imports must be memoized per request, or the two call sites are two reads again",
   );
   assert.match(
     read(EN_KIDS_LAYOUT),
@@ -99,7 +135,20 @@ test("the English builder names a page from the registry or the published record
   // product's own name, and trimming it to satisfy the brand-once rule would rename his product.
   // The brand-once rule is about page names ("Kids Activities", not "Kids Activities | ZIKR"),
   // because the root template appends the brand. It is not about a product's own name.
-  assert.match(source, /ZIKR Runner/, "the registry name must be kept as it is, brand and all");
+  // This asserted that the literal "ZIKR Runner" appears in the file. It does - in the doc comment
+// above the function. What the rule is about is that the registry's own title is used unchanged, so
+// that is what is asserted now: the title comes straight from the registry entry, and nothing
+// rewrites it to satisfy a brand-once style rule.
+assert.match(
+  source,
+  /title: locale === "ar" \? game\.titleAr : game\.titleEn/,
+  "a game's title must be the registry's own, taken unedited",
+);
+assert.doesNotMatch(
+  source,
+  /game\.title(Ar|En)\s*\.replace\(/,
+  "the registry name must not be rewritten to satisfy a brand rule",
+);
 });
 
 test("the English reciter pages name themselves, the same way kids does", () => {

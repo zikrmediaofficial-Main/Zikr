@@ -111,7 +111,7 @@ assert.equal(
   "an alert with no configured delivery channel must remain pending",
 );
 
-const job = stripComments(stripComments(readFileSync("scripts/jobs/admin-queue-alerts.ts", "utf8")));
+const job = stripComments(readFileSync("scripts/jobs/admin-queue-alerts.ts", "utf8"));
 assert.match(job, /getQueueAlertRetrySince\(runStartedAt\)/);
 assert.match(job, /select=alert_key,delivered_at,webhook_sent,email_sent/);
 assert.match(job, /shouldSkipQueueAlertDelivery\(delivery, deliveryChannels\)/);

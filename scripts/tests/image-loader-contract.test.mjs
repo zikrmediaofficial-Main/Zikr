@@ -63,4 +63,16 @@ const walk = (dir, out = []) => {
 const missing = SCANNED.flatMap((dir) => walk(dir)).filter((webPath) => !(webPath in manifest));
 assert.deepEqual(missing, [], `images with no manifest entry: ${missing.slice(0, 5).join(", ")}`);
 
+// And the other direction, which nothing checked until 22 December: the manifest may not SHRINK.
+// build-image-variants.mjs used to write the manifest from whatever sources were checked out, so a
+// run in a sparse checkout dropped 67 entries for tiyar, kids, promos and work, and this file stayed
+// green - coverage is a subset test, and a smaller manifest has fewer images to be missing from.
+// A floor is the cheapest guard there is: it can only go up, and lowering it is a deliberate edit.
+const MANIFEST_ENTRY_FLOOR = 169;
+const entries = Object.keys(manifest).length;
+assert.ok(
+  entries >= MANIFEST_ENTRY_FLOOR,
+  `the variant manifest has ${entries} entries, below the recorded floor of ${MANIFEST_ENTRY_FLOOR}: a builder run deleted entries it did not scan for`,
+);
+
 console.log("image-loader-contract: ok");

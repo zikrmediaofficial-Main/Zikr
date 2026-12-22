@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 import {
   PURGE_LEASE_MINUTES,
@@ -63,7 +64,7 @@ assert.equal(future.state, "active");
 assert.equal(future.ageMinutes, 0, "a future timestamp clamps to zero rather than producing a negative age");
 
 // 7. The source contracts: every reader uses the lease, and the purge route takes over an expired one.
-const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
+const read = (p: string) => stripComments(readFileSync(resolve(process.cwd(), p), "utf8"));
 const actions = read("src/app/(ar)/admin/system-actions.ts");
 assert.match(actions, /const lease = readPurgeLease\(purgeRows\)/,
   "the automation switch must read the lock as a dated lease");

@@ -14,6 +14,7 @@ import VisualsPanel from "@/features/admin/video-studio/panels/visuals-panel";
 import VoicesPanel from "@/features/admin/video-studio/panels/voices-panel";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
+import SeriesLibraryPanel from "@/features/admin/video-studio/panels/series-library-panel";
 import ProphetsPanel from "@/features/admin/video-studio/components/prophets-panel";
 import {
   HadyGenerator,
@@ -30,6 +31,7 @@ import { getAdminSettings } from "@/features/admin/services/platform";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
+import { resolveVideoDailyCap } from "@/features/videos/services/video-daily-cap";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +51,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminVideoStudioPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ panel?: string; spaceError?: string }>;
+  searchParams?: Promise<{ panel?: string; spaceError?: string; studioError?: string; studioQueued?: string }>;
 }) {
   const admin = await requireAdminPermission("video.read");
   // Viewing the studio is a read. Destroying generated media is not: the purge control is the one
@@ -76,6 +78,13 @@ export default async function AdminVideoStudioPage({
         : null,
     )
     .catch(() => null);
+  // The cap, not the target, is what a day can hold: the worker seeds one request per publish
+  // moment it can name, so the ceiling is the smaller of the programme times and the publisher's
+  // own. Read from the same schedule the summary prints, so changing a time changes this line.
+  const dailyCap = resolveVideoDailyCap({
+    publisherMoments: publishSlots === null ? null : publishSlots.length,
+    target: dailyTarget,
+  });
   const params = (await searchParams) ?? {};
 
   const libraries = (
@@ -102,6 +111,15 @@ export default async function AdminVideoStudioPage({
     create: (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* The types screen is the row-per-type surface: the plan, the look and the times of every type
+              in one place. It sits beside the generator rather than inside a settings panel because it is
+              where a type is configured before anything is generated from it. */}
+          <Link
+            href="/admin/video/types"
+            className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
+          >
+            أنواع الفيديو
+          </Link>
           <Link
             href="/admin/video/studio/curated"
             className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
@@ -112,7 +130,8 @@ export default async function AdminVideoStudioPage({
         </div>
         {/* The generator is a write surface from top to bottom: there is no read-only version of it
             worth showing, so a reader gets the reason instead of a form whose submit would refuse. */}
-        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} dailyTarget={dailyTarget} /> : <ReadOnlyNote />}
+        {canManage ? <AdminVideoStudioClient publishSlots={publishSlots} dailyTarget={dailyTarget}
+            dailyCap={dailyCap} /> : <ReadOnlyNote />}
       </div>
     ),
     layl: writable(<LaylProgramPanel />),
@@ -121,6 +140,12 @@ export default async function AdminVideoStudioPage({
     "prophets-clay": writable(<ProphetGenerator />),
     kids: writable(<KidsGenerator />),
     promos: writable(<PromoGenerator />),
+    series: writable(
+      <SeriesLibraryPanel
+        error={typeof params.studioError === "string" ? params.studioError : undefined}
+        queued={typeof params.studioQueued === "string" ? params.studioQueued : undefined}
+      />,
+    ),
     libraries,
     factory: writable(<FactoryPanel />),
     sources: writable(<SourcesPanel />),

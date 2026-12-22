@@ -25,6 +25,7 @@
 export type D1Statement = {
   bind?: (...values: unknown[]) => D1Statement;
   first?: <T = unknown>() => Promise<T | null>;
+  all?: <T = unknown>() => Promise<{ results?: T[] } | null>;
   run?: () => Promise<unknown>;
 };
 
@@ -77,6 +78,35 @@ export type CachedRead = {
  * loses. The floor is the mechanism; the in-isolate budget below is the backstop.
  */
 export const CONTENT_READ_CACHE_REFRESH_FLOOR_MS = 60 * 60 * 1000;
+
+/**
+ * How long a stored body answers without the origin being asked: one hour.
+ *
+ * Chosen against the refresh floor above, not picked as a round number. The floor already refuses
+ * to rewrite a row younger than an hour, so a freshness window shorter than the floor leaves a
+ * hole: from the end of freshness to the end of the floor, every request on that key is a live
+ * origin read that cannot be stored. At the old 900 seconds that hole was 45 minutes of every
+ * hour, which is three requests in four whenever a key is asked for more often than its window.
+ * That hole is a cost the cache pays on every table it covers, whatever the size of the allowlist.
+ * An hour closes it exactly: freshness ends at the moment the floor lets the row be rewritten, so
+ * a key asked for steadily is read from the origin once an hour.
+ *
+ * It also costs nothing to give away. A write still happens at most once an hour per key, so the
+ * write budget D1's free plan shares with the publish ledger sees exactly what it saw before.
+ *
+ * What one hour is allowed to delay: an edit that does not publish. Anything that publishes
+ * retires the cache through the version token in the key, so a publish is meant to be visible on
+ * the next request rather than up to an hour later, provided the token in D1 follows the
+ * publisher's bump (see cache-version-d1.ts). Even if it does not, this window is not the binding
+ * delay: the public pages that read these tables are already stored at the edge for a day
+ * (src/lib/worker-cache-policy.ts), so an hour here cannot make a page staler than the page cache
+ * already makes it.
+ *
+ * Where it stops: these are the tables the cache holds, and none of them is live state. A future
+ * entry that is a countdown, a queue position or a balance needs its own shorter window rather
+ * than this constant.
+ */
+export const CONTENT_READ_CACHE_FRESH_SECONDS = 60 * 60;
 
 /**
  * A backstop on writes from one isolate, so a pathological traffic shape cannot spend the day's
@@ -142,6 +172,12 @@ export async function writeCachedContentRead(
   now: number = Date.now(),
   log: (message: string) => void = message => console.warn(message),
   existing?: CachedRead | null,
+  /**
+   * Also keep this body under a key that carries no version, so a bump cannot rotate away the only
+   * copy that can answer a failing origin. Written inside the same decision as the main row, so it
+   * costs one extra write per floor window and never one per request.
+   */
+  mirrorKey?: string,
 ): Promise<boolean> {
   const binding = env?.CACHE_DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return false;
@@ -169,6 +205,22 @@ export async function writeCachedContentRead(
     if (!bound || typeof bound.run !== "function") return false;
     await bound.run();
     isolateWrites += 1;
+    if (mirrorKey) {
+      try {
+        const mirror = binding.prepare(UPSERT_SQL);
+        const mirrorBound = mirror && typeof mirror.bind === "function"
+          ? mirror.bind(mirrorKey, body, freshUntil, staleUntil, now)
+          : null;
+        if (mirrorBound && typeof mirrorBound.run === "function") {
+          await mirrorBound.run();
+          isolateWrites += 1;
+        }
+      } catch (error) {
+        // The main row is written and the read is served; a mirror that cannot be stored is the
+        // resilience we wanted, missing - not a page that fails.
+        log(`[content-read-cache] last-known-good write failed: ${describe(error)}`);
+      }
+    }
     await pruneExpired(binding, now, log);
     return true;
   } catch (error) {
@@ -202,6 +254,23 @@ async function pruneExpired(
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The key a last-known-good copy lives under: the same read with the version segment removed.
+ *
+ * The version in the key is what makes a publish visible - a bump rotates the key, so the next
+ * request asks the origin instead of answering from a body written before the publish. It also
+ * rotates away the only row that can answer when the origin is refusing. On 22 December the version
+ * bumped, Supabase answered 402, /videos was cold, and the fallback that exists for exactly that had
+ * nothing to serve: a copy that does not survive a bump is not a fallback, it is a second way to be
+ * cold.
+ */
+export function lastGoodCacheKey(key: string): string {
+  const at = key.indexOf("|v");
+  const end = at < 0 ? -1 : key.indexOf("|", at + 1);
+  if (at < 0 || end < 0) return `lastgood|${key}`;
+  return `lastgood|${key.slice(0, at)}${key.slice(end)}`;
 }
 
 /**
@@ -244,12 +313,42 @@ export async function readThroughContentCache<T>(options: {
   const at = now();
   if (stored && at < stored.freshUntil) {
     const parsed = parseStoredBody<T>(stored.body);
-    if (parsed !== undefined) return parsed;
+    if (parsed !== undefined) {
+      // The measurement this cache did not have. A hit is a request the origin never saw, and the
+      // `chars` it would have sent; counted against the `origin` line below, that is the hit ratio
+      // and the egress avoided. Without these two lines there is no way to tell afterwards whether
+      // a freshness change did anything, and no way to tell a working cache from a missing binding.
+      log(
+        `[content-read-cache] hit key=${key} chars=${stored.body.length} age_s=${Math.round((at - stored.createdAt) / 1000)}`,
+      );
+      return parsed;
+    }
   }
 
   try {
     const value = await load();
-    await writeCachedContentRead(env, key, JSON.stringify(value), ttlSeconds, at, log, stored);
+    const body = JSON.stringify(value);
+    const wrote = await writeCachedContentRead(
+      env,
+      key,
+      body,
+      ttlSeconds,
+      at,
+      log,
+      stored,
+      lastGoodCacheKey(key),
+    );
+    // And once per table, with no version and no query, so a differently-shaped read of the same
+    // table can still be answered when the origin is refusing (see tableMirrorKey).
+    const tableKey = tableMirrorKey(key);
+    if (tableKey) {
+      await writeCachedContentRead(env, tableKey, body, ttlSeconds, at, log, null);
+    }
+    // Bytes, not chars: this is the number that maps to what Supabase bills, and it is measured
+    // only here, on the expensive path, so a hit does not pay for an encode.
+    log(
+      `[content-read-cache] origin key=${key} bytes=${utf8Bytes(body)} stored=${wrote ? "yes" : "no"} ttl_s=${ttlSeconds}`,
+    );
     return value;
   } catch (error) {
     if (stored && at < stored.staleUntil) {
@@ -257,12 +356,39 @@ export async function readThroughContentCache<T>(options: {
       if (parsed !== undefined) {
         const minutesPastFreshness = Math.max(0, Math.round((at - stored.freshUntil) / 60000));
         log(
-          `[content-read-cache] origin failed; serving a stored body ${minutesPastFreshness}m past freshness`,
+          `[content-read-cache] stale key=${key} chars=${stored.body.length} origin=failed past_freshness=${minutesPastFreshness}m`,
         );
         return parsed;
       }
     }
+    // The version rotated the row away and the origin is refusing. The last-known-good copy was
+    // written under a key without the version for exactly this moment.
+    const lastGood = await readCachedContentRead(env, lastGoodCacheKey(key), log);
+    if (lastGood && at < lastGood.staleUntil) {
+      const parsed = parseStoredBody<T>(lastGood.body);
+      if (parsed !== undefined) {
+        const minutesPastFreshness = Math.max(0, Math.round((at - lastGood.freshUntil) / 60000));
+        log(
+          `[content-read-cache] stale key=${key} chars=${lastGood.body.length} source=last_good origin=failed past_freshness=${minutesPastFreshness}m`,
+        );
+        return parsed;
+      }
+    }
+    // Nothing to serve. Say which key and why: a cold key and a broken origin look identical from
+    // the page, and this is the only place that knows the difference.
+    log(
+      `[content-read-cache] miss-no-body key=${key} last_good=${lastGood ? "unusable" : "absent"} origin=failed error=${describe(error)}`,
+    );
     throw error;
+  }
+}
+
+function utf8Bytes(value: string): number {
+  try {
+    return new TextEncoder().encode(value).length;
+  } catch {
+    // A runtime without TextEncoder still gets a number, marked as characters by the caller's name.
+    return value.length;
   }
 }
 
@@ -355,6 +481,88 @@ export function resetContentReadCacheBudgetForTests(): void {
 }
 
 /** True when this path is one of the shapes the cache is allowed to hold. */
+/**
+ * The last good body for a TABLE, under a key with no version and no query string.
+ *
+ * The versioned key and the last-good key both carry the full path INCLUDING the query, so a table
+ * read with a different query is a different key and misses. That is correct for a cache and wrong
+ * for a mirror: on 2026-12-22 the videos hub had cached `/rest/v1/videos?select=id,title,...&limit=100`
+ * while the detail page asked `/rest/v1/videos?select=*&slug=eq.<slug>&limit=1`, so with the gateway
+ * answering 402 the detail read found nothing and the page told a visitor the film does not exist.
+ * Every one of the site's published films answered 404 that way.
+ *
+ * So a successful read also stores its body here, once per table, and a caller that needs to answer
+ * a differently-shaped read can filter this body itself instead of pretending the row is absent.
+ */
+export function tableMirrorKey(cacheKey: string): string | null {
+  const parts = cacheKey.split("|");
+  if (parts.length < 4 || parts[0] !== "content-read") return null;
+  const path = parts.slice(3).join("|").split("?")[0];
+  return path ? `table|${path}` : null;
+}
+
+/** The last good body for a table, or null when none was ever stored. */
+export async function readTableMirrorBody(
+  env: Record<string, unknown> | null | undefined,
+  barePath: string,
+  log: (message: string) => void = message => console.warn(message),
+): Promise<string | null> {
+  const stored = await readCachedContentRead(env, `table|${barePath}`, log);
+  return stored?.body ?? null;
+}
+
+/**
+ * The D1 copy of the `videos` table, read directly, for a read the origin cannot answer.
+ *
+ * Why this rather than the table-body cache above: a detail read used to ask for `table|/rest/v1/videos`,
+ * a key written only when a live read succeeds - and none had succeeded since that writer landed, so the
+ * key never existed and every film answered "unavailable" while the row sat in D1. Parsing the cached
+ * listing body instead would work and would rot: one eviction or a different query string and the detail
+ * read breaks again, and on the public Worker it means parsing a quarter of a megabyte per request.
+ *
+ * A slug lookup here is an indexed read of the table the sync keeps current, and it is the same table the
+ * listing fallback reads, so both reads have one source of truth rather than two.
+ *
+ * Returns null when there is no binding or the query throws, which is the caller's cue to say "unavailable"
+ * rather than "no such film". An empty array is a real answer: the row is not there.
+ */
+export async function readVideoRowsFromMirrorTable(
+  env: Record<string, unknown> | null | undefined,
+  options: { slug?: string; limit?: number } = {},
+  log: (message: string) => void = message => console.warn(message),
+): Promise<Array<Record<string, unknown>> | null> {
+  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  if (!binding || typeof binding.prepare !== "function") return null;
+  const slug = typeof options.slug === "string" && options.slug.trim() ? options.slug.trim() : "";
+  const limit = Number.isFinite(options.limit) && Number(options.limit) > 0 ? Math.floor(Number(options.limit)) : slug ? 1 : 100;
+  const sql =
+    "select id, category_id, title, slug, description, youtube_id, thumbnail_url, duration, views, published, metadata, created_at, updated_at " +
+    "from videos where published = 1" + (slug ? " and slug = ?" : "") + " order by created_at desc limit ?";
+  try {
+    const statement = binding.prepare(sql);
+    if (!statement || typeof statement.bind !== "function" || typeof statement.all !== "function") return null;
+    const bound = slug ? statement.bind(slug, limit) : statement.bind(limit);
+    const result = await bound.all?.<Record<string, unknown>>();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    return rows.map((row) => ({ ...row, metadata: parseMirrorMetadata(row.metadata) }));
+  } catch (error) {
+    log(`[content-read-cache] videos mirror read failed: ${describe(error)}`);
+    return null;
+  }
+}
+
+/** D1 stores metadata as TEXT; the REST shape the callers expect is an object. */
+function parseMirrorMetadata(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  if (typeof value !== "string" || value.trim().length === 0) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function isCacheableContentPath(path: string): boolean {
   const bare = path.split("?")[0] ?? "";
   return CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed);

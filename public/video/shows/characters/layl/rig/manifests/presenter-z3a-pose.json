@@ -1,0 +1,172 @@
+{
+ "id": "hikayat-salem-ep1-presenter-z3a-pose",
+ "out": "outputs/presenter-z3a-pose.mp4",
+ "plates": {
+  "wide": "assets/characters/layl/rig/inputs/plates/plate-wide-4k.png",
+  "medium": "assets/characters/layl/rig/inputs/plates/plate-medium-4k.png"
+ },
+ "character": {
+  "bust": "assets/characters/layl/rig/layl-mouth-neutral-1024.png",
+  "mouths": {
+   "small": "assets/characters/layl/rig/layl-mouth-small-1024.png",
+   "mid": "assets/characters/layl/rig/layl-mouth-mid-1024.png",
+   "wide": "assets/characters/layl/rig/layl-mouth-wide-1024.png",
+   "round": "assets/characters/layl/rig/layl-mouth-round-1024.png",
+   "pressed": "assets/characters/layl/rig/layl-mouth-pressed-1024.png"
+  }
+ },
+ "seat": {
+  "block": "assets/characters/layl/rig/layl-mouth-neutral-1024.png",
+  "body": "assets/characters/layl/rig/layl-seated.png",
+  "expressions": {
+   "happy": "assets/characters/layl/rig/layl-face-happy-1024.png",
+   "angry": "assets/characters/layl/rig/layl-face-angry-1024.png",
+   "sad": "assets/characters/layl/rig/layl-face-sad-1024.png",
+   "afraid": "assets/characters/layl/rig/layl-face-afraid-1024.png",
+   "look-away": "assets/characters/layl/rig/layl-face-look-away-1024.png",
+   "neutral": "assets/characters/layl/rig/layl-face-neutral-1024.png",
+   "thoughtful": "assets/characters/layl/rig/layl-face-thoughtful-1024.png",
+   "eyes-closed": "assets/characters/layl/rig/layl-face-eyes-closed-1024.png"
+  },
+  "mouth": [
+   477.0,
+   430.0,
+   72.0,
+   46.0,
+   9
+  ],
+  "expr_ellipse": [
+   470,
+   420,
+   178,
+   268,
+   12
+  ],
+  "erode": 1,
+  "collar": {
+   "body_row": 347,
+   "body_w": 184,
+   "body_x0": 380,
+   "body_x1": 563,
+   "block_row": 617,
+   "block_w": 403,
+   "block_x0": 190,
+   "block_x1": 592
+  },
+  "eyes": [
+   [
+    373,
+    297,
+    64,
+    42,
+    12
+   ],
+   [
+    528,
+    292,
+    64,
+    42,
+    12
+   ]
+  ]
+ },
+ "face": {
+  "region": [
+   300,
+   220,
+   700,
+   540
+  ],
+  "mouth": [
+   477.0,
+   430.0,
+   72.0,
+   46.0,
+   9
+  ],
+  "eyes": [
+   [
+    373,
+    297,
+    64,
+    42,
+    12
+   ],
+   [
+    528,
+    292,
+    64,
+    42,
+    12
+   ]
+  ],
+  "pivot": [
+   445,
+   582
+  ],
+  "turn_full": 470,
+  "turn_empty": 560
+ },
+ "audio": {
+  "z3-1": "assets/characters/layl/rig/inputs/narration/z3-1-f8d198b3.wav",
+  "z3-2": "assets/characters/layl/rig/inputs/narration/z3-2-a5d37739.wav",
+  "z3-3": "assets/characters/layl/rig/inputs/narration/z3-3-8ce5b8ff.wav",
+  "z4-1": "assets/characters/layl/rig/inputs/narration/z4-1-b9b3a572.wav",
+  "z5-1": "assets/characters/layl/rig/inputs/narration/z5-1-f5a04b51.wav",
+  "f2-1": "assets/characters/layl/rig/inputs/narration/f2-1-c51a21c3.wav",
+  "f2-2": "assets/characters/layl/rig/inputs/narration/f2-2-7e1ab9a7.wav",
+  "f3-1": "assets/characters/layl/rig/inputs/narration/f3-1-598fcbb2.wav"
+ },
+ "lines": [
+  {
+   "wav": "z3-1",
+   "at": 0.4,
+   "track": "assets/characters/layl/rig/inputs/tracks/z3-1.json"
+  }
+ ],
+ "shots": [
+  {
+   "id": "Z3a",
+   "plate": "medium",
+   "kind": "seat",
+   "start": 0.0,
+   "dur": 4.58,
+   "x": 0.5,
+   "y": 0.0833,
+   "scale": 1.06,
+   "expr": "happy",
+   "blinks": [
+    1.7,
+    3.4
+   ],
+   "cam": {
+    "zoom": [
+     1.0,
+     1.00872
+    ]
+   },
+   "note": "CAM 2, the welcome, seated medium - second POSE at 2.30 s: thoughtful, head turned 6 deg",
+   "beats": [
+    {
+     "at": 0.0,
+     "expr": "happy",
+     "turn": 0
+    },
+    {
+     "at": 2.3,
+     "expr": "thoughtful",
+     "turn": 6
+    }
+   ],
+   "turn": 0
+  }
+ ],
+ "total": 4.58,
+ "_doc": {
+  "turn_limit_deg": 6.0,
+  "turn_split": "The RIG owns the head: turn, expression, blink, mouth. The CAST LANE owns the body pose: weight shift, hand, lean. A body pose is a drawing, not a transform.",
+  "why_the_limit": "Past 6 deg the neck contour steps: the neck below the turn mask belongs to the body, and the body does not turn with the head. The renderer refuses a manifest that asks for more.",
+  "beats_snap": "A beat SNAPS to its expression and turn. No morph: a morph between two drawings is a third drawing nobody drew.",
+  "head_turn_is_synthesized": "The head turn is synthesized from the FRONT drawing, which is exactly why it stops at 6 deg: there is no drawn side or three-quarter view of Layl. The limit is a fact about the art, not about the code."
+ }
+}

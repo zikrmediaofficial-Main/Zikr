@@ -14,6 +14,8 @@ import {
   YOUTUBE_UPLOADS_PER_QUOTA_DAY,
   youtubeQuotaDayStart,
   planYoutubeLegSplit,
+  selectYoutubeDeferralRows,
+  youtubeLegAlreadyPublished,
   youtubeReceiptTime,
   youtubeUploadsRemaining,
 } from "../../src/features/social/services/youtube-quota-budget";
@@ -114,3 +116,59 @@ const noTargets = planYoutubeLegSplit({ id: "row-3", target_platforms: null });
 assert.equal(noTargets.youtubeOnly, true, "a row with no target list is treated as YouTube-only, not as safe");
 
 console.log("youtube quota budget: the split takes youtube off the original row");
+
+// The second double-publish from the same function, on 2026-12-22.
+//
+// Film 94b57dcc published to YouTube as -uhertx3C0Q at 2026-12-21T21:47:34Z and its row stayed
+// partial, still listing youtube. At the next quota-day boundary the cap split that row and the leg
+// it minted uploaded the same film again as d5dF0lCo0JQ at 2026-12-22T08:02:33Z. The target list said
+// what the row intended; platformResults said what had happened, and the split only read the first.
+const nextDayStart = new Date("2026-12-22T08:00:00Z");
+const now = new Date("2026-12-22T04:30:00Z");
+const spentLeg = {
+  scheduled_at: "2026-12-22T03:00:00Z",
+  metadata: { platformResults: { youtube: { ok: true, remoteId: "-uhertx3C0Q", uploadedAt: "2026-12-21T21:47:34Z" } } },
+};
+const waitingLeg = {
+  scheduled_at: "2026-12-22T03:00:00Z",
+  metadata: { platformResults: { facebook_reels: { ok: true, remoteId: "1910327044428591" } } },
+};
+
+assert.equal(youtubeLegAlreadyPublished(spentLeg), true, "a row whose YouTube leg published is spent");
+assert.equal(youtubeLegAlreadyPublished(waitingLeg), false, "a row that only published elsewhere still has its YouTube leg");
+assert.equal(
+  youtubeLegAlreadyPublished({ metadata: { platformResults: { youtube: { uploadedAt: "2026-12-21T21:47:34Z" } } } }),
+  true,
+  "a recorded upload time is enough even when ok was never written",
+);
+assert.equal(youtubeLegAlreadyPublished({ metadata: null }), false);
+assert.equal(youtubeLegAlreadyPublished({}), false);
+
+// THE NEGATIVE CASE: the spent row goes through the deferral and produces NO leg row.
+const selection = selectYoutubeDeferralRows([spentLeg], now, nextDayStart);
+assert.deepEqual(selection.deferred, [], "a row that already published to YouTube is never split");
+assert.equal(selection.skippedPublished.length, 1, "and it is counted, so the pass says why nothing moved");
+
+// THE POSITIVE CASE: the same row with its YouTube leg still waiting does split, or the fix would be
+// "never defer anything" - which passes the assertion above and breaks the cap.
+const genuine = selectYoutubeDeferralRows([waitingLeg], now, nextDayStart);
+assert.equal(genuine.deferred.length, 1, "a row that never published its YouTube leg is still deferred");
+assert.equal(genuine.skippedPublished.length, 0);
+
+// Both in one pass: the spent row is skipped, the waiting row is deferred, and the backlog budget
+// still applies to the rows that are eligible.
+const mixed = selectYoutubeDeferralRows([spentLeg, waitingLeg, { ...waitingLeg, scheduled_at: "2026-12-22T02:00:00Z" }], now, nextDayStart);
+assert.equal(mixed.deferred.length, 2, "two eligible rows, no budget limit");
+assert.equal(mixed.skippedPublished.length, 1);
+assert.equal(
+  selectYoutubeDeferralRows([spentLeg, waitingLeg, { ...waitingLeg, scheduled_at: "2026-12-22T02:00:00Z" }], now, nextDayStart, 1).deferred.length,
+  1,
+  "the backlog budget is spent on eligible rows only, never on a spent leg",
+);
+
+// A row whose slot is still ahead is a slot, not backlog, whether or not its leg published.
+const ahead = selectYoutubeDeferralRows([{ ...waitingLeg, scheduled_at: "2026-12-22T06:00:00Z" }], now, nextDayStart);
+assert.equal(ahead.slots.length, 1);
+assert.equal(ahead.deferred.length, 0, "a slot the schedule has named is never deferred for quota");
+
+console.log("youtube quota budget: a spent YouTube leg is not deferred into a second upload");

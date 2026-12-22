@@ -380,11 +380,97 @@ if (!TOKEN && !BASE.includes("localhost")) {
   problems.push("ZIKR_CI_SMOKE_TOKEN is not set, so the canonical host answers with a challenge page");
 }
 
+const detailedFindings = [];
+for (const result of results) {
+  const budget = baseline[result.path]?.budget ?? 0;
+  const findings = [];
+  const metadata = Object.fromEntries(
+    Object.entries(result.metadata ?? {}).filter(([, value]) => value && ARABIC.test(value)),
+  );
+  if (Object.keys(metadata).length) findings.push({ kind: "arabic-metadata", fields: metadata });
+  if (result.count > budget) {
+    findings.push({
+      kind: "arabic-over-budget",
+      budget,
+      measuredCount: result.count,
+      unreviewedStrings: result.strings.slice(budget),
+    });
+  }
+  if (result.challenged || result.failed) {
+    findings.push({
+      kind: "measurement-unavailable",
+      status: result.status,
+      reason: result.measurementError ?? (result.challenged ? "challenge page" : "non-200 response"),
+    });
+  } else if (result.renderFailed) {
+    findings.push({ kind: "render-unavailable", reason: result.renderFailed });
+  } else if (result.count < budget && databaseBacked(result.path) && !result.rendered) {
+    findings.push({ kind: "database-copy-unmeasured", reason: "database-backed copy was not rendered" });
+  }
+  if (findings.length) detailedFindings.push({ path: result.path, budget, measuredCount: result.count, findings });
+}
+
+const measurementKinds = new Set(["measurement-unavailable", "render-unavailable", "database-copy-unmeasured"]);
+const unmeasuredRoutes = detailedFindings
+  .filter(({ findings }) => findings.some(({ kind }) => measurementKinds.has(kind)))
+  .map(({ path, findings }) => ({
+    path,
+    reasons: findings.filter(({ kind }) => measurementKinds.has(kind)).map(({ reason, status }) => reason ?? (status ? `HTTP ${status}` : "not measured")),
+  }));
+const scanComplete = unmeasuredRoutes.length === 0;
+const redirectCount = results.filter((result) => result.redirected).length;
+const measuredRouteCount = Math.max(0, results.length - redirectCount - unmeasuredRoutes.length);
+const reportedRouteFindingCount = detailedFindings.filter(({ findings }) =>
+  findings.some(({ kind }) => kind === "arabic-over-budget" || kind === "arabic-metadata"),
+).length;
+const verdict = {
+  schema: "zikr-live-chrome-english-arabic-verdict/1",
+  generatedAt: new Date().toISOString(),
+  headSha: process.env.GITHUB_SHA ?? null,
+  baseUrl: BASE,
+  routesChecked: results.length,
+  routesMeasured: measuredRouteCount,
+  reportedRouteFindingCount,
+  scanComplete,
+  passed: problems.length === 0,
+  findings: detailedFindings,
+  unmeasuredRoutes,
+  configurationFailure: !TOKEN && !BASE.includes("localhost") ? "ZIKR_CI_SMOKE_TOKEN is not set" : null,
+};
+writeFileSync(resolve(root, "live-chrome-verdict.json"), JSON.stringify(verdict, null, 2) + "\n");
+
+const escapeSummary = (value) => String(value)
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/\|/g, "&#124;")
+  .replace(/[\r\n]+/g, " ");
+const detailSummary = detailedFindings.length
+  ? "\n### Findings by English route\n\n" + detailedFindings.map(({ path, findings }) => {
+      const details = findings.map((finding) => {
+        if (finding.kind === "arabic-over-budget") {
+          const strings = finding.unreviewedStrings.map((value) => `<code>${escapeSummary(value)}</code>`).join(", ");
+          return `${finding.measuredCount} strings against budget ${finding.budget}; unreviewed: ${strings}`;
+        }
+        if (finding.kind === "arabic-metadata") {
+          return Object.entries(finding.fields).map(([field, value]) => `${field}: <code>${escapeSummary(value)}</code>`).join("; ");
+        }
+        return `${finding.kind}: <code>${escapeSummary(finding.reason ?? finding.status ?? "not measured")}</code>`;
+      }).join("; ");
+      return `- <code>${escapeSummary(`/en${path === "/" ? "" : path}`)}</code>: ${details}`;
+    }).join("\n") + "\n"
+  : "\nNo route-level findings.\n";
+
+const runSha = process.env.GITHUB_SHA ?? "unknown";
+const scanStatusSummary = scanComplete
+  ? `\n**Scan status: complete.** ${reportedRouteFindingCount} route(s) have reported content findings; all ${measuredRouteCount} non-redirect English routes were measured. Run SHA: <code>${escapeSummary(runSha)}</code>.\n`
+  : `\n**Scan status: incomplete.** At least ${reportedRouteFindingCount} route(s) have reported content findings; ${unmeasuredRoutes.length} route(s) could not be measured. This is a lower bound, not a complete count; the true number of issues is unknown. Run SHA: <code>${escapeSummary(runSha)}</code>.\n`;
+
 console.log(rows.join("\n"));
 appendStepSummary(
-  buildArabicStepSummary(results, baseline, {
-    configurationFailure: !TOKEN && !BASE.includes("localhost") ? "ZIKR_CI_SMOKE_TOKEN is not set" : null,
-  }),
+  scanStatusSummary + buildArabicStepSummary(results, baseline, {
+    configurationFailure: verdict.configurationFailure,
+  }) + detailSummary,
 );
 if (unmeasured.length) {
   console.log(

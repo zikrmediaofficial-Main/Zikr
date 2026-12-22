@@ -28,7 +28,15 @@ export type GatewayRequest = {
   prefer?: { return?: string; count?: string; resolution?: string };
 };
 
-export type GatewayResult = { status: number; rows: unknown[]; count?: number; error?: string };
+export type GatewayResult = {
+  status: number;
+  rows: unknown[];
+  count?: number;
+  error?: string;
+  /** Last successful source reconciliation per mirrored table; null before the first sync. */
+  mirror_as_of?: Record<string, string> | null;
+  mirror_as_of_status?: 'available' | 'not_initialized' | 'unavailable';
+};
 
 /** D1 allows 100 bound parameters per statement; stay under it with room for the WHERE clause. */
 const MAX_PARAMS = 90;
@@ -96,6 +104,33 @@ function db(env: Record<string, unknown>): D1Like {
   return binding;
 }
 
+async function mirrorAsOf(env: Record<string, unknown>): Promise<{
+  values: Record<string, string> | null;
+  status: 'available' | 'not_initialized' | 'unavailable';
+}> {
+  try {
+    const rows = await run(env, `select table_name,as_of from ${quoteTable('queue_mirror_watermarks')}`, []);
+    const values: Record<string, string> = {};
+    for (const row of rows) {
+      if (typeof row.table_name === 'string' && typeof row.as_of === 'string') {
+        values[row.table_name] = row.as_of;
+      }
+    }
+    return Object.keys(values).length
+      ? { values, status: 'available' }
+      : { values: null, status: 'not_initialized' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return /no such table/i.test(message)
+      ? { values: null, status: 'not_initialized' }
+      : { values: null, status: 'unavailable' };
+  }
+}
+
+function quoteTable(name: string): string {
+  return '"' + name.replace(/"/g, '""') + '"';
+}
+
 async function run(env: Record<string, unknown>, sql: string, params: unknown[]): Promise<Record<string, unknown>[]> {
   const statement = db(env).prepare(sql).bind(...params);
   const result = await statement.all<Record<string, unknown>>();
@@ -127,7 +162,13 @@ export async function handleQueueRequest(
     if (method === 'GET' || method === 'HEAD') {
       const { sql, params } = buildSelect(query);
       const rows = await run(env, sql, params);
-      const result: GatewayResult = { status: 200, rows: rows.map((row) => convertRow(table, row)) };
+      const mirror = await mirrorAsOf(env);
+      const result: GatewayResult = {
+        status: 200,
+        rows: rows.map((row) => convertRow(table, row)),
+        mirror_as_of: mirror.values,
+        mirror_as_of_status: mirror.status,
+      };
       if (payload.prefer?.count === 'exact') {
         const counted = await run(env, buildSelect(query, true).sql, buildSelect(query, true).params);
         result.count = Number(counted[0]?.n ?? 0);

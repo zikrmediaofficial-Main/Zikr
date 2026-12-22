@@ -62,7 +62,7 @@ function UsageBar({ row }: { row: FreeTierRow }) {
 }
 
 export default async function AdminFreeTierPage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
 
   const settings = await getAdminSettings().catch(() => null);
   const settingsRecord = (settings ?? {}) as Record<string, unknown>;

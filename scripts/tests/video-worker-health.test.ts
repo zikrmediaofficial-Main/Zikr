@@ -40,6 +40,7 @@ test("a run that died before claiming a film is an outage", () => {
     note: note("failure"),
     counts: counts({ processed: 0, failed: 1, completed: 0 }),
     refusedFilm: null,
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "outage");
@@ -55,6 +56,7 @@ test("a run that refused its only film is not an outage, and carries the gate's 
       reason: "adhkar card text: would draw text that is not the dhikr (empty, matched \"\")",
       status: "failed",
     },
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "refusals");
@@ -71,6 +73,7 @@ test("a batch where some films succeeded and some were refused is not an outage"
     note: note("success"),
     counts: counts({ finishedAt: "2026-12-20T11:44:58Z", processed: 7, failed: 5, completed: 2 }),
     refusedFilm: { id: "x", reason: "P08 burned-in text QA rejected the render", status: "failed" },
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "healthy");
@@ -81,6 +84,7 @@ test("a healthy run with nothing refused is healthy", () => {
     note: note("success"),
     counts: counts({ finishedAt: "2026-12-20T11:44:58Z", processed: 6, failed: 0, completed: 6 }),
     refusedFilm: null,
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "healthy");
@@ -91,6 +95,7 @@ test("a queue nobody has touched for fourteen hours is an outage even if the las
     note: note("failure"),
     counts: counts({ finishedAt: "2026-12-19T20:00:00Z", processed: 1, failed: 1, completed: 0 }),
     refusedFilm: { id: "y", reason: "a gate said no", status: "failed" },
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "outage");
@@ -105,7 +110,40 @@ test("a cancelled workflow with a refused film is a refusal, not a cancellation 
     note: note("cancelled"),
     counts: counts({ processed: 1, failed: 1, completed: 0 }),
     refusedFilm: { id: "z", reason: "narration does not exactly match the published source text", status: "retry_wait" },
+    sameRun: true,
     now: NOW,
   });
   assert.equal(health.kind, "refusals");
+});
+
+test("counts from the linked run are presented as that run's counts", () => {
+  const health = resolveVideoWorkerHealth({
+    note: note("failure"),
+    counts: counts({ processed: 7, failed: 5, completed: 2 }),
+    refusedFilm: { id: "z", reason: "a gate said no", status: "failed" },
+    sameRun: true,
+    now: NOW,
+  });
+  assert.equal(health.kind, "refusals");
+  if (health.kind !== "refusals") return;
+  assert.equal(health.countsFromLinkedRun, true);
+  assert.equal(health.processed, 7);
+  assert.equal(health.refused, 5);
+});
+
+test("counts from a different run are not presented as the linked run's counts", () => {
+  // The note names run A; the newest queue row belongs to run B (or to none we can prove).
+  // The sentence may still report the queue's numbers, but it must not call them this run's.
+  const health = resolveVideoWorkerHealth({
+    note: note("failure"),
+    counts: counts({ processed: 7, failed: 5, completed: 2 }),
+    refusedFilm: { id: "z", reason: "a gate said no", status: "failed" },
+    sameRun: false,
+    now: NOW,
+  });
+  assert.equal(health.kind, "refusals");
+  if (health.kind !== "refusals") return;
+  assert.equal(health.countsFromLinkedRun, false);
+  assert.equal(health.processed, 7);
+  assert.equal(health.runUrl, RUN_URL);
 });

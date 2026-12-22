@@ -1,7 +1,7 @@
 {
   "theme": "light",
   "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. Every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-capture.mjs measures a screenshot plus the boxes the page reported, taken either from a signed-in capture of the deployed panel or from the branch's own rendering with the service layer fixtured. A route with no capture is listed here as uncaptured with the reason, never omitted.",
-  "measured": 53,
+  "measured": 51,
   "routes": [
     {
       "href": "/admin/content",
@@ -138,6 +138,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "created 2026-12-21 by the admin restructure; it was never added to scripts/contrast-admin-pages.json until now, so no capture could have measured it.",
       "plannedWidths": [
         1280,
         390
@@ -229,12 +230,30 @@
       ]
     },
     {
+      "href": "/admin/video/types",
+      "section": "الإنتاج",
+      "label": "أنواع الفيديو",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "created 2026-12-22 by the video types slice; it renders server-side, but no signed-in capture exists yet.",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/video/library",
       "section": "الإنتاج",
       "label": "مكتبات الفيديو",
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "listed for the sweep, no signed-in capture in the baseline yet.",
       "plannedWidths": [
         1280,
         390
@@ -261,28 +280,13 @@
       ]
     },
     {
-      "href": "/admin/video/qa",
+      "href": "/admin/video/quality",
       "section": "الإنتاج",
-      "label": "ضبط الجودة",
+      "label": "الجودة والأداء",
       "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/video/performance",
-      "section": "الإنتاج",
-      "label": "أداء الهوك",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "created 2026-12-21 by the video quality slice; no signed-in capture exists yet.",
       "plannedWidths": [
         1280,
         390
@@ -444,6 +448,7 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "listed for the sweep, no signed-in capture in the baseline yet.",
       "plannedWidths": [
         1280,
         390

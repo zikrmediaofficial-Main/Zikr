@@ -22,10 +22,22 @@ export const END_CARD_MIN_INK_FRACTION = 0.0125;
  * a version can: every master rendered before the rule existed carries nothing, and every one after it
  * carries 1 or more.
  */
-export const CREDIT_RULE_VERSION = 1;
+export const CREDIT_RULE_VERSION = 2;
 
-/** A pixel this much brighter than the film's dark tone is lettering rather than picture. */
-const INK_THRESHOLD = 90;
+/**
+ * How much contrast a row must carry to be lettering rather than picture.
+ *
+ * This replaced an absolute brightness: a row counted as ink when any pixel was above 90. That reads the
+ * frame's tone instead of the credit. On 2026-12-21 the same code measured a credit on a bright cream end
+ * card as 91 px - the whole search window, because every pixel of the background was above 90 - and
+ * recorded that as a pass, while on a dark end card it measured a line caught mid-fade as 3 px and refused
+ * a credit that was there. Both readings were the instrument, not the film.
+ *
+ * A credit row always carries its own contrast: the EndCard style draws a 1 px outline and a shadow, so a
+ * row that holds lettering contains both the dark edge and the light fill. Picture can carry contrast too,
+ * which is why the window stays narrow and the anchor decides which run is measured.
+ */
+const INK_CONTRAST = 40;
 
 /** How far above its anchor a line's ink can reach, and how far below it can descend. */
 const SEARCH_ABOVE = 0.035;
@@ -56,9 +68,12 @@ export function endCardCreditAnchors(assSource: string): number[] {
 /**
  * The tallest run of ink rows around each anchor, in pixels.
  *
- * A run is contiguous rows carrying at least one pixel above the ink threshold, which is what a line of
- * lettering looks like from the outside: the outline is ink too, so this measures what a viewer sees
- * rather than the font size somebody asked for.
+ * A run is contiguous rows that carry lettering's own contrast - the outline and the fill in one row, so
+ * the test is against the row itself rather than against a brightness the whole frame has to share. The
+ * outline is ink too, so this measures what a viewer sees rather than the font size somebody asked for.
+ *
+ * `inkThreshold` is kept as an absolute override for callers that know their frame's tone; the default is
+ * the contrast rule.
  */
 export function measureCreditInkHeights(input: {
   gray: Uint8Array | ArrayLike<number>;
@@ -66,9 +81,11 @@ export function measureCreditInkHeights(input: {
   height: number;
   anchors: readonly number[];
   inkThreshold?: number;
+  contrastFloor?: number;
 }): number[] {
   const { gray, width, height, anchors } = input;
-  const threshold = input.inkThreshold ?? INK_THRESHOLD;
+  const absolute = input.inkThreshold ?? null;
+  const contrastFloor = input.contrastFloor ?? INK_CONTRAST;
   return anchors.map((anchor) => {
     const from = Math.max(0, Math.round(anchor - height * SEARCH_ABOVE));
     const to = Math.min(height - 1, Math.round(anchor + height * SEARCH_BELOW));
@@ -79,14 +96,17 @@ export function measureCreditInkHeights(input: {
     const runs: Array<{ start: number; end: number }> = [];
     let start: number | null = null;
     for (let y = from; y <= to; y += 1) {
-      let lit = false;
       const rowStart = y * width;
+      let dark = 255;
+      let light = 0;
       for (let x = 0; x < width; x += 1) {
-        if (Number(gray[rowStart + x]) > threshold) {
-          lit = true;
-          break;
-        }
+        const value = Number(gray[rowStart + x]);
+        if (value < dark) dark = value;
+        if (value > light) light = value;
       }
+      // Lettering is a row that is both dark and light: the outline and the fill. A bright row with no
+      // lettering is flat, and a dark row with no lettering is flat too.
+      const lit = light - dark >= contrastFloor && (absolute === null || light > absolute);
       if (lit && start === null) start = y;
       if (!lit && start !== null) {
         runs.push({ start, end: y - 1 });
@@ -127,6 +147,44 @@ export function assertCreditInkHeights(input: {
     );
   }
   return { inkHeights, floorPx };
+}
+
+/**
+ * The same refusal, measured across the frames of one end card and judged on the best of them.
+ *
+ * One sample is a coin toss on a film whose end card fades in: 200 ms of `\fad` means a frame taken a
+ * fifth of a second into the card can catch the lettering at half its opacity, and half a line is not a
+ * measurement of the line. The render therefore samples more than one moment and keeps the largest
+ * reading per anchor - a credit is readable if it is readable at any point it is on screen.
+ */
+export function assertCreditInkHeightsAcrossFrames(input: {
+  frames: ReadonlyArray<{ gray: Uint8Array | ArrayLike<number>; width: number; height: number; atSeconds: number }>;
+  anchors: readonly number[];
+}): { inkHeights: number[]; floorPx: number; sampledAtSeconds: number[] } {
+  const frames = input.frames.filter((frame) => frame.gray.length >= frame.width * frame.height);
+  if (frames.length === 0) {
+    throw new Error("end card credit was not measured: no frame came back whole.");
+  }
+  const height = frames[0].height;
+  const floorPx = Math.round(height * END_CARD_MIN_INK_FRACTION);
+  const inkHeights = input.anchors.map(() => 0);
+  for (const frame of frames) {
+    const measured = measureCreditInkHeights({ gray: frame.gray, width: frame.width, height: frame.height, anchors: input.anchors });
+    measured.forEach((value, index) => {
+      if (value > inkHeights[index]) inkHeights[index] = value;
+    });
+  }
+  const sampledAtSeconds = frames.map((frame) => frame.atSeconds);
+  const small = inkHeights.filter((ink) => ink < floorPx);
+  if (small.length > 0) {
+    throw new Error(
+      "end card carries a credit " + small.join("/") + " px tall on a " + frames[0].width + "x" + height +
+        " frame at " + sampledAtSeconds.map((at) => at.toFixed(2) + "s").join(", ") + "; the floor is " + floorPx +
+        " px (" + (END_CARD_MIN_INK_FRACTION * 100).toFixed(2) + "% of the height). " +
+        "A credit nobody can read is not a credit.",
+    );
+  }
+  return { inkHeights, floorPx, sampledAtSeconds };
 }
 
 /**

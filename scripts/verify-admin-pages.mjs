@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { stripComments } from "./lib/source-code.mjs";
+
+// Every file this check reads is code, and every assertion it makes is that a call is present in
+// that code. A comment naming the call is not the call, so the reads strip comments: without that,
+// a page could pass by describing its permission gate instead of enforcing one.
+const readSource = (file) => stripComments(readFileSync(file, "utf8"));
 import { join } from "node:path";
 
 const failures = [];
@@ -54,7 +60,7 @@ for (const retiredPath of retiredAdminRoutes) {
 }
 
 for (const page of pages) {
-  const source = readFileSync(page, "utf8");
+  const source = readSource(page);
   const hasPermissionGate =
     /requireAdminPermission\(/.test(source) ||
     /requireAnyAdminPermission\(/.test(source) ||
@@ -67,12 +73,12 @@ for (const page of pages) {
   }
 }
 
-const layout = readFileSync("src/app/(ar)/admin/layout.tsx", "utf8");
+const layout = readSource("src/app/(ar)/admin/layout.tsx");
 for (const token of ["requireAdmin()", "ADMIN_NAVIGATION", "hasAdminPermission", "robots: { index: false, follow: false }"]) {
   if (!layout.includes(token)) failures.push(`admin layout missing security/navigation contract: ${token}`);
 }
 
-const navigation = readFileSync("src/features/admin/config/navigation.ts", "utf8");
+const navigation = readSource("src/features/admin/config/navigation.ts");
 const hrefs = [...navigation.matchAll(/href:\s*"([^"]+)"/g)].map((match) => match[1]);
 if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contains duplicate hrefs");
 
@@ -83,7 +89,7 @@ if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contai
 // entry, so the two sides are compared by route rather than by total.
 const redirectOnly = new Set();
 for (const page of pages) {
-  const source = readFileSync(page, "utf8");
+  const source = readSource(page);
   // A redirect-only alias renders nothing: it has a redirect() and no markup.
   // A page that redirects on some condition still renders, so it stays routable.
   if (/\bredirect\(/.test(source) && !/<[A-Za-z]/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
@@ -115,7 +121,7 @@ if (routablePages.length !== hrefs.length) {
   failures.push(`expected ${hrefs.length} admin pages that render themselves, found ${routablePages.length}`);
 }
 for (const href of detailRoutes) {
-  if (!/requireAdmin(Permission|AnyAdminPermission|Api)?\(/.test(readFileSync("src/app/(ar)" + href.replace(/^\/admin/, "/admin") + "/page.tsx", "utf8"))) {
+  if (!/requireAdmin(Permission|AnyAdminPermission|Api)?\(/.test(readSource("src/app/(ar)" + href.replace(/^\/admin/, "/admin") + "/page.tsx"))) {
     failures.push(`${href}: a detail route must still require an admin permission`);
   }
 }
@@ -123,8 +129,8 @@ for (const href of detailRoutes) {
 
 // Guard the high-impact controls shown in the production Admin screenshots so
 // a visually rendered form cannot silently ship without its server action/data wiring.
-const seoPage = readFileSync("src/app/(ar)/admin/seo/page.tsx", "utf8");
-const seoActions = readFileSync("src/app/(ar)/admin/seo/actions.ts", "utf8");
+const seoPage = readSource("src/app/(ar)/admin/seo/page.tsx");
+const seoActions = readSource("src/app/(ar)/admin/seo/actions.ts");
 for (const token of [
   "savePublicSiteSettingAction",
   'name="section" value="homepage"',
@@ -134,6 +140,8 @@ for (const token of [
   if (!seoPage.includes(token)) failures.push(`SEO/Admin editor is missing wired control: ${token}`);
 }
 for (const token of [
+  // The save action is the write half: it keeps the manage permission even though the page that
+  // hosts it now opens on site.metadata.read. That difference is the point of the split.
   'requireAdminPermission("site.metadata.manage")',
   'recordAdminAuditEventSafely({',
   'runPostCommitAudit(',
@@ -146,13 +154,13 @@ for (const token of [
 
 // One screen had two URLs (/admin/kids and /admin/kids/content); the child path now
 // redirects in the router manifest, so only the surviving page is checked here.
-const kidsEntryPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8");
-const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
+const kidsEntryPage = readSource("src/app/(ar)/admin/kids/page.tsx");
+const kidsContentManager = readSource("src/features/admin/components/kids-content-manager.tsx");
 for (const [label, source] of [["Kids content page", kidsEntryPage]]) {
   if (!source.includes("@/features/admin/components/kids-content-manager")) {
     failures.push(`${label} must render the shared full content manager, not a placeholder route.`);
   }
-  if (!source.includes('requireAdminPermission("kids.manage")')) {
+  if (!source.includes('requireAdminPermission("kids.read")')) {
     failures.push(`${label} must enforce kids.manage before rendering the shared content manager.`);
   }
 }
@@ -185,7 +193,7 @@ if (kidsContentManager.includes('from "./actions"')) {
 // section_visibility, instead of four separate getSiteSetting calls per render. The contract is
 // what the page must still produce - the saved seo and social settings, and both metadata blocks -
 // not the name of the helper that fetched them.
-const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
+const rootLayout = readSource("src/components/layout/root-document.tsx");
 for (const token of ["getChromeSettings()", "chrome.seo", "chrome.social", "openGraph:", "twitter:"]) {
   if (!rootLayout.includes(token)) failures.push(`Root SEO/social metadata contract missing: ${token}`);
 }
@@ -193,7 +201,7 @@ if (rootLayout.includes("getSiteSetting(\"seo\")") || rootLayout.includes("getSi
   failures.push("Root metadata must read seo and social from the chrome row, not in separate settings reads.");
 }
 
-const homepage = readFileSync("src/app/(ar)/page.tsx", "utf8");
+const homepage = readSource("src/app/(ar)/page.tsx");
 for (const token of [
   "showQuickStart", "showJourneys", "showGuidedPaths",
   "showEditorialLibrary", "showDailyTools", "showDailyVerse",
@@ -210,16 +218,67 @@ for (const field of [
   if (!seoActions.includes(`readBoolean(formData, "${field}")`)) failures.push(`Homepage admin save action does not persist lower-section toggle: ${field}`);
 }
 
-const audioLibrary = readFileSync("src/components/audio/audio-library.tsx", "utf8");
+const audioLibrary = readSource("src/components/audio/audio-library.tsx");
 if (!audioLibrary.includes('preload="metadata"')) failures.push("audio library must load metadata so duration can be discovered");
 if (!audioLibrary.includes("failedAssets[asset.id]")) failures.push("audio library must visibly report failed media sources");
 
-const nextConfig = readFileSync("next.config.ts", "utf8") + readFileSync("src/lib/csp.ts", "utf8");
-if (!nextConfig.includes("media-src") || !nextConfig.includes("https://res.cloudinary.com")) {
-  failures.push("Content Security Policy must allow the official Cloudinary host for curated audio/media");
+const nextConfig = readSource("next.config.ts") + readSource("src/lib/csp.ts");
+// The policy must allow the host the curated media actually comes from - derived from the media
+// itself rather than from a constant, because a constant is what this check used to be.
+//
+// Until 2026-12-21 it required https://res.cloudinary.com by name. Cloudinary's free plan reached
+// its ceiling that day (29.4 of 25 credits; uploads refused) and the films, promos and posters
+// moved to the media release, so the rule was requiring a host that serves nothing and would have
+// failed every change that removed it. The same shape as the pack watermark: derive the set, do
+// not maintain it.
+const mediaSources = [
+  readSource("src/features/promos/data/promo-library.json"),
+  readSource("src/features/videos/services/media-release-publish.ts"),
+  readSource("src/lib/audio/curated-library.ts"),
+].join("\n");
+// Only the URLs that are media, not every URL in those files: an attribution link to
+// commons.wikimedia.org or the api.github.com endpoint is not something the browser plays, and
+// requiring it in media-src would be the same mistake in the other direction.
+// Only the hosts media is actually fetched from, not every URL in those files: an attribution link
+// to commons.wikimedia.org or the api.github.com endpoint is not something the browser plays, and
+// requiring it in media-src would be the same mistake in the other direction. A release download is
+// media; so is the project's own storage; and Cloudinary stays required only while a media record
+// still names it, which is the honest form of "this host serves nothing" - derived, not assumed.
+const mediaHosts = new Set();
+for (const url of mediaSources.match(/https:\/\/[^"'\s]+/g) ?? []) {
+  const isPlayback =
+    /\/releases\/download\//.test(url) ||
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\//i.test(url) ||
+    /res\.cloudinary\.com/.test(url);
+  if (!isPlayback) continue;
+  const host = url.match(/https:\/\/[a-zA-Z0-9.*-]+/);
+  if (host) mediaHosts.add(host[0]);
+}
+// A GitHub release download answers from github.com and then redirects the bytes to
+// objects.githubusercontent.com, so a policy that allows only the first host plays nothing. These
+// two are named rather than derived because the redirect target is GitHub's choice, not ours;
+// change them if a release asset ever stops being served that way.
+mediaHosts.add("https://github.com");
+mediaHosts.add("https://objects.githubusercontent.com");
+// Supabase storage is where the curated audio's playable files live.
+mediaHosts.add("https://*.supabase.co");
+const mediaSrc = (nextConfig.match(/media-src([^;]*)/) ?? [])[1] ?? "";
+if (!mediaSrc) {
+  failures.push("Content Security Policy has no media-src, so nothing that plays audio or video is allowed");
+}
+for (const host of [...mediaHosts].sort()) {
+  if (mediaSrc && !mediaSrc.includes(host)) {
+    failures.push(`Content Security Policy media-src must allow ${host}, which the curated media references`);
+  }
+}
+// And the reverse: a host that serves nothing must not stay in the policy for the sake of a check.
+if (!mediaSources.includes("res.cloudinary.com") && mediaSrc.includes("res.cloudinary.com")) {
+  failures.push(
+    "Content Security Policy media-src still allows https://res.cloudinary.com, but no curated media references it any more: a policy that allows a host with no content has stopped describing the system",
+  );
 }
 
-const shell = readFileSync("src/components/layout/site-shell.tsx", "utf8");
+const shell = readSource("src/components/layout/site-shell.tsx");
 // Same contract, same strength: the saved social settings reach the footer. They now come from the
 // one chrome read, so the assertion names that read and the fields the footer is given, and it
 // fails if a later edit goes back to a separate settings call for social.
@@ -235,13 +294,13 @@ if (
 if (shell.includes("getSiteSetting('social')")) {
   failures.push("Site shell must read social settings from the chrome row, not in a separate settings read.");
 }
-const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
+const footer = readSource("src/components/layout/footer.tsx");
 for (const token of ["safeExternalUrl", "facebookUrl", "youtubeUrl", 'href="/quran"', 'href="/adhkar"']) {
   if (!footer.includes(token)) failures.push(`Footer is missing a real or validated navigation/social link: ${token}`);
 }
 if (footer.includes("cursor-pointer")) failures.push("Footer must not render decorative, non-functional icon controls");
 
-const videoPage = readFileSync("src/app/(ar)/videos/page.tsx", "utf8");
+const videoPage = readSource("src/app/(ar)/videos/page.tsx");
 if (
   !videoPage.includes("video.thumbnailUrl ?") ||
   !videoPage.includes("text-4xl text-brand-gold/40")
@@ -252,14 +311,14 @@ if (videoPage.includes("ResilientProfileImage")) {
   failures.push("Internal Videos page must not depend on retired external channel avatars");
 }
 
-const runNowAction = readFileSync("src/app/(ar)/admin/system-actions.ts", "utf8");
+const runNowAction = readSource("src/app/(ar)/admin/system-actions.ts");
 if (!runNowAction.includes("queuedForScheduledWorker")) failures.push("Run Now must save a truthful scheduled-worker fallback when GitHub dispatch is not configured");
 if (!runNowAction.includes("أتمتة الفيديو متوقفة")) failures.push("Run Now must reject requests when video automation is disabled");
 
-const battlesPage = readFileSync("src/app/(ar)/admin/battles/page.tsx", "utf8");
-const prophetsPage = readFileSync("src/app/(ar)/admin/prophets/page.tsx", "utf8");
-const battlesService = readFileSync("src/features/admin/services/battles.ts", "utf8");
-const prophetsService = readFileSync("src/features/admin/services/prophets.ts", "utf8");
+const battlesPage = readSource("src/app/(ar)/admin/battles/page.tsx");
+const prophetsPage = readSource("src/app/(ar)/admin/prophets/page.tsx");
+const battlesService = readSource("src/features/admin/services/battles.ts");
+const prophetsService = readSource("src/features/admin/services/prophets.ts");
 for (const [label, page, service] of [
   ["battles", battlesPage, battlesService],
   ["prophets", prophetsPage, prophetsService],
@@ -283,8 +342,8 @@ for (const [label, page] of [["battles", battlesPage], ["prophets", prophetsPage
   }
 }
 
-const knowledgePage = readFileSync("src/app/(ar)/admin/knowledge/page.tsx", "utf8");
-const knowledgeService = readFileSync("src/features/admin/services/knowledge.ts", "utf8");
+const knowledgePage = readSource("src/app/(ar)/admin/knowledge/page.tsx");
+const knowledgeService = readSource("src/features/admin/services/knowledge.ts");
 for (const token of [
   "data.availability.companions",
   "data.availability.scholars",
@@ -310,7 +369,7 @@ if (
 }
 
 // The library is a tab inside /admin/content now, so the rule follows the panel that renders it.
-const libraryPage = readFileSync("src/features/admin/components/content-library-panel.tsx", "utf8");
+const libraryPage = readSource("src/features/admin/components/content-library-panel.tsx");
 for (const token of [
   "const itemsAvailable = !itemsResult.error",
   "const sourcesAvailable = !sourcesResult.error",
@@ -328,8 +387,8 @@ for (const token of [
   if (!libraryPage.includes(token)) failures.push(`Admin library must distinguish unavailable reads from true empty data: ${token}`);
 }
 
-const androidReleasePage = readFileSync("src/app/(ar)/admin/android/page.tsx", "utf8");
-const androidReleaseAction = readFileSync("src/app/(ar)/admin/android/actions.ts", "utf8");
+const androidReleasePage = readSource("src/app/(ar)/admin/android/page.tsx");
+const androidReleaseAction = readSource("src/app/(ar)/admin/android/actions.ts");
 for (const token of [
   "readAdminRows",
   "const settingAvailable = settingResult.ok",
@@ -346,8 +405,8 @@ if (!androidReleaseAction.includes("releaseTag))") || !androidReleaseAction.incl
   failures.push("Android release action must validate manually submitted release tags before saving.");
 }
 
-const contentPage = readFileSync("src/app/(ar)/admin/content/page.tsx", "utf8");
-const contentConsole = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
+const contentPage = readSource("src/app/(ar)/admin/content/page.tsx");
+const contentConsole = readSource("src/app/(ar)/admin/content/content-console.tsx");
 for (const token of [
   "Promise.allSettled",
   "contentAvailable",
@@ -367,8 +426,8 @@ for (const token of [
   if (!contentConsole.includes(token)) failures.push(`Admin content console must disable schedule operations when the queue is unavailable: ${token}`);
 }
 
-const searchPage = readFileSync("src/app/(ar)/admin/search/page.tsx", "utf8");
-const platformService = readFileSync("src/features/admin/services/platform.ts", "utf8");
+const searchPage = readSource("src/app/(ar)/admin/search/page.tsx");
+const platformService = readSource("src/features/admin/services/platform.ts");
 for (const token of [
   "unavailableSources",
   "نتائج جزئية",

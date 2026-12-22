@@ -129,6 +129,13 @@ export function resolveRenderDuration(
   audioDuration: number,
   targetVideoSeconds: number = 18,
   maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS,
+  /**
+   * A floor the FILM must reach, not the audio. A quran film may not be under a minute, and Al-Fatiha's
+   * recitation is 58.8 seconds - so the last frame is held and the audio track is padded with silence for
+   * the difference. That is a render parameter: the recitation itself is untouched, nothing is slowed, and
+   * the alternative was an exception recorded on the first surah of the mushaf.
+   */
+  floorSeconds: number = 0,
 ): number {
   // Only the dedicated, server-authorized programmes may opt into long-form durations.
   // A ceiling below the standard one is honoured as given: that is how the auto films are held to
@@ -147,7 +154,8 @@ export function resolveRenderDuration(
     return target;
   }
 
-  const desired = Math.max(Math.min(target, 10), audioDuration + 0.8);
+  const floor = Number.isFinite(floorSeconds) && floorSeconds > 0 ? floorSeconds : 0;
+  const desired = Math.max(Math.min(target, 10), audioDuration + 0.8, floor);
   if (desired > maxAllowed) {
     // This message is what the operator reads in the saved-videos list when a render
     // is refused, so it is Arabic and it names both numbers instead of a code.

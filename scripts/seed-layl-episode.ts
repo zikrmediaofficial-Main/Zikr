@@ -19,6 +19,7 @@ import { CURRENT_VIDEO_RENDERER_VERSION } from "../src/features/videos/services/
 import {
   countLaylNarrationWords,
   LAYL_EPISODES,
+  LAYL_MAX_DURATION_SECONDS,
   LAYL_MAX_NARRATION_WORDS,
   LAYL_PROGRAM_ID,
   LAYL_PROGRAM_TITLE,
@@ -79,7 +80,7 @@ function buildRequest(episodeNumber: number) {
     visualBackground: episode.visualBackground,
     videoFormat: "vertical",
     resolution: "1080x1920",
-    maxDurationSeconds: 120,
+    maxDurationSeconds: LAYL_MAX_DURATION_SECONDS,
     platformAudience: "general",
     approvalStatus: "awaiting_automated_review",
     automationKey,
