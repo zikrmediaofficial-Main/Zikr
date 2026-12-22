@@ -285,7 +285,10 @@ export const CONTROL_WIRING: Record<"plan" | "template" | "background" | "genera
   // The worker reads studio_publish_slots and publishes a type's film at the time it set, and the scheduler
   // starts that film's generation before it. A type with no times keeps the programme's four minutes.
   publishTimes: "wired",
-  dailyTarget: "stored",
+  // The worker counts the films each type was asked for today from the rows it already reads for the daily
+  // quota, and stops a type at its own number. A type with no number keeps the global ceiling, which is
+  // unchanged and still caps the whole day.
+  dailyTarget: "wired",
 };
 
 export const WIRING_LABELS_AR: Record<ControlWiring, string> = {

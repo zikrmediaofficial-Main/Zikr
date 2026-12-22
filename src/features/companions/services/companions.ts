@@ -41,30 +41,42 @@ export type CompanionStory = {
   order_num: number | null;
 };
 
+// The value is the slug the page is BUILT at, so it must be the canonical slug
+// the redirect aliases point to, never the alias itself. The fallback list is
+// what generateStaticParams uses when the database read fails, so an alias here
+// produces a page that only exists to redirect to a page nobody generated: the
+// reader follows a 301 to a 404. Aliases live in scripts/generate-surah-redirects.mjs
+// and are redirects only, not pages.
 const STATIC_COMPANION_SLUGS: Record<string, string> = {
   "أبو بكر الصديق": "abu-bakr",
-  "عمر بن الخطاب": "umar-ibn-al-khattab",
+  "عمر بن الخطاب": "umar-ibn-khattab",
   "علي بن أبي طالب": "ali-ibn-abi-talib",
   "عثمان بن عفان": "uthman-ibn-affan",
-  "خالد بن الوليد": "khalid-ibn-al-walid",
+  "خالد بن الوليد": "khalid-ibn-walid",
   "بلال بن رباح": "bilal-ibn-rabah",
   "سلمان الفارسي": "salman-al-farisi",
   "عبد الله بن عباس": "abdullah-ibn-abbas",
-  "أبو هريرة": "abu-hurayrah",
+  "أبو هريرة": "abu-huraira",
   "سعد بن أبي وقاص": "saad-ibn-abi-waqqas",
 };
 
-const STATIC_COMPANION_CATEGORIES: Record<string, string> = {
-  "أبو بكر الصديق": "الخلفاء الراشدون",
-  "عمر بن الخطاب": "الخلفاء الراشدون",
-  "علي بن أبي طالب": "الخلفاء الراشدون",
-  "عثمان بن عفان": "الخلفاء الراشدون",
-  "خالد بن الوليد": "القادة",
-  "سعد بن أبي وقاص": "القادة",
-  "بلال بن رباح": "السابقون إلى الإسلام",
-  "سلمان الفارسي": "السابقون إلى الإسلام",
-  "عبد الله بن عباس": "السابقون إلى الإسلام",
-  "أبو هريرة": "السابقون إلى الإسلام",
+// The category column speaks six slugs (see
+// supabase/migrations/20261217190000_companions_one_category_vocabulary.sql and CATEGORY_LABELS in
+// utils/companions.ts). This list used to hold Arabic labels, so the same category had one spelling
+// in the table and another in the fallback, and nothing compared them. The values are slugs now, and
+// scripts/tests/companions-category-vocabulary.test.ts fails if one of them stops being a known slug
+// or stops matching a category the exported catalogue actually uses.
+export const STATIC_COMPANION_CATEGORIES: Record<string, string> = {
+  "أبو بكر الصديق": "khulafa",
+  "عمر بن الخطاب": "khulafa",
+  "علي بن أبي طالب": "khulafa",
+  "عثمان بن عفان": "khulafa",
+  "خالد بن الوليد": "qada",
+  "سعد بن أبي وقاص": "qada",
+  "بلال بن رباح": "sabiqun",
+  "سلمان الفارسي": "sabiqun",
+  "عبد الله بن عباس": "ulama",
+  "أبو هريرة": "ulama",
 };
 
 const FALLBACK_COMPANIONS: CompanionSummary[] = COMPANIONS.map((companion) => ({
@@ -279,7 +291,10 @@ export async function getCompanionBySlug(
             : null,
       };
 
-      let dbStories: CompanionStory[] = [];
+      // null means the read did not answer; an empty array means it answered with nothing.
+      // Those are different facts and the page must not render them the same way: a failed
+      // read falls back to the bundled stories, an empty answer shows the empty state.
+      let dbStories: CompanionStory[] | null = null;
       try {
         const storyRows = await supabaseServerContentRequest<Record<string, unknown>[]>(
           `/rest/v1/companion_stories?select=id,companion_id,title_ar,title_en,content_ar,content_en,story_type,order_num&companion_id=eq.${encodeURIComponent(String(row.id))}&order=order_num.asc&limit=100`,
@@ -290,9 +305,19 @@ export async function getCompanionBySlug(
         console.error("[companions] Failed to load companion stories:", error);
       }
 
+      if (dbStories === null) {
+        console.warn(
+          `[companions] story read failed for ${cleanSlug}: serving ${localStories.length} bundled stor${localStories.length === 1 ? "y" : "ies"}`,
+        );
+      } else if (dbStories.length === 0 && localStories.length > 0) {
+        console.warn(
+          `[companions] the database answered with no stories for ${cleanSlug} while ${localStories.length} bundled ones exist; serving the database answer`,
+        );
+      }
+
       return {
         ...companion,
-        stories: dbStories,
+        stories: dbStories ?? localStories,
       };
       }
     } catch (error) {
@@ -313,7 +338,11 @@ export async function getCompanionBySlug(
       death_place_ar: null,
       death_year: null,
       metadata: null,
-      stories: isSupabaseConfigured() ? [] : localStories,
+      // The row read itself did not answer, so the bundled stories are the only ones there
+      // are. Suppressing them here is what emptied every companion page while the gateway
+      // answered 402: the fallback fired only when the database was not configured, never
+      // when it was configured and unreachable.
+      stories: localStories,
     };
   }
 
