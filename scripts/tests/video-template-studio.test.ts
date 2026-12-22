@@ -271,7 +271,9 @@ assert.match(createApi, /versionedTemplateLabel/);
 assert.match(worker, /async function bindTemplateVersion/);
 assert.match(worker, /async function loadTemplateSelectionCatalog/);
 assert.match(worker, /video_template_versions\?status=eq\.active/);
-assert.match(worker, /bindAutomatedVideoContent\(templateCatalog, content, String\(payload\.category\), key\)/);
+// The call gained the type's preferred template slug, so the proof checks the arguments that must reach
+// it - the catalog, the content, the category and the automation key - not the arity it had before.
+assert.match(worker, /bindAutomatedVideoContent\(templateCatalog, content, String\(payload\.category\), key(, [A-Za-z0-9_.]+)?\)/);
 // The second binding call this line used to assert belonged to the weekly promo seeding, which was
 // removed with the promo concept set on 19 Dec 2026. A promo is rendered from the library now.
 assert.ok(!worker.includes("bindAutomatedVideoContent(catalog, content, \"other\", automationKey)"),

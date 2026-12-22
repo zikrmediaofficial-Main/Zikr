@@ -244,8 +244,13 @@ function TypeRow({
               >
                 <option value="">حسب المصنع</option>
                 {templates.map((template) => (
-                  <option key={template.slug} value={template.slug}>
+                  <option
+                    key={template.slug}
+                    value={template.slug}
+                    disabled={!template.pinnable && template.slug !== templateSlug}
+                  >
                     {template.title ?? template.slug}
+                    {template.pinnable ? "" : ` — لا يصلح للتثبيت: ${template.pinnableReasonAr ?? "مستبعدة"}`}
                   </option>
                 ))}
               </select>

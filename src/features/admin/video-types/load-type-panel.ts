@@ -8,6 +8,8 @@
 
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
+import { templatePinVerdict } from "@/features/videos/services/video-template-selection";
+
 import { publishTimesFromRows, type TypePublishTime } from "./type-settings";
 
 export type TypePanelRow = {
@@ -34,7 +36,16 @@ export type TypePanelRow = {
   episodes_published: number;
 };
 
-export type TemplateOption = { slug: string; title: string | null; audience: string | null };
+export type TemplateOption = {
+  slug: string;
+  title: string | null;
+  audience: string | null;
+  /** False when automation refuses this background outright, with the reason the screen shows. */
+  pinnable: boolean;
+  pinnableReasonAr: string | null;
+};
+
+type TemplateRow = { slug: string; title: string | null; audience: string | null; asset_key: string | null };
 
 export type KhatmahPlanProgress = {
   plan_id: string;
@@ -96,7 +107,7 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
     readJson<Array<{ type_slug: string; time_local: string | null; weekday: number | null; platforms: string[] | null }>>(
       "/rest/v1/studio_publish_slots?select=type_slug,time_local,weekday,platforms&order=time_local.asc",
     ),
-    readJson<TemplateOption[]>("/rest/v1/video_templates?select=slug,title,audience&order=slug.asc&limit=200"),
+    readJson<TemplateRow[]>("/rest/v1/video_templates?select=slug,title,audience,asset_key&order=slug.asc&limit=200"),
     readJson<KhatmahUnitRow[]>(
       "/rest/v1/quran_khatmah_units?select=position,surah_id,from_ayah,to_ayah,status,request_id,video_id," +
         "quran_khatmah_plans!inner(slug,name_ar,status),quran_surahs!inner(name_ar,ayahs_count)" +
@@ -120,6 +131,26 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
           })(),
         };
 
+  // Which templates automation will actually accept, decided by the same function the worker ranks with.
+  const templateOptions: ReadResult<TemplateOption[]> =
+    templates.state === "failed"
+      ? { state: "failed", reasonAr: templates.reasonAr }
+      : {
+          state: "ok",
+          value: (templates.value ?? []).map((row) => {
+            const verdict = row.asset_key
+              ? templatePinVerdict(row.asset_key, row.audience === "kids" ? "kids" : "general")
+              : { pinnable: false, reasonAr: "لا خلفية مسجّلة" };
+            return {
+              slug: row.slug,
+              title: row.title,
+              audience: row.audience,
+              pinnable: verdict.pinnable,
+              pinnableReasonAr: verdict.reasonAr,
+            };
+          }),
+        };
+
   const khatmah: ReadResult<KhatmahPlanProgress | null> =
     units.state === "failed"
       ? { state: "failed", reasonAr: units.reasonAr }
@@ -130,7 +161,7 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
       ? { state: "failed", reasonAr: units.reasonAr }
       : { state: "ok", value: nextKhatmahUnits(units.value ?? [], 6) };
 
-  return { types, publishTimes, templates, khatmah, khatmahNext: nextUnits };
+  return { types, publishTimes, templates: templateOptions, khatmah, khatmahNext: nextUnits };
 }
 
 type KhatmahUnitRow = {
