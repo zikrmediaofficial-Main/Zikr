@@ -83,5 +83,9 @@ test("the run records each description before it overwrites it, from the list it
     "synchronously, so the line cannot still be in flight when the description changes",
   );
   assert.match(workflow, /REPAIR_CAPTURE_PATH: \/tmp\/repair-channel-links-capture\.jsonl/, "the workflow hands the run a path");
-  assert.match(workflow, /actions\/upload-artifact@v4/, "and keeps the file, so it outlives the runner");
+  assert.match(
+    workflow,
+    /actions\/upload-artifact@v\d+/,
+    "and keeps the file, so it outlives the runner - the version is the repo's business, not this test's",
+  );
 });
