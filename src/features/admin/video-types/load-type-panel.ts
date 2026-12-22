@@ -146,13 +146,13 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
       "/rest/v1/studio_publish_slots?select=type_slug,time_local,weekday,platforms&order=time_local.asc",
     ),
     readJson<TemplateRow[]>("/rest/v1/video_templates?select=slug,title,audience,asset_key&order=slug.asc&limit=200"),
-    readJson<Array<{ type_slugs: string[] | null }>>(
-      `/rest/v1/studio_programme_days?day=eq.${todayCairo}&select=type_slugs&limit=1`,
-    ),
     readJson<KhatmahUnitRow[]>(
       "/rest/v1/quran_khatmah_units?select=position,surah_id,from_ayah,to_ayah,status,request_id,video_id," +
         "quran_khatmah_plans!inner(slug,name_ar,status),quran_surahs!inner(name_ar,ayahs_count)" +
         "&quran_khatmah_plans.slug=eq.mushaf-khatmah&order=position.asc&limit=200",
+    ),
+    readJson<Array<{ type_slugs: string[] | null }>>(
+      `/rest/v1/studio_programme_days?day=eq.${todayCairo}&select=type_slugs&limit=1`,
     ),
   ]);
 
