@@ -75,11 +75,11 @@ jobs:
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
         run: |
           set -euo pipefail
           missing=""
-          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_DB_URL; do
             eval "value=\${$name:-}"
             [ -n "$value" ] || missing="$missing $name"
           done
@@ -111,6 +111,12 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The queue reads go over the pooler, not the REST gateway. On 2026-12-22 this job died at
+          # t+1s on `Supabase REST 402: ... exceed_egress_quota` before it edited anything, while the
+          # database itself was serving every other lane. The runner can hold the connection, so it
+          # does; the script registers the driver when it sees this flag.
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          QUEUE_BACKEND: postgres
         run: |
           set -euo pipefail
           # The mode the script will actually read, printed before it runs, so the log and the
