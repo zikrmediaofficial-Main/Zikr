@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/**
+ * Fill the hadith D1 mirror from the bundled snapshot.
+ *
+ * WHY A JOB AND NOT A FALLBACK. The snapshot is nine files, 38.5 MB of characters and 36,296 rows.
+ * Parsing and flattening it measured 527 ms of CPU on 2026-12-22, and that was inside a visitor's
+ * request - on a request path whose entire CPU budget is a fraction of it. The fallback was the
+ * outage. Here the same parse costs the same 527 ms once, in a job, and a visitor then reads one
+ * indexed row.
+ *
+ * WHAT IT WRITES. Two tables, defined by src/lib/hadith-mirror-d1.ts:
+ *   hadith_mirror_books (slug, name_ar, name_en, hadith_count, coverage_note, mirrored_at)
+ *   hadith_mirror_rows  (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at)
+ * Rows are upserted, so re-running is safe and is the way to refresh after the pack changes.
+ *
+ * USAGE
+ *   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/jobs/warm-hadith-mirror.mjs
+ *   Add --dry-run to parse and report without writing.
+ *
+ * The D1 database is zikr-queue, the one the Worker binds as CACHE_DB and DB. It is named here
+ * rather than discovered, because a warmer that guesses its destination is a warmer that can fill
+ * the wrong database silently.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const D1_DATABASE_ID = process.env.HADITH_MIRROR_D1_ID || "148404f8-686e-49b0-bdf1-f885377c1e41";
+const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "c5e28f5162f5ab81b66d765d0f19047d";
+const PACK_DIR = "public/offline-content/v1";
+const DRY_RUN = process.argv.includes("--dry-run");
+/** Rows per statement. Rows average about 1.1 KB, so this keeps each statement well under D1's 100 KB cap. */
+const ROWS_PER_STATEMENT = 60;
+
+const SCHEMA = [
+  `create table if not exists hadith_mirror_books (
+     slug text primary key,
+     name_ar text not null,
+     name_en text,
+     hadith_count integer,
+     coverage_note text,
+     mirrored_at integer not null
+   )`,
+  `create table if not exists hadith_mirror_rows (
+     book_slug text not null,
+     hadith_number integer not null,
+     text_ar text not null,
+     text_en text,
+     ref text,
+     grade_ar text,
+     grade_en text,
+     mirrored_at integer not null,
+     primary key (book_slug, hadith_number)
+   )`,
+  `create index if not exists hadith_mirror_rows_book on hadith_mirror_rows (book_slug, hadith_number)`,
+];
+
+function sqlString(value) {
+  if (value === null || value === undefined) return "null";
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function sqlNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? String(Math.trunc(n)) : "null";
+}
+
+async function runSql(sql) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/d1/database/${D1_DATABASE_ID}/query`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ sql }),
+    },
+  );
+  const body = await response.json();
+  if (!response.ok || !body.success) {
+    throw new Error(`D1 refused a statement (${response.status}): ${JSON.stringify(body.errors ?? body).slice(0, 400)}`);
+  }
+  return body.result;
+}
+
+async function main() {
+  if (!DRY_RUN && !process.env.CLOUDFLARE_API_TOKEN) {
+    console.error("warm-hadith-mirror: CLOUDFLARE_API_TOKEN is required (or pass --dry-run)");
+    process.exit(1);
+  }
+  const startedAt = Date.now();
+  const books = JSON.parse(readFileSync(join(PACK_DIR, "hadith_books.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(PACK_DIR, "manifest.json"), "utf8"));
+  const datasets = Object.entries(manifest.datasets ?? {})
+    .filter(([name, definition]) => name.startsWith("hadith_") && name !== "hadith_books" && definition)
+    .map(([name, definition]) => ({ name, path: String(definition.path).replace(/^\//, "") }));
+  // book_id -> slug, so a row lands under the slug the app asks for rather than the file's name.
+  if (!datasets.length) {
+    console.error("warm-hadith-mirror: the pack manifest declares no per-book hadith datasets");
+    process.exit(1);
+  }
+
+  const now = Date.now();
+  let rowCount = 0;
+  const statements = [...SCHEMA];
+  for (const book of books) {
+    statements.push(
+      `insert into hadith_mirror_books (slug, name_ar, name_en, hadith_count, coverage_note, mirrored_at) values (` +
+        `${sqlString(book.slug)}, ${sqlString(book.name_ar)}, ${sqlString(book.name_en ?? null)}, ` +
+        `${sqlNumber(book.hadith_count ?? null)}, ${sqlString(book.coverage_note ?? null)}, ${now}) ` +
+        `on conflict(slug) do update set name_ar = excluded.name_ar, name_en = excluded.name_en, ` +
+        `hadith_count = excluded.hadith_count, coverage_note = excluded.coverage_note, mirrored_at = excluded.mirrored_at`,
+    );
+  }
+
+  for (const dataset of datasets) {
+    // The manifest's paths are repo-relative and already carry offline-content/v1.
+    const rows = JSON.parse(readFileSync(join("public", dataset.path), "utf8"));
+    const book = books.find((entry) => entry.id && rows[0] && rows[0].book_id === entry.id);
+    const slug = book?.slug ?? dataset.name.replace(/^hadith_/, "");
+    const published = rows.filter((row) => row.published === true && row.text_ar);
+    for (let i = 0; i < published.length; i += ROWS_PER_STATEMENT) {
+      const chunk = published.slice(i, i + ROWS_PER_STATEMENT);
+      const values = chunk
+        .map(
+          (row) =>
+            `(${sqlString(slug)}, ${sqlNumber(row.hadith_number)}, ${sqlString(row.text_ar)}, ` +
+            `${sqlString(row.text_en ?? null)}, ${sqlString(row.ref ?? null)}, ` +
+            `${sqlString(row.grade_ar ?? null)}, ${sqlString(row.grade_en ?? null)}, ${now})`,
+        )
+        .join(", ");
+      statements.push(
+        `insert into hadith_mirror_rows (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at) values ${values} ` +
+          `on conflict(book_slug, hadith_number) do update set text_ar = excluded.text_ar, text_en = excluded.text_en, ` +
+          `ref = excluded.ref, grade_ar = excluded.grade_ar, grade_en = excluded.grade_en, mirrored_at = excluded.mirrored_at`,
+      );
+      rowCount += chunk.length;
+    }
+    console.log(`  ${slug}: ${published.length} published rows`);
+  }
+
+  console.log(
+    `warm-hadith-mirror: ${books.length} books, ${rowCount} rows, ${statements.length} statements` +
+      (DRY_RUN ? " (dry run, nothing written)" : ""),
+  );
+  if (DRY_RUN) return;
+
+  for (const [index, statement] of statements.entries()) {
+    await runSql(statement);
+    if (index % 50 === 0) console.log(`  wrote ${index + 1}/${statements.length}`);
+  }
+  const check = await runSql("select count(*) as rows, count(distinct book_slug) as books from hadith_mirror_rows");
+  console.log(`warm-hadith-mirror: done in ${Math.round((Date.now() - startedAt) / 1000)}s - ${JSON.stringify(check?.[0]?.results ?? check)}`);
+}
+
+await main();
