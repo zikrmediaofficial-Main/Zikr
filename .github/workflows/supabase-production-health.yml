@@ -52,7 +52,6 @@ jobs:
       - name: Open an issue when the health gate fails
         if: failure()
         env:
-          HEARTBEAT_MAX_AGE_MINUTES: "1560"
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -70,10 +69,15 @@ jobs:
 
       # The other half of the pair: this gate fails when the watchdog that watches it has stopped.
       # Two monitors that each read the other's heartbeat cannot both go quiet without one of them
-      # saying so. Sixty minutes against a fifteen-minute schedule: three missed ticks.
+      # saying so. THE THRESHOLD MOVES WITH THE SCHEDULE, 2026-12-22: the watchdog runs daily now,
+      # so its heartbeat is 26 hours old by design at the far end of a day - one daily tick plus
+      # two hours of grace. The constant is declared in THIS step because a step env does not carry
+      # to the next step, and with `set -u` a reference to one fails the gate on a variable that
+      # does not exist rather than on the thing it measures.
       - name: Is the heartbeat watchdog still running?
         if: success()
         env:
+          HEARTBEAT_MAX_AGE_MINUTES: "1560"
           # The PAT while one exists, the workflow's own token when none does: a read, and the
           # fallback keeps a rotated secret from silencing the pair.
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
