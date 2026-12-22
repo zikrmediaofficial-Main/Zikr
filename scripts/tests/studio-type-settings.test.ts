@@ -130,13 +130,13 @@ assert.equal(weekdaysLabelAr([5]), "الجمعة");
 assert.equal(TYPE_PLAN_KINDS.length, Object.keys(PLAN_KIND_LABELS_AR).length);
 assert.equal(BACKGROUND_FAMILIES.length, 6);
 
-// 8. What the screen claims about wiring has to match what the pipeline does. The plan is read today; the
-//    per-type look and the per-type times are stored and not read, and the screen says exactly that.
+// 8. What the screen claims about wiring has to match what the pipeline does. Five of the six controls are
+//    read by the pipeline now; the daily target is the one still stored, and the screen says exactly that.
 assert.equal(CONTROL_WIRING.plan, "wired");
 assert.equal(CONTROL_WIRING.template, "wired");
 assert.equal(CONTROL_WIRING.background, "wired");
-assert.equal(CONTROL_WIRING.publishTimes, "stored");
-assert.equal(CONTROL_WIRING.generationLead, "stored");
+assert.equal(CONTROL_WIRING.publishTimes, "wired");
+assert.equal(CONTROL_WIRING.generationLead, "wired");
 
 // 9. The page, the route and the migrations are the ones this test is about.
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");

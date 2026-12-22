@@ -232,3 +232,13 @@ export function swappedDayTypes(input: {
   next[outIndex] = input.inSlug;
   return next;
 }
+
+/**
+ * The modes an all-types batch makes, in publish order.
+ *
+ * One definition, because the scheduler has to know which type a position makes in order to use that type's
+ * publish time and lead, and a second copy of this list is a second thing to forget when the programme changes.
+ */
+export function allTypeModes(seriesProgramme: boolean): number[] {
+  return seriesProgramme ? [0, 3, 0, 3] : [0, 1, 2, 3, 4, 5];
+}

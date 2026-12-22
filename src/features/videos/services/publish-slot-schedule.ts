@@ -43,6 +43,8 @@ export type DueDispatch = {
   startMinuteOfDay: number;
   /** True when the start lands on the previous calendar day. */
   startsPreviousDay: boolean;
+  /** The lead this slot was judged with: its own when it has one, otherwise the scheduler's. */
+  leadMinutes: number;
 };
 
 export const slotDispatchKey = (slotId: string, slotDate: string) => `${slotId}@${slotDate}`;
@@ -89,7 +91,7 @@ export function dueDispatches(input: {
     const key = slotDispatchKey(slot.slotId, slotDate);
     if (input.dispatched.has(key)) continue;
 
-    due.push({ slotId: slot.slotId, slotDate, startMinuteOfDay: start, startsPreviousDay });
+    due.push({ slotId: slot.slotId, slotDate, startMinuteOfDay: start, startsPreviousDay, leadMinutes: lead });
   }
 
   return due;

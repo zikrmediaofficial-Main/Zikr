@@ -99,6 +99,12 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
+import {
+  allTypeModes,
+  dayModes,
+  resolveProgrammeSlotTime,
+  typedMinutesForWeekday,
+} from "../../src/features/videos/services/studio-slot-schedule";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
@@ -2842,9 +2848,7 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
 const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
 const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
 
-export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
-  ? [0, 3, 0, 3] as const
-  : [0, 1, 2, 3, 4, 5] as const;
+export const ALL_TYPE_VIDEO_MODES = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
 
 
 function cairoDateKeyFor(value: Date): string {
@@ -2945,6 +2949,56 @@ function programScheduledAtForSlot(slot: number, friday = false): string {
   // hour late in summer; the slot matcher then accepted it as the same slot, so nothing reported it.
   // The conversion is the publisher's own, so the worker and the publisher cannot disagree.
   return cairoWallClockToUtc({ year, month, day, hour, minute }).toISOString();
+}
+
+/** The Cairo weekday, 0 = Sunday, which is the column studio_publish_slots stores. */
+function cairoWeekdayFor(value: Date): number {
+  const short = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value);
+  return Math.max(0, ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(short));
+}
+
+/** A Cairo minute of the day as HH:MM, for a log line a person can read. */
+function minuteLabel(minuteOfDay: number): string {
+  const minute = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+/**
+ * What the owner set for today: which types make the day, and the publish times each type set.
+ *
+ * Two reads, both failing to an empty answer rather than a throw. A failed read here must leave the day
+ * exactly as it was - the factory ran four films a day for weeks before these tables existed, and a
+ * misconfigured studio read is not a reason for it to stop.
+ */
+async function loadStudioDayPlan(now: Date): Promise<{ dayTypes: string[] | null; typedMinutes: Map<string, number[]> }> {
+  try {
+    const [dayRows, slotRows] = await Promise.all([
+      supabaseServerAdminRequest<Array<{ type_slugs: string[] | null }>>(
+        `/rest/v1/studio_programme_days?day=eq.${cairoDateKeyFor(now)}&select=type_slugs&limit=1`,
+      ),
+      supabaseServerAdminRequest<Array<{ type_slug: string | null; weekday: number | null; time_local: string | null; active: boolean | null }>>(
+        "/rest/v1/studio_publish_slots?select=type_slug,weekday,time_local,active&active=eq.true",
+      ),
+    ]);
+    return {
+      dayTypes: dayRows?.[0]?.type_slugs ?? null,
+      typedMinutes: typedMinutesForWeekday(
+        (slotRows ?? []).map((row) => ({
+          type_slug: row.type_slug ?? "",
+          weekday: row.weekday,
+          time_local: row.time_local,
+          active: row.active,
+        })),
+        cairoWeekdayFor(now),
+      ),
+    };
+  } catch (error) {
+    console.warn(
+      "[video-worker] could not read the studio day plan; the programme runs exactly as it did:",
+      error instanceof Error ? error.message : error,
+    );
+    return { dayTypes: null, typedMinutes: new Map() };
+  }
 }
 
 export async function seedAutomatedVideoRequests(
@@ -3052,6 +3106,15 @@ export async function seedAutomatedVideoRequests(
   // The counter cannot call itself: it is built around the recorder it was given.
   const { recordSkip, skipped: skippedSlots } = createSkipRecorder(recordBranchSkip);
 
+  // The owner's own settings for today, read once for the whole run: which types make the day, and the
+  // publish time each type set. Both are absent today, which is the state that leaves this loop exactly as
+  // it was - four films at the programme's four minutes.
+  const studioDay = await loadStudioDayPlan(now);
+  const runDayModes = allTypes && studioDay.dayTypes
+    ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: allowed, dayTypes: studioDay.dayTypes })
+    : null;
+  const typedTimesTaken = new Map<string, number>();
+
   for (let i = 0; i < allowed; i += 1) {
     let branchKey = "";
     try {
@@ -3066,13 +3129,32 @@ export async function seedAutomatedVideoRequests(
     // that moves when any earlier row exists in the Cairo day, so reading the time of day from it made the
     // morning film publish in the evening branch on a day that already had a row.
     const publishTimes = fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
-    const [publishHour, publishMinuteOfHour] = publishTimes[publishSlot] ?? publishTimes[0];
-    const publishMinuteOfDay = publishHour * 60 + publishMinuteOfHour;
-    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
+    const programmeMinutes = publishTimes.map(([hour, minute]) => hour * 60 + minute);
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
+    // A day the owner swapped keeps its own four types, in the same positions and the same count.
     const mode = allTypes
-      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
+      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : (runDayModes?.[i] ?? ALL_TYPE_VIDEO_MODES[i]))
       : resolveAutomatedVideoMode(day * 3 + slot);
+    // A type with its own publish time publishes at it; a type with none keeps the programme's minute for
+    // this position, which is today's behaviour to the minute. A type whose times do not reach this film -
+    // the wrong weekday, or more films than times - keeps the programme minute as well, and says so. A type
+    // that goes dark because someone typed a time is worse than one that runs at the old time for a day.
+    const slotTime = resolveProgrammeSlotTime({
+      index: publishSlot,
+      mode,
+      programmeMinutes,
+      typedMinutesByType: studioDay.typedMinutes,
+      takenByType: typedTimesTaken,
+    });
+    if (slotTime.typeSlug) typedTimesTaken.set(slotTime.typeSlug, (typedTimesTaken.get(slotTime.typeSlug) ?? 0) + 1);
+    if (slotTime.fellBack) {
+      console.log(
+        `[video-worker] type ${slotTime.typeSlug} has publish times set and none of them reaches this film on ${cairoDateKeyFor(now)}; ` +
+          `it keeps the programme time ${minuteLabel(slotTime.minuteOfDay)} rather than not being made.`,
+      );
+    }
+    const publishMinuteOfDay = slotTime.minuteOfDay;
+    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
 
     let payload: Record<string, unknown>;
     let key = "";

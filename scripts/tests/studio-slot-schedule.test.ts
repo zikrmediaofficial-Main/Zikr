@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { dueDispatches } from "../../src/features/videos/services/publish-slot-schedule";
 import {
@@ -140,5 +141,20 @@ assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "st
 assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "nonsense"] }), [0, 1, 2, 3]);
 assert.deepEqual(dayModes({ modes: MODES, slotsInDay: 4, dayTypes: ["quran", "story", "dua", "ghost"] }), [0, 1, 2, 3],
   "a slug nobody recognises leaves the day as it was");
+
+
+// The readers exist. A setting the pipeline does not read is the defect this whole page is about, so the
+// wiring is asserted against the source the pipeline runs rather than against a claim in a comment.
+const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(workerSource, /studio_programme_days\?day=eq\./, "the worker must read the day's own types");
+assert.match(workerSource, /studio_publish_slots\?select=type_slug,weekday,time_local,active&active=eq\.true/,
+  "the worker must read the type publish times");
+assert.match(workerSource, /resolveProgrammeSlotTime\(/, "the worker must use a type's time through the shared decision");
+assert.match(workerSource, /fellBack/, "a type whose times do not reach a film must be reported, not silent");
+const schedulerSource = readFileSync("scripts/jobs/publish-slot-scheduler.ts", "utf8");
+assert.match(schedulerSource, /typedMinutesForWeekday\(/, "the scheduler must read the type publish times");
+assert.match(schedulerSource, /studio_type_settings\?select=type_slug,generation_lead_minutes,active/,
+  "the scheduler must read the per-type lead");
+assert.match(schedulerSource, /leadMinutes: effectiveLead/, "the per-type lead must reach the plan it judges");
 
 console.log("✅ A type's publish times and its own lead become the scheduler's plans, and nothing else changes.");
