@@ -10,6 +10,16 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'ali-ibn-abi-talib') then
+    raise exception 'companion row ali-ibn-abi-talib is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$علي بن أبي طالب رضي الله عنه، ابن عم النبي ﷺ وزوج ابنته فاطمة، ورابع الخلفاء الراشدين. ربّاه النبي ﷺ في بيته، وكان من أوائل من أسلم من الصبيان، وشهد المشاهد كلها إلا تبوك فقد استخلفه النبي ﷺ على المدينة. أعطاه النبي ﷺ الراية يوم خيبر، وقال له في تبوك ما قال. وهذا المدخل يروي ما ثبت من محطاته في الصحيحين بإحالته.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${

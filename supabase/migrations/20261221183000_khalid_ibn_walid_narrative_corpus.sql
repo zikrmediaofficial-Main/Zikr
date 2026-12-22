@@ -10,6 +10,16 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'khalid-ibn-walid') then
+    raise exception 'companion row khalid-ibn-walid is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$خالد بن الوليد رضي الله عنه، القائد الذي أسلم بعد الحديبية، وأمّره النبي ﷺ في غير موضع، وسمّاه سيفًا من سيوف الله حين أخذ الراية يوم مؤتة بعد مقتل الأمراء الثلاثة. قاد المسلمين في حروب الردة والفتوح، وعُرف بحسن التدبير في القتال. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته، ولا يدخل في تفاصيل المعارك التي لا تُقرأ صفحاتها هنا.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${

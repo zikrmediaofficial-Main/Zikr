@@ -10,6 +10,16 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'salman-al-farisi') then
+    raise exception 'companion row salman-al-farisi is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$سلمان الفارسي رضي الله عنه، من رام هرمز، تداولته الأيدي مملوكًا حتى وصل المدينة، ثم صار من أهل العلم والرأي، آخى النبي ﷺ بينه وبين أبي الدرداء، وقال له النبي ﷺ «صدق سلمان» حين قضى بين حق الرب وحق النفس وحق الأهل. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${

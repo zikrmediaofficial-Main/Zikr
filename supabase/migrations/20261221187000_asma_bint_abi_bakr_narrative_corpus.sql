@@ -11,16 +11,18 @@
 begin;
 
 -- A migration that updates a row by slug and then inserts stories keyed on the
--- same slug does nothing, and reports success, if the row is not there: the
--- update matches nothing and the insert takes a null companion_id. Fail loudly
--- instead, so a missing companion row stops the migration rather than shipping
--- an entry that will never render.
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
 do $$
 begin
   if not exists (select 1 from public.companions where slug = 'asma-bint-abi-bakr') then
     raise exception 'companion row asma-bint-abi-bakr is missing: insert the companion before applying its narrative corpus';
   end if;
 end $$;
+
+insert into public.companions (id, name_ar, name_en, slug, bio_ar, bio_en, title_ar, category, order_num, published, metadata)
+values ('6fcb1fbc-88c3-5fb8-9035-f79d4cb4ffc0', $n$أسماء بنت أبي بكر$n$, $ne$Asma bint Abi Bakr$ne$, 'asma-bint-abi-bakr', $rbio$أسماء بنت أبي بكر الصديق رضي الله عنها، أخت عائشة، من أوائل من أسلم بمكة، شهدت تجهيز النبي ﷺ وأبيها للهجرة فقطعت نطاقها لتربط به الجراب فسُمّيت ذات النطاقين، وروت عن النبي ﷺ في صلة الأم المشركة وفي أحكام النساء. وهذا المدخل يروي ما ثبت من محطاتها في الصحيح بإحالته.$rbio$, $rbe$Asma bint Abi Bakr was among the earliest Muslims in Makkah and the sister of Aisha. She prepared the Prophet and her father for the hijrah and cut a piece from her girdle to tie their provision bag, which is why she is called Dhat al-Nitaqayn, and she narrated rulings on keeping ties with a non-Muslim mother and on questions women brought to the Prophet.$rbe$, $rt$ذات النطاقين$rt$, 'sabiqun', 310, true, '{"editorial":true}'::jsonb)
+on conflict (slug) do nothing;
 
 update public.companions
 set bio_ar = $bio$أسماء بنت أبي بكر الصديق رضي الله عنها، أخت عائشة، من أوائل من أسلم بمكة، شهدت تجهيز النبي ﷺ وأبيها للهجرة فقطعت نطاقها لتربط به الجراب فسُمّيت ذات النطاقين، وروت عن النبي ﷺ في صلة الأم المشركة وفي أحكام النساء. وهذا المدخل يروي ما ثبت من محطاتها في الصحيح بإحالته.$bio$,

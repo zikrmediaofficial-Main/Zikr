@@ -10,6 +10,16 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'bilal-ibn-rabah') then
+    raise exception 'companion row bilal-ibn-rabah is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$بلال بن رباح رضي الله عنه، مؤذن رسول الله ﷺ، من السابقين إلى الإسلام، عُذّب في مكة على توحيده فثبت، وأعتقه أبو بكر. اختاره النبي ﷺ للأذان، وبقي مؤذنًا في حياته، وسمع النبي ﷺ دفّ نعليه في الجنة. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${

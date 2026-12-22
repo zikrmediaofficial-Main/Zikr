@@ -10,6 +10,16 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the update
+-- matches nothing and the insert takes a null companion_id. Fail loudly instead.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'uthman-ibn-affan') then
+    raise exception 'companion row uthman-ibn-affan is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$عثمان بن عفان رضي الله عنه، ثالث الخلفاء الراشدين، ومن السابقين إلى الإسلام، زوّجه النبي ﷺ ابنتيه رقية ثم أم كلثوم. حفر بئر رومة وجهّز جيش العسرة، وفي خلافته نُسخت المصاحف وأُرسل إلى كل أفق بمصحف. حاصره الناس في داره، فخطب فيهم يذكّرهم بما يعرفونه من سيرة النبي ﷺ فيه، ثم قُتل محاصرًا. وهذا المدخل يروي محطاته بإحالتها.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${
