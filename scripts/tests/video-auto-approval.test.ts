@@ -102,12 +102,19 @@ assert.ok(black.record.gates.some((gate) => gate.id === "verses" && gate.ok));
 //
 // On 2026-12-21 one quran film was refused from both sides of the same rule: its first render measured
 // 33.4 seconds and its second 10.0. The 25-30s window is a views measurement about shorts, and a quran film
-// carries a recitation floor of its own that puts it past that window by construction.
+// carries a recitation floor of its own that puts it past that window by construction. That floor is a
+// minute since 22 December, which is why the first attempt below is now refused.
 
 const spanFirstAttempt = evaluateAutoApproval(
   caseOf({ media: { category: "quran", quranSpan: true, seconds: 33.4 } }),
 );
-assert.equal(spanFirstAttempt.approved, true, "33.4 seconds of recitation clears the quran span floor and sits under its ceiling");
+// The floor moved to a minute on 22 December, so the same 33.4-second span is now refused on its length -
+// and a span past the minute is what the quran window accepts.
+assert.equal(spanFirstAttempt.approved, false, "33.4 seconds of recitation is under the one-minute floor");
+const spanClearsFloor = evaluateAutoApproval(
+  caseOf({ media: { category: "quran", quranSpan: true, seconds: 75 } }),
+);
+assert.equal(spanClearsFloor.approved, true, "75 seconds of recitation clears the floor and sits under the ceiling");
 const spanSecondAttempt = evaluateAutoApproval(
   caseOf({ media: { category: "quran", quranSpan: true, seconds: 10 } }),
 );
@@ -115,7 +122,7 @@ assert.equal(spanSecondAttempt.approved, false, "10.0 seconds of recitation is n
 assert.equal(!spanSecondAttempt.approved && spanSecondAttempt.gate, "media");
 assert.match(!spanSecondAttempt.approved ? spanSecondAttempt.reason : "", /10\.0s long/);
 const spanThreshold = spanSecondAttempt.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(spanThreshold, /quran span 30-135s/, "the refusal records the window it was measured against, not the shorts one");
+assert.match(spanThreshold, /quran span 60-135s/, "the refusal records the window it was measured against, not the shorts one");
 
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { category: "quran", quranSpan: true, seconds: 100 } })).approved,
