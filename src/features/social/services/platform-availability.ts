@@ -217,48 +217,61 @@ export function normalizeSocialAttemptCount(value: unknown): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+/**
+ * Why a platform on a row cannot be attempted, as a code, or null when it can.
+ *
+ * The boolean below answers "can this run?", and a boolean is all the claim path ever needed. On
+ * 2026-12-22 a due row sat unclaimed from 04:30 to 06:32 while the worker's own overdue alarm named
+ * it in the same run, and nothing recorded why the selection passed it over: the answer existed as a
+ * `return false` and was thrown away. This returns the reason instead, and the boolean is derived
+ * from it, so the two can never disagree about a row.
+ */
+export function explainSocialPlatformAttempt(input: {
+  platform: SocialPlatform;
+  enabledPlatforms: readonly SocialPlatform[];
+  metadata: SocialPlatformMetadata;
+  maxAttempts: number;
+}): string | null {
+  const { platform, enabledPlatforms, metadata, maxAttempts } = input;
+  if (metadata?.sourceMediaMissing === true) return "source_media_missing";
+  if (metadata?.videoCatalogApprovalBlocked === true && !videoCatalogVerdictIsStale(metadata)) return "catalog_verdict_blocked";
+  if (metadata?.kidsSourceApprovalBlocked === true) return "kids_source_approval_blocked";
+  if (metadata?.writtenArticlePublicationBlocked === true) return "written_article_publication_blocked";
+  if (!enabledPlatforms.includes(platform)) return "platform_not_enabled";
+  const rawResults = metadata?.platformResults;
+  const hasPlatformResults = rawResults !== null && typeof rawResults === "object";
+  const results = normalizeSocialPlatformResults(rawResults);
+  const previous = asRecord(results[platform]);
+  if (hasSuccessfulDelivery(previous)) return "already_delivered";
+  if (getManualReconciliationPlatforms(metadata).includes(platform)) return "manual_reconciliation";
+  if (metadataPlatforms(metadata?.approvalDeferredPlatforms).includes(platform)) return "approval_deferred";
+  const authBlockedPlatforms = metadataPlatforms(metadata?.authBlockedPlatforms);
+  const permanentFailurePlatforms = metadataPlatforms(metadata?.permanentFailurePlatforms);
+  if (authBlockedPlatforms.includes(platform)) return "auth_blocked_platform";
+  if (permanentFailurePlatforms.includes(platform)) return "permanent_failure_platform";
+  if (!Array.isArray(metadata?.permanentFailurePlatforms) && metadata?.permanentFailure === true) return "permanent_failure";
+  const hasFacebookResult = Object.keys(results).some((target) => target.startsWith("facebook"));
+  if (!hasFacebookResult && authBlockedPlatforms.length === 0 &&
+      metadata?.authBlocked === true && platform.startsWith("facebook")) return "auth_blocked_global";
+  if (isAuthBlocked(platform, previous?.error)) return "previous_auth_error";
+  if (isPermanentSocialFailure(previous?.error)) return "previous_permanent_error";
+  const attempts = asRecord(metadata?.platformAttempts);
+  const legacyAttempts = normalizeSocialAttemptCount(metadata?.attempts ?? 0);
+  const fallbackAttempts = !hasPlatformResults && !(metadata?.authBlocked === true && platform === "youtube") ? legacyAttempts : 0;
+  const currentAttempts = normalizeSocialAttemptCount(attempts?.[platform] ?? fallbackAttempts);
+  if (!(currentAttempts !== null && currentAttempts < Math.max(1, maxAttempts))) return "attempts_exhausted";
+  return null;
+}
+
 export function canAttemptSocialPlatform(input: {
   platform: SocialPlatform;
   enabledPlatforms: readonly SocialPlatform[];
   metadata: SocialPlatformMetadata;
   maxAttempts: number;
 }): boolean {
-  const { platform, enabledPlatforms, metadata, maxAttempts } = input;
-  if (metadata?.sourceMediaMissing === true) return false;
-  // A blocked verdict is a judgement about a file, and it is only authoritative while the gate that
-  // made it is the gate that is running. A row whose verdict predates this gate version is a
-  // candidate again, so the gate re-judges it instead of the row staying skipped forever.
-  if (metadata?.videoCatalogApprovalBlocked === true && !videoCatalogVerdictIsStale(metadata)) return false;
-  if (
-    metadata?.kidsSourceApprovalBlocked === true ||
-    metadata?.writtenArticlePublicationBlocked === true
-  ) return false;
-  if (!enabledPlatforms.includes(platform)) return false;
-  const rawResults = metadata?.platformResults;
-  const hasPlatformResults = rawResults !== null && typeof rawResults === "object";
-  const results = normalizeSocialPlatformResults(rawResults);
-  const previous = asRecord(results[platform]);
-  if (hasSuccessfulDelivery(previous)) return false;
-  if (getManualReconciliationPlatforms(metadata).includes(platform)) return false;
-  if (metadataPlatforms(metadata?.approvalDeferredPlatforms).includes(platform)) return false;
-
-  const authBlockedPlatforms = metadataPlatforms(metadata?.authBlockedPlatforms);
-  const permanentFailurePlatforms = metadataPlatforms(metadata?.permanentFailurePlatforms);
-  if (authBlockedPlatforms.includes(platform) || permanentFailurePlatforms.includes(platform)) return false;
-  if (!Array.isArray(metadata?.permanentFailurePlatforms) && metadata?.permanentFailure === true) return false;
-
-  // Legacy global authBlocked was emitted only by the Facebook adapter. It must
-  // not prevent an independent YouTube target from being published.
-  const hasFacebookResult = Object.keys(results).some((target) => target.startsWith("facebook"));
-  if (!hasFacebookResult && authBlockedPlatforms.length === 0 &&
-      metadata?.authBlocked === true && platform.startsWith("facebook")) return false;
-  if (isAuthBlocked(platform, previous?.error) || isPermanentSocialFailure(previous?.error)) return false;
-
-  const attempts = asRecord(metadata?.platformAttempts);
-  const legacyAttempts = normalizeSocialAttemptCount(metadata?.attempts ?? 0);
-  const fallbackAttempts = !hasPlatformResults && !(metadata?.authBlocked === true && platform === "youtube") ? legacyAttempts : 0;
-  const currentAttempts = normalizeSocialAttemptCount(attempts?.[platform] ?? fallbackAttempts);
-  return currentAttempts !== null && currentAttempts < Math.max(1, maxAttempts);
+  // Derived, not duplicated: the boolean and the reason are one judgement about one row, and the
+  // defect this closes was that only the boolean was ever kept.
+  return explainSocialPlatformAttempt(input) === null;
 }
 
 export function getUnavailableSocialPlatforms(

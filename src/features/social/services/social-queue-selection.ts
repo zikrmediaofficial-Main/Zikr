@@ -1,6 +1,6 @@
 import { isVideoContentType } from "@/features/videos/services/video-publish-approval";
 import {
-  canAttemptSocialPlatform,
+  explainSocialPlatformAttempt,
   type SocialPlatform,
 } from "@/features/social/services/platform-availability";
 
@@ -207,10 +207,23 @@ export function selectEligibleSocialPublishItems<T extends SocialQueueSelectionC
     approvedVideoQueueItemIds: ReadonlySet<string>;
     maxAttemptsFor: (metadata: Record<string, unknown> | null) => number;
     limit: number;
+    /** Called once per row this selection passed over, with the reason. Optional: callers that only
+     *  need the list are unchanged, and the claim path passes a logger so the reason is written down. */
+    onReject?: (entry: { id: string; reason: string; detail?: string }) => void;
   },
 ): T[] {
   const limit = Math.max(0, Math.floor(options.limit));
-  if (limit === 0) return [];
+  // The reasons below cover rows this selection passes over. They do NOT cover the YouTube quota cap,
+  // and that absence is deliberate: a cap-declined row is not passed over, it is re-timed. The cap
+  // runs before the claim, moves the row's leg to the next quota day and writes deferredBy and
+  // deferredReason on it. A reader looking for why a capped row did not publish should read the row,
+  // not this list - and a future edit that "fixes" the missing reason here by adding one would be
+  // describing a decision this function never made.
+  const reject = options.onReject ?? (() => {});
+  if (limit === 0) {
+    for (const item of candidates) reject({ id: item.id, reason: "limit_zero", detail: "the claim asked for no rows" });
+    return [];
+  }
 
   const eligible: T[] = [];
   for (const item of candidates) {
@@ -226,21 +239,36 @@ export function selectEligibleSocialPublishItems<T extends SocialQueueSelectionC
       if (!alreadyQuarantined) eligible.push(item);
       continue;
     }
-    if (item.metadata?.sourceMediaMissing === true) continue;
+    if (item.metadata?.sourceMediaMissing === true) {
+      reject({ id: item.id, reason: "source_media_missing", detail: "the row says its media is gone" });
+      continue;
+    }
     const maxAttempts = options.maxAttemptsFor(item.metadata);
-    const hasRunnableTarget = targetValidation.platforms.some((platform) =>
-      canAttemptSocialPlatform({
+    const platformReasons = targetValidation.platforms.map((platform) => ({
+      platform,
+      reason: explainSocialPlatformAttempt({
         platform,
         enabledPlatforms: options.enabledPlatforms,
         metadata: item.metadata,
         maxAttempts,
       }),
-    );
-    if (!hasRunnableTarget) continue;
+    }));
+    const hasRunnableTarget = platformReasons.some((entry) => entry.reason === null);
+    if (!hasRunnableTarget) {
+      // The reasons are per platform and none of them is null, so every target is blocked. Name
+      // them all: "no runnable target" alone would be the same silence in a different sentence.
+      reject({
+        id: item.id,
+        reason: "no_attemptable_platform",
+        detail: platformReasons.map((entry) => entry.platform + "=" + entry.reason).join(", "),
+      });
+      continue;
+    }
     if (
       isVideoContentType(item.content_type) &&
       !options.approvedVideoQueueItemIds.has(item.id)
     ) {
+      reject({ id: item.id, reason: "video_not_approved", detail: "no publish approval for this row's file" });
       continue;
     }
 
@@ -256,6 +284,13 @@ export function selectEligibleSocialPublishItems<T extends SocialQueueSelectionC
   if (firstNonVideoIndex >= limit) {
     const [nonVideoItem] = eligible.splice(firstNonVideoIndex, 1);
     if (nonVideoItem) eligible.unshift(nonVideoItem);
+  }
+
+  // A row that was eligible and did not fit the batch is not a rejection: it is a row this run chose
+  // not to reach. It still gets a reason, because "due, eligible, and passed over" was exactly the
+  // case nobody could explain on 2026-12-22.
+  for (const item of eligible.slice(limit)) {
+    reject({ id: item.id, reason: "batch_full", detail: "eligible, but this run claimed " + limit + " row(s) first" });
   }
 
   return eligible.slice(0, limit);

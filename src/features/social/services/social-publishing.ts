@@ -685,6 +685,14 @@ export async function getApprovedVideoQueueItemIds(
 export async function getPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  /**
+   * Told once per row this selection passes over, with the reason.
+   *
+   * Optional so every existing caller keeps working. The claim path passes a logger, because on
+   * 2026-12-22 a due row was passed over from 04:30 to 06:32 while the worker's own overdue alarm
+   * named it in the same run, and the reason existed only as a `return false` nobody wrote down.
+   */
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   const now = encodeURIComponent(new Date().toISOString());
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
@@ -770,6 +778,7 @@ export async function getPendingSocialPublishItems(
       approvedVideoQueueItemIds,
       maxAttemptsFor,
       limit: effectiveLimit,
+      onReject,
     });
   } catch (error) {
     console.error("[social-publishing] Failed to fetch queue:", error);
@@ -993,11 +1002,12 @@ export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number;
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   await finalizeDeliveredQueueRows();
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
-  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
+  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms, onReject);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
   // page token will otherwise create an unbounded retry loop and repeated provider
   // requests. Admin can manually requeue them after credentials are repaired.
