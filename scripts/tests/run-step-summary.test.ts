@@ -104,13 +104,13 @@ assert.match(huge, /"readWithValues": 1/);
 const directory = mkdtempSync(join(tmpdir(), "run-step-summary-"));
 const summaryPath = join(directory, "summary.md");
 writeFileSync(summaryPath, "existing step output\n");
-assert.equal(writeRunStepSummary(failingRun, { GITHUB_STEP_SUMMARY: summaryPath } as NodeJS.ProcessEnv), true);
+assert.equal(writeRunStepSummary(failingRun, { GITHUB_STEP_SUMMARY: summaryPath } as unknown as NodeJS.ProcessEnv), true);
 const written = readFileSync(summaryPath, "utf8");
 assert.match(written, /^existing step output\n/);
 assert.match(written, /## Background job run summary/);
-assert.equal(writeRunStepSummary(failingRun, {} as NodeJS.ProcessEnv), false);
+assert.equal(writeRunStepSummary(failingRun, {} as unknown as NodeJS.ProcessEnv), false);
 assert.equal(
-  writeRunStepSummary(failingRun, { GITHUB_STEP_SUMMARY: join(directory, "missing", "summary.md") } as NodeJS.ProcessEnv),
+  writeRunStepSummary(failingRun, { GITHUB_STEP_SUMMARY: join(directory, "missing", "summary.md") } as unknown as NodeJS.ProcessEnv),
   false,
   "an unwritable summary path is reported and swallowed, never thrown into the run's verdict",
 );
