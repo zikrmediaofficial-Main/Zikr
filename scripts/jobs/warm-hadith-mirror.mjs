@@ -11,7 +11,8 @@
  * WHAT IT WRITES. Two tables, defined by src/lib/hadith-mirror-d1.ts:
  *   hadith_mirror_books (slug, name_ar, name_en, hadith_count, coverage_note, mirrored_at)
  *   hadith_mirror_rows  (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at)
- * Rows are upserted, so re-running is safe and is the way to refresh after the pack changes.
+ * Rows are upserted only when a mirrored payload field changes, so re-running an unchanged pack
+ * does not rewrite the corpus. mirrored_at advances only when that row's payload changes.
  *
  * WARMING FOLLOWS THE RE-KEY, ALWAYS, IN THE SAME CHANGE.
  *
@@ -74,7 +75,6 @@ const SCHEMA = [
      mirrored_at integer not null,
      primary key (book_slug, hadith_number)
    )`,
-  `create index if not exists hadith_mirror_rows_book on hadith_mirror_rows (book_slug, hadith_number)`,
 ];
 
 function sqlString(value) {
@@ -132,7 +132,11 @@ async function main() {
         `${sqlString(book.slug)}, ${sqlString(book.name_ar)}, ${sqlString(book.name_en ?? null)}, ` +
         `${sqlNumber(book.hadith_count ?? null)}, ${sqlString(book.coverage_note ?? null)}, ${now}) ` +
         `on conflict(slug) do update set name_ar = excluded.name_ar, name_en = excluded.name_en, ` +
-        `hadith_count = excluded.hadith_count, coverage_note = excluded.coverage_note, mirrored_at = excluded.mirrored_at`,
+        `hadith_count = excluded.hadith_count, coverage_note = excluded.coverage_note, mirrored_at = excluded.mirrored_at ` +
+        `where hadith_mirror_books.name_ar is not excluded.name_ar ` +
+        `or hadith_mirror_books.name_en is not excluded.name_en ` +
+        `or hadith_mirror_books.hadith_count is not excluded.hadith_count ` +
+        `or hadith_mirror_books.coverage_note is not excluded.coverage_note`,
     );
   }
 
@@ -152,7 +156,12 @@ async function main() {
       "insert into hadith_mirror_rows (book_slug, hadith_number, text_ar, text_en, ref, grade_ar, grade_en, mirrored_at) values ";
     const tail =
       " on conflict(book_slug, hadith_number) do update set text_ar = excluded.text_ar, text_en = excluded.text_en, " +
-      "ref = excluded.ref, grade_ar = excluded.grade_ar, grade_en = excluded.grade_en, mirrored_at = excluded.mirrored_at";
+      "ref = excluded.ref, grade_ar = excluded.grade_ar, grade_en = excluded.grade_en, mirrored_at = excluded.mirrored_at " +
+      "where hadith_mirror_rows.text_ar is not excluded.text_ar " +
+      "or hadith_mirror_rows.text_en is not excluded.text_en " +
+      "or hadith_mirror_rows.ref is not excluded.ref " +
+      "or hadith_mirror_rows.grade_ar is not excluded.grade_ar " +
+      "or hadith_mirror_rows.grade_en is not excluded.grade_en";
     let packed = [];
     let packedBytes = Buffer.byteLength(head + tail, "utf8");
     const flush = () => {

@@ -154,5 +154,4 @@ export const HADITH_MIRROR_SCHEMA = [
      mirrored_at integer not null,
      primary key (book_slug, hadith_number)
    )`,
-  `create index if not exists hadith_mirror_rows_book on hadith_mirror_rows (book_slug, hadith_number)`,
 ] as const;
