@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildSitemapEntries, BAKED_SITEMAP_PATH, type BakedSitemap } from "../src/lib/seo/sitemap-entries";
 import { SITEMAP_FLOOR_RATIO } from "../src/lib/seo/sitemap-floor";
+import { contentTypesWithoutUrls } from "../src/lib/seo/sitemap-content-types";
 
 const OUT = path.join("public", BAKED_SITEMAP_PATH);
 
@@ -74,6 +75,27 @@ if (captured === 0) {
     `[bake-sitemap] kept the previous artefact: this bake captured 0 entries${kept > 0 ? ` against ${kept} already written` : ""}. An empty sitemap is worse than none, so nothing was written.`,
   );
   process.exit(0);
+}
+
+// A TOTAL IS NOT A COVERAGE. The floor above asks whether the bake is short overall; it cannot see
+// that one published type produced nothing, because a type with a thousand entries missing still
+// leaves the total above any floor. On 22 December the sitemap carried zero /videos/ URLs while 120
+// films were published and every count in this script was healthy.
+//
+// This is fatal where a short bake is not, and the difference is what each one can mean. A short bake
+// is a database that answered less than it should - keeping the previous artefact is right. A
+// declared type with zero URLs after a successful build is either a builder that stopped emitting it
+// or a read that failed and was turned into an empty array, and both are defects that must not be
+// written into the artefact a crawler reads. Nothing is written here, so the previous artefact stands.
+const urls = entries.map((entry) => entry.url);
+const missingTypes = contentTypesWithoutUrls(urls);
+if (missingTypes.length > 0) {
+  console.error(
+    `[bake-sitemap] ::error::this bake produced no URL for ${missingTypes.map((entry) => `${entry.type} (${entry.urlPrefix})`).join(", ")}. ` +
+      `A published content type with zero URLs is a builder omission or a failed read rendered as an empty list, not a short bake. ` +
+      `Nothing was written: the previous artefact (${kept} entries) stands.`,
+  );
+  process.exit(1);
 }
 
 const baked: BakedSitemap = {
