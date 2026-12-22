@@ -1,5 +1,5 @@
 {
-  "_doc": "Which cell in each character's blink row holds which state. Verified by eye; the generator refuses a sheet with no entry, an entry whose cell count does not match the row, and an index the row does not contain.",
+  "_doc": "Which cell in each character's blink row holds which state. Verified by eye; the generator refuses a sheet with no entry, an entry whose cell count does not match the row, and an index the row does not contain. The anchor is measured from the verified patch artefact (eye centres and ellipse radii as fractions of head width, dy below the head top) and is never re-derived per run.",
   "yasin": {
     "cells": 5,
     "open": 0,
@@ -9,17 +9,30 @@
       2,
       4
     ],
-    "note": "closed corrected to cell 3: cell 1 is a half-lid with the iris visible"
+    "note": "closed corrected to cell 3: cell 1 is a half-lid with the iris visible",
+    "anchor": {
+      "dx_frac": 0.3125,
+      "dy_frac": 0.6212,
+      "rx_frac": 0.1667,
+      "ry_frac": 0.0871
+    }
   },
   "hasan": {
     "cells": 5,
     "open": 0,
     "half": 1,
-    "closed": 2,
+    "closed": 3,
     "extras": [
-      3,
+      2,
       4
-    ]
+    ],
+    "note": "closed is cell 3: cell 2 is a deeper half with the iris still visible (checked side by side)",
+    "anchor": {
+      "dx_frac": 0.2809,
+      "dy_frac": 0.6134,
+      "rx_frac": 0.1649,
+      "ry_frac": 0.0876
+    }
   },
   "omkhalil": {
     "cells": 5,
@@ -30,7 +43,13 @@
       2,
       4
     ],
-    "note": "redrawn on cream; grey row kept as omkhalil-blink-turn-grey-legacy.png"
+    "note": "redrawn on cream; grey row kept as omkhalil-blink-turn-grey-legacy.png",
+    "anchor": {
+      "dx_frac": 0.2124,
+      "dy_frac": 0.5708,
+      "rx_frac": 0.1681,
+      "ry_frac": 0.0885
+    }
   },
   "rajab": {
     "cells": 5,
@@ -40,7 +59,13 @@
     "extras": [
       0,
       2
-    ]
+    ],
+    "anchor": {
+      "dx_frac": 0.2621,
+      "dy_frac": 0.6123,
+      "rx_frac": 0.1674,
+      "ry_frac": 0.0881
+    }
   },
   "ruwad": {
     "cells": 5,
@@ -51,7 +76,13 @@
       2,
       4
     ],
-    "note": "from measurement, not yet checked by eye"
+    "note": "from measurement, not yet checked by eye",
+    "anchor": {
+      "dx_frac": 0.2799,
+      "dy_frac": 0.5981,
+      "rx_frac": 0.1675,
+      "ry_frac": 0.0861
+    }
   },
   "fathi": {
     "cells": 5,
