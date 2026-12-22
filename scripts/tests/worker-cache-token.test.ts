@@ -16,6 +16,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { stripComments } from "../lib/source-code.mjs";
+
 import {
   CACHE_TOKEN_COMMIT_PATTERN,
   cacheToken,
@@ -145,7 +147,8 @@ const COMMIT = "4f2a9c1d8e7b6a5f4c3d2e1f0a9b8c7d6e5f4a3b";
 
 // ── The Worker's token is built from the build's commit ─────────────────────
 {
-  const source = readFileSync("worker.ts", "utf8");
+  // Through the stripper: a comment saying the token carries BUILD_COMMIT must not satisfy this.
+  const source = stripComments(readFileSync("worker.ts", "utf8"));
   const start = source.indexOf("async function cacheVersion(");
   assert.notEqual(start, -1, "worker.ts must still have a cacheVersion");
   const body = source.slice(

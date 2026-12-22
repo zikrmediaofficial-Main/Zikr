@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { stripComments } from "../lib/source-code.mjs";
+
 /**
  * The step that retires the page cache must fail when the bump fails.
  *
@@ -21,7 +23,19 @@ import { readFileSync } from "node:fs";
 
 const STEP = "Retire the Worker page cache for this build";
 const BUMP = "node scripts/ci/bump-cache-version.mjs";
-const file = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+/**
+ * The workflow with its comments removed, so a comment cannot satisfy this guard.
+ *
+ * The YAML `#` lines go first and by hand: `stripComments` knows line and block comments, and a YAML
+ * comment is full of apostrophes ("a step's status") that would open a string it never closes and
+ * blank the rest of the file. Removing them first leaves only code for the stripper to read, and
+ * neither step changes the line count, so a reported line still points at the real one.
+ */
+function withoutComments(source) {
+  return stripComments(source.replace(/^[ \t]*#.*$/gm, ""));
+}
+
+const file = withoutComments(readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"));
 
 // Scoped to the deploy job, not the whole file: other jobs have their own steps, and a whole-file
 // search would accept a pipefail set in a job that never runs this step.
@@ -63,7 +77,7 @@ assert.match(
 
 // Half two: the script itself must fail. A pipefail around a script that always exits 0 is the same
 // green step with more lines.
-const script = readFileSync("scripts/ci/bump-cache-version.mjs", "utf8");
+const script = stripComments(readFileSync("scripts/ci/bump-cache-version.mjs", "utf8"));
 assert.match(
   script,
   /catch[\s\S]{0,600}?process\.exit\(1\)/,
