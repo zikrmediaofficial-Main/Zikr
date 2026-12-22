@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isWorkerRuntime, readTableMirrorBody } from "@/lib/content-read-cache-d1";
+import { isWorkerRuntime, readVideoRowsFromMirrorTable } from "@/lib/content-read-cache-d1";
 import { ServiceError } from "@/lib/types/common";
 
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
@@ -252,15 +252,23 @@ function mapVideoRow(r: Record<string, unknown>): Video {
   };
 }
 
-async function mirrorVideoRows(): Promise<Array<Record<string, unknown>> | null> {
-  const body = await readTableMirrorBody(await workerEnvForMirror(), "/rest/v1/videos").catch(() => null);
-  if (!body) return null;
-  try {
-    const parsed = JSON.parse(body);
-    return Array.isArray(parsed) ? (parsed as Array<Record<string, unknown>>) : null;
-  } catch {
-    return null;
-  }
+/**
+ * The listing fallback: the D1 copy of the table, newest first.
+ *
+ * It used to parse a cached REST body keyed by the bare table path. That key is written only when a live
+ * read succeeds, and none has succeeded since the writer landed, so the fallback answered nothing while the
+ * rows sat in D1. Both fallbacks now read the same table, which is the one truth this file needed: the
+ * listing asks it for a page, the detail asks it for a slug.
+ */
+async function mirrorVideoRows(limit = 100): Promise<Array<Record<string, unknown>> | null> {
+  return readVideoRowsFromMirrorTable(await workerEnvForMirror(), { limit }).catch(() => null);
+}
+
+/** The detail fallback: one indexed row by slug, not a parse of somebody else's listing body. */
+async function mirrorVideoRowBySlug(slug: string): Promise<Record<string, unknown> | null> {
+  const rows = await readVideoRowsFromMirrorTable(await workerEnvForMirror(), { slug, limit: 1 }).catch(() => null);
+  if (!rows) return null;
+  return rows[0] ?? null;
 }
 
 async function workerEnvForMirror(): Promise<Record<string, unknown> | null> {
@@ -298,15 +306,13 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
   // mirror holds the last good body of the table; a row in it is the film, and its absence there
   // is the only thing that means "no such film" while the database is closed.
   if (readFailed) {
-    const mirrored = await mirrorVideoRows();
-    if (mirrored) {
-      const match = mirrored.find((row) => String(row.slug ?? "") === slug.trim());
-      if (!match) return null;
-      if (isSiteHiddenVideoMetadata(match.metadata)) return null;
-      if (!isGeneralAudienceVideoMetadata(match.metadata)) return null;
-      if (!isPubliclyRenderableVideo(match)) return null;
-      console.warn(`[videos] served /videos/${slug} from the D1 table mirror: the database did not answer`);
-      return mapVideoRow(match);
+    const mirrored = await mirrorVideoRowBySlug(slug);
+    if (mirrored !== null) {
+      if (isSiteHiddenVideoMetadata(mirrored.metadata)) return null;
+      if (!isGeneralAudienceVideoMetadata(mirrored.metadata)) return null;
+      if (!isPubliclyRenderableVideo(mirrored)) return null;
+      console.warn(`[videos] served /videos/${slug} from the D1 videos table mirror: the database did not answer`);
+      return mapVideoRow(mirrored);
     }
     throw new ServiceError(
       "This film could not be loaded right now. Please try again shortly.",
