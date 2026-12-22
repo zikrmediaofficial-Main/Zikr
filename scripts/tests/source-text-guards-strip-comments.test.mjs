@@ -130,8 +130,110 @@ assert.equal(
   ),
   true,
   "a wrapper that calls the import under an alias must count as stripping",
-);for (const name of readdirSync(TESTS_DIR).sort()) {
+);/** Path classification, declared before the suite loop that uses it. */
+const DATA_PATH = /\.(?:json|csv|md|txt|ya?ml|toml|sql|svg|xml)["'`]/;
+const CODE_PATH = /(?:^|[^\w/])(?:src|scripts)\/|\.(?:ts|tsx|mjs|js|jsx)["'`]/;
+function namesCode(text) {
+  return CODE_PATH.test(text) && !DATA_PATH.test(text);
+}
+
+/**
+ * Whether one assertion line is about text this file read off disk.
+ *
+ * Extracted so the narrowing can be proved rather than trusted: the self-checks below feed it a
+ * file that reads a source file and asserts a token in it, and a file that builds a record and
+ * asserts a token in that. The first must be an offender and the second must not, or this ratchet
+ * has stopped covering the thing it was written for.
+ */
+function assertsAboutSourceText(source, line) {
+  // What a line is allowed to be about. The subject of an assertion has to be text this file read
+  // off disk; a string the code under test produced is not source text, and flagging it was the
+  // scanner matching the SHAPE of an assertion instead of what it asserts about - the same defect
+  // one level up. `record.measured.summary` is a value the gate returned, so a test matching a
+  // token in it cannot be satisfied by writing a comment in a source file.
+  //
+  // The binder is positive and transitive: an identifier holds source text when its initialiser
+  // reads a file or refers to one that does, and a for-of over such a list binds its variable too.
+  // Anything else - a value returned by the code under test, a literal list, a regular expression,
+  // a record destructured out of a verdict - is runtime, and an assertion about it is not this
+  // ratchet's subject. The ratchet therefore covers less than it did, deliberately: it now covers
+  // assertions about source text and says so, instead of covering every assertion that looks alike.
+  const sourceBound = new Set();
+  const assignments = [...source.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]{0,400}?);/g)]
+    .map((match) => ({ name: match[1], rhs: match[2] }));
+  for (const { name, rhs } of assignments) {
+    if (/readFileSync\(|readFile\(|\bread\w*\(/.test(rhs)) sourceBound.add(name);
+  }
+  for (let pass = 0; pass < 4; pass++) {
+    for (const { name, rhs } of assignments) {
+      if (sourceBound.has(name)) continue;
+      if ([...sourceBound].some((id) => new RegExp(`\\b${id}\\b`).test(rhs))) sourceBound.add(name);
+    }
+    // A for-of binds its variable to source when the list it walks holds source - including a
+    // literal list of read results (how a test loops over two entitlement files) and a destructured
+    // binding (how another loops over [name, source, fn] tuples built from reads).
+    for (const match of source.matchAll(/for\s*\(\s*const\s+(\[[^\]]*\]|[A-Za-z_$][\w$]*)\s+of\s+([\s\S]{0,300}?)\)\s*\{/g)) {
+      const iterable = match[2];
+      const holdsSource =
+        /readFileSync\(|readFile\(|\bread\w*\(/.test(iterable) ||
+        [...sourceBound].some((id) => new RegExp(`\\b${id}\\b`).test(iterable));
+      if (!holdsSource) continue;
+      for (const part of match[1].replace(/[[\]]/g, "").split(",")) {
+        const name = part.trim();
+        if (/^[A-Za-z_$][\w$]*$/.test(name)) sourceBound.add(name);
+      }
+    }
+  }
+  const isAboutSource = (line) => {
+    if (/readFileSync\(/.test(line)) return true;
+    // The lookbehind keeps a regular-expression flag out of the roots: in `/^on:/m.test(wf)` the
+    // character before `.test(` is the `m` flag, not an identifier, and reading it as one made the
+    // workflow guards look like assertions about a runtime value.
+    const roots = [...line.matchAll(/(?<![/\w$])([A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*)*\s*\.(?:includes|test|match)\(/g)]
+      .map((match) => match[1]);
+    // A receiver that is not an identifier - a regular-expression literal, a String(...) wrap - has
+    // no name to look up, so the line is judged by whether it names source text at all. Erring
+    // towards flagging is the safe direction: a false entry can be removed when the file adopts the
+    // stripper, a missed one protects nothing.
+    if (roots.length) return roots.some((id) => sourceBound.has(id));
+    return [...sourceBound].some((id) => new RegExp(`\\b${id}\\b`).test(line));
+  };
+  return isAboutSource(line);
+}
+
+// THE NARROWING IS PROVED, not trusted. A ratchet that stopped flagging the thing it was written
+// for would still pass every run; these two sources are the difference between narrowed and
+// defanged.
+assert.equal(
+  assertsAboutSourceText(
+    'const service = readFileSync("src/features/x/service.ts", "utf8");\nassert.ok(service.includes("requireAdminApi"));',
+    'assert.ok(service.includes("requireAdminApi"));',
+  ),
+  true,
+  "an assertion about text read off disk must still be an offender",
+);
+assert.equal(
+  assertsAboutSourceText(
+    'const record = approve(week);\nassert.ok(record.measured.summary.includes("week 1 ("));',
+    'assert.ok(record.measured.summary.includes("week 1 ("));',
+  ),
+  false,
+  "an assertion about a value the code under test returned is not this ratchet's subject",
+);
+assert.equal(
+  assertsAboutSourceText(
+    'const source = readFileSync("src/app/api/x/route.ts", "utf8");\nassert.ok(/requireAdminApi/.test(source));',
+    'assert.ok(/requireAdminApi/.test(source));',
+  ),
+  true,
+  "a regular-expression test against source text must still be an offender",
+);
+
+for (const name of readdirSync(TESTS_DIR).sort()) {
   if (!/\.(mjs|ts)$/.test(name) || name.includes(".integration")) continue;
+  // Not itself: this file holds sample sources as strings in order to prove the narrowing, and a
+  // scanner that audits its own fixtures can never be given one.
+  if (name === "source-text-guards-strip-comments.test.mjs") continue;
   const path = join(TESTS_DIR, name);
   const source = readFileSync(path, "utf8");
   // A file is asked whether it reads source it did not strip, rather than whether it mentions the
@@ -148,6 +250,7 @@ assert.equal(
     return /const (?:read|readSource) = \([^)]*\) =>\s*$/.test(before) && !before.includes("stripComments(");
   }).length;
   const strips = rawSourceReads === 0;
+  const aboutSourceText = (line) => assertsAboutSourceText(source, line);
   const lines = source.split("\n");
   for (const match of source.matchAll(MIGRATION_PATH)) {
     const before = source.slice(Math.max(0, match.index - 200), match.index);
@@ -162,6 +265,7 @@ assert.equal(
     const trimmed = line.trim();
     if (strips) return;
     if (!PRESENCE.test(line) || NEGATED.test(line) || !SUBJECT_TEST.test(line)) return;
+    if (!aboutSourceText(line)) return;
     offenders.push({
       key: `${path}  ${trimmed}`,
       message: `${path}:${index + 1}  asserts a token is present in source text and does not strip comments: ${trimmed.slice(0, 120)}`,
@@ -190,9 +294,6 @@ const ADOPTS_STRIPPER = /stripComments\s*\(|stripSqlComments\s*\(/;
  * and is not source, and treating it as source made a text-normalisation check in
  * `scripts/jobs/template-video-automation.ts` look like an assertion about code.
  */
-const DATA_PATH = /\.(?:json|csv|md|txt|ya?ml|toml|sql|svg|xml)["'`]/;
-const CODE_PATH = /(?:^|[^\w/])(?:src|scripts)\/|\.(?:ts|tsx|mjs|js|jsx)["'`]/;
-const namesCode = (text) => CODE_PATH.test(text) && !DATA_PATH.test(text);
 
 /** The identifiers in a script that hold source text: path roots, their loop variables, and slices. */
 function sourceIdentifiers(source) {
