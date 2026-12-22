@@ -46,3 +46,17 @@ test("the repair loop is bounded by the quota it computed, and a rehearsal is no
     "a live run stops at the computed budget; a rehearsal spends nothing, so it reads every candidate and reports what a real run would do",
   );
 });
+
+test("a live run names the descriptions it rewrote, not only how many", () => {
+  // The run that rewrote twelve descriptions on 2026-12-22 could not say which twelve: live mode printed
+  // a count and named only its refusals and failures, and the ids could not be recovered afterwards because
+  // candidates are ordered by CURRENT view count, so the live order moves between a rehearsal and a run.
+  assert.match(job, /repairedIds: string\[\];/, "the summary carries the ids it repaired");
+  assert.match(job, /repairedSamples: Array<\{ id: string; title: string; before: string; after: string \}>;/, "and the first few before/after pairs, which is what the eye check reads");
+  const success = job.indexOf("if (result.ok) {");
+  const push = job.indexOf("summary.repairedIds.push(video.id)");
+  const refused = job.indexOf("summary.refused.push({ id: video.id, status: result.status, reason: result.reason });");
+  assert.ok(success > 0 && push > success, "the id is recorded in the success branch");
+  assert.ok(refused > push, "and before the refusal branch, which names its own ids");
+  assert.match(job, /before: current,/, "the sample keeps the text as it was, not as it became");
+});
