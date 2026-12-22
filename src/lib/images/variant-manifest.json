@@ -576,7 +576,28 @@
       750
     ]
   },
-  "/video/shows/characters/fathi/fathi-blink-turn.png": {
+  "/video/shows/characters/fathi/fathi-blink-closed.png": {
+    "widths": [
+      320
+    ],
+    "width": 374,
+    "height": 459
+  },
+  "/video/shows/characters/fathi/fathi-blink-half.png": {
+    "widths": [
+      320
+    ],
+    "width": 374,
+    "height": 459
+  },
+  "/video/shows/characters/fathi/fathi-blink-open.png": {
+    "widths": [
+      320
+    ],
+    "width": 374,
+    "height": 459
+  },
+  "/video/shows/characters/fathi/fathi-blink-turn-legacy.png": {
     "widths": [
       320,
       390,
@@ -588,6 +609,32 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/fathi/fathi-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 937
+  },
+  "/video/shows/characters/fathi/fathi-blink.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 427
   },
   "/video/shows/characters/fathi/fathi-canon.png": {
     "widths": [
@@ -613,6 +660,32 @@
     ],
     "width": 1536,
     "height": 1024
+  },
+  "/video/shows/characters/fathi/fathi-eye-patch-closed.png": {
+    "widths": [
+      320
+    ],
+    "width": 374,
+    "height": 459
+  },
+  "/video/shows/characters/fathi/fathi-eye-patch-half.png": {
+    "widths": [
+      320
+    ],
+    "width": 374,
+    "height": 459
+  },
+  "/video/shows/characters/fathi/fathi-eyepatches.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1142,
+    "height": 459
   },
   "/video/shows/characters/fathi/fathi-mouths-eight-legacy.png": {
     "widths": [
@@ -665,6 +738,19 @@
     ],
     "width": 1400,
     "height": 6742
+  },
+  "/video/shows/characters/fathi/fathi-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 418
   },
   "/video/shows/characters/fathi/fathi-turnaround.png": {
     "widths": [
@@ -912,6 +998,27 @@
     "width": 1671,
     "height": 940
   },
+  "/video/shows/characters/nour/nour-blink-closed.png": {
+    "widths": [
+      320
+    ],
+    "width": 385,
+    "height": 584
+  },
+  "/video/shows/characters/nour/nour-blink-half.png": {
+    "widths": [
+      320
+    ],
+    "width": 385,
+    "height": 584
+  },
+  "/video/shows/characters/nour/nour-blink-open.png": {
+    "widths": [
+      320
+    ],
+    "width": 385,
+    "height": 584
+  },
   "/video/shows/characters/nour/nour-blink-turn.png": {
     "widths": [
       320,
@@ -922,8 +1029,60 @@
       1080,
       1280
     ],
-    "width": 1672,
-    "height": 941
+    "width": 1890,
+    "height": 1309
+  },
+  "/video/shows/characters/nour/nour-blink.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1890,
+    "height": 552
+  },
+  "/video/shows/characters/nour/nour-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/nour/nour-eye-patch-closed.png": {
+    "widths": [
+      320
+    ],
+    "width": 385,
+    "height": 584
+  },
+  "/video/shows/characters/nour/nour-eye-patch-half.png": {
+    "widths": [
+      320
+    ],
+    "width": 385,
+    "height": 584
+  },
+  "/video/shows/characters/nour/nour-eyepatches.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1175,
+    "height": 584
   },
   "/video/shows/characters/nour/nour-mouths.png": {
     "widths": [
@@ -964,6 +1123,32 @@
     ],
     "width": 2480,
     "height": 1970
+  },
+  "/video/shows/characters/nour/nour-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1890,
+    "height": 693
+  },
+  "/video/shows/characters/nour/nour-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
   },
   "/video/shows/characters/omkhalil/omkhalil-blink-closed.png": {
     "widths": [
@@ -1165,6 +1350,19 @@
     "height": 266
   },
   "/video/shows/characters/omkhalil/omkhalil-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/omkhalil/omkhalil-turnaround.png": {
     "widths": [
       320,
       390,
@@ -1556,6 +1754,19 @@
     "width": 1672,
     "height": 411
   },
+  "/video/shows/characters/ruwad/ruwad-turnaround-group.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
   "/video/shows/characters/ruwad/ruwad-turnaround-two.png": {
     "widths": [
       320,
@@ -1595,7 +1806,31 @@
     "width": 1671,
     "height": 940
   },
-  "/video/shows/characters/seif/seif-blink-turn.png": {
+  "/video/shows/characters/seif/seif-blink-closed.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 401,
+    "height": 585
+  },
+  "/video/shows/characters/seif/seif-blink-half.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 401,
+    "height": 585
+  },
+  "/video/shows/characters/seif/seif-blink-open.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 401,
+    "height": 585
+  },
+  "/video/shows/characters/seif/seif-blink-turn-uncut.png": {
     "widths": [
       320,
       390,
@@ -1607,6 +1842,73 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/seif/seif-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1815,
+    "height": 557
+  },
+  "/video/shows/characters/seif/seif-blink.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1815,
+    "height": 553
+  },
+  "/video/shows/characters/seif/seif-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/seif/seif-eye-patch-closed.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 401,
+    "height": 585
+  },
+  "/video/shows/characters/seif/seif-eye-patch-half.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 401,
+    "height": 585
+  },
+  "/video/shows/characters/seif/seif-eyepatches.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
+    ],
+    "width": 1223,
+    "height": 585
   },
   "/video/shows/characters/seif/seif-mouths.png": {
     "widths": [
@@ -1647,6 +1949,32 @@
     ],
     "width": 2480,
     "height": 1932
+  },
+  "/video/shows/characters/seif/seif-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1537,
+    "height": 719
+  },
+  "/video/shows/characters/seif/seif-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
   },
   "/video/shows/characters/yasin/yasin-blink-closed.png": {
     "widths": [
