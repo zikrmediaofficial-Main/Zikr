@@ -3170,6 +3170,78 @@
       "repoPath": "media/background-store/scenes/clay-street-morning-sway.mp4"
     },
     {
+      "id": "clay-threshold-night-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-threshold-night.jpg",
+        "plateSha256": "e193808203d5a3d328d34b5682945d828b4d7e1b5230e4f750daa74317c13087",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 347961,
+      "sha256": "6540bebf377ba3865bb5f8ab853dd005d55b70ea4e193b67bca243a7c7edfbc6",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.6,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.578,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-threshold-night-push.mp4"
+    },
+    {
+      "id": "clay-threshold-night-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-threshold-night.jpg",
+        "plateSha256": "e193808203d5a3d328d34b5682945d828b4d7e1b5230e4f750daa74317c13087",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 166369,
+      "sha256": "cefaf80e53b8320d43328a6124847a013247ae9a61035be34b31f4dd37cccab4",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.15,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.584,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-threshold-night-sway.mp4"
+    },
+    {
       "id": "clay-wall-dawn-push",
       "topic": "general",
       "family": "clay",
@@ -11486,6 +11558,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/paper-cut-street-dawn-sway.mp4"
+    },
+    {
+      "id": "paper-cut-study-morning-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-study-morning.jpg",
+        "plateSha256": "dd68a38eeb112dc8c59826604b4eba716de3f45f2d472b5df9e73e94f68428ba",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 417185,
+      "sha256": "7419115ddbba2b6175db29c0f72697abdf6b483a8aedfc6015fe8ba6576c8ccb",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 2.37,
+        "changingPairs": 75,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.371,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-study-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-study-morning-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-study-morning.jpg",
+        "plateSha256": "dd68a38eeb112dc8c59826604b4eba716de3f45f2d472b5df9e73e94f68428ba",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 178958,
+      "sha256": "bfadc90f9a1ffd267ae81f0ce58e1676e90147a2b7afaeb7e127f9076001684f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.99,
+        "changingPairs": 87.5,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.376,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-study-morning-sway.mp4"
     },
     {
       "id": "paper-cut-tent-dusk-push",

@@ -442,6 +442,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-threshold-night-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-threshold-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-threshold-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-wall-dawn-push",
       "family": "clay",
       "register": null,
@@ -1452,6 +1462,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-study-morning-sway",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-study-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-study-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
+    },
+    {
       "id": "paper-cut-tent-dusk-push",
       "family": "paper-cut",
       "register": null,
@@ -2026,6 +2046,7 @@
       "topic": "general",
       "plateIds": [
         "clay-street-morning-push",
+        "clay-threshold-night-push",
         "clay-wall-dawn-push",
         "clay-window-lamp-night-sway"
       ]
@@ -2342,6 +2363,14 @@
       "id": "fam-paper-cut-quran-1",
       "topic": "quran",
       "plateIds": ["paper-cut-desert-dusk-sway", "quran-gate-dusk-pull"]
+    },
+    {
+      "id": "fam-paper-general-1",
+      "topic": "general",
+      "plateIds": [
+        "paper-cut-courtyard-morning-push",
+        "paper-cut-study-morning-sway"
+      ]
     },
     {
       "id": "fam-shadow-adhkar-1",
