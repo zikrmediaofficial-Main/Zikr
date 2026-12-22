@@ -213,6 +213,12 @@ jobs:
             if [[ -n "${SUPABASE_DB_URL:-}" ]]; then
               youtube_sql="select coalesce(json_agg(json_build_object('granted_scopes', granted_scopes, 'channel_id', channel_id))::text,'[]') from (select granted_scopes, channel_id from public.youtube_oauth_credentials where provider = 'youtube' and refresh_token is not null and refresh_token <> '' and channel_id is not null and channel_id <> '' limit 1) s"
               if youtube_json="$(psql "$SUPABASE_DB_URL" -tA -c "$youtube_sql" 2>/dev/null)" && [[ -n "$youtube_json" ]]; then
+                # The body file is what the shared code below reads, so the row has to land there
+                # too. Without this the 200 branch fell through to `youtube_json="$(cat ...)"` on an
+                # empty file, the evaluator saw [], and the run reported a credential it had just
+                # read successfully as a credential with no scopes - reason=not_reported, no
+                # warning, which is the shape that cost the 01:00Z run its YouTube uploads.
+                printf '%s' "$youtube_json" > "$youtube_credential_body"
                 youtube_lookup_status=200
               else
                 youtube_lookup_status=database
