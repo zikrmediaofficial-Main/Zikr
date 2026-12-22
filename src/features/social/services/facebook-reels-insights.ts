@@ -48,6 +48,9 @@ export class FacebookReelsInsightsApiError extends Error {
 
 export type FacebookReelsInsightFailureReason = { code: string; message: string; count: number };
 
+/** One read that succeeded, with the play count it returned: the proof a green run owes. */
+export type FacebookReelsInsightsSample = { videoId: string; plays: number | null };
+
 export type FacebookReelsInsightsSyncResult = {
   configured: boolean;
   reason?: "not_connected" | "permission_missing" | "connection_unavailable";
@@ -57,6 +60,13 @@ export type FacebookReelsInsightsSyncResult = {
   failed: number;
   /** The most common causes behind `failed`, biggest first, at most three. */
   failureReasons?: FacebookReelsInsightFailureReason[];
+  /**
+   * Successful reads whose metrics carried at least one positive number. "No failures" and
+   * "no reads" printed the same summary for a month; this is the count that tells them apart.
+   */
+  readWithValues?: number;
+  /** Up to three successful reads with their play count, so a run can show what it read. */
+  samples?: FacebookReelsInsightsSample[];
 };
 
 export const FACEBOOK_REELS_INSIGHT_METRICS = [
@@ -266,6 +276,24 @@ export function parseFacebookReelsInsights(data: GraphInsight[]): Record<string,
   return result;
 }
 
+const REEL_PLAY_METRICS = ["fb_reels_total_plays", "blue_reels_play_count"] as const;
+
+/** The play count a read returned, or null when the provider sent none of the play metrics. */
+export function facebookReelPlays(metrics: Record<string, number | Record<string, number>>): number | null {
+  for (const name of REEL_PLAY_METRICS) {
+    const value = metrics[name];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+/** True when a read returned any positive number, which is what "real numbers" means here. */
+export function facebookReelMetricsCarryValues(
+  metrics: Record<string, number | Record<string, number>>,
+): boolean {
+  return Object.values(metrics).some((value) => typeof value === "number" && Number.isFinite(value) && value > 0);
+}
+
 async function fetchReelInsights(videoId: string, pageAccessToken: string): Promise<Record<string, number | Record<string, number>>> {
   const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION?.trim() || "v26.0";
   const url = new URL(
@@ -472,6 +500,8 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
   let fetched = 0;
   let updated = 0;
   let failed = 0;
+  let readWithValues = 0;
+  const samples: FacebookReelsInsightsSample[] = [];
   // Why each item failed, counted by cause. The run fails on any provider failure, and a
   // failure that says only "details are in the log" makes every reader open a log to learn
   // the same one thing seventeen times. The cause is the part that gets fixed.
@@ -583,6 +613,17 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
       );
       updated += upserts.length;
     }
+
+    // The read is recorded twice: as a count of reads that came back with a real number, and
+    // as up to three of those reads with the number itself. A run that reports neither can
+    // only be trusted on its failures, and the month this broke was the month it read nothing.
+    for (const result of results) {
+      if (result.error) continue;
+      if (facebookReelMetricsCarryValues(result.metrics)) readWithValues += 1;
+      if (samples.length < 3) {
+        samples.push({ videoId: result.candidate.videoId, plays: facebookReelPlays(result.metrics) });
+      }
+    }
   }
 
   await writeSocialInsightsScanCursor("facebook_reels", nextCursor);
@@ -595,6 +636,8 @@ export async function syncFacebookReelsInsights(limit = MAX_BATCH): Promise<Face
     // The three most common causes, biggest first: enough to say what broke without
     // turning the summary into a log.
     failureReasons: [...failureReasons.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+    readWithValues,
+    samples,
   };
 }
 
