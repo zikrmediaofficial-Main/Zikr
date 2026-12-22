@@ -496,7 +496,15 @@ export async function processSocialPublishQueue(limit = 10) {
       );
     }
   } catch (error) {
+    // The count failing is not the same fact as the count being zero, and until 22 December the two
+    // looked identical from the run page: one printed nothing, the other printed nothing and left a
+    // line in a log nobody opens. The annotation is what makes "no line" mean "zero rows blocked".
+    const detail = error instanceof Error ? error.message : String(error);
     console.error("[social-worker] Could not count rows blocked by the video catalog gate:", error);
+    console.log(
+      "::warning::[social-worker] Could not count rows blocked by the video catalog gate, so this run cannot say whether any are blocked: " +
+        detail.slice(0, 300),
+    );
   }
   // Re-slot old due video rows before claiming them. This prevents historical
   // null/past-due rows from bypassing the new per-platform Cairo cadence.
