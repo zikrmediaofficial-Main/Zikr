@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   episodeLabel,
+  episodeWriteFor,
   planNextEpisode,
   type CharacterReadinessRow,
   type StudioEpisodeRow,
@@ -140,6 +141,30 @@ const filmed = planNextEpisode({
   readiness: completeCast,
 });
 assert.equal(filmed.ok, false, "an episode that is already being generated is not the next one");
+
+// One press is one write, and a row that already exists is the row that moves. The table's unique
+// index on (series_id, part_number, episode_number) is what makes a duplicate insert impossible, so
+// what is left to assert is that the action does not ask for one: the plan names the row, the write
+// is a patch of that same id, and there is no second write to count.
+const writesForRegistered = registered.ok ? [episodeWriteFor(registered, series)] : [];
+assert.equal(writesForRegistered.length, 1, "a press decides exactly one write");
+assert.equal(writesForRegistered[0].kind, "patch", "a plan that names an existing row patches it rather than inserting");
+if (writesForRegistered[0].kind === "patch") {
+  assert.equal(
+    writesForRegistered[0].episodeId,
+    "33333333-3333-4333-8333-333333333333",
+    "and the row it patches is the row the plan named",
+  );
+}
+
+const fresh = planNextEpisode({ series, scenarios: [scenario({})], episodes: [], readiness: completeCast });
+assert.equal(fresh.ok, true, "a series with no row for this episode plans one");
+if (fresh.ok) {
+  const write = episodeWriteFor(fresh, series);
+  assert.equal(write.kind, "insert", "a series with no row yet inserts exactly one");
+  assert.equal(write.partNumber, 1);
+  assert.equal(write.episodeNumber, 1);
+}
 
 // The label reads as digits in Arabic, part and episode both.
 assert.equal(episodeLabel(1, 1), "الجزء ١، الحلقة ١");

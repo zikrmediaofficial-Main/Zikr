@@ -211,3 +211,59 @@ export function planNextEpisode(input: {
     existingEpisodeId: waiting?.id ?? null,
   };
 }
+
+/**
+ * The one write a press makes, decided in one place.
+ *
+ * The library row may already exist at scenario_ready - the seeder places it when the script lands -
+ * so the press moves that row to queued rather than inserting a second one. The decision is returned
+ * as a single value instead of being taken inline in the action, because that is the part worth
+ * asserting: one press, one write, and a row that already exists is the row that moves.
+ *
+ * The duplicate insert is already impossible at the table: studio_episodes carries a unique index on
+ * (series_id, part_number, episode_number), and the insert path posts on_conflict with
+ * resolution=ignore-duplicates. What this guards is that the action does not ask for the duplicate in
+ * the first place, so the size of the queue does not depend on the conflict handling being right.
+ */
+export type EpisodeWrite =
+  | {
+      kind: "patch";
+      episodeId: string;
+      scenarioId: string;
+      status: "queued";
+      characterIds: string[];
+    }
+  | {
+      kind: "insert";
+      seriesId: string;
+      scenarioId: string;
+      partNumber: number;
+      episodeNumber: number;
+      status: "queued";
+      characterIds: string[];
+    };
+
+export function episodeWriteFor(
+  plan: Extract<NextEpisodePlan, { ok: true }>,
+  series: StudioSeriesRow,
+): EpisodeWrite {
+  const characterIds = Array.isArray(series.character_ids) ? series.character_ids : [];
+  if (plan.existingEpisodeId) {
+    return {
+      kind: "patch",
+      episodeId: plan.existingEpisodeId,
+      scenarioId: plan.scenario.id,
+      status: "queued",
+      characterIds,
+    };
+  }
+  return {
+    kind: "insert",
+    seriesId: plan.seriesId,
+    scenarioId: plan.scenario.id,
+    partNumber: plan.partNumber,
+    episodeNumber: plan.episodeNumber,
+    status: "queued",
+    characterIds,
+  };
+}

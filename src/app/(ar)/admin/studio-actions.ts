@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { readSeriesLibrary } from "@/features/studio/services/series-library-read";
-import { episodeLabel, planNextEpisode } from "@/features/studio/services/series-library";
+import { episodeLabel, episodeWriteFor, planNextEpisode } from "@/features/studio/services/series-library";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 
@@ -56,20 +56,22 @@ export async function generateSeriesEpisodeAction(formData: FormData) {
 
   // The library row may already exist at scenario_ready - the seeder places it when the script lands.
   // That row is the episode this press is for, so it is moved to queued rather than duplicated; the
-  // duplicate-insert path below is only for a row that is already queued or further along, which is
-  // the one case where a second render must not start.
+  // insert path is only for a series with no row for this episode at all. The decision lives in
+  // episodeWriteFor, so "one press, one write, and a row that already exists is the row that moves"
+  // is asserted by a test rather than by reading this branch.
+  const write = episodeWriteFor(plan, series!);
   let episodeId: string | null = null;
-  if (plan.existingEpisodeId) {
-    await supabaseServerAdminRequest<null>(`/rest/v1/studio_episodes?id=eq.${plan.existingEpisodeId}`, {
+  if (write.kind === "patch") {
+    await supabaseServerAdminRequest<null>(`/rest/v1/studio_episodes?id=eq.${write.episodeId}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
-        scenario_id: plan.scenario.id,
-        status: "queued",
-        character_ids: series!.character_ids ?? [],
+        scenario_id: write.scenarioId,
+        status: write.status,
+        character_ids: write.characterIds,
       }),
     });
-    episodeId = plan.existingEpisodeId;
+    episodeId = write.episodeId;
   } else {
     const inserted = await supabaseServerAdminRequest<Array<{ id: string }>>(
       "/rest/v1/studio_episodes?on_conflict=series_id,part_number,episode_number&select=id",
@@ -77,12 +79,12 @@ export async function generateSeriesEpisodeAction(formData: FormData) {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
         body: JSON.stringify({
-          series_id: plan.seriesId,
-          scenario_id: plan.scenario.id,
-          part_number: plan.partNumber,
-          episode_number: plan.episodeNumber,
-          status: "queued",
-          character_ids: series!.character_ids ?? [],
+          series_id: write.seriesId,
+          scenario_id: write.scenarioId,
+          part_number: write.partNumber,
+          episode_number: write.episodeNumber,
+          status: write.status,
+          character_ids: write.characterIds,
         }),
       },
     );
