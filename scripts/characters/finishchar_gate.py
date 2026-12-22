@@ -14,15 +14,27 @@ import sys
 
 BUILD = os.path.dirname(os.path.abspath(__file__))
 
-BLOCKS = [
-    # (kind, filename suffix, check name, check kwargs)
-    ("turnaround", "turnaround", "check_turnaround", {}),
-    ("expressions", "expressions", "check_grid", {"rows": 2, "cols": 3}),
-    ("poses", "poses", "check_poses", {}),
-    ("mouths", "mouths", "check_grid", {"rows": 2, "cols": 4}),
-    ("blink", "blink", "check_blink", {}),
-    ("turn", "turn", "check_grid", {"rows": 1, "cols": 3}),
-]
+# A layout is a property of the sheet, not a constant: mouths are 2x3 on some
+# characters and 2x4 on others, and a poses sheet holds as many figures as it holds.
+# <slug>-LAYOUT.json states them; these are the defaults when a character has none.
+DEFAULT_LAYOUT = {
+    "expressions": {"rows": 2, "cols": 3},
+    "mouths": {"rows": 2, "cols": 3},
+    "poses": {"figures": None},
+    "turn": {"rows": 1, "cols": 3},
+}
+
+
+def layout_for(cdir, slug):
+    path = os.path.join(cdir, f"{slug}-LAYOUT.json")
+    lay = {k: dict(v) for k, v in DEFAULT_LAYOUT.items()}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            lay.update(json.load(fh))
+        lay["_source"] = os.path.basename(path)
+    else:
+        lay["_source"] = "defaults"
+    return lay
 
 
 def load_verify():
@@ -38,10 +50,21 @@ def main():
         return 2
     slug, cdir = sys.argv[1], sys.argv[2]
     vb = load_verify()
+    lay = layout_for(cdir, slug)
 
     rows = []
     failed = 0
-    for kind, suffix, check, kwargs in BLOCKS:
+    blocks = [
+        ("turnaround", "turnaround",
+         "check_grid" if isinstance(lay.get("turnaround"), dict) else "check_turnaround",
+         dict(lay["turnaround"]) if isinstance(lay.get("turnaround"), dict) else {}),
+        ("expressions", "expressions", "check_grid", dict(lay["expressions"])),
+        ("poses", "poses", "check_poses", {"declared": lay["poses"].get("figures"), "bands": lay["poses"].get("bands")}),
+        ("mouths", "mouths", "check_grid", dict(lay["mouths"])),
+        ("blink", "blink", "check_blink", {}),
+        ("turn", "turn", "check_grid", dict(lay["turn"])),
+    ]
+    for kind, suffix, check, kwargs in blocks:
         path = os.path.join(cdir, f"{slug}-{suffix}.png")
         if not os.path.exists(path):
             rows.append((kind, "MISSING", "no file"))
@@ -61,6 +84,7 @@ def main():
             rows.append((kind, str(status), json.dumps(detail)))
             failed += 1
 
+    print(f"layout: {lay['_source']}")
     width = max(len(r[0]) for r in rows)
     for kind, status, detail in rows:
         print(f"{kind.ljust(width)}  {status:<8} {detail}")
@@ -69,6 +93,8 @@ def main():
     with open(state, "w", encoding="utf-8") as fh:
         fh.write(f"# {slug} - block state\n\n")
         fh.write("Written by build/finishchar.sh. The measure is verify_blocks.py, the canon's own gate.\n\n")
+        fh.write(f"Layout: {lay['_source']}. Head width is reported as a check and gates nothing; "
+                 "the head-top tolerance is 0.5% of figure height (canon rule 10).\n\n")
         fh.write("| block | file | gate | detail |\n| --- | --- | --- | --- |\n")
         for kind, status, detail in rows:
             fh.write(f"| {kind} | `{slug}-{kind}.png` | {status} | `{detail}` |\n")

@@ -56,13 +56,26 @@ It takes a character whose six PNGs are already in
 | blink | `<slug>-blink.png` | 5 cells: open, half, closed, half, open | `check_blink` |
 | turn | `<slug>-turn.png` | 1 band, 3 cells | `check_grid(rows=1, cols=3)` |
 
-Known open issue: `finishchar_gate.py` holds these shapes as defaults and they are **not** right
-for every character. Run against رجب, whose sheets are on main, it reports five refusals - the
-mouths sheet is a 2x3 grid not 2x4, the turn sheet's head width varies by design because the head
-is turning, and the turnaround's profile view has a narrow head. The gate is telling the truth
-about its own defaults, not about the art. The next version takes a per-character
-`<slug>-LAYOUT.json` and the canon's decisions (head width is a check, not a gate; the head-top
-tolerance is 0.5% of figure height) rather than guessing.
+Known open issue, as it stands after running the command on every cast character: seven of the
+eight pass all six blocks with no flags (`rajab`, `hasan`, `nour`, `seif`, `yasin`, `fathi`,
+`omkhalil`). **الرواد refuses on its turnaround** - its four views are a 2x2 grid of group views
+whose cells touch, so the band detector sees one band. That needs the band splitter to handle a
+group grid, which is the same class of change as the pose splitter below, and it is not done.
+
+Three faults were found by running it, all in the gate rather than the art, and all fixed:
+
+- **Head width gated things it should not.** A profile head is narrow (144 against 309 on رجب's
+  turnaround) and a turning head narrows by design (248/229/251 across three turn states). Head
+  width is now a CHECK: reported in every detail block as `head_w_is_a_check` and gating nothing.
+- **The pose splitter merged touching figures.** رجب's poses sheet holds five men; a splitter that
+  looks for empty columns found two, because the figures touch through a rope and a stick. A layout
+  that had recorded "2" would have passed while describing art that is not there. The splitter now
+  cuts at the deepest valleys of the column profile, spaced apart, and the five crops were checked
+  by eye.
+- **The pose baseline gated things it should not.** رجب's figures differ by 27 px because one is
+  crouching and one is seated on a crate. The baseline is reported; the figure count is the gate.
+
+Head-top tolerance is canon rule 10: 0.5% of figure height, computed per sheet.
 
 ## The state record
 
