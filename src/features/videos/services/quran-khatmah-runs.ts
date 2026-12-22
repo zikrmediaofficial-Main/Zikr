@@ -30,7 +30,7 @@ export type KhatmahSurahRun = {
   reason:
     | { kind: "clears-floor" }
     | { kind: "no-bundled-recording" }
-    | { kind: "end-of-mushaf-short"; seconds: number };
+    | { kind: "short-cannot-extend"; seconds: number };
 };
 
 /**
@@ -43,14 +43,19 @@ export function planKhatmahSurahRuns(input: {
   surahIds: readonly number[];
   durationSecondsOf: (surahId: number) => number | null;
   floorSeconds: number;
+  /**
+   * How far under the floor a run may come and still be a film: the renderer holds the last frame to reach
+   * it. Zero means the recitation itself must clear the floor.
+   */
+  tailHoldSeconds?: number;
 }): KhatmahSurahRun[] {
   const { surahIds, durationSecondsOf, floorSeconds } = input;
+  const reach = floorSeconds - Math.max(0, input.tailHoldSeconds ?? 0);
   const runs: KhatmahSurahRun[] = [];
   let index = 0;
   while (index < surahIds.length) {
     const surahs: number[] = [];
     let seconds = 0;
-    let unmeasurable = false;
     while (index < surahIds.length) {
       const surahId = surahIds[index];
       const measured = durationSecondsOf(surahId);
@@ -61,19 +66,23 @@ export function planKhatmahSurahRuns(input: {
           surahs.push(surahId);
           index += 1;
         }
-        unmeasurable = true;
         break;
       }
       surahs.push(surahId);
       seconds += measured;
       index += 1;
-      if (seconds >= floorSeconds) break;
+      if (seconds >= reach) break;
     }
-    const reason: KhatmahSurahRun["reason"] = unmeasurable
+    // The reason is about the run's OWN chapters, not about why it stopped: a measured chapter that ran out
+    // of neighbours is short, not unrecorded, and calling it "no recording" would hide a real bundled surah
+    // behind a missing one. Caught by running this over the real manifest: Al-Fatiha is 58.8 seconds and its
+    // neighbour has no recording, and the first version of this function labelled Al-Fatiha itself unrecorded.
+    const ownChaptersUnmeasured = seconds === 0 && surahs.length > 0;
+    const reason: KhatmahSurahRun["reason"] = ownChaptersUnmeasured
       ? { kind: "no-bundled-recording" }
-      : seconds >= floorSeconds
+      : seconds >= reach
         ? { kind: "clears-floor" }
-        : { kind: "end-of-mushaf-short", seconds };
+        : { kind: "short-cannot-extend", seconds };
     runs.push({ surahs, seconds, reason });
   }
   return runs;

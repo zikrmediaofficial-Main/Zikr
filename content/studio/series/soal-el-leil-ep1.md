@@ -13,6 +13,7 @@ source_kind: transmitted
 source_citation: القرآن الكريم — سورة الكهف، الآية ٤٦
 characters: 
 premise: سؤال واحد كل ليلة، جوابه منقول بسنده
+cast: none
 ---
 
 سؤال الليل

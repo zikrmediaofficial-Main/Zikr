@@ -30,16 +30,26 @@ const iosBundleVersion = iosInfoPlist.match(/<key>CFBundleVersion<\/key>\s*<stri
 
 const androidVariables = read("android/variables.gradle");
 const footerVersionLiteral = footerSource.match(/const APP_VERSION = "([^"]+)";/)?.[1];
+// The badge names the release the download link serves, so it must not read the source tree's
+// version and must not carry a literal. On 22 December 2026 it printed package.json's 1.1.25 over a
+// download that served v1.1.24, and /releases/tags/v1.1.25 was a 404 - the "four copies cannot
+// disagree" rule held, and the badge was still wrong, because all four copies described the tree.
+const footerReadsReleaseEndpoint = /\/api\/app-version/.test(footerSource)
+  && /readAdvertisedAppVersion\(/.test(footerSource)
+  && /appVersionLabel\(/.test(footerSource);
 const footerReadsPackageJson = /import packageJson from "[^"]*package\.json";/.test(footerSource)
-  && /const APP_VERSION = packageJson\.version;/.test(footerSource);
+  || /packageJson\.version/.test(footerSource);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail("package.json version must be a semantic release version");
 if (releaseTag !== `v${version}`) fail(`release tag must be v${version}`);
 if (footerVersionLiteral !== undefined) {
   fail(`src/components/layout/footer.tsx must not hardcode APP_VERSION ("${footerVersionLiteral}"); the badge reads package.json so four copies cannot disagree`);
 }
-if (!footerReadsPackageJson) {
-  fail("src/components/layout/footer.tsx must import package.json and set APP_VERSION = packageJson.version");
+if (footerReadsPackageJson) {
+  fail("src/components/layout/footer.tsx must not read package.json: the badge shows the release the download serves, and a source-tree version is not that release");
+}
+if (!footerReadsReleaseEndpoint) {
+  fail("src/components/layout/footer.tsx must ask /api/app-version and read it through readAdvertisedAppVersion/appVersionLabel, so the badge cannot name a release the download does not serve");
 }
 
 if (releaseNotes) {

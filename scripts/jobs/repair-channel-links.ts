@@ -27,6 +27,7 @@
  * job cannot see what earlier runs already spent, so the operator passes the
  * day's remaining allowance; the upload reserve is subtracted from it here.
  */
+import { appendFileSync, writeFileSync } from "node:fs";
 import { queueRequest, queueStoreMode, registerQueueBackend } from "../../src/lib/queue-d1/client";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
@@ -46,6 +47,20 @@ const UPDATE_QUOTA_UNITS = 50;
  */
 const REPAIR_EDITS_PER_RUN = 40;
 const LIST_BATCH_SIZE = 50;
+/**
+ * Where the run writes down the description it is about to overwrite, one JSON line per edit.
+ *
+ * A before-text kept in a file someone made earlier is a guess about which videos a run will pick,
+ * and the guess is wrong more often than it looks: candidates are ordered by CURRENT view count, so
+ * the order moves between the capture and the run. On 2026-12-22 two runs in a row each rewrote two
+ * descriptions nobody had a before-text for, and a description has no undo - the edit is reversible
+ * in principle and not to the byte.
+ *
+ * So the capture is taken inside the run, from the candidate list this run actually selected, and
+ * written BEFORE the update that overwrites it. That makes a recorded before-text a property of the
+ * pass rather than of whoever prepared it. Unset means no file is written and the summary says so.
+ */
+const CAPTURE_PATH = (process.env.REPAIR_CAPTURE_PATH ?? "").trim();
 
 type Video = {
   id: string;
@@ -95,6 +110,14 @@ type Summary = {
    * not known in advance.
    */
   repairedSamples: Array<{ id: string; title: string; before: string; after: string }>;
+  /**
+   * Where the before-text of each edit was written, and how many lines went into it.
+   *
+   * Empty path and a zero count mean this run kept no capture, which is worth seeing in the summary
+   * rather than inferring from a file that is not there.
+   */
+  capturePath: string;
+  captured: number;
   /** How many candidates would lose a URL they carry now. Not zero is a stop sign, not a statistic. */
   wouldLoseLinks: number;
   /** The first few of those, with the URLs that would disappear. */
@@ -215,6 +238,22 @@ async function videosByIds(token: string, ids: string[]): Promise<Video[]> {
   return Array.isArray(payload.items) ? payload.items : [];
 }
 
+/**
+ * Records the description as it was read, before the call that overwrites it.
+ *
+ * Synchronous on purpose: an append that is still in flight when the update lands is not a record of
+ * anything. If this throws, the edit has not happened yet and the run should stop rather than edit
+ * something it cannot account for.
+ */
+function recordBeforeEdit(
+  summary: Summary,
+  entry: { id: string; title: string; before: string; after: string },
+): void {
+  if (!CAPTURE_PATH) return;
+  appendFileSync(CAPTURE_PATH, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`);
+  summary.captured += 1;
+}
+
 async function updateDescription(token: string, video: Video, description: string) {
   const snippet = video.snippet ?? {};
   const url = new URL("https://www.googleapis.com/youtube/v3/videos");
@@ -301,6 +340,8 @@ async function main(): Promise<Summary> {
     samples: [],
     repairedIds: [],
     repairedSamples: [],
+    capturePath: CAPTURE_PATH,
+    captured: 0,
     wouldLoseLinks: 0,
     lostLinkSamples: [],
   };
@@ -314,6 +355,10 @@ async function main(): Promise<Summary> {
       JSON.stringify({ reservedForUploads, quotaBudget }),
     );
   }
+
+  // Truncated at the start, not appended to: a run must not inherit the previous run's lines and
+  // read as having captured something it never saw.
+  if (CAPTURE_PATH) writeFileSync(CAPTURE_PATH, "");
 
   const token = await accessToken();
   const ids = await channelVideoIds(token);
@@ -382,6 +427,14 @@ async function main(): Promise<Summary> {
       summary.skippedNonLinkChange.push({ id: video.id, unexplained: change.unexplained.length });
       continue;
     }
+    // Written before the branch, so a rehearsal records what it WOULD have overwritten and a live run
+    // records what it is about to. Either way the line exists before the description changes.
+    recordBeforeEdit(summary, {
+      id: video.id,
+      title: (video.snippet?.title ?? "").slice(0, 80),
+      before: current,
+      after: repair.description,
+    });
     if (dryRun) {
       summary.repaired += 1;
       // A rehearsal is only worth reading if it shows the words. The first twenty are printed so a
