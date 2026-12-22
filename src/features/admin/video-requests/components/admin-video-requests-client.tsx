@@ -1121,9 +1121,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       <section className="grid gap-4 lg:grid-cols-2">
         <Card id="visuals" className="border-brand-gold/10 p-5 scroll-mt-24">
           <h2 className="text-lg font-bold text-brand-gold">العناصر المرئية</h2>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/50">ترتيب مزودي المشاهد قبل السقوط إلى قالب FFmpeg الحتمي.</p>
+          <p className="mt-2 text-sm leading-7 text-brand-cream/50">ترتيب مزودي المشاهد، ثم ينتج الفيلم محرّك العامل نفسه.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {["LTX السريع","Wan","ComfyUI","مزود مرئي مجاني","قالب FFmpeg"].map(item => (
+            {["Wan","مكتبة المقاطع المعتمدة","محرّك العامل · FFmpeg"].map(item => (
               <span key={item} className="rounded-full border border-brand-gold/10 bg-black/15 px-3 py-1.5 text-xs text-brand-cream/70">{item}</span>
             ))}
           </div>

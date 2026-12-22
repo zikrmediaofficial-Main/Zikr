@@ -11,7 +11,7 @@ import { readWorkerReportedFlags } from "@/features/videos/providers/worker-repo
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
 
 const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
-  template: "FFmpeg Template",
+  template: "محرّك العامل · FFmpeg (دائم التشغيل، غير قابل للاختيار)",
   clip_library: "مكتبة المقاطع المعتمدة",
   hf_custom_1: "Hugging Face · Custom Space 1",
   hf_custom_2: "Hugging Face · Custom Space 2",
@@ -113,13 +113,13 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
               </ul>
               <p className="mt-3 text-sm leading-6 text-brand-cream/50">
                 {provider === "template"
-                  ? "مسار الرندر المحلي الاحتياطي؛ يعتمد على القوالب والأصول الموجودة داخل المشروع ولا يستهلك أي حصة."
+                  ? "محرّك الرندر داخل العامل نفسه: ينتج كل فيلم في المشروع، ويعمل دائمًا. لا يمكن اختياره ولا تعطيله، ولا يستهلك أي حصة."
                   : provider === "clip_library"
                     ? "لقطات معتمدة ومنزوعة الصوت من Cloudinary؛ لا تستهلك أي حصة AI."
                     : "مزوّد مرئي خارجي. ظهور المزوّد في قائمة الأولوية لا يعني أن بيانات اعتماده أو حصته متاحة لحظة التشغيل."}
               </p>
               <p className="mt-3 text-xs text-ink-faint" dir="ltr">
-                {provider} · {isInOrder ? `Priority #${ordered.indexOf(provider) + 1}` : provider === "template" ? "Fallback" : "Not in priority order"}
+                {provider} · {provider === "template" ? "always on · not selectable" : isInOrder ? `Priority #${ordered.indexOf(provider) + 1}` : "Not in priority order"}
               </p>
             </article>
           );
@@ -138,7 +138,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
             </span>
           ))}
           <span className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-brand-cream/60">
-            Final fallback: FFmpeg Template
+            Final step: the worker's own renderer (always on)
           </span>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
