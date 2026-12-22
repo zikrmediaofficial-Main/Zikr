@@ -196,7 +196,7 @@
     },
     "companions": {
       "path": "/offline-content/v1/companions.json",
-      "count": 12,
+      "count": 16,
       "source": "supabase",
       "stale": false
     },
@@ -214,7 +214,7 @@
     },
     "companion_stories": {
       "path": "/offline-content/v1/companion_stories.json",
-      "count": 22,
+      "count": 26,
       "source": "supabase",
       "stale": false
     },
