@@ -9,7 +9,11 @@ const read = (path) => {
     failures.push(`missing required Video Factory file: ${path}`);
     return "";
   }
-  return readFileSync(path, "utf8");
+  const source = readFileSync(path, "utf8");
+  // Every check below asks whether the code says something, so the code is read without its
+  // comments: a file that only writes about `availability check threw` in a comment must not pass a
+  // check that is about handling the throw. Assets are not code and are read as they are.
+  return /\.(ts|tsx|mjs|cjs|js|jsx)$/.test(path) ? stripComments(source) : source;
 };
 
 const router = read("src/features/videos/providers/provider-router.ts");
